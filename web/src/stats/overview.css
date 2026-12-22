@@ -338,6 +338,17 @@ a.stats__key:hover {
 
 /* Spend chart */
 
+/* On a phone the switches wrap under the title, and the button beside it needs air over them. */
+.spend .ui-card__head {
+  row-gap: var(--space-8);
+}
+
+/* No taller than the title's line, so the chart under a finger stays put as the button comes. */
+.spend__back {
+  margin-block: -2px;
+  white-space: nowrap;
+}
+
 .spend .chart__axis,
 .spend .chart__track {
   height: 200px;

@@ -150,6 +150,12 @@ export function formatRange(range: DayRange): string {
   return `${formatDay(range.from, !sameYear)} — ${formatDay(range.to)}`
 }
 
+/** A period around the shown one, whose year is on the page already: the years are named only where the days alone are not clear. */
+export function formatOuterRange(range: DayRange): string {
+  if (range.from.slice(0, 4) !== range.to.slice(0, 4) && dayCount(range) >= 365) return formatRange(range)
+  return `${formatDay(range.from, false)} — ${formatDay(range.to, false)}`
+}
+
 export function formatBucket(bucket: string, step: Step): string {
   if (step === 'month') return `${t.stats.period.monthsShort[Number(bucket.slice(5, 7)) - 1]} ${bucket.slice(0, 4)}`
   return formatDay(bucket, false)

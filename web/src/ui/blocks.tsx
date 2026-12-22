@@ -36,16 +36,18 @@ interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   title?: ReactNode
   /** The title's id; the card is then labelled by it. */
   titleId?: string
+  /** What stands right after the title. */
+  beside?: ReactNode
   actions?: ReactNode
   ref?: Ref<HTMLElement>
   children: ReactNode
 }
 
 /** A group of content: a box with its 16 px title and the actions at the right of the title's line. */
-export function Card({ title, titleId, actions, className, children, ...rest }: CardProps) {
+export function Card({ title, titleId, beside, actions, className, children, ...rest }: CardProps) {
   return (
     <section className={join('ui-card', className)} aria-labelledby={title === undefined ? undefined : titleId} {...rest}>
-      {title !== undefined && <CardHead title={title} id={titleId} actions={actions} />}
+      {title !== undefined && <CardHead title={title} id={titleId} actions={actions}>{beside}</CardHead>}
       {children}
     </section>
   )

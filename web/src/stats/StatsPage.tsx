@@ -30,6 +30,7 @@ import { StepsSection } from './StepsSection.js'
 import { StuckSection } from './StuckSection.js'
 import { Checkpoints, Limits, Sources, Tiles } from './Summary.js'
 import { TaskTable } from './TaskTable.js'
+import { zoomInto, zoomedFrom, type Zoom } from './zoom.js'
 import './stats.css'
 
 const SCOPES: StatsScope[] = ['all', 'chain']
@@ -47,7 +48,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
   const view = parseView(params)
   const { statsHistory, statsPeriod, statsSteps, statsCheckpoints, statsRules } = useLive()
   const [metric, setMetric] = useState<Metric>('cost')
-  const [zooms, setZooms] = useState<PeriodChoice[]>([])
+  const [zooms, setZooms] = useState<Zoom[]>([])
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
   const today = localDay(new Date())
   const slots = keySlots(state)
@@ -121,14 +122,13 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
     setView({ period })
   }
   const zoom = (next: DayRange) => {
-    setZooms([...zooms, view.period])
+    if (next.from === range.from && next.to === range.to) return
+    setZooms(zoomInto(zooms, view.period, next))
     setView({ period: next, step: null })
   }
+  const outer = zoomedFrom(zooms, view.period)
   const zoomOut = () => {
-    const previous = zooms.at(-1)
-    if (previous === undefined) return
-    setZooms(zooms.slice(0, -1))
-    setView({ period: previous, step: null })
+    if (outer !== null) setView({ period: outer, step: null })
   }
 
   return (
@@ -193,7 +193,8 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
               onStep={(next) => setView({ step: next === autoStep(range) ? null : next })}
               onMetric={setMetric}
               onZoom={zoom}
-              onZoomOut={zooms.length === 0 ? null : zoomOut}
+              zoomedFrom={outer === null ? null : resolvePeriod(outer, today, firstDay(history))}
+              onZoomOut={zoomOut}
               marks={places}
               picked={picked}
               onPick={pick}

@@ -10,7 +10,7 @@ import { formatShare, formatUsd } from './format.js'
 import type { ChartData, Metric } from './history.js'
 import { markKey, markTitle, type MarkPlace } from './marks.js'
 import { MarkTip } from './MarkTip.js'
-import { addDays, formatBucket, formatDay, nextBucket, type DayRange, type Step } from './period.js'
+import { addDays, formatBucket, formatDay, formatOuterRange, nextBucket, type DayRange, type Step } from './period.js'
 
 const METRICS: Metric[] = ['cost', 'limit', 'sessions']
 const STEPS: Step[] = ['day', 'week', 'month']
@@ -52,6 +52,7 @@ export function SpendChart({
   onStep,
   onMetric,
   onZoom,
+  zoomedFrom,
   onZoomOut,
   marks,
   picked,
@@ -64,7 +65,9 @@ export function SpendChart({
   onStep: (step: Step) => void
   onMetric: (metric: Metric) => void
   onZoom: (range: DayRange) => void
-  onZoomOut: (() => void) | null
+  /** The period the shown one was picked from; null when it was not. */
+  zoomedFrom: DayRange | null
+  onZoomOut: () => void
   marks: Map<string, MarkPlace[]>
   picked: string[]
   onPick: (key: string, extend: boolean) => void
@@ -79,6 +82,7 @@ export function SpendChart({
   const [plot, width] = useWidth<HTMLDivElement>()
   const labels = width === 0 ? MAX_LABELS : Math.max(2, Math.min(MAX_LABELS, Math.floor(width / LABEL_WIDTH)))
   const every = Math.ceil(buckets.length / labels)
+  const back = zoomedFrom === null ? null : formatOuterRange(zoomedFrom)
 
   // A finger is captured by the column it came down on, so the columns it crosses hear nothing: the end is read from the pointer's place.
   useEffect(() => {
@@ -138,9 +142,16 @@ export function SpendChart({
       className="chart spend"
       title={t.stats.spend.titles[step]}
       titleId="spend-title"
+      beside={
+        back !== null && (
+          <button type="button" className="button button--small spend__back" aria-label={t.stats.spend.back(back)} onClick={onZoomOut}>
+            {`← ${back}`}
+          </button>
+        )
+      }
       actions={
         <>
-          <HelpTip text={`${t.stats.spend.zoom}${onZoomOut !== null ? t.stats.spend.zoomOut : ''}.${marks.size > 0 ? t.stats.spend.marks : ''}`} />
+          <HelpTip text={`${t.stats.spend.zoom}${back !== null ? t.stats.spend.zoomOut : ''}.${marks.size > 0 ? t.stats.spend.marks : ''}`} />
           <Segmented
             label={t.stats.spend.metric}
             options={METRICS.map((each) => [each, ...t.stats.spend.metrics[each]])}
@@ -152,7 +163,7 @@ export function SpendChart({
       }
     >
 
-      <div ref={plot} className="chart__plot" onMouseLeave={() => setHovered(null)} onDoubleClick={() => onZoomOut?.()}>
+      <div ref={plot} className="chart__plot" onMouseLeave={() => setHovered(null)} onDoubleClick={onZoomOut}>
         <div className="chart__axis" aria-hidden="true">
           <span>{max > 0 && formatMetric(max, metric)}</span>
           <span>0</span>

@@ -68,6 +68,10 @@ The `/stats` page, its server and rule changes. The collector and the database t
   - On a touch screen a finger moved up or down over the chart scrolls the page and one moved sideways picks days
     (`touch-action: pan-y`). The finger stays captured by its first column, so the end is counted from its place
     (`columnAt`, `chartGeometry.ts`). `ChartTip` moves a tip that would leave the window.
+  - The way back from picked days is a button beside the chart's title that names the period it brings back, and a
+    double click on the chart (BTN-2273). A zoom inside a zoom goes back a step at a time. The way back is looked up
+    by the period shown (`zoomedFrom`, `zoom.ts`), so the browser's Back leaves no button to the period already on the
+    page; a period picked in the picker clears it.
   - An opened task stays as wide as the screen while its table scrolls sideways: `sticky` and `100cqi` stand on the
     `FoldBody` (`.tasks__fold`), since inside `.ui-fold__clip` nothing sticks to the scrolling box.
   - Up to 900 px, where the projects column is folded, the chart has a legend of its own.

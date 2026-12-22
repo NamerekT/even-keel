@@ -169,6 +169,7 @@ export const statsEN: Messages['stats'] = {
       mark: (title: string) => `Rule change: ${title}`,
       zoom: 'Drag across the chart to zoom in',
       zoomOut: '; double-click to go back',
+      back: (period: string) => `Back to ${period}`,
       marks: ' Notches at the axis are rule changes: click one to compare before and after.',
     },
     tasks: {
