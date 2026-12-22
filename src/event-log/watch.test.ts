@@ -261,7 +261,7 @@ describe('observe', () => {
     expect(row).toEqual(notice('eventLog.packages', { project: 'p1', package: 'kb', problem: 'installFailed', detail: '' }, { cause: { ...npm, detail: undefined } }))
     expect(renderNotice(row, noticesRu)).toBe('пакет kb — установка не удалась: npm не смог установить @scope/server@latest (npm registry недоступен)')
     expect(renderNotice(row, en).length).toBeLessThan(NOTICE_LIMITS.en)
-    const passing = { a: cell([{ kind: 'installing' }]), b: cell([{ kind: 'probing' }]), c: cell([{ kind: 'unsupported', agent: 'codex' }]), d: cell([{ kind: 'notInstalled' }], false) }
+    const passing = { a: cell([{ kind: 'installing' }]), b: cell([{ kind: 'probing' }]), c: cell([{ kind: 'unsupported', agent: 'codex' }]), d: cell([{ kind: 'notInstalled' }], false), e: cell([{ kind: 'browser', notice: notice('browser.offline', {}) }]) }
     expect(step(none, packages(true, passing))).toEqual([])
   })
 

@@ -65,7 +65,7 @@ The image carries no agent CLI, and none can be installed inside it with `npm in
 
 ## Your own tools
 
-The image carries Node.js, git, SSH and curl, nothing else a project may need: Python, a compiler, system libraries. They cannot be installed from inside, since the container runs as `node`, without sudo and with `no-new-privileges`. A `docker compose exec -u root even-keel apt-get install …` does work, but only in that container: the next update replaces it, and the tools are gone.
+The image carries Node.js, git, SSH, curl and the system libraries of the [`browser` package](packages.md#the-browser-package), nothing else a project may need: Python, a compiler, other system libraries. They cannot be installed from inside, since the container runs as `node`, without sudo and with `no-new-privileges`. A `docker compose exec -u root even-keel apt-get install …` does work, but only in that container: the next update replaces it, and the tools are gone.
 
 Build an image of your own over ours instead. Put a `Dockerfile` beside `compose.yaml`:
 

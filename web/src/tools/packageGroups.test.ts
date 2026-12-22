@@ -159,7 +159,7 @@ describe('projectIssues', () => {
         {
           'huly@even-keel': cell(false, { problems: [{ kind: 'noKey', variables: ['HULY_PASSWORD'] }] }),
           forgejo: cell(true, { problems: [{ kind: 'noKey', variables: ['FORGEJO_TOKEN'] }, { kind: 'unsupported', agent: 'Codex' }] }),
-          db: cell(true, { problems: [{ kind: 'probing' }] }),
+          db: cell(true, { problems: [{ kind: 'probing' }, { kind: 'browser', notice: { code: 'browser.offline', params: {} } }] }),
         },
         { problems: [{ kind: 'noTrackerMcp', server: 'huly' }], tracker: { server: 'huly', brought: false } },
       ),

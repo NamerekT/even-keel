@@ -14,6 +14,7 @@ import { AWAY_TEXT } from '../taskmcp/machine.js'
 import { isTasksUrl, tasksProjectOf } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { isCiUrl } from '../ci/mcp.js'
+import { isBrowserUrl } from '../browser/server.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { takeHeldPort } from './held-port.js'
@@ -87,6 +88,8 @@ export interface GatewayDeps {
   logbook?: LocalMcp
   /** Even Keel's own secrets server (BTN-2075): package routes to it, answered only while the gateway is the hub's. */
   secrets?: LocalMcp
+  /** Even Keel's own browser server (BTN-2207): package routes to it, answered here on every machine, never by the hub for it. */
+  browser?: LocalMcp
   /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
   bridgeTiming?: BridgeTiming
 }
@@ -239,6 +242,12 @@ export class McpGateway {
     if (route === null || target === null) return void res.writeHead(404).end()
     if (isTasksUrl(target.entry.url) && tasks !== undefined) {
       return this.local(req, res, tasks, { project: route.project, task: url.searchParams.get('task'), ...asksOf(url), ...machine })
+    }
+    // The browser runs beside the session's dev server and works while the hub is away (BTN-2207).
+    if (isBrowserUrl(target.entry.url)) {
+      if (this.deps.browser === undefined) return void res.writeHead(404).end()
+      const chat = url.searchParams.get('chat')
+      return this.local(req, res, this.deps.browser, { project: route.project, task: url.searchParams.get('task'), ...(chat === null || chat === '' ? {} : { chat }) })
     }
     // The memory server answers only in the hub (BTN-1029): a machine carries it there even before its brief lists the
     // route, as for a project added a moment ago (BTN-1733).

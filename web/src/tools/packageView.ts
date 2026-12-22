@@ -42,7 +42,7 @@ export function serverPairs(transport: Transport, text: string): Record<string, 
 export const PASSING = new Set<PackageProblem['kind']>(['installing', 'probing'])
 
 /** Goes by itself: shown as a note, not an error. */
-export const passes = (problem: PackageProblem) => PASSING.has(problem.kind)
+export const passes = (problem: PackageProblem) => PASSING.has(problem.kind) || (problem.kind === 'browser' && problem.notice.code === 'browser.installing')
 
 /** A problem in a few words, as /tools shows it and a project's wait names it. */
 export function problemText(problem: PackageProblem): string {
@@ -56,11 +56,19 @@ export function problemText(problem: PackageProblem): string {
       return text.noTrackerMcp(problem.server)
     case 'unsupported':
       return problem.skills === true ? text.noHooks(problem.agent) : text.unsupported(problem.agent)
+    case 'browser':
+      if (problemCommand(problem) !== undefined) return text.browserLibraries
+      return passes(problem) ? text.browserInstalling : text.browser
     case 'lost':
       return problem.marketplace === undefined ? text.lost : text.lostMarketplace(problem.marketplace)
     default:
       return text[problem.kind]
   }
+}
+
+/** The command that fixes the problem, for a person to run on the machine. */
+export function problemCommand(problem: PackageProblem): string | undefined {
+  return problem.kind === 'browser' && problem.notice.code === 'browser.noLibraries' ? String(problem.notice.params.command) : undefined
 }
 
 /** The project's chain waits on something that does not pass by itself. */
@@ -72,7 +80,7 @@ export function heldLong(found: ProjectPackages | undefined): boolean {
 
 /** The problems that hold the project's chain: of the set as a whole and of its enabled packages. */
 function problemsOf(found: ProjectPackages): PackageProblem[] {
-  return [...found.problems, ...Object.values(found.cells).flatMap((cell) => (cell.enabled ? cell.problems : []))].filter((each) => each.kind !== 'unsupported')
+  return [...found.problems, ...Object.values(found.cells).flatMap((cell) => (cell.enabled ? cell.problems : []))].filter((each) => each.kind !== 'unsupported' && each.kind !== 'browser')
 }
 
 /** By project: the servers it was offered as they were when dismissed, joined by a comma. */

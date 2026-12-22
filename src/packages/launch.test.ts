@@ -92,6 +92,16 @@ describe('sessionPackages', () => {
     expect(chat.filter((each) => each.url.includes('chat='))).toHaveLength(1)
   })
 
+  it("gives the browser the task, or a chat's id: a session sees only its own tabs (BTN-2207)", () => {
+    const file = catalog()
+    const browser = { ...install('b1', []), servers: { browser: { entry: { type: 'http', url: 'http://127.0.0.1:4748/browser' }, npm: null } } }
+    file.packages['browser@even-keel'] = { kind: 'plugin', plugin: { name: 'browser', marketplace: 'even-keel' }, default: false, settings: {}, installs: [browser] }
+    file.projects.ABC!.on.push('browser@even-keel')
+    const url = `http://127.0.0.1:4748${routeOf(places.projectId, 'browser@even-keel', 'b1', 'browser')}`
+    expect(sessionPackages(file, 'ABC', 'ABC-1', places).mcp.find((each) => each.name === 'browser')?.url).toBe(`${url}?task=ABC-1`)
+    expect(sessionPackages(file, 'ABC', null, places, false, {}, 'c 1').mcp.find((each) => each.name === 'browser')?.url).toBe(`${url}?chat=c%201`)
+  })
+
   it("carries a server's own call timeout from its entry, and none from an entry without a positive number (BTN-2154)", () => {
     const file = catalog()
     const servers = {

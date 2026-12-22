@@ -85,6 +85,16 @@ When a project's tasks and chats run on more than one machine and the package is
 
 The `secrets` package lets a session ask you for an API key, a password or a code: you type it on the page, and the session learns only that you gave it or declined ([in the chat](chat.md#a-secret-the-session-asks-for), [how it works](../sessions/secrets.md)). It is off until you turn it on for a project or a chat.
 
+## The `browser` package
+
+The `browser` package gives a session a browser with no window on the machine it runs on: the session opens the page it works on, presses, types, reads what changed and takes a picture of it ([how it works](../browser.md)). It is off until you turn it on for a project or a chat.
+
+- **The browser is downloaded once to each machine**, about 130 MB, after you turn the package on. Until it is there the package's row says so; the chain does not wait for it, and a session that calls the browser is told to try again.
+- **On Linux it needs system libraries.** Where they are missing, the row names the command to run on that machine; it needs `sudo`. The Docker image has them.
+- **Sign-ins are kept for the project** on that machine, so the next session is signed in already. A session sees only its own tabs.
+- **Passwords are hidden** from what the session reads, unless the page itself prints one as plain text and the session takes a picture of it. Use test accounts all the same: the session acts with whatever the browser is signed in to.
+- The browser closes when its session ends, or after 15 minutes without use.
+
 ## What other agents get
 
 - **Codex** sessions get the same set: the MCP servers, and of a plugin its skills and hooks (not its commands and agents), installed into each Codex folder on its first turn there and kept off for your own Codex sessions.

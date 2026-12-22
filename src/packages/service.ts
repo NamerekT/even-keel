@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SessionPlugin, SessionStart } from '../agent/contract.js'
+import type { Browsers } from '../browser/host.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
 import { readsFileMemory } from '../memory/mcp.js'
@@ -76,6 +77,8 @@ export interface PackagesDeps {
   tasks?: LocalMcp
   /** Even Keel's own memory server, answered by the hub's gateway (BTN-1029). */
   memory?: LocalMcp
+  /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
+  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'close'> }
   port: number
   log: (line: string) => void
   /** The view or what a project is held on changed. */
@@ -136,7 +139,14 @@ export class Packages {
       prune: () => this.prune(),
       save: () => this.save(),
     })
-    this.gateway = new McpGateway({ resolve: (route) => this.target(route), baseEnv: deps.baseEnv, log: deps.log, tasks: deps.tasks, memory: deps.memory })
+    this.gateway = new McpGateway({
+      resolve: (route) => this.target(route),
+      baseEnv: deps.baseEnv,
+      log: deps.log,
+      tasks: deps.tasks,
+      memory: deps.memory,
+      ...(deps.browser !== undefined && { browser: deps.browser.mcp }),
+    })
     this.probes = new Probes({
       urlOf: (project, name, install, server) => (this.gateway.listening ? `${this.gateway.origin}${routeOf(project, name, install, server)}` : undefined),
       now: () => Date.now(),
@@ -170,7 +180,12 @@ export class Packages {
   async close(): Promise<void> {
     clearInterval(this.ownTimer)
     this.ownTimer = undefined
-    await this.gateway.close()
+    await Promise.all([this.gateway.close(), this.deps.browser?.host.close()])
+  }
+
+  /** Every sign-in of the project in this machine's browser goes (BTN-2207). */
+  async signOutBrowser(project: string): Promise<void> {
+    await this.deps.browser?.host.signOut(project)
   }
 
   /**
@@ -829,6 +844,10 @@ export class Packages {
         : keysOf(server, this.deps.oauth?.(project, server, entry.url) ? withoutAuthorization(entry) : entry, this.deps.rules, (pool ??= this.deps.poolOf(project))),
       probe: (name, install, server) => this.probes.result(project, name, install, server),
       tracker: this.deps.tracker(project),
+      browser: () => {
+        this.deps.browser?.host.want()
+        return this.deps.browser?.host.problem()
+      },
     })
     return this.gatewayError === null ? view : { ...view, blocked: true }
   }

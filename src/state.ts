@@ -809,6 +809,8 @@ export type PackageProblem =
    * (OpenCode takes the skills folders). Does not hold the chain.
    */
   | { kind: 'unsupported'; agent: string; skills?: boolean }
+  /** The `browser` package's engine is not on the machine yet or cannot start (BTN-2207). Does not hold the chain. */
+  | { kind: 'browser'; notice: Notice }
 
 /** An enabled package of a set that holds the chain, with the problems that hold it (`heldPackages`). */
 export interface WaitedPackage {

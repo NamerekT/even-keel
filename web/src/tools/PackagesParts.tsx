@@ -103,6 +103,8 @@ export function problemTip(problem: PackageProblem): string {
       return tip.installFailed(say(problem.notice))
     case 'noTrackerMcp':
       return tip.noTrackerMcp(problem.server)
+    case 'browser':
+      return tip.browser(say(problem.notice))
     case 'unsupported':
       return problem.skills === true ? tip.noHooks(problem.agent) : tip.unsupported(problem.agent)
     default:
@@ -135,7 +137,7 @@ interface LineProps {
   id: string
   open: boolean
   onToggle: () => void
-  /** A problem holds the chain on it. */
+  /** A problem that does not pass by itself. */
   alert?: boolean
   /** What stands at the row's right: a switch, a button. */
   aside: ReactNode

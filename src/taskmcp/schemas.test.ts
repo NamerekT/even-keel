@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BROWSER_TOOLS } from '../browser/server.js'
 import { LOGBOOK_TOOLS } from '../logbook/server.js'
 import { MEMORY_TOOLS } from '../memory/mcp.js'
 import { toolSpecs, type ToolSpec } from './tools.js'
@@ -20,6 +21,7 @@ describe('input schemas every model provider takes (EKR-162)', () => {
     ['tasks', variants],
     ['memory', MEMORY_TOOLS],
     ['logbook', LOGBOOK_TOOLS],
+    ['browser', BROWSER_TOOLS],
   ])('the %s server has no type list with array or object', (_server, tools) => {
     expect(tools.flatMap((tool) => nullableContainers(tool.inputSchema, tool.name))).toEqual([])
   })

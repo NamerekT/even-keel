@@ -437,6 +437,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 490 | [An own package installed by its switch](unverified/packages.md#an-own-package-installed-by-its-switch-btn-2223) | anyone turning on a package of Even Keel's that is not installed yet | the row stays off or its install fails; the row has the error and Install | — |
 | 491 | [An open chat through a resume that starts a copy](unverified/sessions.md#an-open-chat-through-a-resume-that-starts-a-copy-ekr-238) | anyone writing to a sleeping Claude session that resumes as a copy | the feed blinks away or says "not found" for a few seconds, or lines repeat; close the chat and open it again | — |
 | 492 | [A read from a session's machine ended by its deadline](unverified/sessions.md#a-read-from-a-sessions-machine-ended-by-its-deadline-ekr-237) | anyone opening chats or files of sessions on another machine | a file says "Already downloading" when it is not, or a large one breaks off over a slow uplink | EKR-242 |
+| 493 | [The sessions' browser under a service and on macOS](unverified/packages.md#the-sessions-browser-under-a-service-and-on-macos-btn-2207) | projects with the `browser` package on, on Windows or macOS | the browser does not start and the session is told so, or Chromium processes outlive the service until its next start; end them by hand | BTN-2213 |
 
 ### Waiting for the event / not checked by choice
 

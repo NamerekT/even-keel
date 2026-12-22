@@ -5,6 +5,7 @@ import { ASK_PARAM } from '../taskmcp/asks.js'
 import { isTasksUrl } from '../taskmcp/server.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { getsCi, isCiUrl } from '../ci/mcp.js'
+import { isBrowserUrl } from '../browser/server.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { current, enabledPackages, installsFor, pluginKey, type OwnPackages, type PackageInstall, type PackagesFile, type SessionReach } from './model.js'
@@ -79,7 +80,7 @@ export function ensureMarketplace(cache: string, name: string, install: string, 
 /**
  * `fileMemory` — the agent reads the memory folder itself (`readsFileMemory`): the memory server is left out, its plugin
  * stays. The CI server goes only to a fix of main and a chat (`getsCi`, BTN-2043). `task` null — a project chat (BTN-1694): the current installs, its `own` choice over the set (BTN-1696), and
- * no task in the servers' addresses; `chat` — its id, in the logbook's address alone (BTN-1890).
+ * no task in the servers' addresses; `chat` — its id, in the addresses of the servers that know a chat (BTN-1890).
  */
 export function sessionPackages(
   file: PackagesFile,
@@ -105,8 +106,9 @@ export function sessionPackages(
       if (ci && !getsCi(task)) continue
       // The tasks server learns the session's task from its address: the session's own task is in its prompt (BTN-768);
       // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782);
-      // the CI server tells a fix of main from a chat by it (BTN-2043); the secrets server knows whose request it is (BTN-2075).
-      const byChat = isLogbookUrl(entry.entry.url) || isSecretsUrl(entry.entry.url)
+      // the CI server tells a fix of main from a chat by it (BTN-2043); the secrets server knows whose request it is (BTN-2075);
+      // the browser shows a session only its own tabs (BTN-2207).
+      const byChat = isLogbookUrl(entry.entry.url) || isSecretsUrl(entry.entry.url) || isBrowserUrl(entry.entry.url)
       const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || byChat
       const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && byChat ? `?chat=${encodeURIComponent(chat)}` : ''
       const asks = places.asks === true && isTasksUrl(entry.entry.url) ? `${caller === '' ? '?' : '&'}${ASK_PARAM}=1` : ''

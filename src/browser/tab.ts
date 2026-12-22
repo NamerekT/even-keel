@@ -1,0 +1,397 @@
+import type { Frame, Locator, Page, Request } from 'playwright-core'
+import { BrowserRefused } from './engine.js'
+import type { Hidden } from './hidden.js'
+import { COLLECT, COVER, coverStyle, hasText, quiet, scrollPage, UNCOVER, type Collected } from './in-page.js'
+import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
+import { reasonOf, stepName, type Step } from './steps.js'
+
+const STEP_MS = 5_000
+const OPEN_MS = 30_000
+const ERROR_PAGE_MS = 1_000
+const SNAPSHOT_MS = 10_000
+const FRAME_MS = 2_000
+/** The page counts as settled after this long without a change and with no request of the action's left. */
+const QUIET_MS = 150
+const SETTLE_MS = 3_000
+/** A document on its way is waited for longer: a dev server may build the page first. */
+const DOCUMENT_MS = 10_000
+const POLL_MS = 100
+/** The steps of one call: with the last wait and the answer it stays under the minute a CLI gives a call. */
+const ACT_MS = 35_000
+/** What an answer may take; the cut is named in it. */
+export const LIST_CHARS = 6_000
+export const CHANGES_CHARS = 3_000
+const SHOWN_ERRORS = 5
+const KEPT_ERRORS = 50
+const ERROR_CHARS = 300
+const ADDRESS_CHARS = 200
+/** A bigger picture is scaled down before the model sees it, and one past 8000 px is refused with the whole request. */
+const SHOT_SIDE = 4_000
+const REF = /^(?:f\d+)?e\d+$/
+const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
+
+export interface Look {
+  /** One part of the page, by its ref. */
+  in?: string
+  /** Only the lines with every word. */
+  find?: string
+}
+
+export interface Shot {
+  data: Buffer
+  note: string
+}
+
+const within = <T>(work: Promise<T>, ms: number): Promise<T | undefined> => {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), ms)))
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** The address a session named; only pages of the web, `file://` is a matter of its own (BTN-2211). */
+export function addressOf(raw: string): string {
+  const text = raw.trim()
+  if (text === '') throw new BrowserRefused('url must be an address')
+  if (text === 'about:blank') return text
+  const known = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|javascript|file|blob|chrome|view-source|mailto):/i.test(text)
+  let url: URL
+  try {
+    url = new URL(known ? text : `http://${text}`)
+  } catch {
+    throw new BrowserRefused('url cannot be read as an address')
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new BrowserRefused(`the browser opens only http and https addresses, not ${url.protocol}`)
+  return url.href
+}
+
+/** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
+export class Tab {
+  usedAt = Date.now()
+  private seen: PageLine[] | undefined
+  private address = ''
+  private readonly errors = new Map<string, number>()
+  private readonly notes: string[] = []
+  private readonly running = new Set<Request>()
+  private blind = false
+  /** The document came since the session last saw the page: its changes are the whole of it. */
+  private fresh = false
+  private broken = false
+
+  constructor(
+    readonly name: string,
+    readonly page: Page,
+    private readonly hidden: Hidden,
+    /** Shorter ones for tests of what never comes. */
+    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, actMs: ACT_MS },
+  ) {
+    page.on('request', (request) => WAITED.has(request.resourceType()) && this.running.add(request))
+    page.on('requestfinished', (request) => this.running.delete(request))
+    page.on('requestfailed', (request) => {
+      this.running.delete(request)
+      const why = request.failure()?.errorText ?? 'failed'
+      if (why !== 'net::ERR_ABORTED') this.failed(`${request.method()} ${request.url()}: ${why}`)
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) this.failed(`${response.status()} for ${response.request().method()} ${response.url()}`)
+    })
+    page.on('console', (message) => {
+      // The failed request is told by itself.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) this.error(`console error: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => this.error(`page error: ${error.message}`))
+    page.on('dialog', (dialog) => {
+      const leaving = dialog.type() === 'beforeunload'
+      if (!leaving) this.note(`${dialog.type()} dialog dismissed: ${JSON.stringify(dialog.message())}`)
+      void (leaving ? dialog.accept() : dialog.dismiss()).catch(() => {})
+    })
+    page.on('download', (download) => this.note(`a download was not saved: ${JSON.stringify(download.suggestedFilename())}`))
+    page.on('crash', () => (this.broken = true))
+  }
+
+  /** Something the next answer says once, such as a new tab the page opened. */
+  note(text: string): void {
+    this.notes.push(text)
+  }
+
+  get closed(): boolean {
+    return this.broken || this.page.isClosed()
+  }
+
+  /** The tab in a list of tabs. */
+  async line(): Promise<string> {
+    return `${this.name}: ${this.shown(this.page.url())}${await this.title()}`
+  }
+
+  async open(url: string): Promise<string> {
+    const since = new Set(this.running)
+    let failure: string | undefined
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: OPEN_MS })
+        failure = undefined
+        break
+      } catch (error) {
+        const interrupted = /interrupted by another navigation/.test(String(error))
+        failure = interrupted ? 'another address opened meanwhile' : /Timeout/.test(String(error)) ? `no answer in ${OPEN_MS / 1000} s` : reasonOf(error)
+        if (!interrupted) break
+        // An attempt made at once would be interrupted by the one before it.
+        await pause(POLL_MS * 2)
+      }
+    }
+    if (failure !== undefined) {
+      this.seen = undefined
+      // The browser's own error page comes a moment after the failure and would interrupt the next address.
+      if (failure.startsWith('ERR_')) await this.page.waitForURL(/^chrome-error:/, { waitUntil: 'commit', timeout: ERROR_PAGE_MS }).catch(() => {})
+      throw new BrowserRefused(`${this.shown(url)} did not open: ${failure}`)
+    }
+    await this.settle(since)
+    return this.whole()
+  }
+
+  async look(what: Look): Promise<string> {
+    if (what.in === undefined && what.find === undefined) return this.whole()
+    const nodes = await this.read()
+    let part: AriaNode[] = nodes
+    if (what.in !== undefined) {
+      const found = partOf(nodes, what.in)
+      if (found === undefined) throw new BrowserRefused(`there is no element ${what.in} now: look at the page again`)
+      part = [found]
+    }
+    let lines = linesOf(part, { urls: true, whole: true })
+    const words = (what.find ?? '').toLowerCase().split(/\s+/).filter((each) => each !== '')
+    if (words.length > 0) lines = lines.filter(({ text }) => words.every((word) => text.toLowerCase().includes(word)))
+    if (lines.length === 0) return `${await this.head()}\nnothing ${what.in === undefined ? 'on the page' : `in ${what.in}`}${words.length === 0 ? '' : ` with ${JSON.stringify(what.find)}`}`
+    return [await this.head(), listed(lines, LIST_CHARS, 'narrow it with in or find'), ...this.told()].join('\n')
+  }
+
+  /** The steps in order up to the first that fails, then what changed on the page. */
+  async act(steps: Step[]): Promise<{ text: string; failed: boolean }> {
+    if (this.seen === undefined) await this.remember()
+    const since = new Set(this.running)
+    const deadline = Date.now() + this.limits.actMs
+    let stopped: string | undefined
+    for (const [index, step] of steps.entries()) {
+      try {
+        const left = deadline - Date.now()
+        if (left <= 0) throw new BrowserRefused(`the steps of one call have ${this.limits.actMs / 1000} s in all: go on with the rest in another call`)
+        await this.step(step, left)
+      } catch (error) {
+        const why = error instanceof BrowserRefused ? error.message : reasonOf(error)
+        const rest = steps.length - index - 1
+        stopped = `stopped at step ${index + 1} of ${steps.length} (${stepName(step)}): ${why}.${index === 0 ? '' : ` Done before it: ${index}.`}${rest === 0 ? '' : ` Not done: ${rest}.`}`
+        break
+      } finally {
+        // A password typed now must be known before the page can show it another way.
+        await this.collect()
+      }
+      if (index < steps.length - 1) await this.settle(since)
+    }
+    await this.settle(since)
+    const text = await this.changes()
+    return { text: stopped === undefined ? text : `${this.hidden.scrub(stopped)}\n${text}`, failed: stopped !== undefined }
+  }
+
+  async shot(options: { on?: string; full?: boolean }): Promise<Shot> {
+    await this.collect()
+    const frames = this.page.frames()
+    await Promise.all(frames.map((frame) => within(frame.evaluate(COVER).catch(() => {}), FRAME_MS)))
+    const common = { type: 'jpeg' as const, quality: 80, style: coverStyle(this.blind), timeout: this.limits.snapshotMs }
+    try {
+      if (options.on === undefined && options.full !== true) return { data: await this.page.screenshot(common), note: 'the visible part of the tab' }
+      const page = (await this.page.evaluate('({ x: scrollX, y: scrollY, width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })')) as { x: number; y: number; width: number; height: number }
+      let area = { x: 0, y: 0, width: page.width, height: page.height }
+      if (options.on !== undefined) {
+        const element = await this.element(options.on)
+        await element.scrollIntoViewIfNeeded({ timeout: this.limits.stepMs })
+        const box = await element.boundingBox({ timeout: this.limits.stepMs })
+        if (box === null || box.width === 0 || box.height === 0) throw new BrowserRefused(`${options.on} is not visible`)
+        if (box.width <= SHOT_SIDE && box.height <= SHOT_SIDE) return { data: await element.screenshot(common), note: options.on }
+        area = { x: box.x + page.x, y: box.y + page.y, width: box.width, height: box.height }
+      }
+      const clip = { ...area, width: Math.min(area.width, SHOT_SIDE), height: Math.min(area.height, SHOT_SIDE) }
+      const cut = clip.width < area.width || clip.height < area.height
+      const note = `${options.on ?? 'the whole page'}${cut ? `, only its first ${Math.round(clip.width)}×${Math.round(clip.height)} px of ${Math.round(area.width)}×${Math.round(area.height)}` : ''}`
+      return { data: await this.page.screenshot({ ...common, fullPage: true, clip }), note }
+    } catch (error) {
+      if (error instanceof BrowserRefused) throw error
+      throw new BrowserRefused(`no picture was taken: ${/Timeout/.test(String(error)) ? 'the page does not answer' : reasonOf(error)}`)
+    } finally {
+      await Promise.all(frames.map((frame) => within(frame.evaluate(UNCOVER).catch(() => {}), FRAME_MS)))
+    }
+  }
+
+  async close(): Promise<void> {
+    await within(this.page.close().catch(() => {}), SETTLE_MS)
+  }
+
+  private async step(step: Step, left: number): Promise<void> {
+    const timeout = this.limits.stepMs
+    const load = { waitUntil: 'domcontentloaded' as const, timeout: Math.min(OPEN_MS, left) }
+    switch (step.do) {
+      case 'click':
+        return (await this.element(step.on)).click({ timeout })
+      case 'hover':
+        return (await this.element(step.on)).hover({ timeout })
+      case 'type':
+        return (await this.element(step.on)).fill(step.text, { timeout })
+      case 'select':
+        return void (await (await this.element(step.on)).selectOption(step.text, { timeout }))
+      case 'press':
+        return step.on === undefined ? this.page.keyboard.press(step.key) : (await this.element(step.on)).press(step.key, { timeout })
+      case 'scroll':
+        return 'on' in step ? (await this.element(step.on)).scrollIntoViewIfNeeded({ timeout }) : void (await this.page.evaluate(scrollPage(step.to)))
+      case 'back':
+        if ((await this.page.goBack(load)) === null && this.page.url() === this.address) throw new BrowserRefused('there is no page to go back to')
+        return
+      case 'reload':
+        return void (await this.page.reload(load))
+      case 'wait':
+        return this.wait({ ...step, ms: Math.min(step.ms, left) })
+    }
+  }
+
+  private async element(on: string): Promise<Locator> {
+    if (!REF.test(on)) return this.page.locator(on)
+    const found = this.page.locator(`aria-ref=${on}`)
+    // A ref lives until the next list: the library would wait the whole timeout for one that is gone.
+    if ((await found.count().catch(() => 0)) === 0) throw new BrowserRefused(`there is no element ${on} now: the page changed, look at it again`)
+    return found
+  }
+
+  private async wait(step: Extract<Step, { do: 'wait' }>): Promise<void> {
+    if (step.for === undefined) return void (await pause(step.ms))
+    const wanted = step.for
+    const deadline = Date.now() + step.ms
+    const seconds = Math.round(step.ms / 100) / 10
+    if ('on' in wanted) {
+      return (await this.element(wanted.on)).waitFor({ state: 'visible', timeout: Math.max(step.ms, 1) }).catch((error: unknown) => {
+        throw /Timeout/.test(String(error)) ? new BrowserRefused(`it did not appear in ${seconds} s`) : error
+      })
+    }
+    const shows = async (text: string) => (await Promise.all(this.page.frames().map((frame) => within(frame.evaluate(hasText(text)).catch(() => false), FRAME_MS)))).includes(true)
+    for (;;) {
+      if ('url' in wanted ? this.page.url().includes(wanted.url) : 'text' in wanted ? await shows(wanted.text) : !(await shows(wanted.gone))) return
+      if (this.closed) throw new BrowserRefused('the tab is closed')
+      if (Date.now() >= deadline) throw new BrowserRefused(`${'url' in wanted ? 'the address did not come' : 'text' in wanted ? 'the text did not appear' : 'the text did not disappear'} in ${seconds} s`)
+      await pause(POLL_MS)
+    }
+  }
+
+  /** Waits for what an action started: its requests, then a document that stopped changing. */
+  private async settle(since: ReadonlySet<Request>): Promise<void> {
+    const started = Date.now()
+    const waiting = () => [...this.running].filter((request) => !since.has(request))
+    const left = () => started + (waiting().some((request) => request.isNavigationRequest() && request.frame() === this.page.mainFrame()) ? DOCUMENT_MS : this.limits.settleMs) - Date.now()
+    while (left() > 0 && !this.closed) {
+      const calm = await within(this.page.evaluate(quiet(QUIET_MS, Math.max(left(), QUIET_MS))).then(() => true, () => false), left())
+      if (calm === true && waiting().length === 0) return
+      if (calm !== true) await pause(POLL_MS / 2)
+    }
+  }
+
+  /** The passwords of every frame, to be hidden from now on, and whether the document is one not looked at yet. */
+  private async collect(): Promise<void> {
+    let blind = false
+    const main = this.page.mainFrame()
+    const from = async (frame: Frame): Promise<void> => {
+      const found = (await within(frame.evaluate(COLLECT).catch(() => undefined), FRAME_MS)) as Collected | undefined
+      if (found === undefined) {
+        if (!frame.isDetached()) blind = true
+        return
+      }
+      found.values.forEach((value) => this.hidden.add(value))
+      if (found.fresh && frame === main) this.fresh = true
+    }
+    await Promise.all(this.page.frames().map(from))
+    this.blind = blind
+  }
+
+  private async read(): Promise<AriaNode[]> {
+    await this.collect()
+    let blind = this.blind
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const raw = await this.page.ariaSnapshot({ mode: 'ai', timeout: this.limits.snapshotMs })
+        await this.collect()
+        blind ||= this.blind
+        return parseSnapshot(raw, (text) => this.hidden.scrub(text), blind)
+      } catch (error) {
+        if (this.closed) throw new BrowserRefused(this.broken ? 'the page crashed: open the address again' : 'the tab is closed')
+        if (/Timeout/.test(String(error))) throw new BrowserRefused('the page does not answer: its script may be busy; if it stays so, close the tab')
+        if (attempt >= 3) throw new BrowserRefused('the page keeps changing address: look again in a moment')
+        await pause(POLL_MS)
+      }
+    }
+  }
+
+  /** The list the next changes are told against. */
+  private async remember(whole = true): Promise<PageLine[]> {
+    const nodes = await this.read()
+    if (whole) this.fresh = false
+    this.address = this.page.url()
+    return (this.seen = linesOf(nodes))
+  }
+
+  private async whole(): Promise<string> {
+    const lines = await this.remember()
+    return [await this.head(), lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS), ...this.told()].join('\n')
+  }
+
+  private async changes(): Promise<string> {
+    const before = this.seen ?? []
+    const from = this.address
+    const lines = await this.remember(false)
+    const moved = this.address === from ? [] : [`address: ${this.shown(this.address)}${await this.title()}`]
+    const all = () => (lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS))
+    if (this.fresh) {
+      this.fresh = false
+      return [...(moved.length === 0 ? [`address: ${this.shown(this.address)}`] : moved), 'a new page:', all(), ...this.told()].join('\n')
+    }
+    const { added, gone, changed } = changesOf(before, lines)
+    const marked = [...changed.map((line) => ({ ...line, text: `~ ${line.text}` })), ...added.map((line) => ({ ...line, text: `+ ${line.text}` })), ...gone.map((line) => ({ ...line, text: `- ${line.text}` }))]
+    const told = this.told()
+    if (marked.length === 0) return [...moved, `nothing${moved.length === 0 ? '' : ' else'} changed in the list`, ...told].join('\n')
+    const size = marked.reduce((sum, line) => sum + line.text.length, 0)
+    // A page drawn anew by its script: the list itself is shorter than what came and went.
+    if (size > lines.reduce((sum, line) => sum + line.text.length, 0) && marked.length > lines.length) return [...moved, 'most of the page changed, it is now:', all(), ...told].join('\n')
+    return [...moved, listed(marked, CHANGES_CHARS, 'look at the page for the rest'), ...told].join('\n')
+  }
+
+  private async head(): Promise<string> {
+    return `tab ${this.name}: ${this.shown(this.page.url())}${await this.title()}`
+  }
+
+  private async title(): Promise<string> {
+    const title = (await within(this.page.title().catch(() => ''), FRAME_MS)) ?? ''
+    return title === '' ? '' : ` ${JSON.stringify(this.hidden.scrub(title).slice(0, ADDRESS_CHARS))}`
+  }
+
+  private shown(url: string): string {
+    const text = this.hidden.scrub(url)
+    return text.length <= ADDRESS_CHARS ? text : `${text.slice(0, ADDRESS_CHARS)}…`
+  }
+
+  private failed(what: string): void {
+    this.error(`request failed: ${what}`)
+  }
+
+  private error(text: string): void {
+    const known = this.errors.get(text)
+    if (known !== undefined || this.errors.size < KEPT_ERRORS) this.errors.set(text, (known ?? 0) + 1)
+  }
+
+  /** The errors and notes since the last answer, each told once. */
+  private told(): string[] {
+    // Cut only after the scrub: a cut through a password would leave a part of it.
+    const clean = (text: string) => {
+      const said = this.hidden.scrub(text).replace(/\s+/g, ' ')
+      return said.length > ERROR_CHARS ? `${said.slice(0, ERROR_CHARS)}…` : said
+    }
+    const errors = [...this.errors].map(([text, times]) => `${clean(text)}${times === 1 ? '' : ` (${times} times)`}`)
+    const notes = this.notes.splice(0).map(clean)
+    this.errors.clear()
+    const cut = errors.length - SHOWN_ERRORS
+    return [...notes, ...errors.slice(0, SHOWN_ERRORS), ...(cut > 0 ? [`… ${cut} more errors not shown`] : [])]
+  }
+}

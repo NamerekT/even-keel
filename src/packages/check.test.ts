@@ -1,7 +1,8 @@
 import { createServer, type Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
-import { fail, noticeOf } from '../notice/notice.js'
+import { fail, notice, noticeOf } from '../notice/notice.js'
 import { bringsServer, Probes, projectPackages, type CheckInput } from './check.js'
+import { heldPackages } from './held.js'
 import type { PackageInstall, PackagesFile } from './model.js'
 
 const install = (servers: string[], extras = false): PackageInstall => ({
@@ -132,6 +133,25 @@ describe('projectPackages', () => {
 
   it('has no note for Codex, which reads the plugins too', () => {
     expect(projectPackages(input({ agent: 'codex' })).cells['huly@even-keel']!.problems).toEqual([])
+  })
+
+  it('asks for the browser only where its package is on, and notes what keeps it without holding the chain (BTN-2207)', () => {
+    const own = file()
+    const servers = { browser: { entry: { type: 'http', url: 'http://127.0.0.1:4748/browser' }, npm: null } }
+    own.packages['browser@even-keel'] = { kind: 'plugin', plugin: { name: 'browser', marketplace: 'even-keel' }, default: false, settings: {}, installs: [{ ...install([]), servers }] }
+    let asked = 0
+    const why = notice('browser.installing', {})
+    const check = (found: typeof why | undefined) => projectPackages(input({ file: own, browser: () => (asked++, found) }))
+    expect(check(why).cells['browser@even-keel']!.problems).toEqual([])
+    expect(asked).toBe(0)
+    own.projects['p-1'] = { on: ['browser@even-keel'], off: [], settings: {} }
+    const view = check(why)
+    expect(view.cells['browser@even-keel']!.problems).toEqual([{ kind: 'browser', notice: why }])
+    expect(view.cells['huly@even-keel']!.problems).toEqual([])
+    expect(view.blocked).toBe(false)
+    expect(heldPackages(view)).toEqual([])
+    expect(check(undefined).cells['browser@even-keel']!.problems).toEqual([])
+    expect(asked).toBe(2)
   })
 
   it('leaves removed packages out', () => {

@@ -494,6 +494,29 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
     expect((await post(bare, { jsonrpc: '2.0', id: 1, method: 'ping' })).status).toBe(404)
   })
 
+  it('answers the browser route itself, on a machine never through the hub, 404 without a browser (BTN-2207)', async () => {
+    const target: GatewayTarget = { entry: { type: 'http', url: 'http://127.0.0.1:4748/browser' }, npm: null, env: {} }
+    const scopes: unknown[] = []
+    gateway = new McpGateway({
+      resolve: () => target,
+      baseEnv: () => ({ ...TEMP }),
+      log: () => {},
+      browser: { handle: async (message, scope) => (scopes.push(scope), { jsonrpc: '2.0', id: message.id, result: { ok: true } }) },
+    })
+    await gateway.listen(0)
+    const route = `${gateway.origin}${routeOf('p-1', 'browser', 'i1', 'browser')}`
+    const ping = { jsonrpc: '2.0', id: 1, method: 'ping' }
+    expect(await (await post(`${route}?task=ABC-2`, ping)).json()).toEqual({ jsonrpc: '2.0', id: 1, result: { ok: true } })
+    const relay = vi.fn(async () => undefined)
+    gateway.throughHub({ servers: () => [], relay, tasks: { handle: async () => null } })
+    expect(await (await post(`${route}?chat=c1`, ping)).json()).toEqual({ jsonrpc: '2.0', id: 1, result: { ok: true } })
+    expect(scopes).toEqual([{ project: 'p-1', task: 'ABC-2' }, { project: 'p-1', task: null, chat: 'c1' }])
+    expect(relay).not.toHaveBeenCalled()
+    await gateway.close()
+    const bare = await start(target)
+    expect((await post(bare, ping)).status).toBe(404)
+  })
+
   it('answers 404 to a route it does not know', async () => {
     const url = await start(null)
     expect((await post(url, {})).status).toBe(404)

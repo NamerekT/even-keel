@@ -1,0 +1,444 @@
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { BrowserContext, Page } from 'playwright-core'
+import type { Notice } from '../notice/notice.js'
+import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
+import { Hidden } from './hidden.js'
+import { killBrowser, RunningBrowsers } from './left.js'
+import type { Step } from './steps.js'
+import { addressOf, Tab, type Look, type Shot } from './tab.js'
+
+export const TABS_EACH = 8
+/** A tab with no call for this long is closed. */
+export const IDLE_MS = 15 * 60_000
+const SWEEP_MS = 30_000
+/** A session missing from two looks in a row has ended: one look may fall into its restart. */
+const MISSED_LOOKS = 2
+const LAUNCH_MS = 20_000
+const CLOSE_MS = 5_000
+/** The CLIs give a call about a minute; the rest of a download goes on without it. */
+const ENGINE_WAIT_MS = 40_000
+const VIEWPORT = { width: 1280, height: 800 }
+const COOKIES_FILE = 'session-cookies.json'
+const PROJECT = /^[\w-]+$/
+const NAME = /^[\p{L}\p{N}._-]{1,40}$/u
+
+/** Whose tabs a call sees: a task's sessions, or a project chat's. */
+export interface Caller {
+  project: string
+  task?: string
+  chat?: string
+}
+
+export interface BrowsersDeps {
+  /** `state/browser`: the engine, a profile a project, the files of running browsers. */
+  dir: string
+  /** The environment of the browser and of the engine's download: the service's, without the credentials. */
+  env: () => NodeJS.ProcessEnv
+  /** The tasks and chats whose sessions live; `undefined` — not read yet. */
+  live: () => ReadonlySet<string> | undefined
+  log: (line: string) => void
+  /** `problem()` changed. */
+  onChange: () => void
+  now?: () => number
+  engine?: Engine
+}
+
+type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'close'>
+
+type Cookies = Awaited<ReturnType<BrowserContext['cookies']>>
+
+interface Running {
+  context: BrowserContext
+  /** A blank page nobody sees: the browser stays while its tabs come and go. */
+  anchor: Page | undefined
+  hidden: Hidden
+  /** By owner, then by the tab's name. */
+  tabs: Map<string, Map<string, Tab>>
+  pid: number | undefined
+  /** Its file is written, or cannot be. */
+  recorded: Promise<void>
+  cookies: string
+}
+
+/**
+ * The browsers of this machine (BTN-2207, `docs/browser.md`): one headless Chromium a project, started by the first call
+ * and closed when its last tab goes. The profile is the project's, a tab is seen only by the task or chat that opened it.
+ */
+export class Browsers {
+  private readonly engine: Engine
+  private readonly left: RunningBrowsers
+  private readonly running = new Map<string, Promise<Running>>()
+  private readonly closing = new Map<string, Promise<void>>()
+  /** The last call on each tab: calls on one tab go in turn. */
+  private readonly turns = new Map<string, Promise<unknown>>()
+  private readonly calls = new Map<string, number>()
+  private readonly missed = new Map<string, number>()
+  private timer: NodeJS.Timeout | undefined
+  private sandbox = true
+  private stopped = false
+  private readonly cleaned: Promise<void>
+
+  constructor(private readonly deps: BrowsersDeps) {
+    this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
+    this.left = new RunningBrowsers(join(deps.dir, 'running'), deps.log)
+    this.cleaned = this.left.killLeft().catch((error: unknown) => deps.log(`browser: ${(error as Error).message}`))
+    this.timer = setInterval(() => void this.sweep(), SWEEP_MS).unref()
+  }
+
+  /** A project has the package on: the engine is brought in the background. */
+  want(): void {
+    if (!this.stopped) this.engine.want()
+  }
+
+  problem(): Notice | undefined {
+    return this.engine.problem()
+  }
+
+  async open(caller: Caller, name: string, url: string): Promise<string> {
+    const address = addressOf(url)
+    return this.turn(caller, name, async (owner) => {
+      const browser = await this.browserOf(caller.project)
+      const tabs = tabsOf(browser, owner)
+      let tab = tabs.get(name)
+      if (tab === undefined) {
+        if (tabs.size >= TABS_EACH) throw new BrowserRefused(`at most ${TABS_EACH} tabs are open at once: close one (${[...tabs.keys()].join(', ')}) or open the address in it`)
+        const page = await browser.context.newPage().catch(() => undefined)
+        if (page === undefined) throw new BrowserRefused('the browser stopped meanwhile: open the address again')
+        tab = this.keep(browser, owner, name, page)
+      }
+      try {
+        return await tab.open(address)
+      } finally {
+        tab.usedAt = this.now()
+      }
+    })
+  }
+
+  look(caller: Caller, name: string, what: Look): Promise<string> {
+    return this.on(caller, name, (tab) => tab.look(what))
+  }
+
+  act(caller: Caller, name: string, steps: Step[]): Promise<{ text: string; failed: boolean }> {
+    return this.on(caller, name, (tab) => tab.act(steps))
+  }
+
+  shot(caller: Caller, name: string, options: { on?: string; full?: boolean }): Promise<Shot> {
+    return this.on(caller, name, (tab) => tab.shot(options))
+  }
+
+  /** The caller's tabs, one line each. */
+  async list(caller: Caller): Promise<string[]> {
+    const owner = ownerOf(caller)
+    const tabs = (await this.known(caller.project))?.tabs.get(owner)
+    return Promise.all([...(tabs?.values() ?? [])].map((tab) => tab.line()))
+  }
+
+  closeTab(caller: Caller, name: string): Promise<void> {
+    return this.turn(caller, name, async (owner) => {
+      const tabs = (await this.known(caller.project))?.tabs.get(owner)
+      const tab = tabs?.get(name)
+      if (tab === undefined) throw missing(name, tabs)
+      tabs!.delete(name)
+      await tab.close()
+    })
+  }
+
+  /** Every sign-in of the project on this machine goes: its browser is closed and its profile deleted. */
+  async signOut(project: string): Promise<void> {
+    if (!PROJECT.test(project)) return
+    const profile = this.profileOf(project)
+    await this.end(project, () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
+    this.deps.log(`browser: ${project}: signed out everywhere`)
+  }
+
+  /** Closes idle tabs and those of ended sessions, then the browsers with none left. */
+  async sweep(): Promise<void> {
+    const live = this.deps.live()
+    for (const [project, starting] of [...this.running]) {
+      const browser = await starting.catch(() => undefined)
+      if (browser === undefined) continue
+      for (const [owner, tabs] of [...browser.tabs]) {
+        if (this.calls.has(`${project}/${owner}`)) continue
+        const gone = this.goneFor(`${project}/${owner}`, live === undefined || live.has(owner.slice(owner.indexOf(':') + 1)))
+        for (const [name, tab] of [...tabs]) {
+          if (!gone && !tab.closed && this.now() - tab.usedAt < IDLE_MS) continue
+          tabs.delete(name)
+          await tab.close()
+        }
+        if (tabs.size === 0) browser.tabs.delete(owner)
+      }
+      const busy = [...this.calls.keys()].some((each) => each.startsWith(`${project}/`))
+      if (busy || this.running.get(project) !== starting) continue
+      if (browser.tabs.size === 0) {
+        await this.end(project)
+        continue
+      }
+      // A page may open one that is nobody's popup: no session can reach it.
+      const kept = new Set([browser.anchor, ...[...browser.tabs.values()].flatMap((tabs) => [...tabs.values()].map((tab) => tab.page))])
+      for (const page of browser.context.pages()) if (!kept.has(page)) void page.close().catch(() => {})
+      await this.keepCookies(project, browser)
+    }
+  }
+
+  /** Every browser is closed, and none starts again. */
+  async close(): Promise<void> {
+    this.stopped = true
+    clearInterval(this.timer)
+    this.timer = undefined
+    await Promise.all([this.cleaned, this.engine.close(), ...[...this.running.keys()].map((project) => this.end(project)), ...this.closing.values()])
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now()
+  }
+
+  private profileOf(project: string): string {
+    return join(this.deps.dir, 'profiles', project)
+  }
+
+  /** Whether the owner's session has been missing for `MISSED_LOOKS` looks. */
+  private goneFor(owner: string, here: boolean): boolean {
+    const missed = here ? 0 : (this.missed.get(owner) ?? 0) + 1
+    if (missed === 0 || missed >= MISSED_LOOKS) this.missed.delete(owner)
+    else this.missed.set(owner, missed)
+    return missed >= MISSED_LOOKS
+  }
+
+  private on<T>(caller: Caller, name: string, work: (tab: Tab) => Promise<T>): Promise<T> {
+    return this.turn(caller, name, async (owner) => {
+      const tabs = (await this.known(caller.project))?.tabs.get(owner)
+      const tab = tabs?.get(name)
+      if (tab === undefined) throw missing(name, tabs)
+      if (tab.closed) {
+        tabs!.delete(name)
+        throw new BrowserRefused(`tab ${name} closed or crashed: open the address again`)
+      }
+      try {
+        return await work(tab)
+      } finally {
+        tab.usedAt = this.now()
+      }
+    })
+  }
+
+  private async turn<T>(caller: Caller, name: string, work: (owner: string) => Promise<T>): Promise<T> {
+    const owner = ownerOf(caller)
+    if (!NAME.test(name)) throw new BrowserRefused('a tab name is up to 40 letters, digits, dots, dashes and underscores')
+    const whose = `${caller.project}/${owner}`
+    const key = `${whose}/${name}`
+    this.calls.set(whose, (this.calls.get(whose) ?? 0) + 1)
+    const before = this.turns.get(key) ?? Promise.resolve()
+    const mine = before.catch(() => {}).then(() => work(owner))
+    this.turns.set(key, mine)
+    try {
+      return await mine
+    } finally {
+      if (this.turns.get(key) === mine) this.turns.delete(key)
+      const left = this.calls.get(whose)! - 1
+      if (left === 0) this.calls.delete(whose)
+      else this.calls.set(whose, left)
+    }
+  }
+
+  private async known(project: string): Promise<Running | undefined> {
+    return this.running.get(project)?.catch(() => undefined)
+  }
+
+  private browserOf(project: string): Promise<Running> {
+    const known = this.running.get(project)
+    if (known !== undefined) return known
+    const starting = this.start(project)
+    this.running.set(project, starting)
+    starting.catch(() => {
+      if (this.running.get(project) === starting) this.running.delete(project)
+    })
+    return starting
+  }
+
+  private async start(project: string): Promise<Running> {
+    if (this.stopped) throw new BrowserRefused(STOPPING)
+    await this.cleaned
+    await this.closing.get(project)
+    const executable = await this.engine.ready(ENGINE_WAIT_MS)
+    if (this.stopped) throw new BrowserRefused(STOPPING)
+    const profile = this.profileOf(project)
+    mkdirSync(profile, { recursive: true, mode: 0o700 })
+    // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
+    for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
+    const context = await this.launch(profile, executable)
+    const saved = readCookies(join(profile, COOKIES_FILE))
+    if (saved.length > 0) await context.addCookies(saved).catch(() => this.deps.log(`browser: ${project}: the kept session cookies were not taken`))
+    const pid = await pidOf(context)
+    const browser: Running = {
+      context,
+      anchor: context.pages()[0],
+      hidden: new Hidden(),
+      tabs: new Map(),
+      pid,
+      recorded: pid === undefined ? Promise.resolve() : this.left.write(project, pid).catch(() => {}),
+      cookies: JSON.stringify(saved),
+    }
+    context.on('close', () => void this.closedItself(project, browser))
+    this.deps.log(`browser: ${project}: started${pid === undefined ? '' : `, pid ${pid}`}`)
+    return browser
+  }
+
+  /** The first launch tries Chromium's sandbox; where the system refuses it (a container, a locked down Linux) the browser goes without. */
+  private async launch(profile: string, executable: string): Promise<BrowserContext> {
+    // Loaded only here: most installs never open a page.
+    const { chromium } = await import('playwright-core')
+    const launch = (chromiumSandbox: boolean) =>
+      chromium.launchPersistentContext(profile, {
+        executablePath: executable,
+        headless: true,
+        chromiumSandbox,
+        // The library's own default is the whole environment, credentials included.
+        env: definedOnly(this.deps.env()),
+        handleSIGINT: false,
+        handleSIGTERM: false,
+        handleSIGHUP: false,
+        acceptDownloads: false,
+        viewport: VIEWPORT,
+        timeout: LAUNCH_MS,
+      })
+    if (this.sandbox) {
+      try {
+        return await launch(true)
+      } catch {
+        // Told below, once it is known that the sandbox was the reason.
+      }
+    }
+    try {
+      const context = await launch(false)
+      if (this.sandbox) this.deps.log("browser: this system does not allow Chromium's sandbox, the browser runs without it")
+      this.sandbox = false
+      return context
+    } catch (error) {
+      this.deps.log(`browser: it did not start: ${(error as Error).message.slice(0, 1_000)}`)
+      throw new BrowserRefused("the browser did not start: the reason is in Even Keel's log. Tell the user")
+    }
+  }
+
+  private keep(browser: Running, owner: string, name: string, page: Page): Tab {
+    const tab = new Tab(name, page, browser.hidden)
+    tab.usedAt = this.now()
+    const tabs = tabsOf(browser, owner)
+    tabs.set(name, tab)
+    page.on('close', () => {
+      if (tabs.get(name) === tab) tabs.delete(name)
+    })
+    page.on('popup', (popup) => {
+      if (tabs.size >= TABS_EACH) {
+        tab.note(`the page opened one more tab, which was closed: at most ${TABS_EACH} are open at once`)
+        return void popup.close().catch(() => {})
+      }
+      let number = 1
+      while (tabs.has(`popup-${number}`)) number++
+      this.keep(browser, owner, `popup-${number}`, popup)
+      tab.note(`the page opened a new tab: popup-${number}`)
+    })
+    return tab
+  }
+
+  private async keepCookies(project: string, browser: Running): Promise<void> {
+    try {
+      // Chromium drops these when it closes, and with them the sign-ins made without "remember me".
+      const cookies = JSON.stringify((await browser.context.cookies()).filter((each) => each.expires === -1))
+      if (cookies === browser.cookies) return
+      const file = join(this.profileOf(project), COOKIES_FILE)
+      writeFileSync(file, cookies, { mode: 0o600 })
+      chmodSync(file, 0o600)
+      browser.cookies = cookies
+    } catch {
+      // The browser is gone or its profile is: the cookies of the last look stay.
+    }
+  }
+
+  /** Closes the project's browser, then runs `after`; a start meanwhile waits for both. */
+  private end(project: string, after?: () => void): Promise<void> {
+    const starting = this.running.get(project)
+    this.running.delete(project)
+    const before = this.closing.get(project)
+    const work = (async () => {
+      await before
+      const browser = await starting?.catch(() => undefined)
+      if (browser !== undefined) await this.shut(project, browser)
+      after?.()
+    })()
+    const settled = work.catch(() => {}).then(() => {
+      if (this.closing.get(project) === settled) this.closing.delete(project)
+    })
+    this.closing.set(project, settled)
+    return work
+  }
+
+  private async shut(project: string, browser: Running): Promise<void> {
+    await within(this.keepCookies(project, browser), CLOSE_MS)
+    const closed = await within(browser.context.close().then(() => true, () => true), CLOSE_MS)
+    if (closed !== true && browser.pid !== undefined) {
+      this.deps.log(`browser: ${project}: it did not close in ${CLOSE_MS / 1000} s, ending pid ${browser.pid}`)
+      await killBrowser({ pid: browser.pid }, this.deps.log)
+    }
+    await browser.recorded
+    this.left.drop(project)
+    this.deps.log(`browser: ${project}: closed`)
+  }
+
+  /** It crashed, or someone ended its process: the next call starts another. */
+  private async closedItself(project: string, browser: Running): Promise<void> {
+    if ((await this.known(project)) !== browser) return
+    this.running.delete(project)
+    this.deps.log(`browser: ${project}: it stopped by itself`)
+    await browser.recorded
+    if (!this.running.has(project)) this.left.drop(project)
+  }
+}
+
+function ownerOf(caller: Caller): string {
+  if (!PROJECT.test(caller.project)) throw new BrowserRefused('the address of the browser names no project')
+  if (caller.task !== undefined && caller.task !== '') return `task:${caller.task}`
+  if (caller.chat !== undefined && caller.chat !== '') return `chat:${caller.chat}`
+  throw new BrowserRefused('the browser serves the sessions of a task or a chat that Even Keel started: this address names neither')
+}
+
+function tabsOf(browser: Running, owner: string): Map<string, Tab> {
+  let tabs = browser.tabs.get(owner)
+  if (tabs === undefined) browser.tabs.set(owner, (tabs = new Map()))
+  return tabs
+}
+
+function missing(name: string, tabs: Map<string, Tab> | undefined): BrowserRefused {
+  const others = tabs === undefined || tabs.size === 0 ? 'none is open' : `open: ${[...tabs.keys()].join(', ')}`
+  return new BrowserRefused(`there is no tab ${name} (${others}): open an address in it with tab_open. A tab closes after ${IDLE_MS / 60_000} minutes without a call; sign-ins are kept`)
+}
+
+async function pidOf(context: BrowserContext): Promise<number | undefined> {
+  try {
+    const session = await context.browser()!.newBrowserCDPSession()
+    const { processInfo } = await session.send('SystemInfo.getProcessInfo')
+    await session.detach()
+    return processInfo.find((each) => each.type === 'browser')?.id
+  } catch {
+    return undefined
+  }
+}
+
+function readCookies(file: string): Cookies {
+  try {
+    const found = JSON.parse(readFileSync(file, 'utf8')) as unknown
+    return Array.isArray(found) ? (found as Cookies) : []
+  } catch {
+    return []
+  }
+}
+
+function definedOnly(env: NodeJS.ProcessEnv): Record<string, string> {
+  return Object.fromEntries(Object.entries(env).filter((each): each is [string, string] => each[1] !== undefined))
+}
+
+function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), ms)))
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}

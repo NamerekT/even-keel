@@ -1,0 +1,85 @@
+# The browser of the sessions (BTN-2207, `src/browser/`)
+
+The `browser` package gives a session a headless Chromium on its own machine and six tools to open a page, act on it and read what changed. The page of Even Keel shows nothing of it yet but what keeps the browser from starting.
+
+## Why
+
+A browser server that answers every step with the page's whole accessibility tree costs more context than the work itself, and gives the value of a password field in plain text. Here one call takes several steps, and its answer is only what they changed.
+
+### The measurement
+
+One scenario on 2026-12-22, Linux, `playwright-core` 1.64.1: a page with a menu of 12 links, a form (name, e-mail, password, plan, a box) and a table of 25 customers; open it, fill the form, submit, see that the customer is added. Characters of the answers, the tools' descriptions aside:
+
+| How | Answers | Characters |
+| --- | --- | --- |
+| the full tree (`page.ariaSnapshot({ mode: 'ai' })`) after each step | 8 | 97,626 |
+| these tools, a step a call | 8 | 4,440 |
+| these tools, all the steps in one `tab_act` | 2 | 3,676 |
+
+The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the six tools are 2,974 characters. The tree of the fourth step held the typed password.
+
+## The package
+
+- The plugin `browser` of Even Keel's marketplace (`plugins/browser`), off by default. Its `.mcp.json` names `http://127.0.0.1:4748/browser`; the gateway knows a server entry with the path `/browser` on a local address (`isBrowserUrl`, `src/browser/server.ts`).
+- **It is answered on the machine of the session, never by the hub for it** (`GatewayDeps.browser`), so the browser is beside the session's dev server and works while the hub is away. The route is not in `hubRoutes`.
+- **The caller** is `?task=` of a chain session or `?chat=` of a project chat, put into the address by `sessionPackages`. A call with neither is refused; the probe's `initialize` is answered to anyone.
+- **The call's timeout** in the plugin is 120 s: a first call may wait 40 s for the engine and 20 s for the launch, and the steps of one call have 35 s in all.
+
+## The engine
+
+- `playwright-core` is a dependency of the build; it brings no browser. `BrowserEngine` (`engine.ts`) downloads Chromium's headless shell of the library's own build into `state/browser/engine/` with the library's installer: about 130 MB to fetch, 280 MB on the disk. An update of the library that wants another build downloads it anew.
+- **When.** The check of a project's packages (`projectPackages`, `CheckInput.browser`) asks for the engine once the package is on in a project, in the background; a call that comes first asks too and waits up to 40 s. A failure is tried again every 10 minutes, by the check and by a call. The hub's own machine downloads it as well, also when only another machine runs the project's sessions.
+- **What keeps it** is a notice, `browser.installing`, `browser.offline`, `browser.installFailed` or `browser.noLibraries` with the library and the command to run. The page shows it in the package's row of the project (`PackageProblem` of the kind `browser`): a lamp on the folded row, the reason and the command to copy inside, a muted note while it downloads; the shared catalog shows nothing of it, a machine's problem being the project's. It never holds the chain and makes no entry in the event log. The session that calls a tool gets the same in words.
+- **A machine elsewhere** sends the hub only the problems that hold a chain (`heldPackages`), so its browser's problem does not show on the hub's page; its sessions are told.
+- **`npm run storage` and the backup** do not know the folder: a backup is a copy of the database (`docs/storage/backup.md`), and `config-export` writes settings and projects only.
+
+### Docker
+
+The image carries the libraries of Chromium and two fonts, which a container cannot add by itself; the engine is downloaded into the state folder in the volume, so an install without the package stays without its 280 MB and an update of the image does not lose it. A container usually refuses Chromium's sandbox (below).
+
+Seen on 2026-12-22 in an image of this build, as its user `node`: the engine downloaded and a form filled ([verified/packages.md](verified/packages.md)).
+
+## The processes
+
+`Browsers` (`host.ts`) keeps one browser a project, started by the first call that opens a tab.
+
+- **It closes** with its last tab. A tab closes after 15 minutes without a call (`IDLE_MS`), when its session has ended (`liveCallers`: missing from two looks 30 s apart, since one look may fall into a restart of the session) and by `tab_close`.
+- **With the service.** `Packages.close()` closes every browser; one that does not close in 5 s is killed with everything under it (`killBrowser`: `taskkill /T` on Windows, the descendants elsewhere). A service that was killed leaves nobody to do so: Chromium quits when its pipe to the service breaks, and for one that did not, the pid and start time in `state/browser/running/` let the next start end it, only on a sure match of both. A download at work is ended too.
+- **The sandbox.** The first launch asks for Chromium's own; where the system refuses it (a container, a Linux that forbids unprivileged user namespaces) the browser runs without it, and the log says so once. A page then has only the renderer's own limits between it and the service's user: a session should open what it works on, not the open web.
+- **The environment** is `sessionBase`, without the credentials of the service.
+
+## The profile
+
+- `state/browser/profiles/<project id>/`, a folder only its owner reads, one a project on each machine: a sign-in one session makes is there for the next. Chromium drops the cookies of a session when it closes, so they are kept in `session-cookies.json` beside it.
+- **Tabs are not shared, sign-ins are**: two sessions of a project see one another's cookies, never a tab.
+- **Sign out everywhere** is `MachineServices.browser.signOut(project)`: the browser is closed and the profile deleted. No route of the hub calls it yet.
+- A removed project's profile stays on the disk until it is deleted by hand.
+
+## The tools
+
+| Tool | What it answers |
+| --- | --- |
+| `tab_open` | the list of the page: a line for each thing to read, a ref (`e12`) on what can be pressed or typed into; at most 6,000 characters |
+| `tab_act` | what up to 20 steps changed; at most 3,000 characters |
+| `tab_look` | the list again, with `find` only the lines with all the words, with `in` only one element's inside |
+| `tab_shot` | a JPEG of the visible part, one element (`on`) or the whole page (`full`) |
+| `tab_list`, `tab_close` | the caller's tabs, at most 8 (`TABS_EACH`) |
+
+- **The steps** (`steps.ts`): `click`, `type`, `press`, `select`, `scroll`, `hover`, `wait`, `back`, `reload`. A batch is checked whole before its first step. It stops at the first that fails: the answer says which, why, how many were done and how many were not, and still tells what changed.
+- **What changed** (`changesOf`, `snapshot.ts`): the new address, `~` changed, `+` new and `-` gone lines, then new console errors and failed requests, each told once. A new page, or one redrawn for the most part, is answered with its list.
+- **When it is read.** After the steps `Tab.settle` waits until the requests they started are over and the document has not changed for 150 ms, 3 s at most, 10 s while a new page loads. A page that changes later is what the step `wait` is for.
+- **What is cut is named**: the count of lines left out and how to see them.
+- Every answer with a page's text opens with a line that marks it as data, not instructions.
+- **A popup** becomes a tab of the same caller, `popup-1` and on. Downloads are refused, only http and https addresses open.
+
+## Passwords
+
+- The accessibility tree gives the value of a password field in plain text, as the field's value and inside the name of an element it labels. `Hidden` (`hidden.ts`) collects the values of the password fields of every frame before and after each reading and replaces them with `•••` in every text a session gets: the list, addresses, titles, console errors, reasons of a failure. A field stays marked after the page's "show password" made it a text field; `autocomplete` with `current-password`, `new-password` or `one-time-code` marks one too.
+- A frame that did not answer in time leaves the reading *blind*: the values of all its text fields are hidden then.
+- A picture draws a marked field as dots. **A password the page itself prints as plain text is in the picture**: text can be hidden, pixels cannot.
+- What a step types is never repeated, neither in an answer nor in the log: a failure is told in words of our own (`reasonOf`), since the library's message holds the typed text.
+- The session that types a password knows it all the same: it came through the model.
+
+## Tests
+
+`src/browser/*.test.ts` run on the real headless shell and a local page (`engine.fixture.ts`): `npx playwright-core install chromium-headless-shell` once. A workstation without it skips them, CI has to have it. Do not raise `playwright-core` alone: it and `playwright` drive one build of the engine.

@@ -318,6 +318,12 @@ export interface MachineRoots {
   remove(folder: string): Promise<RootsView>
 }
 
+/** The browser of the machine's sessions (BTN-2207). */
+export interface MachineBrowser {
+  /** Closes the project's browser and deletes its profile: every sign-in goes. */
+  signOut(project: string): Promise<void>
+}
+
 /**
  * What the hub's page, hooks and chat ask of a machine besides the chain's port (`docs/machines/seam.md`, "The seam"): each
  * member is the link's command `<group>.<member>` with `{args}`, its value in `command.done` as for `port.*`.
@@ -335,6 +341,7 @@ export interface MachineServices {
   roots: MachineRoots
   history: MachineHistory
   leaks: MachineLeaks
+  browser: MachineBrowser
 }
 
 export const SERVICE_COMMANDS = {
@@ -354,6 +361,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
+  browser: ['signOut'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

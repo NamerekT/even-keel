@@ -255,6 +255,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         })
       },
     },
+    browser: { signOut: (project) => ctx.packages.signOutBrowser(project) },
   }
 }
 

@@ -8,13 +8,13 @@ import { useOptimistic } from '../live/useOptimistic.js'
 import { Inherit, Switch } from '../pages/settingsParts.js'
 import { projectLabel } from '../state.js'
 import { useBackdropClose } from '../ui/backdrop.js'
-import { Band, EmptyState } from '../ui/blocks.js'
+import { Band, CommandBlock, EmptyState } from '../ui/blocks.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage, AddPlugin } from './AddPackage.js'
 import { LogbookOfferDialog, useLogbookOffer } from './logbookOffer.js'
 import { aboutPackage, PACKAGE_PARAM, projectGroups, projectIssues, type PackageIssue, type ProjectGroup } from './packageGroups.js'
 import { BuiltInTag, GroupBox, IssueBands, PackageBrings, PackageLine, PackageSettings, problemTip, rowId } from './PackagesParts.js'
-import { choiceLabel, choiceTip, passes, problemText, trackerDoubled, trackerPackage, type TrackerChoice } from './packageView.js'
+import { choiceLabel, choiceTip, passes, problemCommand, problemText, trackerDoubled, trackerPackage, type TrackerChoice } from './packageView.js'
 import { useRowFocus } from './useRowFocus.js'
 import '../pages/settings.css'
 import { CloseIcon } from '../ui/icons.js'
@@ -233,6 +233,8 @@ function ProjectLine({ pkg, about, cell, project, open, alert, onToggle }: LineP
   // A server still starting passes in seconds after every service start: a spinner by the switch, not a problem.
   const probing = cell.enabled && cell.problems.some((each) => each.kind === 'probing')
   const problems = cell.enabled ? cell.problems.filter((each) => each.kind !== 'probing') : []
+  // It does not hold the chain, so it is not in the list above: only the lamp tells of it on a folded row.
+  const noBrowser = problems.some((each) => each.kind === 'browser' && !passes(each))
   const aside = (
     <>
       {probing && (
@@ -254,19 +256,23 @@ function ProjectLine({ pkg, about, cell, project, open, alert, onToggle }: LineP
   )
 
   return (
-    <PackageLine pkg={pkg} about={about} id={rowId(SCOPE, pkg.name)} open={open} alert={alert} onToggle={onToggle} aside={aside}>
+    <PackageLine pkg={pkg} about={about} id={rowId(SCOPE, pkg.name)} open={open} alert={alert || noBrowser} onToggle={onToggle} aside={aside}>
       {() => (
         <>
           <PackageBrings pkg={pkg} />
           {problems.length > 0 && (
             <ul className="packages__problems">
-              {problems.map((problem) => (
-                <li key={JSON.stringify(problem)}>
-                  <Tipped tip={problemTip(problem)} focusable inline>
-                    {problemText(problem)}
-                  </Tipped>
-                </li>
-              ))}
+              {problems.map((problem) => {
+                const command = problemCommand(problem)
+                return (
+                  <li key={JSON.stringify(problem)} className={passes(problem) ? 'packages__problem--passes' : undefined}>
+                    <Tipped tip={problemTip(problem)} focusable inline>
+                      {problemText(problem)}
+                    </Tipped>
+                    {command !== undefined && <CommandBlock command={command} className="packages__problem-command" />}
+                  </li>
+                )
+              })}
             </ul>
           )}
           {pkg.offered !== true && <PackageSettings pkg={pkg} project={project} values={cell.own} />}

@@ -1,0 +1,207 @@
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { descendantsOf, isAlive } from '../claude/tree.js'
+import { processStartedAt } from '../codex/process.js'
+import { site, testEngine, type Site } from './engine.fixture.js'
+import { Browsers, IDLE_MS, TABS_EACH, type Caller } from './host.js'
+import { RunningBrowsers } from './left.js'
+import { stepsOf } from './steps.js'
+
+const engine = testEngine()
+const ONE: Caller = { project: 'p1', task: 'ABC-1' }
+const TWO: Caller = { project: 'p1', task: 'ABC-2' }
+
+describe.skipIf(engine === undefined)('Browsers', () => {
+  let polls = 0
+  let local: Site
+  let dir: string
+  let now: number
+  let live: Set<string> | undefined
+  let browsers: Browsers
+  const log: string[] = []
+  const make = () =>
+    new Browsers({
+      dir,
+      env: () => process.env,
+      live: () => live,
+      log: (line) => log.push(line),
+      onChange: () => {},
+      now: () => now,
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, close: async () => {} },
+    })
+  /** The browser's process and all under it. */
+  const processes = async (project = 'p1'): Promise<number[]> => {
+    const file = join(dir, 'running', `${project}.json`)
+    await vi.waitFor(() => expect(existsSync(file)).toBe(true), 5_000)
+    const { pid } = JSON.parse(readFileSync(file, 'utf8')) as { pid: number }
+    const under = (await descendantsOf({ pid }, () => {})) ?? []
+    expect(under.length).toBeGreaterThan(0)
+    return [pid, ...under.map((each) => each.pid)]
+  }
+  const gone = (pids: number[]) => vi.waitFor(() => expect(pids.filter((pid) => isAlive(pid))).toEqual([]), 5_000)
+  const act = (caller: Caller, ...steps: unknown[]) => browsers.act(caller, 'main', stepsOf(steps))
+
+  beforeAll(async () => {
+    local = await site({
+      '/': '<title>Start</title><h1>Start</h1>',
+      '/in': (_req, res) => res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': ['kept=1; Max-Age=86400', 'session=1'] }).end('<h1>Signed in</h1>'),
+      '/who': (req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<p>cookies: ${(req.headers.cookie ?? 'none').split('; ').sort().join(', ')}</p>`),
+      '/opens': '<title>Opens</title><a href="/" target="_blank" rel="opener">With opener</a><br><a href="/" target="_blank" rel="noopener">Without opener</a><br><a href="/polls">Polling</a>',
+      '/polls': "<script>setInterval(() => fetch('/poll'), 30)</script>",
+      '/poll': (_req, res) => (polls++, res.end()),
+    })
+  })
+  afterAll(() => local.close())
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-browser-'))
+    now = 1_000_000
+    live = new Set(['ABC-1', 'ABC-2', 'chat-1'])
+    log.length = 0
+    browsers = make()
+  })
+  afterEach(async () => {
+    await browsers.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
+
+  it('shows a session only its own tabs', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    expect(await browsers.list(ONE)).toEqual([`main: ${local.origin}/ "Start"`])
+    expect(await browsers.list(TWO)).toEqual([])
+    expect(await browsers.list({ project: 'p2', task: 'ABC-1' })).toEqual([])
+    expect(await browsers.list({ project: 'p1', chat: 'ABC-1' })).toEqual([])
+    await expect(browsers.look(TWO, 'main', {})).rejects.toThrow('there is no tab main (none is open)')
+    await expect(browsers.act(TWO, 'main', stepsOf([{ do: 'reload' }]))).rejects.toThrow('there is no tab main')
+    await expect(browsers.shot(TWO, 'main', {})).rejects.toThrow('there is no tab main')
+    await expect(browsers.closeTab(TWO, 'main')).rejects.toThrow('there is no tab main')
+    await browsers.open(TWO, 'main', `${local.origin}/opens`)
+    expect(await browsers.look(ONE, 'main', {})).toContain('"Start"')
+  })
+
+  it.each([{ project: 'p1' }, { project: '../p1', task: 'ABC-1' }, { project: '', task: 'ABC-1' }])('refuses a caller it cannot name: %j', async (caller) => {
+    await expect(browsers.open(caller, 'main', `${local.origin}/`)).rejects.toThrow(/names no project|names neither/)
+    await expect(browsers.list(caller)).rejects.toThrow()
+    expect(existsSync(join(dir, 'profiles'))).toBe(false)
+  })
+
+  it('closes an idle tab, then the browser with none left', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const pids = await processes()
+    now += IDLE_MS - 1
+    await browsers.sweep()
+    await browsers.look(ONE, 'main', {})
+    now += IDLE_MS - 1
+    await browsers.sweep()
+    expect(await browsers.list(ONE)).toHaveLength(1)
+    now += 1
+    await browsers.sweep()
+    expect(await browsers.list(ONE)).toEqual([])
+    await gone(pids)
+    expect(readdirSync(join(dir, 'running'))).toEqual([])
+  })
+
+  it('closes the tabs of an ended session after two looks, and nothing while the sessions are not read', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    await browsers.open(TWO, 'main', `${local.origin}/`)
+    live = undefined
+    await browsers.sweep()
+    await browsers.sweep()
+    live = new Set(['ABC-2'])
+    await browsers.sweep()
+    expect(await browsers.list(ONE)).toHaveLength(1)
+    await browsers.sweep()
+    expect(await browsers.list(ONE)).toEqual([])
+    expect(await browsers.list(TWO)).toHaveLength(1)
+  })
+
+  it('leaves no process after a stop, and starts none after it', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const pids = await processes()
+    await browsers.close()
+    await gone(pids)
+    await expect(browsers.open(ONE, 'main', `${local.origin}/`)).rejects.toThrow('Even Keel is stopping')
+  })
+
+  it('starts another browser after a crash', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const pids = await processes()
+    process.kill(pids[0]!, 'SIGKILL')
+    await gone(pids)
+    await vi.waitFor(() => expect(log.join('\n')).toContain('it stopped by itself'))
+    await expect(browsers.look(ONE, 'main', {})).rejects.toThrow('there is no tab main')
+    expect(await browsers.open(ONE, 'main', `${local.origin}/`)).toContain('"Start"')
+  })
+
+  it('keeps the sign-ins over a close, by project, until signed out everywhere', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/in`)
+    await browsers.close()
+    browsers = make()
+    expect(await browsers.open(TWO, 'main', `${local.origin}/who`)).toContain('cookies: kept=1, session=1')
+    expect(await browsers.open({ project: 'p2', task: 'ABC-1' }, 'main', `${local.origin}/who`)).toContain('cookies: none')
+    await browsers.signOut('p1')
+    expect(existsSync(join(dir, 'profiles', 'p1'))).toBe(false)
+    expect(await browsers.open(TWO, 'main', `${local.origin}/who`)).toContain('cookies: none')
+    await browsers.signOut('../profiles')
+    expect(existsSync(join(dir, 'profiles', 'p2'))).toBe(true)
+  })
+
+  it.each(['With opener', 'Without opener'])('gives the session a tab the page opened: %s', async (link) => {
+    await browsers.open(ONE, 'main', `${local.origin}/opens`)
+    const { text } = await act(ONE, { do: 'click', on: `text=${link}` })
+    expect(text).toContain('the page opened a new tab: popup-1')
+    expect(await browsers.look(ONE, 'popup-1', {})).toContain('heading "Start"')
+    expect(await browsers.list(TWO)).toEqual([])
+  })
+
+  it('closes a page no session can reach: one opened with Ctrl is nobody’s popup', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/opens`)
+    await act(ONE, { do: 'press', on: 'text=Polling', text: 'Control+Enter' })
+    await vi.waitFor(() => expect(polls).toBeGreaterThan(2), 5_000)
+    await browsers.sweep()
+    await vi.waitFor(async () => {
+      const before = polls
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(polls).toBe(before)
+    }, 5_000)
+    expect(await browsers.list(ONE)).toHaveLength(1)
+  })
+
+  it('refuses one tab too many, and closes one the page opens past the limit', async () => {
+    for (let index = 1; index < TABS_EACH; index++) await browsers.open(ONE, `t${index}`, 'about:blank')
+    await browsers.open(ONE, 'main', `${local.origin}/opens`)
+    await expect(browsers.open(ONE, 'more', 'about:blank')).rejects.toThrow(`at most ${TABS_EACH} tabs`)
+    expect((await act(ONE, { do: 'click', on: 'text=With opener' })).text).toContain('the page opened one more tab, which was closed')
+    expect(await browsers.list(ONE)).toHaveLength(TABS_EACH)
+    await browsers.closeTab(ONE, 't1')
+    await browsers.open(ONE, 'more', 'about:blank')
+  })
+})
+
+describe('RunningBrowsers', () => {
+  let dir: string
+  beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'even-keel-left-'))))
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('ends a browser an earlier service left, and no process that only has its pid', async () => {
+    const sleeper = () => spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { stdio: 'ignore' })
+    const [left, foreign] = [sleeper(), sleeper()]
+    try {
+      const running = new RunningBrowsers(dir, () => {})
+      await running.write('p1', left.pid!)
+      const startedAt = (await processStartedAt(foreign.pid!))! - 60_000
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'p2.json'), JSON.stringify({ pid: foreign.pid, startedAt }))
+      writeFileSync(join(dir, 'p3.json'), 'broken')
+      await running.killLeft()
+      await vi.waitFor(() => expect(isAlive(left.pid)).toBe(false), 5_000)
+      expect(isAlive(foreign.pid)).toBe(true)
+      expect(readdirSync(dir)).toEqual([])
+    } finally {
+      left.kill('SIGKILL')
+      foreign.kill('SIGKILL')
+    }
+  })
+})

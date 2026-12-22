@@ -56,3 +56,9 @@ To check, on the bench hub: start a project chat and have it call `tasks_list`; 
 Even Keel's own packages are listed before they are installed, and the switch installs them (`docs/packages/page.md`, "Even Keel's own packages are always listed"). Checked by unit tests on a marketplace in a temporary folder (`src/packages/own.test.ts`) and on the page's fake data. Assumed: on a running Even Keel the switch of a package with an npm server brings it up in the same row, and the project's next session has its tools; Remove puts the row back as "not installed", and a restart does not install it again.
 
 To check, on the bench hub: with `huly` or `github` not in the catalog, turn it on in one project, watch the row until its version shows, start a task there and see the server's tools in it; then Remove, restart the service and see the row off, with no folder of the package in `state/packages/`.
+
+## The sessions' browser under a service and on macOS (BTN-2207)
+
+The `browser` package starts a headless Chromium on the session's machine (`docs/browser.md`). Its tests run on the real headless shell on Linux, and CI runs them on macOS too, from a plain process, not under a service; on Windows nothing has run it. Assumed: the browser starts under the Windows service (session 0) and under launchd; Chromium quits by itself when the service is killed with `Process.Kill()`, since its pipe to the service breaks, and what stays is ended by the next start through `state/browser/running/`; the page's row shows the download and clears once the engine is there; a session of each agent sees the tools and uses them.
+
+To check, on the bench hub: turn `browser` on in one project, watch its row until the download is over, and have a task open its dev server's page, fill a form and take a picture; restart the service in the middle, on Windows by killing it, and look for processes of the headless shell left behind.

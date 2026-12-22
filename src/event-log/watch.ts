@@ -75,8 +75,8 @@ export const GRACE_MS = 10 * 60_000
  */
 export const BLINK_MS = 5_000
 
-/** Problems that pass by themselves, and one that is the agent's, not a problem to fix: no entry. */
-const UNLOGGED = new Set<PackageProblem['kind']>(['installing', 'probing', 'unsupported'])
+/** Problems that pass by themselves, one that is the agent's, not a problem to fix, and the browser's, which stops nothing: no entry. */
+const UNLOGGED = new Set<PackageProblem['kind']>(['installing', 'probing', 'unsupported', 'browser'])
 
 /** A chain paused on the limit or a red main: its event says so (`pageEvents`), the chain's own entry would repeat it. */
 const toldElsewhere = (error: Notice) => error.code === 'chain.limitSpent' || (/^(ci|check)\./.test(error.code) && 'commit' in error.params)

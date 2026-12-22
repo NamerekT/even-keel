@@ -435,6 +435,14 @@
   cursor: help;
 }
 
+.packages__problem--passes {
+  color: var(--fg-muted);
+}
+
+.packages__problem-command {
+  margin-top: 6px;
+}
+
 .packages__details-actions {
   display: flex;
   flex-wrap: wrap;
