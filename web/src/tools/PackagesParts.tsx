@@ -129,6 +129,8 @@ export function GroupBox({ group, count = group.packages.length, column, childre
 
 interface LineProps {
   pkg: PackageView
+  /** What the package is for (`aboutPackage`); `null` — only its name. */
+  about: string | null
   /** The id the problems link to. */
   id: string
   open: boolean
@@ -141,8 +143,8 @@ interface LineProps {
   children: () => ReactNode
 }
 
-/** One package on one line: its name never pushes the controls onto a second one. */
-export function PackageLine({ pkg, id, open, onToggle, alert = false, aside, children }: LineProps) {
+/** One package on one line, what it is for muted under it: its name never pushes the controls onto a second one. */
+export function PackageLine({ pkg, about, id, open, onToggle, alert = false, aside, children }: LineProps) {
   return (
     <li id={id} className={pkg.removed ? 'packages__line packages__line--removed' : 'packages__line'}>
       <div className="packages__line-main">
@@ -152,6 +154,7 @@ export function PackageLine({ pkg, id, open, onToggle, alert = false, aside, chi
         </FoldToggle>
         <PackageMeta pkg={pkg} />
         <span className="packages__aside">{aside}</span>
+        {about !== null && <span className="packages__about">{about}</span>}
       </div>
       <FoldBody id={`${id}-details`} open={open}>
         {() => <div className="packages__details">{children()}</div>}
@@ -160,9 +163,10 @@ export function PackageLine({ pkg, id, open, onToggle, alert = false, aside, chi
   )
 }
 
-/** The version, a newer one, an install under way: a muted strip after the name. */
+/** The version, a newer one, an install under way or failed: a muted strip after the name. */
 function PackageMeta({ pkg }: { pkg: PackageView }) {
-  const version = pkg.version ?? (pkg.installed || pkg.installing ? null : t.packages.notInstalled)
+  const failed = pkg.installing ? null : pkg.error
+  const version = pkg.version ?? (pkg.installed || pkg.installing || failed !== null ? null : t.packages.notInstalled)
   return (
     <span className="packages__meta">
       {version !== null && <span className="packages__version">{version}</span>}
@@ -172,6 +176,11 @@ function PackageMeta({ pkg }: { pkg: PackageView }) {
         </Tipped>
       )}
       {pkg.installing && <span className="packages__busy">{t.packages.installing}</span>}
+      {failed !== null && (
+        <Tipped className="packages__failed" tip={say(failed)} focusable inline>
+          {t.packages.problem.installFailed}
+        </Tipped>
+      )}
       {pkg.removed && <span className="packages__version">{t.packages.removed}</span>}
       {pkg.unpinned.length > 0 && !pkg.installing && (
         <Tipped className="chip packages__unpinned" tip={t.packages.unpinnedTip(pkg.unpinned.join(', '))} focusable inline>

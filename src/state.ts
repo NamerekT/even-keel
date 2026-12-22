@@ -733,6 +733,8 @@ export interface PackagesView {
 export interface PackageView {
   name: string
   kind: 'plugin' | 'mcp'
+  /** A plugin of Even Keel's own marketplace that is off and not installed (BTN-2223): its first switch on adds and installs it. */
+  offered?: true
   /** Has a current install; an MCP server outside npm has one without a version. */
   installed: boolean
   version: string | null

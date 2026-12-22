@@ -86,6 +86,20 @@ export const toolsEN: Messages['tools'] = {
 
 export const packagesEN: Messages['packages'] = {
     heading: 'Packages',
+    /** What Even Keel's own plugins are for, by short name: a plugin of its marketplace without a line fails a test. */
+    about: {
+      huly: 'Huly’s own tools for tasks and projects, for a project whose tasks are in Huly.',
+      github: 'GitHub’s own tools for issues, for a project whose tasks are in GitHub Issues.',
+      linear: 'Linear’s own tools for issues, for a project whose tasks are in Linear.',
+      gitlab: 'Tools for GitLab issues, for a project whose tasks are in GitLab.',
+      jira: 'Atlassian’s own tools for Jira, for a project whose tasks are in Jira Cloud.',
+      forgejo: 'Tools for Forgejo, Gitea and Codeberg issues, for a project whose tasks are there.',
+      tasks: 'Sessions read, create and update tasks of any tracker with one small set of tools.',
+      logbook: 'Sessions find and read what earlier sessions of the project did, on any machine.',
+      secrets: 'A session asks you for a key or a password on the page and never sees the value.',
+      'agent-bridge': 'Handoffs, chat messages while a session works, checks before a merge.',
+      tally: 'A session audits the project’s past sessions by Even Keel’s stats.',
+    },
     hint: 'Plugins and MCP servers Even Keel gives every chain session at launch. MCP servers run behind a local gateway on 127.0.0.1: the keys stay in Even Keel and never reach a session. A running task stays on the versions it started with.',
     manual: 'Sessions started by hand get none of these',
     manualTip: 'A session you start yourself lives by its own settings.json and settings.local.json; Even Keel does not write there.',
@@ -120,7 +134,7 @@ export const packagesEN: Messages['packages'] = {
     details: (name: string) => `Details of ${name}`,
     catalog: 'Package catalog',
     catalogHint:
-      'Everything that changes a package for every project at once: install, update, the default, the shared values of its settings and the keys. A package in one project is turned on in the project’s settings → Sessions → Project packages, the first button of the tab.',
+      'Everything that changes a package for every project at once: install, update, the default, the shared values of its settings and the keys. Even Keel’s own packages are always listed; one that is off is not downloaded until you turn it on. A package in one project is turned on in the project’s settings → Sessions → Project packages, the first button of the tab.',
     checkAll: 'Check all',
     checkAllTip:
       'Fetch the plugins’ marketplaces again and show where a newer version is; it installs nothing — Update all or a row’s Update does. A newer npm version of an MCP server is found and installed by its row’s Check.',
@@ -134,6 +148,8 @@ export const packagesEN: Messages['packages'] = {
     group: { own: 'Even Keel', mcp: 'MCP servers' },
     byDefault: 'Default',
     byDefaultTip: 'On in every project that does not turn it off.',
+    offeredTip: 'Turn it on to download and install the package for every project that does not turn it off.',
+    offeredProjectTip: 'Turn it on to download and install the package for this project only.',
     builtIn: 'built in',
     builtInTip:
       'Part of Even Keel: every project has it, and it is neither turned off nor removed. It brings only hooks — handoffs by context size, chat messages mid-turn, the check before a merge, the standards, the status line of the badge — and each of them is turned off by its own setting. In a session started by hand the hooks stay silent.',
@@ -230,7 +246,7 @@ export const packagesEN: Messages['packages'] = {
     add: 'Add',
     addOpen: 'Add a package',
     addKind: {
-      plugin: { title: 'Plugin', hint: 'Even Keel’s own or from a marketplace Claude Code knows: its skills, hooks and commands, and its MCP servers.' },
+      plugin: { title: 'Plugin', hint: 'From a marketplace Claude Code knows: its skills, hooks and commands, and its MCP servers.' },
       mcp: { title: 'MCP server', hint: 'An address or a command: Even Keel reaches it through its gateway and keeps its keys.' },
     },
     back: 'Back',
@@ -238,9 +254,9 @@ export const packagesEN: Messages['packages'] = {
     close: 'Close',
     plugin: 'Plugin',
     pluginSearch: 'Plugin or marketplace',
-    pluginNone: 'Nothing found. The list is Even Keel’s plugins and those of the marketplaces Claude Code knows; a marketplace just added there shows up within a minute.',
+    pluginNone: 'Nothing found. The list is the plugins of the marketplaces Claude Code knows, Even Keel’s own are in the catalog already; a marketplace just added there shows up within a minute.',
     noAvailable:
-      'Every plugin of Even Keel and of the marketplaces Claude Code knows is in the catalog already. A marketplace added in Claude Code (claude plugin marketplace add) shows up here within a minute.',
+      'Every plugin of the marketplaces Claude Code knows is in the catalog already, and Even Keel’s own are always there. A marketplace added in Claude Code (claude plugin marketplace add) shows up here within a minute.',
     serverName: 'Name',
     serverNameHint: 'Letters, digits, - and _. Sessions see its tools as mcp__<name>__….',
     transport: 'Connection',

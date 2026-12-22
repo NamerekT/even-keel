@@ -26,13 +26,16 @@ export interface ChatPackageGroup extends Pick<PackageGroup, 'kind' | 'marketpla
   rows: ChatPackageRow[]
 }
 
-/** The project's packages by group as a chat sees them: each with the chat's own value, the outcome and its source. */
+/**
+ * The project's packages by group as a chat sees them: each with the chat's own value, the outcome and its source.
+ * One not installed yet is left out: a chat's choice installs nothing (BTN-2223).
+ */
 export function chatPackageGroups(view: PackagesView, project: string, own: OwnPackages): ChatPackageGroup[] {
   const cells = view.projects[project]?.cells ?? {}
-  return projectGroups(view, project).map((group) => ({
+  const groups = projectGroups(view, project).map((group) => ({
     kind: group.kind,
     marketplace: group.marketplace,
-    rows: [...group.packages, ...group.folded].map((pkg): ChatPackageRow => {
+    rows: [...group.packages, ...group.folded].filter((pkg) => pkg.offered !== true).map((pkg): ChatPackageRow => {
       const found = cells[pkg.name]
       const above = pkg.builtIn
         ? { enabled: true, source: 'builtIn' as const }
@@ -49,12 +52,13 @@ export function chatPackageGroups(view: PackagesView, project: string, own: OwnP
       }
     }),
   }))
+  return groups.filter((group) => group.rows.length > 0)
 }
 
 /** The chat's own values of packages the project no longer has: out of the catalog or removed. The session gets none. */
 export function goneChoices(view: PackagesView, project: string, own: OwnPackages): { name: string; on: boolean }[] {
   const cells = view.projects[project]?.cells ?? {}
-  const live = new Set(view.packages.filter((each) => !each.removed && cells[each.name] !== undefined).map((each) => each.name))
+  const live = new Set(view.packages.filter((each) => !each.removed && each.offered !== true && cells[each.name] !== undefined).map((each) => each.name))
   return Object.entries(own)
     .filter(([name]) => !live.has(name))
     .map(([name, on]) => ({ name, on }))

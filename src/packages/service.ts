@@ -14,8 +14,9 @@ import { applySettings, keysOf, substitute, upsertEnv, type KeyRules } from './k
 import { ensureMarketplace, otherPlugins, pluginDir, routeOf, serverOwners, sessionPackages, sessionReach } from './launch.js'
 import { catalogFor, followCatalog, type CatalogBrief } from './follow.js'
 import { Installs } from './installs.js'
-import { current, defaultsOf, installsFor, keepBuiltIn, OWN_SKILLS_PACKAGE, packageSettings, pluginKey, retireCheckpoint, retireOwnSkills, unpinned, type OwnPackages, type PackagesFile, type ServerEntry, type SessionReach } from './model.js'
+import { current, defaultsOf, installsFor, keepBuiltIn, OWN_SKILLS_PACKAGE, packageSettings, pluginKey, retireCheckpoint, retireOwnSkills, unpinned, type OwnPackages, type PackageInstall, type PackagesFile, type ServerEntry, type SessionReach } from './model.js'
 import { repoImports, seedCatalog, SERVER_NAME } from './repo-reads.js'
+import { dropIdle, forgetChoices, offeredCell, offeredPlugins, offeredView, ownPlugins, type OwnPlugin } from './own.js'
 import { Pins } from './pins.js'
 import { pageSettings } from './settings.js'
 import { availablePlugins, builtInPackage, FETCHED, knowsMarketplace, locatePlugin, ownMarketplace, ownPackage, pluginOffer, readJson, serversIn, TASKS_PLUGIN } from './plugins.js'
@@ -95,7 +96,7 @@ export class Packages {
   private readonly probes: Probes
   private gatewayError: Notice | null = null
   private imports: Record<string, string[]> = {}
-  private plugins: { at: number; list: PackagesView['available']; marketplace: PackagesView['marketplace'] } | undefined
+  private plugins: { at: number; list: PackagesView['available']; own: OwnPlugin[]; marketplace: PackagesView['marketplace'] } | undefined
   private offers: { at: number; byName: Map<string, Offer> } | undefined
   private readonly checks = new PassMemo()
   private readonly runs = new RunMemo()
@@ -144,7 +145,7 @@ export class Packages {
     })
   }
 
-  /** Listens, installs every package with no install yet and again every install whose folder is gone, and reads the repositories' `.mcp.json` to offer. */
+  /** Listens, installs every package with no install yet (an own one only while it is on somewhere, BTN-2223) and again every install whose folder is gone, and reads the repositories' `.mcp.json` to offer. */
   async start(): Promise<void> {
     try {
       await this.gateway.listen(this.deps.port)
@@ -155,6 +156,8 @@ export class Packages {
       this.gatewayError = noticeOf(error)
       this.deps.log(`mcp gateway: ${(error as Error).message}`)
     }
+    const idle = Object.keys(this.file.packages).filter((name) => this.dropIdle(name))
+    if (idle.length > 0) this.save()
     for (const [name, record] of Object.entries(this.file.packages)) if (record.removed !== true && record.installs.length === 0) void this.install(name).catch(() => {})
     this.ownCurrent()
     // After the newer versions: one installed anew needs no copy of the old.
@@ -226,8 +229,12 @@ export class Packages {
     await this.readImports()
   }
 
+  /** The catalog's packages, and Even Keel's own plugins it lacks as rows that are off (BTN-2223): only the view has those. */
   view(): PackagesView {
-    const packages: PackageView[] = Object.entries(this.file.packages).map(([name, record]) => {
+    const offered = this.offered()
+    const names = new Set(offered.map((each) => each.name))
+    const listed = Object.entries(this.file.packages).filter(([name]) => !names.has(name))
+    const packages: PackageView[] = listed.map(([name, record]) => {
       const install = current(record)
       const offer = record.plugin === undefined || record.removed === true ? undefined : this.offerOf(name, record.plugin)
       return {
@@ -251,9 +258,45 @@ export class Packages {
         builtIn: name === this.builtIn,
       }
     })
-    const projects = Object.fromEntries(Object.keys(this.deps.repos).map((project) => [project, this.check(project)]))
+    const cells = Object.fromEntries(offered.map((each) => [each.name, offeredCell()]))
+    const projects = Object.fromEntries(
+      Object.keys(this.deps.repos).map((project) => {
+        const found = this.check(project)
+        return [project, { ...found, cells: { ...found.cells, ...cells } }]
+      }),
+    )
     const { marketplace } = this.marketplaces()
-    return { gateway: this.gatewayError, packages, projects, keys: this.keys(), available: this.available(), marketplace, imports: this.imports }
+    return { gateway: this.gatewayError, packages: [...packages, ...offered.map(offeredView)], projects, keys: this.keys(), available: this.available(), marketplace, imports: this.imports }
+  }
+
+  /** Even Keel's own plugins the catalog lacks; none on a machine elsewhere, which follows the hub's catalog. */
+  private offered(): OwnPlugin[] {
+    return this.deps.hub === false ? [] : offeredPlugins(this.file, this.marketplaces().own)
+  }
+
+  /** Whether the package is a plugin of Even Keel's own marketplace, installed only while it is on somewhere. */
+  private isOwn(name: string): boolean {
+    return this.deps.hub !== false && this.marketplaces().own.some((each) => each.name === name)
+  }
+
+  /** An own package with no install that is on nowhere any more leaves the catalog: its row is the marketplace's again. */
+  private dropIdle(name: string): boolean {
+    if (!this.isOwn(name) || this.installs.installing.has(name) || !dropIdle(this.file, name)) return false
+    this.forgetOutcome(name)
+    return true
+  }
+
+  private forgetOutcome(name: string): void {
+    this.installs.errors.delete(name)
+    this.notes.delete(name)
+  }
+
+  /** After a switch of a package in the catalog: an own one turned on without an install gets it, one off everywhere goes. */
+  private switched(name: string, on: boolean): void {
+    const record = this.file.packages[name]
+    if (on && record?.installs.length === 0 && this.isOwn(name) && !this.installs.installing.has(name)) void this.install(name).catch(() => {})
+    if (!on) this.dropIdle(name)
+    this.save()
   }
 
   /** The marketplaces' plugins not in the catalog. */
@@ -274,7 +317,7 @@ export class Packages {
     if (this.plugins === undefined || Date.now() - this.plugins.at > AVAILABLE_MS) {
       const name = ownMarketplace(this.deps.ownDir)
       const marketplace = name === undefined ? null : { name, dir: this.deps.ownDir, known: knowsMarketplace(this.deps.globalDir, name) }
-      this.plugins = { at: Date.now(), list: availablePlugins(this.deps.globalDir, this.local), marketplace }
+      this.plugins = { at: Date.now(), list: availablePlugins(this.deps.globalDir, this.local), own: ownPlugins(this.deps.globalDir, this.deps.ownDir), marketplace }
     }
     return this.plugins
   }
@@ -553,8 +596,22 @@ export class Packages {
   }
 
   async install(name: string): Promise<void> {
-    this.recordOf(name)
-    await this.installs.installNew(name)
+    const record = this.recordOf(name)
+    let install: PackageInstall | null
+    try {
+      install = await this.installs.installNew(name)
+    } catch (error) {
+      if (this.dropIdle(name)) this.save()
+      throw error
+    }
+    const now = this.file.packages[name]
+    if (install === null || (now?.removed !== true && now?.installs.includes(install))) return
+    // Removed while it was being installed: its files go, and one turned on again since is installed for itself.
+    rmSync(join(this.deps.cache, name, install.id), { recursive: true, force: true })
+    record.installs = record.installs.filter((each) => each.id !== install.id)
+    this.prune()
+    this.save()
+    if (now !== undefined && now.removed !== true && now.installs.length === 0) await this.install(name)
   }
 
   /** A new install next to the current one when the plugin's or a server's version changed; the page shows which. */
@@ -613,11 +670,8 @@ export class Packages {
   remove(name: string): void {
     this.notBuiltIn(name)
     this.recordOf(name).removed = true
-    for (const set of Object.values(this.file.projects)) {
-      set.on = set.on.filter((each) => each !== name)
-      set.off = set.off.filter((each) => each !== name)
-      delete set.settings[name]
-    }
+    forgetChoices(this.file, name)
+    this.forgetOutcome(name)
     this.prune()
     this.save()
   }
@@ -650,8 +704,8 @@ export class Packages {
   /** The install starts before the page is told: a new package shows as installing, not as not installed for a moment. */
   private installAdded(name: string, project?: string): void {
     void this.install(name).catch(() => {})
-    if (project !== undefined) this.setChoice(project, name, 'on')
-    else this.save()
+    if (project !== undefined) this.writeChoice(project, name, 'on')
+    this.save()
   }
 
   /** The servers of the repository's committed `.mcp.json` join the catalog, on for that project only. */
@@ -670,20 +724,36 @@ export class Packages {
     this.setChoice(project, name, choice)
   }
 
+  /** An own plugin the catalog lacks is added and installed by its first switch on (BTN-2223); it is off already otherwise. */
   private setChoice(project: string, name: string, choice: 'on' | 'off' | null): void {
-    this.recordOf(name)
     this.notBuiltIn(name)
+    const own = this.offered().find((each) => each.name === name)
+    if (own !== undefined) {
+      if (choice === 'on') this.addPluginTo(own.plugin, own.marketplace, project)
+      return
+    }
+    this.recordOf(name)
+    this.writeChoice(project, name, choice)
+    this.switched(name, choice === 'on')
+  }
+
+  private writeChoice(project: string, name: string, choice: 'on' | 'off' | null): void {
     const set = (this.file.projects[project] ??= { on: [], off: [], settings: {} })
     set.on = set.on.filter((each) => each !== name)
     set.off = set.off.filter((each) => each !== name)
     if (choice !== null) set[choice].push(name)
-    this.save()
   }
 
+  /** On in every project that does not turn it off, or not; an own plugin the catalog lacks is added as `setChoice` does. */
   setDefault(name: string, on: boolean): void {
     this.notBuiltIn(name)
+    const own = this.offered().find((each) => each.name === name)
+    if (own !== undefined) {
+      if (on) this.addPluginTo(own.plugin, own.marketplace)
+      return
+    }
     this.recordOf(name).default = on
-    this.save()
+    this.switched(name, on)
   }
 
   /** npm runs the install scripts of the package's pinned servers from its next install on; the current one stays. */

@@ -20,9 +20,25 @@ interface Catalog {
   probing: boolean
   /** The forgejo server does not answer its probe. */
   silent: boolean
+  /** Even Keel's own plugins the catalog lacks are listed as rows that are off. */
+  listsOwn: boolean
 }
 
 const TASKS_PACKAGE = 'tasks@even-keel'
+
+/** Even Keel's own plugins with the servers each brings: one the catalog lacks is a row that is off (BTN-2223). */
+const OWN: Record<string, string[]> = {
+  huly: ['huly'],
+  github: ['github'],
+  linear: ['linear'],
+  gitlab: ['gitlab'],
+  jira: ['jira'],
+  forgejo: ['forgejo'],
+  tasks: ['tasks'],
+  logbook: ['logbook'],
+  secrets: ['secrets'],
+  tally: [],
+}
 
 const base = { installed: true, latest: null, fetched: null, installing: false, error: null, note: null, removed: false, builtIn: false, unpinned: [] as string[], scripts: null as boolean | null }
 const fetched = new Date(Date.now() - 3 * 3_600_000).toISOString()
@@ -30,10 +46,11 @@ const fetched = new Date(Date.now() - 3 * 3_600_000).toISOString()
 /**
  * `?packages=`: `blocked` — a key is missing and XYZ waits, `gateway` — the gateway cannot listen, `empty` — no
  * packages, `marketplace` — Claude Code does not know Even Keel's marketplace, `tracker` — DEMO turns the Huly plugin
- * off and lacks the tracker's server, `noTracker` — the catalog has no Huly plugin, so every project gets the task in its
- * prompt and the add dialog offers it, `probing` — no server has answered since the service started, `silent` — the
- * forgejo server does not answer, `installing` — the playwright plugin is being installed, `both` — DEMO has the tasks
- * plugin on beside the Huly plugin; without it everything is ready. OPS runs on Codex, so the Huly plugin is MCP only there.
+ * off and lacks the tracker's server, `noTracker` — the Huly plugin is off and not installed, so every project gets the task in
+ * its prompt and its packages offer the plugin, `probing` — no server has answered since the service started, `silent` —
+ * the forgejo server does not answer, `installing` — the playwright and secrets plugins are being installed, `failed` —
+ * the secrets plugin did not install, `both` — DEMO has the tasks plugin on beside the Huly plugin; without it everything
+ * is ready. Even Keel's own plugins the catalog lacks are rows that are off, but for `empty`. OPS runs on Codex, so the Huly plugin is MCP only there.
  */
 export function fakePackages(projects: string[], mode: string | null): PackagesView {
   const catalog: Catalog = {
@@ -59,9 +76,17 @@ export function fakePackages(projects: string[], mode: string | null): PackagesV
     missingClaude: mode === 'marketplace-missing-cli',
     probing: mode === 'probing',
     silent: mode === 'silent',
+    listsOwn: true,
   }
   if (mode === 'installing') Object.assign(catalog.packages[2]!, { installing: true, version: null })
-  if (mode === 'empty') catalog.packages = []
+  if (mode === 'installing' || mode === 'failed') {
+    const state = mode === 'installing' ? { installing: true } : { error: notice('packages.copyFailed', { name: 'secrets@even-keel' }) }
+    catalog.packages.push({ ...base, name: 'secrets@even-keel', kind: 'plugin', installed: false, version: null, default: true, settings: {}, servers: ['secrets'], extras: true, keys: [], ...state })
+  }
+  if (mode === 'empty') {
+    catalog.packages = []
+    catalog.listsOwn = false
+  }
   if (mode === 'noTracker') catalog.packages = catalog.packages.filter((each) => each.name !== 'huly@even-keel')
   if (mode === 'both') {
     catalog.packages.push({ ...base, name: TASKS_PACKAGE, kind: 'plugin', version: '0.2.4', default: false, settings: {}, servers: ['tasks'], extras: true, keys: [] })
@@ -70,11 +95,19 @@ export function fakePackages(projects: string[], mode: string | null): PackagesV
   return viewOf(catalog, projects)
 }
 
+/** The row of an own plugin the catalog lacks, as the service's view gives it (`src/packages/own.ts`). */
+function offeredRows(catalog: Catalog): PackageView[] {
+  if (!catalog.listsOwn) return []
+  return Object.entries(OWN)
+    .map(([plugin, servers]) => ({ ...base, name: `${plugin}@even-keel`, kind: 'plugin' as const, offered: true as const, installed: false, version: null, default: false, settings: {}, servers, extras: true }))
+    .filter((each) => !catalog.packages.some((known) => known.name === each.name))
+}
+
 function viewOf(catalog: Catalog, projects: string[]): PackagesView {
   const view: PackagesView & { catalog: Catalog } = {
     catalog,
     gateway: catalog.gateway ? null : notice('packages.port', { port: 4748 }),
-    packages: catalog.packages.map(({ keys: _keys, ...each }) => each),
+    packages: [...catalog.packages.map(({ keys: _keys, ...each }) => each), ...offeredRows(catalog)],
     projects: Object.fromEntries(projects.map((project) => [project, projectOf(catalog, project)])),
     keys: Object.entries(catalog.keys).map(([name, set]) => ({
       name,
@@ -82,11 +115,7 @@ function viewOf(catalog: Catalog, projects: string[]): PackagesView {
       packages: catalog.packages.filter((each) => each.keys.includes(name)).map((each) => each.name),
     })),
     available: [
-      { plugin: 'tasks', marketplace: 'even-keel' },
-      { plugin: 'huly', marketplace: 'even-keel' },
-      { plugin: 'linear', marketplace: 'even-keel' },
-      { plugin: 'github', marketplace: 'even-keel' },
-      { plugin: 'logbook', marketplace: 'even-keel' },
+      ...Object.keys(OWN).map((plugin) => ({ plugin, marketplace: 'even-keel' })),
       // Long enough for the search to matter, as the official marketplaces are.
       ...['playwright', 'context7', 'figma', 'sentry', 'supabase', 'vercel', 'stripe', 'notion', 'slack', 'asana', 'atlassian', 'firebase', 'gitlab', 'greptile'].map(
         (plugin) => ({ plugin, marketplace: 'claude-plugins-official' }),
@@ -105,7 +134,7 @@ function projectOf(catalog: Catalog, project: string): PackagesView['projects'][
     const enabled = !each.removed && (choice === null ? each.default : choice === 'on')
     const problems: PackageProblem[] = []
     if (each.installing) problems.push({ kind: 'installing' })
-    else if (!each.installed) problems.push({ kind: 'notInstalled' })
+    else if (!each.installed) problems.push(each.error === null ? { kind: 'notInstalled' } : { kind: 'installFailed', notice: each.error })
     const missing = each.keys.filter((key) => !catalog.keys[key])
     if (missing.length > 0) problems.push({ kind: 'noKey', variables: missing })
     else if (catalog.probing && each.installed) problems.push({ kind: 'probing' })
@@ -113,6 +142,7 @@ function projectOf(catalog: Catalog, project: string): PackagesView['projects'][
     if (each.extras && project === 'OPS') problems.push({ kind: 'unsupported', agent: 'Codex' })
     cells[each.name] = { choice, enabled, own: { ...catalog.own[project]?.[each.name] }, problems }
   }
+  for (const each of offeredRows(catalog)) cells[each.name] = { choice: null, enabled: false, own: {}, problems: [] }
   // Even Keel's tasks server serves Huly too (BTN-874): either brings the tracker's tasks.
   const huly = cells['huly@even-keel']?.enabled === true
   const tasks = cells[TASKS_PACKAGE]?.enabled === true
@@ -130,6 +160,10 @@ export function fakePackagesCommand(state: EvenKeelState, name: string, body: Re
   const project = typeof body.project === 'string' ? body.project : undefined
   if (name === 'packages/server' && target !== undefined) throw fail('packages.exists', { name: target.name })
   if (['packages/remove', 'packages/project', 'packages/default'].includes(name) && target?.builtIn === true) throw fail('packages.builtIn', { name: target.name })
+  const [plugin] = String(body.name).split('@')
+  if (target === undefined && (body.choice === 'on' || body.on === true) && offeredRows(catalog).some((each) => each.name === body.name)) {
+    return fakePackagesCommand(state, 'packages/plugin', { plugin, marketplace: 'even-keel', project })
+  }
   if (name === 'packages/install' && target !== undefined) Object.assign(target, { installed: true, error: null })
   else if (name === 'packages/check') {
     // The fetched marketplace has a newer playwright again.
@@ -148,7 +182,7 @@ export function fakePackagesCommand(state: EvenKeelState, name: string, body: Re
   } else if (name === 'packages/remove') catalog.packages = catalog.packages.filter((each) => each !== target)
   else if (name === 'packages/plugin') {
     const plugin = `${String(body.plugin)}@${String(body.marketplace)}`
-    catalog.packages.push({ ...base, name: plugin, kind: 'plugin', version: '0.1.0', default: project === undefined, settings: {}, servers: [String(body.plugin)], extras: true, keys: [] })
+    catalog.packages.push({ ...base, name: plugin, kind: 'plugin', version: '0.1.0', default: project === undefined, settings: {}, servers: OWN[String(body.plugin)] ?? [String(body.plugin)], extras: true, keys: [] })
     if (project !== undefined) (catalog.choices[project] ??= {})[plugin] = 'on'
   } else if (name === 'packages/server') {
     catalog.packages.push({ ...base, name: String(body.name), kind: 'mcp', installed: false, version: null, installing: true, default: project === undefined, settings: {}, servers: [String(body.name)], extras: false, keys: [] })

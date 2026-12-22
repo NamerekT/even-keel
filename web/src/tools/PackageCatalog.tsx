@@ -10,7 +10,7 @@ import { Section, Switch } from '../pages/settingsParts.js'
 import { Band, EmptyState } from '../ui/blocks.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage } from './AddPackage.js'
-import { catalogIssues, looseKeys, PACKAGE_PARAM, packageGroups, packageKeys, shortName } from './packageGroups.js'
+import { aboutPackage, catalogIssues, looseKeys, PACKAGE_PARAM, packageGroups, packageKeys, shortName } from './packageGroups.js'
 import { BuiltInTag, GroupBox, ImportOffers, IssueBands, KeyList, PackageBrings, PackageLine, PackageSettings, rowId, ScriptsSwitch } from './PackagesParts.js'
 import { passes, pendingCommands, rowNeedsInstall } from './packageView.js'
 import { runningStep, unshownFailures, updateAllRuns, useUpdateAll } from './updateAll.js'
@@ -172,7 +172,7 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
       {pkg.builtIn ? (
         <BuiltInTag />
       ) : (
-        <Tipped tip={t.packages.byDefaultTip} inline>
+        <Tipped tip={pkg.offered === true ? t.packages.offeredTip : t.packages.byDefaultTip} inline>
           <Switch
             checked={toggles.shown('packages/default', pkg.default)}
             busy={toggles.busy('packages/default')}
@@ -185,13 +185,13 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
   )
 
   return (
-    <PackageLine pkg={pkg} id={rowId(SCOPE, pkg.name)} open={open} alert={alert} onToggle={onToggle} aside={aside}>
+    <PackageLine pkg={pkg} about={aboutPackage(pkg, view.marketplace?.name ?? null)} id={rowId(SCOPE, pkg.name)} open={open} alert={alert} onToggle={onToggle} aside={aside}>
       {() => (
         <>
           <PackageBrings pkg={pkg} />
           {pkg.error !== null && <p className="packages__error">{say(pkg.error)}</p>}
           {pkg.note !== null && <p className="packages__quiet">{say(pkg.note)}</p>}
-          <PackageSettings pkg={pkg} />
+          {pkg.offered !== true && <PackageSettings pkg={pkg} />}
           {!pkg.removed && pkg.scripts !== null && (
             <ScriptsSwitch
               pkg={pkg}
@@ -201,7 +201,7 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
             />
           )}
           <KeyList keys={packageKeys(view, pkg.name)} />
-          {!pkg.removed && (
+          {!pkg.removed && pkg.offered !== true && (
             <div className="packages__details-actions">
               {pkg.installed && !pkg.installing && pkg.latest === null && (
                 <Tipped tip={checkTip(pkg)} inline>
@@ -211,7 +211,7 @@ function CatalogLine({ pkg, view, open, alert, onToggle }: { pkg: PackageView; v
                 </Tipped>
               )}
               {!pkg.builtIn && (
-                <button type="button" className="button button--small button--danger" disabled={sending} onClick={() => void send('packages/remove', { name: pkg.name })}>
+                <button type="button" className="button button--small button--danger" disabled={sending || pkg.installing} onClick={() => void send('packages/remove', { name: pkg.name })}>
                   {t.packages.remove}
                 </button>
               )}

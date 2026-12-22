@@ -65,6 +65,13 @@ describe('chatPackageGroups', () => {
   it('names a package by its short name', () => {
     expect(rows(catalog, {}).find((each) => each.name === 'lint@example')?.label).toBe('lint')
   })
+
+  it('leaves out a package not installed yet, and a group with nothing else: a chat installs nothing (BTN-2223)', () => {
+    const offered = pkg('secrets@even-keel', { offered: true, installed: false, version: null })
+    const off = view([offered, pkg('db')], { 'secrets@even-keel': cell(null, false), db: cell(null, false) })
+    expect(chatPackageGroups(off, 'p-1', {}).map((group) => group.rows.map((each) => each.name))).toEqual([['db']])
+    expect(goneChoices(off, 'p-1', { 'secrets@even-keel': true })).toEqual([{ name: 'secrets@even-keel', on: true }])
+  })
 })
 
 describe('goneChoices', () => {

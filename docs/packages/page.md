@@ -7,19 +7,29 @@ Packages are shown in two places, the catalog and a project's packages, sharing 
 | `install` | installs a package with no install or a failed one |
 | `update` | Update, and a row's Check |
 | `check` | "Check all" (`Packages.checkAll`) |
-| `remove` | removes a package |
+| `remove` | removes a package; Even Keel's own one goes back to a row that is off |
 | `marketplace` | `claude plugin marketplace add <checkout>` for Even Keel's own marketplace |
 | `plugin`, `server` | adds a plugin or an MCP server, for every project or one (`project`) |
 | `import` | takes the servers of a repository's committed `.mcp.json` |
-| `project` | a project's switch: `on`, `off`, or `null` back to the shared choice |
-| `default` | the switch "Default" |
+| `project` | a project's switch: `on`, `off`, or `null` back to the shared choice; `on` adds and installs an own plugin the catalog lacks, for this project |
+| `default` | the switch "Default"; on, it adds and installs an own plugin the catalog lacks |
 | `scripts` | the switch "Install scripts" |
 | `setting`, `key` | a setting's value; a `.env` key |
 
 ## Rows and groups
 
 - **Groups.** By source: Even Keel's marketplace first, the other marketplaces by name, then the MCP servers; the marketplace is named in the group's head, a row shows the plugin's short name.
-- **A row** is one line at any width — a fold toggle with the name (ellipsis), the version muted with `→ <latest>`, the controls at its right — and opens to its details. In a narrow group (a container query) a row's version goes under its name with the buttons beside both, so neither the name nor "→ latest" is cut (BTN-1485).
+- **A row** is one line at any width — a fold toggle with the name (ellipsis), the version muted with `→ <latest>`, the controls at its right — and opens to its details. In a narrow group (a container query) a row's version goes under its name with the buttons beside both, so neither the name nor "→ latest" is cut (BTN-1485). An install under way is "installing…" in the row, a failed one "install failed" with the error in its tip.
+- **What an own package is for** is a muted line under its name (`aboutPackage`): a text for a person, in both languages, by the plugin's short name (`packages.about` in `web/src/i18n/workspace-*.ts`), not the marketplace's description, which is written for an agent. A test wants one for every plugin of `.claude-plugin/marketplace.json`.
+
+### Even Keel's own packages are always listed
+
+BTN-2223, `src/packages/own.ts`. The group "Even Keel" has every plugin of the checkout's marketplace, so a new plugin shows up by itself after an update of Even Keel.
+
+- **One the catalog lacks** is a row that is off and "not installed" (`PackageView.offered`). It is made for the view only: no record in the catalog, so nothing is downloaded, no machine is told of it and no chain waits on it. It has no Install, Check, Remove or settings, and "Update all" passes it by.
+- **Its switch** adds and installs it at once, for every project in the catalog, for one in a project's packages.
+- **It goes back to that row** when it is removed, or when it has no install (a failed one too) and is on nowhere; a start drops such records as well. One removed while a task still runs on it shows as off at once, its files go with the task.
+- Plugins of other marketplaces and MCP servers are listed only once added.
 
 ## The catalog
 
@@ -42,7 +52,7 @@ Chain sessions get Even Keel's plugins without it, but sessions started by hand 
 A dialog over the project's page at `/p/<id>?pkg=1` (`ProjectPackages.tsx`), so the settings panel's hash stays under it and a link leads straight in. At 760 px and below it takes the whole screen.
 
 - **Opening it.** "Project packages", the full-width button of the panel's Sessions tab before the Agent section (BTN-914, `PackagesButton.tsx`; packages do not depend on the provider), opens it through `packagesOver`, which keeps the address's parameters (the machine's view) and hash, so the panel stays under it and "Done" comes back to it (BTN-1301). The button is one line: the short names of the enabled packages (`enabledPackages`, `shortName`) cut with an ellipsis, "none turned on" without any, or — amber while `projectIssues` has any — the first problem as the dialog names it and "N more"; the whole list is its tip. "What the session gets" keeps the fact "Packages" as a reference, without a button.
-- **Shown:** the project's tracker's plugin, the `tasks` plugin where it serves the tracker, and every enabled package; Even Keel's plugins of other trackers that are off fold into "N more".
+- **Shown:** every package of the catalog and Even Keel's own ones not installed yet; Even Keel's plugins of other trackers that are off fold into "N more", all but the `tasks` plugin where it serves the tracker. A chat's own choice of packages (`web/src/pages/chatPackages.ts`) leaves out those not installed: it installs nothing.
 - **A row's right:** the inheritance chip ("shared", or "own" with ↺, which sends `choice: null`) and the switch (`packages/project` with `on`/`off`), a spinner while `probing`.
 - **On top:** a red band per problem of `projectIssues` (the set's, then each enabled package's) linking to its row. The tracker's bands are in "The tracker's package in two clicks" below.
 - **The details:** what it brings, the row's problems with their tips, the settings for this project (an empty field takes the shared value, its placeholder), and "To the catalog" for install, update and keys.
@@ -50,7 +60,7 @@ A dialog over the project's page at `/p/<id>?pkg=1` (`ProjectPackages.tsx`), so 
 
 ## Adding a package
 
-"Add a package" opens a dialog (`AddPackage.tsx`): the kind first, then a plugin of Even Keel's or a known marketplace, or an MCP server — a name, an address with headers (`Name: value` lines) or a command with its environment (`NAME=value` lines, a quoted argument kept whole). From the catalog a plugin is on in every project (`default`) and an MCP server lands off everywhere, to be turned on in the projects that need it; from a project's packages it is on only there (`project` of `packages/plugin` and `packages/server`, off by default elsewhere). The user's own skills are no package (`files.md`, "The user's own skills").
+"Add a package" opens a dialog (`AddPackage.tsx`): the kind first, then a plugin of a marketplace Claude Code knows (Even Keel's own are in the catalog already, `addablePlugins`; only a link opens the dialog on one, below), or an MCP server — a name, an address with headers (`Name: value` lines) or a command with its environment (`NAME=value` lines, a quoted argument kept whole). From the catalog a plugin is on in every project (`default`) and an MCP server lands off everywhere, to be turned on in the projects that need it; from a project's packages it is on only there (`project` of `packages/plugin` and `packages/server`, off by default elsewhere). The user's own skills are no package (`files.md`, "The user's own skills").
 
 ## The tracker's package in two clicks
 

@@ -213,7 +213,7 @@ export function pendingCommands(view: PackagesView): PendingCommand[] {
   })
 }
 
-/** A row offers Install, not Update: the package is not installed or its install failed. */
+/** A row offers Install, not Update: the package is not installed or its install failed. An own one that is off is installed by its switch (BTN-2223). */
 export function rowNeedsInstall(pkg: PackageView): boolean {
-  return !pkg.installed || pkg.error !== null
+  return pkg.offered !== true && (!pkg.installed || pkg.error !== null)
 }

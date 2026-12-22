@@ -185,6 +185,25 @@
   padding: 4px 12px;
 }
 
+/* What the package is for: a line of its own under the name, starting where the name's text does. */
+.packages__line-main:has(> .packages__about) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 8px;
+  padding-block: 6px;
+}
+
+.packages__about {
+  grid-column: 1 / 3;
+  padding-left: 20px;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.packages__line-main:has(> .packages__about) > .packages__aside {
+  grid-area: 1 / 3 / 3 / 4;
+}
+
 .packages__name {
   display: inline-flex;
   flex: 0 1 auto;
@@ -260,12 +279,23 @@
   font-size: var(--text-12);
 }
 
+.packages__failed {
+  color: var(--error-fg);
+  font-size: var(--text-12);
+  cursor: help;
+}
+
 .packages__aside {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+/* A switch in its tip's anchor stands level with the buttons and the chip beside it, not on the text's baseline. */
+.packages__aside > .tipped:has(> [role='switch']) {
+  display: inline-flex;
 }
 
 .packages__spinner {
@@ -294,7 +324,8 @@
  * "Update" and a switch keeps its whole name and its "→ latest" (BTN-1485).
  */
 @container (max-width: 520px) {
-  .packages__line-main {
+  .packages__line-main,
+  .packages__line-main:has(> .packages__about) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 8px;
@@ -319,6 +350,14 @@
   .packages__aside {
     grid-area: 1 / 2 / 3 / 3;
     margin-left: 0;
+  }
+
+  .packages__about {
+    grid-area: 3 / 1;
+  }
+
+  .packages__line-main:has(> .packages__about) > .packages__aside {
+    grid-area: 1 / 2 / 4 / 3;
   }
 }
 
