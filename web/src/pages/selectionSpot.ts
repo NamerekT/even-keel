@@ -30,20 +30,44 @@ export function textRects(range: Range): DOMRect[] {
   return rects
 }
 
+/** The lines a reply's window has to have room for on its side of the quote, or it takes the other one. */
+const LEAST_ROWS = 4
+/** The lines after which its text scrolls inside, however much room there is. */
+const MOST_ROWS = 8
+
+export interface WindowSpot {
+  left: number
+  /** Where the window stands to the quote: it hangs by the edge at it and grows away from it. */
+  side: 'above' | 'below'
+  /** That edge, px from the top of the page's window. */
+  edge: number
+  /** How many lines of text the room there has. */
+  rows: number
+}
+
 /**
- * Where a window of `size` stands at the quoted lines: over the first, under the last when the feed's visible part
- * `view` has no room above, and at the edge of `view` when neither fits or the quote is scrolled away. Without lines
- * it stands over the message field, `field`.
+ * Where a reply's window stands at the quoted lines: over the first, under the last when the feed's visible part `view`
+ * has no room above for `LEAST_ROWS`, unless there is less under it; at the edge of `view` when the quote is scrolled
+ * past it or leaves no room at all. Without lines it stands over the message field, `field`. `size.frame` is the
+ * window's height without the text: how much is written is not asked, so typing never changes the side.
  */
-export function windowSpot(rects: DOMRect[], size: { width: number; height: number }, view: DOMRect, field: DOMRect): { left: number; top: number } {
+export function windowSpot(rects: DOMRect[], size: { width: number; frame: number; line: number }, view: DOMRect, field: DOMRect): WindowSpot {
+  const lines = (room: number) => Math.floor((room - size.frame) / size.line)
+  const rows = (room: number) => Math.max(1, Math.min(lines(room), MOST_ROWS))
   const first = rects[0]
   const last = rects.at(-1)
+  if (first === undefined || last === undefined) {
+    const edge = field.top - POINTER_GAP
+    return { left: field.left, side: 'above', edge, rows: rows(edge - EDGE) }
+  }
   const least = Math.max(EDGE, view.top)
-  const most = Math.max(EDGE, view.bottom - size.height)
-  if (first === undefined || last === undefined) return { left: field.left, top: Math.max(EDGE, field.top - POINTER_GAP - size.height) }
-  const above = first.top - POINTER_GAP - size.height
-  const below = last.bottom + POINTER_GAP
-  const top = above >= least && above <= most ? above : above > most ? most : Math.max(EDGE, Math.min(Math.max(below, least), most))
-  const left = first.left + first.width / 2 - size.width / 2
-  return { left: Math.max(view.left + EDGE, Math.min(left, view.right - EDGE - size.width)), top }
+  const middle = first.left + first.width / 2 - size.width / 2
+  const left = Math.max(view.left + EDGE, Math.min(middle, view.right - EDGE - size.width))
+  const over = Math.min(first.top - POINTER_GAP, view.bottom)
+  const under = Math.max(last.bottom + POINTER_GAP, least)
+  const above = over - least
+  const below = view.bottom - under
+  if (lines(Math.max(above, below)) < 1) return { left, side: 'above', edge: view.bottom, rows: rows(view.bottom - least) }
+  if (lines(above) >= LEAST_ROWS || above >= below) return { left, side: 'above', edge: over, rows: rows(above) }
+  return { left, side: 'below', edge: under, rows: rows(below) }
 }

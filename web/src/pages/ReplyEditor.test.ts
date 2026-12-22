@@ -14,28 +14,53 @@ vi.mock('./DictateButton.js', () => ({ DictateButton: () => null }))
 const FEED = new DOMRect(0, 60, 1000, 600)
 const FIELD = new DOMRect(100, 700, 800, 50)
 const LINE = new DOMRect(100, 400, 200, 20)
-const SIZE = { width: 330, height: 110 }
-/** Over the quoted line, centred on it and kept in the feed. */
-const AT_QUOTE = { left: '35px', top: '284px' }
-const OVER_FIELD = { left: '100px', top: '584px' }
+const WIDTH = 330
+/** What the window has round its field; a line of the field is 22 px. */
+const FRAME = 80
+const SCREEN = 800
+/** Over the quoted line by the lower edge, centred on it and kept in the feed. */
+const AT_QUOTE = { left: '35px', top: 'auto', bottom: `${SCREEN - 394}px`, side: 'above' }
+const UNDER_QUOTE = { left: '35px', top: '146px', bottom: 'auto', side: 'below' }
+const OVER_FIELD = { left: '100px', top: 'auto', bottom: `${SCREEN - 694}px`, side: 'above' }
 
 let root: Root
 let host: HTMLElement
 let feed: HTMLElement
 let blocks: ReplyBlock[]
 let redraw: () => void
+let quoted: DOMRect
+/** The height the field's text takes by itself, and what a running glide shows in its place. */
+let text: number
+let shown: number | null
+let glides: Keyframe[][]
+let still: boolean
 const replies = createRef<RepliesHandle>()
 const reveal = vi.fn()
 const sent = vi.fn()
 
 beforeEach(() => {
+  quoted = LINE
+  text = 22
+  shown = null
+  glides = []
+  still = false
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  vi.spyOn(Range.prototype, 'getClientRects').mockReturnValue([LINE] as unknown as DOMRectList)
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(SIZE.width)
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SIZE.height)
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: still && query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} }))
+  vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(() => [quoted] as unknown as DOMRectList)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    const inner = shown ?? text
+    return this.classList.contains('reply-editor') ? inner + FRAME : inner
+  })
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(SCREEN)
+  HTMLElement.prototype.animate = function (frames: Keyframe[]) {
+    glides.push(frames)
+    shown = parseFloat(String(frames[0]!.height))
+    return { cancel: () => void (shown = null), onfinish: null }
+  } as never
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return this === feed ? FEED : FIELD
+    if (this === feed) return FEED
+    return this.matches('.reply-editor, .reply-editor__field') ? new DOMRect(0, 0, WIDTH, this.offsetHeight) : FIELD
   })
   Object.defineProperties(HTMLElement.prototype, {
     showPopover: { configurable: true, writable: true, value() {} },
@@ -53,6 +78,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate')
   Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
   Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover')
   vi.restoreAllMocks()
@@ -91,7 +117,11 @@ const window = () => host.querySelector<HTMLElement>('.reply-editor')
 const area = () => host.querySelector<HTMLTextAreaElement>('.reply-editor__text')!
 const field = () => host.querySelector<HTMLTextAreaElement>('.chat__text')!
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('.chat__reply-open')]
-const place = () => ({ left: window()!.style.left, top: window()!.style.top })
+const place = () => {
+  const { style, dataset } = window()!
+  return { left: style.left, top: style.top, bottom: style.bottom, side: dataset.side }
+}
+const rows = () => window()!.style.getPropertyValue('--reply-rows')
 /** Past React's own setter, which would take the new value for one it has seen. */
 const write = (words: string) => Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area(), words)
 const type = (words: string) => act(async () => {
@@ -172,6 +202,60 @@ describe('a new reply', () => {
     await act(async () => void feed.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
     expect(window()).toBeNull()
     expect(blocks.map((each) => each.reply)).toEqual(['Why first?'])
+  })
+})
+
+describe('the window as its text grows', () => {
+  const grow = async (height: number) => {
+    text = height
+    await type('x'.repeat(height))
+  }
+  const scrolled = () => act(async () => {
+    feed.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  })
+
+  it('keeps its side and its edge at the quote, and has its lines counted by the room there', async () => {
+    quoted = new DOMRect(100, 255, 200, 20)
+    await show()
+    await select(0)
+    const start = place()
+    expect(start.side).toBe('above')
+    expect(rows()).toBe('4')
+    await grow(110)
+    await scrolled()
+    expect(place()).toEqual(start)
+    expect(rows()).toBe('4')
+  })
+
+  it('changes the side when the quote has moved', async () => {
+    await show()
+    await select(0)
+    expect(place()).toEqual(AT_QUOTE)
+    quoted = new DOMRect(100, 120, 200, 20)
+    await scrolled()
+    expect(place()).toEqual(UNDER_QUOTE)
+  })
+
+  it('glides to the new height, on from where a running glide got to, and back', async () => {
+    await show()
+    await select(0)
+    await type('one line')
+    expect(glides).toEqual([])
+    await grow(44)
+    shown = 30
+    await grow(66)
+    shown = 60
+    await grow(22)
+    expect(glides).toEqual([[22, 44], [30, 66], [60, 22]].map((pair) => pair.map((height) => ({ height: `${height}px` }))))
+  })
+
+  it('takes its height at once with reduced motion', async () => {
+    still = true
+    await show()
+    await select(0)
+    await grow(44)
+    expect(glides).toEqual([])
   })
 })
 

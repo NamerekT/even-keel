@@ -7,8 +7,12 @@ import { fromLayerAbove } from '../ui/layers.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatFeed } from './chatFeed.js'
 import { sendsReply } from './chatKeys.js'
+import { useFieldGlide } from './useFieldGlide.js'
 import type { RepliesState } from './useReplies.js'
 import './replyBlocks.css'
+
+/** A line of the field, px, where the browser tells none. */
+const LINE = 22
 
 interface Props {
   replies: RepliesState
@@ -19,11 +23,13 @@ interface Props {
 /**
  * The window a reply is written in, at its quote in the feed (BTN-2218); over the message box when the feed has no such
  * place. It does not live by the selection, which its field takes away with the focus, and stays while the feed scrolls.
+ * It hangs by its edge at the quote and only the other one moves as the text grows (BTN-2277).
  * A press outside, the focus gone elsewhere and Escape close it with the text kept. Keyed by the block.
  */
 export function ReplyEditor({ replies, reason }: Props) {
   const { writing, blocks } = replies
   const element = useRef<HTMLDivElement>(null)
+  const slot = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const list = useContext(ChatFeed)?.list
   const coarsePointer = useCoarsePointer()
@@ -35,9 +41,16 @@ export function ReplyEditor({ replies, reason }: Props) {
     const field = area.current!
     node.showPopover()
     const place = () => {
-      const { left, top } = repliesRef.current.spot({ width: node.offsetWidth, height: node.offsetHeight })
+      const look = getComputedStyle(field)
+      const padding = (parseFloat(look.paddingTop) || 0) + (parseFloat(look.paddingBottom) || 0)
+      // Not from `offsetHeight`: two heights rounded apart differ by a pixel as the field glides, and the side may turn on it.
+      const frame = Math.round(node.getBoundingClientRect().height - slot.current!.getBoundingClientRect().height + padding)
+      const { left, side, edge, rows } = repliesRef.current.spot({ width: node.offsetWidth, frame, line: parseFloat(look.lineHeight) || LINE })
+      node.dataset.side = side
       node.style.left = `${left}px`
-      node.style.top = `${top}px`
+      node.style.top = side === 'below' ? `${edge}px` : 'auto'
+      node.style.bottom = side === 'above' ? `${document.documentElement.clientHeight - edge}px` : 'auto'
+      node.style.setProperty('--reply-rows', String(rows))
     }
     place()
     field.focus({ preventScroll: true })
@@ -49,8 +62,8 @@ export function ReplyEditor({ replies, reason }: Props) {
     }
     document.addEventListener('scroll', moved, true)
     window.addEventListener('resize', moved)
-    const sizes = new ResizeObserver(moved)
-    sizes.observe(node)
+    // Still before the paint of the change it tells of; a frame later the window would be seen in its old place.
+    const sizes = new ResizeObserver(place)
     if (list?.current) sizes.observe(list.current)
     return () => {
       cancelAnimationFrame(frame)
@@ -60,6 +73,8 @@ export function ReplyEditor({ replies, reason }: Props) {
       if (node.matches(':popover-open')) node.hidePopover()
     }
   }, [])
+
+  const glide = useFieldGlide(slot)
 
   /** The window itself and the blocks, whose press opens another reply or closes this one by itself. */
   const own = (target: EventTarget | null) =>
@@ -101,23 +116,28 @@ export function ReplyEditor({ replies, reason }: Props) {
       }}
     >
       <p className="reply-editor__quote">{writing.block.quote}</p>
-      <textarea
-        ref={area}
-        className="reply-editor__text"
-        rows={1}
-        // Not `value`: a render of the feed between a letter and its `input` event would write the text without it.
-        defaultValue={writing.block.reply}
-        placeholder={words.placeholder}
-        aria-label={words.placeholder}
-        onChange={(event) => replies.type(event.target.value)}
-        onKeyDown={(event) => {
-          const all = event.ctrlKey || event.metaKey
-          if (!sendsReply(event.nativeEvent, coarsePointer && !all)) return
-          event.preventDefault()
-          if (all) replies.send()
-          else replies.add()
-        }}
-      />
+      <div ref={slot} className="reply-editor__field">
+        <textarea
+          ref={area}
+          className="reply-editor__text"
+          rows={1}
+          // Not `value`: a render of the feed between a letter and its `input` event would write the text without it.
+          defaultValue={writing.block.reply}
+          placeholder={words.placeholder}
+          aria-label={words.placeholder}
+          onChange={(event) => {
+            replies.type(event.target.value)
+            glide()
+          }}
+          onKeyDown={(event) => {
+            const all = event.ctrlKey || event.metaKey
+            if (!sendsReply(event.nativeEvent, coarsePointer && !all)) return
+            event.preventDefault()
+            if (all) replies.send()
+            else replies.add()
+          }}
+        />
+      </div>
       <div className="reply-editor__actions">
         {kept && (
           <Tipped inline acts tip={words.remove}>

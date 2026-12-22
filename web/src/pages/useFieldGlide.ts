@@ -5,9 +5,10 @@ import { motionMs, stillMotion } from '../ui/landing.js'
  * Glides the composer's row to its new height when the draft takes or gives back a line, or folds as the focus leaves:
  * the text stands in its last place at once and only the frame's upper edge moves, the feed with it. The row carries
  * `data-gliding` meanwhile, for its CSS to cut what the edge has not reached. A row that rises by its own CSS
- * (`composer-rise`) has its old height on the first frame, so nothing starts here.
+ * (`composer-rise`) has its old height on the first frame, so nothing starts here. A field whose typing renders nothing
+ * (`ReplyEditor`) has no `text` to give and calls the returned glide at each input.
  */
-export function useFieldGlide(ref: RefObject<HTMLElement | null>, text: string): void {
+export function useFieldGlide(ref: RefObject<HTMLElement | null>, text?: string): () => void {
   const last = useRef<number | null>(null)
   const run = useRef<Animation | null>(null)
 
@@ -53,4 +54,6 @@ export function useFieldGlide(ref: RefObject<HTMLElement | null>, text: string):
       run.current = null
     }
   }, [])
+
+  return glide
 }

@@ -96,7 +96,7 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
     blocks,
     writing,
     /** Why the window stands where it does: the quote's lines, the feed's visible part, the message box. */
-    spot: (size: { width: number; height: number }) => {
+    spot: (size: Parameters<typeof windowSpot>[1]) => {
       const range = now.current === null ? null : rangeOf(now.current.block)
       const field = box.current?.getBoundingClientRect() ?? new DOMRect()
       return windowSpot(range === null ? [] : textRects(range), size, feed?.list.current?.getBoundingClientRect() ?? field, field)
