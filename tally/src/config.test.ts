@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_CLASSIFY, dbSettings, parseConfig, unpricedToLog } from './config.js'
+import { DEFAULT_CLASSIFY, dbSettings, parseConfig, parseShippedPrices, unpricedToLog } from './config.js'
+import { priceCovers } from './price-names.js'
 import { DEFAULT_SIGN_RULES } from './signs.js'
 import { DEFAULT_STEPS } from './step-runs.js'
 
 const price = { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 }
 
 describe('parseConfig', () => {
-  it('reads prices per model prefix', () => {
+  it('reads prices per model', () => {
     expect(parseConfig({ prices: { 'claude-opus-5-5': price } })).toEqual({
       evenKeelUrl: 'http://127.0.0.1:4747',
       prices: [{ model: 'claude-opus-5-5', ...price, longPrompt: null }],
@@ -61,8 +62,10 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ prices: { m: { ...price, longPrompt: 5 } } })).toThrow(/prices.m.longPrompt/)
   })
 
-  it('needs at least one price', () => {
-    expect(() => parseConfig({})).toThrow(/prices/)
+  it('needs no price of its own, but takes only an object', () => {
+    expect(parseConfig({}).prices).toEqual([])
+    expect(parseConfig({ prices: {} }).prices).toEqual([])
+    expect(() => parseConfig({ prices: [price] })).toThrow(/prices/)
   })
 
   it('takes the rule history path when given', () => {
@@ -88,7 +91,14 @@ describe('parseConfig', () => {
   })
 
   it('rejects an unpriced model that a price covers', () => {
-    expect(() => parseConfig({ prices: { 'claude-opus-5': price }, unpriced: ['claude-opus-5-5'] })).toThrow(/unpriced.*claude-opus-5-5/)
+    expect(() => parseConfig({ prices: { 'claude-opus-5': price }, unpriced: ['claude-opus-5-20261221'] })).toThrow(/unpriced.*claude-opus-5-20261221/)
+    expect(() => parseConfig({ prices: { 'claude-opus-5*': price }, unpriced: ['claude-opus-5-5'] })).toThrow(/unpriced.*claude-opus-5-5/)
+    expect(parseConfig({ prices: { 'claude-opus-5': price }, unpriced: ['claude-opus-5-5'] }).unpriced).toEqual(['claude-opus-5-5'])
+  })
+
+  it('leaves a shipped price out for a model the user calls unpriced', () => {
+    const raw = { 'gpt-9': { fixed: true, ...price }, 'gpt-9-sol': price }
+    expect(parseShippedPrices(raw, ['gpt-9-sol'])).toEqual([{ model: 'gpt-9', ...price, longPrompt: null, fixed: true }])
   })
 
   it('lays step rules over the defaults and drops a rule set to null', () => {
@@ -119,11 +129,33 @@ describe('parseConfig', () => {
   })
 })
 
-describe('the shipped tally.config.json', () => {
-  const shipped = parseConfig(JSON.parse(readFileSync(new URL('../tally.config.json', import.meta.url), 'utf8')))
-  // The longest matching prefix, as message_costs picks it.
-  const priceOf = (model: string) =>
-    shipped.prices.filter((price) => model.startsWith(price.model)).sort((a, b) => b.model.length - a.model.length)[0]
+describe('the shipped tally.config.json and prices.json', () => {
+  const read = (file: string): unknown => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+  const shipped = parseConfig(read('../tally.config.json'))
+  const prices = parseShippedPrices(read('../prices.json'), shipped.unpriced)
+  const priceOf = (model: string) => prices.find((price) => priceCovers(price.model, model))
+
+  it('ships no price in the config, which is for the edits of the user', () => {
+    expect(shipped.prices).toEqual([])
+  })
+
+  it('keeps from models.dev only the prices that differ from it on purpose', () => {
+    expect(prices.filter((price) => price.fixed).map((price) => price.model)).toEqual([
+      'big-pickle', 'deepseek-v4.1-flash', 'deepseek-v4.1-flash-free', 'minimax/minimax-m3.1-flash',
+      'google-gemini*', 'google-gemma*', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite',
+    ])
+  })
+
+  it('gives a model it does not list no price of a relative', () => {
+    for (const model of ['claude-opus-5-7', 'claude-opus-6', 'gpt-6.3-astra', 'gpt-6.2-sol-healthcare']) expect(priceOf(model), model).toBeUndefined()
+    expect(priceOf('claude-haiku-4-5-20251001')?.model).toBe('claude-haiku-4-5')
+  })
+
+  it('prices the retired models, which models.dev no longer lists', () => {
+    expect(priceOf('claude-opus-4-1-20250805')).toMatchObject({ input: 15, output: 75, cacheRead: 1.5 })
+    expect(priceOf('claude-opus-4-20250514')).toMatchObject({ input: 15, output: 75, cacheRead: 1.5 })
+    expect(priceOf('claude-sonnet-4-5-20250929')).toMatchObject({ input: 3, output: 15, cacheRead: 0.3 })
+  })
 
   it('prices the models Codex runs by their own entry, with the long prompt over 272k', () => {
     for (const model of ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
@@ -144,12 +176,12 @@ describe('the shipped tally.config.json', () => {
     expect(priceOf('claude-fable-5-2')).toEqual({
       model: 'claude-fable-5-2',
       input: 8, output: 40, cacheRead: 0.2, cacheWrite5m: 10, cacheWrite1h: 16,
-      longPrompt: null, webSearch: 0.01,
+      longPrompt: null, webSearch: 0.01, fixed: false,
     })
   })
 
   it('prices a web search of every Claude model at $10 per thousand', () => {
-    for (const price of shipped.prices.filter((entry) => entry.model.startsWith('claude-'))) expect(price.webSearch, price.model).toBe(0.01)
+    for (const price of prices.filter((entry) => entry.model.startsWith('claude-'))) expect(price.webSearch, price.model).toBe(0.01)
   })
 
   it('prices Opus 5.6 and Sonnet 5.6 by their own entries, not the older Opus 5 and Sonnet 5 prefixes', () => {
@@ -173,9 +205,9 @@ describe('the shipped tally.config.json', () => {
   it('prices paid and free DeepSeek V4.1 Flash at the same off-peak API rates', () => {
     for (const model of ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-free']) {
       expect(priceOf(model)).toEqual({
-        model: 'deepseek-v4.1-flash',
+        model,
         input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite5m: 0.15, cacheWrite1h: 0,
-        longPrompt: null,
+        longPrompt: null, fixed: true,
       })
     }
   })

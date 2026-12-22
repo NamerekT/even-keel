@@ -17,7 +17,7 @@ describe('price of a dotted Claude name', () => {
       ('claude-opus-5-5', 4, 4, 4, 4, 4),
       ('claude-opus-5', 5, 5, 5, 5, 5),
       ('claude-haiku-4-5', 6, 6, 6, 6, 6),
-      ('gpt-6.1', 7, 7, 7, 7, 7)`)
+      ('gpt-6.1*', 7, 7, 7, 7, 7)`)
     const models = ['claude-sonnet-5.5', 'claude-opus-5.5', 'claude-haiku-4.5', 'claude-sonnet-5', 'gpt-6.1-sol']
     for (const model of models) {
       await db.query(
@@ -42,7 +42,7 @@ describe('price of a dotted Claude name', () => {
     'claude-opus-5.5': 'claude-opus-5-5',
     'claude-haiku-4.5': 'claude-haiku-4-5',
     'claude-sonnet-5': 'claude-sonnet-5',
-    'gpt-6.1-sol': 'gpt-6.1',
+    'gpt-6.1-sol': 'gpt-6.1*',
   }
 
   it('prices a response by the key of its hyphenated name', async () => {

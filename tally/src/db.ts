@@ -8,9 +8,9 @@ import { backfillActivity, writeActivity } from './db-activity.js'
 import { backfillLeakInputs, backfillSessionLoads, type SessionBackfill } from './db-leak-inputs.js'
 import { fixTaskOf } from '../../src/chain/fix.js'
 import { CLOSED_TASK_STATES, FIX_EPISODE_ROWS, IDLE_NOTICE_STARTS, MESSAGE_EFFORTS, SESSION_FOLDERS, SESSION_PROMPTS } from './db-backfills.js'
-import type { CatalogueModel } from './catalogue.js'
+import { catalogueKey, type CatalogueModel } from './catalogue.js'
 import type { ClosedState } from './closed-tasks.js'
-import type { ClassifySettings, DbSettings, Price } from './config.js'
+import type { ClassifySettings, DbSettings, Price, ShippedPrice } from './config.js'
 import type { Snapshot } from './limits.js'
 import type { FileState, Store } from './load.js'
 import { machineAccount, type MachineRows } from './machine-rows.js'
@@ -472,11 +472,14 @@ export class TallyDb extends RuleStore implements Store {
     return updated.rowCount ?? 0
   }
 
-  /** The config's prices, by model prefix; the catalogue's rows are left to `syncCataloguePrices`. */
-  async syncPrices(prices: Price[]): Promise<void> {
+  /** The config's prices and the shipped ones; the catalogue's rows are left to `syncCataloguePrices`. */
+  async syncPrices(config: Price[], shipped: ShippedPrice[] = []): Promise<void> {
+    const sources = { config, fixed: shipped.filter((price) => price.fixed), shipped: shipped.filter((price) => !price.fixed) }
     await this.transaction(async () => {
-      await this.client.query(`delete from model_prices where source = 'config' and not (model = any($1::text[]))`, [prices.map((price) => price.model)])
-      await this.insertPrices(prices, 'config')
+      for (const [source, prices] of Object.entries(sources) as [keyof typeof sources, Price[]][]) {
+        await this.client.query('delete from model_prices where source = $1 and not (model = any($2::text[]))', [source, prices.map((price) => price.model)])
+        await this.insertPrices(prices, source)
+      }
     })
   }
 
@@ -519,27 +522,40 @@ export class TallyDb extends RuleStore implements Store {
     return refreshStored(this.client)
   }
 
-  /** The catalogue's prices, each of one exact `<provider>/<model>`: they replace the catalogue's earlier rows. */
-  async syncCataloguePrices(prices: Price[]): Promise<void> {
+  /**
+   * The catalogue's prices, each of one exact `<provider>/<model>`. A wanted model it no longer lists keeps its last
+   * price: a retired model leaves models.dev, its history does not leave Tally.
+   */
+  async syncCataloguePrices(prices: Price[], wanted: CatalogueModel[]): Promise<void> {
     await this.transaction(async () => {
-      await this.client.query(`delete from model_prices where source = 'catalogue'`)
+      await this.client.query(`delete from model_prices where source = 'catalogue' and not (model = any($1::text[]))`, [wanted.map(catalogueKey)])
       await this.insertPrices(prices, 'catalogue')
     })
   }
 
-  /** The models of responses that no config price covers, with their provider, left out of `unpriced` (exact names). */
+  /**
+   * The models of responses and keep-warm pings the catalogue may price, with their provider: those with no config or
+   * fixed price, left out of `unpriced` (exact names). A ping names no provider.
+   */
   async catalogueWanted(unpriced: string[]): Promise<CatalogueModel[]> {
     const result = await this.client.query<CatalogueModel>(
-      `select distinct m.provider, m.model from messages m
-       where m.provider is not null and m.model is not null and not (m.model = any($1::text[]))
-         and not exists (select 1 from model_prices p where p.source = 'config' and starts_with(price_key(m.model), p.model))
-       order by m.provider, m.model`,
+      `select u.provider, u.model
+       from (select provider, model from messages union select null, model from warm_pings) u
+       where u.model is not null and not (u.model = any($1::text[]))
+         and not exists (select 1 from model_prices p where p.source in ('config', 'fixed') and price_covers(p.model, u.model))
+       order by u.provider, u.model`,
       [unpriced],
     )
     return result.rows
   }
 
-  private async insertPrices(prices: Price[], source: 'config' | 'catalogue'): Promise<void> {
+  /** Every model a response names. */
+  async models(): Promise<string[]> {
+    const result = await this.client.query<{ model: string }>('select distinct model from messages where model is not null order by model')
+    return result.rows.map((row) => row.model)
+  }
+
+  private async insertPrices(prices: Price[], source: 'config' | 'fixed' | 'catalogue' | 'shipped'): Promise<void> {
     await this.upsert(
       `insert into model_prices (model, input, output, cache_read, cache_write_5m, cache_write_1h,
          long_over, long_input, long_output, long_cache_read, long_cache_write_5m, long_cache_write_1h, web_search, source)

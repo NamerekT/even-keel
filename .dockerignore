@@ -6,6 +6,7 @@
 !tally/src/**
 !tally/bin/**
 !tally/tally.config.json
+!tally/prices.json
 !web/**
 !plugins/**
 !.claude-plugin/**

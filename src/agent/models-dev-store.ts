@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { writeAtomic } from '../storage/atomic.js'
 import { catalogueOf, ModelsDev, type CatalogueModel } from './models-dev.js'
+import { pricesOf, readModelPrices, writeModelPrices } from './models-dev-prices.js'
 
 const DAY_MS = 24 * 60 * 60_000
 const RETRY_MS = 60 * 60_000
@@ -11,6 +12,8 @@ const VERSION = 1
 export interface ModelsDevStoreDeps {
   /** What is kept of the catalogue between starts. */
   file: string
+  /** The file of its prices, which Tally reads (BTN-2228). */
+  prices: string
   /** `downloadModelsDev`. */
   download(): Promise<unknown>
   /** The copies of the same catalogue OpenCode keeps in its account folders, as text; `''` — none. */
@@ -34,7 +37,8 @@ export class ModelsDevStore {
     const kept = readKept(deps.file)
     if (kept === undefined) return
     this.current = new ModelsDev(kept.models)
-    this.at = kept.at
+    // A file kept before there were prices, or whose prices are gone, does not wait for its day to end.
+    if (readModelPrices(deps.prices) !== undefined) this.at = kept.at
   }
 
   start(): void {
@@ -52,11 +56,15 @@ export class ModelsDevStore {
     if (now - this.at < DAY_MS || now - this.askedAt < RETRY_MS) return
     this.askedAt = now
     try {
-      const models = catalogueOf(await this.deps.download())
+      const body = await this.deps.download()
+      const models = catalogueOf(body)
       if (models.length === 0) throw new Error('no models in the answer')
       this.at = now
       this.take(models)
       writeAtomic(this.deps.file, JSON.stringify({ version: VERSION, at: now, models }))
+      const prices = pricesOf(body)
+      if (prices === undefined) this.deps.log('models.dev: the answer has no prices of Anthropic or OpenAI, the last good ones stay')
+      else writeModelPrices(this.deps.prices, now, prices)
     } catch (error) {
       this.deps.log(`models.dev: the catalogue was not downloaded: ${error instanceof Error ? error.message : String(error)}`)
       if (this.current.models.length === 0) await this.copied()

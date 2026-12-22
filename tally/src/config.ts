@@ -1,3 +1,4 @@
+import { priceCovers } from './price-names.js'
 import { DEFAULT_SIGN_RULES, type SignRules } from './signs.js'
 import { DEFAULT_STEPS, type StepSettings } from './step-runs.js'
 
@@ -12,10 +13,16 @@ export interface Rates {
 // longPrompt — the rates of a request whose prompt (input, cache read and cache writes) is over `over` tokens;
 // they apply to all of its tokens (Haiku 5.5 over 100k). webSearch — USD per web search of the CLI's WebSearch tool,
 // added to the response that called it (BTN-2173); absent — 0.
+// model — the key: one model with its dated names, or a family when it ends with `*` (`priceCovers`).
 export interface Price extends Rates {
   model: string
   longPrompt: (Rates & { over: number }) | null
   webSearch?: number
+}
+
+// fixed — a price that differs from the public one on purpose: models.dev does not replace it.
+export interface ShippedPrice extends Price {
+  fixed: boolean
 }
 
 export interface ClassifySettings {
@@ -26,6 +33,7 @@ export interface ClassifySettings {
 
 export interface TallyConfig {
   evenKeelUrl: string
+  // The user's own prices: over the shipped and the downloaded ones.
   prices: Price[]
   signs: SignRules
   classify: ClassifySettings
@@ -66,26 +74,18 @@ export function parseConfig(raw: unknown): TallyConfig {
   if (record.ruleHistory !== undefined && (typeof record.ruleHistory !== 'string' || record.ruleHistory === '')) {
     throw new Error('tally: "ruleHistory" must be a path to the rule history import')
   }
-  const prices = record.prices
-  if (typeof prices !== 'object' || prices === null || Object.keys(prices).length === 0) {
-    throw new Error('tally: config needs "prices" per model prefix')
-  }
+  const prices = parsePrices(record.prices ?? {})
   const unpriced = record.unpriced ?? []
   if (!Array.isArray(unpriced) || unpriced.some((model) => typeof model !== 'string' || model === '')) {
     throw new Error('tally: "unpriced" must be a list of model names')
   }
   for (const model of unpriced as string[]) {
-    const covering = Object.keys(prices).find((prefix) => model.startsWith(prefix))
-    if (covering !== undefined) throw new Error(`tally: unpriced ${model} has a price by prices.${covering}`)
+    const covering = prices.find((price) => priceCovers(price.model, model))
+    if (covering !== undefined) throw new Error(`tally: unpriced ${model} has a price by prices.${covering.model}`)
   }
   return {
     evenKeelUrl: typeof record.evenKeelUrl === 'string' && record.evenKeelUrl !== '' ? record.evenKeelUrl : DEFAULT_EVEN_KEEL_URL,
-    prices: Object.entries(prices as Record<string, Record<string, unknown>>).map(([model, value]) => ({
-      model,
-      ...rates(`prices.${model}`, value),
-      longPrompt: value?.longPrompt === undefined ? null : longPrompt(`prices.${model}.longPrompt`, value.longPrompt),
-      ...(value?.webSearch === undefined ? {} : { webSearch: webSearch(`prices.${model}.webSearch`, value.webSearch) }),
-    })),
+    prices,
     signs: integers('signs', record.signs, DEFAULT_SIGN_RULES, 1),
     classify: integers('classify', record.classify, DEFAULT_CLASSIFY, 0),
     ruleHistory: (record.ruleHistory as string | undefined) ?? null,
@@ -93,6 +93,23 @@ export function parseConfig(raw: unknown): TallyConfig {
     unpriced: unpriced as string[],
     steps: parseSteps(record.steps),
   }
+}
+
+/** The prices of `tally/prices.json`, without those of models the config calls unpriced. */
+export function parseShippedPrices(raw: unknown, unpriced: string[]): ShippedPrice[] {
+  const entries = objectOf('prices', raw)
+  return parsePrices(raw)
+    .filter((price) => !unpriced.some((model) => priceCovers(price.model, model)))
+    .map((price) => ({ ...price, fixed: (entries[price.model] as { fixed?: unknown }).fixed === true }))
+}
+
+function parsePrices(raw: unknown): Price[] {
+  return Object.entries(objectOf('prices', raw) as Record<string, Record<string, unknown>>).map(([model, value]) => ({
+    model,
+    ...rates(`prices.${model}`, value),
+    longPrompt: value?.longPrompt === undefined ? null : longPrompt(`prices.${model}.longPrompt`, value.longPrompt),
+    ...(value?.webSearch === undefined ? {} : { webSearch: webSearch(`prices.${model}.webSearch`, value.webSearch) }),
+  }))
 }
 
 export function unpricedToLog(models: string[], known: string[]): string[] {

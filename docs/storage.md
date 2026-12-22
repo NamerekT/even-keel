@@ -2,7 +2,7 @@
 
 Even Keel's state is one PGlite database, the folder `state/even-keel/` (`EVEN_KEEL_STATE_DIR`), or with `EVEN_KEEL_DB_HOST` a database in an external Postgres ([`postgres.md`](storage/postgres.md)). It holds the chain state, the launch log, the settings and the project records; the config file `even-keel.config.json` and the older state files are imported into it once, at the first start ([`first-start.md`](storage/first-start.md)).
 
-Beside it stay files of `state/`: `account.json`, `packages.json` (and its cache `packages/`), `models-dev.json`, `rate-limits.json`, `codex/`, `claude-sdk/` (`docs/sessions/sdk.md`) and `rule-history.jsonl` ([`files.md`](storage/files.md)), and the machine's own database `state/machine/` (`docs/machines/seam.md`, "The machine's stores"). Tally's database is its own (`docs/tally.md`).
+Beside it stay files of `state/`: `account.json`, `packages.json` (and its cache `packages/`), `models-dev.json`, `model-prices.json`, `rate-limits.json`, `codex/`, `claude-sdk/` (`docs/sessions/sdk.md`) and `rule-history.jsonl` ([`files.md`](storage/files.md)), and the machine's own database `state/machine/` (`docs/machines/seam.md`, "The machine's stores"). Tally's database is its own (`docs/tally.md`).
 
 ## Subtopics
 

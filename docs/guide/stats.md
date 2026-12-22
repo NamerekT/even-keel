@@ -22,7 +22,16 @@ The last step of the first start's setup asks whether you want it — no stats, 
 - **Stuck spans.** A span where a session got stuck gets a reason: with `TALLY_LLM_URL`, `TALLY_LLM_KEY` and `TALLY_LLM_MODEL` set ([Reference](reference.md)), a model behind your LiteLLM proxy — by default Gemini on its free tier — classifies it. Spend while stuck and the stuck tasks leave out the spans it marked `normal` (a false alarm); spans without a reason or marked `other` still count. The span lists keep every span with its reason.
 - **Models by tier.** "Where the spend goes", the task table and rule comparisons group models by tier: Opus, Sonnet, Haiku and Fable for Claude; Sol, Luna, Astra and Terra for OpenAI. Versions within a tier count together; OpenAI models without a known tier appear as GPT. Other families, DeepSeek among them, appear separately. Shares below 1% fold into "others".
 - **Task time** includes Codex, OpenCode and Copilot turns from their own session records, so their tasks get a time report too. Time a Codex session visibly waited for your answer is left out; OpenCode and Copilot ask in their final text, so their turns have no such waits.
-- **Money** is at API prices — a ruler for comparing, not your subscription's bill. The prices are `prices` in `tally/tally.config.json` of Even Keel's own folder; a model it does not list takes its price from the models.dev catalogue an OpenCode account keeps, when there is one.
+- **Money** is at API prices — a ruler for comparing, not your subscription's bill. Even Keel downloads the prices once a day from the public [models.dev](https://models.dev) catalogue, so a new model gets its price without an update. The whole list is downloaded, and the request says nothing about you, your projects or your models. Without the network the last downloaded prices count, and before the first download the ones Even Keel came with. A model with no known price adds no money, and the page counts it as without a price.
+- **Your own prices**, for a discount or a model of your own, go into `prices` of `tally/tally.config.json` in Even Keel's own folder and outrank the downloaded ones:
+
+  ```json
+  "prices": {
+    "my-model": { "input": 1, "output": 5, "cacheRead": 0.1, "cacheWrite5m": 1.25, "cacheWrite1h": 2 }
+  }
+  ```
+
+  The numbers are USD per million tokens. A name is one model with its dated versions; for a whole family end it with a star, `my-model*`. If you installed Even Keel from npm, an update replaces its folder: keep a copy of the file elsewhere and name its path in `TALLY_CONFIG`. A copy made before v0.5 still lists every old price, and those outrank the downloaded ones: leave in `prices` only what you changed yourself.
 
 ### Rule changes
 
