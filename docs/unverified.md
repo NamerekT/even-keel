@@ -438,6 +438,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 491 | [An open chat through a resume that starts a copy](unverified/sessions.md#an-open-chat-through-a-resume-that-starts-a-copy-ekr-238) | anyone writing to a sleeping Claude session that resumes as a copy | the feed blinks away or says "not found" for a few seconds, or lines repeat; close the chat and open it again | — |
 | 492 | [A read from a session's machine ended by its deadline](unverified/sessions.md#a-read-from-a-sessions-machine-ended-by-its-deadline-ekr-237) | anyone opening chats or files of sessions on another machine | a file says "Already downloading" when it is not, or a large one breaks off over a slow uplink | EKR-242 |
 | 493 | [The sessions' browser under a service and on macOS](unverified/packages.md#the-sessions-browser-under-a-service-and-on-macos-btn-2207) | projects with the `browser` package on, on Windows or macOS | the browser does not start and the session is told so, or Chromium processes outlive the service until its next start; end them by hand | BTN-2213 |
+| 494 | [A file of about 1 GB a session sends, and what the session is told](unverified/sessions.md#a-file-of-about-1-gb-a-session-sends-and-what-the-session-is-told-btn-2204) | anyone whose Claude session sends a file over 30 MB by `SendUserFile` | the session says the file was not delivered or sends a smaller copy; the original is in the chat all the same | BTN-2268 |
 
 ### Waiting for the event / not checked by choice
 

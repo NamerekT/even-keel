@@ -524,10 +524,10 @@ export interface ServerDeps {
   mailReceipt?: (sessionId: string, receipt: MailReceipt) => boolean
   /**
    * What else the mailbox hook puts into the context at a tool call, asked only for a session `mail` knows: the
-   * request for the README badge's status line (BTN-932), the note after a `PushNotification` call (`tool`, the hook's
-   * `tool_name` after a call, BTN-2059); `null` — nothing.
+   * request for the README badge's status line (BTN-932), the note after a `PushNotification` or a `SendUserFile` call
+   * (`tool`, the hook's `tool_name` after a call, BTN-2059, BTN-2204; `failed` — it ended with an error); `null` — nothing.
    */
-  mailContext?: (sessionId: string, event: MailEvent, tool: string | null) => string | null
+  mailContext?: (sessionId: string, event: MailEvent, tool: string | null, failed: boolean) => string | null
   /**
    * The machine knows no inbox for a session `mail` knows (a restart forgot it, BTN-1506): the answer asks the hook to
    * report it again.

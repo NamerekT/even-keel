@@ -182,15 +182,16 @@ export async function noteAtEnd(sessionId) {
 /**
  * What Even Keel has for the session on `event`: `message` — the text of what waited in the chat, now delivered;
  * `context` — a note of Even Keel's own for the context at a tool call (the request for the README badge's status
- * line, the note after a `PushNotification` call named by `tool`). Each null when there is none, both when Even Keel
+ * line, the note after a `PushNotification` or a `SendUserFile` call named by `tool`, `failed` when it
+ * ended with an error). Each null when there is none, both when Even Keel
  * did not start the session. `inbox` — Even Keel knows no inbox for the session (it restarted since the session's
  * start) and asks for it again.
  */
-export async function hookMailOf(sessionId, event, tool) {
+export async function hookMailOf(sessionId, event, tool, failed = false) {
   const response = await fetch(`${base()}/api/sessions/${encodeURIComponent(sessionId)}/mail`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(typeof tool === "string" ? { event, tool } : { event }),
+    body: JSON.stringify({ event, ...(typeof tool === "string" && { tool, ...(failed && { failed }) }) }),
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) return { message: null, context: null, inbox: false };

@@ -65,10 +65,13 @@ export interface GroupSummary {
 /**
  * The lines of a transcript as the chat shows them: calls in a row are one group, and the image, failed and stopped lines
  * of a call go into it. A question stays a line of its own, as it shows as a card, and so does a message to another
- * session, which no folded group may hide (BTN-2216).
+ * session, which no folded group may hide (BTN-2216). A send of files that failed sent none: a call with its error, not a
+ * card of files (BTN-2204).
  */
 export function feedEntries(lines: FeedLine[]): FeedEntry[] {
   const calls = new Map<string, Call>()
+  const failed = failedTools(lines)
+  const isCall = (line: FeedLine) => isPlainCall(line) || (line.share !== undefined && line.tool !== undefined && failed.has(line.tool))
   for (const line of lines) if (isCall(line) && line.tool !== undefined) calls.set(line.tool, { line, failure: null })
   for (const line of lines) {
     const call = line.kind === 'failed' || line.kind === 'stopped' ? calls.get(line.tool ?? '') : undefined
@@ -145,6 +148,9 @@ export function editTotals(lines: FeedLine[]): EditTotal | null {
   return edits.reduce((sum, line) => ({ added: sum.added + (line.added ?? 0), removed: sum.removed + (line.removed ?? 0) }), { added: 0, removed: 0 })
 }
 
-function isCall(line: FeedLine): boolean {
+/** The calls, by their ids, whose result came back as an error. */
+export const failedTools = (lines: FeedLine[]): Set<string> => new Set(lines.flatMap((line) => (line.kind === 'failed' && line.tool !== undefined ? [line.tool] : [])))
+
+function isPlainCall(line: FeedLine): boolean {
   return line.kind === 'tool' && line.ask === undefined && line.share === undefined && line.secret === undefined && line.peer === undefined
 }
