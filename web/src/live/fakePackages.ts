@@ -20,11 +20,14 @@ interface Catalog {
   probing: boolean
   /** The forgejo server does not answer its probe. */
   silent: boolean
+  /** The browser package has no browser yet. */
+  browser: boolean
   /** Even Keel's own plugins the catalog lacks are listed as rows that are off. */
   listsOwn: boolean
 }
 
 const TASKS_PACKAGE = 'tasks@even-keel'
+const BROWSER_PACKAGE = 'browser@even-keel'
 
 /** Even Keel's own plugins with the servers each brings: one the catalog lacks is a row that is off (BTN-2223). */
 const OWN: Record<string, string[]> = {
@@ -50,7 +53,8 @@ const fetched = new Date(Date.now() - 3 * 3_600_000).toISOString()
  * off and lacks the tracker's server, `noTracker` — the Huly plugin is off and not installed, so every project gets the task in
  * its prompt and its packages offer the plugin, `probing` — no server has answered since the service started, `silent` —
  * the forgejo server does not answer, `installing` — the playwright and secrets plugins are being installed, `failed` —
- * the secrets plugin did not install, `both` — DEMO has the tasks plugin on beside the Huly plugin; without it everything
+ * the secrets plugin did not install, `browser` — the browser package is on everywhere: DEMO's machine lacks a library of
+ * Chromium, the others download it, `both` — DEMO has the tasks plugin on beside the Huly plugin; without it everything
  * is ready. Even Keel's own plugins the catalog lacks are rows that are off, but for `empty`. OPS runs on Codex, so the Huly plugin is MCP only there.
  */
 export function fakePackages(projects: string[], mode: string | null): PackagesView {
@@ -77,6 +81,7 @@ export function fakePackages(projects: string[], mode: string | null): PackagesV
     missingClaude: mode === 'marketplace-missing-cli',
     probing: mode === 'probing',
     silent: mode === 'silent',
+    browser: mode === 'browser',
     listsOwn: true,
   }
   if (mode === 'installing') Object.assign(catalog.packages[2]!, { installing: true, version: null })
@@ -84,6 +89,7 @@ export function fakePackages(projects: string[], mode: string | null): PackagesV
     const state = mode === 'installing' ? { installing: true } : { error: notice('packages.copyFailed', { name: 'secrets@even-keel' }) }
     catalog.packages.push({ ...base, name: 'secrets@even-keel', kind: 'plugin', installed: false, version: null, default: true, settings: {}, servers: ['secrets'], extras: true, keys: [], ...state })
   }
+  if (mode === 'browser') catalog.packages.push({ ...base, name: BROWSER_PACKAGE, kind: 'plugin', version: '0.1.0', default: true, settings: {}, servers: ['browser'], extras: false, keys: [] })
   if (mode === 'empty') {
     catalog.packages = []
     catalog.listsOwn = false
@@ -140,6 +146,10 @@ function projectOf(catalog: Catalog, project: string): PackagesView['projects'][
     if (missing.length > 0) problems.push({ kind: 'noKey', variables: missing })
     else if (catalog.probing && each.installed) problems.push({ kind: 'probing' })
     else if (catalog.silent && each.name === 'forgejo') problems.push({ kind: 'noResponse', servers: each.servers })
+    if (catalog.browser && each.name === BROWSER_PACKAGE) {
+      const lacking = { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps chromium-headless-shell' }
+      problems.push({ kind: 'browser', notice: project === 'DEMO' ? notice('browser.noLibraries', lacking) : notice('browser.installing', {}) })
+    }
     if (each.extras && project === 'OPS') problems.push({ kind: 'unsupported', agent: 'Codex' })
     cells[each.name] = { choice, enabled, own: { ...catalog.own[project]?.[each.name] }, problems }
   }

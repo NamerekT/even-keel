@@ -137,7 +137,7 @@ interface LineProps {
   id: string
   open: boolean
   onToggle: () => void
-  /** A problem holds the chain on it. */
+  /** A problem that does not pass by itself. */
   alert?: boolean
   /** What stands at the row's right: a switch, a button. */
   aside: ReactNode

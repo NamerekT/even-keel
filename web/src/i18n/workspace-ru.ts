@@ -204,6 +204,7 @@ export const packagesRU = {
       noHooks: (agent: string) => `${agent}: без хуков`,
       browser: 'браузер не готов',
       browserInstalling: 'скачивается браузер',
+      browserLibraries: 'браузеру нужны системные библиотеки: выполните на машине',
     },
     problemTip: {
       notInstalled: 'Нажмите «Установить» у пакета в каталоге: цепочка ждёт, пока пакет не встанет.',

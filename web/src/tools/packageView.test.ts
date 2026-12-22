@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { notice } from '../../../src/notice/notice.js'
 import type { PackagesView, PackageView, ProjectPackages } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
-import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, problemText, rowNeedsInstall, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
+import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCommand, problemCount, problemText, rowNeedsInstall, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
 
 const project = (blocked: boolean, problems: ProjectPackages['problems'] = []): ProjectPackages => ({ cells: {}, problems, blocked, tracker: null })
 
@@ -76,6 +76,15 @@ describe('passes', () => {
     const [coming, offline] = [notice('browser.installing', {}), notice('browser.offline', {})].map((each) => ({ kind: 'browser' as const, notice: each }))
     expect([passes(coming!), passes(offline!)]).toEqual([true, false])
     expect([problemText(coming!), problemText(offline!)]).toEqual([t.packages.problem.browserInstalling, t.packages.problem.browser])
+  })
+})
+
+describe('problemCommand', () => {
+  it('is the command that brings the libraries the browser lacks, and none for another problem (BTN-2207)', () => {
+    const lacking = notice('browser.noLibraries', { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps' })
+    expect(problemCommand({ kind: 'browser', notice: lacking })).toBe('sudo npx playwright-core install-deps')
+    expect(problemText({ kind: 'browser', notice: lacking })).toBe(t.packages.problem.browserLibraries)
+    expect([problemCommand({ kind: 'browser', notice: notice('browser.offline', {}) }), problemCommand({ kind: 'probing' })]).toEqual([undefined, undefined])
   })
 })
 

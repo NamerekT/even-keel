@@ -435,6 +435,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 488 | [Messages between sessions in the chat](unverified/sessions.md#messages-between-sessions-in-the-chat-btn-2216) | anyone who opens a chat whose session wrote to another Claude session or was written to | the row has no name, shows the CLI's own words or is missing; nothing the session does changes | — |
 | 489 | [A model models.dev does not have at GitHub Copilot yet](unverified/copilot.md#a-model-modelsdev-does-not-have-at-github-copilot-yet-btn-2227) | Copilot, and OpenCode through GitHub, on "Latest" of a family in the days after a new model | "Latest" stays on the version before, or the launch is refused; choose the version by hand | — |
 | 490 | [An own package installed by its switch](unverified/packages.md#an-own-package-installed-by-its-switch-btn-2223) | anyone turning on a package of Even Keel's that is not installed yet | the row stays off or its install fails; the row has the error and Install | — |
+| 491 | [The sessions' browser under a service and on macOS](unverified/packages.md#the-sessions-browser-under-a-service-and-on-macos-btn-2207) | projects with the `browser` package on, on Windows or macOS | the browser does not start and the session is told so, or Chromium processes outlive the service until its next start; end them by hand | BTN-2213 |
 
 ### Waiting for the event / not checked by choice
 

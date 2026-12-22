@@ -203,6 +203,7 @@ export const packagesEN: Messages['packages'] = {
       noHooks: (agent: string) => `${agent}: no hooks`,
       browser: 'the browser is not ready',
       browserInstalling: 'downloading the browser',
+      browserLibraries: 'the browser needs system libraries: run this on the machine',
     },
     problemTip: {
       notInstalled: 'Press Install at the package in the catalog: the chain waits until the package is installed.',

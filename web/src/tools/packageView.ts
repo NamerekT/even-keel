@@ -57,12 +57,18 @@ export function problemText(problem: PackageProblem): string {
     case 'unsupported':
       return problem.skills === true ? text.noHooks(problem.agent) : text.unsupported(problem.agent)
     case 'browser':
+      if (problemCommand(problem) !== undefined) return text.browserLibraries
       return passes(problem) ? text.browserInstalling : text.browser
     case 'lost':
       return problem.marketplace === undefined ? text.lost : text.lostMarketplace(problem.marketplace)
     default:
       return text[problem.kind]
   }
+}
+
+/** The command that fixes the problem, for a person to run on the machine. */
+export function problemCommand(problem: PackageProblem): string | undefined {
+  return problem.kind === 'browser' && problem.notice.code === 'browser.noLibraries' ? String(problem.notice.params.command) : undefined
 }
 
 /** The project's chain waits on something that does not pass by itself. */

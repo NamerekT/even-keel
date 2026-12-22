@@ -19,6 +19,7 @@ For contributors and coding agents. These documents are dense: they are written 
 | [machines.md](machines.md) | the link between a hub and its machines: protocol, token, stores |
 | [sessions.md](sessions.md) | the agent CLIs, transcripts, models, prompt assembly, limits |
 | [packages.md](packages.md) | plugins and MCP servers of a project's set, keys, the MCP gateway, launch flags |
+| [browser.md](browser.md) | the sessions' headless browser: engine, tools, profile, passwords |
 | [accounts.md](accounts.md) | account folders, sign-in and switching |
 | [web.md](web.md) | the interface, translation and message codes, live config, fake states for layout work |
 | [design.md](design.md) | how the page looks: tokens, shared blocks, the check of a screen |
