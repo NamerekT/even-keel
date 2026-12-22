@@ -52,6 +52,8 @@ Nothing new may fall out of the search because its session did not think of it (
 - **Nothing found** under a chip gives "Search everywhere", which drops the chip.
 - **The place.** A hit found everywhere on a page with several projects shows its project's key at the right, unless the hit's own key already starts with it.
 
+**The pick holds its row** (`picked.ts`, BTN-2234): it is kept by the row's id, so the trackers' late rows above it do not hand Enter another task; a new question starts at the first row and the top of the list. The bar's height glides to its rows (`useHeightGlide`).
+
 Facts at the right are spans of their own (`.search__facts`), never joined with a dot. On a phone the facts go under the title and the key hints at the bottom are hidden.
 
 ## Opening
@@ -61,7 +63,7 @@ Every row is a link (`<a href>`), so Ctrl+click and the middle button open it in
 - **A task** of any project opens its card over the current page: `?task=<key>` through `cardAddress` (`web/src/pages/OpenCard.tsx`). The project page draws the card itself (`OpenCard`); any other page has `PageCard` in `App.tsx`.
 - **A chat** of the current project opens its window over the page (`#<chatId>`); a chat of another project goes to that project's page with the window open.
 - **A session** goes to its project's page with the task's session panel open (`/p/<id>#<task>`).
-- **A project, a page or a machine** — a navigation; the page starts at its top (`startAtTop`), however it was scrolled.
+- **A project, a page or a machine** — a navigation; the page starts at its top, as after any link (`PageTop`, [`header.md`](header.md)), and so does a pick of the page already open (`startAtTop`).
 - **A setting** goes to its address: `/settings?setting=<id>` for a shared one, `/p/<id>?setting=<id>#settings` for a project's (the panel's shared tabs even with a machine picked in the header, `SHARED_SETTINGS`). A machine's page field goes to `/machines/<id>?setting=<id>`; a machine view's to `/p/<id>?machine=<id>&setting=machine.<id>#settings` with the navigation state `MACHINE_SETTINGS` instead, which brings the panel back to that machine's view even from its shared tabs. `useSettingLanding` (mounted by `SearchBar`, so on every page) reads the parameter on any arrival — a pick, a new tab, a pasted link — opens the field's tab through `openTab`, drops the parameter from the address and lands on the field. An unknown id opens the settings at their top.
 
 ## Landing

@@ -4,6 +4,7 @@ import type { EvenKeelState } from '../../src/state.js'
 import { pickLanguage, say, sentence, setAccountNames, setLanguage, setProjectLabels, t } from './i18n/index.js'
 import { accountName } from './accountName.js'
 import { ActivityBar } from './layout/ActivityBar.js'
+import { PageTop } from './layout/PageTop.js'
 import { BasementSlot } from './layout/Basement.js'
 import { AppHeader } from './layout/AppHeader.js'
 import { LoginDialog } from './layout/LoginDialog.js'
@@ -100,6 +101,7 @@ export function App() {
   return (
     <MachineFilterProvider>
     <div className="app" key={language}>
+      <PageTop />
       <ActivityBar />
       <AppHeader />
       {state !== null && <MachinePanel state={state} />}

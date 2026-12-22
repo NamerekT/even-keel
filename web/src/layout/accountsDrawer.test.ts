@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LiveProvider, useLive } from '../live/context.js'
 import { createFakeSource } from '../live/fake.js'
 import { AccountsPage } from '../pages/Accounts.js'
+import { FAST_MS } from '../ui/motion.js'
 import { AccountBlock } from './AccountBlock.js'
 import { MachineAccountsBlock } from './MachineAccounts.js'
 import { MachineFilterProvider } from './MachineFilter.js'
@@ -68,7 +69,7 @@ async function press(host: HTMLElement): Promise<HTMLElement> {
 
 async function allAccounts(host: HTMLElement, panel: HTMLElement): Promise<string> {
   await act(async () => panel.querySelector<HTMLAnchorElement>('a.accounts__all')!.click())
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  await act(async () => new Promise((resolve) => setTimeout(resolve, FAST_MS + 50)))
   expect(host.querySelector('#account-panel')).toBeNull()
   return host.querySelector('#where')!.textContent!
 }

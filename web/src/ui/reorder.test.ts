@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampDrop, clampShift, dragOffsets, dropBounds, edgeStep, nearestIndex, relatives, reorderShifts, stackedTops, type Row } from './reorder.js'
+import { clampDrop, clampShift, dragOffsets, dropBounds, edgeStep, nearestIndex, placeShifts, relatives, reorderShifts, stackedTops, type Place, type Row } from './reorder.js'
 
 const blockers = new Map<string, string[]>([
   ['A', []],
@@ -185,5 +185,34 @@ describe('reorderShifts', () => {
     const before = rows(['A', 0], ['B', 80], ['C', 160])
     const after = rows(['C', 0], ['A', 80], ['B', 160])
     expect(reorderShifts(before, after, true)).toEqual([])
+  })
+})
+
+describe('placeShifts', () => {
+  const grid = (...ids: string[]): Place[] => ids.map((id, at) => ({ id, x: (at % 3) * 100, y: Math.floor(at / 3) * 50 }))
+
+  it('takes a card to its new place across and down the grid, the cards it passes with it', () => {
+    expect(placeShifts(grid('A', 'B', 'C', 'D'), grid('D', 'A', 'B', 'C'), false)).toEqual([
+      { id: 'D', shift: { x: 0, y: 50 }, lifted: true },
+      { id: 'A', shift: { x: -100, y: 0 }, lifted: false },
+      { id: 'B', shift: { x: -100, y: 0 }, lifted: false },
+      { id: 'C', shift: { x: 200, y: -50 }, lifted: false },
+    ])
+  })
+
+  it('takes along a card that kept its rank while the line over it changed its height', () => {
+    const before = [{ id: 'A', x: 0, y: 0 }, { id: 'B', x: 100, y: 0 }, { id: 'C', x: 0, y: 50 }]
+    const after = [{ id: 'B', x: 0, y: 0 }, { id: 'A', x: 100, y: 0 }, { id: 'C', x: 0, y: 70 }]
+    expect(placeShifts(before, after, false).find((each) => each.id === 'C')).toEqual({ id: 'C', shift: { x: 0, y: -20 }, lifted: false })
+  })
+
+  it('stands still when only heights changed or a card came', () => {
+    const before = grid('A', 'B')
+    expect(placeShifts(before, [{ id: 'A', x: 0, y: 0 }, { id: 'B', x: 100, y: 30 }], false)).toEqual([])
+    expect(placeShifts(before, grid('X', 'A', 'B'), false)).toEqual([])
+  })
+
+  it('moves nothing with reduced motion', () => {
+    expect(placeShifts(grid('A', 'B'), grid('B', 'A'), true)).toEqual([])
   })
 })

@@ -291,6 +291,13 @@
   height: max(2px, var(--h));
   border-radius: var(--radius-small);
   background: var(--series);
+  transition: height var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptable__spark-bar {
+    transition: none;
+  }
 }
 
 .ptable__spark-bar--none {

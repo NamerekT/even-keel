@@ -90,6 +90,7 @@
 }
 
 .banner-slot { overflow-anchor: none; }
+.banner-slot .ui-fold-list__item { padding-block: 0; }
 .banner-slot .banner { border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
 /* Under the banner's line, not in it: a folded list there would still take a row and its gap. Its space rides
    inside the fold. */

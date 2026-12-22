@@ -33,7 +33,7 @@ interface BlockProps {
 
 /** The server's launch choice in the header; pointing shows its inheritance and pressing opens the accounts drawer. */
 export function AccountBlock({ account, now, levels = [{ account: account.active, source: 'shared' }], machine, out = [] }: BlockProps) {
-  const { open, setOpen, rootRef } = usePopover()
+  const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const hubSpend = useSpend(account)
   const hubTokens = useTokens(account)
   // Tally counts the hub's folders: a machine's view has no spend or tokens of its own.
@@ -58,7 +58,7 @@ export function AccountBlock({ account, now, levels = [{ account: account.active
       <Link to="/accounts" className="account-block__out-lamp" aria-label={t.account.outOnMachines(out.join(', '))} />
     </Tipped>}
     {!open && <AccountLevels account={account} levels={levels} now={now} spend={spend} tokens={tokens} machine={machine} />}
-    {open && <AccountPanel account={account} spend={spend} tokens={tokens} onClose={() => setOpen(false)} machine={machine} />}
+    {mounted && <AccountPanel leaving={leaving} account={account} spend={spend} tokens={tokens} onClose={() => setOpen(false)} machine={machine} />}
   </div>
 }
 
@@ -104,7 +104,7 @@ export function Ring({ percent }: { percent: number }) {
 
 /** A single entry in the burger opens the accounts drawer of the view, as the header's block does on a wide screen. */
 export function AccountSheet({ account, now }: BlockProps) {
-  const { open, setOpen, rootRef } = usePopover()
+  const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const { selected } = useMachineFilter()
   const active = account.accounts.find((entry) => entry.key === account.active)
   return <div ref={rootRef}>
@@ -113,6 +113,6 @@ export function AccountSheet({ account, now }: BlockProps) {
       {account.accounts.some((entry) => entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null) && <span className="account-problem-dot" aria-label={t.account.checkFailedShort} />}
       <span className="sheet__chevron" aria-hidden="true">›</span>
     </button>
-    {open && <ViewAccountPanel account={account} card={selected} onClose={() => setOpen(false)} />}
+    {mounted && <ViewAccountPanel leaving={leaving}account={account} card={selected} onClose={() => setOpen(false)} />}
   </div>
 }

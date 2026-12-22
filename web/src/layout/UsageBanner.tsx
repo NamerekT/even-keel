@@ -1,18 +1,20 @@
 import { Fragment } from 'react'
 import type { EvenKeelState } from '../../../src/state.js'
 import { useLive } from '../live/context.js'
+import { FoldList } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { usageGroups, usageNotices, type AccountUsageNotice, type UsageGroup } from './usageNotices.js'
-import { Banner } from './Banner.js'
 import { kindShown, noticeId, notDismissed, NoticeButtons } from './NoticeButtons.js'
 
 /**
  * Accounts whose limits are unread: one banner for the accounts alike, each named with its own detail. "Got it"
  * hides an account until its notice changes, on every device; "Don't show again" turns the warnings off (BTN-759).
+ * A group that goes keeps its place until its fold has closed: a `Banner` unmounted with it would drop the page at once.
  */
 export function UsageBanner() {
   const { state } = useLive()
-  return usageGroups(usageShown(state)).map((group) => <UsageGroupBanner key={group.notices[0]!.account} group={group} />)
+  const items = usageGroups(usageShown(state)).map((group) => ({ key: `${group.tone} ${group.reason}`, children: <UsageGroupBanner group={group} /> }))
+  return <FoldList items={items} itemClassName="banner-slot" />
 }
 
 function usageShown(state: EvenKeelState | null): AccountUsageNotice[] {
@@ -23,7 +25,7 @@ function usageShown(state: EvenKeelState | null): AccountUsageNotice[] {
 
 function UsageGroupBanner({ group }: { group: UsageGroup }) {
   return (
-    <Banner tone={group.tone}>
+    <div className={`banner banner--${group.tone}`} role="alert">
       <div className="banner__inner">
         <span>
           {group.notices.map((notice, index) => (
@@ -43,7 +45,7 @@ function UsageGroupBanner({ group }: { group: UsageGroup }) {
           />
         </span>
       </div>
-    </Banner>
+    </div>
   )
 }
 

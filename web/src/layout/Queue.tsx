@@ -21,7 +21,7 @@ import { usePopover, usePopoverRoom } from './usePopover.js'
  * `queue` — the whole queue where `state` shows a machine's part of it (BTN-1279): a move keeps the other projects' places.
  */
 export function QueueMenu({ state, row = false, queue: whole }: { state: EvenKeelState; row?: boolean; queue?: string[] }) {
-  const { open, setOpen, rootRef } = usePopover()
+  const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const { queue } = state.chain
   const kind = chainKind(state.chain)
   const names = activeProjects(state.chain).map((project) => projectName(state, project) ?? projectLabel(state, project))
@@ -52,7 +52,7 @@ export function QueueMenu({ state, row = false, queue: whole }: { state: EvenKee
           <QueueContents state={state} />
         )}
       </button>
-      {open && <QueuePanel state={state} whole={whole} />}
+      {mounted && <QueuePanel state={state} whole={whole} leaving={leaving} />}
     </div>
   )
 }
@@ -68,7 +68,7 @@ export function QueueContents({ state }: { state: EvenKeelState }) {
   )
 }
 
-function QueuePanel({ state, whole }: { state: EvenKeelState; whole: string[] | undefined }) {
+function QueuePanel({ state, whole, leaving }: { state: EvenKeelState; whole: string[] | undefined; leaving: boolean }) {
   const { send, sending, failure } = useCommand()
   const [pending, setPending] = useState<string[] | null>(null)
   const served = state.chain.queue
@@ -83,7 +83,7 @@ function QueuePanel({ state, whole }: { state: EvenKeelState; whole: string[] | 
   }
 
   return (
-    <div id="queue-panel" ref={panelRef} className="queue" role="dialog" aria-label={t.queue.title}>
+    <div id="queue-panel" ref={panelRef} className={leaving ? 'queue panel-leaving' : 'queue'} inert={leaving} role="dialog" aria-label={t.queue.title}>
       <section className="queue__section">
         <h2 className="queue__heading">{t.queue.now}</h2>
         {active.length === 0 && <p className="queue__empty">{t.queue.idle}</p>}

@@ -27,6 +27,20 @@ const EXTRAS: Extra[] = [
   { key: 'CRM', name: 'Sales CRM', color: 6, done: 40, open: [], launches: [0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
 ]
 
+/** `?projects=one` — OPS alone, its chain not started and nothing launched in the 14 days: the home page of a first evening. */
+export function withOneProject(state: EvenKeelState): EvenKeelState {
+  const { OPS } = state.config.projects
+  return {
+    ...state,
+    projects: ['OPS'],
+    tasks: state.tasks.filter(({ id }) => id.startsWith('OPS-')),
+    sessions: [],
+    config: { ...state.config, projects: { OPS: OPS! } },
+    launches: state.launches.map((day) => ({ ...day, counts: {} })),
+    chain: { ...state.chain, active: [], queue: [], projects: { OPS: state.chain.projects.OPS! } },
+  }
+}
+
 /**
  * `?projects=many` — seven more projects beside the fake's own, for the home page's layouts at a real size: WEB runs beside ABC
  * (`parallel` 2), API is paused on a failed fix of main, BOT is ready to start, MOB and CRM are done, DOC has only a backlog,
