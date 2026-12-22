@@ -4,7 +4,7 @@ import { stillMotion } from '../ui/landing.js'
 import { FAST_MS, moveDelay, regroups, STEP_MS, type Motion } from '../ui/motion.js'
 import { reorderShifts } from '../ui/reorder.js'
 
-const GLIDE = 'row-glide'
+export const GLIDE = 'row-glide'
 const CAPTION = '.chain__group-caption'
 
 /**
@@ -13,8 +13,8 @@ const CAPTION = '.chain__group-caption'
  *
  * A row moving into the running group or out of it (BTN-1613) goes on its motion's beat, in a step; a row on its way out
  * is held in the frame until it moves. Any other order the server changed — another tab's drop, a rule, a lane taking a
- * row that joins no group — glides at once in `--motion-fast` (BTN-1612); not during the user's own drag and its
- * settling (`held`). In the render that switches the view no row glides, the motion's neither (BTN-1672). The frame is drawn around its rows as they are on screen,
+ * row that joins no group — glides at once in `--motion-fast` (BTN-1612); not while the user's own
+ * drop glides (`held`), and never the card in hand (`carried`): the pointer moves it. In the render that switches the view no row glides, the motion's neither (BTN-1672). The frame is drawn around its rows as they are on screen,
  * so it stretches to meet a row coming in, and glides shut once a row has gone.
  *
  * `play` is called from the motion's layout effect, before this hook's own one records the rows' new places: call the
@@ -27,6 +27,7 @@ export function useRowGlide(
   play: MutableRefObject<(motion: Motion<ChainBlock>) => void>,
   view: string,
   held: () => boolean,
+  carried: () => string | null = () => null,
 ): void {
   const tops = useRef(new Map<string, number>())
   const lastView = useRef(view)
@@ -101,7 +102,7 @@ export function useRowGlide(
     for (const row of list.querySelectorAll<HTMLElement>('li[data-block]')) {
       const id = row.dataset.block!
       const before = tops.current.get(id)
-      if (before === undefined) continue
+      if (before === undefined || id === carried()) continue
       const shift = before + shiftOf(row) - row.offsetTop
       if (Math.abs(shift) < 1) continue
       for (const animation of row.getAnimations()) if (animation.id === GLIDE) animation.cancel()
@@ -128,7 +129,7 @@ export function useRowGlide(
 
   /** An order changed with no row moving into the group or out: the rows that changed places glide there at once. */
   const reorder = (list: HTMLElement) => {
-    const rows = [...list.querySelectorAll<HTMLElement>('li[data-block]')]
+    const rows = [...list.querySelectorAll<HTMLElement>('li[data-block]')].filter((row) => row.dataset.block !== carried())
     const byId = new Map(rows.map((row) => [row.dataset.block!, row]))
     // A row still gliding starts again from where it stands on screen.
     const before = [...tops.current].map(([id, top]) => {

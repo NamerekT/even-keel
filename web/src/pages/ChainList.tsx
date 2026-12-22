@@ -223,7 +223,7 @@ export function ChainList(props: Props) {
   }
 
   const dropped = useRef<string | null>(null)
-  const { drag, landing, settling, dropped: justDropped, movable, held, afterDrop } = useChainDrag({
+  const { drag, landing, settling, dropped: justDropped, movable, held, carried, afterDrop } = useChainDrag({
     listRef,
     blocks,
     disabled: sending,
@@ -246,7 +246,7 @@ export function ChainList(props: Props) {
   useEffect(() => {
     if (ordering.failure !== null && dropped.current !== null) chainRefusal.set({ task: dropped.current, notice: ordering.failure })
   }, [ordering.failure])
-  useRowGlide(listRef, frameRef, members, glide, chainView, held)
+  useRowGlide(listRef, frameRef, members, glide, chainView, held, carried)
 
   const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
   const choice = useStopChoice(project, chain, shown)
