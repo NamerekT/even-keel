@@ -1,4 +1,5 @@
 import { pluginReach } from '../agent/projectRules.js'
+import { isBrowserUrl } from '../browser/server.js'
 import type { Notice } from '../notice/notice.js'
 import type { PackageCell, PackageProblem, ProjectPackages } from '../state.js'
 import type { ServerKeys } from './keys.js'
@@ -13,7 +14,7 @@ const PROBE_WAITED_MS = 60_000
 const PROBE_TIMEOUT_MS = 30_000
 
 /** Does not hold the chain. */
-const NOTES = new Set<PackageProblem['kind']>(['unsupported'])
+const NOTES = new Set<PackageProblem['kind']>(['unsupported', 'browser'])
 /** Never passes by itself: the chain pauses on it rather than waits (BTN-657). */
 export const NEEDS_USER = new Set<PackageProblem['kind']>(['notInstalled', 'installFailed', 'lost', 'noKey'])
 
@@ -32,6 +33,8 @@ export interface CheckInput {
   keys: (server: string, entry: ServerEntry, name: string, install: string) => ServerKeys
   /** Whether the server answered `initialize` through the gateway; `undefined` — not probed yet or still starting, held until it answers. */
   probe: (name: string, install: string, server: string) => boolean | undefined
+  /** Asked for each enabled package with the browser server: brings the engine and says what keeps it (BTN-2207). */
+  browser?: () => Notice | undefined
   /**
    * The tracker's MCP server; `required` — `brief` is off, so a session cannot do without it; `also` — a server that
    * brings the tracker's tasks too: Even Keel's tasks server when it serves the tracker (BTN-882).
@@ -88,6 +91,8 @@ export function projectPackages(input: CheckInput): ProjectPackages {
         if (missing.size > 0) problems.push({ kind: 'noKey', variables: [...missing] })
         if (silent.length > 0) problems.push({ kind: 'noResponse', servers: silent })
         if (probing) problems.push({ kind: 'probing' })
+        const browser = lost === undefined && Object.values(install.servers).some(({ entry }) => isBrowserUrl(entry.url)) ? input.browser?.() : undefined
+        if (browser !== undefined) problems.push({ kind: 'browser', notice: browser })
         const reach = pluginReach(input.agent)
         if (install.extras && record.kind === 'plugin' && reach !== 'all') {
           problems.push(reach === 'skills' ? { kind: 'unsupported', agent: input.agent, skills: true } : { kind: 'unsupported', agent: input.agent })

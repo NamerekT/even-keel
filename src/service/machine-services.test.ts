@@ -66,6 +66,16 @@ describe('git.identity (BTN-1503)', () => {
   })
 })
 
+describe('browser.signOut (BTN-2207)', () => {
+  it("signs the project out in this machine's browser", async () => {
+    const signed: string[] = []
+    const packages = { signOutBrowser: async (project: string) => void signed.push(project) }
+    const services = wireMachineServices({ configStore: { current: {} }, packages } as unknown as MachineServicesContext, { steer: async () => false, restore: async () => {} })
+    await services.browser.signOut('p-1')
+    expect(signed).toEqual(['p-1'])
+  })
+})
+
 describe('chat.stopCommand (BTN-2129)', () => {
   const chatRig = (pid: number | undefined, feed: unknown) => {
     const stops: unknown[] = []

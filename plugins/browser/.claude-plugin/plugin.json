@@ -1,0 +1,14 @@
+{
+  "name": "browser",
+  "version": "0.1.0",
+  "description": "A headless browser for Even Keel's sessions, on the machine the session runs on. Six tools: tab_open (an address in a named tab, with a short list of what can be read and pressed), tab_act (several steps in one call, stopped at the first that fails, answered with what changed), tab_look (the list again, or a part of it), tab_shot (a picture, for looks), tab_list and tab_close. Even Keel's MCP gateway of the machine answers it in the service, also while the hub is away. A session sees only its own tabs; sign-ins are kept for the project on its machine; password values are never shown. Chromium's headless shell is downloaded to a machine when a project turns the package on.",
+  "author": {
+    "name": "Even Keel"
+  },
+  "keywords": [
+    "even-keel",
+    "browser",
+    "chromium",
+    "testing"
+  ]
+}

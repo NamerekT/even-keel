@@ -37,6 +37,7 @@ const OWN: Record<string, string[]> = {
   tasks: ['tasks'],
   logbook: ['logbook'],
   secrets: ['secrets'],
+  browser: ['browser'],
   tally: [],
 }
 
@@ -147,7 +148,7 @@ function projectOf(catalog: Catalog, project: string): PackagesView['projects'][
   const huly = cells['huly@even-keel']?.enabled === true
   const tasks = cells[TASKS_PACKAGE]?.enabled === true
   const problems: PackageProblem[] = !huly && !tasks ? [{ kind: 'noTrackerMcp', server: 'huly' }] : []
-  const blocked = !catalog.gateway || problems.length > 0 || Object.values(cells).some((cell) => cell.enabled && cell.problems.some((each) => each.kind !== 'unsupported'))
+  const blocked = !catalog.gateway || problems.length > 0 || Object.values(cells).some((cell) => cell.enabled && cell.problems.some((each) => each.kind !== 'unsupported' && each.kind !== 'browser'))
   const tracker = { server: 'huly', brought: huly || tasks, also: 'tasks', ...(tasks && !huly ? { through: 'tasks' } : {}), ...(tasks && huly ? { both: true } : {}) }
   return { cells, problems, blocked, tracker }
 }

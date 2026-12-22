@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { notice } from '../../../src/notice/notice.js'
 import type { PackagesView, PackageView, ProjectPackages } from '../../../src/state.js'
-import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, rowNeedsInstall, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
+import { t } from '../i18n/index.js'
+import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, problemText, rowNeedsInstall, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
 
 const project = (blocked: boolean, problems: ProjectPackages['problems'] = []): ProjectPackages => ({ cells: {}, problems, blocked, tracker: null })
 
@@ -68,6 +70,12 @@ describe('passes', () => {
     expect(passes({ kind: 'probing' })).toBe(true)
     expect(passes({ kind: 'notInstalled' })).toBe(false)
     expect(passes({ kind: 'installFailed', notice: { code: 'x' } } as never)).toBe(false)
+  })
+
+  it("is true for the browser's download, not for a browser that cannot be brought or start (BTN-2207)", () => {
+    const [coming, offline] = [notice('browser.installing', {}), notice('browser.offline', {})].map((each) => ({ kind: 'browser' as const, notice: each }))
+    expect([passes(coming!), passes(offline!)]).toEqual([true, false])
+    expect([problemText(coming!), problemText(offline!)]).toEqual([t.packages.problem.browserInstalling, t.packages.problem.browser])
   })
 })
 

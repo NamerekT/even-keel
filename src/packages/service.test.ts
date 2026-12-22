@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { packageSettings, type ServerEntry } from './model.js'
+import { notice } from '../notice/notice.js'
+import { packageSettings,type ServerEntry } from './model.js'
 import { installPinned, type NpxSpec } from './npm.js'
 import { Packages, type PackagesDeps } from './service.js'
 import { cleanFixture, fixture, fixtureDir } from './service.fixture.js'
@@ -349,6 +350,40 @@ describe('servers before the gateway listens (BTN-1225)', () => {
     await packages.start()
     expect(changes).toBeGreaterThan(0)
     await packages.close()
+  })
+})
+
+describe('the browser of the machine (BTN-2207)', () => {
+  const withBrowser = async () => {
+    const { deps, plugin, file } = fixture()
+    plugin('1.0.0', '', { type: 'http', url: 'http://127.0.0.1:4748/browser' })
+    const why = notice('browser.installing', {})
+    const host = { want: vi.fn(), problem: vi.fn(() => why), signOut: vi.fn(async () => {}), close: vi.fn(async () => {}) }
+    const packages = new Packages({ ...deps, browser: { mcp: { handle: async () => null }, host } })
+    await packages.install('tools@example')
+    return { packages, host, why, file }
+  }
+
+  it('is asked for only while a project has its package on, and what keeps it does not hold the chain', async () => {
+    const { packages, host, why } = await withBrowser()
+    const cell = () => packages.view().projects.project!.cells['tools@example']!
+    expect(cell().problems).toContainEqual({ kind: 'browser', notice: why })
+    expect(packages.unready('project')).toEqual([])
+    expect(host.want).toHaveBeenCalled()
+    packages.choose('project', 'tools@example', 'off')
+    host.want.mockClear()
+    expect(cell().problems).toEqual([])
+    expect(host.want).not.toHaveBeenCalled()
+    await packages.close()
+  })
+
+  it('signs out of every site of the project, and closes with the packages', async () => {
+    const { packages, host } = await withBrowser()
+    await packages.signOutBrowser('project')
+    expect(host.signOut).toHaveBeenCalledExactlyOnceWith('project')
+    expect(host.close).not.toHaveBeenCalled()
+    await packages.close()
+    expect(host.close).toHaveBeenCalledOnce()
   })
 })
 

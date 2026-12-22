@@ -89,7 +89,7 @@ export interface PackageIssue {
 }
 
 /** Pass by themselves or do not hold the chain: they stay on their row, not in the list above. */
-const QUIET = new Set<PackageProblem['kind']>(['probing', 'unsupported'])
+const QUIET = new Set<PackageProblem['kind']>(['probing', 'unsupported', 'browser'])
 
 /** What the project's chain waits on: the set's problems, then those of its enabled packages. */
 export function projectIssues(view: PackagesView, project: string): PackageIssue[] {

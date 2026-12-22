@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "browser": {
+      "type": "http",
+      "url": "http://127.0.0.1:4748/browser",
+      "timeout": 120000
+    }
+  }
+}

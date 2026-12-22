@@ -103,6 +103,8 @@ export function problemTip(problem: PackageProblem): string {
       return tip.installFailed(say(problem.notice))
     case 'noTrackerMcp':
       return tip.noTrackerMcp(problem.server)
+    case 'browser':
+      return tip.browser(say(problem.notice))
     case 'unsupported':
       return problem.skills === true ? tip.noHooks(problem.agent) : tip.unsupported(problem.agent)
     default:
