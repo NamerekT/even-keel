@@ -50,8 +50,10 @@
   margin-left: var(--blocker-indent);
 }
 
-/* The size of a row is animated by `useRowSizes` alone. */
+/* The size of a row is animated by `useRowSizes` alone. The lines' gap is their own margin: a grid's gap comes whole with
+   the action's line, before the line itself opens. */
 .chain .block {
+  row-gap: 0;
   transition: background-color 0.3s ease;
 }
 
@@ -79,7 +81,9 @@
 
 .chain .block__now {
   grid-area: action;
-  margin-top: 6px;
+  /* Told, not left to the line inside: Firefox animates no height to `auto`. */
+  height: 26px;
+  margin-top: 10px;
   overflow: hidden;
   /* A press on the line focuses the session, as anywhere on the row (BTN-1788); the full action is in its tip. */
   -webkit-user-select: none;
@@ -91,6 +95,10 @@
 .chain .block__now.block__now--still,
 .chain .screen__line.screen__line--still {
   animation: none;
+}
+
+.chain .block__now.block__now--closing {
+  animation: action-close var(--motion-step) ease-out both;
 }
 
 .chain .block__action {
@@ -589,6 +597,14 @@
     grid-template-areas: 'number head tail' '. title title' '. action action' '. side side';
   }
 
+  .chain .block__title {
+    margin-block: var(--space-4);
+  }
+
+  .chain .block__now {
+    margin: 6px 0 var(--space-4);
+  }
+
   /* A phone's rows are two lines: the button takes a touch target's height. */
   .chain__page-more {
     min-height: 44px;
@@ -986,7 +1002,17 @@
 @keyframes action-open {
   from {
     height: 0;
-    margin-top: 0;
+    margin-block: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes action-close {
+  to {
+    height: 0;
+    margin-block: 0;
     padding-block: 0;
     border-width: 0;
     opacity: 0;

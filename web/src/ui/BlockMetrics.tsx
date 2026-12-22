@@ -23,16 +23,27 @@ interface ActionMeterProps {
   children: ReactNode
   /** At mount: the line stands open at once instead of opening (a switch of the chain's view, BTN-1577). */
   still?: boolean
+  /** The session works no more: the field folds away with its last line. */
+  closing?: boolean
 }
 
 /** The second line of a row whose session works: its current action on a field filled up to the context level, the percent at the end. */
-export function ActionMeter({ project, session, sessions, scale, children, still = false }: ActionMeterProps) {
+export function ActionMeter({ project, session, sessions, scale, children, still = false, closing = false }: ActionMeterProps) {
   const { percent, level } = contextFill(session.contextTokens, scale, session.contextWindow)
-  // Taken once: a class taken off later would start the opening then.
-  const [quiet] = useState(still)
+  // The class stays: taken off later it would start the opening then. An opening done gets it too, or a row that moves in
+  // the list, whose element the browser takes out and puts back, would open its field again.
+  const [quiet, setQuiet] = useState(still)
+  const classes = ['block__now', `block__now--${percent === null ? 'unknown' : level}`]
+  if (quiet) classes.push('block__now--still')
+  if (closing) classes.push('block__now--closing')
 
   return (
-    <div className={`block__now block__now--${percent === null ? 'unknown' : level}${quiet ? ' block__now--still' : ''}`} style={percent === null ? undefined : { '--fill': `${percent}%` } as CSSProperties}>
+    <div
+      className={classes.join(' ')}
+      style={percent === null ? undefined : { '--fill': `${percent}%` } as CSSProperties}
+      inert={closing}
+      onAnimationEnd={(event) => event.animationName === 'action-open' && setQuiet(true)}
+    >
       {children}
       <div className="block__now-side">
         <Extras project={project} session={session} sessions={sessions} />
