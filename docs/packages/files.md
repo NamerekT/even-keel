@@ -42,6 +42,7 @@ An install whose folder is gone — `state/` restored on another host, where the
 
 - A plugin comes from Even Keel's own marketplace or from one the global configuration knows (`known_marketplaces.json`): a source path inside the marketplace is copied from its folder, another source (github, url) from the CLI's cache (`installed_plugins.json`); a plugin the CLI has not installed is refused with "install it in Claude Code first" (`packages.installInClaude`).
 - Even Keel's own marketplace (BTN-226) is the `.claude-plugin/marketplace.json` of its checkout (`ownDir`, `ownMarketplace`): its plugins are offered and copied from the checkout with no `claude plugin marketplace add`, as a `directory` marketplace, and it wins over a marketplace of the same name the CLI knows (say, one added from a git URL), so chain sessions get the plugins of the running version. Sessions started by hand still need it registered in Claude Code: the offer is on `/accounts` (`page.md`, "Even Keel's marketplace in Claude Code").
+- An own plugin gets a record in the catalog, and with it an install, only when it is turned on somewhere (BTN-2223); until then the page lists it from the marketplace (`page.md`, "Even Keel's own packages are always listed").
 - The marketplaces' plugin lists, and whether the own one is known, are read again at most once a minute (`AVAILABLE_MS`) and at once after the registration: a marketplace added in a terminal shows up in "Add a package" within a minute, as its empty search says.
 
 ### Servers and npm

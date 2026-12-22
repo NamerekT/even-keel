@@ -434,6 +434,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 487 | [The chat's movement on an iPhone](unverified/page.md#the-chats-movement-on-an-iphone) | anyone typing in a chat on an iPhone with iOS 26 or older, on an iPad or in the installed page (Safari on iOS 27 checked) | the whole chat drops as the keyboard rises and climbs back; nothing typed is lost | — |
 | 488 | [Messages between sessions in the chat](unverified/sessions.md#messages-between-sessions-in-the-chat-btn-2216) | anyone who opens a chat whose session wrote to another Claude session or was written to | the row has no name, shows the CLI's own words or is missing; nothing the session does changes | — |
 | 489 | [A model models.dev does not have at GitHub Copilot yet](unverified/copilot.md#a-model-modelsdev-does-not-have-at-github-copilot-yet-btn-2227) | Copilot, and OpenCode through GitHub, on "Latest" of a family in the days after a new model | "Latest" stays on the version before, or the launch is refused; choose the version by hand | — |
+| 490 | [An own package installed by its switch](unverified/packages.md#an-own-package-installed-by-its-switch-btn-2223) | anyone turning on a package of Even Keel's that is not installed yet | the row stays off or its install fails; the row has the error and Install | — |
 
 ### Waiting for the event / not checked by choice
 

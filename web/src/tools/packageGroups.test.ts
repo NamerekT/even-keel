@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { PackageCell, PackagesView, PackageView, ProjectPackages } from '../../../src/state.js'
-import { catalogIssues, enabledPackages, isTrackerPlugin, looseKeys, marketplaceOf, packageGroups, packageKeys, packagesOver, packagesPath,projectGroups, projectIssues, shortName } from './packageGroups.js'
+import { en } from '../i18n/en.js'
+import { t } from '../i18n/index.js'
+import { ru } from '../i18n/ru.js'
+import { aboutPackage, addablePlugins, catalogIssues, enabledPackages, isTrackerPlugin, looseKeys, marketplaceOf, packageGroups, packageKeys, packagesOver, packagesPath,projectGroups, projectIssues, shortName } from './packageGroups.js'
 
 const base: PackageView = {
   name: '',
@@ -106,8 +110,44 @@ describe('projectGroups', () => {
     expect(projectGroups(view({ packages, projects }), 'ABC')[0]).toMatchObject({ packages: [{ name: 'agent-bridge@even-keel' }], folded: [{ name: 'github@even-keel' }, { name: 'huly@even-keel' }, { name: 'linear@even-keel' }] })
   })
 
+  it('shows Even Keel’s packages not installed yet, the other trackers’ ones still folded (BTN-2223)', () => {
+    const off = { offered: true as const, installed: false, version: null }
+    const offered = [pkg('huly@even-keel', off), pkg('jira@even-keel', off), pkg('secrets@even-keel', off)]
+    const projects = { ABC: project({ 'huly@even-keel': cell(false), 'jira@even-keel': cell(false), 'secrets@even-keel': cell(false) }, { tracker: { server: 'huly', brought: false } }) }
+    expect(projectGroups(view({ packages: offered, projects }), 'ABC')[0]).toMatchObject({ packages: [{ name: 'huly@even-keel' }, { name: 'secrets@even-keel' }], folded: [{ name: 'jira@even-keel' }] })
+  })
+
   it('shows nothing for a project the view does not know', () => {
     expect(projectGroups(view({ packages }), 'XYZ')).toEqual([])
+  })
+})
+
+describe('aboutPackage (BTN-2223)', () => {
+  const { plugins } = JSON.parse(readFileSync('.claude-plugin/marketplace.json', 'utf8')) as { plugins: { name: string }[] }
+
+  it('has a short line for every plugin of Even Keel’s marketplace, in both languages', () => {
+    for (const { name } of plugins) {
+      for (const texts of [en, ru]) expect(texts.packages.about[name] ?? '', name).toMatch(/^.{10,90}\.$/)
+    }
+  })
+
+  it('says nothing about a plugin of another marketplace or an MCP server of the same name', () => {
+    expect(aboutPackage(pkg('logbook@even-keel'), 'even-keel')).toBe(t.packages.about['logbook'])
+    expect(aboutPackage(pkg('logbook@example'), 'even-keel')).toBeNull()
+    expect(aboutPackage(pkg('forgejo'), 'even-keel')).toBeNull()
+    expect(aboutPackage(pkg('logbook@even-keel'), null)).toBeNull()
+  })
+})
+
+describe('addablePlugins (BTN-2223)', () => {
+  const available = [{ plugin: 'linear', marketplace: 'even-keel' }, { plugin: 'huly', marketplace: 'even-keel' }, { plugin: 'figma', marketplace: 'example' }]
+
+  it('leaves out Even Keel’s own plugins, which the catalog lists already', () => {
+    expect(addablePlugins(view({ available }))).toEqual([{ plugin: 'figma', marketplace: 'example' }])
+  })
+
+  it('keeps the own plugin a link asks for', () => {
+    expect(addablePlugins(view({ available }), 'huly@even-keel').map((each) => each.plugin)).toEqual(['huly', 'figma'])
   })
 })
 

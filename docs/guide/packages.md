@@ -19,11 +19,13 @@ Packages live in two places.
 
 **Settings** → **Packages** is the catalog: adding a package, install, update, check (one or all), remove, whether it is on by default, the shared values of its settings and its keys.
 
-![The shared settings at Packages: the package catalog with Check all, Update all and Add a package at its top, the packages grouped as Even Keel, claude-plugins-official and MCP servers, each row with its version, Update where a newer one is out and the switch of whether it is on by default; Tracker keys below](images/packages.webp)
+Even Keel's own packages are always in the list, each with a line on what it is for. One that is off shows "not installed" and downloads nothing; its switch installs it and turns it on, and the row shows the install under way or its error. **Remove** deletes the package's files and leaves the row off. Plugins of other marketplaces and MCP servers show up once you add them with **Add a package**.
+
+![The shared settings at Packages: the package catalog with Check all, Update all and Add a package at its top; under Even Keel each of its own packages with its version or "not installed", a line on what it is for, and the switch of whether it is on by default](images/packages.webp)
 
 **Project packages**, the wide button at the top of the **Sessions** tab of a project's settings, lists the packages turned on in it, or in amber the first problem among them. It opens the project's own set:
 
-- a switch per package, with ↺ beside it when the project chose for itself — it puts back the catalog's default;
+- a switch per package, with ↺ beside it when the project chose for itself — it puts back the catalog's default; a package of Even Keel's not installed yet is installed by it, for this project only;
 - the package's problems in this project;
 - its settings for this project.
 

@@ -12,7 +12,7 @@ import { Band, EmptyState } from '../ui/blocks.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage, AddPlugin } from './AddPackage.js'
 import { LogbookOfferDialog, useLogbookOffer } from './logbookOffer.js'
-import { PACKAGE_PARAM, projectGroups,projectIssues, type PackageIssue, type ProjectGroup } from './packageGroups.js'
+import { aboutPackage, PACKAGE_PARAM, projectGroups, projectIssues, type PackageIssue, type ProjectGroup } from './packageGroups.js'
 import { BuiltInTag, GroupBox, IssueBands, PackageBrings, PackageLine, PackageSettings, problemTip, rowId } from './PackagesParts.js'
 import { choiceLabel, choiceTip, passes, problemText, trackerDoubled, trackerPackage, type TrackerChoice } from './packageView.js'
 import { useRowFocus } from './useRowFocus.js'
@@ -197,6 +197,7 @@ function ProjectGroupBox({ group, view, project, open, setOpen, issues }: GroupP
           <ProjectLine
             key={pkg.name}
             pkg={pkg}
+            about={aboutPackage(pkg, view.marketplace?.name ?? null)}
             cell={cell}
             project={project}
             open={open === pkg.name}
@@ -211,6 +212,7 @@ function ProjectGroupBox({ group, view, project, open, setOpen, issues }: GroupP
 
 interface LineProps {
   pkg: PackageView
+  about: string | null
   cell: PackageCell
   project: string
   open: boolean
@@ -220,7 +222,7 @@ interface LineProps {
 
 type Choice = PackageCell['choice']
 
-function ProjectLine({ pkg, cell, project, open, alert, onToggle }: LineProps) {
+function ProjectLine({ pkg, about, cell, project, open, alert, onToggle }: LineProps) {
   const { send, failure } = useCommand()
   const navigate = useNavigate()
   // The switch and the reset to the default write at once (`useOptimistic`): one key, the project's own choice.
@@ -243,14 +245,16 @@ function ProjectLine({ pkg, cell, project, open, alert, onToggle }: LineProps) {
       ) : (
         <>
           <Inherit own={choice !== null} shared={pkg.default ? t.settings.on : t.settings.off} onReset={() => choose(null)} />
-          <Switch checked={enabled} busy={held.busy(pkg.name)} label={t.packages.onLabel(pkg.name)} onChange={(on) => choose(on ? 'on' : 'off')} />
+          <Tipped tip={pkg.offered === true ? t.packages.offeredProjectTip : null} off={pkg.offered !== true} inline>
+            <Switch checked={enabled} busy={held.busy(pkg.name)} label={t.packages.onLabel(pkg.name)} onChange={(on) => choose(on ? 'on' : 'off')} />
+          </Tipped>
         </>
       )}
     </>
   )
 
   return (
-    <PackageLine pkg={pkg} id={rowId(SCOPE, pkg.name)} open={open} alert={alert} onToggle={onToggle} aside={aside}>
+    <PackageLine pkg={pkg} about={about} id={rowId(SCOPE, pkg.name)} open={open} alert={alert} onToggle={onToggle} aside={aside}>
       {() => (
         <>
           <PackageBrings pkg={pkg} />
@@ -265,7 +269,7 @@ function ProjectLine({ pkg, cell, project, open, alert, onToggle }: LineProps) {
               ))}
             </ul>
           )}
-          <PackageSettings pkg={pkg} project={project} values={cell.own} />
+          {pkg.offered !== true && <PackageSettings pkg={pkg} project={project} values={cell.own} />}
           <div className="packages__details-actions">
             <Tipped tip={t.packages.toCatalogTip} inline>
               <button type="button" className="button button--small" onClick={() => navigate(`/settings?${PACKAGE_PARAM}=${encodeURIComponent(pkg.name)}`)}>

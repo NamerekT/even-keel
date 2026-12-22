@@ -11,6 +11,7 @@ import type { StripLine } from '../ui/fieldStripFit.js'
 import { CloseIcon, PlugIcon, PlusIcon, ServerIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { Select } from '../ui/Select.js'
+import { addablePlugins } from './packageGroups.js'
 import { serverEntry, serverPairs, type Transport } from './packageView.js'
 import './addPackage.css'
 
@@ -145,10 +146,11 @@ interface StepProps {
 
 function PluginStep({ view, projects, initial, onBack, onClose }: StepProps) {
   const { send, sending, failure } = useCommand()
-  const names = view.available.map((each) => `${each.plugin}@${each.marketplace}`)
+  const addable = addablePlugins(view, initial?.plugin)
+  const names = addable.map((each) => `${each.plugin}@${each.marketplace}`)
   const [picked, setPicked] = useState(initial !== undefined && names.includes(initial.plugin) ? initial.plugin : (names[0] ?? ''))
   const [where, setWhere] = useState(initial?.project ?? projects[0] ?? '')
-  const found = view.available.find((each) => `${each.plugin}@${each.marketplace}` === picked)
+  const found = addable.find((each) => `${each.plugin}@${each.marketplace}` === picked)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (found !== undefined && (await send('packages/plugin', { ...found, project: where || undefined }))) onClose()
@@ -166,7 +168,7 @@ function PluginStep({ view, projects, initial, onBack, onClose }: StepProps) {
                 id={id}
                 className="add-package__input"
                 value={picked}
-                options={view.available.map((each, index) => ({ value: names[index]!, label: each.plugin, aside: <span className="select__aside">{each.marketplace}</span>, keywords: each.marketplace }))}
+                options={addable.map((each, index) => ({ value: names[index]!, label: each.plugin, aside: <span className="select__aside">{each.marketplace}</span>, keywords: each.marketplace }))}
                 onChange={setPicked}
                 search={{ placeholder: t.packages.pluginSearch, none: t.packages.pluginNone }}
               />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PackagesView, PackageView, ProjectPackages } from '../../../src/state.js'
-import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
+import { heldLong, importOffers, logbookOffer, passes, keyLabel, marketplaceCommand, pendingCommands, problemCount, rowNeedsInstall, serverEntry, shownPackages, trackerDoubled, trackerPackage, trackerPackageOf } from './packageView.js'
 
 const project = (blocked: boolean, problems: ProjectPackages['problems'] = []): ProjectPackages => ({ cells: {}, problems, blocked, tracker: null })
 
@@ -252,6 +252,12 @@ describe('pendingCommands', () => {
   it('leaves out a removed package and one being installed', () => {
     const packages = [pkg('removed', { latest: '1.1.0', removed: true }), pkg('gone', { installed: false, removed: true }), pkg('busy', { installed: false, installing: true }), pkg('busier', { latest: '2.0.0', installing: true })]
     expect(pendingCommands(view({ packages }))).toEqual([])
+  })
+
+  it('leaves out Even Keel’s own package that is off: it is installed by its switch (BTN-2223)', () => {
+    const offered = pkg('secrets@even-keel', { offered: true, installed: false, version: null })
+    expect(rowNeedsInstall(offered)).toBe(false)
+    expect(pendingCommands(view({ packages: [offered] }))).toEqual([])
   })
 })
 

@@ -44,7 +44,7 @@ export function ChatExtrasDialog({ project, own, onChange, onClose }: Props) {
   const heading = useId()
   const text = t.chats.extras
   const view = state?.packages
-  const groups = view === undefined ? [] : chatPackageGroups(view, project, own).filter((group) => group.rows.length > 0)
+  const groups = view === undefined ? [] : chatPackageGroups(view, project, own)
   const gone = view === undefined ? [] : goneChoices(view, project, own)
 
   useEffect(() => {

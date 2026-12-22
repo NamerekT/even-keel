@@ -1,4 +1,5 @@
 import type { KeyView, PackageProblem, PackagesView, PackageView } from '../../../src/state.js'
+import { t } from '../i18n/index.js'
 import { projectPath } from '../state.js'
 import { shownPackages, trackerPackage } from './packageView.js'
 import { TRACKER_SERVERS } from './trackerServers.js'
@@ -14,6 +15,17 @@ export function marketplaceOf(pkg: PackageView): string | null {
 export function shortName(pkg: PackageView): string {
   const at = pkg.name.lastIndexOf('@')
   return pkg.kind === 'mcp' || at < 0 ? pkg.name : pkg.name.slice(0, at)
+}
+
+/** What a plugin of Even Keel's own marketplace is for, in a person's words: its name alone says nothing (BTN-2223). */
+export function aboutPackage(pkg: PackageView, own: string | null): string | null {
+  return own !== null && marketplaceOf(pkg) === own ? (t.packages.about[shortName(pkg)] ?? null) : null
+}
+
+/** What the add dialog lists: Even Keel's own plugins stand in the catalog already, all but `asked`, which a link opens it on. */
+export function addablePlugins(view: PackagesView, asked?: string): PackagesView['available'] {
+  const own = view.marketplace?.name
+  return view.available.filter((each) => each.marketplace !== own || `${each.plugin}@${each.marketplace}` === asked)
 }
 
 export interface PackageGroup {
