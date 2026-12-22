@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { fixTaskOf, isCarryName, isFixName, isOwnName } from '../../../src/chain/fix.js'
 import type { TaskSession } from '../../../src/chain/launches.js'
@@ -43,11 +43,9 @@ import { useFeedPin } from './feedPin.js'
 import './facts.css'
 
 import type { WindowTask } from './TranscriptWindow.js'
-import { ChunkWait } from '../ui/ChunkWait.js'
 import { fromLayerAbove } from '../ui/layers.js'
-import { loadTranscriptWindow } from './chunks.js'
-
-const TranscriptWindow = lazy(async () => ({ default: (await loadTranscriptWindow()).TranscriptWindow }))
+import { LazyWindow } from '../ui/LazyWindow.js'
+import { transcriptWindowChunk } from './chunks.js'
 
 const STARTED = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
 const REPLACE_WAIT_MS = 90_000
@@ -360,32 +358,34 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
       )}
       {failure !== null && failure.code !== 'chain.limitSpent' && <p className="notice notice--error">{say(failure)}</p>}
       {chatting && chatSession !== null && (
-        <Suspense fallback={<ChunkWait size="window" label={t.common.reading} onClose={() => setChatting(false)} />}>
+        <LazyWindow chunk={transcriptWindowChunk} size="window" label={t.common.reading} onClose={() => setChatting(false)}>
           {/* One window per task: a handoff swaps only its feed, without closing and opening it again. */}
-          <TranscriptWindow
-            sessionId={chatSession.sessionId}
-            account={chatSession.account}
-            live={chatLive}
-            task={task}
-            chat={{
-              project: body.project,
-              task: body.task,
-              session: chatSession,
-              aside,
-              ...(block.held !== undefined && { held: block.held }),
-              renews: live !== null,
-              accepts,
-              scale,
-              answeredAt: block.answering ?? block.sessions.find((run) => run.sessionId === chatSession.sessionId)?.answeredAt ?? null,
-              delivering: block.answering !== undefined,
-              mail: state?.mailbox[chatSession.sessionId],
-              review: block.review,
-              handover: block.handover ?? null,
-            }}
-            onCard={onCard}
-            onClose={() => setChatting(false)}
-          />
-        </Suspense>
+          {(TranscriptWindow) => (
+            <TranscriptWindow
+              sessionId={chatSession.sessionId}
+              account={chatSession.account}
+              live={chatLive}
+              task={task}
+              chat={{
+                project: body.project,
+                task: body.task,
+                session: chatSession,
+                aside,
+                ...(block.held !== undefined && { held: block.held }),
+                renews: live !== null,
+                accepts,
+                scale,
+                answeredAt: block.answering ?? block.sessions.find((run) => run.sessionId === chatSession.sessionId)?.answeredAt ?? null,
+                delivering: block.answering !== undefined,
+                mail: state?.mailbox[chatSession.sessionId],
+                review: block.review,
+                handover: block.handover ?? null,
+              }}
+              onCard={onCard}
+              onClose={() => setChatting(false)}
+            />
+          )}
+        </LazyWindow>
       )}
     </>
   )
@@ -717,9 +717,9 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
   return (
     <section className="panel__feed" aria-label={t.session.feed}>
       {whole && (
-        <Suspense fallback={<ChunkWait size="window" label={t.common.reading} onClose={() => setWhole(false)} />}>
-          <TranscriptWindow sessionId={sessionId} account={account} live={live} task={task} onClose={() => setWhole(false)} />
-        </Suspense>
+        <LazyWindow chunk={transcriptWindowChunk} size="window" label={t.common.reading} onClose={() => setWhole(false)}>
+          {(TranscriptWindow) => <TranscriptWindow sessionId={sessionId} account={account} live={live} task={task} onClose={() => setWhole(false)} />}
+        </LazyWindow>
       )}
       {lines.length === 0 ? (
         <p className="placeholder">{t.session.feedEmpty}</p>

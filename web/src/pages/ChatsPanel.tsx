@@ -1,4 +1,4 @@
-import { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import type { ChatCard, ChatPage } from '../../../src/chats/model.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { formatAgoShort, formatFullTime, formatStamp } from '../format.js'
@@ -11,8 +11,9 @@ import type { TaskMachine } from '../lanes.js'
 import type { ChatAddress } from './chatAddress.js'
 import { useAccountLabel } from '../ui/AccountTag.js'
 import { EmptyState } from '../ui/blocks.js'
-import { ChunkWait } from '../ui/ChunkWait.js'
+import { chunkOf } from '../ui/chunk.js'
 import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
+import { LazyWindow } from '../ui/LazyWindow.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { NewChatDialog } from './NewChatDialog.js'
@@ -24,7 +25,7 @@ import { GroupTabs } from './settingsParts.js'
 import type { ProjectChatsView } from './useProjectChats.js'
 import './chats.css'
 
-const ProjectChatWindow = lazy(async () => ({ default: (await import('./ProjectChatWindow.js')).ProjectChatWindow }))
+const chatWindowChunk = chunkOf(async () => (await import('./ProjectChatWindow.js')).ProjectChatWindow)
 
 const CHIP_CLASS: Record<ChipLook, string> = { tag: 'tag tag--chats', tab: 'side-tab side-tab--wide', seg: SEG_CLASS }
 const SEARCH_MS = 300
@@ -149,69 +150,79 @@ export function ChatsPanel({ project, chats, address, onClose }: Props) {
         <ArchiveList project={project} active={active} onOpen={open} />
       )}
       {section === 'active' && (
-        <button type="button" className="button button--primary chats__new" onClick={() => setCreating(true)}>
+        <button
+          type="button"
+          className="button button--primary chats__new"
+          onClick={() => {
+            setCreating(true)
+            // The chat's window comes right after the dialog: fetched while the person chooses, it takes the dialog's place at once.
+            chatWindowChunk.load().catch(() => undefined)
+          }}
+        >
           <PlusIcon />
           {t.chats.newSession}
         </button>
       )}
-      {/* One boundary for all three: a chat started from the dialog keeps the dialog through its transition until the window's chunk is in. */}
-      <Suspense fallback={shown === null ? null : <ChunkWait size="window" label={t.common.reading} onClose={() => address.show(null)} onBack={address.back} />}>
-        {creating && (
-          <NewChatDialog
-            project={project}
-            choice={chats.choice}
-            onClose={() => {
+      {creating && (
+        <NewChatDialog
+          project={project}
+          choice={chats.choice}
+          onClose={() => {
+            setCreating(false)
+            chats.refresh()
+          }}
+          onStarted={(chat) => {
+            // The address changes in a transition of the router's own: together with it the dialog goes as the window opens.
+            startTransition(() => {
               setCreating(false)
-              chats.refresh()
-            }}
-            onStarted={(chat) => {
-              startTransition(() => {
-                setCreating(false)
-                setSection('active')
-                open(chat)
-              })
-              chats.refresh()
-            }}
-          />
-        )}
-        {shown !== null && (
-          <ProjectChatWindow
-            key={shown.id}
-            chat={shown}
-            choice={chats.choice}
-            onOpen={(chat) => {
+              setSection('active')
               open(chat)
-              chats.refresh()
-            }}
-            onClose={() => {
-              // The cross closes the chats' window whole, back to the list: it takes no step back through them.
-              address.show(null)
-              chats.refresh()
-            }}
-            onBack={() => {
-              address.back()
-              chats.refresh()
-            }}
-            onContinue={() => setContinuing(shown)}
-            onChanged={chats.refresh}
-            onAct={act}
-          />
-        )}
-        {continuing !== null && (
-          <ChatContinueDialog
-            chat={continuing}
-            onClose={() => setContinuing(null)}
-            onContinued={(next) => {
-              const old = continuing.id
-              setContinuing(null)
-              // An archived chat is forked (BTN-2072): it stays where it is, only its open window gives way to the fork.
-              if (continuing.archivedAt === null) setLeaving((now) => new Set(now).add(old))
-              if (linked === old) open(next)
-              chats.refresh()
-            }}
-          />
-        )}
-      </Suspense>
+            })
+            chats.refresh()
+          }}
+        />
+      )}
+      {shown !== null && (
+        <LazyWindow chunk={chatWindowChunk} size="window" label={t.common.reading} onClose={() => address.show(null)} onBack={address.back}>
+          {(ProjectChatWindow) => (
+            <ProjectChatWindow
+              key={shown.id}
+              chat={shown}
+              choice={chats.choice}
+              onOpen={(chat) => {
+                open(chat)
+                chats.refresh()
+              }}
+              onClose={() => {
+                // The cross closes the chats' window whole, back to the list: it takes no step back through them.
+                address.show(null)
+                chats.refresh()
+              }}
+              onBack={() => {
+                address.back()
+                chats.refresh()
+              }}
+              onContinue={() => setContinuing(shown)}
+              onChanged={chats.refresh}
+              onAct={act}
+            />
+          )}
+        </LazyWindow>
+      )}
+      {continuing !== null && (
+        <ChatContinueDialog
+          chat={continuing}
+          onClose={() => setContinuing(null)}
+          onContinued={(next) => {
+            const old = continuing.id
+            setContinuing(null)
+            // An archived chat is forked (BTN-2072): it stays where it is, only its open window gives way to the fork.
+            if (continuing.archivedAt === null) setLeaving((now) => new Set(now).add(old))
+            if (linked === old) open(next)
+            chats.refresh()
+          }}
+        />
+      )}
     </aside>
   )
 }

@@ -99,7 +99,13 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
     const empty = Object.entries(sources).flatMap(([path, source]) =>
       [...source.matchAll(/<Suspense\s+fallback=\{\s*(?:null|undefined)\s*\}/g)].map((found) => `${path}:${source.slice(0, found.index).split('\n').length}`),
     )
-    expect(empty, 'Give it ChunkWait of ui/ChunkWait.tsx for a window or Loading in place (docs/web/response.md)').toEqual([])
+    expect(empty, 'Open a window through LazyWindow of ui/LazyWindow.tsx, or show Loading in place (docs/web/response.md)').toEqual([])
+  })
+  it('a lazy window opens through LazyWindow, never with ChunkWait as a Suspense fallback, which makes it appear twice', () => {
+    const twice = Object.entries(sources).flatMap(([path, source]) =>
+      path.endsWith('/LazyWindow.tsx') ? [] : [...source.matchAll(/<ChunkWait\b/g)].map((found) => `${path}:${source.slice(0, found.index).split('\n').length}`),
+    )
+    expect(twice, 'Open it through LazyWindow of ui/LazyWindow.tsx (docs/web/response.md)').toEqual([])
   })
   it('in a row of buttons the primary one stands last, at the right of the secondary ones', () => {
     const files = read(buttonOrderScanned)

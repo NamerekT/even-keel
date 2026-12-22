@@ -86,14 +86,15 @@ import { useArrival } from './useArrival.js'
 import { chainRunControl } from '../hotkeys/actions.js'
 import { lanesOf } from '../lanes.js'
 import { useHotkey } from '../hotkeys/useHotkeys.js'
-import { ChunkWait } from '../ui/ChunkWait.js'
+import { chunkOf } from '../ui/chunk.js'
+import { LazyWindow } from '../ui/LazyWindow.js'
 import { publishChats } from '../search/pageStore.js'
 import { cardAddress, OpenCard } from './OpenCard.js'
 import './project.css'
 
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
-const BadgeDialog = lazy(async () => ({ default: (await import('./BadgeDialog.js')).BadgeDialog }))
-const ProjectPackages = lazy(async () => ({ default: (await import('../tools/ProjectPackages.js')).ProjectPackages }))
+const badgeDialogChunk = chunkOf(async () => (await import('./BadgeDialog.js')).BadgeDialog)
+const projectPackagesChunk = chunkOf(async () => (await import('../tools/ProjectPackages.js')).ProjectPackages)
 
 export function Project({ state, project: key }: { state: EvenKeelState; project: string }) {
   const location = useLocation()
@@ -392,21 +393,23 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
         <Flight key={flight.id} task={flight.id} title={flight.title} since={flight.since} onLand={() => arrival.land(flight.id)} />
       )}
       {badgeOpen && (
-        <Suspense fallback={<ChunkWait size="wide" label={t.common.opening} onClose={() => leavePackages(BADGE_PARAM)} />}>
-          <BadgeDialog key={`badge-${key}`} state={state} project={key} onClose={() => leavePackages(BADGE_PARAM)} />
-        </Suspense>
+        <LazyWindow chunk={badgeDialogChunk} size="wide" label={t.common.opening} onClose={() => leavePackages(BADGE_PARAM)}>
+          {(BadgeDialog) => <BadgeDialog key={`badge-${key}`} state={state} project={key} onClose={() => leavePackages(BADGE_PARAM)} />}
+        </LazyWindow>
       )}
       {packagesOpen && (
-        <Suspense fallback={<ChunkWait size="wide" label={t.common.opening} onClose={() => leavePackages(PACKAGES_PARAM, ADD_PARAM)} />}>
-          <ProjectPackages
-            key={`packages-${key}`}
-            state={state}
-            project={key}
-            adding={search.get(ADD_PARAM)}
-            onAdded={() => leavePackages(ADD_PARAM)}
-            onClose={() => leavePackages(PACKAGES_PARAM, ADD_PARAM)}
-          />
-        </Suspense>
+        <LazyWindow chunk={projectPackagesChunk} size="wide" label={t.common.opening} onClose={() => leavePackages(PACKAGES_PARAM, ADD_PARAM)}>
+          {(ProjectPackages) => (
+            <ProjectPackages
+              key={`packages-${key}`}
+              state={state}
+              project={key}
+              adding={search.get(ADD_PARAM)}
+              onAdded={() => leavePackages(ADD_PARAM)}
+              onClose={() => leavePackages(PACKAGES_PARAM, ADD_PARAM)}
+            />
+          )}
+        </LazyWindow>
       )}
       {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} onChanged={() => setEdits((count) => count + 1)} />}
     </section>
