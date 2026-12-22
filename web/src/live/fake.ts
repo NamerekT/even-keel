@@ -64,6 +64,7 @@ import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait
 import { fakeCheck, fakeGitChanges, fakeNoProjects } from './fakeProjects.js'
 import { withManyProjects, withOneProject } from './fakeMany.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
+import { fixLaneSteps, withFixLaneBase } from './fakeFixLane.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
 import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { fakeBranchCommand, fakeBranchDrift, fakeMachineDrift, fakeRepoBranches } from './fakeBranches.js'
@@ -410,10 +411,12 @@ export function createFakeSource(search: string): LiveSource {
   }
   // The running group "Under way" through its steps (BTN-1613); `&group=<n>` starts with the first n done.
   // A fix of main in the group and the task it interrupted under it (BTN-1617): the same steps and `&group=<n>`.
+  // A fix of main through its launch on a lane of its own (BTN-2291).
   const fixGroup = params.get('chain') === 'fixGroup'
-  const groupSteps = fixGroup ? fixGroupSteps(params.get('fixEnd')) : GROUP_STEPS
-  const groupFrom = (params.get('chain') === 'group' || fixGroup) && active ? Math.min(Number(params.get('group') ?? 0), groupSteps.length) : null
-  const groupBase = fixGroup ? withFixGroupBase : withGroupBase
+  const fixLane = params.get('chain') === 'fixLane'
+  const groupSteps = fixGroup ? fixGroupSteps(params.get('fixEnd')) : fixLane ? fixLaneSteps(params.get('lane')) : GROUP_STEPS
+  const groupFrom = (params.get('chain') === 'group' || fixGroup || fixLane) && active ? Math.min(Number(params.get('group') ?? 0), groupSteps.length) : null
+  const groupBase = fixGroup ? withFixGroupBase : fixLane ? withFixLaneBase : withGroupBase
   if (groupFrom !== null) current.state = groupSteps.slice(0, groupFrom).reduce((state, step) => step(state), groupBase(current.state!))
   const groupFamilies = params.get('families')
   if (groupFrom !== null && isGroupFamilies(groupFamilies)) current.state = withGroupFamilies(current.state!, groupFamilies)
@@ -808,11 +811,12 @@ export function createFakeSource(search: string): LiveSource {
 
   if (groupFrom !== null) {
     const gap = Number(params.get('gap') ?? GROUP_STEP_MS)
+    const hold = Number(params.get('hold') ?? 0)
     groupSteps.slice(groupFrom).forEach((step, index) => {
       setTimeout(() => {
         current = { ...current, state: step(current.state!) }
         notify()
-      }, (index + 1) * gap)
+      }, hold + (index + 1) * gap)
     })
   }
   if (params.get('chain') === 'reorder') {

@@ -1064,6 +1064,36 @@ describe('chainBlocks', () => {
         expect(fixOf(state)?.machines).toEqual([{ id: 'pc', name: 'PC' }])
       })
 
+      describe('on a lane of its own, not the head one (BTN-2291)', () => {
+        const fixLane = (current: object, more: object = {}) => [fixing[0]!, { ...fixing[1]!, current: { ...fixing[1]!.current!, ...current }, ...more }]
+        const seen = (state: EvenKeelState, now?: Date) => chainBlocks(state, 'ABC', now).map((block) => [block.id, block.current])
+
+        it('is under way from the start of its launch, before it has a session', () => {
+          const active = fixLane({ sessionId: null, starting: '2026-01-01T10:00:00.000Z' })
+          const state = stateOf({ tasks, chain: chain({ active, projects }), ...names })
+          expect(seen(state)).toEqual([['ABC-FIX.1', true], ['ABC-1', false], ['ABC-2', true], ['ABC-3', false]])
+          expect(fixOf(state)?.start).not.toBeNull()
+          expect(chainBlocks(state, 'ABC').find((block) => block.id === 'ABC-2')?.aside).toBeUndefined()
+        })
+
+        it('is under way while its merge lands', () => {
+          const ended = view('ABC-FIX', 'waiting', '2026-01-01T10:00:00.000Z')
+          const state = stateOf({ tasks, sessions: [ended], chain: chain({ active: fixLane({ sessionId: ended.sessionId }), projects }), ...names })
+          const now = new Date('2026-01-01T10:00:12.000Z')
+          expect(seen(state, now)[0]).toEqual(['ABC-FIX.1', true])
+          expect(chainBlocks(state, 'ABC', now)[0]).toMatchObject({ lamp: 'working', landing: true })
+        })
+
+        it('marks the task it interrupted on that lane, and the running task of another lane is not set aside for it', () => {
+          const sessions = [view('ABC-FIX', 'working', null), view('ABC-1', 'finished', null), view('ABC-2', 'waiting', null)]
+          const held = { task: 'ABC-1', sessionId: 's1', since: 't', at: '2026-01-01T10:00:00.000Z', commit: 'a1b2c3d' }
+          const marks = (active: ReturnType<typeof fixLane>) =>
+            chainBlocks(stateOf({ tasks, sessions, chain: chain({ active, projects }), ...names }), 'ABC').flatMap((block) => (block.interrupted ? [`${block.id} interrupted`] : block.aside ? [`${block.id} aside`] : []))
+          expect(marks(fixLane({}, { interrupted: held }))).toEqual(['ABC-1 interrupted'])
+          expect(marks(fixLane({}))).toEqual([])
+        })
+      })
+
       it('labels no fix with one machine', () => {
         const state = stateOf({ tasks, sessions: [view('ABC-FIX', 'working', null)], chain: chain({ active: fixing, projects }), machineNames: { pc: 'PC' } })
         expect(fixOf(state)?.machines).toBeUndefined()

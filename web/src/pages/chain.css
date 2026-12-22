@@ -88,7 +88,8 @@
   /* A press on the line focuses the session, as anywhere on the row (BTN-1788); the full action is in its tip. */
   -webkit-user-select: none;
   user-select: none;
-  animation: action-open var(--motion-step) ease-out var(--beat-take, var(--beat-join, 0s)) both;
+  /* `useRowSizes` sets `--field-*`: a field a new row brought stands open, a later one opens after the row has grown. */
+  animation: var(--field-open, action-open) var(--motion-step) ease-out var(--field-delay, var(--beat-take, var(--beat-join, 0s))) both;
 }
 
 /* A row that mounts on a switch of the chain's view stands as it is (BTN-1577). */
@@ -839,7 +840,8 @@
     block-glow var(--motion-mark) ease-out calc(var(--beat-enter) + 0.4s) both;
 }
 
-.chain .block--enter > * {
+/* Not the action field: its own opening would start only once this mark is off, on a field long open. */
+.chain .block--enter > :not(.block__now) {
   animation: block-slide 0.45s ease-out calc(var(--beat-enter) + 0.2s) both;
 }
 
@@ -1003,7 +1005,7 @@
 
 @keyframes action-open {
   from {
-    height: 0;
+    height: var(--field-from, 0);
     margin-block: 0;
     padding-block: 0;
     border-width: 0;
@@ -1097,7 +1099,7 @@
   .chain .block,
   .chain .block__rail,
   .chain .block--enter,
-  .chain .block--enter > *,
+  .chain .block--enter > :not(.block__now),
   .chain .block--fresh,
   .chain .block--finish,
   .chain .block__stamp,

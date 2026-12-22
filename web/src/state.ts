@@ -524,18 +524,19 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
   const open = broken
     ? tasks.filter((task) => isOpen(task.status)).map((task) => task.id).sort(byNumber)
     : withWaiting(order.order, order.waiting, new Map(known.map((task) => [task.id, task.blockedBy])), new Map(known.map((task) => [task.id, ancestorsOf(task)])))
-  // The head lane alone fixes main and carries: the fix and carry rows follow it.
+  // The head lane alone carries; the fix of main runs on the lane `MainFix.fixer` chose, often one of its own (BTN-2291).
   const active = lanes[0]
   const current = active?.current?.task
-  const running = active?.current ?? null
   const pendingOf = (lane: ActiveChain | undefined) => {
     const hold = lane?.current?.limit
     return hold !== undefined && hold.acted === null ? hold : null
   }
-  const pending = pendingOf(active)
   const skipped = new Set(state.chain.skipped[project] ?? [])
   const fix = fixNameOf(state.projectKeys, project)
-  const next = current === fix && !broken && active?.interrupted === undefined ? nextTask(tasks, order.order, [...skipped, ...order.waiting]) : undefined
+  const fixLane = laneOfTask(lanes, fix)
+  const interrupted = lanes.flatMap((lane) => lane.interrupted?.task ?? [])
+  const taken = lanes.flatMap((lane) => lane.current?.task ?? [])
+  const next = fixLane !== undefined && !broken && fixLane.interrupted === undefined ? nextTask(tasks, order.order, [...skipped, ...order.waiting, ...taken]) : undefined
   const episodes = state.fixes[project] ?? []
   const ended = new Map(episodes.flatMap((episode) => (episode.end === null ? [] : [[episode.id, episode]])))
   const ownSession = (name: string) => taskSession(state.sessions, name) ?? null
@@ -612,7 +613,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       ...(pinned !== undefined && { machines: pinned, pinned: true as const }),
       ...(pinWait !== undefined && pins !== undefined && { pinWait: { why: pinWait, machines: pins.map((pin) => state.machineNames?.[pin] ?? pin) } }),
       ...(stranded !== undefined && { stranded: { machine: state.machineNames?.[stranded.machine] ?? stranded.machine, pushed: stranded.pushed, ...(stranded.unlaunched && { unlaunched: true as const }) } }),
-      ...(id === active?.interrupted?.task && { interrupted: true as const }),
+      ...(interrupted.includes(id) && { interrupted: true as const }),
       ...(lane?.paused === true && lamp === 'stopped' && { halted: true as const }),
       ...(landing.has(id) && { landing: true as const }),
       ...(held ? { held: { answer: answer ?? null } } : id === next && session !== null && session.lamp !== 'finished' && { aside: true as const }),
@@ -634,29 +635,30 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
     return at < 0 ? rows.length : at
   }
   const liveBlock = (name: string, title: string, at: number, rows: ChainBlock[]): ChainBlock => {
+    const lane = laneOfTask(lanes, name)
+    const ownRun = lane?.current ?? null
     const id = liveFixId(name, episodes)
     const sessions = state.taskSessions[id] ?? []
     // A session of the name is the row's only once it runs or is one of this episode's: a carry asked for has none yet.
     const named = ownSession(name)
-    const seen = named !== null && (name === current || sessions.some((run) => run.sessionId === named.sessionId)) ? named : null
+    const seen = named !== null && (lane !== undefined || sessions.some((run) => run.sessionId === named.sessionId)) ? named : null
     const session = seen !== null && idleBeforePrompt(seen, now) ? { ...seen, lamp: 'working' as const } : seen
-    // With machines the fix runs in the lane `MainFix.fixer` chose, not always the head one (BTN-1572).
-    const machines = taskMachines(state, sessions, laneOfTask(lanes, name))
+    const machines = taskMachines(state, sessions, lane)
     return {
       ...fixRow(id, title, taskLamp(undefined, session, false, limitHeld(lanes, name), landing.has(name)), rows[at]?.milestone ?? null, session, sessions),
       ...(landing.has(name) && { landing: true as const }),
       ...(machines !== undefined && { machines }),
       open: true,
-      current: name === current,
-      limit: name === current ? pending : null,
-      ...(name === current && active?.spent !== undefined && { spent: active.spent }),
-      ...startOf(active, running?.task === name ? running : null, seen, sessions, now),
-      ...(running?.task === name && answeringSince(running)),
+      current: lane !== undefined,
+      limit: pendingOf(lane),
+      ...(lane?.spent !== undefined && { spent: lane.spent }),
+      ...startOf(lane, ownRun, seen, sessions, now),
+      ...(ownRun !== null && answeringSince(ownRun)),
     }
   }
   let rows = blocks
   const lingers = fixSession !== null && fixSession.lamp !== 'finished' && episodes.filter((episode) => isFixName(episode.id)).at(-1)?.end == null
-  if (current === fix || lingers) rows = rows.toSpliced(ahead(rows), 0, liveBlock(fix, t.chain.fix, ahead(rows), rows))
+  if (fixLane !== undefined || lingers) rows = rows.toSpliced(ahead(rows), 0, liveBlock(fix, t.chain.fix, ahead(rows), rows))
   // The carry an agent resolves (BTN-369): asked for, it waits right after the current task; then it leads the chain.
   const carries = new Set(Object.values(state.forwards).flatMap((view) => (view.into === project && view.agent !== undefined ? [view.agent] : [])))
   if (current !== undefined && isCarryName(current)) carries.add(current)
@@ -666,7 +668,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       rows = rows.toSpliced(ahead(rows), 0, liveBlock(name, t.chain.carry(label), ahead(rows), rows))
       continue
     }
-    const anchor = active?.interrupted?.task ?? (current === fix ? liveFixId(fix, episodes) : current)
+    const anchor = interrupted[0] ?? (current === fix ? liveFixId(fix, episodes) : current)
     const after = rows.findIndex((block) => block.id === anchor)
     const at = after < 0 ? ahead(rows) : after + 1
     rows = rows.toSpliced(at, 0, liveBlock(name, t.chain.carryAsked(label), at, rows))

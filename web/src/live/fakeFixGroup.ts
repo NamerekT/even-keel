@@ -6,7 +6,7 @@ import { GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { ago, session } from './fakeSessions.js'
 
 const LEAD = 'ABC-5'
-const LANDED = '4e1d0c9b8a7f6e5d4c3b2a19f8e7d6c5b4a39281'
+export const LANDED = '4e1d0c9b8a7f6e5d4c3b2a19f8e7d6c5b4a39281'
 
 type Step = (state: EvenKeelState) => EvenKeelState
 
@@ -25,7 +25,7 @@ export function fixGroupSteps(end: string | null): Step[] {
 }
 
 /** The fix lands: its episode is over, and the head lane takes ABC-5's session back. */
-function landed(state: EvenKeelState): EvenKeelState {
+export function landed(state: EvenKeelState): EvenKeelState {
   return withLamp(handBack(state, false, 'landed'), LEAD, 'working')
 }
 
@@ -56,6 +56,6 @@ function handBack(state: EvenKeelState, paused: boolean, how: 'landed'): EvenKee
   }
 }
 
-function withLamp(state: EvenKeelState, task: string, lamp: SessionView['lamp']): EvenKeelState {
+export function withLamp(state: EvenKeelState, task: string, lamp: SessionView['lamp']): EvenKeelState {
   return { ...state, sessions: state.sessions.map((view) => (view.task === task ? { ...view, lamp, ...(lamp === 'working' && { lastActivityAt: ago(0) }) } : view)) }
 }

@@ -14,6 +14,8 @@ interface Row {
   className?: string
   height?: number
   copy?: boolean
+  /** The row has an action field. */
+  field?: boolean
 }
 
 interface Started {
@@ -50,8 +52,8 @@ function Probe({ view = 'p1', listWidth = 900, calm = false, commit, rows }: Pag
   return createElement(
     'div',
     { ref: listRef },
-    rows.map(({ id, style, className = 'block', height = 46, copy }) =>
-      createElement('li', { key: id, className, style, 'data-height': height, ...(copy === true ? { 'data-copy': id } : { 'data-block': id }) }),
+    rows.map(({ id, style, className = 'block', height = 46, copy, field = false }) =>
+      createElement('li', { key: id, className, style, 'data-height': height, ...(copy === true ? { 'data-copy': id } : { 'data-block': id }) }, field && createElement('div', { className: 'block__now' })),
     ),
   )
 }
@@ -164,6 +166,65 @@ describe('useRowSizes', () => {
     paint()
     await show([{ id: 'A-1' }, { id: 'A-2', height: 58 }])
     expect(row('A-2').style.getPropertyValue('--row-height')).toBe('')
+  })
+
+  describe('the action field that comes with a row or to it (BTN-2291)', () => {
+    const come = (height: number, field: boolean, className = 'block block--enter') => show([{ id: 'A-1' }, { id: 'A-2', height, className, field }])
+    const field = () => row('A-2').querySelector<HTMLElement>('.block__now')!.style
+    const growing = (playState: string, currentTime: number) => {
+      row('A-2').getAnimations = () => [{ animationName: 'block-enter', playState, currentTime, effect: { getComputedTiming: () => ({ endTime: 750 }) } }] as unknown as Animation[]
+    }
+
+    it('stands open from the start in the row that brings it, and never opens again', async () => {
+      await show([{ id: 'A-1' }])
+      paint()
+      await come(78, true)
+      expect(field().getPropertyValue('--field-open')).toBe('none')
+      expect(row('A-2').style.getPropertyValue('--row-height')).toBe('78px')
+      await come(78, true, 'block')
+      expect(field().getPropertyValue('--field-open')).toBe('none')
+    })
+
+    it.each([
+      ['opens once the row has grown', 'running', 200, '550ms'],
+      ['opens at once in a row that has grown already', 'finished', 750, '0ms'],
+    ])('%s when it comes later, and its wait stays as it was', async (_, playState, currentTime, delay) => {
+      await show([{ id: 'A-1' }])
+      paint()
+      await come(46, false)
+      growing(playState, currentTime)
+      await come(46, true)
+      expect(field().getPropertyValue('--field-delay')).toBe(delay)
+      expect(field().getPropertyValue('--field-open')).toBe('')
+      growing('running', 500)
+      await come(78, true)
+      expect(field().getPropertyValue('--field-delay')).toBe(delay)
+    })
+
+    it.each([
+      ['a row at rest', 'block', undefined],
+      ['a row that has grown', 'block block--enter', 'finished'],
+      ['a row still growing', 'block block--enter', 'running'],
+    ])('opens from the height of the line it replaces: %s', async (_, className, playState) => {
+      await show([{ id: 'A-1' }])
+      paint()
+      await come(108, false, className)
+      if (playState !== undefined) growing(playState, 200)
+      paint()
+      // The line "starting" under the title of a narrow row is gone, the field not open yet.
+      await come(80, true, className)
+      expect(field().getPropertyValue('--field-from')).toBe('28px')
+      paint()
+      await come(116, true, className)
+      expect(field().getPropertyValue('--field-from')).toBe('28px')
+    })
+
+    it('opens from nothing where no line gave way to it', async () => {
+      await show([{ id: 'A-1' }, { id: 'A-2', height: 46 }])
+      paint()
+      await show([{ id: 'A-1' }, { id: 'A-2', height: 64, field: true }])
+      expect(field().getPropertyValue('--field-from')).toBe('0px')
+    })
   })
 
   it('gives the copy of a row that left the height the row was painted with', async () => {
