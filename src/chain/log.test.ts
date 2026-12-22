@@ -21,6 +21,10 @@ describe('launchLine', () => {
     expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'opened' })).toBe('chain: ABC-1 is out for review from the session old-session')
   })
 
+  it('tells a stop on a spent allowance apart from a launch (EKR-246)', () => {
+    expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'limitStop' })).toBe('chain: ABC-1 waits for its limit, Even Keel stopped the session old-session')
+  })
+
   it('tells a release and the blockers behind a postpone', () => {
     expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'skip' })).toBe(
       'chain: ABC-1 released (skip), its session old-session is left as it is',

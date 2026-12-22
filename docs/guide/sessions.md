@@ -92,6 +92,7 @@ A session that hit the usage limit is resumed a minute after the reset if its pr
 What you see:
 
 - The session panel groups the limit messages, newest first, with earlier ones folded below; it names the account and the provider and shows the reset in your local time.
+- When the included limit of a subscription is used up in the middle of a turn, Even Keel stops the session itself, so that it does not go on at extra cost. The chat then ends with a line that says so and when the limit resets; once another session has taken the task over, the line links to it. **Log** has an entry of the stop too.
 - While the task's account has its limit used up, **New session** cannot be pressed: its tooltip names the account and the reset. The chain hands the task to a new session by itself once the limit frees up, and the button comes back as soon as a limits poll sees a free window.
 
 What you can do:

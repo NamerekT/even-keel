@@ -9,6 +9,7 @@ import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AnswerCard, AskLine } from './AskPanel.js'
 import { DeliveryMark } from './DeliveryMark.js'
+import { LimitStopLine } from './LimitStopLine.js'
 import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
 import { ShareCard } from './ShareCard.js'
@@ -40,6 +41,8 @@ interface ListProps {
   onOpen: (place: number) => void
   sharedUrl: (tool: string, index: number) => string
   onAccept: (() => void) | undefined
+  /** Opens another session of the task: the one the work went on in after a stop on the limit. */
+  onSession: ((sessionId: string) => void) | undefined
 }
 
 /**
@@ -47,7 +50,7 @@ interface ListProps {
  * line draws again only when what it shows changed (BTN-1919): a long chat would otherwise lay out hundreds of lines
  * several times a second while sessions work.
  */
-export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept }: ListProps) {
+export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept, onSession }: ListProps) {
   const sized = useSized(entries.length)
   const far = entries.length - LAID_OUT
   return (
@@ -58,6 +61,14 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
           return (
             <li key={index} className="transcript__gap">
               <LineTime at={entry.at} />
+            </li>
+          )
+        }
+        if (entry.kind === 'limitStop') {
+          return (
+            <li key={index} className="transcript__entry">
+              <AgoTime at={entry.stop.at} hover />
+              <LimitStopLine stop={entry.stop} onSession={onSession} />
             </li>
           )
         }

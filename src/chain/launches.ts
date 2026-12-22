@@ -40,6 +40,8 @@ export interface TaskSession {
   answeredAt?: string
   left?: { at: string; reason: ReleaseReason; blockers: string[] }
   replaced?: { at: string; how: HandOver | 'relay'; cause?: RelayCause }
+  /** When Even Keel stopped it on a spent allowance (EKR-246), oldest first; absent — never. */
+  limitStops?: LimitStop[]
   /** How many times its context was compacted, from its transcript while the service tails it; absent — none seen. */
   compactions?: number
   /** The e-mail of the account the session ran on; `null` when it is not known. */
@@ -48,6 +50,12 @@ export interface TaskSession {
   agent?: string
   /** The machine the session started on (`LaunchEntry.machine`); absent — not known, the own one before machines. */
   machine?: string
+}
+
+/** `next` — the session the work went on in, the same one after a resume in place; absent — nothing went on yet. */
+export interface LimitStop {
+  at: string
+  next?: string
 }
 
 type HandOver = 'restart' | 'checkpoint'
@@ -102,6 +110,10 @@ export function fixEpisodes(entries: LaunchEntry[]): { episodes: Record<string, 
       of.set(entry, open.id)
       continue
     }
+    if (entry.reason === 'limitStop') {
+      if (open !== undefined) of.set(entry, open.id)
+      continue
+    }
     if (entry.reason === undefined && (open === undefined || open.red === null || open.red !== entry.commit)) {
       if (open !== undefined) open.end = { at: entry.at, how: 'lost', commit: null }
       open = start()
@@ -135,6 +147,12 @@ export function taskSessions(
     if (isOutcome(entry)) continue
     const rows = rowsOf(rowOf(entry))
     const known = rows.get(entry.sessionId)
+    if (entry.reason === 'limitStop') {
+      if (known !== undefined) (known.limitStops ??= []).push({ at: entry.at })
+      continue
+    }
+    const before = entry.previous === undefined ? undefined : rows.get(entry.previous)
+    for (const stop of before?.limitStops ?? []) stop.next ??= entry.sessionId
     if (known !== undefined) {
       if (entry.reason === 'resume') known.resumed++
       if (entry.reason === 'answer') {
@@ -154,6 +172,8 @@ export function taskSessions(
       resumed: 0,
       answers: 0,
       ...(entry.machine === undefined ? {} : { machine: entry.machine }),
+      // A resume that made a copy: the same talk, its feed shows the lines before the stop too (EKR-243).
+      ...((entry.reason === 'resume' || entry.reason === 'answer') && before?.limitStops !== undefined && { limitStops: before.limitStops.map((stop) => ({ ...stop })) }),
     })
     if ((how === 'restart' || how === 'checkpoint' || how === 'relay') && entry.previous !== undefined) {
       const old = rows.get(entry.previous)
@@ -270,9 +290,9 @@ export function taskSources(entries: LaunchEntry[]): TaskSource[] {
   return [...sources.values()]
 }
 
-/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened. */
+/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened, not a stop on the limit. */
 export function isLaunch(entry: LaunchEntry): boolean {
-  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened'
+  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened' && entry.reason !== 'limitStop'
 }
 
 function isRelease(entry: LaunchEntry): entry is LaunchEntry & { reason: ReleaseReason } {

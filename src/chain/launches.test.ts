@@ -305,6 +305,43 @@ describe('taskSessions', () => {
   })
 })
 
+describe('the stops on a spent allowance (EKR-246)', () => {
+  const entry = (minute: number, sessionId: string, more: Partial<LaunchEntry> = {}): LaunchEntry => ({ at: `2026-12-22T15:0${minute}:00.000Z`, project: 'ABC', task: 'ABC-1', sessionId, ...more })
+  const stopsOf = (entries: LaunchEntry[], id = 'ABC-1') => Object.fromEntries(taskSessions(entries, [])[id]!.map((row) => [row.sessionId, row.limitStops]))
+
+  it('is no launch, and its session keeps when it was stopped', () => {
+    const entries = [entry(0, 'a'), entry(1, 'a', { reason: 'limitStop' })]
+    expect(isLaunch(entries[1]!)).toBe(false)
+    expect(launchDays(entries, new Date('2026-12-22T15:30:00.000Z'), 1)[0]!.counts).toEqual({ ABC: 1 })
+    expect(stopsOf(entries)).toEqual({ a: [{ at: entry(1, 'a').at }] })
+    expect(stopsOf([entry(0, 'a')])).toEqual({ a: undefined })
+  })
+
+  it('names the session the work went on in: the same one, then a new one', () => {
+    const entries = [
+      entry(0, 'a'),
+      entry(1, 'a', { reason: 'limitStop' }),
+      entry(2, 'a', { reason: 'resume', cause: 'limit', previous: 'a' }),
+      entry(3, 'a', { reason: 'limitStop' }),
+      entry(4, 'b', { reason: 'relay', cause: 'limit', previous: 'a' }),
+    ]
+    expect(stopsOf(entries)).toEqual({ a: [{ at: entry(1, 'a').at, next: 'a' }, { at: entry(3, 'a').at, next: 'b' }], b: undefined })
+  })
+
+  it('goes with the talk into a copy a resume made, whose feed holds the lines before the stop', () => {
+    const entries = [entry(0, 'a'), entry(1, 'a', { reason: 'limitStop' }), entry(2, 'copy', { reason: 'resume', cause: 'limit', previous: 'a' })]
+    const stop = { at: entry(1, 'a').at, next: 'copy' }
+    expect(stopsOf(entries)).toEqual({ a: [stop], copy: [stop] })
+  })
+
+  it('stays with the episode of a carry and never begins one', () => {
+    const carry = (minute: number, sessionId: string, more: Partial<LaunchEntry> = {}) => entry(minute, sessionId, { task: 'EKR-CARRY', ...more })
+    const entries = [carry(0, 'a', { commit: 'abc1234' }), carry(1, 'a', { reason: 'limitStop' }), carry(2, 'b', { reason: 'relay', cause: 'limit', previous: 'a' })]
+    expect(stopsOf(entries, 'EKR-CARRY.1')).toEqual({ a: [{ at: carry(1, 'a').at, next: 'b' }], b: undefined })
+    expect(fixEpisodes([carry(0, 'a', { commit: 'abc1234' }), carry(1, 'a', { reason: 'carried' }), carry(2, 'a', { reason: 'limitStop' })]).episodes['ABC']).toHaveLength(1)
+  })
+})
+
 describe('sessionLaunchMachine', () => {
   const entry = (sessionId: string, task: string, over: Partial<LaunchEntry> = {}): LaunchEntry => ({ at: '2026-11-27T10:00:00Z', project: 'p', task, sessionId, ...over })
 

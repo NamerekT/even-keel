@@ -406,6 +406,28 @@ button.transcript__chat-key:focus-visible {
   opacity: 0.6;
 }
 
+/* Even Keel stopped the session on a spent allowance (EKR-246): a sentence or two, so it wraps. */
+.transcript__stop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.transcript__stop .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.transcript__stop-text {
+  min-width: 0;
+}
+
+.transcript__stop-link {
+  font-size: inherit;
+}
+
 .transcript__lines .markdown {
   font-size: inherit;
 }

@@ -44,6 +44,8 @@ interface Props {
   closed: boolean
   session: SessionView
   aside: boolean
+  /** Even Keel stopped the session on a spent allowance and goes on with it by itself (EKR-246). */
+  held: boolean
   /** The chain runs the task, so a reply may go to a new session instead (BTN-757); `false` — a session left after its chain stopped. */
   renews: boolean
   /** "Accept as answer" is offered (BTN-885): the session's last message may close the task. */
@@ -70,7 +72,7 @@ interface Props {
  * card hides the field until it is answered or skipped, and the draft outlives it unsent. A reply is sent while the
  * session waits, or mid-turn straight in when it steers and into its mailbox when its hooks listen.
  */
-export function ChatComposer({ project, task, owner, closed, session, aside, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
+export function ChatComposer({ project, task, owner, closed, session, aside, held, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
   const command = useRef<CommandTextHandle>(null)
   const menu = useChatMenu(project, task, session.agent)
   const accept = useCommand()
@@ -124,7 +126,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, ren
   const midTurn = !closed && session.lamp === 'working' && mail?.listens === true
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
-  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside)
+  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside, held)
   const disabled = locked !== null || sending || sent.on
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)
