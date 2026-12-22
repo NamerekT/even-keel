@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { BadgeTranslations, readTranslationSpend } from '../../src/badge/translate.js'
 import { memoryDatabase } from '../../src/storage/memory.js'
 import { root } from '../../src/locations.js'
-import { parseConfig } from './config.js'
+import { parseShippedPrices } from './config.js'
 import { writeLlmCosts } from './db-classify.js'
 import { migrate, pgliteDb } from './migrations.js'
 
@@ -25,7 +25,7 @@ it('retains translation usage for Tally and replays it without duplication, incl
   const tally = await PGlite.create()
   try {
     await migrate(pgliteDb(tally))
-    const price = parseConfig(JSON.parse(readFileSync(join(root, 'tally/tally.config.json'), 'utf8'))).prices.find((each) => each.model === 'google-gemini')!
+    const price = parseShippedPrices(JSON.parse(readFileSync(join(root, 'tally/prices.json'), 'utf8')), []).find((each) => each.model === 'google-gemini*')!
     await tally.query('insert into model_prices (model, input, output, cache_read, cache_write_5m, cache_write_1h) values ($1, $2, $3, $4, $5, $6)',
       [price.model, price.input, price.output, price.cacheRead, price.cacheWrite5m, price.cacheWrite1h])
     await writeLlmCosts(tally, costs)
@@ -34,7 +34,7 @@ it('retains translation usage for Tally and replays it without duplication, incl
       { entrypoint: 'badge-translate', input: 100, output: 12 },
     ])
     const priced = await tally.query<{ cost: string; price_model: string }>('select cost, price_model from message_costs')
-    expect(priced.rows[0]?.price_model).toBe('google-gemini')
+    expect(priced.rows[0]?.price_model).toBe('google-gemini*')
     expect(Number(priced.rows[0]?.cost)).toBe(0)
   } finally {
     await tally.close()

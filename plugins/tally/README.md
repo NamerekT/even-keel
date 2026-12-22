@@ -39,4 +39,4 @@ The database is the one Even Keel's stats use: the embedded one through the runn
 
 ## Caveats
 
-Money is at API prices (`prices` in `tally/tally.config.json`): a ruler to compare periods with, not your subscription's bill. Task statuses and labels are refreshed hourly, sessions every five minutes.
+Money is at API prices (downloaded daily from models.dev, your own in `prices` of `tally/tally.config.json`): a ruler to compare periods with, not your subscription's bill. Task statuses and labels are refreshed hourly, sessions every five minutes.

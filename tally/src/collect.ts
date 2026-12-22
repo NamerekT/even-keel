@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { AccountHomes, accountsRoot, type AccountHome } from '../../src/account/homes.js'
 import { readKeySpends, type SessionKeySpend } from '../../src/account/spend.js'
+import { MODEL_PRICES_FILE, readModelPrices } from '../../src/agent/models-dev-prices.js'
 import { readTranslationSpend } from '../../src/badge/translate.js'
 import { samePath } from '../../src/paths.js'
 import { taskSources } from '../../src/chain/launches.js'
@@ -18,9 +19,10 @@ import { readStateFiles } from '../../src/storage/state-files.js'
 import { builtinLeftovers, builtinTasks, type BuiltinTask } from './builtin-tasks.js'
 import { cataloguePrices, newestCatalogue } from './catalogue.js'
 import { closedStates } from './closed-tasks.js'
-import { parseConfig, unpricedToLog, type DbSettings } from './config.js'
+import { parseConfig, parseShippedPrices, unpricedToLog, type DbSettings } from './config.js'
 import { TallyDb } from './db.js'
 import { refreshHandoffs } from './handoffs.js'
+import { narrowedKeys } from './price-names.js'
 import { pricesWords, refreshWords } from './stored.js'
 import { taskMoves, type TaskMove } from './task-moves.js'
 import { chatSessions, type ChatSession } from './chat-sessions.js'
@@ -46,6 +48,7 @@ import { classifySpans, refreshSigns, refreshSteps, refreshTasks, refreshTurns, 
 
 const CHUNK_BYTES = 8 * 1024 * 1024
 const EVEN_KEEL_TIMEOUT_MS = 5_000
+const NARROWED_KEYS = 'narrowed_price_keys'
 
 export type Log = (message: string) => void
 
@@ -59,6 +62,7 @@ export async function collect(
 ): Promise<number> {
   const started = Date.now()
   const config = parseConfig(JSON.parse(readFileSync(process.env.TALLY_CONFIG ?? join(root, 'tally', 'tally.config.json'), 'utf8')))
+  const shipped = parseShippedPrices(JSON.parse(readFileSync(join(root, 'tally', 'prices.json'), 'utf8')), config.unpriced)
   const stateDir = process.env.EVEN_KEEL_STATE_DIR ?? join(home, 'state')
   const homes = new AccountHomes(process.env, accountsRoot(process.env)).all()
   const { launches: journal, handoffs: saved, repos, closed, builtin, leftovers, moves, chats = [], keySpends, translations, pings } = await evenKeelState(stateDir, log)
@@ -89,7 +93,7 @@ export async function collect(
     const sessionLoads = leakInputs === 'more' ? null : await db.backfillSessionLoads()
     if (sessionLoads !== null) log(sessionLoads === 'done' ?'tally: old sessions have their loaded MCP servers and skills' : 'tally: filling loaded MCP servers and skills of old sessions, resumes next run')
     await db.backfillIdleNotices()
-    await db.syncPrices(config.prices)
+    await db.syncPrices(config.prices, shipped)
     await db.writeLlmCosts(translations ?? [])
 
     const projects = repos ?? trackedProjects(home, log)
@@ -134,13 +138,16 @@ export async function collect(
       }
     }
     const forgotten = await db.forgetFilesExcept(paths)
-    const catalogue = newestCatalogue(homes)
-    const cataloguePriced = catalogue === undefined ? [] : cataloguePrices(catalogue, await db.catalogueWanted(config.unpriced))
-    await db.syncCataloguePrices(cataloguePriced)
     const relabeled = await db.syncLaunches(launches)
     await db.syncTaskSources(tasked.sources)
     if (keySpends !== undefined) await db.syncKeySpends(keySpends)
     const pinged = pings === undefined ? 0 : await db.syncWarmPings(pingsOnEpisodes(pings, launches))
+    const downloaded = readModelPrices(join(stateDir, MODEL_PRICES_FILE))
+    const catalogue = downloaded?.prices ?? newestCatalogue(homes)
+    const wanted = await db.catalogueWanted(config.unpriced)
+    const cataloguePriced = catalogue === undefined ? [] : cataloguePrices(catalogue, wanted)
+    await db.syncCataloguePrices(cataloguePriced, wanted)
+    await logNarrowedKeys(db, config.prices.map((price) => price.model), log)
     // A built-in task read whole is not given the archive's older state on top.
     const readWhole = new Set(builtin.map((task) => task.task))
     await db.syncClosedTasks(closedStates(closed.filter((each) => !readWhole.has(each.task)), journal))
@@ -176,8 +183,9 @@ export async function collect(
     const kept = shares ? refreshWords(await db.refreshStored(), (Date.now() - storing) / 1000) : pricesWords(await db.syncStoredPrices())
     const unpriced = unpricedToLog(await db.unpricedModels(), config.unpriced)
     if (unpriced.length > 0) {
-      const where = catalogue === undefined ? 'no OpenCode account holds a models.dev catalogue' : "OpenCode's models.dev catalogue has none either"
-      log(`tally: no price for ${unpriced.join(', ')} — add them to tally.config.json (${where})`)
+      const where = downloaded !== undefined ? `models.dev's prices of ${new Date(downloaded.at).toISOString().slice(0, 10)} have none either`
+        : catalogue !== undefined ? "models.dev's prices were not downloaded yet, OpenCode's copy has none either" : "models.dev's prices were not downloaded yet"
+      log(`tally: no price for ${unpriced.join(', ')} — add them to "prices" of tally.config.json (${where})`)
     }
 
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
@@ -191,6 +199,15 @@ export async function collect(
   } finally {
     await db.close()
   }
+}
+
+/** A user's key was a prefix before step 36: where it no longer covers a model, the log says how to name a family, once per change. */
+async function logNarrowedKeys(db: TallyDb, keys: string[], log: Log): Promise<void> {
+  const narrowed = keys.length === 0 ? [] : narrowedKeys(keys, await db.models())
+  const words = narrowed.join(', ')
+  if (words === ((await db.meta(NARROWED_KEYS)) ?? '')) return
+  if (narrowed.length > 0) log(`tally: a key of "prices" in tally.config.json is one model now: ${words} no longer price longer names — end a key with * for a family (${narrowed[0]}*)`)
+  await db.setMeta(NARROWED_KEYS, words)
 }
 
 /**

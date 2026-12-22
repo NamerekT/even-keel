@@ -325,7 +325,7 @@ Report a handoff review as: the sample (tasks, handoffs by reason and source, em
 
 ## Caveats
 
-- Prices are API prices, the rates of `prices` in `tally/tally.config.json` of Even Keel's checkout by model: a ruler for comparing, not the bill of a subscription. A model without a rate counts in `unpriced` and adds no money.
+- Prices are API prices by model, the rates in the table `model_prices` (the user's edits, then models.dev's daily prices, then the ones shipped with Even Keel): a ruler for comparing, not the bill of a subscription. A model without a rate counts in `unpriced` and adds no money.
 - A session's task comes from Even Keel's launch log, the branch or the worktree folder: "continue" sessions on the same branch also count towards the task, and someone else's work done on a task's branch lands there too — for a task with suspiciously many sessions, check the sessions' `title` before drawing conclusions.
 - The collector runs every 5 min, task statuses and labels hourly: the last minutes and fresh statuses may lag.
 - The data starts when the collector first ran, and only from the transcripts the CLI still kept then (it deletes them after 30 days by default). Rule history starts there too; limit shares only from the first limit snapshot.

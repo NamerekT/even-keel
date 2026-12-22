@@ -70,7 +70,16 @@ describe('cost of a message priced by the catalogue', () => {
       ('config', 'minimax/m9', 7, 7, 7, 7, 7),
       ('catalogue', 'minimax/m9', 3, 3, 3, 3, 3),
       ('catalogue', 'anthropic/claude-opus-9', 50, 50, 50, 50, 50),
-      ('catalogue', 'openrouter/qwen-9', 2, 2, 2, 2, 2)`)
+      ('catalogue', 'openrouter/qwen-9', 2, 2, 2, 2, 2),
+      ('shipped', 'claude-opus-8', 10, 10, 10, 10, 10),
+      ('shipped', 'gpt-9', 11, 11, 11, 11, 11),
+      ('catalogue', 'openai/gpt-9', 12, 12, 12, 12, 12),
+      ('catalogue', 'openai/gpt-9-sol', 13, 13, 13, 13, 13),
+      ('fixed', 'free*', 0, 0, 0, 0, 0),
+      ('fixed', 'free-9-pro', 14, 14, 14, 14, 14),
+      ('catalogue', 'zen/free-9', 15, 15, 15, 15, 15),
+      ('config', 'free-8', 16, 16, 16, 16, 16),
+      ('catalogue', '/mai-9', 17, 17, 17, 17, 17)`)
     const messages: [id: string, model: string, provider: string | null][] = [
       ['catalogue', 'qwen-9', 'openrouter'],
       ['config wins', 'claude-opus-9', 'anthropic'],
@@ -78,6 +87,14 @@ describe('cost of a message priced by the catalogue', () => {
       ['not a prefix', 'qwen-9-turbo', 'openrouter'],
       ['other provider', 'qwen-9', 'chutes'],
       ['no provider', 'qwen-9', null],
+      ['shipped', 'claude-opus-8-20261221', 'anthropic'],
+      ['new relative', 'claude-opus-8-1', 'anthropic'],
+      ['catalogue over shipped', 'gpt-9', 'openai'],
+      ['new relative in the catalogue', 'gpt-9-sol', 'openai'],
+      ['fixed over catalogue', 'free-9', 'zen'],
+      ['one model over a family', 'free-9-pro', 'zen'],
+      ['config over fixed', 'free-8', 'zen'],
+      ['no provider in the catalogue', 'mai-9', null],
     ]
     for (const [id, model, provider] of messages) {
       await db.query(
@@ -107,6 +124,35 @@ describe('cost of a message priced by the catalogue', () => {
     const found = await prices()
     expect(found['config wins']).toEqual([1, 'config'])
     expect(found['config key, catalogue spelling']).toEqual([3, 'catalogue'])
+  })
+
+  it('takes the first source that covers the model: config, fixed, catalogue, shipped', async () => {
+    expect(await prices()).toMatchObject({
+      'config over fixed': [16, 'config'],
+      'fixed over catalogue': [0, 'fixed'],
+      'one model over a family': [14, 'fixed'],
+      'catalogue over shipped': [12, 'catalogue'],
+      shipped: [10, 'shipped'],
+      'no provider in the catalogue': [17, 'catalogue'],
+    })
+  })
+
+  it('never gives a new model the price of an older relative', async () => {
+    const found = await prices()
+    expect(found['new relative']).toEqual([null, null])
+    expect(found['new relative in the catalogue']).toEqual([13, 'catalogue'])
+  })
+
+  it('prices a keep-warm ping by the same sources, its catalogue row without a provider', async () => {
+    for (const model of ['mai-9', 'free-8', 'gpt-9-sol']) {
+      await db.query(
+        `insert into warm_pings (session_id, at, account, task, model, input, cache_write_5m, cache_write_1h, cache_read, output)
+         values ($1, '2026-12-01T10:00:00Z', 'a', 'BTN-1', $1, 1000000, 0, 0, 0, 0)`,
+        [model],
+      )
+    }
+    const { rows } = await db.query<{ model: string; cost: string | null }>('select model, cost from warm_ping_costs order by model')
+    expect(rows.map((row) => [row.model, row.cost === null ? null : Number(row.cost)])).toEqual([['free-8', 16], ['gpt-9-sol', null], ['mai-9', 17]])
   })
 
   it('gives a catalogue row to no other model, provider or a response without one', async () => {

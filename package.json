@@ -34,6 +34,7 @@
     "service/uninstall.*",
     "tally/bin",
     "tally/tally.config.json",
+    "tally/prices.json",
     ".claude-plugin",
     ".env.example",
     "even-keel.config.example.json",

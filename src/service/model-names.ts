@@ -3,6 +3,7 @@ import type { AccountHome } from '../account/homes.js'
 import { OPENCODE_VENDORS } from '../agent/model-slots.js'
 import { linkKey, type LinkedNames, type ModelLacks } from '../agent/model-links.js'
 import { downloadModelsDev } from '../agent/models-dev-download.js'
+import { MODEL_PRICES_FILE } from '../agent/models-dev-prices.js'
 import { ModelsDevStore } from '../agent/models-dev-store.js'
 import { isLatest, latestFamily, vendorsOf, type ModelNames, type ModelPlace, type NamedModel, type ModelsDev } from '../agent/models-dev.js'
 import { EFFORTS } from '../agent/providers.js'
@@ -15,6 +16,7 @@ import type { MachineContext } from './machine-context.js'
 export function wireModelsDev(ctx: Pick<MachineContext, 'stateDir' | 'homes' | 'machineChanged'>): ModelsDevStore {
   return new ModelsDevStore({
     file: join(ctx.stateDir, 'models-dev.json'),
+    prices: join(ctx.stateDir, MODEL_PRICES_FILE),
     download: downloadModelsDev,
     copies: () => Promise.all(ctx.homes.list().filter((home) => home.agent === OPENCODE).map((home) => readCatalogue(home.dir))),
     now: () => Date.now(),

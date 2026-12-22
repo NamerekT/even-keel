@@ -38,15 +38,26 @@ it('asks the catalogue only for models no config price covers, and keeps each so
     expect(await db.catalogueWanted(['gpt-reserve'])).toEqual([
       { provider: 'chutes', model: 'qwen-9' },
       { provider: 'openrouter', model: 'qwen-9' },
+      { provider: null, model: 'copilot-9' },
     ])
 
-    await db.syncCataloguePrices([price('openrouter/qwen-9', 2), price('claude-opus-9', 50)])
+    // A shipped price gives way to the catalogue's, so its model is asked for; a fixed one does not.
+    await db.syncPrices([], [{ ...price('claude-opus-9', 1), fixed: false }, { ...price('qwen-9', 1), fixed: true }])
+    expect(await db.catalogueWanted(['gpt-reserve'])).toEqual([
+      { provider: 'anthropic', model: 'claude-opus-9-20261101' },
+      { provider: null, model: 'copilot-9' },
+    ])
+    expect(await db.models()).toEqual(['claude-opus-9-20261101', 'copilot-9', 'gpt-reserve', 'qwen-9'])
+
+    const wanted = [{ provider: 'openrouter', model: 'qwen-9' }, { provider: 'chutes', model: 'qwen-9' }]
+    await db.syncCataloguePrices([price('openrouter/qwen-9', 2), price('chutes/qwen-9', 5), price('claude-opus-9', 50)], wanted)
     await db.syncPrices([price('claude-opus-9', 3)])
-    await db.syncCataloguePrices([price('openrouter/qwen-9', 4)])
+    // The catalogue no longer lists chutes' model: its last price stays. The row nobody wants goes.
+    await db.syncCataloguePrices([price('openrouter/qwen-9', 4)], wanted)
     // A run stores the prices before it asks for the unpriced models (BTN-2150).
     expect((await db.syncStoredPrices()).full).toBe(true)
     const rows = await db.unpricedModels()
-    expect(rows).toEqual(['copilot-9', 'gpt-reserve', 'qwen-9'])
+    expect(rows).toEqual(['copilot-9', 'gpt-reserve'])
     const client = new pg.Client(local.settings)
     await client.connect()
     const costs = await client.query<{ message_id: string; cost: string | null; price_source: string | null }>(
@@ -56,7 +67,7 @@ it('asks the catalogue only for models no config price covers, and keeps each so
     expect(costs.rows.map((row) => [row.message_id, row.cost === null ? null : Number(row.cost), row.price_source])).toEqual([
       ['m1', 0.000003, 'config'],
       ['m2', 0.000004, 'catalogue'],
-      ['m3', null, null],
+      ['m3', 0.000005, 'catalogue'],
       ['m4', null, null],
       ['m5', null, null],
     ])
