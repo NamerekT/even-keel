@@ -83,6 +83,9 @@ export function fakeEventLog(projects: string[]): EventEntry[] {
         place: { view: 'project', project: second },
       },
     ],
+    [30, { level: 'warning', notice: notice('eventLog.limitStopped', { task: `${first}-2` }), place: { view: 'task', project: first, task: `${first}-2` } }],
+    [28, { level: 'warning', notice: notice('eventLog.limitHeld', { task: `${second}-4` }), place: { view: 'task', project: second, task: `${second}-4` } }],
+    [26, { level: 'warning', notice: notice('eventLog.limitStopped', { project: second, own: 'carry' }), place: { view: 'project', project: second } }],
     [12, { level: 'info', notice: notice('eventLog.settings', {}), place: { view: 'settings', project: null } }],
   ]
   return drafts.map(([minutes, draft], index) => ({ id: String(index + 1), at: ago(minutes).toISOString(), ...draft }))

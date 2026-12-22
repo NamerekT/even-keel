@@ -67,6 +67,13 @@ export const composerEn = {
   parent: 'A parent task’s session is only read here: its subtasks run in the chain.',
   elsewhere: 'Sessions are not answered from here — reply in the task’s chat.',
   limit: 'The session hit a limit — Even Keel resumes it by itself.',
+  /** The feed's line where Even Keel stopped the session; `next` is followed by the session's short id. */
+  limitStop: {
+    stopped: 'Even Keel stopped the session: the subscription limit is used up.',
+    waits: (at: string) => `The task waits for the limit to reset: ${at}.`,
+    waitsUnknown: 'The task waits for the limit to reset; the time is not known.',
+    next: 'The work went on in session',
+  },
   error: 'The session stopped on an API error. Send a reply to resume it.',
   dialog: (what: string) => `The session waits for ${what}. Answer it through Remote Control.`,
   aside: 'The fix of main leads the chain. You can reply from the chat once it lands; until then — through Remote Control.',

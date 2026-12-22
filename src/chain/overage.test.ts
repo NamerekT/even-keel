@@ -219,4 +219,17 @@ describe('chain overage stop', () => {
     await restored.dispatcher.idle()
     expect(restored.relays[0]).toMatchObject({ kind: 'relay', workdir: session.workdir })
   })
+
+  it('journals the stop once, after it went through, for the chat and the event log (EKR-246)', async () => {
+    const c = await running()
+    c.evidence.current!.source = 'claude-usage'
+    await check(c)
+    await check(c)
+    const stops = () => c.journal.filter((entry) => entry.reason === 'limitStop')
+    expect(stops()).toEqual([{ at: c.clock.now.toISOString(), project: 'ABC', task: 'ABC-1', sessionId: 'session-1', reason: 'limitStop' }])
+    const restored = setup({ state: structuredClone(c.dispatcher.state) })
+    restored.dispatcher.setTasks('ABC', [task('ABC-1')])
+    await restored.dispatcher.idle()
+    expect(restored.journal.filter((entry) => entry.reason === 'limitStop')).toEqual([])
+  })
 })

@@ -95,6 +95,13 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
     project: taskProject(state, block.id),
     closed: !block.open,
     ...(block.subtasks !== undefined && { parent: true }),
+    runs: block.sessions,
+    hold: block.limit,
+    onSession: (id) => {
+      const current = chat && id === sessionId
+      setOpened(current ? null : (block.sessions.find((run) => run.sessionId === id) ?? null))
+      setChatting(current)
+    },
   }
 
   const waitingCarry = waitsToCarry(block)

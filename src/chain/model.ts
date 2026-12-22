@@ -270,9 +270,10 @@ export interface LaunchEntry {
   sessionId: string
   /**
    * `review` — the pull request feedback delivered to the task's session, or a launch with it; `opened` — a pull request
-   * opened on the session's mark, no launch (BTN-863; such an entry before it is a `review` without `previous`).
+   * opened on the session's mark, no launch (BTN-863; such an entry before it is a `review` without `previous`);
+   * `limitStop` — Even Keel stopped the session on a spent allowance (`OverageStops`, EKR-246), no launch.
    */
-  reason?: RelayAction | ReleaseReason | FixOutcome | 'restart' | 'checkpoint' | 'answer' | 'review' | 'opened'
+  reason?: RelayAction | ReleaseReason | FixOutcome | 'restart' | 'checkpoint' | 'answer' | 'review' | 'opened' | 'limitStop'
   /** What made the new session of a `relay` (or a `resume` that goes on, or a `review` handover): kept in `extra`, `reason` stays for Tally. */
   cause?: RelayCause
   previous?: string

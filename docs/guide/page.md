@@ -103,7 +103,7 @@ An error on a card says what to do, and where a setting, an access profile or an
 
 ## The event log
 
-**Log** in the header is the event log: launches, stops and settings changes, questions, usage limits and accounts whose limits cannot be read, a red main, a carry conflict, work left in a folder, a chain paused on an error, a project's package problems, a CLI on a version Even Keel was not checked against.
+**Log** in the header is the event log: launches, stops and settings changes, questions, usage limits and the sessions stopped on them, accounts whose limits cannot be read, a red main, a carry conflict, work left in a folder, a chain paused on an error, a project's package problems, a CLI on a version Even Keel was not checked against.
 
 - Even Keel writes it also while no page is open and keeps the last 3000 entries. A warning that goes away and comes back later is a new entry.
 - A warning or an error that comes while the page is open shows in the corner for 12 seconds while the tab is in sight — a hidden tab holds it until you come back — and stays in the log.

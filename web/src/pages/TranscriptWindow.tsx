@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import type { ReviewView } from '../../../src/chain/dispatcher.js'
+import type { TaskSession } from '../../../src/chain/launches.js'
+import type { LimitHold } from '../../../src/chain/relay.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
@@ -33,6 +35,7 @@ import { chatEdits } from './chatEdits.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import { answeredAsks } from './composerHold.js'
 import { MediaViewer } from './MediaViewer.js'
+import { limitStops, withLimitStops } from './limitStops.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
 import { feedEntries } from './toolGroups.js'
@@ -82,6 +85,11 @@ export interface WindowTask {
   parent?: boolean
   /** The project whose main checkout the session works in: the foot counts what it has not pushed (BTN-1840). */
   checkout?: string
+  /** The task's sessions, newest first, and what holds it: the feed tells where Even Keel stopped one on the limit (EKR-246). */
+  runs?: TaskSession[]
+  hold?: LimitHold | null
+  /** Opens another session of the task. */
+  onSession?: (sessionId: string) => void
 }
 
 /** What a foot of the window's own gets (a project chat, BTN-1231). */
@@ -218,10 +226,17 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // An answered question shows as the card of its answer; the one the session waits on is a folded line, its form under the chat.
   // A project chat passes its session as `session`, not `chat` (EKR-179).
   const pending = (chat?.session ?? ownSession)?.ask?.id
-  const entries = useMemo(
+  const found = limitStops(task?.runs, sessionId, task?.hold ?? null)
+  const held = found.some((stop) => stop.wait !== null)
+  const stops = useMemo(() => found, [JSON.stringify(found)])
+  const recordedEntries = useMemo(
     () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !answered.has(line.ask.id)))),
     [all, answered],
   )
+  const entries = useMemo(() => (recordedEntries === null ? null : withLimitStops(recordedEntries, stops)), [recordedEntries, stops])
+  const sessionOpener = useRef(task?.onSession)
+  sessionOpener.current = task?.onSession
+  const openSession = useCallback((id: string) => sessionOpener.current?.(id), [])
   const lastText = useMemo(
     () => entries?.findLastIndex(isAgentText) ?? -1,
     [entries],
@@ -528,6 +543,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 onOpen={view}
                 sharedUrl={shared}
                 onAccept={accepts ? accept : undefined}
+                onSession={task?.onSession === undefined ? undefined : openSession}
               />
             </div>
           ) : null}
@@ -559,7 +575,9 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                         ? t.session.chat.closed
                         : live
                           ? t.session.chat.elsewhere
-                          : t.session.chat.finished
+                          : held
+                            ? t.session.chat.limit
+                            : t.session.chat.finished
                   }
                   status={status}
                 />
@@ -580,6 +598,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 closed={task?.closed === true}
                 session={chat.session}
                 aside={chat.aside}
+                held={held}
                 renews={chat.renews}
                 accepts={chat.accepts === true}
                 mail={chat.mail}
