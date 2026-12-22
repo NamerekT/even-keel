@@ -27,6 +27,16 @@ from (
 ) e
 where e.message_id = m.message_id and m.effort is null`
 
+// Idle notices loaded before `startOf` knew them (EKR-234); run once (tally_meta 'idle_notices'). The raw text is read
+// in a subquery, by key and only for the candidates: a join may scan the whole archive.
+export const IDLE_NOTICE_STARTS = `
+update session_activity a set event = jsonb_set(a.event, '{turnStart}', '"message"')
+where a.event->>'type' = 'user' and a.event->>'isMeta' = 'true' and a.event->>'turnStart' is null
+  and (
+    select coalesce(r.raw #>> '{message,content,0,text}', r.raw #>> '{message,content}')
+    from line_raws r where r.uuid = a.uuid
+  ) like '[Cross-session idle notice]%'`
+
 export const SESSION_PROMPTS = `
 with missing as materialized (
   select s.session_id, coalesce(p.prompt, case when s.last_at < now() - interval '1 day' then '' end) as prompt

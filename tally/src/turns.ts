@@ -29,11 +29,11 @@ export interface TurnSource {
 type Origin = { kind?: string; body?: unknown }
 export type TurnEntry = TranscriptEntry & { origin?: Origin; isCompactSummary?: boolean; durationMs?: unknown; turnStart?: TurnStart | null }
 
-const TURNS_VERSION = 4
+const TURNS_VERSION = 5
 const USER_WAIT_TOOLS: ReadonlySet<string> = new Set(['AskUserQuestion', 'ExitPlanMode'])
 const NOT_STARTER = /^\s*(<(local-command-|system-reminder)|\[Request interrupted)/
 const NOTIFICATION = /^\s*<task-notification>/
-const SESSION_MESSAGE = /^\s*Another Claude session sent a message/
+const SESSION_MESSAGE = /^\s*(Another Claude session sent a message|\[Cross-session idle notice\])/
 
 export function turnsKey(launched: boolean): string {
   return createHash('sha1').update(JSON.stringify([TURNS_VERSION, launched])).digest('hex')

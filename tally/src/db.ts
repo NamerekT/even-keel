@@ -5,7 +5,7 @@ import type { StoredWarmPing } from '../../src/sessions/warm-pings.js'
 import { tallyVersion } from '../../src/stats/tally-schema.js'
 import type { TaskSource } from '../../src/chain/launches.js'
 import { backfillActivity, writeActivity } from './db-activity.js'
-import { CLOSED_TASK_STATES, MESSAGE_EFFORTS, SESSION_FOLDERS, SESSION_PROMPTS } from './db-backfills.js'
+import { CLOSED_TASK_STATES, IDLE_NOTICE_STARTS, MESSAGE_EFFORTS,SESSION_FOLDERS, SESSION_PROMPTS } from './db-backfills.js'
 import type { CatalogueModel } from './catalogue.js'
 import type { ClosedState } from './closed-tasks.js'
 import type { ClassifySettings, DbSettings, Price } from './config.js'
@@ -443,6 +443,14 @@ export class TallyDb implements Store {
     await this.transaction(async () => {
       await backfillActivity(this.client)
       await this.setMeta('session_activity', new Date().toISOString())
+    })
+  }
+
+  async backfillIdleNotices(): Promise<void> {
+    if (await this.meta('idle_notices') !== null) return
+    await this.transaction(async () => {
+      await this.client.query(IDLE_NOTICE_STARTS)
+      await this.setMeta('idle_notices', new Date().toISOString())
     })
   }
 
