@@ -221,12 +221,20 @@
   white-space: nowrap;
 }
 
-.accounts__domain {
+/* The box holds the domain's quiet colour, so the dots of a cut address are as quiet; the part before it keeps the ink. */
+.accounts__email:has(> .accounts__domain) {
   color: var(--fg-muted);
+}
+
+.accounts__local {
+  color: var(--fg);
+}
+
+.accounts__domain {
   font-weight: 400;
 }
 
-.accounts__item--off .accounts__email {
+.accounts__item--off :is(.accounts__email, .accounts__local) {
   color: var(--fg-muted);
 }
 

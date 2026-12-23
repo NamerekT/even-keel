@@ -198,7 +198,7 @@ export function AccountName({ entry, accounts, whole = false, send, sending = fa
   const at = entry.name === null && !whole ? name.lastIndexOf('@') : -1
   const shown = (
     <>
-      {at > 0 ? name.slice(0, at) : name}
+      {at > 0 ? <span className="accounts__local">{name.slice(0, at)}</span> : name}
       {at > 0 && <span className="accounts__domain">{name.slice(at)}</span>}
     </>
   )
