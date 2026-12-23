@@ -149,6 +149,40 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
     expect(exampleInstalls(run)).toEqual([second])
   })
 
+  it('gives a chat a package switched off and on while it waits with its next message, over a restart too (BTN-2319)', async () => {
+    const server = await keyedServer('token-1')
+    onTestFinished(() => new Promise<void>((resolve) => server.http.close(() => resolve())))
+    await run.start()
+    await installExample(run, server.url)
+    const answers: string[] = []
+    const calls: Turn = async (turn) => {
+      answers.push(await turn.tool('example', 'echo', {}).catch(() => 'no tool'))
+      return { say: 'Called.' }
+    }
+    const id = await chatted('Call it.', calls, calls, calls)
+    const setOf = () => run.service.machineLink.sessions.sessions().find((view) => view.task === id && view.lamp !== 'finished')?.packages
+    const waits = () => run.service.agentStatus(id) === 'idle'
+    await run.until(() => answers.length === 1 && waits() && setOf()?.active.includes('example') === true, 'the first call answered')
+    expect(setOf()).not.toHaveProperty('wanted')
+
+    // The chat's own choice: nothing is stopped or written for it.
+    expect((await run.answer<ChatCard>('chats/packages', { id, packages: { example: false } })).packages).toEqual({ example: false })
+    await run.until(() => setOf()?.wanted?.includes('example') === false, 'the package awaited as gone')
+    expect(setOf()!.active).toContain('example')
+    expect([...callsOf(id, 'stop'), ...callsOf(id, 'resume')]).toEqual([])
+    await send(id, 'Call it again.')
+    await run.until(() => answers.length === 2 && waits() && setOf()?.active.includes('example') === false, 'the second turn without the package')
+    expect(setOf()).not.toHaveProperty('wanted')
+
+    await run.answer('chats/packages', { id, packages: {} })
+    await run.until(() => setOf()?.wanted?.includes('example') === true, 'the package awaited again')
+    await run.restart()
+    await run.until(() => setOf()?.wanted?.includes('example') === true && !setOf()!.active.includes('example'), 'the set known after the restart')
+    await send(id, 'And now?')
+    await run.until(() => answers.length === 3 && setOf()?.active.includes('example') === true, 'the third turn with the package')
+    expect(answers).toEqual(['pong', 'no tool', 'pong'])
+  })
+
   it('shows a chat whose turn the restart killed as waiting with the mark, never stops it as cold, and Continue answers in it (EKR-192)', async () => {
     await run.start()
     const id = await chatted('Run the build.', parked(new Gate(), answered('Lost.')), answered('The build is green.'))

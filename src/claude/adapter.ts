@@ -3,12 +3,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { AccountHome } from '../account/homes.js'
 import type { Transport } from '../account/transport.js'
-import type { AgentAdapter } from '../agent/contract.js'
+import type { AgentAdapter, SessionMcp, SessionStart } from '../agent/contract.js'
 import { cliCopy, ownCopyPath, ownCopyVersion } from '../agent/copy.js'
 import { latestCopyOf } from '../agent/latest.js'
 import { PinnedCli } from '../agent/pinned.js'
 import { cliVersionOf } from '../agent/versions.js'
 import { parseUsage } from '../limits/usage.js'
+import { declaredServers } from '../packages/launch.js'
 import { findBinary } from '../paths.js'
 import { DEFAULT_LANGUAGE } from '../settings/defaults.js'
 import { warmCacheMs } from '../sessions/cache.js'
@@ -128,18 +129,21 @@ export const claude: AgentAdapter = {
         const start = withSettingsEnv(given)
         if (viaSdk(home)) return sdk.launch(home, start)
         if (start.trustedRepo !== undefined) trustFolder(envOf(home).CLAUDE_CONFIG_DIR === undefined ? join(homedir(), '.claude.json') : join(home.dir, '.claude.json'), start.trustedRepo)
-        const { name, cwd, prompt, model, settings, mcp, plugins, effort, autoTitle } = start
+        const { name, cwd, prompt, model, settings, plugins, effort, autoTitle } = start
+        const mcp = declared(start)
         return (await cli.launch(home, name, cwd, prompt, model, { settings, mcp, plugins, effort, autoTitle, instructions: agentsFallback(cwd) })).sessionId
       },
       resume: async (home, { agentId, sessionId }, given) => {
         const start = withSettingsEnv(given)
         if (await sdk.knows(sessionId)) return sdk.resume(home, sessionId, start)
         if (start.trustedRepo !== undefined) trustFolder(envOf(home).CLAUDE_CONFIG_DIR === undefined ? join(homedir(), '.claude.json') : join(home.dir, '.claude.json'), start.trustedRepo)
-        const { name, cwd, prompt, model, settings, mcp, plugins, effort, autoTitle } = start
+        const { name, cwd, prompt, model, settings, plugins, effort, autoTitle } = start
+        const mcp = declared(start)
         return (await cli.resume(home, agentId, sessionId, name, cwd, prompt, model, { settings, mcp, plugins, effort, autoTitle, instructions: agentsFallback(cwd) })).sessionId
       },
       reply: async (home, { sessionId }, start) => ((await sdk.knows(sessionId)) ? sdk.reply(home, sessionId, start.prompt) : null),
       typeIn: async (home, { agentId, sessionId }, prompt) => !(await sdk.knows(sessionId)) && cli.typeIn(home, agentId, prompt),
+      change: async (home, { sessionId }, change) => ((await sdk.knows(sessionId)) ? sdk.change(home, sessionId, change) : null),
       stop: async (home, { agentId, sessionId }) => ((await sdk.knows(sessionId)) ? sdk.stop(sessionId) : cli.stop(home, agentId, sessionId)),
       sessions: async (home) => {
         const [viaSdkNow, viaBg] = await Promise.all([sdk.sessions(home), cli.agents(home)])
@@ -193,6 +197,14 @@ export const claude: AgentAdapter = {
       },
     }
   },
+}
+
+/**
+ * The servers of a `--bg` session, whose set changes behind the gateway while it lives (BTN-2319). Not the keep-warm
+ * fork's: it takes the plain set, since the servers that are off give no tools and its streams would be taken for the session's.
+ */
+function declared({ name, mcp, spare }: SessionStart): SessionMcp[] | undefined {
+  return mcp === undefined || spare === undefined ? mcp : declaredServers(name, mcp, spare)
 }
 
 /**

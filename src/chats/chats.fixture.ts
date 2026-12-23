@@ -77,7 +77,8 @@ export async function setup(options: SetupOptions = {}) {
   const carried: Array<[string, 'part' | 'save', ...unknown[]]> = []
   /** `down` — the machines off the link besides all of them with `offline`. */
   /** `toHub` — a `send` with `hubMail` leaves the message to the hub's mailbox, as a turn at work whose hooks ask the hub. */
-  const switches = { offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3, toHub: false }
+  /** `old` — a machine of a version with no `choose`. */
+  const switches = { old: false, offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3, toHub: false }
   /** What the hub's mailbox took: the chat, the session and the prompt. */
   const hubMail: Array<[string, string, string]> = []
   const logged: string[] = []
@@ -104,6 +105,10 @@ export async function setup(options: SetupOptions = {}) {
       send: async (project, chat, start) => {
         calls.push(['send', project, chat, start])
         return switches.toHub && start.hubMail === true ? { mailbox: `session-${chat}` } : `session-${chat}`
+      },
+      choose: async (chat, packages) => {
+        if (switches.old) throw new Error('unknown command')
+        calls.push(['choose', chat, packages])
       },
       stop: async (chat) => {
         calls.push(['stop', chat])

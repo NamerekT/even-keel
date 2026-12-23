@@ -19,7 +19,7 @@ export interface TaskMoves {
   follow(chain: ActiveChain, current: CurrentTask): Promise<void>
   /**
    * `user` — the prompt is the user's own words: a live session may take it through its inbox (BTN-1322); `typed` — only
-   * typed in by its daemon (BTN-2024); `reconnect` — a stop and a resume with the current packages (BTN-2041).
+   * typed in by its daemon (BTN-2024).
    */
   deliver(chain: ActiveChain, current: CurrentTask, session: HandoffSession, prompt: string, ask: string | null, move?: 'answer' | 'review', user?: ReplyFrom): Promise<boolean>
   deliverLoose(project: string, task: string, session: HandoffSession, prompt: string, user?: ReplyFrom): Promise<boolean>

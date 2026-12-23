@@ -8,7 +8,7 @@ import { getsCi, isCiUrl } from '../ci/mcp.js'
 import { isBrowserUrl } from '../browser/server.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
-import { current, enabledPackages, installsFor, pluginKey, type OwnPackages, type PackageInstall, type PackagesFile, type SessionReach } from './model.js'
+import { current, enabledPackages, installsFor, pluginKey, type OwnPackages, type PackageInstall, type PackageRecord, type PackagesFile, type SessionReach } from './model.js'
 
 const ROUTE = /^\/mcp\/([^/]+)\/([^/]+)@([^/@]+)\/([^/]+)$/
 
@@ -28,8 +28,12 @@ export interface LaunchPlaces {
 /** What a session of the task gets: the gateway's servers, the plugin folders, and the install of each package. */
 export interface SessionPackages {
   mcp: SessionMcp[]
+  /** The servers of the installed packages that are off, on their current installs (`declaredServers`). */
+  spare: SessionMcp[]
   plugins: SessionPlugin[]
   installs: Record<string, string>
+  /** The servers each installed package gives the session, on or off; one with none has only skills and hooks. */
+  servers: Record<string, SessionMcp[]>
 }
 
 /**
@@ -81,6 +85,7 @@ export function ensureMarketplace(cache: string, name: string, install: string, 
  * `fileMemory` — the agent reads the memory folder itself (`readsFileMemory`): the memory server is left out, its plugin
  * stays. The CI server goes only to a fix of main and a chat (`getsCi`, BTN-2043). `task` null — a project chat (BTN-1694): the current installs, its `own` choice over the set (BTN-1696), and
  * no task in the servers' addresses; `chat` — its id, in the addresses of the servers that know a chat (BTN-1890).
+ * `pinnedBy` — whose pins name the installs: a live chat's own for a change of its set (BTN-2319), else the task's.
  */
 export function sessionPackages(
   file: PackagesFile,
@@ -90,38 +95,69 @@ export function sessionPackages(
   fileMemory = false,
   own: OwnPackages = {},
   chat: string | null = null,
+  pinnedBy: string | null = task,
 ): SessionPackages {
   const mcp: SessionMcp[] = []
   const plugins: SessionPlugin[] = []
   const installs: Record<string, string> = {}
-  for (const [name, id] of Object.entries(installsFor(file, project, task, places.builtIn, own))) {
+  const servers: Record<string, SessionMcp[]> = {}
+  const serversOf = (name: string, record: PackageRecord, install: PackageInstall) => sessionServers(name, record, install, { task, chat, places, fileMemory })
+  for (const [name, id] of Object.entries(installsFor(file, project, pinnedBy, places.builtIn, own))) {
     const record = file.packages[name]
     const install = record?.installs.find((each) => each.id === id)
     if (record === undefined || install === undefined) continue
     installs[name] = id
     if (record.kind === 'plugin' && record.plugin !== undefined) plugins.push(sessionPlugin(places.cache, name, record.plugin.name, install))
-    for (const [server, entry] of Object.entries(install.servers)) {
-      if (fileMemory && isMemoryUrl(entry.entry.url)) continue
-      const ci = isCiUrl(entry.entry.url)
-      if (ci && !getsCi(task)) continue
-      // The tasks server learns the session's task from its address: the session's own task is in its prompt (BTN-768);
-      // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782);
-      // the CI server tells a fix of main from a chat by it (BTN-2043); the secrets server knows whose request it is (BTN-2075);
-      // the browser shows a session only its own tabs (BTN-2207).
-      const byChat = isLogbookUrl(entry.entry.url) || isSecretsUrl(entry.entry.url) || isBrowserUrl(entry.entry.url)
-      const named = ci || isTasksUrl(entry.entry.url) || isMemoryUrl(entry.entry.url) || byChat
-      const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && byChat ? `?chat=${encodeURIComponent(chat)}` : ''
-      const asks = places.asks === true && isTasksUrl(entry.entry.url) ? `${caller === '' ? '?' : '&'}${ASK_PARAM}=1` : ''
-      const timeout = entry.entry.timeout
-      mcp.push({
-        name: server,
-        plugin: record.plugin?.name ?? null,
-        url: `${places.gateway}${routeOf(places.projectId, name, id, server)}${caller}${asks}`,
-        ...(typeof timeout === 'number' && timeout > 0 && { timeout }),
-      })
-    }
+    servers[name] = serversOf(name, record, install)
+    mcp.push(...servers[name])
   }
-  return { mcp, plugins, installs }
+  const spare: SessionMcp[] = []
+  for (const [name, record] of Object.entries(file.packages)) {
+    const install = current(record)
+    if (install === undefined || servers[name] !== undefined) continue
+    servers[name] = serversOf(name, record, install)
+    if (record.removed !== true) spare.push(...servers[name])
+  }
+  return { mcp, spare, plugins, installs, servers }
+}
+
+function sessionServers(name: string, record: PackageRecord, install: PackageInstall, { task, chat, places, fileMemory }: { task: string | null; chat: string | null; places: LaunchPlaces; fileMemory: boolean }): SessionMcp[] {
+  return Object.entries(install.servers).flatMap(([server, { entry }]): SessionMcp[] => {
+    if (fileMemory && isMemoryUrl(entry.url)) return []
+    const ci = isCiUrl(entry.url)
+    if (ci && !getsCi(task)) return []
+    // The tasks server learns the session's task from its address: the session's own task is in its prompt (BTN-768);
+    // the memory server stamps it on what the session writes (BTN-1029); the logbook knows the caller by it (BTN-1782);
+    // the CI server tells a fix of main from a chat by it (BTN-2043); the secrets server knows whose request it is (BTN-2075);
+    // the browser shows a session only its own tabs (BTN-2207).
+    const byChat = isLogbookUrl(entry.url) || isSecretsUrl(entry.url) || isBrowserUrl(entry.url)
+    const named = ci || isTasksUrl(entry.url) || isMemoryUrl(entry.url) || byChat
+    const caller = task !== null && named ? `?task=${encodeURIComponent(task)}` : chat !== null && byChat ? `?chat=${encodeURIComponent(chat)}` : ''
+    const asks = places.asks === true && isTasksUrl(entry.url) ? `${caller === '' ? '?' : '&'}${ASK_PARAM}=1` : ''
+    const { timeout } = entry
+    return [{
+      name: server,
+      plugin: record.plugin?.name ?? null,
+      url: `${places.gateway}${routeOf(places.projectId, name, install.id, server)}${caller}${asks}`,
+      ...(typeof timeout === 'number' && timeout > 0 && { timeout }),
+    }]
+  })
+}
+
+/** The query of a server's address in a session whose set changes while it lives: `live=<task or chat>` (`LiveSet`). */
+export const LIVE_PARAM = 'live'
+
+/**
+ * The servers a Claude `--bg` session is started with (BTN-2319): its own and the `spare` ones, empty until their
+ * package is turned on, in one order, each on the address that `LiveSet` answers. A package turned on or off then
+ * changes nothing on the session's command line. A spare server under a name of the set's own is left out.
+ */
+export function declaredServers(holder: string, mcp: readonly SessionMcp[], spare: readonly SessionMcp[]): SessionMcp[] {
+  const byName = new Map<string, SessionMcp>()
+  for (const each of [...mcp, ...spare]) if (!byName.has(gatewayName(each))) byName.set(gatewayName(each), each)
+  return [...byName]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, each]) => ({ ...each, url: `${each.url}${each.url.includes('?') ? '&' : '?'}${LIVE_PARAM}=${encodeURIComponent(holder)}` }))
 }
 
 function sessionPlugin(cache: string, name: string, plugin: string, install: PackageInstall): SessionPlugin {

@@ -3,7 +3,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import type { AccountHome } from '../../account/homes.js'
-import { gatewayName, type SessionStart } from '../../agent/contract.js'
+import { gatewayName, type SessionMcp, type SessionPlugin, type SessionStart, type SetChange } from '../../agent/contract.js'
 import { isAlive, killTree } from '../../agent/process.js'
 import type { Language } from '../../language.js'
 import { limitsOfRateLimitInfo, type SessionLimits } from '../../limits/model.js'
@@ -24,6 +24,7 @@ import type { SdkContent, SdkMessage, SdkModule, SdkOptions, SdkPermission, SdkQ
 const INIT_TIMEOUT_MS = 60_000
 const ATTACH_TIMEOUT_MS = 15_000
 const REMOTE_TIMEOUT_MS = 15_000
+const CHANGE_TIMEOUT_MS = 60_000
 const EXIT_TIMEOUT_MS = 30_000
 const EXIT_POLL_MS = 100
 const WARM_TIMEOUT_MS = 3 * 60_000
@@ -160,6 +161,24 @@ export class SdkSessions {
     const kind = pending !== undefined && pending.tool !== ASK_TOOL ? this.approve(connection, pending, prompt) : this.answer(connection, pending, prompt)
     this.options.log(`sessions: ${session.name}: the reply went into the live SDK session ${sessionId} (${kind})`)
     return sessionId
+  }
+
+  /** `Agent.change`: the servers and the added plugins of the live CLI, mid-turn too. */
+  async change(home: AccountHome, sessionId: string, { mcp, gone, plugins }: SetChange): Promise<{ errors: Record<string, string> } | null> {
+    const session = await this.registry.get(sessionId)
+    if (session === undefined || session.stopped === true) return null
+    const query = (await this.connected(home, session))?.query
+    if (query?.setMcpServers === undefined) return null
+    const set = async (servers: readonly SessionMcp[]) => within(query.setMcpServers!(serverEntries(servers)), CHANGE_TIMEOUT_MS, 'the CLI did not change its servers')
+    let answer = await set(mcp)
+    const { removed } = answer
+    if (gone.some((each) => !removed.includes(gatewayName(each)))) {
+      // A server of the start is let go only after a call has named it.
+      await set([...mcp, ...gone])
+      answer = await set(mcp)
+    }
+    if (plugins.length > 0) await within(query.reloadPlugins?.({ addPlugins: pluginEntries(plugins) }) ?? Promise.resolve(), CHANGE_TIMEOUT_MS, 'the CLI did not load the plugins')
+    return { errors: answer.errors }
   }
 
   private answer(connection: Connection, pending: PendingAsk | undefined, prompt: string): string {
@@ -468,15 +487,23 @@ export function sessionOptions(start: SessionStart, cli: string | null, fallback
     systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, ...(instructions !== undefined && { append: readFileSync(instructions, 'utf8') }) },
     ...(settings !== undefined && { settings, settingsDelivery: settingsDeliveryOf(cli) }),
     ...(mcp !== undefined && {
-      mcpServers: Object.fromEntries(mcp.map((server) => [gatewayName(server), httpEntry(server)])),
+      mcpServers: serverEntries(mcp),
       // A resumed session may run on an older installed CLI, which would not start with the SDK's own default.
       mcpServersDelivery: mcpServersDeliveryOf(cli),
       strictMcpConfig: true,
     }),
-    ...(plugins.length > 0 && { plugins: plugins.map(({ dir }) => ({ type: 'local' as const, path: dir })) }),
+    ...(plugins.length > 0 && { plugins: pluginEntries(plugins) }),
     // The CLI's own flag, as `sessionArgs` passes it to `--bg`.
     ...(start.effort !== undefined && { extraArgs: { effort: start.effort } }),
   }
+}
+
+function serverEntries(mcp: readonly SessionMcp[]): NonNullable<SdkOptions['mcpServers']> {
+  return Object.fromEntries(mcp.map((server) => [gatewayName(server), httpEntry(server)]))
+}
+
+function pluginEntries(plugins: readonly SessionPlugin[]): NonNullable<SdkOptions['plugins']> {
+  return plugins.map(({ dir }) => ({ type: 'local', path: dir }))
 }
 
 /** The SDK's input: messages pushed as the chain sends them; it never ends, so the CLI waits for the next one. */

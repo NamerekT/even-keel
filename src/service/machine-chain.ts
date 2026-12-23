@@ -141,8 +141,11 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
     accountsRead: () => ctx.account.ready && ctx.brief.received,
     sessionsRead: () => ctx.agentsRead,
     resume: (task, session) => ctx.resumeWith(task, session, resumePrompt(ctx.promptLanguage(ctx.projectOf(task)))),
-    reply: async (task, session, prompt, user) =>
-      user === 'reconnect' ? ctx.resumeWith(task, session, prompt, true) : (user === true || user === 'typed') && ((await typedIn(ctx, task, session, prompt)) || (user === true && (await toldInbox(ctx, task, session, prompt)))) ? session.sessionId : ctx.resumeWith(task, session, prompt),
+    reply: async (task, session, prompt, user) => {
+      const live = user !== false && user !== undefined && !(await restarts(ctx, task, session))
+      const told = live && ((await typedIn(ctx, task, session, prompt)) || (user === true && (await toldInbox(ctx, task, session, prompt))))
+      return told ? session.sessionId : ctx.resumeWith(task, session, prompt)
+    },
     relay: async (task, session, handoff, reason, brief) => {
       // Before the stop: without a brief the handoff pauses, and the session it was to replace is left as it is.
       // The user's message goes last, after the brief and every setting's text: the agent and the page look for it there.
@@ -414,16 +417,12 @@ export function wireWorks(ctx: MachineContext): TaskWorks {
   })
 }
 
-/**
- * `reconnect` — "Reconnect" of the chat (BTN-2041): never into the live session, which keeps the packages it started
- * with, but a stop and a resume with the current ones.
- */
-export function resumeWith(ctx: MachineContext, task: string, session: HandoffSession, prompt: string, reconnect = false): Promise<string> {
+export function resumeWith(ctx: MachineContext, task: string, session: HandoffSession, prompt: string): Promise<string> {
   return ctx.monitor.holds.during(session.sessionId, async () => {
-    if (!reconnect && ctx.approved(task, session, prompt)) return session.sessionId
+    if (ctx.approved(task, session, prompt)) return session.sessionId
     const home = ctx.homeOf(session.account)
     const start = await ctx.goOnWith(home, task, session, prompt)
-    const went = reconnect || session.stopped || ctx.liveView(task)?.hungSince != null ? undefined : await ctx.agentOf(home).reply?.(home, session, start)
+    const went = session.stopped || ctx.liveView(task)?.hungSince != null ? undefined : await ctx.agentOf(home).reply?.(home, session, start)
     if (went != null) return went
     const started = Date.now()
     if (!session.stopped) await ctx.stopIn(home, session)
@@ -436,15 +435,29 @@ export function resumeWith(ctx: MachineContext, task: string, session: HandoffSe
       if (!session.stopped) await unstopAfter(ctx, home, task, session)
       throw error
     }
-    console.log(`sessions: ${task} resumed${reconnect ? ' with the current packages' : ''} in ${Date.now() - started} ms (stop ${stopped - started} ms)`)
+    console.log(`sessions: ${task} resumed in ${Date.now() - started} ms (stop ${stopped - started} ms)`)
     return startedWith(ctx, ctx.projectOf(task), task, sessionId)
   }, ctx.liveView(task)?.ask?.id ?? null)
 }
 
-/** Remembers the packages the task's session got, for the chat's "Reconnect" (BTN-2041). */
+/** Remembers the packages the task's session got (BTN-2041): its start left them in the task's pin. */
 function startedWith(ctx: MachineContext, project: string | undefined, task: string, sessionId: string): string {
-  if (project !== undefined) ctx.startedPackages.record(sessionId, project, task, ctx.packages.namesFor(project, task))
+  if (project !== undefined) ctx.startedPackages.record(sessionId, project, task, ctx.packages.pinnedNames(project, task))
   return sessionId
+}
+
+/**
+ * Whether the user's message goes into the task's or chat's live session by a stop and a resume: servers of a Claude
+ * `--bg` session changed in a way only a new process takes (invariant 1, exception 17, BTN-2319). Only between turns, with
+ * no background command, question or dialog; at any other time the message goes as ever and the set waits for the next
+ * one. A session that steers takes its set right here, a change that failed before tried again.
+ */
+export async function restarts(ctx: MachineContext, task: string, session: HandoffSession): Promise<boolean> {
+  if (steers(ctx.agents, session.sessionId)) {
+    await ctx.liveApply.apply(task, true)
+    return false
+  }
+  return takesLive(ctx, task, session) && ctx.agentStatus(task) === 'idle' && agentOfSession(ctx.agents, session.sessionId)?.status !== 'shell' && ctx.liveApply.pending(task)
 }
 
 /** A refused resume leaves the session as the stop before it found it (EKR-188): a reply from the page may try again. */

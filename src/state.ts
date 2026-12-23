@@ -78,10 +78,13 @@ export interface UnansweredMail {
   at: string
 }
 
-/** The package names a project turned on and off since a session started. */
-export interface PackagesChange {
-  added: string[]
-  removed: string[]
+/** A live session's packages with MCP servers, by name. */
+export interface SessionPackagesView {
+  active: string[]
+  /** What it gets with the user's next message; absent — it has all of it already. */
+  wanted?: string[]
+  /** Packages on for it whose servers did not connect; one on in the whole project shows its problem on the packages page too. */
+  failed?: string[]
 }
 
 export interface SessionView {
@@ -108,11 +111,8 @@ export interface SessionView {
    * BTN-1966): the session waits, and only a message makes it go on. Absent — the turn ended, or the lamp is not `waiting`.
    */
   cutOff?: true
-  /**
-   * The project's packages differ from those the session started with (BTN-2041): the chat offers "Reconnect". Absent —
-   * they do not, or the session is not a Claude Code session of a task.
-   */
-  packagesChanged?: PackagesChange
+  /** The packages with MCP servers it works with (BTN-2319); absent — not known, or the session is over. */
+  packages?: SessionPackagesView
   /** The last line of the session's last response is `CHECKPOINT: <path>`: it waits to be handed over, not for an answer. */
   checkpoint: boolean
   /** Its last response ends with `NO CHANGES:`, `TASK DONE` or `PULL REQUEST:`: Even Keel acts on it, nobody is asked. */

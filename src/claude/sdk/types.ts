@@ -118,4 +118,11 @@ export interface SdkQuery extends AsyncIterable<SdkMessage> {
     name?: string,
     options?: { reattachSessionId?: string; keepSessionOnExit?: boolean },
   ): Promise<SdkRemoteControl>
+  /**
+   * Replaces the servers earlier calls added. One given in `mcpServers` at the start is disconnected, and listed in
+   * `removed`, only once a call has named it (0.3.356).
+   */
+  setMcpServers?(servers: NonNullable<SdkOptions['mcpServers']>): Promise<{ added: string[]; removed: string[]; errors: Record<string, string> }>
+  /** `addPlugins` are loaded as if given at the start; those loaded already stay. */
+  reloadPlugins?(options: { addPlugins: NonNullable<SdkOptions['plugins']> }): Promise<unknown>
 }

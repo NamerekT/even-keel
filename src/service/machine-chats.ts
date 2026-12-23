@@ -29,10 +29,12 @@ export type MachineChatsContext = Pick<MachineContext,
   | 'homes'
   | 'inHomes'
   | 'launchIn'
+  | 'liveApply'
   | 'liveView'
   | 'mailbox'
   | 'monitor'
   | 'packages'
+  | 'restarts'
   | 'resumeIn'
   | 'startedPackages'
   | 'stopIn'
@@ -78,10 +80,10 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
     ctx.packages.holdChat(project, chat, start.packages ?? {})
     return made
   }
-  /** Binds the new session to the chat and remembers the packages it got, for the chat's "Reconnect" (BTN-2044). */
-  const bound = (project: string, chat: string, own: Record<string, boolean> | undefined, sessionId: string) => {
+  /** Binds the new session to the chat and remembers the packages it got (BTN-2044): `heldStart` left them in the chat's pin. */
+  const bound = (project: string, chat: string, sessionId: string) => {
     ctx.chatSessions.bind(chat, sessionId)
-    ctx.startedPackages.record(sessionId, project, chat, ctx.packages.chatNamesFor(project, own ?? {}), own ?? {})
+    ctx.startedPackages.record(sessionId, project, chat, ctx.packages.pinnedNames(project, chat))
     return sessionId
   }
   /** The transcript of a session the monitor no longer lists, in the machine's account folders (BTN-1796). */
@@ -95,17 +97,14 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
     launch: async (project, folder, chat, start) => {
       const home = ctx.homeOf(start.account)
       await ctx.daemons.prepare(home)
-      return bound(project, chat, start.packages, await ctx.launchIn(home, heldStart(project, chat, folder, start, home.agent), project))
+      ctx.startedPackages.choose(chat, start.packages ?? {})
+      return bound(project, chat, await ctx.launchIn(home, heldStart(project, chat, folder, start, home.agent), project))
     },
     send: async (project, chat, start) => {
       const session = sessionOf(chat)
-      const reconnect = start.reconnect === true
-      // Invariant 1, exception 17 (BTN-2044): "Reconnect" never cuts a turn or a question; a turn that ended on its own
-      // background command counts as ended.
-      if (reconnect && ctx.liveView(chat)?.ask != null) throw fail('chats.reconnectAsking', {})
-      if (reconnect && ctx.agentStatus(chat) === 'busy' && agentOfSession(ctx.agents, session.sessionId)?.status !== 'shell') throw fail('chats.reconnectBusy', {})
+      ctx.startedPackages.choose(chat, start.packages ?? {})
       // A call the session waits to have approved takes the reply as its decision; the turn goes on (BTN-1769).
-      if (!reconnect && start.signIn === undefined && ctx.approved(chat, session, start.prompt)) return session.sessionId
+      if (start.signIn === undefined && ctx.approved(chat, session, start.prompt)) return session.sessionId
       const home = ctx.homeOf(session.account)
       const next = startOf(project, chat, session.cwd, start, home.agent)
       const resumed = () =>
@@ -113,10 +112,10 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
           await ctx.stopIn(home, session)
           await ctx.daemons.prepare(home)
           // Worked out anew: an install `next` names may be gone since, when an update came during the stop.
-          return bound(project, chat, start.packages, await ctx.resumeIn(home, session, heldStart(project, chat, session.cwd, start, home.agent)))
+          return bound(project, chat, await ctx.resumeIn(home, session, heldStart(project, chat, session.cwd, start, home.agent)))
         }, ctx.liveView(chat)?.ask?.id ?? null)
-      // Never into the live session, which keeps the packages it started with.
-      if (reconnect) return resumed()
+      // Servers a --bg session gets only in a new process come with the user's own message (BTN-2319).
+      if (start.signIn === undefined && (await ctx.restarts(chat, session))) return resumed()
       // The continue after a sign-in that the session refused again: its process holds the old one (BTN-2024).
       if (start.signIn === 'restart') return resumed()
       const hung = ctx.liveView(chat)?.hungSince != null
@@ -151,6 +150,10 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
         throw fail('chats.busy', {})
       }
       return resumed()
+    },
+    choose: async (chat, packages) => {
+      ctx.startedPackages.choose(chat, packages)
+      await ctx.liveApply.apply(chat)
     },
     stop: async (chat) => {
       const session = ctx.monitor.handoff(chat)

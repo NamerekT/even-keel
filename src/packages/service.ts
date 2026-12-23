@@ -14,10 +14,11 @@ import { PassMemo, RunMemo } from '../pass-memo.js'
 import { bringsServer, NEEDS_USER, Probes, projectPackages } from './check.js'
 import { hubOwned, McpGateway, withoutAuthorization, type GatewayHub, type GatewayOAuth, type GatewayTarget, type LocalMcp } from './gateway.js'
 import { applySettings, keysOf, substitute, upsertEnv, type KeyRules } from './keys.js'
-import { ensureMarketplace, otherPlugins, pluginDir, routeOf, serverOwners, sessionPackages, sessionReach } from './launch.js'
+import { ensureMarketplace, otherPlugins, pluginDir, routeOf, serverOwners, sessionPackages, sessionReach, type LaunchPlaces, type SessionPackages } from './launch.js'
+import type { LiveRoute } from './live-set.js'
 import { catalogFor, followCatalog, type CatalogBrief } from './follow.js'
 import { Installs } from './installs.js'
-import { current, defaultsOf, installsFor, keepBuiltIn, OWN_SKILLS_PACKAGE, packageSettings, pluginKey, retireCheckpoint, retireOwnSkills, unpinned, type OwnPackages, type PackageInstall, type PackagesFile, type ServerEntry, type SessionReach } from './model.js'
+import { current, defaultsOf, enabledIn, installsFor, keepBuiltIn, OWN_SKILLS_PACKAGE, packageSettings, pluginKey, retireCheckpoint, retireOwnSkills, unpinned, type OwnPackages, type PackageInstall, type PackagesFile, type ServerEntry, type SessionReach } from './model.js'
 import { repoImports, seedCatalog, SERVER_NAME } from './repo-reads.js'
 import { dropIdle, forgetChoices, offeredCell, offeredPlugins, offeredView, ownPlugins, type OwnPlugin } from './own.js'
 import { Pins } from './pins.js'
@@ -87,6 +88,8 @@ export interface PackagesDeps {
   onChange: () => void
   /** The project has a chain running, not paused: its failing servers are asked again at least once a minute (BTN-1518). */
   waited?: (project: string) => boolean
+  /** The sessions whose set changes while they live (BTN-2319): a chat's own choice, and that a session of the task or chat opened a server's stream. */
+  live?: { ownOf: (holder: string) => OwnPackages | undefined; opened: (holder: string) => void }
 }
 
 /** Packages of the projects (BTN-174): the catalog, each project's set, the pins of running tasks, the keys and the gateway. */
@@ -148,6 +151,11 @@ export class Packages {
       tasks: deps.tasks,
       memory: deps.memory,
       ...(deps.browser !== undefined && { browser: deps.browser.mcp }),
+      live: {
+        wants: (project, holder, name) => installsFor(this.file, project, holder, this.builtIn, deps.live?.ownOf(holder))[name] !== undefined,
+        pathOf: (route) => this.livePath(route),
+        opened: (holder) => deps.live?.opened(holder),
+      },
     })
     this.probes = new Probes({
       urlOf: (project, name, install, server) => (this.gateway.listening ? `${this.gateway.origin}${routeOf(project, name, install, server)}` : undefined),
@@ -493,17 +501,53 @@ export class Packages {
    * files are gone here moves to the current one; a session whose install is lost does not start (BTN-1542): Claude
    * would run without the plugin and nobody would know, Codex fails on its missing `plugin.json`.
    */
-  startOf(project: string, task: string, agent: string): Pick<SessionStart, 'mcp' | 'plugins'> {
-    const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn, asks: asksThroughTasks(agent) }
+  startOf(project: string, task: string, agent: string): Pick<SessionStart, 'mcp' | 'spare' | 'plugins'> {
     const moved = this.unpinLost(project, task)
-    const found = sessionPackages(this.file, project, task, places, readsFileMemory(agent))
+    const found = sessionPackages(this.file, project, task, this.places(project, agent), readsFileMemory(agent))
     if (moved || !this.pins.same(project, task, found.installs)) {
       this.pins.set(project, task, found.installs)
       this.prune()
       this.save()
     }
     this.ready(project, found.installs)
-    return { mcp: found.mcp, plugins: found.plugins }
+    return { mcp: found.mcp, spare: found.spare, plugins: found.plugins }
+  }
+
+  private places(project: string, agent: string): LaunchPlaces {
+    return { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn, asks: asksThroughTasks(agent) }
+  }
+
+  /**
+   * What a live session of the task, or with `own` of a project chat, is to work with now (BTN-2319): on the installs
+   * its `holder` is pinned to, a package turned on since on its current one. Only reads.
+   */
+  setNow(project: string, holder: string, agent: string, own?: OwnPackages): SessionPackages {
+    const chat = own !== undefined
+    return sessionPackages(this.file, project, chat ? null : holder, this.places(project, agent), readsFileMemory(agent), own, chat ? holder : null, holder)
+  }
+
+  /**
+   * The live session takes `installs` of `setNow`; throws as `startOf` for lost files. The pins it has stay: its process
+   * still reads the plugin folders it was started with (EKR-215). Its next start pins anew.
+   */
+  joinSet(project: string, holder: string, installs: Record<string, string>): void {
+    this.ready(project, installs)
+    const held = { ...this.pins.of(project, holder), ...installs }
+    if (this.pins.same(project, holder, held)) return
+    this.pins.set(project, holder, held)
+    this.save()
+  }
+
+  /** `LiveSet.announce` of the gateway: `false` — one of the servers has no stream to tell the session by. */
+  announce(project: string, holder: string, name: string, servers: readonly string[]): boolean {
+    return this.gateway.live!.announce(project, holder, name, servers)
+  }
+
+  /** Of the set's packages those on for the chat alone whose servers do not answer: the project's cells know nothing of them. */
+  failing(project: string, { installs, servers }: Pick<SessionPackages, 'installs' | 'servers'>): string[] {
+    return Object.entries(installs)
+      .filter(([name, id]) => !enabledIn(this.file, project, name) && servers[name]!.some((server) => this.probes.result(project, name, id, server.name) === false))
+      .map(([name]) => name)
   }
 
   /**
@@ -512,11 +556,10 @@ export class Packages {
    * live session leaves it on the installs it has. `own` — the chat's own choice over the set (BTN-1696); a package not in the catalog any more is simply not there.
    * The chat's id goes into the logbook's address (BTN-1890).
    */
-  chatStartOf(project: string, chat: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'plugins'> {
-    const places = { gateway: this.gateway.origin, cache: this.deps.cache, projectId: project, builtIn: this.builtIn, asks: asksThroughTasks(agent) }
-    const found = sessionPackages(this.file, project, null, places, readsFileMemory(agent), own, chat)
+  chatStartOf(project: string, chat: string, agent: string, own: OwnPackages = {}): Pick<SessionStart, 'mcp' | 'spare' | 'plugins'> {
+    const found = sessionPackages(this.file, project, null, this.places(project, agent), readsFileMemory(agent), own, chat)
     this.ready(project, found.installs)
-    return { mcp: found.mcp, plugins: found.plugins }
+    return { mcp: found.mcp, spare: found.spare, plugins: found.plugins }
   }
 
   /**
@@ -551,19 +594,17 @@ export class Packages {
     }
   }
 
-  /** The names of the packages a start of the task would get now (BTN-2041); only reads, the pin stays. */
-  namesFor(project: string, task: string): string[] {
-    return Object.keys(installsFor(this.file, project, task, this.builtIn))
+  /** The names of the packages the task's or the chat's pin holds: right after a start, the set it got. */
+  pinnedNames(project: string, holder: string): string[] {
+    return Object.keys(this.pins.of(project, holder) ?? {})
   }
 
-  /** The names of the packages a start of a project chat with its `own` choice would get now (BTN-2044). */
-  chatNamesFor(project: string, own: OwnPackages = {}): string[] {
-    return Object.keys(installsFor(this.file, project, null, this.builtIn, own))
-  }
-
-  /** The names of the packages the task's pin holds: the set its last start got. */
-  pinnedNames(project: string, task: string): string[] {
-    return Object.keys(this.file.pins[project]?.[task] ?? {})
+  /** The path of a live session's server (`LiveSet`): on the route's install, or the current one when that is gone. */
+  private livePath({ project, name, install, server }: LiveRoute): string | null {
+    const record = this.file.packages[name]
+    if (record === undefined) return null
+    const found = [record.installs.find((each) => each.id === install), current(record)].find((each) => each?.servers[server] !== undefined)
+    return found === undefined ? null : routeOf(project, name, found.id, server)
   }
 
   /** Whether a session's `plugins` bring the built-in one, whose hooks ask for the chat's mail mid-turn. */

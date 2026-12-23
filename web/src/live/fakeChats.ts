@@ -233,8 +233,7 @@ function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<Ch
 /**
  * The project chats of `dev:fake` (BTN-1231): `?chats=none` — none, `?chats=many` — a dozen active ones, `?chats=long`
  * an OpenCode one with a long model name first, `?chats=packages` a last choice and the first chat with packages of their own, `?chats=empty`
- * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=packagesChanged` the answered one's
- * session on changed packages, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`), `?chats=busy` — two sessions
+ * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`), `?chats=busy` — two sessions
  * work, end their turns and are written to by themselves (`fakeBusyChats.ts`); by default four active (waiting, answered unread, working, cold on
  * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
  * `changed` — a chat's session changed by itself, not on a query or a command of the page.
@@ -317,8 +316,6 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
 
   /** A renamed chat's title before its first rename. */
   const automatic = new Map<string, string | null>()
-  /** The chats whose session took the project's current packages by Reconnect. */
-  const reconnected = new Set<string>()
 
   const find = (id: string) => {
     for (const list of lists.values()) {
@@ -381,11 +378,6 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
         // `?chats=permission`: the first chat's session waits on a tool call to approve (BTN-1769).
         if (mode === 'permission' && card.state === 'waiting' && card.id === waitingChatId(card.project)) {
           return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, waitingFor: 'permission prompt', asking: true, ask: FAKE_PERMISSION }]
-        }
-        // `?chats=packagesChanged`: the answered chat's session runs on packages the project changed since, until its Reconnect (BTN-2044).
-        if (mode === 'packagesChanged' && card.id === fakeChatId(card.project, 2)) {
-          const quiet = { ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, waitingFor: null, asking: false, ask: null }
-          return [reconnected.has(card.id) ? quiet : { ...quiet, packagesChanged: { added: ['gmail-drafts'], removed: ['figma'] } }]
         }
         return []
       })
@@ -519,10 +511,6 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
       const id = String(body.id ?? '')
       if (name === 'chats/read') {
         replace(id, { unread: false })
-        return true
-      }
-      if (name === 'chats/reconnect') {
-        reconnected.add(id)
         return true
       }
       if (name === 'chats/send') {

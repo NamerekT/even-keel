@@ -1,6 +1,6 @@
 # Packages
 
-A package is a plugin or an MCP server. Even Keel keeps a set of them per project and gives it to chain sessions and the page's [project chats](project-chats.md) at every launch: a pinned version, installed with one button and updated with another, while a running task stays on the version it started with. A package you turn on or off for the project reaches the next session of every task, a postponed one too.
+A package is a plugin or an MCP server. Even Keel keeps a set of them per project and gives it to chain sessions and the page's [project chats](project-chats.md) at every launch: a pinned version, installed with one button and updated with another, while a running task stays on the version it started with. A package you turn on or off for the project reaches the next session of every task, a postponed one too, and the sessions already running: at once or with your next message ([the chat window](chat.md#the-chat-window)).
 
 The keys of packages, entered in the catalog, are kept in Even Keel's `.env`. MCP servers run behind a local gateway of Even Keel, so the keys never reach a session.
 
