@@ -8,6 +8,7 @@ import { TranscriptFold } from './transcript.js'
 const home: AccountHome = { key: 'global', dir: '/account', global: true, agent: 'claude' }
 const entry = (sessionId: string): AgentEntry => ({ id: sessionId, sessionId, cwd: '/repo', kind: 'bg', name: 'ABC-1', startedAt: Date.now(), state: 'working', status: 'busy', pid: 4242 })
 
+const onChange = vi.fn()
 let agents: AgentEntry[] = []
 let monitor: SessionMonitor
 beforeEach(() => {
@@ -18,7 +19,7 @@ beforeEach(() => {
   monitor = new SessionMonitor({
     homes: () => [home], agentOf: () => ({ sessions: async () => agents, tail: () => tail }),
     emailOf: () => null, apiKey: () => false, projectKeys: () => ['ABC'], intervalMs: 10,
-    contextWindow: () => 250_000, onAgents: () => {}, onChange: () => {}, onError: () => {},
+    contextWindow: () => 250_000, onAgents: () => {}, onChange, onError: () => {},
   })
   monitor.start()
 })
@@ -49,6 +50,20 @@ it('names it when only the end of the resume tells the copy', async () => {
   agents = [entry('copy')]
   await poll()
   expect(monitor.views()[0]).toMatchObject({ sessionId: 'copy', copyOf: 'old' })
+})
+
+it('tells that a session starts as its old process is stopped, not at the next poll (BTN-2239)', async () => {
+  await poll()
+  expect(monitor.views()[0]).not.toHaveProperty('starting')
+  onChange.mockClear()
+  let finish: (id: string) => void = () => {}
+  const resumed = monitor.holds.during('old', () => new Promise<string>((resolve) => (finish = resolve)))
+  monitor.holds.starts('old')
+  expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ sessionId: 'old', starting: true })])
+  finish('old')
+  await resumed
+  await poll()
+  expect(monitor.views()[0]).not.toHaveProperty('starting')
 })
 
 it('a session that took the place of another without a resume is no copy: a handoff starts the talk anew', async () => {

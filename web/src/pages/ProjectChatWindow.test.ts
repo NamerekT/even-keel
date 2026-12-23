@@ -803,3 +803,35 @@ it('keeps the turn line off while an ordinary answer is on its way: it restarts 
   expect(host.querySelector('.transcript__entry--answer .delivery')?.classList).toContain('delivery--delivering')
   expect(host.querySelector('.transcript__turn-text')).toBeNull()
 })
+
+const turnText = (host: HTMLElement) => host.querySelector('.transcript__turn-text')?.textContent
+
+it('says the session starts from the first send until its prompt lands (BTN-2239)', async () => {
+  const { host, delivery } = await start()
+  expect(turnText(host)).toBe(t.session.chat.starting)
+  await act(async () => delivery.resolve())
+  transcript.mockResolvedValue({ lines: [], turn: null })
+  await render({ ...card, sessionId: 'first-session', state: 'working' })
+  expect(turnText(host)).toBe(t.session.chat.starting)
+  transcript.mockResolvedValue({ lines: [{ kind: 'prompt', at: new Date().toISOString(), text: message }], turn: null })
+  await act(async () => changed())
+  expect(turnText(host)).not.toBe(t.session.chat.starting)
+})
+
+it('says no start once the first send is refused (BTN-2239)', async () => {
+  const { host, delivery } = await start()
+  expect(turnText(host)).toBe(t.session.chat.starting)
+  await act(async () => delivery.reject(new Error('refused')))
+  await vi.waitFor(() => expect(host.querySelector('.delivery--failed')).toBeTruthy())
+  await vi.waitFor(() => expect(turnText(host)).toBeUndefined())
+})
+
+it('says the session starts while the service brings up its process for an answer (BTN-2239)', async () => {
+  const { host, session, rerender } = await asked()
+  await act(async () => host.querySelector<HTMLInputElement>('.ask__option input')!.click())
+  command.mockResolvedValueOnce(undefined)
+  await act(async () => panelButton(host, t.session.chat.submit).click())
+  Object.assign(session, { starting: true })
+  await rerender()
+  expect(turnText(host)).toBe(t.session.chat.starting)
+})

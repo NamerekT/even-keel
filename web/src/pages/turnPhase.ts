@@ -7,6 +7,8 @@ const DELIVERY_MS = 3 * 60_000
 export interface TurnFacts {
   /** The session's lamp is `working`. */
   working: boolean
+  /** Its process is being brought up for the message (`SessionView.starting`, a project chat's first launch); the lamp may lag. */
+  starting?: boolean
   /** The last turn of the session's transcript. */
   turn: Turn | null
   /** When the transcript's last prompt or answer was written. */
@@ -22,8 +24,8 @@ export interface TurnFacts {
 }
 
 /**
- * What the chat's turn line says: an answer on its way — the session is stopped and respawned with it, the
- * transcript still ends in the turn before, so the line says nothing (the message's mark tells it, BTN-1362); then the
+ * What the chat's turn line says: an answer on its way — the transcript still ends in the turn before, so the line says
+ * nothing (the message's mark tells it, BTN-1362), or that the session starts, while it really does (BTN-2239); then the
  * turn: thinking or running a tool. The clock runs from the send of
  * the answer into the turn it began, so it does not jump back when the answer's prompt lands. A turn that has ended
  * while its background command runs waits for that command, not thinks (BTN-960).
@@ -34,24 +36,25 @@ export interface TurnFacts {
  */
 export type TurnPhase =
   | { kind: 'delivering'; since: string }
+  | { kind: 'starting'; since: string }
   | { kind: 'background'; command: string | null; since: string | null }
   | { kind: 'thinking'; since: string | null }
   | { kind: 'running'; tool: string; since: string | null }
 
 /**
  * The session whose turn the window's line tells: a task chat's, else the window's own — a project chat's, whose window
- * has no task chat (BTN-1427). None while it does not work or a handover takes the line's place.
+ * has no task chat (BTN-1427). None while it neither works nor starts, or a handover takes the line's place.
  */
-export function turnSession<S extends { lamp: Lamp }>(chat: S | undefined, own: S | undefined, handing: boolean): S | null {
+export function turnSession<S extends { lamp: Lamp; starting?: true }>(chat: S | undefined, own: S | undefined, handing: boolean): S | null {
   const session = chat ?? own
-  return session === undefined || handing || session.lamp !== 'working' ? null : session
+  return session === undefined || handing || (session.lamp !== 'working' && session.starting !== true) ? null : session
 }
 
 /** A message still queued begins the next turn at once: the session is not at rest between the two. */
 const isOver = (turn: Turn): boolean => (turn.ended === true || turn.answered === true) && (turn.queued ?? []).length === 0
 
 export function turnPhase(facts: TurnFacts, now: number): TurnPhase | null {
-  if (!facts.working) return null
+  if (!facts.working && facts.starting !== true) return null
   const moments = facts.answers.map((at) => Date.parse(at)).filter((at) => Number.isFinite(at))
   const latest = moments.length === 0 ? null : Math.max(...moments)
   // The chat's send and the service's take of one answer are a moment apart: the clock runs from the first.
@@ -61,8 +64,9 @@ export function turnPhase(facts: TurnFacts, now: number): TurnPhase | null {
     const landed =
       !facts.delivering &&
       ((turnAt !== null && turnAt >= answer) || (facts.lastReplyAt !== null && Date.parse(facts.lastReplyAt) >= answer) || now - latest > DELIVERY_MS)
-    if (!landed) return { kind: 'delivering', since: new Date(answer).toISOString() }
+    if (!landed) return { kind: facts.starting === true ? 'starting' : 'delivering', since: new Date(answer).toISOString() }
   }
+  if (!facts.working) return null
   const background = facts.background ?? null
   const waited = background?.since == null ? null : Date.parse(background.since)
   if (background !== null && (turnAt === null || waited === null || turnAt <= waited)) return { kind: 'background', ...background }

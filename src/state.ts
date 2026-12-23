@@ -104,6 +104,11 @@ export interface SessionView {
   /** The git branch of the session's last line, for the head of the chat window. */
   branch: string | null
   lamp: Lamp
+  /**
+   * A message is bringing up a new process for it (`ResumeHolds.starting`, BTN-2239), from the stop of the old one until
+   * its turn is seen; the lamp may still be the old turn's. Absent — it does not start, a message typed into a live one too.
+   */
+  starting?: true
   /** Its lamp is `error` and it has no process left (a failed or killed job): nothing runs, the task may go (BTN-1855). */
   ended?: true
   /**

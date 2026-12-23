@@ -56,6 +56,18 @@ describe('turnPhase', () => {
     expect(turnPhase(facts({ turn: null, lastReplyAt: null, answers: [second(36)] }), at(40))).toEqual({ kind: 'delivering', since: second(36) })
   })
 
+  it('says the session starts while its process is brought up for the answer, the lamp still the old turn\'s (BTN-2239)', () => {
+    const starting = { starting: true, answers: [second(36)] }
+    expect(turnPhase(facts(starting), at(40))).toEqual({ kind: 'starting', since: second(36) })
+    expect(turnPhase(facts({ ...starting, working: false, turn: null, lastReplyAt: null }), at(40))).toEqual({ kind: 'starting', since: second(36) })
+  })
+
+  it('says no start once the answer has landed, nor of a start nobody\'s message made', () => {
+    const turn = { startedAt: second(44), tool: null }
+    expect(turnPhase(facts({ starting: true, answers: [second(36)], turn }), at(45))).toEqual({ kind: 'thinking', since: second(36) })
+    expect(turnPhase(facts({ starting: true, working: false }), at(45))).toBeNull()
+  })
+
   it('counts from the first of the moments one answer is known by', () => {
     expect(turnPhase(facts({ answers: [second(37), second(36)] }), at(40))).toEqual({ kind: 'delivering', since: second(36) })
   })

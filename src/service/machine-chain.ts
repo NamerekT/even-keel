@@ -424,6 +424,7 @@ export function resumeWith(ctx: MachineContext, task: string, session: HandoffSe
     const start = await ctx.goOnWith(home, task, session, prompt)
     const went = session.stopped || ctx.liveView(task)?.hungSince != null ? undefined : await ctx.agentOf(home).reply?.(home, session, start)
     if (went != null) return went
+    ctx.monitor.holds.starts(session.sessionId)
     const started = Date.now()
     if (!session.stopped) await ctx.stopIn(home, session)
     const stopped = Date.now()

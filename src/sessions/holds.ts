@@ -10,6 +10,8 @@ interface Turn {
   armed: boolean
   /** The question the session showed when the resume began: a different one means the new turn has ended on it. */
   ask: string | null
+  /** The resume brings up a new process; absent — the message may still go into the live one. */
+  starting?: true
 }
 
 /**
@@ -26,7 +28,8 @@ export class ResumeHolds {
   /** By a copy's id, the session its resume copied; kept while the service runs. */
   private readonly copies = new Map<string, string>()
 
-  constructor(private readonly now: () => number = Date.now) {}
+  /** `onStart` — a session began to start (`starts`). */
+  constructor(private readonly now: () => number = Date.now, private readonly onStart: () => void = () => {}) {}
 
   /** The session `sessionId` is a resume's copy of (EKR-238); `undefined` — it is no copy, or was made before this start. */
   copyOf(sessionId: string): string | undefined {
@@ -49,14 +52,28 @@ export class ResumeHolds {
         this.holds.delete(sessionId)
         this.copies.set(resumed, sessionId)
       }
+      const starting = this.turns.get(sessionId)?.starting
       this.turns.delete(sessionId)
-      this.turns.set(resumed, { until: this.now() + TURN_MS, armed: true, ask })
+      this.turns.set(resumed, { until: this.now() + TURN_MS, armed: true, ask, ...(starting && { starting }) })
       return resumed
     } catch (error) {
       this.holds.delete(sessionId)
       this.turns.delete(sessionId)
       throw error
     }
+  }
+
+  /** The resume under way (`during`) did not reach a live process: the session gets a new one, its old one stopped now. */
+  starts(sessionId: string): void {
+    const turn = this.turns.get(sessionId)
+    if (turn === undefined) return
+    turn.starting = true
+    this.onStart()
+  }
+
+  /** Whether the session gets a new process, from the stop of the old one until the turn it was resumed for is seen (`turning`). */
+  starting(sessionId: string, ask: string | null): boolean {
+    return this.turning(sessionId, ask) && this.turns.get(sessionId)?.starting === true
   }
 
   held(sessionId: string): boolean {

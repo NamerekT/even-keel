@@ -157,6 +157,7 @@ describe('a message to an existing project chat', () => {
     expect(stopIn).toHaveBeenCalledWith(home, session)
     expect(resumeIn).toHaveBeenCalledWith(home, session, expect.objectContaining({ prompt: start.prompt }))
     expect(holds.held(session.sessionId)).toBe(true)
+    expect(holds.starting(session.sessionId, null)).toBe(true)
   })
 
   it('logs and refuses a message to a busy --bg session before stopping it', async () => {

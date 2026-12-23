@@ -8,7 +8,7 @@ it('resumes a retained paid-usage session without another stop or a write to its
   const reply = vi.fn()
   const resumeIn = vi.fn().mockResolvedValue('session-1')
   const ctx = {
-    monitor: { holds: { during: (_id: string, action: () => Promise<string>) => action() } },
+    monitor: { holds: { during: (_id: string, action: () => Promise<string>) => action(), starts: () => {} } },
     approved: () => false,
     homeOf: () => ({ key: 'global' }),
     goOnWith: () => ({ prompt: 'Continue' }),

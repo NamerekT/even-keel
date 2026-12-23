@@ -32,12 +32,13 @@ BTN-2129. A running Bash or PowerShell command of a live Claude session has the 
 
 BTN-188. An answer stops the session and resumes it with the answer (7–10 s), and the transcript still ends in the turn before. `turnPhase` (`web/src/pages/turnPhase.ts`), one pure function, makes the phase from what the window knows, and its `delivering` phase does two things: it keeps the old turn's tool off the line — from the send until the answer lands the line draws nothing, and the clock of the message's delivery mark tells it (BTN-1362) — and it fixes where the next turn's clock starts.
 
+- **While the session starts** (`starting`, BTN-2239) the line says "Starting the session…", then "Thinking". It is the service's fact, never the page's guess: `SessionView.starting` ([The start on the page](../../sessions/agents.md#resuming---resume)), or a project chat's first message (`launching` of `TranscriptWindow`). A message typed into a live session starts nothing and gets the mark alone. Once seen, it stays until the message lands (`useTurnPhase`), and its pill has no "since" tip: no turn goes yet.
 - **What the window knows**: the last reply sent from this window (browser clock), the chain's delivery in progress (`ChainBlock.answering`, the `starting` of a `CurrentTask` that is `answering`) and the journal's last answer to the session (`TaskSession.answeredAt`, also written for a session answered after its chain stopped, `deliverLoose`, and for a tracker comment's answer).
 - **Landed** once the transcript has a turn begun at or after the answer, or a prompt or an answer line written after it, or three minutes passed (the hold of `ResumeHolds`); while the chain still delivers it, it has not.
 - **The clock** runs from the send, and the turn the answer began goes on counting from it — "Thinking" with the same count, no jump back when the prompt lands; a turn begun more than three minutes after the answer counts from its own prompt.
 - **Allow and Deny are no such answer** (BTN-2131). A decision on a waiting tool call ([Permission dialogs](../../sessions/chat.md#permission-dialogs-btn-269)) neither stops nor resumes the session and leaves no reply in its transcript, so there is nothing to wait for: the window leaves it out of `answers` (`decisionOf`, `web/src/pages/askPick.ts`), the journal marks its entry `approval` and `answeredAt` does not move, so a window reopened or on another device does not wait either. The line tells the running command as soon as the session works again, its clock from the start of the turn.
 - **Codex** is the same: its answer is a new `codex exec resume`, the new turn begins at its `task_started`.
-- **dev:fake**: an answer from the chat stays in the delivery phase for three minutes, since the fake transcript gets no new prompt.
+- **dev:fake**: an answer from the chat stays in the delivery phase, "Starting the session…", for three minutes, since the fake transcript gets no new prompt.
 
 ## The delivery mark
 

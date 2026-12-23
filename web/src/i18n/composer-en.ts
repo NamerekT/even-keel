@@ -136,6 +136,7 @@ export const composerEn = {
   },
   handingHint: 'You can write again once the new session is up.',
   working: 'You can send once the session stops.',
+  workingShort: 'Wait for the session',
   mailbox: 'The session is working: the message reaches it mid-turn, at its next tool call or at the end of the turn.',
   steers: 'The session is working: the message goes straight in, and it reads it once its current tool call ends.',
   commands: {
@@ -143,6 +144,7 @@ export const composerEn = {
     filter: 'Type to filter',
     groups: { 'even-keel': 'Even Keel', user: 'Your commands and skills', package: "From the project's packages" },
   },
+  starting: 'Starting the session…',
   thinking: 'Thinking',
   background: (command: string | null) => (command === null ? 'Waiting for its background command' : `Waiting for its background command: ${command}`),
   running: (tool: string) => `Running: ${tool}`,

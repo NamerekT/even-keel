@@ -2,7 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { turnLineShown, useTurnOver } from './TurnLine.js'
+import { turnLineShown, useTurnOver, useTurnPhase } from './TurnLine.js'
+import type { TurnFacts } from './turnPhase.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -56,6 +57,29 @@ describe('useTurnOver', () => {
   it('goes on at once with the next turn', async () => {
     await draw(true)
     expect(await draw(false)).toBe('false')
+  })
+})
+
+describe('useTurnPhase', () => {
+  const Phase = ({ facts }: { facts: TurnFacts | null }) => createElement('b', null, String(useTurnPhase(facts)?.kind))
+  const told = async (over: Partial<TurnFacts> | null) => {
+    const sent = new Date(Date.now() - 1000).toISOString()
+    const facts = over === null ? null : { working: true, turn: null, lastReplyAt: null, answers: [sent], delivering: false, ...over }
+    await act(async () => root.render(createElement(Phase, { facts })))
+    return host.textContent
+  }
+
+  it('keeps a start it has seen until the message lands: the process is up before the transcript has the prompt (BTN-2239)', async () => {
+    expect(await told({ starting: true })).toBe('starting')
+    expect(await told({})).toBe('starting')
+    expect(await told({ lastReplyAt: new Date().toISOString(), turn: { startedAt: new Date().toISOString(), tool: null } })).toBe('thinking')
+    expect(await told({})).toBe('delivering')
+  })
+
+  it('lets go of the start as the send is refused', async () => {
+    expect(await told({ starting: true })).toBe('starting')
+    expect(await told(null)).toBe('undefined')
+    expect(await told({})).toBe('delivering')
   })
 })
 

@@ -2,6 +2,7 @@
 import { act, createElement, createRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { t } from '../i18n/index.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { ComposerBox } from './ComposerBox.js'
 
@@ -87,4 +88,25 @@ it('slides only for a change after the first paint, not for a draft that was alr
   expect(slot().classList.contains('chat__slash-slot--still')).toBe(true)
   await act(async () => setText(''))
   expect(slot().classList.contains('chat__slash-slot--still')).toBe(false)
+})
+
+it.each([
+  ['a phone', true, t.session.chat.workingShort],
+  ['a computer', false, t.session.chat.working],
+])('says on %s why the field of a working session is shut, with the whole reason in the send button\'s tip', async (_where, phone, hint) => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: phone && query.includes('max-width'), addEventListener() {}, removeEventListener() {} }))
+  await act(async () => root.render(createElement(ComposerBox, {
+    command: handle, text: '', files: [], sending: false, rows: 2, onText() {}, onFiles() {}, onAttach() {}, sendOff: true, reason: t.session.chat.working,
+  })))
+  expect(host.querySelector('.chat__placeholder')?.textContent).toBe(hint)
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  expect(host.querySelector('.tip')?.textContent).toBe(t.session.chat.working)
+})
+
+it('keeps any other reason whole on a phone', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), addEventListener() {}, removeEventListener() {} }))
+  await act(async () => root.render(createElement(ComposerBox, {
+    command: handle, text: '', files: [], sending: false, rows: 2, onText() {}, onFiles() {}, onAttach() {}, sendOff: true, reason: t.session.chat.sending,
+  })))
+  expect(host.querySelector('.chat__placeholder')?.textContent).toBe(t.session.chat.sending)
 })
