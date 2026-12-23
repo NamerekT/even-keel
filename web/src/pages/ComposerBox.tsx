@@ -50,6 +50,8 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
   const narrow = useNarrow()
   const menu = given === undefined ? evenKeelMenu() : given
   const tip = reason ?? sendTip
+  // The whole reason takes two lines of a phone's field; there it stays in the send button's tip (BTN-2240).
+  const hint = narrow && reason === t.session.chat.working ? t.session.chat.workingShort : reason
   // A command goes only at the start of the message, so the button is there for an empty field only.
   const gone = text !== ''
   // A draft that was there at the first paint shows without the slide.
@@ -110,7 +112,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
           rows={rows}
           value={text}
           disabled={sending}
-          placeholder={reason ?? t.session.chat.placeholder}
+          placeholder={hint ?? t.session.chat.placeholder}
           onChange={onText}
           onPaste={(event) => {
             // Text goes into the field as usual; a picture or files copied in Explorer go into the list.
