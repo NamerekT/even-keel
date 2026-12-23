@@ -170,6 +170,7 @@ export const COMMANDS: Record<string, Command> = {
   'notify/events': ({ notify }, body) => notify?.events(textOf(body.channel, 'channel'), eventsOf(body.events)),
   'notify/quiet': ({ notify }, body) => notify?.quiet(notifySettingsOf({ quiet: body.quiet }).quiet),
   'notify/preview': ({ notify }, body) => notify?.preview(notifySettingsOf({ preview: body.preview }).preview),
+  'notify/resets': ({ notify }, body) => notify?.resets(notifySettingsOf({ resetDays: numberOf(body.days, 'days') }).resetDays),
   'notify/channel/rename': ({ notify }, body) => notify?.rename(textOf(body.channel, 'channel'), textOf(body.name, 'name')),
   'notify/channel/remove': ({ notify }, body) => notify?.remove(textOf(body.channel, 'channel')),
   'notify/channel/test': ({ notify }, body) => notify?.test(textOf(body.channel, 'channel')),

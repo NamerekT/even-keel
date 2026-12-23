@@ -1,0 +1,21 @@
+/* A chain waits for a limit its account has a reset for (BTN-981): a note, never the yellow of a warning. */
+.limit-reset-band {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.limit-reset-band__text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.limit-reset-band__text > .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.limit-reset-band .icon {
+  color: var(--accent);
+}

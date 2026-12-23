@@ -4,6 +4,7 @@ import type { ConsentCard } from '../browser/consents.js'
 import { pushStatus } from '../ci/model.js'
 import { pageEvents, type EventsInput } from '../event-log/page-events.js'
 import { stopOf } from '../event-log/stops.js'
+import { resetList, resetMinute } from '../limits/resets.js'
 import { DEFAULT_BRANCH } from '../settings/defaults.js'
 import { secretNames } from '../secret-requests/outcome.js'
 import type { SecretRequestCard } from '../secret-requests/requests.js'
@@ -13,13 +14,15 @@ import type { Closing } from './closing.js'
  * An event with no question that closes once the state it told of ends (BTN-2074, `docs/notify.md`): the chain held on
  * an error, its limit with no other account (`account` — the active one when it was sent), a red main, a sign-in
  * ending (`account` — the folder key, `at` — the end it told of), a task's session that stopped and waits (BTN-2137,
- * `at` — its stop, `stopOf`), the same of a task unattended mode skipped (BTN-2139), out of the chain's lanes.
+ * `at` — its stop, `stopOf`), the same of a task unattended mode skipped (BTN-2139), out of the chain's lanes, the
+ * accounts' limit resets that end at `at`, to the minute (BTN-981).
  */
 export type Hold =
   | { kind: 'chain'; project: string }
   | { kind: 'limit'; project: string; account: string }
   | { kind: 'red'; project: string }
   | { kind: 'signIn'; account: string; at: string }
+  | { kind: 'reset'; accounts: string[]; at: string }
   | { kind: 'stop'; project: string; session: string; at: string }
   | { kind: 'skip'; project: string; task: string; session: string; at: string }
 
@@ -102,7 +105,8 @@ export function holdsOf(state: HoldsInput): Holds {
  * How the state a hold told of ended; `null` — it still holds, or it cannot be told yet. `seen` — the projects whose
  * chain the state has shown since the hub started: one not seen yet says nothing of a chain gone.
  */
-export function holdClosing(hold: Hold, holds: Holds, seen: ReadonlySet<string>): Closing | null {
+export function holdClosing(hold: Hold, holds: Holds, seen: ReadonlySet<string>, now: Date = new Date()): Closing | null {
+  if (hold.kind === 'reset') return resetClosing(hold, holds.account, now)
   if (hold.kind === 'signIn') return signInClosing(hold, holds.account)
   if (!holds.projects.has(hold.project)) return holds.projects.size > 0 ? { how: 'stale' } : null
   if (hold.kind === 'red') {
@@ -132,6 +136,19 @@ function stopClosing(hold: Extract<Hold, { kind: 'stop' | 'skip' }>, now: Rest |
   if (now === 'unknown') return null
   if (now === 'ended') return { how: 'ended' }
   return now !== 'going' && now.at === hold.at ? null : { how: 'answered' }
+}
+
+/**
+ * Gone from every account before its end — used, after it — expired. A reading that failed says neither: the end that
+ * passed without one only makes the message no longer current.
+ */
+function resetClosing(hold: Extract<Hold, { kind: 'reset' }>, view: AccountView, now: Date): Closing | null {
+  if (view.accounts.length === 0) return null
+  const entries = view.accounts.filter((each) => hold.accounts.includes(each.key))
+  if (entries.some((entry) => resetList(entry.limits?.resets).some((reset) => resetMinute(reset) === hold.at))) return null
+  const read = entries.every((entry) => entry.limits?.resets !== undefined)
+  if (now.getTime() < Date.parse(hold.at)) return read ? { how: entries.length === 0 ? 'stale' : 'resetUsed' } : null
+  return { how: read && entries.length > 0 ? 'resetExpired' : 'stale' }
 }
 
 function signInClosing(hold: Extract<Hold, { kind: 'signIn' }>, view: AccountView): Closing | null {

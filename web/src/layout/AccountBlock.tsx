@@ -13,6 +13,7 @@ import { seriesStyle } from '../ui/series.js'
 import { Tipped } from '../ui/Tipped.js'
 import { FULL_PERCENT, WARM_PERCENT, windowValue } from './Limits.js'
 import { useLimitsGone } from './limitsFix.js'
+import { LastResetsLink } from './AccountResets.js'
 import { usePopover } from './usePopover.js'
 import { CompactLimit } from './accountRows.js'
 import { AccountLevels } from './AccountLevels.js'
@@ -43,6 +44,7 @@ export function AccountBlock({ account, now, levels = [{ account: account.active
   const badge = accountBadge(selected)
   const active = account.accounts.find((entry) => entry.key === selected.active)
   return <div className={`queue-menu account-block${levels.length > 1 ? ' account-block--cascade' : ''}`} ref={rootRef} style={activeStyle(selected, machine)}>
+    {machine === undefined && <LastResetsLink accounts={account.accounts} now={now} />}
     <button type="button" className="hblock account-block__toggle" aria-expanded={open} aria-controls="account-panel"
       aria-describedby={open || active === undefined ? undefined : 'account-card'} onClick={() => setOpen(!open)}>
       <span className={`account-block__group account-toggle--${badge.kind}`}>

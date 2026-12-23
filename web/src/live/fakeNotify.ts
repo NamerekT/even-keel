@@ -17,6 +17,7 @@ export const FAKE_NOTIFICATIONS: NotifySettings = {
   ],
   quiet: { on: true, from: '23:00', to: '08:00', zone: null, urgent: false },
   preview: 'full',
+  resetDays: 3,
 }
 
 const FAKE_DEVICES: PushDeviceView[] = [
@@ -128,6 +129,7 @@ export function fakeNotifyCommand(state: EvenKeelState, name: string, body: Reco
   if (name === 'notify/channel/remove') return channels(() => null)
   if (name === 'notify/quiet') return withSettings({ ...settings, quiet: body.quiet as QuietHours })
   if (name === 'notify/preview') return withSettings({ ...settings, preview: body.preview as NotifySettings['preview'] })
+  if (name === 'notify/resets') return withSettings({ ...settings, resetDays: Number(body.days) })
   if (name === 'notify/push/add') return devices((list) => [FAKE_DEVICES[0]!, ...list.filter((each) => each.id !== THIS_DEVICE)])
   if (name === 'notify/push/remove') return devices((list) => list.filter((each) => each.id !== body.device))
   if (name === 'notify/project') {

@@ -11,6 +11,7 @@ export const NOTICE_KINDS = {
   'cli.check': 'global',
   'usage.unread': 'global',
   'config.conflict': 'global',
+  'limit.reset': 'global',
 } as const satisfies Record<string, 'global' | 'project'>
 
 /** Kinds whose banner is gone: a stored "not shown" of one is dropped on reading, not refused (`unattended`, BTN-1883). */

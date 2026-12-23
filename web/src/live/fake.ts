@@ -67,6 +67,7 @@ import { withManyProjects, withOneProject } from './fakeMany.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { fixLaneSteps, withFixLaneBase } from './fakeFixLane.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
+import { withResetWait } from './fakeResets.js'
 import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { fakeBranchCommand, fakeBranchDrift, fakeMachineDrift, fakeRepoBranches } from './fakeBranches.js'
 import { ago, FEED_STEPS, minutes, session, task, turnStartedAt } from './fakeSessions.js'
@@ -358,6 +359,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('chain') === 'limit' && active) {
     current.state!.chain.active = [{ ...active, current: null, limitUntil: new Date(Date.now() + 95 * 60_000).toISOString() }]
   }
+  if (params.get('chain') === 'limitReset' && current.state !== null) current.state = withResetWait(current.state)
   if (params.get('chain') === 'modelWeek' && active) {
     const modelWeek = { model: 'Fable', until: new Date(Date.now() + 95 * 60_000).toISOString() }
     current.state!.chain.active = [{ ...active, current: null, modelWeek }]

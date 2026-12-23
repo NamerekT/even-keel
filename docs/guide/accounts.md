@@ -173,6 +173,16 @@ The windows of every subscription account are read every 5 minutes:
 
 Even Keel stays inside them: while a window is used up, the next task waits for its reset. A usage warning names each account it touches, those of other providers included; an account that needs a sign-in says so on its card instead. What happens to a session that hits a limit is in [Handoffs](sessions.md#on-a-usage-limit).
 
+### Limit resets
+
+Claude and ChatGPT sometimes give an account a reset you press yourself: a full one empties the week and the 5 hours, a Fable one Fable's own week. Each has an end, and one not pressed by then is lost. Even Keel shows them and reminds you; it never presses one for you.
+
+- **On the account's row** a line under the name says how many resets there are and when the first one ends. Press it for the list: the kind, the end, what the reset would give back right now, and a link to the provider's page with the account to sign in there with. On a phone the list opens from the row's menu, or from the blue icon in the row once an end is near.
+- **Three days before the end** the line turns blue and a notification comes, unless the limit is hardly used; one more comes within the last day, and the header shows a blue icon by the account. The number of days is **Days ahead to remind** in Settings → **Notifications**. A notification channel you added before this version has the event off: turn on **A limit reset burns soon** in its column.
+- **When the chain waits for a limit** and an account has a reset for it, the project page says so. Press the reset on the provider's page, and the chain goes on by itself within a few minutes.
+
+The dates come from the provider and may be missing: the line then has no date, and there is no reminder. No line at all means there are no resets or the provider did not tell of them; accounts of Claude Code on macOS never show them.
+
 ## Subscription credits and extra usage
 
 Some plans let work go on past the included limit for money: usage credits, extra usage, paid requests. Even Keel shows what the provider reports and stops a chain session once it sees paid usage, so a chain does not spend money you did not mean to spend.

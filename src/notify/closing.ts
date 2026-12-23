@@ -55,6 +55,7 @@ export const PUSHED_KEPT = 200
  * session gone without an answer — the chat archived, continued in a new chat, or just ended; its switch done (here or
  * another way) to `name`; the spent limit reset; its action gone stale (a day old, or what made it moot is not known).
  * BTN-2074: the held chain going again, the project's main branch green again, the account signed in again.
+ * BTN-981: the limit reset pressed, or expired.
  */
 export type Closing =
   | { how: 'answered' }
@@ -66,6 +67,8 @@ export type Closing =
   | { how: 'resumed' }
   | { how: 'green'; branch: string }
   | { how: 'signedIn' }
+  | { how: 'resetUsed' }
+  | { how: 'resetExpired' }
   | { how: 'stale' }
 
 export const STALE: Closing = Object.freeze({ how: 'stale' })
@@ -131,10 +134,11 @@ export function closingOf(
   seen: Seen,
   ending: (action: string) => Closing | null,
   holds: Holds,
+  now: Date = new Date(),
 ): Closing | null {
   if (record.ask?.secret !== undefined) return secretClosing(record.ask.subject, record.ask.secret, sessions, chats, seen, holds.secrets)
   if (record.ask !== null) return askClosing(record.ask.subject, record.ask.ask, sessions, chats, seen)
   if (record.action !== null) return ending(record.action)
-  if (record.hold !== undefined) return holdClosing(record.hold, holds, seen.projects)
+  if (record.hold !== undefined) return holdClosing(record.hold, holds, seen.projects, now)
   return null
 }

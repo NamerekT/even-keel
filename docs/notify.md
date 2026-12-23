@@ -25,11 +25,12 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 | `red` | important | `eventLog.red` | — |
 | `fixRed` | important | `eventLog.red` whose commit is the `end.commit` of the project's last finished fix in `fixes` | — |
 | `signInEnds` | important | `eventLog.signInEnds`: an account's `loginExpiresAt` is within 3 days (`src/event-log/watch.ts`) | — |
+| `resetEnds` | important | `eventLog.resetEnds`: a limit reset the person has not pressed ends within `resetDays`, then within a day; one for all the accounts whose resets end in the same minute ([`docs/sessions/resets.md`](sessions/resets.md#reminders-and-the-log)) | — |
 | `queueEmpty` | info | `eventLog.chainEnded`, written by `endLane` (`src/chain/step.ts`) instead of "chain stopped" for that end | — |
 | `update` | info | `eventLog.update`: `updates.available` names a release | — |
 
 "Another account can take over" is an account of the same agent, not the active one, with no `switchProblem` and
-`exhaustedReset(limits) === null`. The limit reset that burns (BTN-981) adds its row with that task.
+`exhaustedReset(limits) === null`.
 
 A new channel gets the groups "need" and "important" (`DEFAULT_CHANNEL_EVENTS`). A channel made before an event was
 added keeps its column as it was: the new row is off there until the person turns it on.
@@ -75,7 +76,8 @@ inactive)." Even Keel carries the call to its own channels instead:
 
 - `notifications` (global, `json`): `NotifySettings` — the channels without their secrets (`id` a GUID, `kind`, `name`,
   `address` the card shows, `events` the channel's column), `quiet` and `preview` (`full`, `event`, `none`: what the
-  notification says on a lock screen). Checked by `notifySettingsOf` (`src/notify/settings.ts`).
+  notification says on a lock screen), `resetDays` (1–30, 3 by default: how many days before its end a limit reset is
+  told of and turns blue on the page). Checked by `notifySettingsOf` (`src/notify/settings.ts`).
 - `notify` (project, boolean, `true` by default): `false` — none of the project's events is sent. What goes where is
   always the shared table; a project has no table of its own.
 
@@ -330,7 +332,8 @@ history, not a notification waiting.
   switch it offered, and a state (BTN-2074, `hold`, `Hold` in `src/notify/holds.ts`): the chain held (its project), a
   limit with no other account (its project and the account active when it was sent), a red main and its fix (the
   project), a sign-in ending (the account's folder key and the end told), a stopped session (its project, id and the
-  stop's time, BTN-2137), a skipped task whose session waits (the same and the task, BTN-2139). A question's record goes after a day
+  stop's time, BTN-2137), a skipped task whose session waits (the same and the task, BTN-2139), limit resets
+  about to end (the accounts and the end told, BTN-981). A question's record goes after a day
   (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it closes, at the latest when its action goes after a day;
   a state's stays until it ends. The newest 200 are kept, a removed channel's go with it.
 - **When it is closed** (`Notifier.review`, each time the state is built anew, before Telegram's; `closingOf`). First
@@ -362,6 +365,10 @@ history, not a notification waiting.
   | the same | a push being judged, or running | — the record waits |
   | A sign-in ending | the account's `loginExpiresAt` is later than the one told, and it need not sign in | Signed in again / Вход обновлён |
   | the same | the account is gone | No longer current / Уже не актуально |
+  | A limit reset about to end | gone from every account told of, before its end | Reset used / Сброс потрачен |
+  | the same | the same, after its end | Reset expired / Сброс сгорел |
+  | the same | an account's resets are not known now, the end not reached | — the record waits |
+  | the same | the end passed with the resets not known, or the accounts are gone | No longer current / Уже не актуально |
   | A stopped session | it went on, or rests at a later stop (that one is a new push) | Answered / Отвечено |
   | the same | the session has ended | Session ended / Сессия завершена |
   | the same | no lane's current task has this session any more (closed, skipped, handed over), or the chain the state showed is gone | No longer current / Уже не актуально |

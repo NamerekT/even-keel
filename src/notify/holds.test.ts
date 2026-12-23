@@ -172,3 +172,30 @@ describe('holdClosing: a sign-in ending', () => {
     expect(holdClosing(hold, holds(), none)).toBeNull()
   })
 })
+
+describe('holdClosing: a limit reset that ends (BTN-981)', () => {
+  const at = '2026-12-10T08:59:00.000Z'
+  const hold: Hold = { kind: 'reset', accounts: ['one', 'two'], at }
+  const with_ = (key: string, ends: string[] | null) =>
+    account(key, { limits: { ...(ends !== null && { resets: { available: ends.length, applicable: null, list: ends.map((expiresAt) => ({ clears: [], expiresAt })), updatedAt: at } }) } as never })
+  const closing = (one: string[] | null, two: string[] | null, now: string) =>
+    holdClosing(hold, holds({ account: accounts('one', [with_('one', one), with_('two', two)]) }), none, new Date(now))
+  const before = '2026-12-09T00:00:00.000Z'
+  const after = '2026-12-10T09:00:00.000Z'
+
+  it('holds while an account has it, and is used once none does before its end', () => {
+    expect(closing([], ['2026-12-10T08:59:59.000Z'], before)).toBeNull()
+    expect(closing(['2026-12-20T00:00:00.000Z'], [], before)).toEqual({ how: 'resetUsed' })
+    expect(closing([], [], after)).toEqual({ how: 'resetExpired' })
+  })
+
+  it('waits while a reading is missing, and only stops being current once the end passed without one', () => {
+    expect(closing([], null, before)).toBeNull()
+    expect(closing([], null, after)).toEqual({ how: 'stale' })
+  })
+
+  it('says no longer current once the accounts are gone, nothing before they are read', () => {
+    expect(holdClosing(hold, holds({ account: accounts('x', [account('x')]) }), none, new Date(before))).toEqual({ how: 'stale' })
+    expect(holdClosing(hold, holds(), none, new Date(after))).toBeNull()
+  })
+})

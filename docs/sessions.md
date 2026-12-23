@@ -27,6 +27,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`one-off-turns.md`](sessions/one-off-turns.md) | One-off turns (`Agent.write`): Claude's and Codex's one turn with no session; the changelog of a milestone |
 | [`project-chats.md`](sessions/project-chats.md) | Project chats: a session without a task from the page, its machine and launch, its state for the page, going on in a new session, an idle session, the archive |
 | [`limits.md`](sessions/limits.md) | Limits: Claude, ChatGPT (Codex and OpenCode), other agents, answers of plans we have no account for |
+| [`resets.md`](sessions/resets.md) | Limit resets a person presses on the provider's site: where they are read, the page, the reminders |
 | [`cache.md`](sessions/cache.md) | Prompt cache lifetime; the cache trial; every agent's cache (research); keep-warm |
 | [`sdk.md`](sessions/sdk.md) | The Agent SDK transport; Agent SDK and API keys (research); Agent SDK against `--bg` (research); Agent SDK against `--bg`, measured |
 | [`cli-versions.md`](sessions/cli-versions.md) | Pinning the CLI versions (research); the checked CLI; the newest release (`cli: latest`) |

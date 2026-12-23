@@ -438,6 +438,27 @@ describe('Notifier: a closed state', () => {
     expect(bodies).toEqual(['Signed in again'])
   })
 
+  it('says "Reset used" once the limit reset it told of is gone before its end (BTN-981)', async () => {
+    const ends = '2026-12-11T08:59:00.000Z'
+    const having = (list: object[]) => {
+      const view = accounts()
+      return { ...view, accounts: view.accounts.map((each) => ({ ...each, limits: { resets: { available: list.length, applicable: null, list, updatedAt: at } } })) } as unknown as AccountView
+    }
+    const row = { key: 'one', name: 'jane.doe', kind: 'full' as const, used: { span: 'sevenDay' as const, percent: 64 } }
+    const { notifier, closed, kept, sent, state, flush } = setup({ channels: [channel('c1', ['resetEnds'], 'phone')] }, { account: having([{ clears: ['sevenDay'], expiresAt: ends }]) })
+    notifier.entry(said(notice('eventLog.resetEnds', { at: ends, last: false, accounts: [row] }), { view: 'accounts' }))
+    await flush()
+    expect(sent[0]?.message).toMatchObject({ title: 'A limit reset burns in 3 days', path: '/accounts' })
+    expect(kept.at(-1)?.[0]?.hold).toEqual({ kind: 'reset', accounts: ['one'], at: ends })
+    notifier.review()
+    await flush()
+    expect(closed).toEqual([])
+    state.account = having([])
+    notifier.review()
+    await flush()
+    expect(closed.map((each) => each.closed.body)).toEqual(['Reset used'])
+  })
+
   it('keeps a state past a day, until it ends', async () => {
     const pushed: PushedRecord[] = [{ channel: 'c1', key: 'signInEnds||one|x', title: 'T', path: '/accounts', at: '2026-12-05T10:00:00.000Z', ask: null, action: null, hold: { kind: 'signIn', account: 'one', at: signIn.at } }]
     const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['signInEnds'], 'phone')] }, { pushed, account: accounts() })

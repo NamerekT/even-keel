@@ -1,3 +1,4 @@
+import { MOST_RESET_DAYS } from '../limits/resets.js'
 import { fail } from '../notice/notice.js'
 import { DEFAULT_NOTIFY, DEFAULT_QUIET, isNotifyEventKind, NOTIFY_PREVIEWS, type NotifyChannel, type NotifyPreview, type NotifySettings, type QuietHours } from './model.js'
 
@@ -40,6 +41,9 @@ function quietOf(value: unknown): QuietHours {
   return { on: quiet.on, from: quiet.from, to: quiet.to, zone: quiet.zone, urgent: quiet.urgent }
 }
 
+/** Whether it is a number of days `notifications.resetDays` takes; the page's field checks by it too. */
+export const isResetDays = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MOST_RESET_DAYS
+
 /** The `notifications` key checked, the defaults filled in; throws `config.notifications` naming the wrong field. */
 export function notifySettingsOf(value: unknown): NotifySettings {
   if (value === null || value === undefined) return structuredClone(DEFAULT_NOTIFY) as NotifySettings
@@ -51,5 +55,7 @@ export function notifySettingsOf(value: unknown): NotifySettings {
   if (twice !== undefined) throw wrong(`channels.${twice.id}`)
   const preview = value.preview ?? DEFAULT_NOTIFY.preview
   if (!(NOTIFY_PREVIEWS as readonly unknown[]).includes(preview)) throw wrong('preview')
-  return { channels: parsed, quiet: quietOf(value.quiet), preview: preview as NotifyPreview }
+  const resetDays = value.resetDays ?? DEFAULT_NOTIFY.resetDays
+  if (!isResetDays(resetDays)) throw wrong('resetDays')
+  return { channels: parsed, quiet: quietOf(value.quiet), preview: preview as NotifyPreview, resetDays }
 }

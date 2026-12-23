@@ -64,6 +64,12 @@ describe('notifyControl', () => {
     expect(settings().quiet.zone).toBe('Europe/Kyiv')
   })
 
+  it('writes the days before a limit reset ends, the rest kept', () => {
+    const { control, settings } = setup()
+    control.resets(7)
+    expect(settings()).toMatchObject({ resetDays: 7, preview: 'full', channels: [{ id: 'c1' }] })
+  })
+
   it('says an action came too late or is not known', async () => {
     await expect(setup('closed').control.act('a1', '0', 'Phone')).rejects.toThrow('the question is already closed')
     await expect(setup('unknown').control.act('a1', '0', 'Phone')).rejects.toThrow('no longer known')

@@ -62,7 +62,7 @@ export function configDefaults(projects: Record<string, string> = {}): EvenKeelC
     machinesAddress: null,
     memoryMirror: null,
     ruleFiles: {},
-    notifications: { channels: [], quiet: { on: false, from: '23:00', to: '08:00', zone: null, urgent: false }, preview: 'full' },
+    notifications: { channels: [], quiet: { on: false, from: '23:00', to: '08:00', zone: null, urgent: false }, preview: 'full', resetDays: 3 },
     projects,
     keys: each((id) => id),
     names: {},

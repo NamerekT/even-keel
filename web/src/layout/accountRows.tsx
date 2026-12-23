@@ -24,6 +24,7 @@ import { FULL_PERCENT, spanNames, WARM_PERCENT, windowFact, windowValue } from '
 import { HelpTip } from '../pages/settingsParts.js'
 import { TipFacts, type TipFact } from '../ui/TipFacts.js'
 import { AccountMachines, MachineNotes } from './MachineSignIns.js'
+import { useRowResets } from './AccountResets.js'
 import { MachineTokenNote } from './MachineTokenNote.js'
 import { useLive } from '../live/context.js'
 import { OverageChip, OverageValue, OverageWarning } from './Overage.js'
@@ -133,6 +134,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
     {away !== undefined && <span className="account-role account-role--away"><InfoIcon />{away.global !== undefined ? t.machinePanel.view.notAdded : away.why === 'hub' ? t.machinePanel.view.hubOnly : t.machinePanel.view.signedOut}</span>}
     {(away === undefined || !page) && <MachineUses uses={uses} none={away === undefined} />}
   </div>
+  const resets = useRowResets(entry, now)
   const className = `account-row--machine${away === undefined ? '' : ' account-row--away'}`
   const grid = <div className="account-grid">
       <div className="account-who">
@@ -142,6 +144,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
           {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && <span className="tag account-plan">{plan}</span>}
         </div>
         {!page && chips}
+        {away === undefined && resets.line}
       </div>
       {away !== undefined ? <>
         {page && <div className="account-away">{chips}</div>}
@@ -153,12 +156,12 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
           {entry.limits?.models?.weeks.map((week) => <ModelMeter key={`model:${week.model}`} entry={entry} week={week} now={now} />)}
         </div>
         {page && <><OverageValue entry={entry} now={now} /><div className="account-detail"><AccountWork entry={entry} view={machine.view} /></div><div className="account-detail"><TransportNote entry={entry} brief /></div></>}
-        <div className="account-compact"><CompactLimit entry={entry} now={now} bare /></div>
+        <div className="account-compact">{resets.icon}<CompactLimit entry={entry} now={now} bare /></div>
       </>}
     </div>
   // A subscription of the hub with no folder there has nothing to change on the machine: only "Sign in".
   if (away?.why === 'hub') return <div className={`account-row ${className}`}>{grid}</div>
-  return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} sending={machine.busy} className={className}
+  return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} sending={machine.busy} className={className} resets={away === undefined ? resets.item : undefined}
     off={machine.online ? undefined : t.machinePanel.view.accountsOffline(machine.card.name)} switchOff={machine.switchOff(entry.key)}
     link={{ linked: machine.hub.accounts.find((each) => each.key === machine.linked.get(entry.key)) ?? null, now: machine.hubFolders.get(entry.key) ?? null, hub: machine.hub.accounts }}>
 
@@ -170,6 +173,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
     <FoldPresence appear={false}>{entry.removing === true && <Band tone="warn" className="account-problem" action={<KeepButton entry={entry} sending={machine.busy} send={machine.send} />}>
       {t.account.removing}{entry.sessions.length > 0 ? t.account.removingAlive(entry.sessions.join(', ')) : ''}
     </Band>}</FoldPresence>
+    {resets.sheet}
   </AccountRowMenu>
 }
 
@@ -206,7 +210,8 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
     {entry.lastLimitAt != null && <span>{t.account.lastLimit(formatAgo(entry.lastLimitAt, now))}</span>}</>
   const measured = spendsByKey(entry) ? spend : tokens
   const loaded = measured != null
-  return <AccountRowMenu entry={entry} view={view} send={send} sending={sending} fresh={fresh.includes(entry.key)} head={<NarrowMenuHead entry={entry} now={now} />}>
+  const resets = useRowResets(entry, now)
+  return <AccountRowMenu entry={entry} view={view} send={send} sending={sending} fresh={fresh.includes(entry.key)} head={<NarrowMenuHead entry={entry} now={now} />} resets={resets.item}>
     <div className="account-grid">
       <div className="account-who">
         <div className="account-who__name"><AccountMark entry={entry} now={now} dot /><AccountName entry={entry} accounts={view.accounts} whole={!page} />
@@ -218,7 +223,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
         {!page && roles}
         {entry.status?.loggedIn === null && <span className="account-row__error account-row__unknown">{t.account.authUnknown}</span>}
         {outdatedText(entry, now) !== null && <span className="account-row__outdated">{outdatedText(entry, now)}</span>}
-        <Resets entry={entry} now={now} />
+        {resets.line}
       </div>
       {page && roles}
       {props.machines === true && <div className="account-detail account-machine-cell"><AccountMachines entry={entry} send={send} sending={sending} /></div>}
@@ -237,6 +242,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
       </div>
       {page && <><OverageValue entry={entry} now={now} /><div className="account-detail"><AccountWork entry={entry} view={view} /></div><div className="account-detail"><TransportNote entry={entry} brief /></div></>}
       <div className="account-compact">
+        {resets.icon}
         {!counted && entry.limits?.models?.weeks.map((week) => <span key={week.model} className="tag account-compact__model">{week.model}</span>)}
         <CompactLimit entry={entry} now={now} bare />
       </div>
@@ -246,6 +252,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
     <MachineNotes entry={entry} send={send} sending={sending} />
     {page && <OwnSettings entry={entry} send={send} sending={sending} />}
     {copilotFree(entry) && !(unsupported && held.length === 0) && <p className="account-provider__state">{say(copilotFreeNote())}</p>}
+    {resets.sheet}
   </AccountRowMenu>
 }
 
@@ -302,22 +309,7 @@ export function MenuMeters({ entry, now }: { entry: AccountEntry; now: Date }) {
     {limitSpans(entry.limits).map((span) => <AccountMeter key={span} entry={entry} span={span} now={now} plain />)}
     {entry.limits.models?.weeks.map((week) => <ModelMeter key={`model:${week.model}`} entry={entry} week={week} now={now} plain />)}
     {[read, outdatedText(entry, now), staleText(entry)].filter(Boolean).map((note) => <span key={note} className="account-row__meters-aside">{note}</span>)}
-    {resetsText(entry) !== null && <span className="account-row__meters-aside">{resetsText(entry)}</span>}
   </div>
-}
-
-/** The limit resets the ChatGPT account has banked (BTN-1269), shown once there is one: the user spends it, never Even Keel. */
-function Resets({ entry, now }: { entry: AccountEntry; now: Date }) {
-  const resets = entry.limits?.resets
-  const text = resetsText(entry)
-  if (resets === undefined || text === null) return null
-  const tip = t.account.resetsTitle(resets.applicable === null ? null : String(resets.applicable), formatAgo(resets.updatedAt, now))
-  return <Tipped inline focusable className="account-row__resets" tip={tip} align="start">{text}</Tipped>
-}
-
-function resetsText(entry: AccountEntry): string | null {
-  const resets = entry.limits?.resets
-  return resets === undefined || resets.available === 0 ? null : t.account.resets(String(resets.available))
 }
 
 function metered(entry: AccountEntry): boolean {

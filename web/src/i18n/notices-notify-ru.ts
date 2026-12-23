@@ -1,13 +1,19 @@
+import type { ResetKind } from '../../../src/limits/resets.js'
 import type { NOTIFY_NOTICES } from '../../../src/notice/en-notify.js'
 import type { NoticeTexts } from '../../../src/notice/notice.js'
 
 const day = (at: string) => at.slice(0, 10)
+const RESET_KINDS: Record<ResetKind, string> = { full: 'полный', week: 'недельный', fable: 'Fable', fiveHour: 'пятичасовой', other: 'другой' }
 const HOOK_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', slack: 'Slack', webhook: 'Вебхук' }
 
 export const NOTIFY_NOTICES_RU = {
   'eventLog.chainEnded': () => 'у цепочки кончились задачи',
   'eventLog.chainAtStop': () => 'цепочка дошла до стопа',
   'eventLog.signInEnds': (p) => `вход истекает ${day(p.at)}: войдите заново до этого`,
+  'eventLog.resetEnds': (p) =>
+    `${p.accounts.length === 1 ? 'сброс лимита сгорает' : 'сбросы лимита сгорают'} ${day(p.at)}: ${p.accounts.map((each) => `${each.name} (${RESET_KINDS[each.kind]})`).join(', ')}`,
+  'eventLog.resetUsed': (p) => `сброс лимита потрачен (${RESET_KINDS[p.kind] ?? p.kind})`,
+  'eventLog.resetExpired': (p) => `сброс лимита сгорел неиспользованным (${RESET_KINDS[p.kind] ?? p.kind})`,
   'eventLog.update': (p) => `вышел Even Keel ${p.version}`,
   'eventLog.notifyAction': (p) =>
     p.what === 'answer'

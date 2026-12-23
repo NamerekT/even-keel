@@ -1,0 +1,230 @@
+/* An account's limit resets (BTN-981): the line under its name, the list the line opens, the header's icon of the last day. */
+.limit-resets {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  /* Under the name: past the account's mark and the gap after it. */
+  padding-left: calc(24px + var(--space-6));
+  box-sizing: border-box;
+}
+
+.limit-resets__line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.account-provider .limit-resets__line .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.limit-resets__line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.limit-resets__line:hover {
+  color: var(--fg);
+}
+
+.limit-resets__line--near,
+.limit-resets__line--near:hover {
+  color: var(--accent);
+}
+
+.limit-resets__line:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+.limit-resets__line > .limit-resets__short {
+  display: none;
+}
+
+.limit-resets__pop {
+  position: fixed;
+  inset: auto;
+  width: 400px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--fg);
+  cursor: auto;
+  pointer-events: auto;
+  animation: fade-in var(--motion-fast) ease-out;
+}
+
+.limit-resets__title {
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+.limit-resets__list {
+  font-size: var(--text-13);
+}
+
+.limit-resets__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.limit-resets__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-16);
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--border);
+}
+
+.limit-resets__row strong {
+  font-weight: 600;
+}
+
+.limit-resets__end {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.limit-resets__end--near {
+  color: var(--accent);
+}
+
+.limit-resets__aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.limit-resets__aside.limit-resets__end {
+  display: block;
+}
+
+.limit-resets__more {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+p.limit-resets__more {
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--border);
+}
+
+.limit-resets__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--border);
+}
+
+.limit-resets__foot > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.limit-resets__site {
+  flex: none;
+  white-space: nowrap;
+}
+
+.limit-resets__site .icon {
+  width: 12px;
+  height: 12px;
+  margin-left: var(--space-4);
+  vertical-align: -2px;
+}
+
+/* The header's icon: beside the block's button, not in it. */
+.account-block:has(> .account-block__resets) {
+  display: flex;
+}
+
+.account-block > .account-block__resets {
+  display: flex;
+}
+
+.account-block__resets-link {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  border-radius: var(--radius-control);
+  color: var(--accent);
+}
+
+.account-block__resets-link:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.account-block__resets-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.account-block__resets-link .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.account-block:has(.account-block__resets:hover) .account-card {
+  display: none;
+}
+
+@media (max-width: 1200px) {
+  .limit-resets__line > .limit-resets__long {
+    display: none;
+  }
+
+  .limit-resets__line > .limit-resets__short {
+    display: inline;
+  }
+}
+
+/* A phone's row: the icon beside the percent while a reset ends soon, else an item of the row's menu. */
+@media (max-width: 760px) {
+  .limit-resets {
+    display: none;
+  }
+
+  .account-compact .limit-resets__icon {
+    position: relative;
+    color: var(--accent);
+    pointer-events: auto;
+  }
+
+  /* A finger's target past the 28 px of the icon. */
+  .account-compact .limit-resets__icon::after {
+    position: absolute;
+    inset: -8px;
+    content: '';
+  }
+
+  .limit-resets__site {
+    padding-block: var(--space-12);
+  }
+}
