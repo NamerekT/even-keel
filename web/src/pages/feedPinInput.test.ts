@@ -20,7 +20,8 @@ function Window() {
   return createElement('dialog', null,
     createElement('div', { ref, className: 'list', ...feed.handlers },
       createElement('button', { type: 'button', className: 'fold', 'aria-expanded': 'false' }),
-      createElement('button', { type: 'button', className: 'menu', 'aria-expanded': 'false', 'aria-haspopup': 'menu' })),
+      createElement('button', { type: 'button', className: 'menu', 'aria-expanded': 'false', 'aria-haspopup': 'menu' }),
+      createElement('button', { type: 'button', className: 'all', 'data-unfolds': '' })),
     createElement('textarea'))
 }
 
@@ -247,6 +248,14 @@ describe('useFeedPin on a fold the reader opens (EKR-217)', () => {
     expect(feed.pinned.current).toBe(false)
   })
 
+  it('keeps the feed where it was when a cut output is shown whole (BTN-2322)', () => {
+    host.querySelector<HTMLButtonElement>('.all')!.click()
+    later()
+    grow(400)
+    expect(list().scrollTop).toBe(end)
+    expect(feed.pinned.current).toBe(false)
+  })
+
   it('stays put when the browser clamps the opened feed to its end with no input of the reader', () => {
     toggle(fold(), 66)
     later()
@@ -297,6 +306,15 @@ describe('useFeedPin on a fold the reader opens (EKR-217)', () => {
     // The feed stood 126 px short of its end; closing takes 110 px away and leaves 16, inside the slack.
     toggle(fold(), -110)
     expect(feed.pinned.current).toBe(true)
+  })
+
+  it('stays put when the reader opens the fold again right after closing it (BTN-2322)', () => {
+    toggle(fold(), 66)
+    toggle(fold(), -66)
+    toggle(fold(), 10)
+    grow(56)
+    expect(feed.pinned.current).toBe(false)
+    expect(list().scrollTop).toBe(end)
   })
 
   it('pins again on a send', () => {

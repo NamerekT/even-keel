@@ -12,6 +12,7 @@ import { MARK_KINDS, fileLabel, kindText, markKey, markSummary, pickedSpan, purp
 import { Lines, SetNote } from './MarkTip.js'
 import { ComparePanel } from './ComparePanel.js'
 import { addDays, type DayRange } from './period.js'
+import { useLateContent } from '../ui/unfold.js'
 import './rules.css'
 
 const DAY = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' }))
@@ -60,6 +61,7 @@ function FileDiff({ file }: { file: RuleSetFile }) {
   const key = file.changes.join(',')
   const loaded = useStatsAnswer(key, () => statsRuleDiff(file.changes), false)
   const files = loadedData(loaded)
+  useLateContent(loaded === null)
   if (files === null) return <AnswerNotice loaded={loaded} />
   if (files.length === 0) return <p className="stats-section__empty">{t.stats.rules.noTexts}</p>
   return (

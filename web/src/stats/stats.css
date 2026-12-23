@@ -16,8 +16,21 @@
 .stats-section__head--fold { cursor: pointer; }
 .stats-section .ui-fold { display: flex; flex-direction: column; }
 .stats-section .ui-fold__clip > .stats-section__body { padding-top: var(--space-12); }
+
+/* An open section may be taller than the screen: its title stays under the page's header, to fold it from anywhere
+   (BTN-2322). A folded one keeps it too: let go as it closes, the title would jump away from the pointer. */
+.stats-section__head--fold {
+  position: sticky;
+  z-index: 4;
+  /* A little under the header, which is lower than its variable on a phone; the room of its own keeps the rows off the title. */
+  top: calc(var(--header-height) - var(--space-4));
+  padding-block: var(--space-8);
+  margin-block: calc(-1 * var(--space-8));
+  background: var(--surface);
+}
+
 .stats-section__head--fold:hover {
-  background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
 }
 
 .stats-section__fold {
@@ -337,9 +350,11 @@
 
 /* Tasks */
 
+/* `overflow-y` is named, or it computes to `auto` and an opened row takes this box, not the page, for its scroller. */
 .tasks__scroll {
   container-type: inline-size;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .tasks {

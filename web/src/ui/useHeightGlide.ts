@@ -63,6 +63,13 @@ function gliderOf(element: HTMLElement, seen: Seen): Glider {
   }
 }
 
+/** How much the glides under way inside `root` have yet to add to its height, px; less than 0 — they shrink it. */
+export function leftToGlide(root: HTMLElement): number {
+  let left = 0
+  for (const each of root.querySelectorAll<HTMLElement>('[data-gliding]')) left += (parseFloat(each.style.height) || 0) - each.offsetHeight
+  return left
+}
+
 /** Keeps `seen` at the element's height and tells of its content's changes; the glide's own writes are its style attribute. */
 function watch(element: HTMLElement, seen: Seen, onChange: () => void): () => void {
   const resizes = new ResizeObserver(() => {

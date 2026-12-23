@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { ChevronIcon } from './icons.js'
+import { LateContents, pressedInside, takePress, triggerOf, unfoldingOf, viewOf, type LateContent, type Unfolding } from './unfold.js'
 import './fold.css'
 
 export function FoldCaret() {
@@ -43,45 +44,52 @@ export function FoldBody({ open, id, className = '', preview = false, appear = f
     if (open) opened.current = true
   }, [open])
 
-  // Opened by its toggle: the scroll follows the body as it grows, so what opened under the fold's edge comes into view.
+  // Opened by a press on its line: the scroll goes along with the body as it grows (`unfold.ts`).
+  const unfolding = useRef<Unfolding | null>(null)
   useLayoutEffect(() => {
     if (!open || !expanded || id === undefined) return
     const trigger = triggerOf(id)
-    if (trigger === null || document.activeElement !== trigger) return
-    const node = ref.current!
-    let frame = 0
-    let done = false
-    const follow = () => {
-      revealBelow(node, trigger)
-      if (!done) frame = requestAnimationFrame(follow)
+    if (trigger !== null && takePress(trigger, ref.current!)) {
+      unfolding.current = unfoldingOf(ref.current!, trigger)
+      unfolding.current.follow()
     }
-    void Promise.allSettled(node.getAnimations().map((animation) => animation.finished)).then(() => {
-      done = true
-      cancelAnimationFrame(frame)
-      revealBelow(node, trigger)
-    })
-    frame = requestAnimationFrame(follow)
     return () => {
-      done = true
-      cancelAnimationFrame(frame)
+      unfolding.current?.stop()
+      unfolding.current = null
     }
   }, [open, expanded, id])
+
+  const outer = useContext(LateContents)
+  const late = useMemo<LateContent>(() => ({
+    wait: () => {
+      const trigger = id === undefined ? null : triggerOf(id)
+      if (trigger === null || !pressedInside(ref.current!)) return
+      unfolding.current?.stop()
+      unfolding.current = unfoldingOf(ref.current!, trigger)
+    },
+    // A fold that was open inside the one the reader opened grows that one.
+    arrive: () => (unfolding.current === null ? outer?.arrive() : unfolding.current.follow()),
+  }), [id, outer])
 
   useLayoutEffect(() => {
     if (open || expanded || !mounted) return
     const node = ref.current!
     const trigger = id === undefined ? null : triggerOf(id)
+    if (trigger !== null) takePress(trigger, node)
+    // A toggle stuck to the view's bottom stays there while its text closes, not at the text's far end.
+    if (opened.current) node.dataset.closing = ''
     const view = opened.current && trigger !== null ? viewOf(trigger) : null
-    const from = trigger?.getBoundingClientRect().top ?? 0
-    const above = view !== null && from < view.top
+    const box = trigger?.getBoundingClientRect()
+    const from = box?.top ?? 0
+    const above = view !== null && box!.bottom <= view.edge
     if (node.contains(document.activeElement)) trigger?.focus({ preventScroll: true })
     let cancelled = false
     let frame = 0
-    // A toggle stuck to the top over its long body: the end of the closing body would push it out of view.
+    // The pressed toggle stays under the pointer: over a long body it stands stuck, and the closing body would take it away.
     const hold = () => {
       if (view === null || above) return
       const out = from - trigger!.getBoundingClientRect().top
-      if (out > 0.5) view.scroller.scrollTop -= out
+      if (Math.abs(out) > 0.5) view.scroller.scrollTop -= out
     }
     const step = () => {
       hold()
@@ -90,6 +98,7 @@ export function FoldBody({ open, id, className = '', preview = false, appear = f
     const finish = () => {
       if (cancelled) return
       cancelAnimationFrame(frame)
+      delete node.dataset.closing
       if (!preview) setMounted(false)
       if (above) trigger?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
       else hold()
@@ -104,40 +113,17 @@ export function FoldBody({ open, id, className = '', preview = false, appear = f
     return () => {
       cancelled = true
       cancelAnimationFrame(frame)
+      delete node.dataset.closing
     }
   }, [open, expanded, mounted, id, preview])
 
   return (
     <Tag ref={ref} id={id} className={`ui-fold__body${expanded ? ' ui-fold__body--open' : ''}${preview ? ' ui-fold__body--preview' : ''} ${className}`} inert={!open && !preview} aria-hidden={(!open && !preview) || undefined}>
-      <div className="ui-fold__clip">{mounted && (typeof children === 'function' ? children() : children)}</div>
+      <div className="ui-fold__clip">
+        <LateContents value={late}>{mounted && (typeof children === 'function' ? children() : children)}</LateContents>
+      </div>
     </Tag>
   )
-}
-
-const triggerOf = (id: string) => document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`)
-
-/** The box that scrolls a fold, and its visible edges: the closest scrolling parent, else the page under its header. */
-export function viewOf(node: HTMLElement): { scroller: Element; top: number; bottom: number } {
-  let parent = node.parentElement
-  while (parent && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement
-  if (parent !== null) {
-    // A faded edge is the box's `scroll-padding`: what is under it does not count as shown.
-    const box = parent.getBoundingClientRect()
-    const style = getComputedStyle(parent)
-    const pad = (value: string) => parseFloat(value) || 0
-    return { scroller: parent, top: box.top + pad(style.scrollPaddingTop), bottom: box.top + parent.clientHeight - pad(style.scrollPaddingBottom) }
-  }
-  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 0
-  return { scroller: document.scrollingElement ?? document.documentElement, top: header, bottom: window.innerHeight }
-}
-
-/** Scrolls down as far as the body's end shows, never so far that its toggle leaves the top. */
-function revealBelow(body: HTMLElement, trigger: HTMLElement) {
-  const view = viewOf(trigger)
-  const below = body.getBoundingClientRect().bottom - view.bottom
-  const room = trigger.getBoundingClientRect().top - view.top
-  const step = Math.min(below, room)
-  if (step > 0.5) view.scroller.scrollTop += step
 }
 
 /** Keep a disappearing notice mounted through the shared exit transition. `appear={false}` — one there from the start stands at once. */

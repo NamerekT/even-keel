@@ -56,8 +56,9 @@
   border-color: var(--border);
 }
 
-/* The group's fold clips without being a scroll box: with `hidden` the call's line would stick to it, not to the feed. */
-.tools:not(.tools--call) > .ui-fold__body > .ui-fold__clip {
+/* The folds clip without being scroll boxes: with `hidden` a call's line and a long parameter's "Collapse" would stick to
+   them, not to the feed. */
+.tools > .ui-fold__body > .ui-fold__clip {
   overflow: clip;
 }
 
@@ -65,14 +66,22 @@
   overflow: visible;
 }
 
-.tools--call > .tools__head {
+/* An open group's line stays at the feed's top, an open call's right under it (BTN-2322): `--group-line` is the height of
+   the group's line, which wraps on a phone (`ToolGroup` measures it). */
+.tools__head {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   transition: background-color var(--motion-fold) ease-out;
 }
 
-.tools--open > .tools__head {
+.tools--call > .tools__head {
+  top: var(--group-line, 0px);
+  z-index: 1;
+}
+
+.tools--open > .tools__head,
+.tools__head:has(> .tools__toggle[aria-expanded='true']) {
   background: var(--surface);
 }
 
@@ -304,6 +313,15 @@
   mask-image: linear-gradient(to bottom, black calc(100% - 1lh), transparent);
 }
 
+/* "Collapse" stands over the value it holds to the view's bottom of. */
+.call-io__long--open + .call-io__all,
+.call-io__long[data-closing] + .call-io__all {
+  padding: var(--space-2) var(--space-6);
+  margin-left: calc(-1 * var(--space-6));
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+
 .call-io__long-text {
   display: block;
 }
@@ -380,7 +398,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tools.tools--call,
-  .tools--call > .tools__head,
+  .tools__head,
   .call-io {
     transition: none;
   }

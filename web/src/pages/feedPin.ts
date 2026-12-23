@@ -35,9 +35,12 @@ export function watchFeed(list: HTMLElement, onResize: () => void): () => void {
   return () => observer.disconnect()
 }
 
-/** The fold toggle a click inside the feed landed on: a button with `aria-expanded` that opens no menu or popup. */
+/**
+ * What a click inside the feed unfolds: a button with `aria-expanded` that opens no menu or popup, or one that brings more
+ * into an open block (`data-unfolds`, a cut output's "Show all"): a pinned feed would carry that block away to its end.
+ */
 function foldOf(target: EventTarget | null, list: HTMLElement): Element | null {
-  const toggle = target instanceof Element ? target.closest('[aria-expanded]') : null
+  const toggle = target instanceof Element ? target.closest('[aria-expanded], [data-unfolds]') : null
   return toggle !== null && list.contains(toggle) && !toggle.hasAttribute('aria-haspopup') ? toggle : null
 }
 
@@ -481,6 +484,9 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     }
     // The press that opened it was no scroll: a clamp while it opens must not count as the reader's and pin the feed.
     inputAt.current = Number.NEGATIVE_INFINITY
+    // Nor does a close just before it: its end is no longer the feed's.
+    closedAt.current = Number.NEGATIVE_INFINITY
+    clearTimeout(settling.current)
     stopGlide()
     stopFlow()
     letGo()
