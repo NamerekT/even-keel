@@ -11,6 +11,17 @@ interface Run {
   onfinish: (() => void) | null
 }
 
+/** An animation of the dimmed page behind the sheet. */
+interface Fade {
+  frames: { opacity: number }[]
+  currentTime: number
+  paused: boolean
+  gone: boolean
+  pause: () => void
+  cancel: () => void
+}
+
+let fades: Fade[] = []
 let root: Root
 let host: HTMLElement
 let still = false
@@ -41,12 +52,18 @@ async function finger(type: string, x: number, y: number, at: number) {
 beforeEach(async () => {
   still = false
   runs = []
+  fades = []
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: still && query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} }))
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   await act(async () => root.render(createElement(Page)))
   Object.defineProperty(sheet(), 'offsetHeight', { value: 300 })
-  sheet().animate = ((frames: { transform: string }[]) => {
+  sheet().animate = ((frames: { transform: string }[] & { opacity: number }[], options: KeyframeAnimationOptions) => {
+    if (options.pseudoElement === '::backdrop') {
+      const fade: Fade = { frames, currentTime: 0, paused: false, gone: false, pause: () => (fade.paused = true), cancel: () => (fade.gone = true) }
+      fades.push(fade)
+      return fade
+    }
     const run: Run = { frames, onfinish: null }
     runs.push(run)
     return run
@@ -124,6 +141,57 @@ describe('a finger pulling it down', () => {
     expect(sheet().style.transform).toBe('')
     expect(runs[0]!.frames.at(-1)!.transform).toBe('none')
     expect(closed).not.toHaveBeenCalled()
+  })
+
+  it('lightens the page behind as far as the sheet is down, and darkens it on the way back up', async () => {
+    await finger('touchstart', 100, 500, 0)
+    await finger('touchmove', 100, 520, 100)
+    expect(fades).toHaveLength(1)
+    expect(fades[0]).toMatchObject({ frames: [{ opacity: 1 }, { opacity: 0 }], paused: true })
+    const seen: number[] = []
+    for (const y of [583, 538, 480, 900]) {
+      await finger('touchmove', 100, y, 400)
+      seen.push(fades[0]!.currentTime)
+    }
+    expect(seen).toEqual([250, 100, 0, 1000])
+    expect(fades).toHaveLength(1)
+  })
+
+  it('darkens the page again from where the finger let go', async () => {
+    await finger('touchstart', 100, 500, 0)
+    await finger('touchmove', 100, 583, 600)
+    await finger('touchend', 100, 583, 900)
+    expect(fades[0]!.gone).toBe(true)
+    expect(fades[1]!.frames).toEqual([{ opacity: 0.75 }, { opacity: 1 }])
+  })
+
+  it('takes the rest of the dimming away as the sheet goes out', async () => {
+    await finger('touchstart', 100, 500, 0)
+    await finger('touchmove', 100, 658, 900)
+    await finger('touchend', 100, 658, 1100)
+    expect(sheet().dataset.leaving).toBe('')
+    expect(fades[0]!.gone).toBe(true)
+    expect(fades[1]!.frames).toEqual([{ opacity: 0.5 }, { opacity: 0 }])
+  })
+
+  it('leaves the finger behind when the sheet is closed mid-pull', async () => {
+    await finger('touchstart', 100, 500, 0)
+    await finger('touchmove', 100, 583, 600)
+    await act(async () => sheet().querySelector<HTMLButtonElement>('.panel__close')!.click())
+    await finger('touchmove', 100, 508, 700)
+    await finger('touchend', 100, 508, 800)
+    expect(fades.map(({ frames }) => frames.at(-1)!.opacity)).toEqual([0, 0])
+    expect(runs).toHaveLength(1)
+  })
+
+  it('still follows the finger with reduced motion, and is whole at once when let go', async () => {
+    still = true
+    await finger('touchstart', 100, 500, 0)
+    await finger('touchmove', 100, 583, 600)
+    expect(fades[0]!.currentTime).toBe(250)
+    await finger('touchend', 100, 583, 900)
+    expect(fades).toHaveLength(1)
+    expect(fades[0]!.gone).toBe(true)
   })
 
   it('leaves a tap, a pull up, a sideways swipe and a scrolled sheet to the browser', async () => {

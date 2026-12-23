@@ -14,10 +14,48 @@ export function letOut(by: number, speed: number, height: number): boolean {
   return by > height * FAR || (by > 0 && speed > FLICK)
 }
 
+/** The length of the paused fade a finger moves along, ms: any would do. */
+const FADE = 1000
+
+/**
+ * The dimmed page behind a pulled sheet. `follow` takes the share of its height the sheet is down by, 1 being off the
+ * screen; `settle` lets the dimming go from there to whole or to none along with the sheet let go.
+ *
+ * A paused animation and no variable in the stylesheet (BTN-2241): an inherited one restyles the whole sheet at each
+ * move, and WebKit does not pass a change of one that is not inherited on to `::backdrop`.
+ */
+function backdropShade(sheet: HTMLElement) {
+  let held: Animation | null = null
+  let share = 0
+  const fade = (from: number, to: number, timing: KeyframeAnimationOptions) =>
+    sheet.animate([{ opacity: from }, { opacity: to }], { ...timing, pseudoElement: '::backdrop' })
+  return {
+    follow(down: number) {
+      if (typeof sheet.animate !== 'function') return
+      share = Math.min(1, down)
+      if (held === null) {
+        held = fade(1, 0, { duration: FADE, fill: 'both' })
+        held.pause()
+      }
+      held.currentTime = share * FADE
+    },
+    settle(to: 'whole' | 'none') {
+      if (held === null) return
+      const duration = motionMs(sheet, '--motion-fast', 150)
+      if (to === 'none') fade(1 - share, 0, { duration, easing: 'ease-in', fill: 'forwards' })
+      else if (!stillMotion()) fade(1 - share, 1, { duration, easing: 'ease-out' })
+      held.cancel()
+      held = null
+    },
+  }
+}
+
 interface Pull {
   x: number
   y: number
   by: number
+  /** The sheet's height as the pull began, px. */
+  height: number
   /** Where the finger was and when. */
   path: { y: number; at: number }[]
   pulling: boolean
@@ -47,18 +85,21 @@ export function slideOut(panel: HTMLElement, to: string, gone: (run?: Animation)
 /**
  * How a `BottomSheet` goes away: the returned `leave` slides it below the screen's edge from wherever it stands and then
  * calls `onClose`, at once with reduced motion. A finger pulls the sheet down by any part of it while it is scrolled to
- * its top: it follows the finger, closes when let go far enough or with a flick, and comes back otherwise. It carries
- * `data-moved` once pulled, so its opening does not play again, and `data-leaving` on the way out.
+ * its top: it follows the finger, closes when let go far enough or with a flick, and comes back otherwise. The dimmed
+ * page behind follows too, the lighter the lower the sheet. The sheet carries `data-moved` once pulled, so its
+ * opening does not play again, and `data-leaving` on the way out.
  */
 export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () => void): () => void {
   const leaving = useRef(false)
   const close = useRef(onClose)
   close.current = onClose
+  const shade = useRef<ReturnType<typeof backdropShade> | null>(null)
 
   const leave = () => {
     const sheet = ref.current
     if (leaving.current) return
     leaving.current = true
+    if (!stillMotion()) shade.current?.settle('none')
     if (sheet === null) close.current()
     else slideOut(sheet, 'translateY(100%)', () => close.current())
   }
@@ -67,37 +108,41 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
     const sheet = ref.current
     if (sheet === null) return
     let pull: Pull | null = null
+    const dimmed = (shade.current = backdropShade(sheet))
     const onStart = (event: TouchEvent) => {
       const finger = event.touches[0]
       pull = null
       if (leaving.current || event.touches.length !== 1 || finger === undefined || sheet.scrollTop > 0) return
-      pull = { x: finger.clientX, y: finger.clientY, by: 0, path: [{ y: finger.clientY, at: event.timeStamp }], pulling: false }
+      pull = { x: finger.clientX, y: finger.clientY, by: 0, height: 0, path: [{ y: finger.clientY, at: event.timeStamp }], pulling: false }
     }
     const onMove = (event: TouchEvent) => {
       const finger = event.touches[0]
-      if (pull === null || finger === undefined) return
+      if (leaving.current || pull === null || finger === undefined) return
       const down = finger.clientY - pull.y
       pull.path.push({ y: finger.clientY, at: event.timeStamp })
       if (!pull.pulling) {
         if (Math.abs(finger.clientX - pull.x) > SLOP || down < -SLOP) pull = null
         if (pull === null || down < SLOP || !event.cancelable) return
         pull.pulling = true
+        pull.height = sheet.offsetHeight
         sheet.dataset.moved = ''
       }
       event.preventDefault()
       pull.by = Math.max(0, down - SLOP)
       sheet.style.transform = `translateY(${pull.by}px)`
+      dimmed.follow(pull.by / Math.max(1, pull.height))
     }
     const onEnd = (event: TouchEvent) => {
       const done = pull
       pull = null
-      if (done === null || !done.pulling) return
-      if (event.type === 'touchend' && letOut(done.by, speedOf(done.path, event.timeStamp), sheet.offsetHeight)) {
+      if (leaving.current || done === null || !done.pulling) return
+      if (event.type === 'touchend' && letOut(done.by, speedOf(done.path, event.timeStamp), done.height)) {
         leave()
         return
       }
       const from = sheet.style.transform
       sheet.style.transform = ''
+      dimmed.settle('whole')
       if (!stillMotion() && typeof sheet.animate === 'function') {
         sheet.animate([{ transform: from }, { transform: 'none' }], { duration: motionMs(sheet, '--motion-fast', 150), easing: 'ease-out' })
       }
