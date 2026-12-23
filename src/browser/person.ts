@@ -72,6 +72,7 @@ export class Person {
 
   /** In the input's turn, right before the page gets it; `true` — it was done here and is nothing for the page. */
   async does(input: TabInput): Promise<boolean> {
+    this.picking.heard(input)
     switch (input.kind) {
       case 'name':
         this.set({ label: input.name === '' ? null : input.name })
@@ -93,6 +94,7 @@ export class Person {
         return false
       case 'text':
         this.typed(await this.focused(), 'pasted')
+        this.picking.look()
         return false
       case 'key':
         if (input.type === 'down') await this.key(input)

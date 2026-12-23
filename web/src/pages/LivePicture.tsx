@@ -8,6 +8,7 @@ import { AgentPointerIcon } from '../ui/icons.js'
 import { PageList } from './LivePicker.js'
 import { buttonOf, clickCounter, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from './liveInput.js'
 import { LiveMarks, usePointing, type ShownMark } from './LiveMarks.js'
+import { PageSuggestions, type SuggestionsHandle } from './LiveSuggestions.js'
 import type { PointMode } from './useLivePlaces.js'
 
 /** What the hidden field holds while nothing is typed: something for a phone's Backspace to erase. */
@@ -113,6 +114,8 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     const onWheel = (event: WheelEvent) => {
       // The person's own zoom of the whole page.
       if (event.ctrlKey) return
+      // A list of the page drawn over it scrolls by itself.
+      if (event.target instanceof Element && event.target.closest('[popover]') !== null) return
       event.preventDefault()
       send.current({ kind: 'wheel', ...pointOf(event), ...wheelPixels(event, info.current.height), ...heldMods(event) })
     }
@@ -164,6 +167,8 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     typed.current = now
   }
 
+  const suggestions = useRef<SuggestionsHandle>(null)
+  const [suggested, setSuggested] = useState<string>()
   const pressed = useRef(new Map<string, KeyDown>())
   const letGo = () => {
     for (const down of pressed.current.values()) send.current(keyUp(down))
@@ -172,6 +177,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Even Keel's own keys work only while the keyboard is not the page's.
     event.stopPropagation()
+    if (suggestions.current?.takes(event.nativeEvent) === true) return event.preventDefault()
     const meaning = keyMeaning(event.nativeEvent, mac)
     if (meaning.is === 'field' || meaning.is === 'none') return
     if (meaning.is === 'leave') {
@@ -208,7 +214,8 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
   const fit = Math.min(1, room.width / (shown.width || 1), room.height / (shown.height || 1))
   const size = { width: Math.round(shown.width * fit), height: Math.round(shown.height * fit) }
   const cursor = page?.driver === 'agent' ? page.cursor : null
-  const list = live && page?.picker?.type === 'select' && shown.width > 0 ? page.picker : null
+  const picker = live && shown.width > 0 ? (page?.picker ?? null) : null
+  const pick = (value: string | null) => picker !== null && onInput({ kind: 'pick', id: picker.id, value })
 
   const pointing = usePointing({ mode, pointOf, fit, onLook: (at) => send.current({ kind: 'look', at }), onPick: (at, area) => live && onPick(at, area) })
   useEffect(() => {
@@ -232,14 +239,14 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
         />
         <LiveMarks marks={marks} under={pointing.area ?? under} fit={fit} size={size} onMark={onMark} onPoint={onPoint} />
         {cursor !== null && shown.width > 0 && <AgentCursor cursor={cursor} fit={fit} page={shown} />}
-        {list !== null && (
-          <PageList key={list.id} picker={list} fit={fit} onPick={(value) => onInput({ kind: 'pick', id: list.id, value })} onClosed={() => !coarse && field.current?.focus({ preventScroll: true })} />
-        )}
+        {picker?.type === 'select' && <PageList key={picker.id} picker={picker} fit={fit} onPick={pick} onClosed={() => !coarse && field.current?.focus({ preventScroll: true })} />}
+        {picker?.type === 'datalist' && <PageSuggestions key={picker.id} picker={picker} fit={fit} onPick={pick} onActive={setSuggested} handle={suggestions} />}
       </div>
       <textarea
         ref={field}
         className="live-picture__keys"
         aria-label={t.session.chat.live.keys}
+        aria-activedescendant={suggested}
         defaultValue={NOTHING_TYPED}
         rows={1}
         autoComplete="off"
@@ -254,6 +261,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
           onKeys(true)
         }}
         onBlur={() => {
+          suggestions.current?.close()
           letGo()
           reset()
           onKeys(false)

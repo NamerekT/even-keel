@@ -196,3 +196,142 @@ describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', () => 
     expect(await list()).toMatchObject({ open: true })
   })
 })
+
+/** The browser neither draws such a list in a headless page nor calls its field `:open`. */
+describe.skipIf(engine === undefined)('the suggestions of a field (BTN-2317)', () => {
+  const CITIES = `<style>body{margin:0;height:3000px}body>*{margin:0;position:absolute;left:20px;width:200px;height:30px;box-sizing:border-box}</style>
+<input id="city" aria-label="City" list="cities" style="top:20px"><datalist id="cities"><option value="Berlin" label="Germany"><option value="Bern">Switzerland</option><option>Paris<option value="Bern"><option value=""><option value="Oslo" disabled></datalist>
+<input id="plain" aria-label="Plain" style="top:60px"><input id="late" aria-label="Late" list="found" style="top:100px"><datalist id="found"></datalist>
+<input id="fixed" aria-label="Fixed" list="cities" readonly style="top:140px"><input id="secret" type="password" list="cities" style="top:180px">
+<script>window.said=[];for(const type of ['input','change','keydown'])addEventListener(type,(e)=>said.push(type+' '+e.target.id+' '+(e.key||e.target.value)))
+late.addEventListener('input',()=>setTimeout(()=>{found.innerHTML='<option value="'+late.value+'-1"><option value="'+late.value+'-2">'},700))</script>`
+  const [CITY, PLAIN, LATE, FIXED, SECRET] = [press(100, 35), press(100, 75), press(100, 115), press(100, 155), press(100, 195)]
+  const letter = (char: string) => key(char, `Key${char.toUpperCase()}`, char.toUpperCase().charCodeAt(0), char)
+  let local: Site
+  let browser: Browser
+  let page: Page
+  let picker: Picker
+  const does = async (...batch: TabInput[]) => {
+    for (const input of batch) {
+      picker.heard(input)
+      if (input.kind === 'mouse' && input.type === 'move') await page.mouse.move(input.x, input.y)
+      else if (input.kind === 'mouse') await page.mouse[input.type === 'down' ? 'down' : 'up']()
+      else if (input.kind === 'key') await page.keyboard[input.type](input.key)
+      else if (input.kind === 'text') await page.keyboard.insertText(input.text)
+    }
+    picker.look()
+  }
+  const values = () => picker.now?.options.map((option) => option.value) ?? null
+  const offers = (...wanted: string[]) => vi.waitFor(() => expect(values()).toEqual(wanted), 3_000)
+  const shut = () => vi.waitFor(() => expect(picker.now).toBeNull(), 3_000)
+  /** Longer than every look after an input. */
+  const never = async () => {
+    await pause(600)
+    expect(picker.now).toBeNull()
+  }
+
+  beforeAll(async () => {
+    const other = await site({ '/': CITIES })
+    local = await site({ '/': CITIES, '/around': `<style>body{margin:0}</style><input id="mine" list="own" style="position:absolute;top:500px;left:20px"><datalist id="own"><option>Mine</datalist><iframe src="${other.origin.replace('127.0.0.1', 'localhost')}/" style="position:absolute;left:50px;top:40px;width:500px;height:400px;border:0"></iframe>` })
+    const close = local.close
+    local.close = async () => void (await Promise.all([close(), other.close()]))
+    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+  })
+  afterAll(async () => {
+    await browser?.close()
+    await local.close()
+  })
+  beforeEach(async () => {
+    page = await browser.newPage()
+    await page.goto(`${local.origin}/`)
+    picker = new Picker(page, () => true, () => {})
+  })
+  afterEach(() => page.close())
+
+  it('tells them on a press on the field, each once, with what stands beside the value', async () => {
+    await does(...CITY)
+    await offers('Berlin', 'Bern', 'Paris')
+    expect(picker.now).toMatchObject({ type: 'datalist', name: 'City', value: '', box: { x: 20, y: 20, width: 200, height: 30 } })
+    expect(picker.now!.options).toEqual([
+      { value: 'Berlin', label: 'Berlin', note: 'Germany', group: null, off: false },
+      { value: 'Bern', label: 'Bern', note: 'Switzerland', group: null, off: false },
+      { value: 'Paris', label: 'Paris', group: null, off: false },
+    ])
+  })
+
+  it('keeps those the typed text is found in, and none once it is a suggestion whole', async () => {
+    await does(...CITY, { kind: 'text', text: 'B' })
+    await offers('Berlin', 'Bern')
+    const { id } = picker.now!
+    await does({ kind: 'text', text: 'ern' })
+    await shut()
+    await does(...key('Backspace', 'Backspace', 8))
+    await offers('Berlin', 'Bern')
+    expect(picker.now!.id).not.toBe(id)
+    await does({ kind: 'text', text: ' ger' })
+    await offers('Berlin')
+  })
+
+  it('gives the page the one picked as typed by hand, and does not open again', async () => {
+    await does(...CITY, ...letter('b'))
+    await offers('Berlin', 'Bern')
+    expect(await picker.pick(picker.now!.id, 'Berlin')).toBe(true)
+    await never()
+    expect(await page.evaluate('({ value: city.value, focused: document.activeElement === city, said })')).toEqual({ value: 'Berlin', focused: true, said: ['keydown city b', 'input city b', 'input city Berlin', 'change city Berlin'] })
+  })
+
+  it('closes with nothing picked, the page gets no key of it, and an arrow opens it again', async () => {
+    await does(...CITY)
+    await offers('Berlin', 'Bern', 'Paris')
+    expect(await picker.pick(picker.now!.id, null)).toBe(false)
+    await never()
+    expect(await page.evaluate('said')).toEqual([])
+    await does(...key('ArrowDown', 'ArrowDown', 40))
+    await offers('Berlin', 'Bern', 'Paris')
+  })
+
+  it.each([
+    ['a press beside the field', PLAIN],
+    ['Enter', key('Enter', 'Enter', 13, '\r')],
+    ['Tab', key('Tab', 'Tab', 9)],
+  ])('closes by %s', async (_, batch) => {
+    await does(...CITY)
+    await offers('Berlin', 'Bern', 'Paris')
+    await does(...batch)
+    await shut()
+    await never()
+  })
+
+  it('stays closed on a press elsewhere that leaves the focus in the field', async () => {
+    await page.evaluate("addEventListener('mousedown', (event) => event.target === document.documentElement || event.target === document.body ? event.preventDefault() : undefined)")
+    await does(...CITY)
+    await offers('Berlin', 'Bern', 'Paris')
+    await does(...press(600, 500))
+    await shut()
+    expect(await page.evaluate('document.activeElement.id')).toBe('city')
+    await never()
+  })
+
+  it('waits for the ones the page finds after the typing', async () => {
+    await does(...LATE, ...letter('x'))
+    await offers('x-1', 'x-2')
+  })
+
+  it.each([
+    ['a field that cannot be changed', FIXED],
+    ['a password', SECRET],
+    ['a field without them', PLAIN],
+  ])('tells none for %s', async (_, batch) => {
+    await does(...batch)
+    await never()
+  })
+
+  it("finds them in another site's frame, and leaves them with the focus", async () => {
+    await page.goto(`${local.origin}/around`)
+    await does(...press(150, 75))
+    await offers('Berlin', 'Bern', 'Paris')
+    expect(picker.now!.box).toMatchObject({ x: 70, y: 60 })
+    await does(...press(100, 510), ...letter('m'))
+    await offers('Mine')
+  })
+})

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { ElementHandle, Frame, Page } from 'playwright-core'
 import { functionOf } from './in-page.js'
-import type { PagePicker } from './live.js'
-import { CLOSE_LIST, OFFERS, OPEN_FIELD, PICK } from './person-page.js'
+import type { PagePicker, TabInput } from './live.js'
+import { CLOSE_LIST, OFFERS, openField, PICK } from './person-page.js'
 import { within } from './wait.js'
 
 /** A page that does not say in this long what is open in it is asked again later. */
@@ -11,15 +11,35 @@ const READ_MS = 300
 const LOOKS_MS = [40, 120, 300]
 /** An open list is read again this often: it closes by itself, and its page may change it. */
 const POLL_MS = 300
-/** A page too busy to answer after an input is asked this many times more. */
+/** A page too busy to answer after an input, or one that may still be finding its suggestions, is asked this many times more. */
 const MORE_LOOKS = 5
+
+interface Point {
+  x: number
+  y: number
+}
+
+/** An input that asks for a field's suggestions, `at` — by a press there; `null` — one that sends them away; `undefined` — neither. */
+function askOf(input: TabInput): { at?: Point } | null | undefined {
+  if (input.kind === 'text') return {}
+  if (input.kind === 'mouse' && input.type === 'down') return (input.button ?? 'left') === 'left' ? { at: input } : null
+  if (input.kind === 'touch' && input.type === 'start' && input.points.length === 1) return { at: input.points[0]! }
+  if (input.kind !== 'key' || input.type !== 'down') return undefined
+  if (/^(Escape|Enter|Tab)$/.test(input.key)) return null
+  return input.text !== undefined || /^(Backspace|Delete|ArrowUp|ArrowDown)$/.test(input.key) ? {} : undefined
+}
+
+const holds = (box: NonNullable<Awaited<ReturnType<ElementHandle['boundingBox']>>>, { x, y }: Point) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
 
 /**
  * The list, the calendar or the palette a person opened in a tab (BTN-2316). The browser draws them outside the page, so
- * neither the picture nor the page's own events have them; it does say of the field that it is `:open`.
+ * neither the picture nor the page's own events have them; it does say of the field that it is `:open`. It says nothing
+ * of a field's suggestions (BTN-2317): whether they show goes by the person's inputs.
  */
 export class Picker {
   now: PagePicker | null = null
+  /** The person's last press or key asked for suggestions. */
+  private asked: { at?: Point } | null = null
   private field: ElementHandle | undefined
   private looks: number[] = []
   private more = 0
@@ -32,6 +52,12 @@ export class Picker {
     private readonly watched: () => boolean,
     private readonly changed: (open: boolean) => void,
   ) {}
+
+  /** The person's input, right before the page gets it. */
+  heard(input: TabInput): void {
+    const asked = askOf(input)
+    if (asked !== undefined) this.asked = asked
+  }
 
   /** The person did something that may open or close it. */
   look(): void {
@@ -46,7 +72,8 @@ export class Picker {
       const field = this.field
       if (field === undefined || this.now?.id !== id) return false
       // The browser's window takes the key; with the window closed meanwhile it would be the page's.
-      if ((await this.openIn(await field.ownerFrame())) != null && !(await field.evaluate(functionOf<boolean>(CLOSE_LIST)))) await this.page.keyboard.press('Escape')
+      if ((await this.openIn(await field.ownerFrame(), false)) != null && !(await field.evaluate(functionOf<boolean>(CLOSE_LIST)))) await this.page.keyboard.press('Escape')
+      this.asked = null
       const taken = value !== null && (await field.evaluate(functionOf<boolean>(PICK), value))
       this.tell(null, undefined)
       return taken
@@ -61,7 +88,8 @@ export class Picker {
   }
 
   private async read(): Promise<void> {
-    const found = await Promise.all(this.page.frames().map((frame) => this.openIn(frame)))
+    const { asked } = this
+    const found = await Promise.all(this.page.frames().map((frame) => this.openIn(frame, asked !== null)))
     const field = found.find((each) => each != null)
     if (field == null) {
       if (found.includes(undefined)) return this.again()
@@ -73,6 +101,18 @@ export class Picker {
     if (read === undefined) return this.again()
     const [offers, box, same] = read
     if (box === null) return
+    if (offers.type === 'datalist') {
+      // The person went on meanwhile: the looks after that input tell.
+      if (this.asked !== asked) return
+      // A press elsewhere that left the focus in the field.
+      const away = asked?.at !== undefined && !holds(box, asked.at)
+      if (away || offers.options.length === 0) {
+        this.tell(null, undefined)
+        return away ? undefined : this.again()
+      }
+      // The press has done its work: a page scrolled since takes the field away from under it.
+      this.asked = {}
+    }
     this.tell({ id: same === true ? this.now!.id : randomUUID(), box, ...offers }, field)
   }
 
@@ -89,9 +129,9 @@ export class Picker {
   }
 
   /** `null` — nothing is open there; `undefined` — it did not say. */
-  private async openIn(frame: Frame | null): Promise<ElementHandle | null | undefined> {
+  private async openIn(frame: Frame | null, suggests: boolean): Promise<ElementHandle | null | undefined> {
     if (frame === null) return null
-    return within(frame.evaluateHandle(OPEN_FIELD).then((found) => found.asElement(), () => null), READ_MS)
+    return within(frame.evaluateHandle(openField(suggests)).then((found) => found.asElement(), () => null), READ_MS)
   }
 
   private inTurn<T>(work: () => Promise<T>): Promise<T> {

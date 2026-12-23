@@ -74,7 +74,7 @@ export const liveTabEn = {
   choose: 'Choose…',
   picker: {
     pick: 'Choose',
-    of: { select: 'A list on the page', date: 'A date for the page', 'datetime-local': 'A date and time for the page', month: 'A month for the page', week: 'A week for the page', time: 'A time for the page', color: 'A colour for the page' },
+    of: { select: 'A list on the page', datalist: 'Suggestions of the page', date: 'A date for the page', 'datetime-local': 'A date and time for the page', month: 'A month for the page', week: 'A week for the page', time: 'A time for the page', color: 'A colour for the page' },
   },
   saved: (count: number) => plural('en', count, { one: 'File from the page', other: 'Files from the page' }),
   notSaved: { tooLarge: 'The file is too large and was not saved', broken: 'The download broke off' },

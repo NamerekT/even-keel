@@ -1,5 +1,5 @@
 /** What is read in a page about a person's input and the agent's cursor, as text for the reason of `in-page.ts`. */
-import { PICKED_FIELDS } from './live.js'
+import { MAX_PICK, PICKED_FIELDS } from './live.js'
 
 /** The names of an element for a person and for the agent: never what a field holds. */
 export const NAMED = `
@@ -74,23 +74,50 @@ export const FOCUSED = `(() => {
   return { name: nameOf(element), field: true }
 })()`
 
-/** The focused field of a frame while the browser shows its list, calendar or palette outside the page; one the page draws itself (`base-select`) is in the picture already. */
-export const OPEN_FIELD = `(() => {
+/** The types of a field whose `<datalist>` is suggestions for what is typed, not marks in a window of its own. */
+const SUGGESTED = '/^(text|search|url|tel|email|number)$/'
+
+/**
+ * The focused field of a frame while the browser shows its list, calendar or palette outside the page; one the page draws
+ * itself (`base-select`) is in the picture already. With `suggests` a field with a `<datalist>` too, which is never
+ * `:open` (BTN-2317): whether its suggestions show is the caller's to know.
+ */
+export const openField = (suggests: boolean) => `(() => {
   let element = document.activeElement
   while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement
-  if (!element || !/^(select|input)$/.test(element.localName) || !element.matches(':open')) return null
+  if (!element || !/^(select|input)$/.test(element.localName)) return null
+  // A frame keeps its active element when the focus goes to another one; a field of several values is not completed whole.
+  if (${suggests} && element.list && ${SUGGESTED}.test(element.type) && !element.multiple && !element.readOnly && !element.disabled) return document.hasFocus() ? element : null
+  if (!element.matches(':open')) return null
   if (element.localName === 'input') return ${JSON.stringify(PICKED_FIELDS)}.includes(element.type) ? element : null
   return getComputedStyle(element).appearance === 'base-select' ? null : element
 })()`
 
 const MAX_OPTIONS = 2_000
 const MAX_OPTION_CHARS = 200
+/** Suggestions are told anew at every letter, and typing narrows them. */
+const MAX_SUGGESTIONS = 500
 
-/** What such a field offers. */
+/** What such a field offers. Suggestions are those that hold every typed word; none once the field holds the only one whole. */
 export const OFFERS = `(element) => {
   ${NAMED}
   const cut = (text) => tidy(text).slice(0, ${MAX_OPTION_CHARS})
   const name = nameOf(element)
+  if (element.localName === 'input' && ${SUGGESTED}.test(element.type)) {
+    const words = element.value.toLowerCase().split(/\\s+/).filter(Boolean)
+    const offers = new Map()
+    for (const option of element.list ? element.list.options : []) {
+      const { value } = option
+      if (value === '' || value.length > ${MAX_PICK} || option.disabled || offers.has(value)) continue
+      const label = cut(value)
+      const note = cut(option.label)
+      const text = (value + ' ' + note).toLowerCase()
+      if (words.every((word) => text.includes(word))) offers.set(value, { value, label, ...(note !== '' && note !== label && { note }), group: null, off: false })
+      if (offers.size === ${MAX_SUGGESTIONS}) break
+    }
+    if (offers.size === 1 && offers.has(element.value)) offers.clear()
+    return { type: 'datalist', name, value: '', options: [...offers.values()], min: '', max: '', step: '' }
+  }
   if (element.localName === 'input') return { type: element.type, name, value: element.value, options: [], min: element.min, max: element.max, step: element.step }
   const options = [...element.options].slice(0, ${MAX_OPTIONS}).flatMap((option, index) => {
     if (getComputedStyle(option).display === 'none') return []

@@ -113,10 +113,15 @@ export interface TabCursor {
 
 export const PICKED_FIELDS = ['date', 'datetime-local', 'month', 'week', 'time', 'color'] as const
 
+/** The longest value a `pick` gives back. */
+export const MAX_PICK = 1_000
+
 export interface PickOption {
-  /** Its index in the page's list. */
+  /** Its index in the page's list; of a suggestion — what it puts into the field. */
   value: string
   label: string
+  /** What the page says of a suggestion beside its value. */
+  note?: string
   group: string | null
   /** Shown, but cannot be picked. */
   off: boolean
@@ -125,12 +130,14 @@ export interface PickOption {
 /** A list, a calendar or a palette open in the page: the browser draws it in a window of its own, which the picture does not have (BTN-2316). */
 export interface PagePicker {
   id: string
-  type: 'select' | (typeof PICKED_FIELDS)[number]
+  /** `datalist` — the suggestions of a field the person types in: the keyboard stays with the page (BTN-2317). */
+  type: 'select' | 'datalist' | (typeof PICKED_FIELDS)[number]
   name: string | null
   /** Where the field stands, in the page's CSS pixels. */
   box: { x: number; y: number; width: number; height: number }
+  /** Empty for `datalist`: what is typed is in the picture. */
   value: string
-  /** Of a `select` alone. */
+  /** Of a `select` and a `datalist`. */
   options: PickOption[]
   /** The field's own limits, empty — none. */
   min: string
@@ -387,7 +394,7 @@ function inputOf(raw: unknown): TabInput | undefined {
   if (kind === 'go') return GOES.includes(to as 'back') ? { kind, to: to as 'back' } : undefined
   if (kind === 'url') return typeof url === 'string' && url.length <= MAX_URL ? { kind, url } : undefined
   if (kind === 'name') return typeof name === 'string' && name.length <= MAX_LABEL ? { kind, name: name.replace(/\s+/g, ' ').trim() } : undefined
-  if (kind === 'pick') return isShort(id) && (value === null || isShort(value)) ? { kind, id, value } : undefined
+  if (kind === 'pick') return isShort(id) && (value === null || (typeof value === 'string' && value.length <= MAX_PICK)) ? { kind, id, value } : undefined
   if (kind === 'look') return at === null ? { kind, at } : isSpot(at) ? { kind, at: { x: at.x, y: at.y } } : undefined
   if (kind === 'show') return isPlaceId(id) ? { kind, id } : undefined
   if (kind === 'point') {

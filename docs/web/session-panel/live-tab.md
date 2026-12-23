@@ -10,6 +10,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `LivePicture.tsx` | the picture on a canvas, the mouse, the fingers, the keyboard, the agent's cursor |
 | `liveInput.ts` | keys, clicks and typed text as the channel's input |
 | `LivePicker.tsx` | the page's open list (`PageList`), the card of a date, a time or a colour (`FieldCard`) |
+| `LiveSuggestions.tsx` | the suggestions of the page's field (`PageSuggestions`) |
 | `useLivePlaces.ts` | the two modes of pointing, what a picked place becomes, the tab's half of `ChatPlaces` |
 | `LiveMarks.tsx` | the numbered marks and the frames over the picture, the pointer while a mode is on (`usePointing`) |
 | `LiveFiles.tsx` | the card of a file choice, the files the page gave |
@@ -29,6 +30,8 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 - **A copy** takes the selection the page told of (`PageState.selection`) into the person's clipboard, by Ctrl+C or Cmd+C and by the button that stands in the row while something is selected.
 - **On a phone** a finger is the page's own: it presses and scrolls there. The phone's keyboard comes by its own button in the row, since the page does not say whether the press put the focus into a field.
 - **An open list of a `<select>`** is not in the picture, so `PageList` draws it at the field, with the look and the keys of `Select`, on a phone too (BTN-2316, [how the machine finds it](../../browser/live.md#an-open-list-a-calendar-a-palette)). A press outside, Escape and Tab close it with nothing picked, and the keyboard goes back to the page.
+- **The suggestions of a field with a `<datalist>`** stand at the field the same way, but the keyboard stays with the page, where the person types on (`PageSuggestions`, BTN-2317). The list takes only the up and down arrows without a modifier, Escape, and Enter once an option is marked; the page does not see those presses. Typing narrows the list and takes the mark off. The keyboard gone elsewhere closes it.
+- **The wheel** over either list scrolls the list, not the page under it.
 
 ## Pointing at a place
 
