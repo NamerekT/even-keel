@@ -8,8 +8,9 @@ import { isTaskId } from '../../../src/stats/model.js'
 import type { TaskCard as Card } from '../../../src/tracker/card.js'
 import type { TaskStatus } from '../../../src/tracker/model.js'
 import { CodeBlock } from '../ui/CodeBlock.js'
-import { CardPicture, type PictureSides } from './CardPicture.js'
+import { CardPicture } from './CardPicture.js'
 import { remarkTaskRefs, taskRefParts } from './cardTaskRefs.js'
+import type { PictureSides } from './pictureSizes.js'
 import '../ui/markdown.css'
 
 export function StatusPill({ status }: { status: TaskStatus }) {

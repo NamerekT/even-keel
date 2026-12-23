@@ -1,15 +1,5 @@
 import { useState } from 'react'
-
-export interface PictureSides {
-  width: number
-  height: number
-}
-
-/**
- * The size of each picture once shown, by its address: most trackers' attachments carry none, and a description back
- * from its editor would jump as its pictures load again (BTN-2233). An attachment's file never changes under its address.
- */
-const sizes = new Map<string, PictureSides>()
+import { pictureSize, rememberPicture, type PictureSides } from './pictureSizes.js'
 
 /**
  * A picture inside a card's text: its place shimmers until the first load and is kept at every next one. `size` — what
@@ -19,7 +9,7 @@ export function CardPicture({ src, alt, size }: { src: string; alt: string; size
   const [settled, setSettled] = useState<{ src: string; failed: boolean } | null>(null)
   const done = settled?.src === src
   // A failed picture shows its words: a place of its size would stand empty.
-  const known = done && settled.failed ? undefined : (sizes.get(src) ?? size)
+  const known = done && settled.failed ? undefined : (pictureSize(src) ?? size)
   return (
     <img
       src={src}
@@ -27,9 +17,8 @@ export function CardPicture({ src, alt, size }: { src: string; alt: string; size
       loading="lazy"
       {...known}
       className={done ? 'markdown__picture' : 'markdown__picture markdown__picture--loading'}
-      onLoad={({ currentTarget: { naturalWidth: width, naturalHeight: height } }) => {
-        // An SVG without a size of its own reports none.
-        if (width > 0 && height > 0) sizes.set(src, { width, height })
+      onLoad={({ currentTarget }) => {
+        rememberPicture(src, currentTarget)
         setSettled({ src, failed: false })
       }}
       onError={() => setSettled({ src, failed: true })}

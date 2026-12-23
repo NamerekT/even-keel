@@ -39,6 +39,13 @@ describe('the visual editor keeps what it shows', () => {
     ['links, autolinks and references', '[site](https://example.com "Title"), <https://example.com/x> and [ref][1]\n\n[1]: https://example.com/ref'],
     ['a quote and a rule', '> quoted\n> text\n\n---\n\nafter'],
     ['a hard break', 'line one  \nline two'],
+    ['a picture on its own line', 'Before.\n\n![Screen](/api/tasks/ABC-1/files/ab)\n\nAfter.'],
+    ['a picture inside a sentence', 'look: ![screen](shot.png) here'],
+    ['pictures in a list, a quote and a table', '- ![a](/a)\n- text\n\n  ![b](/b)\n\n> ![c](/c)\n\n| x | y |\n| --- | --- |\n| ![d \\| e](/d) | 2 |'],
+    ['a picture in a numbered list', '1. ![a](/a)\n2. see ![b](/b)'],
+    ['formatting in a numbered list', '1. **bold** and `code`\n2. [link](https://example.com)'],
+    ['a numbered list that starts later', '3. three\n4. four'],
+    ['a picture by reference', '![screen][shot]\n\n[shot]: /files/a_b.png "Title"'],
     ['characters Markdown would read', 'a\\*b, 2 \\* 3, snake\\_case, 1\\. not a list, AT&T, x < y'],
   ]
   it.each(kept)('%s', (_, text) => {
@@ -106,14 +113,42 @@ describe('the visual editor keeps what it shows', () => {
   })
 })
 
+describe('pictures', () => {
+  it.each([
+    '![Экран](/api/tasks/ABC-7/files/picture)',
+    '![a_b *c* `d` \\[1\\] &amp; <e>](/x)',
+    '![](/x)',
+    '![a](<x y.png> "A \\"title\\"")',
+    'one ![a](/a)![b](/b) two',
+    '![a](/a)\n![b](/b)',
+    '![a](/a)\n\n![b](/b)',
+  ])('writes %s back letter for letter', (text) => {
+    expect(roundTrip(text)).toBe(text)
+  })
+
+  it('holds the address and the words of the alternative text', () => {
+    const picture = toDoc('![a \\[1\\] *b* `c` &amp; d_e](/x)').content![0]!.content![0]!
+    expect(picture).toMatchObject({ type: 'picture', attrs: { src: '/x', alt: 'a [1] b c & d_e' } })
+  })
+
+  it('stay plain when the text around them is made bold', () => {
+    const bold = [{ type: 'bold' }]
+    const doc = toDoc('see ![a](/a) here')
+    const content = doc.content![0]!.content!.map((node) => ({ ...node, marks: bold }))
+    expect(editorMarkdown({ ...doc, content: [{ type: 'paragraph', content }] })).toBe('**see** ![a](/a) **here**')
+  })
+})
+
 describe('what the visual editor would drop keeps it to Markdown', () => {
   it.each([
     ['inline HTML', 'some <b>raw</b> text', 'html'],
     ['an HTML block', '<div align="center">\n\nlogo\n\n</div>', 'html'],
     ['a placeholder that reads as a tag', 'the branch btn-<number>', 'html'],
     ['a footnote', 'note[^1]\n\n[^1]: the foot', 'footnote'],
-    ['a picture', 'look: ![screen](shot.png)', 'image'],
+    ['a picture that is a link', '[![badge](/badge.svg)](https://example.com)', 'image'],
+    ['a picture inside bold', '**see ![screen](shot.png)**', 'image'],
     ['an escaped heading mark', '\\# not a heading', 'other'],
+    ['an escaped heading mark next to a picture', '\\# not a heading ![screen](shot.png)', 'other'],
   ] as const)('%s', (_, text, loss) => {
     expect(previewLoss(text)).toBe(loss)
   })
@@ -157,15 +192,8 @@ describe('real texts', () => {
   }, 60_000)
 
   it('most documents of docs/ are kept', () => {
-    let kept = 0
-    let pictured = 0
-    for (const [path, text] of files) {
-      const { loss } = check(path, text)
-      if (loss === 'image') pictured += 1
-      if (loss === null) kept += 1
-    }
-    // Most of the documents are plain Markdown; a drop here means the editor stopped holding something it held. A picture
-    // is refused by design, and the guide's pages gain frames (BTN-1749), so those pages are left out of the share.
-    expect(kept / (files.length - pictured)).toBeGreaterThan(0.7)
+    const kept = files.filter(([path, text]) => check(path, text).loss === null).length
+    // Most of the documents are plain Markdown; a drop here means the editor stopped holding something it held.
+    expect(kept / files.length).toBeGreaterThan(0.7)
   }, 60_000)
 })
