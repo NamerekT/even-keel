@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { connectGithub } from '../github/source.js'
 import { comment, issue as forgejoIssue, WEB } from '../forgejo/fixture.js'
 import { connectForgejo } from '../forgejo/source.js'
+import { issue as jiraIssue } from '../jira/fixture.js'
+import { connectJira } from '../jira/source.js'
 import { hulyImport } from '../huly/import.js'
 import { connectLinear } from '../linear/source.js'
 import type { ImportFile } from './import.js'
@@ -79,6 +81,24 @@ async function forgejoFile(what: Answer): Promise<ImportFile> {
   return (await (await source.importSource!('app')).files('7'))[0]!
 }
 
+async function jiraFile(what: Answer): Promise<ImportFile> {
+  const issue = jiraIssue('ABC-7', { attachment: [{ id: '10001', filename: 'shot.png', mimeType: 'image/png', size: 4 }] })
+  const fetch = async (input: string | URL | Request): Promise<Response> => {
+    const path = new URL(String(input)).pathname.slice('/rest/api/3'.length)
+    if (path.startsWith('/attachment/content/')) return answer(what)
+    if (path === '/myself') return Response.json({ accountId: 'a-bot', displayName: 'Bot' })
+    if (path === '/issueLinkType') return Response.json({ issueLinkTypes: [{ name: 'Blocks' }] })
+    if (path === '/search/jql') return Response.json({ issues: [issue] })
+    if (path === '/priority/search') return Response.json({ values: [] })
+    if (path === '/project/ABC') return Response.json({})
+    if (path === '/project/ABC/versions') return Response.json([])
+    throw new Error(`unexpected call: ${path}`)
+  }
+  const values = { JIRA_URL: 'https://example.atlassian.net', JIRA_EMAIL: 'john.doe@example.com', JIRA_TOKEN: 'example-token' }
+  const source = await connectJira({ values, projects: { app: { key: 'ABC' } } }, 5_000, fetch as typeof globalThis.fetch, () => {})
+  return (await (await source.importSource!('app')).files(issue.id))[0]!
+}
+
 /** Huly's storage is no HTTP of ours: a file it has not is its `NotFoundError`, the rest its other failures. */
 async function hulyFile(what: Answer): Promise<ImportFile> {
   const source = hulyImport({
@@ -105,6 +125,7 @@ const ADAPTERS: { name: string; file(what: Answer): Promise<ImportFile> }[] = [
   { name: 'github', file: githubFile },
   { name: 'linear', file: linearFile },
   { name: 'forgejo', file: forgejoFile },
+  { name: 'jira', file: jiraFile },
   { name: 'huly', file: hulyFile },
 ]
 

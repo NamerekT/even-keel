@@ -164,3 +164,10 @@ describe('markdownToAdf', () => {
     expect(adfToMarkdown(markdownToAdf(markdown))).toBe(markdown)
   })
 })
+
+describe('a picture of another site', () => {
+  it('stands by its own address', () => {
+    const node = { type: 'doc', content: [{ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'external', url: 'https://example.com/a.png', alt: 'chart' } }] }] }
+    expect(adfToMarkdown(node)).toBe('![chart](https://example.com/a.png)')
+  })
+})

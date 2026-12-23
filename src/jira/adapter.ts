@@ -12,6 +12,7 @@ export const jira: TrackerAdapter = {
   mcpServer: 'jira',
   editsTasks: true,
   moves: true,
+  imports: true,
   logsTime: true,
   // Atlassian's MCP server takes an API token only as a Basic header of the e-mail and the token.
   mcpValues: {

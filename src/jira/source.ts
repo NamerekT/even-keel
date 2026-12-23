@@ -3,16 +3,19 @@ import { changedLabels } from '../tracker/labels.js'
 import { fail } from '../notice/notice.js'
 import { commentsAfterId } from '../tracker/comments.js'
 import { subtaskRef } from '../tracker/card.js'
+import { fileGone, type ImportGone } from '../tracker/import.js'
 import { entryMinutes, numberIn, parseTaskId, uniqueStatuses, type StatusCategory, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { adfToMarkdown, markdownToAdf } from './adf.js'
-import { JiraApi, JiraHttpError } from './api.js'
+import { JiraApi, JiraHttpError, siteUrl } from './api.js'
 import { jiraEditor, type JiraIssueType } from './editor.js'
+import { jiraImport, type JiraLinkType } from './import.js'
 import {
   BLOCKS,
   CARD_FIELDS,
   earliestVersion,
   hasChildIssues,
+  IMPORT_FIELDS,
   jiraStatus,
   milestoneOf,
   priorityFor,
@@ -20,7 +23,9 @@ import {
   toCard,
   toTrackerTask,
   type JiraAttachment,
+  type JiraAuthor,
   type JiraComment,
+  type JiraHistory,
   type JiraIssue,
   type JiraRef,
   type JiraStatus,
@@ -50,9 +55,9 @@ const PAGE = 100
 const PARENTS_CHUNK = 50
 
 export async function connectJira(settings: JiraSettings, timeoutMs: number, fetchImpl: typeof fetch = fetch, log: (line: string) => void = console.log): Promise<TaskSource> {
-  const { api } = await JiraApi.open(settings.values, timeoutMs, fetchImpl)
+  const { api, user: viewer } = await JiraApi.open(settings.values, timeoutMs, fetchImpl)
 
-  const { issueLinkTypes } = await api.rest<{ issueLinkTypes: { name: string }[] }>('/issueLinkType')
+  const { issueLinkTypes } = await api.rest<{ issueLinkTypes: JiraLinkType[] }>('/issueLinkType')
   if (!issueLinkTypes.some((type) => sameName(type.name, BLOCKS))) throw fail('jira.blocksType', { types: issueLinkTypes.map((type) => type.name).join(', ') })
 
   let priorities: Promise<Priority[]> | null = null
@@ -140,6 +145,36 @@ export async function connectJira(settings: JiraSettings, timeoutMs: number, fet
       if (page.comments.length === 0 || startAt >= page.total) break
     }
     return comments
+  }
+
+  async function historyOf(id: string): Promise<JiraHistory[]> {
+    const history: JiraHistory[] = []
+    for (;;) {
+      const page = await api.rest<{ values: JiraHistory[]; total: number }>(`${issuePath(id)}/changelog?startAt=${history.length}&maxResults=${PAGE}`)
+      history.push(...page.values)
+      if (page.values.length === 0 || history.length >= page.total) return history
+    }
+  }
+
+  /** On the contract of `ImportFile.read`. */
+  async function download(id: string): Promise<{ type: string; bytes: Uint8Array } | ImportGone> {
+    try {
+      const response = await api.request(`/rest/api/3/attachment/content/${encodeURIComponent(id)}?redirect=false`)
+      return { type: response.headers.get('content-type') ?? '', bytes: new Uint8Array(await response.arrayBuffer()) }
+    } catch (error) {
+      if (error instanceof TrackerNotFound || (error instanceof JiraHttpError && fileGone(error.status))) return { gone: error.message }
+      throw error
+    }
+  }
+
+  /** Whether anyone logged work in the project; with time tracking off JQL refuses the field with a 400. */
+  async function hasWorklogs(key: string): Promise<boolean> {
+    try {
+      return (await api.rest<{ issues: unknown[] }>('/search/jql', 'POST', { jql: `project = "${key}" AND timespent > 0`, fields: ['summary'], maxResults: 1 })).issues.length > 0
+    } catch (error) {
+      if (error instanceof JiraHttpError && error.status === 400) return false
+      throw error
+    }
   }
 
   /**
@@ -399,6 +434,29 @@ export async function connectJira(settings: JiraSettings, timeoutMs: number, fet
         if (error instanceof JiraHttpError && (error.status === 403 || (error.status === 400 && error.fields.length === 0))) return false
         throw error
       }
+    },
+
+    async importSource(project) {
+      const key = keyOf(project)
+      const [{ lead }, timeReports] = await Promise.all([api.rest<{ lead?: JiraAuthor | null }>(`/project/${encodeURIComponent(key)}`), hasWorklogs(key)])
+      return jiraImport({
+        site: siteUrl(settings.values),
+        key,
+        viewer: viewer.accountId,
+        user: lead?.accountId ?? null,
+        timeReports,
+        linkTypes: issueLinkTypes,
+        async issues() {
+          const issues = await search(`project = "${key}" ORDER BY key`, IMPORT_FIELDS)
+          await resolveStatuses(issues)
+          return issues
+        },
+        priorities: order,
+        versions: () => versionsOf(key),
+        comments: (id) => commentsOf(id),
+        history: historyOf,
+        download,
+      })
     },
 
     close: async () => {},

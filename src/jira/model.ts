@@ -30,6 +30,7 @@ export interface JiraVersion {
   releaseDate?: string
   released?: boolean
   archived?: boolean
+  description?: string
 }
 
 export interface JiraAttachment {
@@ -58,6 +59,16 @@ export interface JiraFields {
   resolutiondate?: string | null
   /** When the issue last changed. */
   updated?: string | null
+  created?: string
+  /** Who filed the issue; `reporter` may be changed later, this one not. */
+  creator?: JiraAuthor | null
+  /** When the issue last went into the category of its status. */
+  statuscategorychangedate?: string | null
+}
+
+export interface JiraAuthor {
+  accountId?: string
+  displayName?: string
 }
 
 export interface JiraIssue {
@@ -68,14 +79,24 @@ export interface JiraIssue {
 
 export interface JiraComment {
   id: string
-  author?: { displayName?: string } | null
+  author?: JiraAuthor | null
   created: string
   body?: AdfNode | null
+}
+
+/** One entry of an issue's change log: what one person changed at once. */
+export interface JiraHistory {
+  id: string
+  author?: JiraAuthor | null
+  created: string
+  /** `field`, `fieldId`, `fieldtype`, `from`, `fromString`, `to`, `toString`; read them only as own properties. */
+  items: Readonly<Record<string, unknown>>[]
 }
 
 /** The fields a task of the chain needs; the card adds the description and the files. */
 export const TASK_FIELDS = ['summary', 'status', 'priority', 'labels', 'fixVersions', 'parent', 'issuelinks', 'subtasks', 'issuetype', 'timetracking', 'components', 'resolutiondate', 'updated']
 export const CARD_FIELDS = [...TASK_FIELDS, 'description', 'attachment']
+export const IMPORT_FIELDS = [...CARD_FIELDS, 'created', 'creator', 'statuscategorychangedate']
 
 /** The link type the chain orders by; it is found by this name, so a site that renamed it has no blockers (`jira.blocksType`). */
 export const BLOCKS = 'Blocks'
@@ -136,7 +157,7 @@ export function milestoneOf(version: JiraVersion | null): TaskMilestone | null {
   return version === null ? null : { label: version.name, targetDate: version.releaseDate ? Date.parse(version.releaseDate) : null }
 }
 
-const isBlocks = (link: JiraLink) => sameName(link.type.name, BLOCKS)
+export const isBlocks = (link: JiraLink) => sameName(link.type.name, BLOCKS)
 
 /**
  * `children` — how many issues have this one as their parent; Jira lists only sub-tasks on the issue itself. Of an

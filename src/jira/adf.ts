@@ -84,6 +84,8 @@ function quote(text: string): string {
 
 function mediaText(node: AdfNode, media: MediaLink): string {
   const alt = typeof node.attrs?.alt === 'string' && node.attrs.alt !== '' ? node.attrs.alt : 'file'
+  // A picture of another site is no attachment: it stands by its own address.
+  if (node.attrs?.type === 'external' && typeof node.attrs.url === 'string') return `![${alt}](${node.attrs.url})`
   const link = media({ id: String(node.attrs?.id ?? ''), alt })
   if (link === null) return `(attachment: ${alt})`
   return `${link.image ? '!' : ''}[${alt}](${link.url})`

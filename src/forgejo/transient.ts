@@ -1,7 +1,8 @@
 import { TrackerRateLimited } from '../tracker/rate-limit.js'
 import { ForgejoHttpError } from './api.js'
 
-const NETWORK = /fetch failed|socket hang up|terminated|\bECONN(RESET|REFUSED|ABORTED)\b|\bETIMEDOUT\b|\bEPIPE\b|\bEAI_AGAIN\b/i
+/** The words of a failure of the network itself. */
+export const NETWORK = /fetch failed|socket hang up|terminated|\bECONN(RESET|REFUSED|ABORTED)\b|\bETIMEDOUT\b|\bEPIPE\b|\bEAI_AGAIN\b/i
 
 /**
  * A refusal of Forgejo that passes by itself (`ImportSource.transient`): its rate limit, a 5xx, a timeout, the network.
