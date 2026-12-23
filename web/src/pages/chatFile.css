@@ -173,6 +173,12 @@
   right: var(--space-8);
 }
 
+/* On a phone the button goes under the words: beside them it leaves a command half the width. */
+.file-band .ui-band__text {
+  flex-basis: 24em;
+  gap: var(--space-6);
+}
+
 .file-band__error {
   color: var(--error-fg);
 }
