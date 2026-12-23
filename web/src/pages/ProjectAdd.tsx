@@ -36,7 +36,8 @@ import { ProjectSummary } from './ProjectSummary.js'
 import { FieldHead, Row, Section, SwitchField } from './settingsParts.js'
 import { ruleChoicesOf } from './settingsRows.js'
 import { providerOptions } from './settingsRun.js'
-import { ListTable } from './settingsTable.js'
+import { TagList } from './TagList.js'
+import { tagsOf } from './tagRows.js'
 import type { Draft } from './settingsDraft.js'
 import { TableDraft, tablesValid } from './settingsTableDraft.js'
 import { setupLine } from './Setup.js'
@@ -326,8 +327,8 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
             <Glide className="glide--wide">
               {(milestonesOpen || trackerShared || fields.milestones.trim() !== '' || tableDraft.adding?.milestones !== undefined) && (
                 <div className="settings__field">
-                  <FieldHead label={t.settings.rule.requiredMilestones} hint={t.wizard.milestonesHint} />
-                  <ListTable
+                  <FieldHead label={t.settings.rule.requiredMilestones} hint={t.wizard.milestonesHint} count={tagsOf(fields.milestones).length} />
+                  <TagList
                     field="milestones"
                     label={t.settings.rule.requiredMilestones}
                     value={fields.milestones}

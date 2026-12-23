@@ -10,6 +10,7 @@ import { EXECUTION_MODES } from '../../../src/agent/providers.js'
 import { CliSourceChoice } from '../layout/CliSource.js'
 import type { CliSource } from '../layout/cliLock.js'
 import { cliText } from '../layout/cliText.js'
+import { DEFAULT_RISKY, isRisky } from '../../../src/browser/risky.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { CI_KINDS, type CiKind } from '../../../src/ci/model.js'
 import { CLAUDE } from '../../../src/claude/name.js'
@@ -70,13 +71,15 @@ import { LaunchProfiles } from './LaunchProfiles.js'
 import { profileGroup, ProfileRules } from './ProfileRules.js'
 import { profileAddOf } from './pullFix.js'
 import { openTab, SHARED_SCOPE, useDraft, useTab } from './settingsStore.js'
-import { ListTable, RowsTable } from './settingsTable.js'
+import { RowsTable } from './settingsTable.js'
 import { invalidPending, TableDraft, validateTables } from './settingsTableDraft.js'
 import { SettingsNav } from './SettingsNav.js'
 import { SettingsProfiles } from './SettingsProfiles.js'
 import { ClassifierSettings } from './SettingsSecrets.js'
 import { SignInSettings } from './SignInSettings.js'
 import { TallySettings } from './TallyChoice.js'
+import { TagList } from './TagList.js'
+import { tagsOf } from './tagRows.js'
 import { StateDbSettings } from './StateDbSettings.js'
 import { NoticeSettings } from './NoticeSettings.js'
 import { BackupStatus } from './BackupStatus.js'
@@ -476,18 +479,21 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           />
           {modesFailure}
           <div className={marks.box('hiddenSkills')}>
-            <FieldHead label={t.shared.hiddenSkills} hint={t.shared.hiddenSkillsHint} mark={marks.note('hiddenSkills')} />
-            <HiddenSkills state={state} value={text('hiddenSkills')} onChange={(value) => edit('hiddenSkills', value)} />
+            <FieldHead label={t.shared.hiddenSkills} hint={t.shared.hiddenSkillsHint} count={tagsOf(text('hiddenSkills')).length} mark={marks.note('hiddenSkills')} />
+            <HiddenSkills state={state} value={text('hiddenSkills')} invalid={errorOf('hiddenSkills') !== null} onChange={(value) => edit('hiddenSkills', value)} />
             <FieldNote error={errorOf('hiddenSkills')} />
           </div>
           <div className={marks.box('browserRisky')}>
-            <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} mark={marks.note('browserRisky')} />
-            <ListTable
+            <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} count={tagsOf(text('browserRisky')).length} mark={marks.note('browserRisky')} />
+            <TagList
               field="browserRisky"
               label={t.shared.browserRisky}
               value={text('browserRisky')}
               add={t.shared.browserRiskyAdd}
               empty={t.shared.browserRiskyEmpty}
+              factory={DEFAULT_RISKY}
+              finds={(word, label) => isRisky(label, [word])}
+              invalid={errorOf('browserRisky') !== null}
               onChange={(value) => edit('browserRisky', value)}
             />
             <FieldNote error={errorOf('browserRisky')} />
@@ -605,14 +611,15 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     signIn: () => (
       <Section title={t.shared.sections.addresses}>
         <div className={marks.box('allowedHosts')}>
-          <FieldHead label={t.shared.allowedHosts} hint={t.shared.allowedHostsHint} mark={marks.note('allowedHosts')} />
-          <ListTable
+          <FieldHead label={t.shared.allowedHosts} hint={t.shared.allowedHostsHint} count={tagsOf(text('allowedHosts')).length} mark={marks.note('allowedHosts')} />
+          <TagList
             field="allowedHosts"
             label={t.shared.allowedHosts}
             value={text('allowedHosts')}
             add={t.shared.allowedHostsAdd}
             empty={t.shared.allowedHostsEmpty}
             mono
+            invalid={errorOf('allowedHosts') !== null}
             onChange={(value) => edit('allowedHosts', value)}
           />
           <FieldNote error={errorOf('allowedHosts')} />

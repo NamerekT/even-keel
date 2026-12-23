@@ -86,12 +86,15 @@ import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
 import { withFakeLanding } from './fakeLandings.js'
+import { withFakeLists } from './fakeLists.js'
 import { withEnglishContent } from './fakeEnglish.js'
 import { fakeLaunches, fakeState, withFakeSpent, KEY_LIMIT_AGENTS } from './fakeState.js'
 
 const TICK_MS = 2_000
 const ANSWER_MS = 300
 const SLOW_VOCABULARY_MS = 4000
+/** How long the skills to suggest are read under `?lists=reading`. */
+const SLOW_LISTS_MS = 8000
 const SLOW_SAVE_MS = 3_000
 const SAVES = new Set(['settings', 'project/settings', 'profiles/rules', 'profiles/moves'])
 const CLOSE_TICKS = 5
@@ -306,6 +309,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('config') === 'broken' && current.state !== null) {
     current.state.configError = notice('config.statusBoth', { project: 'ABC', status: 'In Review' })
   }
+  if (params.has('lists') && current.state !== null) current.state = withFakeLists(current.state, params.get('lists')!)
   if (params.get('projects') === 'none' && current.state !== null) current.state = fakeNoProjects(current.state)
   if (params.get('projects') === 'many' && current.state !== null) current.state = withManyProjects(current.state)
   if (params.get('projects') === 'one' && current.state !== null) current.state = withOneProject(current.state)
@@ -1004,6 +1008,7 @@ export function createFakeSource(search: string): LiveSource {
     badgeUrl: (project, theme, still) => fakeBadgeUrl(current.state, project, theme, still),
     tools: async (project) => {
       await answer()
+      if (params.get('lists') === 'reading') await new Promise((resolve) => setTimeout(resolve, SLOW_LISTS_MS))
       return current.state?.projects.includes(project) ? fakeTools(project, current.state.trimTools, params.get('tools'), current.state.config.projects[project]?.git === false) : null
     },
     card: async (task) => {

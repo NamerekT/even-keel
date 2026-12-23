@@ -27,8 +27,11 @@ BTN-337.
 
 ## Tables and selects
 
-- A list field is an editable table (`web/src/pages/settingsTable.tsx`): `ListTable` for one column, `RowsTable` for several. A cell edits in place, long text wraps, the trash removes a row, the last row adds one once its cells are filled (Enter, or Ctrl+Enter in a multiline cell; Enter never submits the form).
-- A column takes `suggest` (a `SuggestField`, free input still allowed, the values other rows took left out) or `options` (a select); the first column is the key and cannot repeat.
+- A list of single values is `TagList` (`web/src/pages/TagList.tsx`, BTN-2357): the hidden skills, the button words, the allowed addresses and sites, the milestones. How it looks and what its keys do is in [`docs/design/fields.md`](../design/fields.md#controls); what is counted without the page is in `tagRows.ts` (order, search, repeats, rows), and what needs measured widths in `tagLayout.ts`.
+  - The order shown is not the order stored: with `factory` the user's own values stand first and those Even Keel came with follow by the alphabet of the page's language, while a tag keeps its place in the setting (`Tag.at`). A factory value put back goes to its factory place (`withTag`), so the list equals the factory one again and is no change.
+  - `finds` widens the search beyond a part of the value: a button's text finds the word that catches it, by the service's own `isRisky`.
+  - The `hidden` of the tags belongs to `layTags`, never to React: measuring needs every tag shown first.
+- A list of several columns is an editable table, `RowsTable` (`web/src/pages/settingsTable.tsx`). A cell edits in place, long text wraps, the trash removes a row, the last row adds one once its cells are filled (Enter, or Ctrl+Enter in a multiline cell; Enter never submits the form). A column may take `options` (a select); the first column is the key and cannot repeat.
 - The field values stay '\n' texts in the draft (`rowsOf`, `linesText`, `pairOf` in `settingsRows.ts`).
 - A select across the page is `web/src/ui/Select.tsx`, not a native `<select>`: a combobox button with a listbox in a `popover` portalled to the button's closest `<dialog>`, else to `document.body`. The reasons: inside a `<label>` a press on an option would click the button again, and a modal dialog makes everything outside it inert, so a list in the body would show over the task card but take no clicks. Keys are in `selectKeys.ts`; Escape closes only the list.
 - An option may carry an `icon` before its label and an `aside` after it (a muted `.select__note`, the unsaved dot), both shown in the button too.
@@ -61,7 +64,8 @@ BTN-128, `web/src/pages/settingsDraft.ts` (pure, with tests); `settingsStore.ts`
 
 - `Draft.adding` keeps a table's unfinished row with its field (`PendingRow`: cells, encoded field value, validity and whether validation was shown). Text other than whitespace starts a row; an automatically chosen select does not. The field and tab become changed immediately.
 - `sent` includes the row without requiring Add, while `edited` and `reverted` clear it with the field. A rejected save keeps the row and its validation; `rebase` clears it once the stored value matches the whole submitted field. Navigation keeps it in `settingsStore`, and reloading drops it.
-- `TableDraft` supplies the draft to `RowsTable` and `ListTable`. Incomplete rows and duplicate keys block submission; leaving the adding row or pressing Save marks its missing cells with the field-error style. Whitespace is trimmed on submission. Add and Enter still append a row and clear the adding cells (Ctrl/Command+Enter in multiline cells).
+- `TagList` keeps a typed text as the pending row only while it finds nothing in the list: a text that finds something is a search, and counted as pending it would mark the setting changed and be saved with it.
+- `TableDraft` supplies the draft to `RowsTable` and `TagList`. In a `RowsTable` incomplete rows and duplicate keys block submission; leaving the adding row or pressing Save marks its missing cells with the field-error style. Whitespace is trimmed on submission. Add and Enter still append a row and clear the adding cells (Ctrl/Command+Enter in multiline cells).
 - Source windows also validate pending rows in their other tabs and open the tab holding the error. The project wizard keeps its table input with its other fields and includes it in both checking and adding. A milestone mode uses the pending value too; explicitly changing the mode or restoring inheritance applies to that whole value.
 
 ## Token fields

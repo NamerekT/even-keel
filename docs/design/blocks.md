@@ -1,6 +1,6 @@
 # Design: blocks
 
-The shared blocks of the page and how each looks. The index and the check of a screen are [`docs/design.md`](../design.md); the values are in [`tokens.md`](tokens.md), the fields of a form in [`fields.md`](fields.md).
+The shared blocks of the page and how each looks. The index and the check of a screen are [`docs/design.md`](../design.md); the values are in [`tokens.md`](tokens.md), the fields of a form in [`fields.md`](fields.md), the tips in [`tips.md`](tips.md).
 
 Take the component that exists — the shared ones are in `web/src/ui/blocks.tsx`, styled by `web/src/ui/blocks.css` (`ui-*` classes) — rather than inventing a variant. A page adds a class of its own for what is its own (`className`), it does not redraw the block. Where an item has two parts, the first is the rule every screen follows, the second (**How**) is what one needs who changes the component.
 
@@ -101,6 +101,7 @@ Kept as they were by BTN-2099; the user decides for each whether it stays or mov
 | `.task-card__close` | `card.css`, task card | 32 px; hover `--surface-muted` and `--fg` |
 | `.task-card__remove` | `cardEdit.css`, card links, attachments, comments | 24 px |
 | `.rows__button` | `settings.css`, rule and settings tables | hover red (`--lamp-error`) |
+| `.tag-list__remove` | `tagList.css`, a tag of a list setting | 24 px, round; hover red (`--lamp-error`) |
 | `.settings__undo` | `settings.css`, a field's undo | 22 px, icon `--accent`; hover `--surface-muted` and `--fg` |
 | `.rule-table__reset` | `ruleForm.css`, rule table | 24 px; hover `--surface-muted` and `--fg` |
 | `.project__refresh` | `project.css`, project head | colour inherited; hover `--surface-muted` and `--fg` |
@@ -120,16 +121,3 @@ Kept as they were by BTN-2099; the user decides for each whether it stays or mov
 | `.setup-radio` | `setup.css`, the setup's accounts | a radio, not an icon button; 28 px |
 | `.ask__pencil` | `ask.css`, question's free answer | not a button, a 28 px filled mark |
 | `.live-mark` | `liveTab.css`, a remark's number on a page | a 24 px round number over somebody else's page: `--light-accent` with a white ring in both themes |
-
-## Tips
-
-An explanation or a quiet detail is a tip, not a line of text. Every tip is built on `useTip` (`web/src/ui/useTip.ts`); what a field's "?" holds is in [`fields.md`](fields.md), how a tip of several facts reads is "Facts are never glued" in [`docs/design.md`](../design.md).
-
-- **Tip** — `Tipped` (`web/src/ui/Tipped.tsx`) opens once the pointer has rested on it `OPEN_DELAY_MS` (700 ms), so a pass of the mouse over a row opens nothing, and at once on the keyboard's focus (`:focus-visible`: a focus a closed window gives back opens nothing) or a press, a second tap of a finger closing it; it fades in through `fast`; a tip open or closed within `WARM_MS` (300 ms) makes the next pointed one open at once — that state is the page's, shared by every tip (EKR-28, the pattern of Windows, macOS and VS Code). It closes `CLOSE_DELAY_MS` after the pointer leaves the anchor. A control whose press does its work now takes `acts`: the press shuts the tip instead of opening it, or on a phone the tip stays over the page for seconds.
-- **No native `title`** in or around a tip's anchor: it is too slow and goes unnoticed, and inside our tip's anchor or around it both would open at once, the system's over ours (EKR-146). What the `title` said goes into the tip as a line of its own (a chain row's priority under its cache ring); `npm run shot` lists any such place as `double`.
-- **A tip of text takes no pointer** (`pointer-events: none` on `.tip`, `.help__tip`, `.panel__split`, BTN-208) and its text cannot be selected: its popover sits inside the anchor in the DOM, so a pointer over it would keep the anchor hovered and the tip open. Only a tip with buttons takes the pointer — the related tasks of `Links` (`.links__tip`).
-- **The "?" of a setting** (`HelpTip`) is a toggletip: only a press opens and closes it, Escape and a press outside close it, pointing and focus do nothing.
-- **Action with help** — `ButtonWithTip` (`web/src/ui/ButtonWithTip.tsx`) joins an action button to a separate `?` button at its right edge. The main action keeps its handler; the help opens as `HelpTip` does. Both buttons remain in the Tab order, except while the action waits.
-  - **Busy** (BTN-2046) — while the action is `aria-busy` the pair reads as one button of the same width, the spinner in its middle (BTN-1711): the `?` keeps its slot, fill and edge, only its icon slides out right and fades, and the divider goes; the busy 0.85 is on the whole pair. The `?` is `inert` then — out of the Tab order, not pressable — and its open tip closes. The motion is `fast` and waits `fast` first, as the spinner and the label's fade do, so an answer within 150 ms moves nothing; the way back has no wait. Reduced motion only fades the icon.
-  - **How:** `ButtonWithTip` watches the action's `aria-busy` itself, so a caller only marks its button. No overlay over the `?`: it showed a hairline at a fractional scale. A filled pair's divider is the `?`'s inset shadow, and its slot slides 1 px over the action; an outlined pair's divider is the action's right border, dropped by width (a transparent side leaves gaps at the corners) while the slot takes the pixel back. Check a seam at `--scale 1.25` and `1.5` too.
-- **Closing** — every tip closes on a scroll that moves its anchor and on a new width of the window; a scroll inside the tip or of a box elsewhere keeps it open, and so does a phone's keyboard hiding as the "?" is pressed (EKR-210). The rule is the lists' own, `keepBeside` ([`fields.md`](fields.md), "An open list and the keyboard"). A tip that fits neither under its anchor nor above it is never cut: it stands whole over the anchor, as what is cut off could not be scrolled to.

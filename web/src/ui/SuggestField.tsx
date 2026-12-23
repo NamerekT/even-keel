@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { CheckIcon } from './icons.js'
@@ -38,6 +38,8 @@ interface SuggestFieldProps {
   saving?: boolean
   /** The values in the list in monospace, as the field shows them. */
   mono?: boolean
+  /** The box the field stands in: the list opens beside the whole of it, as wide as it. */
+  anchor?: RefObject<HTMLElement | null>
   /** The options are still read: the list opened meanwhile shows the loader and glides to them once they come (BTN-1257). */
   loading?: boolean
   /** The most rows the list shows, the best fits of the typed text: thousands of options would stall the page. */
@@ -55,12 +57,13 @@ interface SuggestFieldProps {
  * replaces it; the list opened by focus, a click or an arrow shows every option and narrows only once the user types.
  * The list opens in the top layer like `Select`'s. Arrows move through it, Enter picks, Escape closes the list alone.
  */
-export function SuggestField({ value, options, onChange, id, className = '', label, placeholder, invalid = false, disabled = false, saving = false, mono = false, loading = false, limit, onKeyDown, onBlur, onPick }: SuggestFieldProps) {
+export function SuggestField({ value, options, onChange, id, className = '', label, placeholder, invalid = false, disabled = false, saving = false, mono = false, anchor, loading = false, limit, onKeyDown, onBlur, onPick }: SuggestFieldProps) {
   const [open, setOpen] = useState(false)
   // `null` until the user types: the list then shows every option, whatever the field holds.
   const [typed, setTyped] = useState<string | null>(null)
   const [active, setActive] = useState(-1)
   const field = useRef<HTMLInputElement>(null)
+  const beside = () => anchor?.current ?? field.current
   const popup = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   // A press that focuses the field: its release would drop the selection the focus made.
@@ -83,7 +86,7 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
 
   useLayoutEffect(() => {
     const element = popup.current
-    const owner = field.current
+    const owner = beside()
     if (!visible || element === null || owner === null) return
     element.showPopover()
     const leave = keepBeside(owner, element, () => place(element, owner.getBoundingClientRect()), () => setOpen(false))
@@ -95,11 +98,14 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
 
   // Typing narrows the list; it is placed again, so one opened above the field stays glued to it.
   useLayoutEffect(() => {
-    const owner = field.current
+    const owner = beside()
     if (visible && popup.current !== null && owner !== null) place(popup.current, owner.getBoundingClientRect())
   }, [visible, shown.length])
 
-  useListGlide(popup, look, (element) => field.current !== null && place(element, field.current.getBoundingClientRect()))
+  useListGlide(popup, look, (element) => {
+    const owner = beside()
+    if (owner !== null) place(element, owner.getBoundingClientRect())
+  })
 
   useEffect(() => {
     const byPointer = pointed.current

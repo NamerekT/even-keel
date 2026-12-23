@@ -24,7 +24,8 @@ import {
 } from './ruleRows.js'
 import { FieldHead, FieldNote, HelpTip, Inherit, linesOf, Section, type Marks, type RuleKey } from './settingsParts.js'
 import { withoutListed } from './settingsRows.js'
-import { ListTable } from './settingsTable.js'
+import { TagList } from './TagList.js'
+import { tagsOf } from './tagRows.js'
 import { useTableDraft } from './settingsTableDraft.js'
 import './ruleForm.css'
 
@@ -307,7 +308,7 @@ export function MilestoneFields({ level, rules, inherited, origins, milestones, 
     put(withMilestoneMode(effective, next))
   }
   const list = (key: MilestoneKey, other: MilestoneKey) => (
-    <ListTable
+    <TagList
       field={key}
       label={t.settings.rule[key]}
       value={text(key)}
@@ -315,9 +316,14 @@ export function MilestoneFields({ level, rules, inherited, origins, milestones, 
       empty={t.settings.milestonesEmpty}
       suggest={withoutListed(milestones, text(other))}
       reading={reading}
+      invalid={errorOf(`chain.${key}`) !== null}
       onChange={(value) => onEdit([[key, value]])}
     />
   )
+  const count = (key: MilestoneKey) => {
+    const names = tagsOf(text(key)).length
+    return names > 0 && <span className="count-badge">{names}</span>
+  }
   return (
     <div className={marks.box(['requiredMilestones', 'excludedMilestones'])}>
       <div className={own || level === 'shared' ? 'rule-take' : 'rule-take rule-table__inherited'} role="radiogroup" aria-label={t.settings.milestones}>
@@ -328,6 +334,7 @@ export function MilestoneFields({ level, rules, inherited, origins, milestones, 
             <label key={each} className="settings__check" title={off ? onlyUnavailable : undefined}>
               <input type="radio" name={`${id}-mode`} checked={mode === each} disabled={off} onChange={() => pick(each)} />
               {t.settings.milestoneMode[each]}
+              {each === mode && each !== 'all' && count(each === 'only' ? 'requiredMilestones' : 'excludedMilestones')}
             </label>
           )
         })}
@@ -348,7 +355,7 @@ export function MilestoneFields({ level, rules, inherited, origins, milestones, 
       {mode === 'only' && list('requiredMilestones', 'excludedMilestones')}
       {(mode === 'except' || rules.excludedMilestones.length > 0) && (
         <>
-          {mode === 'only' && <span className="rule-milestones__lead">{t.settings.milestonesBut}</span>}
+          {mode === 'only' && <span className="rule-milestones__lead">{t.settings.milestonesBut} {count('excludedMilestones')}</span>}
           {list('excludedMilestones', 'requiredMilestones')}
         </>
       )}
