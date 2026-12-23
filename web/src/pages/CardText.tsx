@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
@@ -73,10 +73,14 @@ function markdownOf(prefixes: Set<string>, localFiles: Set<string>, onOpen: (tas
       : (alt ? <span className="markdown__image">[{alt}]</span> : null),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   }
-  return {
-    render: (text: string) => <div className="markdown task-card__markdown">
+  // Parsed once per text: the card renders again on every state event (EKR-255).
+  const Text = memo(({ text }: { text: string }) => (
+    <div className="markdown task-card__markdown">
       <Markdown remarkPlugins={[remarkGfm, [remarkTaskRefs, prefixes]]} rehypePlugins={[rehypeRaw, rehypeSanitize]} components={components}>{text}</Markdown>
-    </div>,
+    </div>
+  ))
+  return {
+    render: (text: string) => <Text text={text} />,
     plain: (text: string) => taskRefParts(text, prefixes).map((part, i) => part.type === 'link' ? reference(part.url, i) : part.value),
   }
 }

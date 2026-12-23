@@ -7,7 +7,8 @@ import { blockMetered, sessionCache, taskTitle, type ChainBlock, type ReadyButto
 import { ActionMeter, CacheRing } from '../ui/BlockMetrics.js'
 import { IntoChainIcon, OutOfChainIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
-import { useLive } from '../live/context.js'
+import { useLivePart } from '../live/context.js'
+import { still } from '../ui/still.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { MachineTag } from '../ui/MachineTag.js'
 import { Links } from '../ui/Links.js'
@@ -71,11 +72,15 @@ interface BlockProps {
   onCard: (task: string) => void
 }
 
-/** A task's row of the chain. */
-export function Block(props: BlockProps) {
+/** A task's row of the chain. A row with a session or a start shows how long they last, so it is drawn on every event. */
+export const Block = still(BlockRow, ({ block }) => block.session !== null || block.start !== null || block.current)
+
+function BlockRow(props: BlockProps) {
   const { project, block, search, number, waits, links, scale, tier, rails, kin, marks, grouped, still, focused, movable, relation, dropped, arrival, offset, onHover, onDismiss, onReassign, ready, onReady, onAim, onUnready, onCard } =
     props
-  const { state } = useLive()
+  const accounts = useLivePart((state) => (block.session === null ? undefined : state?.account.accounts))
+  // The refusal's tip names projects by their labels: a renamed one draws the row anew.
+  useLivePart((state) => (ready === null ? undefined : state?.projectLabels))
   const classes = ['block', `block--${block.lamp}`, `block--${tier}`, `block--priority-${block.priority}`]
   if (isRework(block.labels)) classes.push('block--rework')
   if (block.question) classes.push('block--question')
@@ -97,7 +102,7 @@ export function Block(props: BlockProps) {
   // The task's own lane waits out a limit for it (`limitHeld`, `block.limit`), as after Even Keel stopped its session (BTN-1936).
   const hold = block.lamp === 'limit' ? block.limit : null
   const acting = metered !== null && showsAction(tier, metered.lamp, hold !== null)
-  const action = metered === null ? null : rowAction(metered, hold, new Date(), state?.account.accounts ?? [])
+  const action = metered === null ? null : rowAction(metered, hold, new Date(), accounts ?? [])
   if (acting) classes.push('block--acting')
   // The ring takes the place of the current row's ▶, or the empty one of a row without a number.
   const ring = metered !== null && (block.current || number === undefined) ? sessionCache(metered) : null
@@ -264,10 +269,11 @@ export function Block(props: BlockProps) {
 
 /** A row's piece of its family's rail; while the parent is known, a press on the rail opens it among the parents (BTN-1041). */
 function RailLink({ project, rail }: { project: string; rail: Rail }) {
-  const { state } = useLive()
+  const parents = useLivePart((state) => state?.parents?.[project])
+  const tasks = useLivePart((state) => state?.tasks)
   const location = useLocation()
-  const parent = state?.parents?.[project]?.find((task) => task.id === rail.family)
-  const name = t.chain.family(rail.family, parent?.title ?? taskTitle(state?.tasks, project, rail.family))
+  const parent = parents?.find((task) => task.id === rail.family)
+  const name = t.chain.family(rail.family, parent?.title ?? taskTitle(tasks, project, rail.family))
   const style = { '--lane': rail.lane, '--family': `var(--family-${rail.hue})` } as CSSProperties
   return (
     <>

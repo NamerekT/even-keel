@@ -387,6 +387,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 490 | [A read from a session's machine ended by its deadline](unverified/sessions.md#a-read-from-a-sessions-machine-ended-by-its-deadline-ekr-237) | anyone downloading large files of sessions on another machine over a slow uplink | the file breaks off; download it on the machine itself | — |
 | 491 | [A shared file's late text under a finger on an iPhone](unverified/page.md#a-shared-files-late-text-under-a-finger-on-an-iphone-ekr-250) | anyone on an iPhone flicking a chat again before it stops, or on an older iOS, while the text of its shared `.md` files is still loading (one flick on iOS 27 checked) | the text jumps once by the file's height; scroll on | — |
 | 508 | [A task card scrolls smoothly over a working page](unverified/page.md#a-task-card-scrolls-smoothly-over-a-working-page-ekr-254) | anyone reading a task card on a large page while sessions work | the card scrolls in jerks, as before; nothing is lost | — |
+| 509 | [A state update costs a short frame](unverified/page.md#a-state-update-costs-a-short-frame-ekr-255) | anyone with a large project page open while sessions work | the page stutters at each update, as before; or a row shows old data until a reload | — |
 
 ### Waiting for the event / not checked by choice
 

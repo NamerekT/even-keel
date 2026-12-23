@@ -39,6 +39,7 @@ import { spentHeld, type LimitRefusal } from './limitMessages.js'
 import { CacheFact, ContextFact, ModelFact, TipValue, TokensFact } from './SessionFacts.js'
 import { useTaskHistory } from './taskHistory.js'
 import { CarryWait } from './CarryWait.js'
+import { feedKeys } from './feedKeys.js'
 import { useFeedPin } from './feedPin.js'
 import './facts.css'
 
@@ -721,6 +722,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
   const [whole, setWhole] = useState(false)
   const open = onChat ?? (() => setWhole(true))
   const marks = minuteMarks(lines.map((line) => line.at))
+  const keys = feedKeys(lines)
 
   useLayoutEffect(pin, [lines])
 
@@ -755,7 +757,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
           }}
         >
           {lines.map((line, index) => (
-            <li key={`${line.at}-${index}`} className={`feed__line feed__line--${line.kind}`}>
+            <li key={keys[index]} className={`feed__line feed__line--${line.kind}`}>
               <FeedTime at={line.at} shown={marks[index]!} />
               <FeedText line={line} />
             </li>

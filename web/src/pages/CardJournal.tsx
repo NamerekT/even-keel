@@ -8,6 +8,7 @@ import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { EvenKeelIcon, SendIcon, TrashIcon } from '../ui/icons.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
+import { still } from '../ui/still.js'
 import { HelpTip } from './settingsParts.js'
 import { CardChanges } from './CardChanges.js'
 import { dropDraft, readDraft, writeDraft } from './cardDrafts.js'
@@ -62,6 +63,7 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
               render={render}
               onRemove={editor !== null && item.comment.journal?.by === 'person' ? () => setRemoving(item.comment.journal!.id) : null}
               busy={editor?.busy ?? false}
+              today={new Date().toDateString()}
             />
           ))}
         </ol>
@@ -76,7 +78,18 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
   )
 }
 
-function Entry({ comment, render, onRemove, busy }: { comment: TaskComment; render: (text: string) => ReactNode; onRemove: (() => void) | null; busy: boolean }) {
+interface EntryProps {
+  comment: TaskComment
+  render: (text: string) => ReactNode
+  onRemove: (() => void) | null
+  busy: boolean
+  /** A moment of today is shown without its date: a new day draws the entry anew. */
+  today: string
+}
+
+const Entry = still(EntryRow)
+
+function EntryRow({ comment, render, onRemove, busy, today }: EntryProps) {
   const author = journalAuthor(comment, { ...t.card.journal, noAuthor: t.card.noAuthor })
   const model = journalModel(comment.journal?.model)
   const at = new Date(comment.at).toISOString()
@@ -102,7 +115,7 @@ function Entry({ comment, render, onRemove, busy }: { comment: TaskComment; rend
       {replies.length > 0 && (
         <ol className="task-card__comments task-card__replies" aria-label={t.card.replies(replies.length)}>
           {replies.map((reply, index) => (
-            <Entry key={index} comment={reply} render={render} onRemove={null} busy={busy} />
+            <Entry key={index} comment={reply} render={render} onRemove={null} busy={busy} today={today} />
           ))}
         </ol>
       )}
