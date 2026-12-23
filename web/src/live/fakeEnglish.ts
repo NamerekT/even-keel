@@ -42,6 +42,7 @@ const ENGLISH: Record<string, string> = {
   'Удобство страницы': 'Page comfort',
   'Первый запуск': 'First run',
   'Читаю описание задачи и вложения.': 'Reading the task description and attachments.',
+  'Вот логи и снимок порядка.': 'Here are the logs and a shot of the order.',
   'Задача связана с ABC-7, `ABC-9` и XYZ-2 другого проекта, см. [ABC-3](https://example.com/ABC-3). QQQ-12 и ABC-99999 — не задачи.':
     'The task relates to ABC-7, `ABC-9` and XYZ-2 of another project, see [ABC-3](https://example.com/ABC-3). QQQ-12 and ABC-99999 are no tasks.',
   'Порядок строится топологической сортировкой, цикл сейчас роняет сервер. Сначала тест на цикл.':
