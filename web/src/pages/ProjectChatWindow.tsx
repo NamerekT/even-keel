@@ -357,6 +357,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           reason={locked ?? (sending ? t.session.chat.sending : null)}
           sendTip={sendTip}
           replies={{ blocks, onKeep: keepBlock, onDrop: dropBlock, handle: replies }}
+          packages={{ chat, session, onChanged }}
         />
       )}
       {parts.status}

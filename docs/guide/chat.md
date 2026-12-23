@@ -24,7 +24,7 @@ On a phone the reply box is one line while it is empty: `+`, the hint, the micro
 
 Files you attach land in the task's `.temp/inbox/`, where the session reads them:
 
-- **`+`** picks a file. On a phone it offers Camera, Photos and Files (on an iPhone or iPad Camera and Photos or files, which opens the system menu of the photo library, the camera and files), and Paste for a picture in the clipboard, which a phone keyboard cannot paste into the field itself; the browser asks once to let the page read the clipboard.
+- **`+`** picks a file; in a project chat it opens a menu with **Attach files** and the [chat's packages](project-chats.md#in-a-chat). On a phone it offers Camera, Photos and Files (on an iPhone or iPad Camera and Photos or files, which opens the system menu of the photo library, the camera and files), and Paste for a picture in the clipboard, which a phone keyboard cannot paste into the field itself; the browser asks once to let the page read the clipboard.
 - **Ctrl+V** pastes a file or a screenshot straight from the clipboard.
 - **Dropping** a file on the window attaches it.
 

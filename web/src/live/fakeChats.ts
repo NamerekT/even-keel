@@ -2,6 +2,7 @@ import type { ChatCard, ChatChoice, ChatMachine, ChatMachines, ChatPage } from '
 import { fail } from '../../../src/notice/notice.js'
 import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import type { EvenKeelState, SessionView } from '../../../src/state.js'
+import { chatSwitches } from '../pages/chatPackages.js'
 import { BUSY_MS, busyEvent } from './fakeBusyChats.js'
 import { FAKE_PERMISSION } from './fakeChat.js'
 import { session } from './fakeSessions.js'
@@ -209,6 +210,23 @@ function longModelChat(state: EvenKeelState, project: string): ChatCard {
   })
 }
 
+/** `?chats=tools`: OpenCode, whose change of packages rereads the chat, a browser of its own on (BTN-2320). */
+function toolsChat(state: EvenKeelState, project: string): ChatCard {
+  return card(state, project, {
+    id: fakeChatId(project, 0x204),
+    title: 'Pick the tools for the export',
+    agent: 'opencode',
+    account: accountOf(state, 'opencode', 'opencode'),
+    model: 'deepseek/deepseek-v4.1-flash',
+    effort: 'medium',
+    context: { tokens: 80_000, window: 131_072 },
+    last: { from: 'agent', text: 'The export reads the tasks and writes one file.', at: ago(1) },
+    lastAt: ago(1),
+    sessionId: `${project}-chat-session-tools`,
+    packages: { 'browser@example': true },
+  })
+}
+
 /**
  * A letter of a fake chat's mailbox: the working chat's is waiting with a picture (BTN-1431), the cold Codex one's came
  * back (BTN-1346).
@@ -232,7 +250,8 @@ function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<Ch
 
 /**
  * The project chats of `dev:fake` (BTN-1231): `?chats=none` — none, `?chats=many` — a dozen active ones, `?chats=long`
- * an OpenCode one with a long model name first, `?chats=packages` a last choice and the first chat with packages of their own, `?chats=empty`
+ * an OpenCode one with a long model name first, `?chats=packages` a last choice and the first chat with packages of their own, `?chats=tools` an OpenCode one
+ * whose session works with packages of its own (with `?packages=chat`), `?chats=empty`
  * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`), `?chats=busy` — two sessions
  * work, end their turns and are written to by themselves (`fakeBusyChats.ts`); by default four active (waiting, answered unread, working, cold on
  * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
@@ -242,11 +261,13 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
   const turns = mode === 'live' ? new FakeTurns() : null
   const lists = new Map<string, { active: ChatCard[]; archived: ChatCard[]; choice: ChatChoice | null }>()
   let made = 0
+  /** What the `tools` chat's session works with: the servers on as the page loaded, until its next message. */
+  let started: string[] | null = null
 
   const listOf = (state: EvenKeelState, project: string) => {
     let list = lists.get(project)
     if (list === undefined) {
-      const cards = mode === 'none' ? [] : mode === 'long' ? [longModelChat(state, project), ...active(state, project)] : active(state, project)
+      const cards = mode === 'none' ? [] : mode === 'long' ? [longModelChat(state, project), ...active(state, project)] : mode === 'tools' ? [toolsChat(state, project), ...active(state, project)] : active(state, project)
       // `?chats=empty`: an untitled chat with no session yet, its menu offers Delete (BTN-1775).
       if (mode === 'empty') cards.unshift(card(state, project, { id: fakeChatId(project, 0x201), title: null, state: 'new', context: null, last: null, sessionId: null, lastAt: ago(2) }))
       // `?chats=columns`: the cards' shared columns (BTN-2069) — a cold chat on a long machine and account names, its own
@@ -367,12 +388,19 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
      * session works, so its window shows the turn line (BTN-1427). The others have none, as a session gone quiet; `ids`
      * names every chat session whose view the state drops first.
      */
-    sessions(): { ids: Set<string>; views: SessionView[] } {
+    sessions(state: EvenKeelState): { ids: Set<string>; views: SessionView[] } {
       const cards = [...lists.values()].flatMap((list) => list.active)
       const ids = new Set(cards.flatMap((card) => (card.sessionId === null ? [] : [card.sessionId])))
       const views = cards.flatMap((card): SessionView[] => {
         if (card.sessionId === null) return []
         const own = { sessionId: card.sessionId, agent: card.agent, account: card.account, model: card.model, effort: card.effort, branch: null }
+        if (mode === 'tools' && card.id === fakeChatId(card.project, 0x204)) {
+          const on = chatSwitches(state.packages, card.project, card.packages ?? {}).filter((row) => row.enabled && !row.builtIn).map((row) => row.name)
+          started ??= on
+          const changed = on.length !== started.length || on.some((name) => !started!.includes(name))
+          const packages = { active: started, failed: ['browser@example'], ...(changed && { wanted: on }) }
+          return [{ ...session(card.id, card.context?.tokens ?? 0, card.state === 'working' ? 'working' : 'waiting'), ...own, waitingFor: null, cache: null, toolsBreakCache: true, packages }]
+        }
         if (card.state === 'working') return [{ ...session(card.id, card.context?.tokens ?? 0, 'working'), ...own }]
         if (card.cutOff === true) return [{ ...session(card.id, card.context?.tokens ?? 0, 'waiting'), ...own, cutOff: true }]
         // `?chats=permission`: the first chat's session waits on a tool call to approve (BTN-1769).
@@ -511,6 +539,12 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
       const id = String(body.id ?? '')
       if (name === 'chats/read') {
         replace(id, { unread: false })
+        return true
+      }
+      if (name === 'chats/packages') {
+        const own = body.packages as Record<string, boolean>
+        replace(id, { packages: Object.keys(own).length > 0 ? own : undefined })
+        changed()
         return true
       }
       if (name === 'chats/send') {

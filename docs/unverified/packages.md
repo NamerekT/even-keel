@@ -96,6 +96,8 @@ A package turned on or off reaches the running sessions without a word to them (
 - `reloadPlugins` loads an added plugin's skills and hooks into a live SDK session and leaves the plugin's own MCP servers off, as at a start;
 - Copilot keeps its prompt cache over a change when its MCP tools are `deferred` (tool search, Claude models and new GPT ones), and loses it once per change otherwise.
 
+The menu under a chat's `+` (BTN-2320) warns of the reread by the last assumption: a Copilot chat's price line was seen only as the fold's answer on the fixtures `test/fixtures/cli/copilot/`, whose baselines hold no MCP tool, never on a real session. If wrong, the line is missing where the cache is lost, or shows where it is kept.
+
 If wrong, the session goes without the package's tools, or sees ones that answer "turned off", until its next start; a message after a stop of the session brings the current set.
 
-To check, on the bench hub: a Claude chat over `--bg`, idle, with a bridged server's package turned on, then off, and a question about its tools after each; the same mid-turn; one over the Agent SDK with a plugin package that has skills and a server; a Copilot chat on a paid plan, the cached tokens of the turn before and after a switch.
+To check, on the bench hub: a Claude chat over `--bg`, idle, with a bridged server's package turned on, then off, and a question about its tools after each; the same mid-turn; one over the Agent SDK with a plugin package that has skills and a server; a Copilot chat on a paid plan, the cached tokens of the turn before and after a switch, and the price line in its `+` menu against them.

@@ -7,6 +7,8 @@ import { FoldPresence } from '../ui/Fold.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { SendIcon, SlashIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
+import { ChatAttach } from './ChatAttach.js'
+import type { PackagesOwner } from './ChatPackageList.js'
 import { AttachButton, FileStrip } from './ComposerFiles.js'
 import { useChatDraft, type DraftOwner } from './useChatDraft.js'
 import { takenFiles } from './chatFiles.js'
@@ -37,10 +39,12 @@ interface BoxProps {
   menu?: ChatMenu | null
   /** The reply blocks over the field (BTN-2218); absent — none. */
   replies?: Replies
+  /** The project chat whose packages stand under the "+" (BTN-2320); absent — the "+" is for files alone. */
+  packages?: PackagesOwner
 }
 
 /** The field of a chat with its reply blocks, files, attach and command buttons and the send button: the same in an open and a shut chat. */
-export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given, replies: gathered }: BoxProps) {
+export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given, replies: gathered, packages }: BoxProps) {
   const coarsePointer = useCoarsePointer()
   // A phone has no `/` button (BTN-1947): its row is "+", the field, the microphone and send; a typed `/` opens the menu.
   const narrow = useNarrow()
@@ -82,7 +86,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
         <FileStrip files={files} sending={sending} onRemove={(index) => onFiles((now) => now.filter((_, at) => at !== index))} />
       )}
       <div ref={row} className={`chat__row${asOpened ? ' chat__row--as-opened' : ''}`}>
-        <AttachButton sending={sending} onAttach={attach} />
+        {packages === undefined ? <AttachButton sending={sending} onAttach={attach} /> : <ChatAttach owner={packages} sending={sending} onAttach={attach} />}
         {/* The slot narrows to nothing once the field holds text (BTN-2122): the field takes its place, the shut button is no Tab stop. */}
         {menu !== null && !narrow && (
           <span className={`chat__slash-slot${gone ? ' chat__slash-slot--gone' : ''}${placed.current ? '' : ' chat__slash-slot--still'}`}>

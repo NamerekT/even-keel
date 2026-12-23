@@ -55,6 +55,43 @@ export function chatPackageGroups(view: PackagesView, project: string, own: OwnP
   return groups.filter((group) => group.rows.length > 0)
 }
 
+/**
+ * What an open chat may switch (BTN-2320): its installed packages with an MCP server and the built-in one, on first and
+ * by name within each part. A package of skills alone is not here: the chat's `/` menu shows those.
+ */
+export function chatSwitches(view: PackagesView, project: string, own: OwnPackages): ChatPackageRow[] {
+  const shown = new Set(view.packages.filter((each) => each.builtIn || (each.installed && each.servers.length > 0)).map((each) => each.name))
+  return chatPackageGroups(view, project, own)
+    .flatMap((group) => group.rows)
+    .filter((row) => shown.has(row.name))
+    .sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.label.localeCompare(b.label))
+}
+
+/** The order an open list keeps, whatever is switched in it: a row must not leave from under the pointer. */
+export const heldOrder = (rows: readonly ChatPackageRow[]): string[] => rows.map((row) => row.name)
+
+/** The rows in the held order; one that came since stands at the end. */
+export function inOrder(rows: readonly ChatPackageRow[], order: readonly string[]): ChatPackageRow[] {
+  const place = (row: ChatPackageRow) => {
+    const at = order.indexOf(row.name)
+    return at === -1 ? order.length : at
+  }
+  return [...rows].sort((a, b) => place(a) - place(b))
+}
+
+/** The chat's own choice after a press on the row's switch: a value the project gives anyway is no choice of the chat. */
+export function toggled(own: OwnPackages, row: ChatPackageRow): OwnPackages {
+  const next = !row.enabled
+  return withChoice(own, row.name, next === row.above.enabled ? 'inherit' : next ? 'on' : 'off')
+}
+
+const MOST_ROWS = 10.5
+
+/** How many rows a list shows in `room` px: always a half at the end, so the cut row tells there is more below. */
+export function fittingRows(room: number, rowHeight: number): number {
+  return Math.min(MOST_ROWS, Math.max(1, Math.floor(room / rowHeight - 0.5)) + 0.5)
+}
+
 /** The chat's own values of packages the project no longer has: out of the catalog or removed. The session gets none. */
 export function goneChoices(view: PackagesView, project: string, own: OwnPackages): { name: string; on: boolean }[] {
   const cells = view.projects[project]?.cells ?? {}

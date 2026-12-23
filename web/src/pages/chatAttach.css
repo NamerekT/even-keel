@@ -1,0 +1,99 @@
+/* The menu of a project chat's "+" with a mouse (BTN-2320): two short lines, and the chat's packages beside them. */
+.chat-attach {
+  display: flex;
+  flex: none;
+}
+
+/* While the menu is up the "+" keeps the look of a pointed one. */
+.chat__attach[aria-expanded='true'] {
+  background: var(--surface-muted);
+  color: var(--fg);
+}
+
+/* The popover itself is only the place: what is beside its two boxes belongs to the page under it. */
+.attach-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: var(--text-14)/1.45 var(--font);
+  pointer-events: none;
+}
+
+.attach-menu__columns {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-6);
+}
+
+.attach-menu__items,
+.attach-menu__list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  pointer-events: auto;
+  animation: appear var(--motion-appear) ease-out;
+}
+
+.attach-menu__items {
+  width: 216px;
+  padding: var(--space-4);
+}
+
+/* Two classes: the ⋯ menu's line, which it builds on, may come later in the cascade. */
+.attach-menu .attach-menu__item {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.attach-menu__item[aria-expanded='true'] {
+  background: var(--surface-muted);
+}
+
+.attach-menu__count {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.attach-menu__aside {
+  rotate: -90deg;
+}
+
+.attach-menu__list {
+  width: 328px;
+  padding: var(--space-8) 0 0 var(--space-12);
+}
+
+.attach-menu__list > :not(.chat-packages__rows) {
+  margin-right: var(--space-12);
+}
+
+/* The head and the price line stay; the rows scroll under them, cut in the middle of one while there are more. */
+.attach-menu__list > .chat-packages__rows {
+  max-height: calc(var(--packages-rows, 10.5) * var(--packages-row));
+  padding-right: calc(var(--space-12) - var(--pane-scrollbar));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 600px) {
+  .attach-menu__columns {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attach-menu__items,
+  .attach-menu__list {
+    animation: none;
+  }
+}

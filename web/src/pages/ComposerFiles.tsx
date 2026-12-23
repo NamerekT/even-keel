@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useImperativeHandle, useReducer, useRef, useState, type ReactNode, type Ref } from 'react'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { BottomSheet } from '../ui/BottomSheet.js'
@@ -17,8 +17,20 @@ const ICONS: Record<AttachSourceId, ReactNode> = { camera: <CameraIcon />, photo
 /** A file's name cut to this many characters on its tile. */
 const STEM = 12
 
-function FileInput({ source, label, disabled, onFiles }: { source: AttachSource; label: string; disabled?: boolean; onFiles: (files: File[]) => void }) {
+/** Any file: what the "+" picks with a mouse. */
+export const FILES = ATTACH_SOURCES.find((source) => source.id === 'files')!
+
+interface FileInputProps {
+  source: AttachSource
+  label: string
+  disabled?: boolean
+  onFiles: (files: File[]) => void
+  ref?: Ref<HTMLInputElement>
+}
+
+export function FileInput({ source, label, disabled, onFiles, ref }: FileInputProps) {
   const input = useRef<HTMLInputElement>(null)
+  useImperativeHandle(ref, () => input.current!, [])
   useEffect(() => {
     // A picker closed without a file fires a bubbling `cancel` at the input: the sheet or the task card around it,
     // both dialogs, would take it for their own Escape and close (BTN-1907).
@@ -46,7 +58,7 @@ function FileInput({ source, label, disabled, onFiles }: { source: AttachSource;
 }
 
 /**
- * The "+" of the chat field. With a mouse it opens the file picker at once; on a touch screen it opens a sheet of
+ * The "+" of a field that takes files; a project chat's has its packages too (`ChatAttach`). With a mouse it opens the file picker at once; on a touch screen it opens a sheet of
  * Camera, Photos and Files (on iOS Camera and one tile of photos or files, `sheetSources`), since a plain file input
  * there offers the camera and the file manager but no gallery, and Paste where the browser can read the clipboard: a phone keyboard's clipboard panel pastes no picture into a textarea.
  * `className` is the look of the field it stands in and `title` the sheet's: the chat's, or the description editor's (BTN-1533).
@@ -64,14 +76,13 @@ export function AttachButton({
 }) {
   const coarse = useCoarsePointer()
   const [menu, setMenu] = useState(false)
-  const files = ATTACH_SOURCES.find((source) => source.id === 'files')!
   const look = `${className} chat__attach${sending ? ' chat__attach--off' : ''}`
   if (!coarse) {
     return (
       <Tipped inline acts align="start" tip={t.session.chat.attach}>
         <label className={look}>
           <PlusIcon />
-          <FileInput source={files} label={t.session.chat.attach} disabled={sending} onFiles={onAttach} />
+          <FileInput source={FILES} label={t.session.chat.attach} disabled={sending} onFiles={onAttach} />
         </label>
       </Tipped>
     )
@@ -99,7 +110,15 @@ export function AttachButton({
   )
 }
 
-function AttachSheet({ title, onPick, onClose }: { title: string; onPick: (files: File[]) => void; onClose: () => void }) {
+interface SheetProps {
+  title: string
+  onPick: (files: File[]) => void
+  onClose: () => void
+  /** What stands under the tiles. */
+  children?: ReactNode
+}
+
+export function AttachSheet({ title, onPick, onClose, children }: SheetProps) {
   const [reader] = useState(clipboardReader)
   const [reading, setReading] = useState(false)
   const [note, setNote] = useState<'empty' | 'denied' | null>(null)
@@ -149,6 +168,7 @@ function AttachSheet({ title, onPick, onClose }: { title: string; onPick: (files
                 {note === 'empty' ? text.pasteEmpty : text.pasteDenied}
               </p>
             )}
+            {children}
           </>
         )
       }}
