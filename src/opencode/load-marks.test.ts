@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { TurnRegistry } from '../codex/turns.js'
 import { NoticeError } from '../notice/notice.js'
 import { OpenCodeCli } from './cli.js'
+import { claudeRules } from './rules-v2.js'
+
+vi.mock('./rules-v2.js', async (original) => ({ ...await original<typeof import('./rules-v2.js')>(), claudeRules: vi.fn() }))
 
 const roots: string[] = []
 const pids: number[] = []
@@ -73,6 +76,19 @@ it("takes a turn once every plugin has left its mark, a new session's and a resu
   expect(await cli.resume(home, 'ses_1', start)).toBe('ses_1')
   expect(marked()).toBe(2)
   expect(started()!.args).toEqual(expect.arrayContaining(['-s', 'ses_1', '--standalone']))
+}, 40_000)
+
+it("names the worktree's rules and turns OpenCode's own search off only where it would find others", async () => {
+  const { cwd, cli, home, start } = setup(`
+    fs.writeFileSync('given.json', JSON.stringify({ off: process.env.OPENCODE_DISABLE_CLAUDE_CODE_PROMPT ?? null, instructions: JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).instructions ?? null }))
+    mark(owed); say({ type: 'step_start' })
+  `)
+  const given = () => JSON.parse(readFileSync(join(cwd, 'given.json'), 'utf8')) as unknown
+  await cli.launch(home, start)
+  expect(given()).toEqual({ off: null, instructions: null })
+  vi.mocked(claudeRules).mockReturnValueOnce(['/work/demo/CLAUDE.md'])
+  await cli.launch(home, start)
+  expect(given()).toEqual({ off: '1', instructions: ['/work/demo/CLAUDE.md'] })
 }, 40_000)
 
 it('kills a turn whose model began without a plugin and names the plugin', async () => {

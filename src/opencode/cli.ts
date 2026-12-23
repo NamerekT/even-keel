@@ -23,6 +23,7 @@ import { binaryPath, samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { credentialTable } from './credentials-v2.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
+import { errorV1, standingRetry } from './errors-v2.js'
 import { authFile, copilotTokenOf, databaseFile, keepOwnInstructions, parseAuth, readAuth } from './home.js'
 import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
@@ -32,6 +33,7 @@ import { plainRules } from '../tools/ruleDelivery.js'
 import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
 import { missingPlugins, ownPlugin, pluginFiles, pluginFolders, type PluginEntry } from './plugins.js'
+import { claudeRules, NO_CLAUDE_RULES } from './rules-v2.js'
 import { LOGIN_METHODS_V2, replaceTableKey, signedInSince, signOut, type AuthCommand } from './sign-ins-v2.js'
 import { foldSession } from './transcript.js'
 import { MajorVersions } from './version.js'
@@ -64,7 +66,8 @@ export const SESSION_MODE = 'default'
 /**
  * A rejected `ask` (OpenCode's default `read` rules ask for `*.env` and `*.env.*`) and a dismissed question end the
  * turn without it: the session would stand waiting with no question (EKR-119). With it the model gets the rejection
- * as the tool's error and goes on. A Protection `deny` never ends the turn either way.
+ * as the tool's error and goes on. A Protection `deny` never ends the turn either way. OpenCode 2 always goes on and
+ * takes the key for an unknown one, so its config has none.
  */
 const CONTINUE_ON_DENY = { experimental: { continue_loop_on_deny: true } }
 
@@ -141,7 +144,7 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
     ...(rules.bash.length > 0 ? { bash: Object.fromEntries(rules.bash.map(pattern => [pattern, 'deny'])) } : {}),
     ...Object.fromEntries(rules.tools.map(tool => [tool, 'deny'])),
   }
-  const config: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json', permission, ...CONTINUE_ON_DENY }
+  const config: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json', permission, ...(marks === undefined ? CONTINUE_ON_DENY : {}) }
   if (start.mcp !== undefined) {
     const own = Object.fromEntries(projectServers.map((name) => [name, { enabled: false }]))
     const gateway = Object.fromEntries(start.mcp.map((server) => [gatewayName(server), { type: 'remote', url: server.url, enabled: true }]))
@@ -157,6 +160,11 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
 
 /** The tools `Agent.write`'s turn may not use: it only reads, with Read, Grep and Glob. */
 const WRITE_DENIED = ['edit', 'bash', 'webfetch', 'websearch', 'task', 'todowrite', 'skill', 'external_directory']
+/**
+ * The same for OpenCode 2, which has more tools that write or go outside and may bring new ones: only the reading ones
+ * are allowed, the last rule that matches wins.
+ */
+const READ_ALLOWED = { '*': 'deny', read: { '*': 'allow', '*.env': 'deny', '*.env.*': 'deny', '*.env.example': 'allow' }, glob: 'allow', grep: 'allow' }
 
 /**
  * OpenCode 2's way to `--pure`, a flag it does not have, and to MCP servers turned off: it skips an `mcp` entry of
@@ -176,8 +184,7 @@ export function writeArgs(model: string | null, major = 1): string[] {
 export function writeConfig(projectServers: string[], major = 1): string {
   const config: Record<string, unknown> = {
     $schema: 'https://opencode.ai/config.json',
-    permission: Object.fromEntries(WRITE_DENIED.map((tool) => [tool, 'deny'])),
-    ...CONTINUE_ON_DENY,
+    ...(major >= 2 ? { permission: READ_ALLOWED } : { permission: Object.fromEntries(WRITE_DENIED.map((tool) => [tool, 'deny'])), ...CONTINUE_ON_DENY }),
   }
   if (major >= 2) config.policies = WRITE_POLICIES
   else if (projectServers.length > 0) config.mcp = Object.fromEntries(projectServers.map((name) => [name, { enabled: false }]))
@@ -213,7 +220,7 @@ export function parseWriteAnswer(stdout: string, model: string | null, durationM
 }
 
 function errorOf(error: unknown): string {
-  const value = (error ?? {}) as { name?: unknown; data?: { message?: unknown } }
+  const value = errorV1((error ?? {}) as Record<string, unknown>, Date.now()) as { name?: unknown; data?: { message?: unknown } }
   if (typeof value.data?.message === 'string' && value.data.message !== '') return value.data.message
   return typeof value.name === 'string' ? value.name : 'the turn failed'
 }
@@ -277,12 +284,19 @@ export interface TurnError {
   error: Record<string, unknown>
 }
 
-/** The error event a turn of the session ended on, read from the end of its output: an error is always the last event. */
+/** The error a turn of the session ended or stands on, read from the end of its output: it is always the last event. */
 export function turnError(tail: string, sessionId: string): TurnError | undefined {
   const event = lastEvent(tail)
-  if (!['error', STREAM_ERROR_EVENT].includes(String(event?.type)) || event?.sessionID !== sessionId || typeof event.timestamp !== 'number') return undefined
+  if (event?.sessionID !== sessionId || typeof event.timestamp !== 'number') return undefined
+  if (!['error', STREAM_ERROR_EVENT].includes(String(event.type))) return standingRetry(event)
   const error = event.error
-  return { at: event.timestamp, error: typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {} }
+  return { at: event.timestamp, error: typeof error === 'object' && error !== null ? errorV1(error as Record<string, unknown>, event.timestamp) : {} }
+}
+
+/** The turn cannot go on though its process lives: a stream that failed in silence, or a wait OpenCode 2 cannot sit out. */
+function stuck(tail: string): boolean {
+  const event = lastEvent(tail)
+  return event?.type === STREAM_ERROR_EVENT || standingRetry(event) !== undefined
 }
 
 /** `opencode models`: one `<provider>/<model>` a line, the models of the providers the account is signed in to. */
@@ -381,9 +395,9 @@ export class OpenCodeCli {
     const sessions = await this.registry.list(home.key)
     return Promise.all(
       sessions.map(async (session) => {
-        const entry = await listedEntry(session, (each) => this.turnLive(each), (tail) => turnEnded(tail) || lastEvent(tail)?.type === STREAM_ERROR_EVENT, OPENCODE)
+        const entry = await listedEntry(session, (each) => this.turnLive(each), (tail) => turnEnded(tail) || stuck(tail), OPENCODE)
         const live = entry.pid !== undefined
-        if (live && lastEvent(await outputTail(session.out))?.type === STREAM_ERROR_EVENT) return { ...entry, status: 'idle' }
+        if (live && stuck(await outputTail(session.out))) return { ...entry, status: 'idle' }
         const changed = live ? await lastChange(home, session) : undefined
         if (changed !== undefined && Date.now() - changed >= LOG_SILENCE_MS) {
           const error = await this.logs.error(join(home.dir, 'data', 'opencode', 'log', 'opencode.log'), session.sessionId, Math.max(changed, turnStartedAt(session.out) ?? 0))
@@ -571,7 +585,9 @@ export class OpenCodeCli {
     clearDeadLocks(home.dir)
     const { entries, outdated } = marks === undefined ? { entries: pluginFiles(start), outdated: [] } : pluginFolders(start, marks)
     if (outdated.length > 0) throw fail('opencode.pluginsOutdated', { task: start.name, plugins: outdated })
-    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), entries, window, plainRules(start.ruleFiles, cwd).map((rule) => rule.path), marks)
+    const claude = marks === undefined ? undefined : claudeRules(cwd)
+    const instructions = [...(claude ?? []), ...plainRules(start.ruleFiles, cwd).map((rule) => rule.path)]
+    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), entries, window, instructions, marks)
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
     const fd = openSync(out, 'a')
@@ -581,7 +597,7 @@ export class OpenCodeCli {
     try {
       child = spawn(this.bin(), args, {
         cwd,
-        env: { ...turnEnv(this.envOf(home), start), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
+        env: { ...turnEnv(this.envOf(home), start), ...(claude === undefined ? {} : NO_CLAUDE_RULES), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
         detached: true,
         stdio: ['pipe', fd, fd],
         windowsHide: true,

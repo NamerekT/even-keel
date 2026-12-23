@@ -227,7 +227,8 @@ function stampOf(db: DatabaseSync, sessionId: string): number {
   return row?.stamp ?? 0
 }
 
-function withDatabase<T>(dir: string, read: (db: DatabaseSync) => T): Promise<T | undefined> {
+/** One read of the account's database; `undefined` when there is none or it could not be read. */
+export function withDatabase<T>(dir: string, read: (db: DatabaseSync) => T): Promise<T | undefined> {
   return withFile(databaseFile(dir), read)
 }
 

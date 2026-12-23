@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TranscriptImage } from '../sessions/entry.js'
 import type { ResponseRow, SessionInfo, SessionRows, SubagentRows, TurnRow } from './db.js'
+import { errorV1 } from './errors-v2.js'
 import { blobFile } from './home.js'
 import type { MessageRow, PartRow } from './transcript.js'
 
@@ -69,7 +70,7 @@ export function rowsV2(db: DatabaseSync, sessionId: string, results: boolean): S
         where m.session_id = ? and m.type in ('user', 'assistant', 'compaction') order by m.seq`,
     )
     .all(sessionId) as unknown as { id: string; type: string; seq: number; at: number; data: string; cwd: string }[]
-  const messages = stored.map(({ id, type, seq, at, data, cwd }): MessageRow => ({ id, seq, at, data: messageData(type, data, cwd) }))
+  const messages = stored.map(({ id, type, seq, at, data, cwd }): MessageRow => ({ id, seq, at, data: messageData(type, data, cwd, at) }))
   const prompts = stored.flatMap(({ id, type, at, data }): PartRow[] => (type === 'user' ? [promptPart(id, at, data)] : []))
   const shell = `json_extract(p.data, '$.name') in ('bash', 'shell')`
   const parts = db
@@ -130,15 +131,14 @@ function promptPart(id: string, at: number, data: string): PartRow {
   return { id: `${id}:prompt`, message: id, at, data: JSON.stringify({ type: 'text', text, metadata }) }
 }
 
-function messageData(type: string, data: string, cwd: string | null): string {
+/** The end of a refused step is when its error was written, which a wait counts from. */
+function messageData(type: string, data: string, cwd: string | null, at: number): string {
   const { model, tokens, time, finish, error } = json(data)
   if (type === 'user') return JSON.stringify({ role: 'user', time })
   const { providerID, id } = object(model)
-  return JSON.stringify({ role: 'assistant', providerID, modelID: id, path: { cwd }, tokens, time, finish, ...(error === undefined ? {} : { error: errorV1(object(error)) }) })
-}
-
-function errorV1({ type, message, status, response }: Json): Json {
-  return { name: type, data: { message, statusCode: status, responseBody: object(response).body } }
+  const { completed } = object(time)
+  const failedAt = typeof completed === 'number' ? completed : at
+  return JSON.stringify({ role: 'assistant', providerID, modelID: id, path: { cwd }, tokens, time, finish, ...(error === undefined ? {} : { error: errorV1(object(error), failedAt) }) })
 }
 
 export function stampV2(db: DatabaseSync, sessionId: string): number {
@@ -210,7 +210,7 @@ export function responsesV2(db: DatabaseSync): ResponseRow[] {
          from session_message m join session_v2 s on s.id = m.session_id where m.type in ${RESPONSES}`,
     )
     .all() as unknown as (ResponseRow & { type: string; cwd: string })[]
-  return rows.map(({ type, cwd, data, ...row }) => ({ ...row, data: messageData(type, data, cwd) }))
+  return rows.map(({ type, cwd, data, ...row }) => ({ ...row, data: messageData(type, data, cwd, row.at) }))
 }
 
 export function turnsV2(db: DatabaseSync, sessionId: string): TurnRow[] {
@@ -225,7 +225,7 @@ export function turnsV2(db: DatabaseSync, sessionId: string): TurnRow[] {
     .all({ session: sessionId }) as unknown as { id: string; sub: number; at: number; type: string; data: string }[]
   return rows.map(({ id, sub, at, type, data }) => {
     const text = type === 'user' ? json(data).text : undefined
-    return { id, sub, at, data: messageData(type, data, null), text: typeof text === 'string' && text !== '' ? text : null }
+    return { id, sub, at, data: messageData(type, data, null, at), text: typeof text === 'string' && text !== '' ? text : null }
   })
 }
 

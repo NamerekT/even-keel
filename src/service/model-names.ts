@@ -10,7 +10,7 @@ import { EFFORTS } from '../agent/providers.js'
 import { credentials, readAuth } from '../opencode/home.js'
 import type { ProfileFields } from '../sessions/profiles.js'
 import { OPENCODE } from '../opencode/name.js'
-import { readCatalogue } from '../opencode/window.js'
+import { readModelsDev } from '../opencode/window.js'
 import type { MachineContext } from './machine-context.js'
 
 export function wireModelsDev(ctx: Pick<MachineContext, 'stateDir' | 'homes' | 'machineChanged'>): ModelsDevStore {
@@ -18,7 +18,7 @@ export function wireModelsDev(ctx: Pick<MachineContext, 'stateDir' | 'homes' | '
     file: join(ctx.stateDir, 'models-dev.json'),
     prices: join(ctx.stateDir, MODEL_PRICES_FILE),
     download: downloadModelsDev,
-    copies: () => Promise.all(ctx.homes.list().filter((home) => home.agent === OPENCODE).map((home) => readCatalogue(home.dir))),
+    copies: () => Promise.all(ctx.homes.list().filter((home) => home.agent === OPENCODE).map((home) => readModelsDev(home.dir))),
     now: () => Date.now(),
     log: (line) => console.warn(line),
     onChange: () => ctx.machineChanged(),

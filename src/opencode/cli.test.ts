@@ -193,8 +193,18 @@ describe('a turn of its own', () => {
       { action: 'mcp.use', resource: '*', effect: 'deny' },
     ])
     expect(config).not.toHaveProperty('mcp')
-    expect(config.permission).toEqual(JSON.parse(writeConfig([])).permission)
     expect(JSON.parse(writeConfig(['local-db']))).not.toHaveProperty('policies')
+  })
+
+  it('allows OpenCode 2 only the reading tools, whatever others it has or brings', () => {
+    const config = JSON.parse(writeConfig(['local-db'], 2))
+    expect(Object.entries(config.permission)).toEqual([
+      ['*', 'deny'],
+      ['read', { '*': 'allow', '*.env': 'deny', '*.env.*': 'deny', '*.env.example': 'allow' }],
+      ['glob', 'allow'],
+      ['grep', 'allow'],
+    ])
+    expect(config).not.toHaveProperty('experimental')
   })
 
   it("answers with the last step's text and every step's tokens and cost", () => {
