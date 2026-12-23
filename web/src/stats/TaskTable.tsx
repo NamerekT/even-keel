@@ -1,4 +1,5 @@
 import { FoldBody } from '../ui/Fold.js'
+import { useLateContent } from '../ui/unfold.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 import type { TrackerUrls } from '../../../src/state.js'
 import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -380,6 +381,7 @@ function TaskDetail({ task, row }: { task: string; row?: StatsTaskRow }) {
   const costNotes = row === undefined ? null : costTip(row)
   const frame = useRef<HTMLDivElement>(null)
   useHeightGlide(frame, loaded === null)
+  useLateContent(loaded === null)
   return (
     <div ref={frame} className="task-detail">
       {costNotes !== null && <p className="task-detail__cost">{costNotes}</p>}

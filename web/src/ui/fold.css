@@ -33,6 +33,13 @@
 .ui-fold__clip { min-height: 0; min-width: 0; overflow: hidden; }
 .ui-fold__body--preview { opacity: 1; }
 .ui-fold__body--preview > .ui-fold__clip { min-height: var(--fold-preview, 6lh); }
+/* The way back from a long text is always at hand: its button holds to the view's bottom while the text is on screen
+   (BTN-2322). `--fold-foot` is what the scrolling box fades there. While the text closes it holds too (`data-closing`). */
+.ui-fold__body--preview:is(.ui-fold__body--open, [data-closing]) + [aria-controls] {
+  position: sticky;
+  z-index: 1;
+  bottom: var(--fold-foot, 0px);
+}
 .ui-fold-list__item { padding-block: var(--space-4); }
 /* Shut, a slot takes back the gap of the column it stands in, so an absent band leaves no double gap (BTN-2236). */
 .ui-fold-slot {

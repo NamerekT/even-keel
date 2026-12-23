@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { viewOf } from './Fold.js'
+import { viewOf } from './unfold.js'
 
 /**
  * What a switch opens (a group of settings, a tab, a wizard's step) is read from its start: when `key` changes while the

@@ -3,6 +3,7 @@ import type { CompareQuery } from '../../../src/stats/rules.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { Fold } from '../ui/Fold.js'
+import { useLateContent } from '../ui/unfold.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { AnswerNotice, isStale, loadedData, useStatsAnswer } from './common.js'
 import { modelLabel } from './format.js'
@@ -47,6 +48,7 @@ function CompareBody({ query, defaultDays, models, onModels, options }: Props) {
   const key = JSON.stringify(full)
   const loaded = useStatsAnswer(key, () => statsCompare(full), false)
   const compare = loadedData(loaded)
+  useLateContent(loaded === null)
   const fresh = !isStale(loaded, key)
   const beside = query.from !== undefined
   const available = [...new Set([...options, ...(models.beforeModels ?? []), ...(models.afterModels ?? [])])].sort()

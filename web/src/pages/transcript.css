@@ -261,8 +261,9 @@ button.transcript__chat-key:focus-visible {
   overscroll-behavior: contain;
   overflow-anchor: none;
   mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
-  /* An opened tool group scrolls its end out of the fade. */
-  scroll-padding-bottom: 32px;
+  /* What unfolds stops short of both edges: 8 px under the top, its end out of the fade; "Show less" stands over the fade. */
+  --fold-foot: 32px;
+  scroll-padding: var(--space-8) 0 var(--fold-foot);
 }
 
 /* Scrolled, the lines melt under the feed's top edge too: a veil of the window's colour that stands there, not a mask, so

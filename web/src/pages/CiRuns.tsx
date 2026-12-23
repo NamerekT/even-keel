@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { FixEpisode } from '../../../src/chain/launches.js'
@@ -338,6 +338,7 @@ export function History({
   urls: TrackerUrls
 }) {
   const [more, setMore] = useState(false)
+  const older = useId()
   const pushes = pushesOf(runs)
   const markedAt = pushes.findIndex((push) => marked.has(push.commit))
   const all = more || markedAt >= HISTORY_SHOWN || pushes.length <= HISTORY_SHOWN
@@ -360,13 +361,13 @@ export function History({
         <>
           <ul className="ci__history">{pushes.slice(0, HISTORY_SHOWN).map(row)}</ul>
           {pushes.length > HISTORY_SHOWN && (
-            <FoldBody open={all}>
+            <FoldBody id={older} open={all}>
               <ul className="ci__history">{pushes.slice(HISTORY_SHOWN).map(row)}</ul>
             </FoldBody>
           )}
           <FoldPresence appear={false}>
             {!all && (
-              <button type="button" className="ci__more" onClick={() => setMore(true)}>
+              <button type="button" className="ci__more" aria-controls={older} aria-expanded={false} onClick={() => setMore(true)}>
                 {t.ci.showAll(pushes.length)}
               </button>
             )}

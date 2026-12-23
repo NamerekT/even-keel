@@ -4,6 +4,7 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { t } from '../i18n/index.js'
 import { CodeBlock } from '../ui/CodeBlock.js'
 import { FoldBody } from '../ui/Fold.js'
+import { useLateContent } from '../ui/unfold.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { diffOf, grepGroups, marked, numberedLines, pathParts, type Hunk, type NumberedLine } from './callView.js'
 import { toolKind, type Call } from './toolGroups.js'
@@ -39,6 +40,8 @@ export function CallBody({ call }: { call: Call }) {
   const [final, setFinal] = useState(false)
   const [failed, setFailed] = useState(false)
   const [all, setAll] = useState(false)
+  /** The shown answer is the one to "Show all". */
+  const [whole, setWhole] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const done = line.took !== undefined || failure !== null
   useEffect(() => {
@@ -53,6 +56,7 @@ export function CallBody({ call }: { call: Call }) {
       (found) => {
         if (!alive) return
         setIo(found)
+        setWhole(all)
         setFinal(done || !source.live)
       },
       () => alive && setFailed(true),
@@ -67,6 +71,8 @@ export function CallBody({ call }: { call: Call }) {
   const frame = useRef<HTMLDivElement>(null)
   const stage = useMemo(() => ({}), [failed, io, final, failure])
   useHeightGlide(frame, stage)
+  // The answer to an opening, "Show all" or a retry; a running command's later output moves nothing (BTN-2322).
+  useLateContent(!failed && (io === undefined || (all && !whole)))
 
   const command = commandOf(line, io)
   return (
@@ -74,7 +80,7 @@ export function CallBody({ call }: { call: Call }) {
       {failed ? (
         <p className="call-io__state">
           {t.session.chat.tools.io.failed}{' '}
-          <button type="button" className="link-button" onClick={() => setAttempt(attempt + 1)}>{t.session.chat.tools.io.retry}</button>
+          <button type="button" className="link-button" data-unfolds onClick={() => setAttempt(attempt + 1)}>{t.session.chat.tools.io.retry}</button>
         </p>
       ) : (
         <IoParts line={line} io={io} command={command} onAll={() => setAll(true)} quiet={failure !== null} running={!final} />
@@ -152,7 +158,7 @@ function Part({ label, count, cut = false, onAll, children }: { label?: string; 
       )}
       {children}
       {cut && onAll !== undefined && (
-        <button type="button" className="link-button call-io__all" onClick={onAll}>{t.session.chat.tools.io.showAll}</button>
+        <button type="button" className="link-button call-io__all" data-unfolds onClick={onAll}>{t.session.chat.tools.io.showAll}</button>
       )}
     </section>
   )

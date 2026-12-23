@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { t } from '../i18n/index.js'
@@ -61,6 +61,20 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
     }
     return <CallRow call={call} media={media} onOpen={onOpen} open={opened.has(key)} onToggle={toggle} />
   }
+  const root = useRef<HTMLDivElement>(null)
+  // An open call's line stands right under the group's, however many lines that one wraps to.
+  useLayoutEffect(() => {
+    const head = root.current?.querySelector<HTMLElement>(':scope > .tools__head')
+    if (lone || !open || !head) return
+    const measure = () => root.current?.style.setProperty('--group-line', `${head.offsetHeight}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(head)
+    return () => {
+      observer.disconnect()
+      root.current?.style.removeProperty('--group-line')
+    }
+  }, [lone, open])
   const summary = summarize(calls)
   const rows = (shown: (call: Call) => boolean) => (
     <ul className="tools__calls">
@@ -69,7 +83,7 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   )
   const inBackground = (call: Call) => stops.calls.get(call.line.tool ?? '')?.background !== undefined
   return (
-    <div className={`tools${lone ? ' tools--lone' : ''}`}>
+    <div ref={root} className={`tools${lone ? ' tools--lone' : ''}`}>
       {!lone && (
         <div className="tools__head">
           <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
