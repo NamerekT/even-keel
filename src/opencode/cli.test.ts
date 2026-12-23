@@ -369,4 +369,15 @@ describe('resolveOpenCodeBinary', () => {
     expect(resolveOpenCodeBinary(env, undefined, machine('linux', baseline))).toBe(baseline)
     expect(resolveOpenCodeBinary(env, undefined, machine('linux'))).toBe('opencode')
   })
+
+  it('takes OpenCode 2 of `@opencode/cli`, before an opencode-ai left beside it', () => {
+    const modules = '/usr/local/lib/node_modules'
+    const env = { PATH: '/usr/local/bin' }
+    const inside = `${modules}/@opencode/cli/node_modules/@opencode/cli-linux-x64/bin/opencode`
+    const hoisted = `${modules}/@opencode/cli-linux-x64/bin/opencode`
+    const old = `${modules}/opencode-ai/bin/opencode.exe`
+    expect(resolveOpenCodeBinary(env, undefined, machine('linux', old, hoisted, inside))).toBe(inside)
+    expect(resolveOpenCodeBinary(env, undefined, machine('linux', old, hoisted))).toBe(hoisted)
+    expect(resolveOpenCodeBinary(env, undefined, machine('linux', old))).toBe(old)
+  })
 })

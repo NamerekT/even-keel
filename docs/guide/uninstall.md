@@ -49,7 +49,7 @@ And the other agents':
 - the plugin credentials in the `env` of `~/.claude/settings.json`, and the marketplace (`claude plugin marketplace remove even-keel`);
 - the extra Claude account folders in `~/.claude-accounts` (`EVEN_KEEL_ACCOUNTS_DIR`), each still signed in until you run `claude auth logout` with its `CLAUDE_CONFIG_DIR`;
 - the Codex ones in `~/.codex-accounts` (`EVEN_KEEL_CODEX_ACCOUNTS_DIR`) the same, with `codex logout` and its `CODEX_HOME`;
-- the OpenCode ones in `~/.opencode-accounts` (`EVEN_KEEL_OPENCODE_ACCOUNTS_DIR`), whose credentials are in `data/opencode/auth.json`: deleting a folder signs it out;
+- the OpenCode ones in `~/.opencode-accounts` (`EVEN_KEEL_OPENCODE_ACCOUNTS_DIR`), whose credentials are in `data/opencode/auth.json` and, since OpenCode 2, in `data/opencode/opencode.db`: deleting a folder signs it out;
 - the GitHub Copilot ones in `~/.copilot-accounts` (`EVEN_KEEL_COPILOT_ACCOUNTS_DIR`), each a `COPILOT_HOME` of its own;
 - project memory, moved to `~/.claude-memory/<project>` with `~/.claude/projects/<project>/memory` linking to it: Claude Code keeps using it through the link, so leave it unless you want the memory gone too.
 

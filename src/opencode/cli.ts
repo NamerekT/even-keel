@@ -32,7 +32,9 @@ import { protectionRules } from '../sessions/protection.js'
 import { plainRules } from '../tools/ruleDelivery.js'
 import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
+import { copyBeforeMove, copyBeforeMoveNow } from './move.js'
 import { missingPlugins, ownPlugin, pluginFiles, pluginFolders, type PluginEntry } from './plugins.js'
+import { OPENCODE_PACKAGE, platformPrefix } from './release.js'
 import { claudeRules, NO_CLAUDE_RULES } from './rules-v2.js'
 import { LOGIN_METHODS_V2, replaceTableKey, signedInSince, signOut, type AuthCommand } from './sign-ins-v2.js'
 import { foldSession } from './transcript.js'
@@ -86,28 +88,29 @@ export const LOGIN_METHODS: Readonly<Record<string, readonly string[]>> = {
 }
 
 /**
- * The npm install of OpenCode: the native binary is in `opencode-<windows|linux|darwin>-<arch>`, with `-baseline` and
- * `-musl` builds. The postinstall picks the build for the CPU; without it the plain build goes first.
+ * The npm install of OpenCode: the native binary is in `<prefix>-<windows|linux|darwin>-<arch>` (`platformPrefix`), with
+ * `-baseline` and `-musl` builds. The postinstall picks the build for the CPU; without it the plain build goes first.
  */
-export function openCodeNpm(platform: NodeJS.Platform, arch: string): NpmCli {
-  const base = `opencode-${platform === 'win32' ? 'windows' : platform}-${arch}`
+export function openCodeNpm(platform: NodeJS.Platform, arch: string, major = 2): NpmCli {
+  const base = `${platformPrefix(major)}-${platform === 'win32' ? 'windows' : platform}-${arch}`
   const x64 = arch === 'x64'
   const natives = platform === 'linux'
     ? (x64 ? [base, `${base}-baseline`, `${base}-musl`, `${base}-baseline-musl`] : [base, `${base}-musl`])
     : (x64 ? [base, `${base}-baseline`] : [base])
   const file = platform === 'win32' ? 'bin/opencode.exe' : 'bin/opencode'
-  return { wrapper: 'opencode-ai', bin: 'bin/opencode.exe', natives: natives.map((pkg) => ({ pkg, file })) }
+  return { wrapper: major >= 2 ? OPENCODE_PACKAGE : 'opencode-ai', bin: 'bin/opencode.exe', natives: natives.map((pkg) => ({ pkg, file })) }
 }
 
 /**
  * `EVEN_KEEL_OPENCODE_BIN`, else Even Keel's own copy of the checked version (`pinned`, BTN-347), else a global npm
  * install's native binary (`npmCliBinary`: its PATH entry is a wrapper on Windows and a placeholder wherever npm ran no
- * postinstall), else `opencode` on the PATH.
+ * postinstall), OpenCode 2's before 1.x's, else `opencode` on the PATH.
  */
 export function resolveOpenCodeBinary(env: NodeJS.ProcessEnv, pinned?: string, machine: BinaryMachine = thisMachine()): string {
   if (env.EVEN_KEEL_OPENCODE_BIN) return env.EVEN_KEEL_OPENCODE_BIN
   if (pinned !== undefined) return pinned
-  return npmCliBinary(openCodeNpm(machine.platform, machine.arch), env, machine.platform, machine.runnable) ?? 'opencode'
+  const installed = (major: number) => npmCliBinary(openCodeNpm(machine.platform, machine.arch, major), env, machine.platform, machine.runnable)
+  return installed(2) ?? installed(1) ?? 'opencode'
 }
 
 /**
@@ -362,6 +365,16 @@ interface StartedTurn {
   at: number
 }
 
+/** The CLI a turn runs on. */
+interface TurnBinary {
+  binary: string
+  major: number
+}
+
+function copyFailed(home: AccountHome, error: unknown): NoticeError {
+  return fail('opencode.copyFailed', { account: home.key }, { detail: (error as Error).message }, { cause: error })
+}
+
 /**
  * A turn whose process exited at once on "database is locked": another OpenCode process of the folder held
  * `opencode.db` while it opened it (EKR-160). It wrote no event and left no session row, else the turn would have
@@ -390,20 +403,24 @@ export class OpenCodeCli {
       (binary, env) => this.version(env, binary),
       (binary, env) => execFileSync(binary, ['--version'], { env, timeout: this.timeoutMs, windowsHide: true, encoding: 'utf8' }),
     ),
+    /** The copy of 1.x its sessions finish on (`PreviousCopy`). */
+    private readonly previous: () => string | undefined = () => undefined,
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
     const { name, cwd } = start
     const window = sessionWindow(await readCatalogue(home.dir), start.model, start.contextWindow)
-    const turn = await this.turn(home, start, (major) => turnArgs(start, undefined, { major }), cwd, notice('opencode.startFailed', { task: name, cwd }), window)
+    const failure = notice('opencode.startFailed', { task: name, cwd })
+    const on = await this.turnBinary(home, cwd, failure)
+    const turn = await this.turn(home, start, on, (major) => turnArgs(start, undefined, { major }), cwd, failure, window)
     const kept = window === undefined ? {} : { contextWindow: window.window }
-    this.registry.save({ sessionId: turn.session, name, cwd, account: home.key, startedAt: turn.at, pid: turn.pid, out: turn.out, ...kept })
+    this.registry.save({ sessionId: turn.session, name, cwd, account: home.key, startedAt: turn.at, pid: turn.pid, out: turn.out, ...kept, major: on.major })
     return turn.session
   }
 
   /**
    * OpenCode resumes in the session's own folder, whatever `start.cwd` says, and with the window it started with: a
-   * live edit of the setting reaches only new sessions.
+   * live edit of the setting reaches only new sessions. A session of 1.x goes on with 1.x while its copy is there.
    */
   async resume(home: AccountHome, sessionId: string, start: SessionStart): Promise<string> {
     const session = await this.registry.get(sessionId)
@@ -417,10 +434,12 @@ export class OpenCodeCli {
     const window = sessionWindow(await readCatalogue(home.dir), model, session.contextWindow)
     // Only a hung turn is still live here: two processes must not write one session.
     await this.endTurn(session)
-    const turn = await this.turn(home, start, (major) => turnArgs(start, sessionId, { major, ran: model }), cwd, notice('opencode.resumeFailed', { task: name, cwd }), window)
+    const failure = notice('opencode.resumeFailed', { task: name, cwd })
+    const on = await this.turnBinary(home, cwd, failure, session.major ?? 1)
+    const turn = await this.turn(home, start, on, (major) => turnArgs(start, sessionId, { major, ran: model }), cwd, failure, window)
     if (turn.session !== sessionId) throw fail('opencode.otherSession', { task: name, asked: sessionId, got: turn.session })
     const { stopped: _, ...kept } = session
-    this.registry.save({ ...kept, account: home.key, pid: turn.pid, out: turn.out })
+    this.registry.save({ ...kept, account: home.key, pid: turn.pid, out: turn.out, major: on.major })
     return sessionId
   }
 
@@ -457,6 +476,7 @@ export class OpenCodeCli {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
     const major = await this.majorOf(home, cwd)
+    await this.beforeMove(home, major)
     const env = { ...this.envOf(home), PWD: cwd, OPENCODE_CONFIG_CONTENT: writeConfig(projectServers(cwd), major) }
     const started = Date.now()
     const stdout = await runWithInput(this.bin(), writeArgs(model, major), prompt, { cwd, env, timeoutMs })
@@ -473,15 +493,19 @@ export class OpenCodeCli {
    * writes line by line and ends in `process.exit()`: a pipe not read in time gave 86 models of 364.
    */
   async models(home: AccountHome): Promise<string[]> {
-    const standalone = await this.standalone(home, home.dir)
+    const major = await this.majorOf(home, home.dir)
+    await this.beforeMove(home, major)
     // OpenCode 2 reads the config of the folder it runs in: the service's own is not the account's.
-    const cwd = standalone.length > 0 ? { cwd: home.dir } : {}
-    return parseModels(await runToFile(this.bin(), ['models', ...standalone], { env: this.envOf(home), timeoutMs: this.timeoutMs, ...cwd }))
+    const cwd = major >= 2 ? { cwd: home.dir } : {}
+    return parseModels(await runToFile(this.bin(), ['models', ...(major >= 2 ? [STANDALONE] : [])], { env: this.envOf(home), timeoutMs: this.timeoutMs, ...cwd }))
   }
 
-  /** `STANDALONE` for OpenCode 2; 1.x knows no such flag. */
-  private async standalone(home: AccountHome, cwd: string): Promise<string[]> {
-    return (await this.majorOf(home, cwd)) >= 2 ? [STANDALONE] : []
+  /** The first command of OpenCode 2 in a folder moves its database for good: none runs before the copy is made. */
+  private async beforeMove(home: AccountHome, major: number): Promise<void> {
+    if (major < 2) return
+    await copyBeforeMove(home.dir).catch((error: unknown) => {
+      throw copyFailed(home, error)
+    })
   }
 
   /** The errors the session's turns ended on, oldest first (`turnError`). */
@@ -513,6 +537,11 @@ export class OpenCodeCli {
     keepOwnInstructions(home.dir)
     const env = this.envOf(home)
     if (this.majorForLogin(home, env) >= 2) {
+      try {
+        copyBeforeMoveNow(home.dir)
+      } catch (error) {
+        throw copyFailed(home, error)
+      }
       this.loginsAt.set(home.dir, Date.now())
       return spawn(this.bin(), ['auth', 'login', ...LOGIN_METHODS_V2[method]!, STANDALONE], { cwd: home.dir, env, windowsHide: true, stdio: 'pipe' })
     }
@@ -595,24 +624,27 @@ export class OpenCodeCli {
    * turn is taken once every plugin of ours has left its load mark (`missingPlugins`) and killed when the model began
    * without one.
    */
-  private async turn(home: AccountHome, start: SessionStart, argsOf: (major: number) => string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
-    const major = await this.majorVersion(home, cwd, failure)
+  private async turn(home: AccountHome, start: SessionStart, { binary, major }: TurnBinary, argsOf: (major: number) => string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
+    await this.beforeMove(home, major)
     const marks = major >= 2 ? await mkdtemp(join(tmpdir(), 'even-keel-plugins-')) : undefined
     const args = argsOf(major)
     try {
-      return await this.startTurn(home, start, args, cwd, failure, window, marks)
+      return await this.startTurn(home, start, binary, args, cwd, failure, window, marks)
     } catch (error) {
       if (!(error instanceof LockedStart)) throw error
       await delay(LOCKED_RETRY_MS)
-      return await this.startTurn(home, start, args, cwd, failure, window, marks)
+      return await this.startTurn(home, start, binary, args, cwd, failure, window, marks)
     } finally {
       if (marks !== undefined) await rm(marks, { recursive: true, force: true }).catch(() => {})
     }
   }
 
-  private async majorVersion(home: AccountHome, cwd: string, failure: Notice): Promise<number> {
+  /** The CLI of a turn; `ran` — the major version a resumed session's last turn ran on. */
+  private async turnBinary(home: AccountHome, cwd: string, failure: Notice, ran?: number): Promise<TurnBinary> {
     try {
-      return await this.majorOf(home, cwd)
+      const current = { binary: this.bin(), major: await this.majorOf(home, cwd) }
+      const previous = ran !== undefined && ran < 2 && current.major >= 2 ? this.previous() : undefined
+      return previous === undefined ? current : { binary: previous, major: 1 }
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     }
@@ -623,7 +655,7 @@ export class OpenCodeCli {
     return this.major.of(binaryPath(this.bin(), env, cwd) ?? this.bin(), env)
   }
 
-  private async startTurn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined, marks: string | undefined): Promise<StartedTurn> {
+  private async startTurn(home: AccountHome, start: SessionStart, binary: string, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined, marks: string | undefined): Promise<StartedTurn> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
     const { entries, outdated } = marks === undefined ? { entries: pluginFiles(start), outdated: [] } : pluginFolders(start, marks)
@@ -638,7 +670,7 @@ export class OpenCodeCli {
     let spawnError = ''
     let child
     try {
-      child = spawn(this.bin(), args, {
+      child = spawn(binary, args, {
         cwd,
         env: { ...turnEnv(this.envOf(home), start), ...(claude === undefined ? {} : NO_CLAUDE_RULES), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
         detached: true,

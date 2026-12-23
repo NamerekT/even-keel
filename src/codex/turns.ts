@@ -27,6 +27,8 @@ export interface CodexSession {
   out: string
   /** The window it was started with (`window` of its launch profile); every later turn and fork keeps it. */
   contextWindow?: number
+  /** OpenCode only: the major version of the CLI that ran the last turn; absent — 1.x, before BTN-2329. */
+  major?: number
   stopped?: boolean
 }
 
@@ -45,6 +47,11 @@ export class TurnRegistry {
 
   async list(account: string): Promise<CodexSession[]> {
     return this.sessions.all().filter((session) => session.account === account).map((session) => ({ ...session }))
+  }
+
+  /** The sessions of every account that are not stopped. */
+  unfinished(): readonly Readonly<CodexSession>[] {
+    return this.sessions.all().filter((session) => session.stopped !== true)
   }
 
   async get(sessionId: string): Promise<CodexSession | undefined> {
@@ -107,11 +114,16 @@ export function parseSession(raw: string): CodexSession | undefined {
     return undefined
   }
   if (typeof value !== 'object' || value === null) return undefined
-  const { sessionId, name, cwd, account, startedAt, pid, out, contextWindow, stopped } = value as Record<string, unknown>
+  const { sessionId, name, cwd, account, startedAt, pid, out, contextWindow, major, stopped } = value as Record<string, unknown>
   if (typeof sessionId !== 'string' || typeof name !== 'string' || typeof cwd !== 'string' || typeof account !== 'string') return undefined
   if (typeof startedAt !== 'number' || typeof pid !== 'number' || typeof out !== 'string') return undefined
-  const window = typeof contextWindow === 'number' && Number.isSafeInteger(contextWindow) && contextWindow > 0 ? { contextWindow } : {}
-  return { sessionId, name, cwd, account, startedAt, pid, out, ...window, ...(stopped === true ? { stopped } : {}) }
+  const positive = (number: unknown): number is number => Number.isSafeInteger(number) && (number as number) > 0
+  return {
+    sessionId, name, cwd, account, startedAt, pid, out,
+    ...(positive(contextWindow) ? { contextWindow } : {}),
+    ...(positive(major) ? { major } : {}),
+    ...(stopped === true ? { stopped } : {}),
+  }
 }
 
 /**

@@ -16,6 +16,8 @@ export interface PinnedCliOptions {
   onReady: () => void
   onChange?: () => void
   onFailure?: () => Promise<void> | void
+  /** Another version's folder the sweep leaves: sessions still go on with it. */
+  keep?: (folder: string) => boolean
 }
 
 const PARTIAL = '.partial'
@@ -94,9 +96,9 @@ export class PinnedCli {
 
   /** Retry locked folders on every version sweep, including at startup. */
   async prune(): Promise<void> {
-    const { dir, version } = this.options
+    const { dir, version, keep } = this.options
     for (const name of await readdir(dir).catch(() => [])) {
-      if (name !== version && !(this.downloading && name === `${version}${PARTIAL}`)) {
+      if (name !== version && !(this.downloading && name === `${version}${PARTIAL}`) && keep?.(join(dir, name)) !== true) {
         await rm(join(dir, name), { recursive: true, force: true }).catch(() => {})
       }
     }
