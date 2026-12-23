@@ -332,8 +332,19 @@ export interface Placed {
   spots: PlaceSpot[]
 }
 
-/** Where the marks are now, and the box of what is under the point. */
-export const placed = (at: { x: number; y: number } | null, marks: readonly PlaceMark[]) => `(() => {
+/** A page that draws nothing has no next frame: it is read as it is after this. */
+const FRAME_MS = 100
+
+/**
+ * Where the marks are now, and the box of what is under the point. Read in the page's next frame: Chromium scrolls and
+ * draws the picture first and tells the page after, so at once it would answer with the scroll of before, and no other
+ * picture may come to ask again.
+ */
+export const placed = (at: { x: number; y: number } | null, marks: readonly PlaceMark[]) => `(async () => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ${FRAME_MS})
+    requestAnimationFrame(resolve)
+  })
   ${FOUND}
   ${PLACED}
   const at = ${JSON.stringify(at)}
