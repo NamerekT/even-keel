@@ -265,7 +265,7 @@ export function ChainList(props: Props) {
     if (ordering.failure !== null && dropped.current !== null) chainRefusal.set({ task: dropped.current, notice: ordering.failure })
   }, [ordering.failure])
   useRowGlide(listRef, frameRef, members, glide, chainView, held, carried)
-  useKeptScroll(chainView)
+  const keptScroll = useKeptScroll(chainView)
 
   const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
   const choice = useStopChoice(project, chain, shown)
@@ -281,6 +281,7 @@ export function ChainList(props: Props) {
 
   return (
     <div className="chain" style={{ '--key-chars': keyChars([...tasksOf(ordered), ...archive.archived]) } as CSSProperties}>
+      {keptScroll}
       <ChainArchive
         archive={archive}
         switcher={switcher}

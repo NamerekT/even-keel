@@ -48,7 +48,7 @@ Whatever opens, folds or grows in the chain moves everything under it with it, f
 | The action field as it comes | `action-open` in `chain.css`, told by `measure` of `useRowSizes.ts` once a field: one a new row brings stands open (`--field-open`) and counts in the height the row grows to; one that comes to a row still growing waits for the end of that (`--field-delay`); one that replaces the line "starting" of a narrow row opens from that line's height (`--field-from`), so the row only grows (BTN-2291) |
 | The action field of a session that has stopped | `useClosing` in `ChainRow.tsx`: the field stays for its fold (`block__now--closing`, `inert`), then goes |
 | A milestone open only for a ghost | `useGhostSections` in `useFolds.ts`; the ghost in it stands whole and has no motion of its own |
-| The page's scroll when the chain gets shorter | `web/src/pages/useKeptScroll.ts`, called after every hook that moves the rows |
+| The page's scroll when the chain gets shorter | `web/src/pages/useKeptScroll.ts`, called after every hook that moves the rows. It reads the scroll as the commit begins, not in the render: a long render takes several frames, and a page scrolled up in them would be thrown back. Only a class component gets that moment, so the hook returns an element, and the list has to render it |
 | The frame "Under way" with a row fewer | `place` in `useRowGlide.ts`: it closes by its distance to the rows, which are still moving |
 
 - `web/src/ui/slide.ts` is the slide the folds and the stops share: a block opens or shuts by its margin and a clip, and a slide that comes mid-way goes on from where the block is. A press during a fold therefore turns it back with no jump.
