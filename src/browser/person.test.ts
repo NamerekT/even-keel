@@ -63,9 +63,9 @@ describe.skipIf(engine === undefined)('the person in a tab', () => {
   })
 
   it('tells what the tab is at once, and each change', async () => {
-    expect(last()).toMatchObject({ url: `${local.origin}/`, title: 'Shop', label: null, back: true, forward: false, waits: false, failed: null })
+    expect(last()).toMatchObject({ url: `${local.origin}/`, title: 'Shop', label: null, back: false, forward: false, waits: false, failed: null })
     channel.input([{ kind: 'url', url: `${local.origin}/next` }])
-    await saw({ url: `${local.origin}/next`, title: 'Next', loading: false, driver: 'person' })
+    await saw({ url: `${local.origin}/next`, title: 'Next', loading: false, driver: 'person', back: true })
     channel.input([{ kind: 'go', to: 'back' }])
     await saw({ title: 'Shop', forward: true })
     channel.input([{ kind: 'name', name: 'Stand 2' }])

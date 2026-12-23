@@ -207,12 +207,16 @@ function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: Ch
 function NewTabButton({ panel }: { panel: ChatPanelState }) {
   const host = useTabHost()
   const [busy, setBusy] = useState(false)
+  const chat = useRef(panel.chat)
+  chat.current = panel.chat
   if (host === null || host.session === '' || tabViews.page === undefined) return null
   const words = t.session.chat.live
   const add = async () => {
     setBusy(true)
-    panel.open(await newTab(host.session, panel.tabs, words.untitled))
+    const tab = await newTab(host.session, panel.tabs, words.untitled)
     setBusy(false)
+    // The window may show another chat by now, whose strip it is not for.
+    if (chat.current === panel.chat) panel.open(tab)
   }
   return (
     <Tipped inline acts tip={words.add} className="side-panel__add">

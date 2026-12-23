@@ -209,7 +209,6 @@
 .live-tab__over .permission,
 .live-tab__failed {
   margin-bottom: var(--space-8);
-  box-shadow: var(--shadow-popover);
   pointer-events: auto;
 }
 

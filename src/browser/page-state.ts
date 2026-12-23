@@ -26,7 +26,9 @@ export async function watchState(page: Page, { drive, person }: { drive: Drive; 
     try {
       const { currentIndex, entries } = await cdp.send('Page.getNavigationHistory')
       const entry = entries[currentIndex]
-      if (entry !== undefined) at = { url: entry.url, title: entry.title, back: currentIndex > 0, forward: currentIndex < entries.length - 1 }
+      // A tab is born on a blank page: there is nothing to go back to.
+      const first = currentIndex === 0 || (currentIndex === 1 && entries[0]?.url === 'about:blank')
+      if (entry !== undefined) at = { url: entry.url, title: entry.title, back: !first, forward: currentIndex < entries.length - 1 }
     } catch {
       // The page is going: the end of the watch tells it.
     }

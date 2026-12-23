@@ -35,7 +35,7 @@ import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from '.
 import { chatEdits } from './chatEdits.js'
 import { escapeFull, FoldChat, waitsIn } from './ChatMini.js'
 import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
-import { TabHost } from './liveTabs.js'
+import { TabHost, useHostedTabs } from './liveTabs.js'
 import './panelKinds.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
@@ -315,10 +315,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   useChatViewport(dialogRef, narrow)
   const project = chat?.project ?? task?.project
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
-  const place = machine ?? (chat === undefined ? undefined : state?.taskSessions?.[chat.task]?.find((run) => run.sessionId === sessionId)?.machine)
-  const onHub = place === undefined || place === state?.ownMachine
-  // Only a chat that takes a message shows the tabs of its session (`tabPlace` of the service).
-  const tabHost = useMemo(() => (canCheck ? { session: sessionId, chat: side.chat, onHub } : null), [canCheck, sessionId, side.chat, onHub])
+  const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, task: chat?.task, machine, takes: canCheck })
   const paneled = side.shown && !narrow
   const taskPanel = useTaskPanelOpen(paneled)
   const cardTask = chat !== undefined && onCard !== undefined && task !== undefined && !isOwnName(task.key) ? task.key : null

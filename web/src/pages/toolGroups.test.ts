@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { editTotals, feedEntries, summarize, toolKind } from './toolGroups.js'
+import { editTotals, feedEntries, openedTabs, summarize, toolKind } from './toolGroups.js'
 
 const minute = (value: number) => new Date(Date.UTC(2026, 0, 1, 12, value)).toISOString()
 const text = (at: number, value = 'note'): FeedLine => ({ at: minute(at), kind: 'text', text: value })
@@ -114,8 +114,33 @@ describe('summarize', () => {
     expect(summary).toEqual({ counts: { edit: 2, read: 1, search: 1, run: 2, page: 0, other: 1 }, failed: 1, size: { added: 9, removed: 1 } })
   })
 
+  it('counts the steps of the browser, a call without any as one', () => {
+    const calls = [
+      call(0, 'mcp__browser__tab_open', 'a', { page: { does: 'open', tab: 'main' } }),
+      call(0, 'mcp__browser__tab_act', 'b', { page: { does: 'act', tab: 'main', steps: ['click', 'type', 'press'] } }),
+    ]
+    expect(summarize(calls.map((line) => ({ line, failure: null }))).counts).toMatchObject({ page: 4, other: 0 })
+  })
+
   it('has no size when no call edits', () => {
     expect(summarize([{ line: call(0, 'Read', 'a'), failure: null }]).size).toBeNull()
+  })
+})
+
+describe('openedTabs', () => {
+  const page = (does: 'open' | 'close' | 'act', tab: string, url?: string, failure: string | null = null) => ({
+    line: call(0, `mcp__browser__tab_${does}`, 'x', { page: { does, tab, ...(url !== undefined && { url }) } }),
+    failure,
+  })
+
+  it('gives each tab once with its last address, without one closed again', () => {
+    expect(
+      openedTabs([page('open', 'main', 'http://localhost/a'), page('open', 'shop'), page('open', 'cart', 'http://localhost/c'), page('close', 'cart'), page('act', 'main'), page('open', 'main', 'http://localhost/b')]),
+    ).toEqual([{ tab: 'main', url: 'http://localhost/b' }, { tab: 'shop' }])
+  })
+
+  it('takes no tab that did not open', () => {
+    expect(openedTabs([page('open', 'main', 'http://localhost/a', 'The site did not answer')])).toEqual([])
   })
 })
 

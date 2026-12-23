@@ -7,8 +7,10 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { CallSources, type CallSource } from './CallBody.js'
 import { ToolGroup } from './ToolCalls.js'
 import { ChecksContext, type FeedChecks } from './checkRuns.js'
+import { TabHost } from './liveTabs.js'
 import type { Call } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
+import { ChatPanelOpen } from './useChatPanel.js'
 import sheet from './callBody.css?raw'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -36,6 +38,38 @@ const render = (calls: Call[], checks: FeedChecks = {}) =>
   act(async () => root.render(createElement(ChecksContext.Provider, { value: checks }, createElement(ToolGroup, { calls, media, onOpen: () => {} }))))
 const toggles = () => [...host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
 const click = (button: HTMLButtonElement) => act(async () => button.click())
+
+describe('the pages of the browser (BTN-2221)', () => {
+  const page = (id: string, does: 'open' | 'act', extra: object) => call({ at: '2026-11-29T18:47:00Z', kind: 'tool', tool: id, name: `mcp__browser__tab_${does}`, text: does, page: { does, tab: 'main', ...extra } })
+  const calls = [page('p1', 'open', { url: 'http://localhost:4761/cart' }), page('p2', 'act', { steps: ['click', 'type', 'type'] })]
+  const open = vi.fn()
+  const show = (session: string | null) =>
+    act(async () =>
+      root.render(
+        createElement(ChatPanelOpen.Provider, { value: open }, createElement(TabHost.Provider, { value: session === null ? null : { session, chat: 'ABC/ABC-5', onHub: true } }, createElement(ToolGroup, { calls, media, onOpen: () => {} }))),
+      ),
+    )
+
+  it('stands under the folded calls as a card that opens the tab', async () => {
+    await show('s-1')
+    expect(toggles()[0]!.getAttribute('aria-expanded')).toBe('false')
+    const card = host.querySelector<HTMLButtonElement>('.page-card')!
+    expect(card.textContent).toContain('localhost:4761/cart')
+    await click(card)
+    expect(open).toHaveBeenCalledWith({ kind: 'page', ref: 'main', title: 'localhost:4761', url: 'http://localhost:4761/cart' })
+  })
+
+  it('says each step in words', async () => {
+    await show('s-1')
+    await click(toggles()[0]!)
+    expect([...host.querySelectorAll('.tools__text')].map((each) => each.textContent)).toEqual(expect.arrayContaining(['Opened localhost:4761/cart', 'On the page: pressed, typed 2×']))
+  })
+
+  it('has no card in a transcript that is only read', async () => {
+    await show(null)
+    expect(host.querySelector('.page-card')).toBeNull()
+  })
+})
 
 describe('ToolGroup', () => {
   it('stays open with the call opened while the group was one call when a second call joins it', async () => {

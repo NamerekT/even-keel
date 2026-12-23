@@ -44,6 +44,11 @@ export const liveTabEn = {
   crashed: 'The page in this tab crashed.',
   openAgain: 'Open again',
   noEngine: 'There is no browser on the machine of this session yet.',
+  engine: {
+    offline: 'The last download failed: the machine cannot reach cdn.playwright.dev. Even Keel tries again every 10 minutes.',
+    failed: "The last download failed, the reason is in that machine's log. Even Keel tries again every 10 minutes.",
+    libraries: (library: string, command: string) => `It is downloaded but cannot start: Linux lacks ${library}. Run on that machine: ${command}`,
+  },
   install: 'Install the browser',
   installing: 'Installing the browser…',
   ask: (multiple: boolean): string => (multiple ? 'The page asks for files' : 'The page asks for a file'),

@@ -1,7 +1,8 @@
 /** What a live tab of the browser is on the page beside its picture: its name, its address, its opening (BTN-2221, `docs/browser/live.md`). */
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import type { PageState } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import type { EvenKeelState } from '../../../src/state.js'
 import { answerFailure, reach } from '../live/answer.js'
 import { watchTab } from '../live/tab.js'
 import type { ChatTab } from './chatTabs.js'
@@ -20,6 +21,14 @@ export interface TabHostState {
 /** `null` — a transcript that is only read: its tabs are nobody's to open. */
 export const TabHost = createContext<TabHostState | null>(null)
 export const useTabHost = () => useContext(TabHost)
+
+/** The host of a chat's tabs. `machine` — where a project chat works; a task's session is looked up by its `task`. */
+export function useHostedTabs(state: EvenKeelState | null, { session, chat, task, machine, takes }: { session: string; chat: string; task?: string; machine?: string; takes: boolean }): TabHostState | null {
+  const place = machine ?? (task === undefined ? undefined : state?.taskSessions?.[task]?.find((run) => run.sessionId === session)?.machine)
+  const onHub = place === undefined || place === state?.ownMachine
+  // Only a chat that takes a message shows the tabs of its session (`tabPlace` of the service).
+  return useMemo(() => (takes ? { session, chat, onHub } : null), [takes, session, chat, onHub])
+}
 
 /** The names a tab has by itself, not given by the agent for what is in it. */
 const PLAIN_NAME = /^(?:main|(?:tab|popup)(?:-\d+)?)$/

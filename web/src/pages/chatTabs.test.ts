@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
+import { closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
 
 const file = (ref: string, title = ref): ChatTab => ({ kind: 'file', ref, title })
 const page = (ref: string, title = ref): ChatTab => ({ kind: 'page', ref, title })
@@ -54,6 +54,22 @@ describe('closing a tab', () => {
   })
 })
 
+describe('what a tab says of itself', () => {
+  const tabs = { ...opened(page('main'), file('b')), open: false }
+
+  it('changes its title and address alone', () => {
+    const next = retitle(tabs, tabId(page('main')), { title: 'Cart', url: 'http://localhost:4761/cart' })
+    expect(next.tabs[0]).toEqual({ kind: 'page', ref: 'main', title: 'Cart', url: 'http://localhost:4761/cart' })
+    expect({ ...next, tabs: [] }).toEqual({ ...tabs, tabs: [] })
+    expect(retitle(next, tabId(page('main')), { title: 'New tab' }).tabs[0]).toEqual({ kind: 'page', ref: 'main', title: 'New tab' })
+  })
+
+  it('the same again and a tab closed meanwhile change nothing', () => {
+    expect(retitle(tabs, tabId(page('main')), { title: 'main' })).toBe(tabs)
+    expect(retitle(tabs, tabId(page('gone')), { title: 'Cart' })).toBe(tabs)
+  })
+})
+
 describe('tabs kept in the browser', () => {
   it('come back for their chat alone', () => {
     const storage = memory()
@@ -61,6 +77,12 @@ describe('tabs kept in the browser', () => {
     writeTabs(storage, 'one', tabs)
     expect(readTabs(storage, 'one', any)).toEqual(tabs)
     expect(readTabs(storage, 'two', any)).toEqual(NO_TABS)
+  })
+
+  it('keep the address of a page', () => {
+    const storage = memory()
+    writeTabs(storage, 'one', opened({ ...page('main'), url: 'http://localhost:4761' }))
+    expect(readTabs(storage, 'one', any).tabs[0]?.url).toBe('http://localhost:4761')
   })
 
   it('a kind this page cannot show is left out, and the active tab moves on', () => {

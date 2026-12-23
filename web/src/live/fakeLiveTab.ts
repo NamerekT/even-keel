@@ -1,0 +1,235 @@
+import type { FilesState, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
+import { fail, notice, type Notice } from '../../../src/notice/notice.js'
+import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { shownAddress, tabWays } from '../pages/liveTabs.js'
+import type { TabWatch, TabWatchOptions } from './tab.js'
+
+const OPEN_MS = 400
+const STEP_MS = 2_500
+/** After this quiet the person no longer drives, as in the service. */
+const QUIET_MS = 2_500
+const INSTALL_MS = 8_000
+const SITE = 'http://localhost:4761'
+
+const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null }
+const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
+
+/** The states of a live tab (BTN-2221) for `?panel=`: what the page tells once it is watched. */
+const PAGES: Record<string, Partial<PageState>> = {
+  live: { driver: 'agent' },
+  idle: {},
+  person: { driver: 'person' },
+  waits: { driver: 'person', waits: true },
+  lost: {},
+  ask: {},
+  saved: {},
+  selected: { driver: 'person', selection: 'Лампа настольная' },
+  badAddress: { url: `${SITE}/cart`, failed: notice('browser.addressFailed', { address: 'localhost:9999' }) },
+  empty: EMPTY,
+}
+const OVER: Record<string, Notice> = {
+  closed: notice('browser.tabClosed', { name: 'main' }),
+  crashed: notice('browser.tabCrashed', { name: 'main' }),
+  noEngine: notice('browser.noEngine', {}),
+  engineOffline: notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }),
+  offline: notice('browser.machineOffline', { name: 'laptop' }),
+  old: notice('browser.machineOld', { name: 'laptop' }),
+}
+const FILES: Record<string, FilesState> = {
+  ask: { ask: { id: 'ask-1', multiple: true, accept: 'image/*' }, saved: [] },
+  saved: {
+    ask: null,
+    saved: [
+      { id: 'f-1', name: 'invoice-2026-12.pdf', size: 48_000 },
+      { id: 'f-2', name: 'a-very-long-name-of-an-export-of-all-the-orders-of-the-year-2026.csv', size: 320_000 },
+      { id: 'f-3', name: 'backup.zip', size: 0, failed: 'tooLarge' },
+    ],
+  },
+}
+const NO_FILES: FilesState = { ask: null, saved: [] }
+
+/** Where the agent goes, in shares of the page. */
+const WAY: Omit<TabCursor, 'n'>[] = [
+  { x: 0.3, y: 0.32, act: 'click', name: 'Лампа настольная' },
+  { x: 0.4, y: 0.62, act: 'type', name: 'Промокод' },
+  { x: 0.82, y: 0.88, act: 'click', name: 'Оплатить' },
+  { x: 0.7, y: 0.18, act: 'hover', name: null },
+]
+
+/** The routes of a real browser, as `scripts/tab-bench.ts` serves them. */
+const REAL = 'real'
+
+export const isLiveMode = (mode: string): boolean => mode === REAL || Object.hasOwn(PAGES, mode) || Object.hasOwn(OVER, mode)
+
+/** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
+export function fakeLiveTab(mode: string): void {
+  if (mode === REAL) return
+  let ready = !Object.hasOwn(OVER, mode)
+  let opened = 0
+  tabWays.watch = (options) => (ready ? fakeWatch(mode, options) : refusedWatch(OVER[mode]!, options))
+  tabWays.open = async (_session, { tab } = {}) => {
+    await wait(OPEN_MS)
+    if (tab === undefined) {
+      if (mode === 'old') throw fail('browser.machineOld', { name: 'laptop' })
+      return `tab-${++opened + 1}`
+    }
+    if (!ready && mode.toLowerCase().includes('engine')) throw fail('browser.noEngine', {}, { cause: notice('browser.installing', {}) })
+    ready = true
+    return tab
+  }
+  tabWays.install = async () => {
+    await wait(OPEN_MS)
+    setTimeout(() => (ready = true), INSTALL_MS)
+    return {}
+  }
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function refusedWatch(why: Notice, { onState }: TabWatchOptions): TabWatch {
+  const tell = () => {
+    onState({ at: 'opening' })
+    return setTimeout(() => onState({ at: 'over', notice: why }), OPEN_MS)
+  }
+  let timer = tell()
+  return { input: () => {}, give: async () => {}, retry: () => void (clearTimeout(timer), (timer = tell())), close: () => clearTimeout(timer) }
+}
+
+function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: TabWatchOptions): TabWatch {
+  // A tab of the person's own is empty in any mode.
+  const own = tab === 'main' ? mode : 'empty'
+  let page: PageState = { ...SHOP, ...PAGES[own] }
+  let files = FILES[own] ?? NO_FILES
+  let size = { width: 800, height: 600 }
+  let typed = ''
+  let scroll = 0
+  let dot: { x: number; y: number } | null = null
+  let step = 0
+  let quiet: ReturnType<typeof setTimeout> | undefined
+  let closed = false
+
+  const canvas = document.createElement('canvas')
+  const draw = () => {
+    Object.assign(canvas, size)
+    paint(canvas, shownAddress(page.url), { typed, scroll, dot })
+    canvas.toBlob(
+      (blob) =>
+        void blob?.arrayBuffer().then((bytes) => {
+          if (!closed) void onFrame({ info: { ...size, scale: 1 }, jpeg: new Uint8Array(bytes) })
+        }),
+      'image/jpeg',
+      0.9,
+    )
+  }
+  const tell = (next: Partial<PageState>) => onPage((page = { ...page, ...next }))
+  const cursor = (): TabCursor => {
+    const at = WAY[step % WAY.length]!
+    return { ...at, x: at.x * size.width, y: at.y * size.height, n: step }
+  }
+  const start = setTimeout(() => {
+    onState({ at: 'live' })
+    onFiles(files)
+    tell(own === 'live' ? { cursor: cursor() } : {})
+    draw()
+    if (own === 'lost') setTimeout(() => !closed && onState({ at: 'lost' }), OPEN_MS)
+  }, OPEN_MS)
+  const steps = setInterval(() => {
+    if (own !== 'live' || page.driver !== 'agent') return
+    step += 1
+    tell({ cursor: cursor() })
+  }, STEP_MS)
+  onState({ at: 'opening' })
+
+  const drives = () => {
+    clearTimeout(quiet)
+    if (page.driver !== 'person') tell({ driver: 'person', waits: own === 'live' })
+    quiet = setTimeout(() => tell({ driver: own === 'live' ? 'agent' : null, waits: false }), QUIET_MS)
+  }
+  const input = (next: TabInput) => {
+    if (next.kind === 'size') size = { width: next.width, height: next.height }
+    else if (next.kind === 'name') tell({ label: next.name === '' ? null : next.name })
+    else if (next.kind === 'mouse' && next.type === 'move') return
+    else {
+      drives()
+      if (next.kind === 'mouse') dot = { x: next.x, y: next.y }
+      if (next.kind === 'wheel') scroll = Math.max(0, scroll + next.dy)
+      if (next.kind === 'text') typed += next.text
+      if (next.kind === 'key' && next.type === 'down') typed = next.key === 'Backspace' ? typed.slice(0, -1) : typed + (next.text ?? '')
+      if (next.kind === 'url') tell({ url: next.url.includes('://') ? next.url : `http://${next.url}`, title: '', back: true, failed: null })
+    }
+    draw()
+  }
+  return {
+    input,
+    give: async () => {
+      await wait(OPEN_MS)
+      onFiles((files = { ...files, ask: null }))
+    },
+    retry: () => {},
+    close: () => {
+      closed = true
+      clearTimeout(start)
+      clearTimeout(quiet)
+      clearInterval(steps)
+    },
+  }
+}
+
+const GOODS = ['Лампа настольная', 'Полка дубовая', 'Стул складной', 'Плед шерстяной', 'Кружка']
+
+function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot }: { typed: string; scroll: number; dot: { x: number; y: number } | null }): void {
+  const to = canvas.getContext('2d')
+  if (to === null) return
+  const { width, height } = canvas
+  to.fillStyle = address === '' ? '#ffffff' : '#f6f5f1'
+  to.fillRect(0, 0, width, height)
+  if (address === '') return
+  const text = (value: string, x: number, y: number, px: number, color = '#222222') => {
+    to.font = `${px}px system-ui, sans-serif`
+    to.fillStyle = color
+    to.fillText(value, x, y)
+  }
+  const side = Math.max(16, width * 0.06)
+  text('Корзина', side, 60 - scroll, 28)
+  GOODS.forEach((name, index) => {
+    const y = 90 + index * 54 - scroll
+    to.fillStyle = '#ffffff'
+    to.fillRect(side, y, width - side * 2, 46)
+    text(name, side + 14, y + 29, 16)
+    text(`${(index + 2) * 340} ₴`, width - side - 80, y + 29, 16)
+  })
+  const field = 90 + GOODS.length * 54 + 14 - scroll
+  to.fillStyle = '#ffffff'
+  to.fillRect(side, field, Math.min(260, width - side * 2), 38)
+  text(typed === '' ? 'Промокод' : typed, side + 12, field + 25, 16, typed === '' ? '#8a8a8a' : '#222222')
+  to.fillStyle = '#2f6f5e'
+  to.fillRect(width - side - 150, height - 70, 150, 44)
+  text('Оплатить', width - side - 112, height - 42, 17, '#ffffff')
+  if (dot !== null) {
+    to.fillStyle = '#c0392b'
+    to.beginPath()
+    to.arc(dot.x, dot.y, 5, 0, Math.PI * 2)
+    to.fill()
+  }
+}
+
+/** What the agent did in the browser, for the feed. */
+export function fakePageCalls(ago: (minutes: number) => string): FeedLine[] {
+  const call = (id: string, does: NonNullable<FeedLine['page']>['does'], extra: Partial<NonNullable<FeedLine['page']>> = {}): FeedLine => ({
+    at: ago(0.3),
+    kind: 'tool',
+    tool: `page-${id}`,
+    name: `mcp__plugin_browser_browser__tab_${does}`,
+    text: `plugin_browser_browser tab_${does}`,
+    took: 900,
+    page: { does, tab: 'main', ...extra },
+  })
+  return [
+    { at: ago(0.4), kind: 'text', text: 'Открываю корзину и прохожу оплату.' },
+    call('1', 'open', { url: `${SITE}/cart` }),
+    call('2', 'act', { steps: ['click', 'type', 'type', 'press'] }),
+    call('3', 'shot'),
+    call('4', 'open', { tab: 'docs', url: 'https://docs.example.com/guide/install' }),
+    call('5', 'look', { tab: 'docs' }),
+  ]
+}

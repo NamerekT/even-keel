@@ -50,7 +50,8 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   const picture = useRef<PictureHandle | null>(null)
   /** The first frame comes before there is a picture to draw it on. */
   const first = useRef<Frame | null>(null)
-  const sized = useRef(size)
+  /** The room the panel gives the page: two windows on one tab may give it two, and `size` is what it has. */
+  const sized = useRef<{ width: number; height: number } | null>(null)
   const told = useRef(onTell)
   told.current = onTell
 
@@ -61,6 +62,8 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
       session,
       tab: tab.ref,
       onFrame: (frame) => {
+        const { width, height } = frame.info
+        setSize((now) => (now?.width === width && now.height === height ? now : { width, height }))
         if (picture.current !== null) return picture.current.draw(frame)
         first.current = frame
         setSeen(true)
@@ -79,7 +82,6 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
 
   const onSize = (next: { width: number; height: number }) => {
     sized.current = next
-    setSize(next)
     watch.current?.input({ kind: 'size', ...next })
   }
   const input = useCallback((next: TabInput) => watch.current?.input(next), [])
@@ -147,12 +149,11 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
 
   function statusOf(why: Notice): TabStatus {
     if (why.code === 'browser.noEngine') {
-      // `installing` as the cause is what the button says already.
-      const cause = why.cause !== undefined && why.cause.code !== 'browser.installing' ? why.cause : undefined
+      const detail = engineDetail(why.cause)
       return {
         is: 'gone',
         text: words.noEngine,
-        ...(cause !== undefined && { detail: say(cause) }),
+        ...(detail !== undefined && { detail }),
         action: (
           <button type="button" className="button button--primary" disabled={waitsForEngine} aria-busy={waitsForEngine || undefined} onClick={() => void getEngine()}>
             {waitsForEngine ? words.installing : words.install}
@@ -202,6 +203,25 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
       </div>
     </TabFrame>
   )
+}
+
+/** Why the machine has no browser that starts; the notices themselves are worded for the list of packages. */
+function engineDetail(cause: Notice | undefined): string | undefined {
+  const words = t.session.chat.live.engine
+  switch (cause?.code) {
+    // `installing` is what the button says already.
+    case undefined:
+    case 'browser.installing':
+      return undefined
+    case 'browser.offline':
+      return words.offline
+    case 'browser.installFailed':
+      return words.failed
+    case 'browser.noLibraries':
+      return words.libraries(cause.params.library, cause.params.command)
+    default:
+      return say(cause!)
+  }
 }
 
 interface ToolsProps {
@@ -342,7 +362,7 @@ function Foot({ page, lost, keys, size, files, session, tab }: FootProps) {
             <span role="status">{words.driver[now]}</span>
           </Tipped>
         )}
-        {size !== null && <span className="live-foot__size">{`${size.width}×${size.height}`}</span>}
+        {size !== null && <span className="live-foot__size">{`${Math.round(size.width)}×${Math.round(size.height)}`}</span>}
       </div>
     </>
   )

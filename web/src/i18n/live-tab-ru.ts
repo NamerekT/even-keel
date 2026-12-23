@@ -45,6 +45,11 @@ export const liveTabRu: typeof liveTabEn = {
   crashed: 'Страница в этой вкладке упала.',
   openAgain: 'Открыть снова',
   noEngine: 'На машине этой сессии ещё нет браузера.',
+  engine: {
+    offline: 'Последнее скачивание не удалось: с машины недоступен cdn.playwright.dev. Even Keel пробует снова каждые 10 минут.',
+    failed: 'Последнее скачивание не удалось, причина в логе той машины. Even Keel пробует снова каждые 10 минут.',
+    libraries: (library: string, command: string) => `Он скачан, но не запускается: в Linux нет ${library}. Выполните на той машине: ${command}`,
+  },
   install: 'Установить браузер',
   installing: 'Устанавливаю браузер…',
   ask: (multiple: boolean) => (multiple ? 'Страница просит файлы' : 'Страница просит файл'),

@@ -1,0 +1,253 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PageState } from '../../../src/browser/live.js'
+import { fail, notice, type Notice } from '../../../src/notice/notice.js'
+import type { LiveSource } from '../live/connection.js'
+import { LiveProvider } from '../live/context.js'
+import type { TabWatchOptions } from '../live/tab.js'
+import type { ChatTab } from './chatTabs.js'
+import { LiveTab } from './LiveTab.js'
+import { newTab, TabHost, tabWays, type TabHostState } from './liveTabs.js'
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+
+const TAB: ChatTab = { kind: 'page', ref: 'main', title: 'Cart', url: 'http://localhost:4761/cart' }
+const HOST: TabHostState = { session: 's-1', chat: 'ABC/ABC-5', onHub: true }
+const PAGE: PageState = {
+  url: 'http://localhost:4761/cart',
+  title: 'Cart — Shop',
+  label: null,
+  back: true,
+  forward: false,
+  loading: false,
+  driver: null,
+  waits: false,
+  cursor: null,
+  selection: '',
+  failed: null,
+}
+const FRAME = { info: { width: 800, height: 600, scale: 1 }, jpeg: new Uint8Array([1]) }
+
+let host: HTMLElement
+let root: Root
+/** Every watch the tab opened, the last one the live one. */
+let watches: { options: TabWatchOptions; input: ReturnType<typeof vi.fn>; retry: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }[]
+let measured: (() => void)[]
+const open = vi.fn<typeof tabWays.open>()
+const install = vi.fn<typeof tabWays.install>()
+const onTell = vi.fn()
+const onRename = vi.fn()
+const real = { ...tabWays }
+
+const last = () => watches.at(-1)!
+const does = (step: () => unknown) => act(async () => void (await step()))
+const find = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)
+const button = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent === name || each.getAttribute('aria-label') === name)
+const press = (name: string) => does(() => button(name)!.click())
+const snapshot = { state: null, link: 'live' }
+const source = { subscribe: () => () => {}, snapshot: () => snapshot } as unknown as LiveSource
+const show = (tab = TAB, at: TabHostState | null = HOST) =>
+  act(async () => root.render(createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: at }, createElement(LiveTab, { tab, onClose: () => {}, onTell, onRename })) })))
+const over = (why: Notice) => does(() => last().options.onState({ at: 'over', notice: why }))
+const live = async (page: Partial<PageState> = {}) => {
+  await does(() => last().options.onState({ at: 'live' }))
+  await does(() => last().options.onPage({ ...PAGE, ...page }))
+  await does(() => last().options.onFrame(FRAME))
+  // The loader goes out before the picture stands in its place.
+  for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  watches = []
+  measured = []
+  for (const each of [open, install, onTell, onRename]) each.mockReset()
+  open.mockResolvedValue('main')
+  install.mockResolvedValue({})
+  tabWays.watch = (options) => {
+    const watch = { options, input: vi.fn(), retry: vi.fn(), close: vi.fn(), give: vi.fn() }
+    watches.push(watch)
+    return watch
+  }
+  tabWays.open = open
+  tabWays.install = install
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(changed: () => void) {
+      measured.push(changed)
+    }
+    observe() {}
+    disconnect() {}
+  })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 800, height: 600, close() {} }))
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  HTMLElement.prototype.showPopover = () => {}
+  HTMLElement.prototype.hidePopover = () => {}
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  Object.assign(tabWays, real)
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.restoreAllMocks()
+})
+
+describe('the live tab (BTN-2221)', () => {
+  it('waits for the first picture, then shows it with its address and title', async () => {
+    await show()
+    expect(last().options).toMatchObject({ session: 's-1', tab: 'main' })
+    expect(find('canvas')).toBeNull()
+    await live()
+    expect(find('canvas')).not.toBeNull()
+    expect(find<HTMLInputElement>('.live-tools__address input')?.value).toBe(PAGE.url)
+    expect(onTell).toHaveBeenLastCalledWith({ title: PAGE.title, url: PAGE.url })
+  })
+
+  it('names the size the page has, which another window on the same tab may have set', async () => {
+    const size = () => find('.live-foot__size')?.textContent
+    await show()
+    await live()
+    expect(size()).toBe('800×600')
+    await does(() => last().options.onFrame({ ...FRAME, info: { width: 390, height: 714.4, scale: 1 } }))
+    expect(size()).toBe('390×714')
+  })
+
+  it("tells the page the size of its box once it stands still", async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    await show()
+    await does(() => {
+      for (const changed of measured) changed()
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(last().input).toHaveBeenCalledWith({ kind: 'size', width: 700, height: 500 })
+  })
+
+  it('closes its stream with another tab on view and with the panel closed', async () => {
+    await show()
+    const first = last()
+    await show({ ...TAB, ref: 'shop' })
+    expect(first.close).toHaveBeenCalledOnce()
+    expect(last().options.tab).toBe('shop')
+    await act(async () => root.render(null))
+    expect(last().close).toHaveBeenCalledOnce()
+  })
+
+  it('goes where the person says, and back; what cannot be done sends nothing', async () => {
+    await show()
+    await live()
+    const field = find<HTMLInputElement>('.live-tools__address input')!
+    await does(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, ' localhost:3000 ')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await does(() => find('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await press('Back')
+    await press('Forward')
+    await press('Reload the page')
+    expect(last().input.mock.calls.map(([input]) => input)).toEqual([{ kind: 'url', url: 'localhost:3000' }, { kind: 'go', to: 'back' }, { kind: 'go', to: 'reload' }])
+  })
+
+  it('says who drives it', async () => {
+    await show()
+    await live()
+    const now = () => find('.live-foot')?.dataset.now
+    expect(now()).toBe('none')
+    await does(() => last().options.onPage({ ...PAGE, driver: 'agent' }))
+    expect(now()).toBe('agent')
+    await does(() => last().options.onPage({ ...PAGE, driver: 'person' }))
+    expect(now()).toBe('person')
+    await does(() => last().options.onPage({ ...PAGE, driver: 'person', waits: true }))
+    expect(now()).toBe('waits')
+    await does(() => last().options.onState({ at: 'lost' }))
+    expect(now()).toBe('lost')
+    expect(find('canvas')).not.toBeNull()
+  })
+
+  it("draws the agent's cursor with what it does, never while the person drives", async () => {
+    const cursor = { x: 100, y: 50, act: 'click', name: 'Pay', n: 1 }
+    await show()
+    await live({ driver: 'agent', cursor })
+    expect(find('.agent-cursor__label')?.textContent).toBe('Pressing “Pay”')
+    await does(() => last().options.onPage({ ...PAGE, driver: 'person', cursor }))
+    expect(find('.agent-cursor')).toBeNull()
+  })
+
+  it('gives its name away only while it can take one', async () => {
+    await show()
+    expect(onRename).toHaveBeenLastCalledWith(null)
+    await live()
+    onRename.mock.lastCall![0]('Shop')
+    expect(last().input).toHaveBeenCalledWith({ kind: 'name', name: 'Shop' })
+    await does(() => last().options.onState({ at: 'lost' }))
+    expect(onRename).toHaveBeenLastCalledWith(null)
+  })
+
+  it.each(['browser.noTab', 'browser.tabClosed', 'browser.tabCrashed'] as const)('opens again at its address after %s', async (code) => {
+    await show()
+    await live()
+    await over(notice(code, { name: 'main' }))
+    expect(find('canvas')).toBeNull()
+    await press('Open again')
+    expect(open).toHaveBeenCalledWith('s-1', { tab: 'main', url: PAGE.url })
+    expect(watches).toHaveLength(2)
+    await live()
+    expect(find('canvas')).not.toBeNull()
+  })
+
+  it('installs the browser and opens by itself once it is there', async () => {
+    const missing = (cause?: Notice) => fail('browser.noEngine', {}, cause === undefined ? {} : { cause })
+    await show()
+    await over(missing().notice)
+    expect(host.textContent).toContain('There is no browser on the machine of this session yet.')
+    open.mockRejectedValueOnce(missing(notice('browser.installing', {})))
+    await press('Install the browser')
+    expect(install).toHaveBeenCalledWith('s-1')
+    await does(() => vi.advanceTimersByTime(5_000))
+    expect(button('Installing the browser…')?.disabled).toBe(true)
+    expect(watches).toHaveLength(1)
+    await does(() => vi.advanceTimersByTime(5_000))
+    expect(watches).toHaveLength(2)
+    await live()
+    expect(find('canvas')).not.toBeNull()
+  })
+
+  it('says why no browser can be installed', async () => {
+    await show()
+    await over(notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }))
+    expect(host.textContent).toContain('the machine cannot reach cdn.playwright.dev')
+  })
+
+  it('tries again when its machine is away', async () => {
+    await show()
+    await over(notice('browser.machineOffline', { name: 'laptop' }))
+    expect(host.textContent).toContain('laptop')
+    await does(() => find<HTMLButtonElement>('.tab-frame__band button')!.click())
+    expect(last().retry).toHaveBeenCalledOnce()
+  })
+
+  it('watches nothing while a new tab did not open, and says why', async () => {
+    open.mockRejectedValueOnce(fail('browser.machineOld', { name: 'laptop' }))
+    const tab = await newTab('s-1', [], 'New tab')
+    await show(tab)
+    expect(watches).toHaveLength(0)
+    expect(host.textContent).toContain('laptop')
+    await does(() => find<HTMLButtonElement>('.tab-frame__band button')!.click())
+    expect(open).toHaveBeenLastCalledWith('s-1', { tab: tab.ref })
+    expect(watches).toHaveLength(1)
+  })
+
+  it('is closed for good in a transcript only read', async () => {
+    await show(TAB, null)
+    expect(watches).toHaveLength(0)
+    expect(button('Open again')).toBeUndefined()
+  })
+})

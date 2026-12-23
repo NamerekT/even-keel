@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { act, createElement, type DialogHTMLAttributes, type SyntheticEvent } from 'react'
+import { act, createElement, useEffect, type DialogHTMLAttributes, type SyntheticEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ask } from '../../../src/sessions/ask.js'
 import { escapeFull, FoldChat, waitsIn, type ChatNews, type ChatWaits } from './ChatMini.js'
-import { ChatFrame, PanelToggle, TabFrame, watchSize } from './ChatSidePanel.js'
+import { ChatFrame, PanelToggle, TabFrame, watchSize, type TabStatus } from './ChatSidePanel.js'
 import type { ChatTab } from './chatTabs.js'
+import { TabHost, tabWays, type TabHostState } from './liveTabs.js'
 import { useTaskPanelOpen, type TaskPanelOpen } from './ChatTaskPanel.js'
 import { tabViews, useChatPanel, type ChatPanelState } from './useChatPanel.js'
 
@@ -403,6 +404,60 @@ describe('the task panel beside it', () => {
   })
 })
 
+describe('a tab of the browser in the strip (BTN-2221)', () => {
+  const HOST: TabHostState = { session: 's-1', chat: 'ABC/ABC-5', onHub: true }
+  const renamed = vi.fn()
+  const stand = (host: TabHostState | null = HOST) => act(async () => root.render(createElement(TabHost.Provider, { value: host }, createElement(Window, { chat: 'ABC/ABC-5', narrow: false }))))
+  const field = () => find<HTMLInputElement>('.panel-tab__field')
+  const type = async (name: string, key: string) => {
+    await does(() => find('[role=tab][aria-selected=true]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true })))
+    field()!.value = name
+    await does(() => field()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
+  }
+
+  beforeEach(async () => {
+    renamed.mockClear()
+    tabViews.page = function Page({ tab, onRename }) {
+      useEffect(() => {
+        onRename?.(renamed)
+        return () => onRename?.(null)
+      }, [])
+      return createElement('p', { className: 'view' }, tab.ref)
+    }
+    await stand()
+    await does(() => panel.open(PAGE))
+  })
+
+  it('takes the name written over it: Enter keeps it, Escape does not', async () => {
+    await type(' Cart ', 'Enter')
+    expect(renamed.mock.calls).toEqual([['Cart']])
+    expect(field()).toBeNull()
+    await type('Other', 'Escape')
+    await type('Shop', 'Enter')
+    await type('', 'Enter')
+    expect(renamed.mock.calls).toEqual([['Cart'], ['']])
+  })
+
+  it('is renamed by a double click too, one that takes no name is not', async () => {
+    await does(() => find('[role=tab][aria-selected=true]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    expect(field()?.value).toBe('Shop')
+    await does(() => field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    await does(() => panel.open(FILE))
+    await press('F2')
+    expect(field()).toBeNull()
+  })
+
+  it('opens anew by its own button, which a transcript only read has not', async () => {
+    const open = vi.spyOn(tabWays, 'open').mockResolvedValueOnce('tab-2')
+    await does(() => find<HTMLButtonElement>('.side-panel__add button')!.click())
+    expect(open).toHaveBeenCalledWith('s-1')
+    expect(names()).toEqual(['Shop', 'New tab'])
+    expect(find('.view')?.textContent).toBe('tab-2')
+    await stand(null)
+    expect(find('.side-panel__add')).toBeNull()
+  })
+})
+
 describe("a tab's content", () => {
   it('hears of its size once the edge is let go', async () => {
     const box = document.createElement('div')
@@ -423,6 +478,14 @@ describe("a tab's content", () => {
     await pass(200)
     expect(told).toEqual([500, 640])
     stop()
+  })
+
+  it('has a line under it in every state, no part of its box', async () => {
+    const at = (status: TabStatus) => act(async () => root.render(createElement(TabFrame, { status, foot: createElement('i', { className: 'foot' }), onClose: () => {} })))
+    for (const status of [{ is: 'loading' }, { is: 'gone' }, { is: 'ready' }] as const) {
+      await at(status)
+      expect(find('.foot')?.parentElement?.className).toBe('tab-frame')
+    }
   })
 
   it('offers to close a tab whose content is gone', async () => {
