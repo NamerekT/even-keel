@@ -13,6 +13,7 @@ import type { TranscriptMedia } from './transcriptMedia.js'
 import { isSlow, usualOf, usualText, useUsual } from './usualTimes.js'
 import { formatTook } from '../format.js'
 import { isCheckCall, useChecks } from './checkRuns.js'
+import { PageCallText, PageCards } from './PageCards.js'
 import { CommandStopContext, StopCommandButton, useStopsInRow } from './CommandStop.js'
 
 interface Props {
@@ -83,6 +84,7 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
       <FoldBody key={seat} id={id} open={lone || open}>
         {rows(() => true)}
       </FoldBody>
+      <PageCards calls={calls} />
     </div>
   )
 }
@@ -149,6 +151,7 @@ function CallText({ line }: { line: FeedLine }) {
   const words = t.session.chat.tools
   const workdir = useContext(CallSources)?.workdir ?? null
   const kind = toolKind(line.name)
+  if (line.page !== undefined) return <PageCallText page={line.page} />
   if (kind === 'run') return <span className="tools__text">{line.subject ?? words.ran}</span>
   const verb = kind === 'read' ? words.read : kind === 'search' ? words.search : kind !== 'edit' ? null : line.name === 'Write' ? words.write : words.edit
   if (verb === null || line.subject === undefined) return <span className="tools__text">{line.text}</span>

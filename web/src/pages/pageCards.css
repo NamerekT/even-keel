@@ -1,0 +1,65 @@
+/* The pages the agent opened, under its calls in the feed (BTN-2221). */
+.page-cards {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+}
+
+.page-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  max-width: 100%;
+  min-height: 36px;
+  padding: var(--space-6) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-13);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast);
+}
+
+.page-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.page-card .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.page-card__name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-card__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+  margin-left: var(--space-8);
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .page-card:hover {
+    border-color: var(--accent);
+  }
+}
+
+@media (pointer: coarse) {
+  .page-card {
+    min-height: 44px;
+  }
+}

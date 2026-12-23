@@ -25,7 +25,7 @@ export const buttonOf = (button: number): MouseButton => BUTTONS[button] ?? 'lef
 
 const modsOf = ({ altKey, ctrlKey, metaKey, shiftKey }: Mods): number => (altKey ? ALT : 0) | (ctrlKey ? CTRL : 0) | (metaKey ? META : 0) | (shiftKey ? SHIFT : 0)
 
-/** The modifiers of a click: the person's own main one means the same on the machine of the tab only without a name there. */
+/** The modifiers of a click or a wheel as they are held: Cmd+click of a Mac reaches a page on Linux as Meta. */
 export const heldMods = (event: Mods): { mods?: number } => {
   const mods = modsOf(event)
   return mods === 0 ? {} : { mods }
@@ -53,19 +53,19 @@ export function wheelPixels({ deltaX, deltaY, deltaMode }: Pick<WheelEvent, 'del
  * `field` — left to the hidden field, which gets it as a paste, a copy, a composition or a phone's typing; `leave` — out
  * of the page; `none` — nobody's.
  */
-export type KeyMeaning = { is: 'send'; input: Extract<TabInput, { kind: 'key' }>; also?: 'copy' } | { is: 'go'; to: (typeof GOES)[number] } | { is: 'field' | 'leave' | 'none' }
+export type KeyMeaning = { is: 'send'; input: Extract<TabInput, { kind: 'key' }>; also?: 'copy' } | { is: 'go'; to: (typeof GOES)[number] } | { is: 'field' } | { is: 'leave' } | { is: 'none' }
 
 export function keyMeaning(event: KeyEvent, mac: boolean): KeyMeaning {
   const { key, code, keyCode, location, repeat, altKey, shiftKey } = event
   if (event.isComposing || keyCode === 229 || key === 'Dead' || key === 'Process' || key === 'Unidentified') return { is: 'field' }
   if (key === 'Escape' && shiftKey) return { is: 'leave' }
   // The other machine's main modifier may be another key: the pressed key itself says that it was held.
-  if (key === (mac ? 'Meta' : 'Control') || key === 'Meta' || key === 'OS') return { is: 'none' }
+  if (key === (mac ? 'Meta' : 'Control') || key === 'Meta' || key === 'OS' || key === 'F11' || key === 'F12') return { is: 'none' }
   const graph = event.getModifierState('AltGraph')
   const primary = !graph && (mac ? event.metaKey : event.ctrlKey)
   // By the key's place: under a Cyrillic layout its letter is another.
   if (key === 'F5' || (primary && code === 'KeyR')) return { is: 'go', to: 'reload' }
-  if (primary && !shiftKey && code === 'KeyV') return { is: 'field' }
+  if ((primary && code === 'KeyV') || (shiftKey && key === 'Insert')) return { is: 'field' }
   if (!mac && altKey && !primary && (key === 'ArrowLeft' || key === 'ArrowRight')) return { is: 'go', to: key === 'ArrowLeft' ? 'back' : 'forward' }
   const letter = [...key].length === 1
   // Option on a Mac and AltGr elsewhere type a character of their own.

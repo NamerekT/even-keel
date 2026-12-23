@@ -7,6 +7,8 @@ export interface ChatTab {
   /** What the tab shows, unique within its kind: opened again, it goes to the tab already there. */
   ref: string
   title: string
+  /** The last address of a page: its tab opens again with it. */
+  url?: string
 }
 
 export interface ChatTabs {
@@ -49,9 +51,16 @@ export function closeTab(now: ChatTabs, id: string): ChatTabs {
   return { ...now, tabs, active: now.active === id ? tabId(heir) : now.active }
 }
 
+/** What a tab says of itself: its place, the active one and the panel stay as they are. */
+export function retitle(now: ChatTabs, id: string, { title, url }: Pick<ChatTab, 'title' | 'url'>): ChatTabs {
+  const tab = now.tabs.find((each) => tabId(each) === id)
+  if (tab === undefined || (tab.title === title && tab.url === url)) return now
+  return { ...now, tabs: now.tabs.map((each) => (each === tab ? { kind: tab.kind, ref: tab.ref, title, ...(url !== undefined && { url }) } : each)) }
+}
+
 const isTab = (value: unknown): value is ChatTab => {
-  const { kind, ref, title } = (value ?? {}) as Partial<Record<keyof ChatTab, unknown>>
-  return (kind === 'page' || kind === 'file') && typeof ref === 'string' && typeof title === 'string'
+  const { kind, ref, title, url } = (value ?? {}) as Partial<Record<keyof ChatTab, unknown>>
+  return (kind === 'page' || kind === 'file') && typeof ref === 'string' && typeof title === 'string' && (url === undefined || typeof url === 'string')
 }
 
 function readAll(storage: Kept): Entry[] {

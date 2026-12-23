@@ -32,6 +32,8 @@ describe('keyMeaning', () => {
 
   it('leaves a paste and a composition to the field, and copies beside the page', () => {
     expect(keyMeaning(press('м', 'KeyV', { ctrlKey: true }), false).is).toBe('field')
+    expect(keyMeaning(press('V', 'KeyV', { ctrlKey: true, shiftKey: true }), false).is).toBe('field')
+    expect(keyMeaning(press('Insert', 'Insert', { shiftKey: true }), false).is).toBe('field')
     expect(keyMeaning(press('a', 'KeyA', { isComposing: true }), false).is).toBe('field')
     expect(keyMeaning(press('Unidentified', '', { keyCode: 229 }), false).is).toBe('field')
     expect(keyMeaning(press('с', 'KeyC', { ctrlKey: true }), false)).toMatchObject({ is: 'send', also: 'copy' })

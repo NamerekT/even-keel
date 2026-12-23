@@ -37,8 +37,8 @@ import { keysRu } from './keys.js'
 
 const forms = (one: string, few: string, many: string) => (count: number) => plural('ru', count, { one, few, many, other: few })
 const counted = (one: string, few: string, many: string) => (count: number) => `${count} ${forms(one, few, many)(count)}`
-/** The calls of a group in the chat by kind: files for edits and reads, calls for the rest. */
-export type ToolCounts = Record<'edit' | 'read' | 'search' | 'run' | 'other', number>
+/** The calls of a group in the chat by kind: files for edits and reads, steps for the browser, calls for the rest. */
+export type ToolCounts = Record<'edit' | 'read' | 'search' | 'run' | 'page' | 'other', number>
 /** What a profile's token is used for, a line of rights each in its dialog (EKR-9). */
 export type RightsUse = 'tracker' | 'ci' | 'pullRequests'
 

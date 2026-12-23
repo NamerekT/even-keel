@@ -1,13 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { MAX_LABEL } from '../../../src/browser/live.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
-import { FileIcon, CloseIcon, ExpandIcon, PrevIcon, ShrinkIcon, SidePanelIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
+import { FileIcon, CloseIcon, ExpandIcon, PlusIcon, PrevIcon, ShrinkIcon, SidePanelIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
 import { tabId, type ChatTab } from './chatTabs.js'
 import { useCornerDrag } from './cornerDrag.js'
+import { newTab, useTabHost } from './liveTabs.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
@@ -154,6 +156,8 @@ function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: Ch
   const text = t.session.chat.beside
   const View = tabViews[active.kind]
   const id = tabId(active)
+  const [rename, setRename] = useState<((name: string) => void) | null>(null)
+  const takeRename = useCallback((next: ((name: string) => void) | null) => setRename(() => next), [])
   const { side } = panel.place
   const size = panel.full ? text.shrink : text.expand
   return (
@@ -164,7 +168,10 @@ function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: Ch
             <PrevIcon />
           </button>
         )}
-        <TabStrip panel={panel} active={id} />
+        <div className="side-panel__strip">
+          <TabStrip panel={panel} active={id} rename={rename} />
+          <NewTabButton panel={panel} />
+        </div>
         {!narrow && (
           <div className="side-panel__buttons">
             {/* It stays under the pointer: at the edge a second press would close the window. */}
@@ -190,13 +197,71 @@ function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: Ch
         )}
       </header>
       <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
-        {View !== undefined && <View key={id} tab={active} onClose={() => panel.close(id)} />}
+        {View !== undefined && <View key={id} tab={active} onClose={() => panel.close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} />}
       </div>
     </aside>
   )
 }
 
-function TabStrip({ panel, active }: { panel: ChatPanelState; active: string }) {
+/** A new empty tab of the browser for the person; none in a transcript that is only read. */
+function NewTabButton({ panel }: { panel: ChatPanelState }) {
+  const host = useTabHost()
+  const [busy, setBusy] = useState(false)
+  if (host === null || host.session === '' || tabViews.page === undefined) return null
+  const words = t.session.chat.live
+  const add = async () => {
+    setBusy(true)
+    panel.open(await newTab(host.session, panel.tabs, words.untitled))
+    setBusy(false)
+  }
+  return (
+    <Tipped inline acts tip={words.add} className="side-panel__add">
+      <button type="button" className="icon-button" aria-label={words.add} aria-busy={busy || undefined} disabled={busy} onClick={() => void add()}>
+        <PlusIcon />
+      </button>
+    </Tipped>
+  )
+}
+
+/** The tab's name edited in its place: Enter and leaving the field keep it, Escape does not; an empty one gives the name back to the page. */
+function TabNameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+  const field = useRef<HTMLInputElement>(null)
+  const over = useRef(false)
+  const done = (next: string | null) => {
+    if (over.current) return
+    over.current = true
+    onDone(next === null || next.trim() === name ? null : next.trim())
+  }
+  useEffect(() => field.current?.select(), [])
+  return (
+    <input
+      ref={field}
+      autoFocus
+      className="panel-tab__field"
+      aria-label={t.session.chat.live.rename}
+      defaultValue={name}
+      maxLength={MAX_LABEL}
+      onBlur={(event) => done(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        // The strip's own keys go along the tabs and close them.
+        event.stopPropagation()
+        if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return
+        event.preventDefault()
+        done(event.key === 'Enter' ? event.currentTarget.value : null)
+      }}
+    />
+  )
+}
+
+interface StripProps {
+  panel: ChatPanelState
+  active: string
+  /** Gives the active tab a person's name; `null` — it takes none now. */
+  rename: ((name: string) => void) | null
+}
+
+function TabStrip({ panel, active, rename }: StripProps) {
+  const [naming, setNaming] = useState<string | null>(null)
   const strip = useRef<HTMLDivElement>(null)
   /** The focus stood in the strip as a tab was closed: it goes to the tab that took its place. */
   const refocus = useRef(false)
@@ -223,6 +288,7 @@ function TabStrip({ panel, active }: { panel: ChatPanelState; active: string }) 
     const now = tabs.findIndex((each) => tabId(each) === active)
     const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: tabs.length - 1 }[event.key]
     if (event.key === 'Delete') close(active)
+    else if (event.key === 'F2' && rename !== null) setNaming(active)
     else if (to === undefined) return
     else {
       refocus.current = true
@@ -249,12 +315,36 @@ function TabStrip({ panel, active }: { panel: ChatPanelState; active: string }) 
               if (event.button === 1) close(id)
             }}
           >
-            <Tipped inline acts align="start" className="panel-tab__tip" tip={tab.title}>
-              <button type="button" role="tab" className="panel-tab__name" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => panel.pick(id)}>
-                {tab.kind === 'page' ? <WebPageIcon /> : <FileIcon />}
-                <span className="panel-tab__title">{tab.title}</span>
-              </button>
-            </Tipped>
+            {on && naming === id && rename !== null ? (
+              <TabNameField
+                name={tab.title}
+                onDone={(name) => {
+                  setNaming(null)
+                  if (name !== null) rename(name)
+                }}
+              />
+            ) : (
+              <Tipped
+                inline
+                acts
+                align="start"
+                className="panel-tab__tip"
+                tip={on && rename !== null ? [tab.title, t.session.chat.live.renameTip].map((line) => <span key={line} className="transcript__tip-line">{line}</span>) : tab.title}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  className="panel-tab__name"
+                  aria-selected={on}
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => panel.pick(id)}
+                  onDoubleClick={() => on && rename !== null && setNaming(id)}
+                >
+                  {tab.kind === 'page' ? <WebPageIcon /> : <FileIcon />}
+                  <span className="panel-tab__title">{tab.title}</span>
+                </button>
+              </Tipped>
+            )}
             <button type="button" className="icon-button icon-button--dense panel-tab__close" tabIndex={-1} aria-label={t.session.chat.beside.close(tab.title)} onClick={() => close(id)}>
               <CloseIcon />
             </button>
@@ -270,14 +360,16 @@ export type TabStatus =
   | { is: 'ready' }
   /** `label` — what is awaited, when "Opening…" says too little. */
   | { is: 'loading'; label?: string }
-  /** Its page was closed, its file was removed: `text` says it in the kind's own words. */
-  | { is: 'gone'; text?: string }
+  /** Its page was closed, its file was removed: `text` says it in the kind's own words, `action` is the button that brings it back. */
+  | { is: 'gone'; text?: string; detail?: string; action?: ReactNode }
   | { is: 'error'; error: Notice; onRetry: () => void }
 
 interface TabFrameProps {
   status: TabStatus
   /** The kind's own controls, a row over the content: an address, "Preview / Source". */
   tools?: ReactNode
+  /** Under the content and no part of its box: a line of state. */
+  foot?: ReactNode
   onClose: () => void
   /** The content's box in CSS pixels once it stands still: after the edge is let go, never while it is dragged. */
   onSize?: (size: { width: number; height: number }) => void
@@ -285,7 +377,7 @@ interface TabFrameProps {
 }
 
 /** One tab of the side panel: its controls, its content, and what stands in for the content while there is none. */
-export function TabFrame({ status, tools, onClose, onSize, children }: TabFrameProps) {
+export function TabFrame({ status, tools, foot, onClose, onSize, children }: TabFrameProps) {
   const text = t.session.chat.beside
   const body = useRef<HTMLDivElement>(null)
   const told = useRef(onSize)
@@ -305,9 +397,13 @@ export function TabFrame({ status, tools, onClose, onSize, children }: TabFrameP
         ) : status.is === 'gone' ? (
           <div className="tab-frame__gone">
             <p>{status.text ?? text.gone}</p>
-            <button type="button" className="button" onClick={onClose}>
-              {text.closeTab}
-            </button>
+            {status.detail !== undefined && <p>{status.detail}</p>}
+            <div className="tab-frame__actions">
+              <button type="button" className="button" onClick={onClose}>
+                {text.closeTab}
+              </button>
+              {status.action}
+            </div>
           </div>
         ) : (
           <Loading busy={status.is === 'loading'} label={(status.is === 'loading' ? status.label : undefined) ?? text.loading} fit="fill">
@@ -315,6 +411,7 @@ export function TabFrame({ status, tools, onClose, onSize, children }: TabFrameP
           </Loading>
         )}
       </div>
+      {foot}
     </div>
   )
 }

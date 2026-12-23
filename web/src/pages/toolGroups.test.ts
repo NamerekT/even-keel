@@ -111,7 +111,7 @@ describe('summarize', () => {
         call(0, 'mcp__huly__get_issue', 'h'),
       ].map((line) => ({ line, failure: line.tool === 'f' ? 'Exit code 1' : null })),
     )
-    expect(summary).toEqual({ counts: { edit: 2, read: 1, search: 1, run: 2, other: 1 }, failed: 1, size: { added: 9, removed: 1 } })
+    expect(summary).toEqual({ counts: { edit: 2, read: 1, search: 1, run: 2, page: 0, other: 1 }, failed: 1, size: { added: 9, removed: 1 } })
   })
 
   it('has no size when no call edits', () => {

@@ -5,6 +5,7 @@ import type { SecretLine } from '../secret-requests/outcome.js'
 import type { UnansweredMail } from '../state.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
+import type { PageCall } from './page-call.js'
 import type { SessionPush } from './push.js'
 import type { Share } from './share.js'
 
@@ -78,6 +79,8 @@ export interface FeedLine {
   midTurn?: true
   /** The files a `SendUserFile` tool line sent the user, only in a whole transcript; the page fetches them by the call's id. */
   share?: Share
+  /** What a tool line's call did in the session's browser (BTN-2221), only in a whole transcript. */
+  page?: PageCall
   /** A `secret_request` tool line (BTN-2075): the secret's name and how the call ended, never its value; only in a whole transcript. */
   secret?: SecretLine
   /** A tool line as the README badge may publish it (`badgeActionOf`, BTN-915); absent on lines of agents that do not set it. */

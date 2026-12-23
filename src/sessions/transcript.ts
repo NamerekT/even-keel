@@ -26,6 +26,7 @@ import {
   type EntryOrigin,
   type Usage,
 } from './entry.js'
+import { pageCallOf } from './page-call.js'
 import { idleNotice, peerLine, peerMessage, PeerNames, sentToSession } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
@@ -666,10 +667,11 @@ function backgroundCommandOf(name: string, input: Record<string, unknown>): stri
   return background ? flatten(input.command, BACKGROUND_LIMIT) : null
 }
 
-/** The name, the subject and the size of an edit of a call, for a tool line of a whole transcript. */
+/** The name, the subject, the size of an edit and the browser's step of a call, for a tool line of a whole transcript. */
 export function callFacts(name: string, input: Record<string, unknown>, size: EditSize | undefined): Partial<FeedLine> {
   const subject = subjectOf(name, input)
-  return { name, ...(subject === undefined ? {} : { subject }), ...placeOf(name, input), ...size }
+  const page = pageCallOf(name, input)
+  return { name, ...(subject === undefined ? {} : { subject }), ...placeOf(name, input), ...size, ...(page === undefined ? {} : { page }) }
 }
 
 /**

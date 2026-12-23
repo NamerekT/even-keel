@@ -35,6 +35,8 @@ import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from '.
 import { chatEdits } from './chatEdits.js'
 import { escapeFull, FoldChat, waitsIn } from './ChatMini.js'
 import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
+import { TabHost } from './liveTabs.js'
+import './panelKinds.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
@@ -172,10 +174,12 @@ interface Props {
   oneTalk?: boolean
   /** Whose tabs the side panel holds (BTN-2219); absent — the task's, or the session's without one. */
   panelKey?: string
+  /** The machine of a project chat's session; a task's is known by its runs. */
+  machine?: string
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk, panelKey }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, machine }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -311,6 +315,10 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   useChatViewport(dialogRef, narrow)
   const project = chat?.project ?? task?.project
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
+  const place = machine ?? (chat === undefined ? undefined : state?.taskSessions?.[chat.task]?.find((run) => run.sessionId === sessionId)?.machine)
+  const onHub = place === undefined || place === state?.ownMachine
+  // Only a chat that takes a message shows the tabs of its session (`tabPlace` of the service).
+  const tabHost = useMemo(() => (canCheck ? { session: sessionId, chat: side.chat, onHub } : null), [canCheck, sessionId, side.chat, onHub])
   const paneled = side.shown && !narrow
   const taskPanel = useTaskPanelOpen(paneled)
   const cardTask = chat !== undefined && onCard !== undefined && task !== undefined && !isOwnName(task.key) ? task.key : null
@@ -583,6 +591,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       onClick={(event) => event.stopPropagation()}
       {...backdrop}
     >
+      <TabHost.Provider value={tabHost}>
       <ChatPanelOpen.Provider value={side.open}>
       <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
         {panelShown && (
@@ -791,6 +800,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         </div>
       </ChatFrame>
       </ChatPanelOpen.Provider>
+      </TabHost.Provider>
       {viewed >= 0 && (
         <MediaViewer items={media.items} index={viewed} onIndex={view} onClose={() => setViewing(null)} />
       )}
