@@ -29,7 +29,7 @@ The steps (BTN-197) are Agent → Repository → Tracker → Project → Tasks' 
 
 ### "What will be created" and the foot
 
-- Under the cards `ProjectSummary.tsx` (a `Card` with a `FactList`) shows, live, the name and key, the tracker and its place (`trackerPlace`), the main branch, the folder, a task and its branch (`taskExample`: `KEY-12 → key-12/task`) and the folders.
+- Under the cards `ProjectSummary.tsx` (a `Card` with a `FactList`) shows, live, the name and key, the tracker and its place (`trackerPlace`), the main branch, the folder, a task and its branch (`taskExample`: `KEY-12 → key-12/task`) and the folders. On a narrow screen (760 px) the boxes become lines, the name at the left and the value beside it (BTN-2261): most values are a dash at first, and six boxes pushed "Add project" off the screen. A value too long for the rest of its line goes under the name whole; the machines always do.
 - The foot: what the add still misses (`missingOf`, the first reason in the order of the steps, naming its card) with "Check again", and "Add project".
 
 ## The check

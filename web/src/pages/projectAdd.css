@@ -207,12 +207,38 @@
 }
 
 @media (max-width: 760px) {
+  /* Lines instead of boxes (BTN-2261): the name, then the value; a value too long for the rest of the line goes under it. */
   .project-summary__facts {
+    --summary-name: 132px;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-summary__facts .ui-fact {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-12);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .project-summary__facts .ui-fact dt {
+    flex: 0 0 var(--summary-name);
+    font-size: var(--text-13);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .project-summary__facts .ui-fact dd {
+    min-width: 0;
   }
 
   .project-summary__wide {
     grid-column: auto;
+  }
+
+  .project-summary__facts .project-summary__machines {
+    flex-basis: 100%;
   }
 
   /* A machine's label over its path: a path beside it would break every few letters. */
