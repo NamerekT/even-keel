@@ -1,6 +1,7 @@
 import { forgejoBase } from '../ci/host.js'
 import { notice, NoticeError } from '../notice/notice.js'
 import { trackedFetch } from '../tracker/diagnostics.js'
+import { fileGone, type ImportGone } from '../tracker/import.js'
 import { limitOfResponse } from '../tracker/rate-limit.js'
 import { CredentialsRefused, TrackerNotFound } from '../tracker/source.js'
 
@@ -85,6 +86,41 @@ export class ForgejoApi {
     if (response.ok && response.body !== null) return response
     await response.body?.cancel()
     return null
+  }
+
+  /**
+   * An attachment for the import, on the contract of `ImportFile.read`. A server that keeps its files in an object
+   * storage may answer with a signed address there, fetched without the token; a redirect to the server itself is its
+   * sign-in page, not a file.
+   */
+  async download(uuid: string): Promise<{ type: string; bytes: Uint8Array } | ImportGone> {
+    const link = `${this.base.slice(0, -'/api/v1'.length)}/attachments/${encodeURIComponent(uuid)}`
+    const get = (url: string, init: RequestInit) => trackedFetch(this.fetchImpl, url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) }, '/attachments/[redacted]')
+    let response = await get(link, { headers: { authorization: `token ${this.token}`, 'user-agent': 'even-keel' }, redirect: 'manual' })
+    const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
+    if (location !== null) {
+      await response.body?.cancel()
+      const target = new URL(location, link)
+      if (target.origin === new URL(link).origin) throw new Error(`forgejo: the attachment ${uuid} is redirected to ${target.pathname}`)
+      response = await get(target.href, { headers: { 'user-agent': 'even-keel' } })
+    }
+    if (response.ok) return { type: response.headers.get('content-type') ?? '', bytes: new Uint8Array(await response.arrayBuffer()) }
+    await response.body?.cancel()
+    if (fileGone(response.status)) return { gone: `the server answered HTTP ${response.status}` }
+    throw limitOfResponse('forgejo', response, '') ?? new ForgejoHttpError(response.status)
+  }
+
+  /**
+   * An issue's whole timeline. Its `x-total-count` is the length of the page, not of the list, in Gitea and in Forgejo
+   * through v13, and a page leaves out references the token may not see, so only an empty page ends it.
+   */
+  async timeline<T>(path: string): Promise<(T | null)[]> {
+    const result: (T | null)[] = []
+    for (let page = 1; ; page++) {
+      const rows = (await this.rest<(T | null)[] | null>(`${path}?limit=50&page=${page}`)) ?? []
+      if (rows.length === 0) return result
+      result.push(...rows)
+    }
   }
 
   async collect<T>(path: string, limit = 50): Promise<T[]> {

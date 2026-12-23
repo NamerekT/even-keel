@@ -7,6 +7,8 @@ export interface ForgejoMilestone {
   title: string
   due_on: string | null
   state: 'open' | 'closed'
+  description?: string | null
+  closed_at?: string | null
 }
 
 export interface ForgejoLabel {
@@ -35,8 +37,11 @@ export interface ForgejoIssue {
   assets?: ForgejoAsset[] | null
   /** Who opened it: an outsider's issue enters the chain only with an entry label (BTN-1123). */
   user?: { login: string } | null
+  created_at?: string
   closed_at?: string | null
   updated_at?: string | null
+  /** The author's name on the server a migrated issue came from; empty — the issue is this server's own. */
+  original_author?: string
 }
 
 export interface ForgejoComment {
@@ -136,11 +141,19 @@ export function toCard(issue: ForgejoIssue, blockedBy: ForgejoIssue[], blocks: F
 
 /** An event of an issue's timeline: `label` with the body `1` puts a label on, `change_title` renames the issue. */
 export interface ForgejoTimelineEvent {
+  id?: number
   type: string
   created_at: string
   user: { login: string } | null
   label?: { name: string } | null
   body?: string
+  old_title?: string
+  new_title?: string
+  /** `null` — none, or a milestone deleted since. */
+  old_milestone?: { title: string } | null
+  milestone?: { title: string } | null
+  /** The other issue of `add_dependency` and `remove_dependency`; which of the two waits is not said. */
+  dependent_issue?: Pick<ForgejoIssue, 'number' | 'repository'> | null
 }
 
 /**

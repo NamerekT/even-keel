@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { connectGithub } from '../github/source.js'
+import { comment, issue as forgejoIssue, WEB } from '../forgejo/fixture.js'
+import { connectForgejo } from '../forgejo/source.js'
 import { hulyImport } from '../huly/import.js'
 import { connectLinear } from '../linear/source.js'
 import type { ImportFile } from './import.js'
@@ -62,6 +64,21 @@ async function linearFile(what: Answer): Promise<ImportFile> {
   return (await (await source.importSource!('id-eng')).files('uuid-7'))[0]!
 }
 
+async function forgejoFile(what: Answer): Promise<ImportFile> {
+  const asset = { uuid: '11111111-1111-4111-8111-111111111111', name: 'shot.png', size: 4 }
+  const fetch = async (input: string | URL | Request): Promise<Response> => {
+    const url = new URL(String(input))
+    if (!url.pathname.startsWith('/api/v1/')) return answer(what)
+    const path = url.pathname.slice('/api/v1'.length)
+    if (path === '/user') return Response.json({ login: 'bot' })
+    if (path.endsWith('/issues')) return Response.json([forgejoIssue({ number: 7, assets: [asset] })])
+    if (path.endsWith('/comments')) return Response.json([comment(1)])
+    return Response.json([])
+  }
+  const source = await connectForgejo({ web: WEB, token: 'example-token', projects: { app: { key: 'APP', value: 'example-org/app' } } }, 5_000, fetch as typeof globalThis.fetch, () => {})
+  return (await (await source.importSource!('app')).files('7'))[0]!
+}
+
 /** Huly's storage is no HTTP of ours: a file it has not is its `NotFoundError`, the rest its other failures. */
 async function hulyFile(what: Answer): Promise<ImportFile> {
   const source = hulyImport({
@@ -87,6 +104,7 @@ async function hulyFile(what: Answer): Promise<ImportFile> {
 const ADAPTERS: { name: string; file(what: Answer): Promise<ImportFile> }[] = [
   { name: 'github', file: githubFile },
   { name: 'linear', file: linearFile },
+  { name: 'forgejo', file: forgejoFile },
   { name: 'huly', file: hulyFile },
 ]
 

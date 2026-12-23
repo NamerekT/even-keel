@@ -32,7 +32,7 @@ describe('formsOf', () => {
       { name: 'linear', title: 'Linear', projectKey: { key: 'linear', example: 'Web app', optional: true, alias: false }, imports: true },
       { name: 'gitlab', title: 'GitLab', projectKey: { key: 'gitlab', example: 'group/subgroup/project', optional: false, alias: false } },
       { name: 'jira', title: 'Jira', projectKey: null },
-      { name: 'forgejo', title: 'Forgejo', projectKey: { key: 'forgejo', example: 'owner/name', optional: false, alias: false } },
+      { name: 'forgejo', title: 'Forgejo', projectKey: { key: 'forgejo', example: 'owner/name', optional: false, alias: false }, imports: true },
     ])
   })
 })

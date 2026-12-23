@@ -1,6 +1,6 @@
 # The built-in tracker: reading a history and importing it
 
-Huly, GitHub and Linear have an import into the built-in tracker; Jira, GitLab and Forgejo have none.
+Huly, GitHub, Linear and Forgejo have an import into the built-in tracker; Jira and GitLab have none.
 
 ## Reading a project's whole history (BTN-1402)
 
@@ -58,6 +58,25 @@ Seen live on a sandbox repository ([verified](../verified/trackers.md)); a fine-
 
 Seen live on a sandbox project ([verified](../verified/trackers.md)); an integration's comment and a Linear project made by another member are left assumed.
 
+### Forgejo (BTN-1411)
+
+`forgejoImport`, `src/forgejo/import.ts`. Gitea and Codeberg answer alike.
+
+- **The read.** The repository's issues, closed ones too and no pull requests, are read once on the first call with the dependencies of each.
+- **Fields.** The status is Open or Closed; the priority that of a priority label, which stays out of the labels. `blockedBy` comes from `/dependencies`, `blocks` from `/blocks`; an issue of another repository and a pull request are `foreign`, an issue the token may not see (it comes with no number) is dropped, and a repository with dependencies off has no links. Forgejo keeps no estimate, component, parent, related issues or threads: they are empty. A due date and assignees have no place in the import and stay behind.
+- **Files** are the assets of the issue and of its comments, and every attachment of this server a text links to, another issue's too, keyed by its uuid (`uploadsIn`, `src/forgejo/uploads.ts`: relative, absolute, under the repository's path).
+  - `ForgejoApi.download` takes it with the token. A redirect to another origin, the object storage, is followed without the token; one to the server itself is its sign-in page and stops the import.
+  - A file lost from the server's own storage answers 500, so the import stops at it: delete the attachment in Forgejo and repeat.
+- **Comments** are read a task at a time, the last task's kept for its files.
+- **The change log** is the timeline's closing, reopening, title, milestone, label and dependency events, replayed as GitHub's.
+  - The timeline is read until an empty page (`ForgejoApi.timeline`): its `x-total-count` is the length of the page in Gitea and in Forgejo through v13, so `collect` would stop after the first. A row the server failed to put together is `null` and is skipped.
+  - A dependency event stands on both issues and does not say which one waits. An adding is written on the waiting issue first, so the lower id is `blockedBy`. A removal is written first on the issue it was made from, so it takes the way of the adding before it. An event whose other issue cannot be read gives no change.
+- **Authors.** The agent is the token's account, the user the repository's owner when it is a person, anyone else a person, under their login. The author of an issue migrated from another server is a person under the name they had there (`original_author`).
+- **Milestones** are those of `state=all`, a name once: `due_on`, `description`, `closed_at`, an open one `planned` and a closed one `completed`.
+- **Time reports** are named among what stays behind when the repository has any (`/times`).
+
+Taken from the servers' source and never seen live: [unverified](../unverified/trackers.md#reading-a-forgejo-repositorys-whole-history-for-the-import-btn-1411).
+
 ### A file's read (BTN-1458)
 
 `ImportFile.read` is one contract for every adapter, a new tracker's import too:
@@ -77,6 +96,7 @@ Never seen live for GitHub and Linear: [unverified](../unverified/trackers.md#a-
 - `BuiltinImports` opens every source through `retryingSource`, so the plan's read, the run, its check and the switch's pass ask each such read again — `tasks`, `milestones`, `comments`, `files`, `changes` and a file's `read` — after pauses of 5, 15 and 40 s (`RETRY_PAUSES_MS`, the deps' `retryPausesMs` in tests). Each new ask is a log line `import: the tracker refused <what>, asking again in N s: <reason>`.
 - The last refusal becomes a `SourceBusy` (its `tries`, the refusal its cause). The plan's read is refused with `import.planBusy`: the tracker was overloaded, nothing is written, press "Read again"; the refusal itself is only in the log. A run's or a check's stop gets `transfer.busy` under its `transfer.stop` (`stopExtras`).
 - Huly's (`hulyTransient`, `src/huly/transient.ts`): the SQL server's shared memory pool full ("memory budget exceeded", 128 MB on the self-hosted server, seen on a plan's read and on eight parallel file reads), `platform:status:ConnectionClosed`, the network (`NetworkError`, socket codes, "fetch failed"), a storage answer of 429 or 5xx — its `StorageError` keeps only the answer's text, so it is known by its words.
+- Forgejo's (`forgejoTransient`, `src/forgejo/transient.ts`): its rate limit, a 5xx, a timeout, the network.
 - GitHub and Linear give none yet.
 
 ## The import into the built-in tracker (BTN-1405)
@@ -197,7 +217,7 @@ A task through is passed over (`unchanged` in `import-run.ts`) when its `ImportT
 
 - Huly's is the greatest of the issue's `modifiedOn`, its comments' and replies' times (`createdOn`, `modifiedOn`, `lastReply`), its and its comments' attachments' and its activity's `DocUpdateMessage`s, all read in bulk with the project. Huly's import keeps the last task's thread, so a task's comments and files are one read;
 - GitHub's is the issue's `updatedAt`;
-- Linear's is `null` (never seen whether a comment or a file moves `updatedAt`), and a `null` task is read every time.
+- Linear's and Forgejo's are `null` (never seen whether a comment, its edit or a file moves the issue's time), and a `null` task is read every time.
 
 Links are written from both sides of a task (`blocks`, `blockedBy`, `relates`), so a changed task brings a link even when its partner is passed over.
 

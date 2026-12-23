@@ -7,6 +7,7 @@ import { numberIn, parseTaskId, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
 import { ForgejoApi, ForgejoHttpError, ForgejoScopeError } from './api.js'
 import { forgejoEditor } from './editor.js'
+import { forgejoImport } from './import.js'
 import {
   FORGEJO_STATUSES, attachmentsOf, forgejoPriority, forgejoStatus, forgejoTextEdit, labelNames, toCard, toTrackerTask,
   type ForgejoComment, type ForgejoIssue, type ForgejoLabel, type ForgejoMilestone, type ForgejoTimelineEvent,
@@ -71,6 +72,15 @@ export async function connectForgejo(settings: ForgejoSettings, timeoutMs: numbe
     } catch (error) {
       if (error instanceof ForgejoHttpError && error.status === 405) return false
       return true
+    }
+  }
+  /** Whether anyone tracked time in the repository; time tracking off answers 400. */
+  const hasTimes = async (repo: Repo): Promise<boolean> => {
+    try {
+      return ((await api.rest<unknown[] | null>(`${repoBase(repo)}/times?limit=1&page=1`)) ?? []).length > 0
+    } catch (error) {
+      if (error instanceof TrackerNotFound || (error instanceof ForgejoHttpError && error.status < 500)) return false
+      throw error
     }
   }
   const openMilestones = (repo: Repo) => api.collect<ForgejoMilestone>(`${repoBase(repo)}/milestones?state=open`)
@@ -296,6 +306,26 @@ export async function connectForgejo(settings: ForgejoSettings, timeoutMs: numbe
     // An internal repository is open to every account of the server, and anyone may sign up on Codeberg: only a private one is closed.
     async isPublic(project) {
       return !(await api.rest<{ private: boolean }>(repoBase(repoOf(project)))).private
+    },
+
+    async importSource(project) {
+      const repo = repoOf(project)
+      const base = repoBase(repo)
+      const [organization, timeReports] = await Promise.all([ownedByOrganization(repo), hasTimes(repo)])
+      return forgejoImport({
+        web: api.base.slice(0, -'/api/v1'.length),
+        repo,
+        repos,
+        viewer,
+        user: organization ? null : repo.owner,
+        timeReports,
+        issues: () => issuesOf(repo, 'state=all'),
+        links: (number, which) => dependenciesOf(`${base}/issues/${number}`, which),
+        comments: (number) => api.rest<ForgejoComment[] | null>(`${base}/issues/${number}/comments`).then((rows) => rows ?? []),
+        timeline: (of, number) => api.timeline<ForgejoTimelineEvent>(`${repoBase(of)}/issues/${number}/timeline`),
+        milestones: () => api.collect<ForgejoMilestone>(`${base}/milestones?state=all`),
+        download: (uuid) => api.download(uuid),
+      })
     },
 
     close: async () => {},

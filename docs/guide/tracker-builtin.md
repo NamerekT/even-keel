@@ -102,18 +102,18 @@ The switch keeps a report of the transfer: the plan with what did not move, the 
 
 ## Moving from a real tracker
 
-To bring a project's tasks into the built-in tracker, open its **Settings** → **Tracker** and press **Move to the built-in tracker**. For now Huly, GitHub and Linear give their whole history (GitHub's issues, not its pull requests; Linear's archived issues too, not those in its trash); for the other trackers the button is dimmed and its tip says the import comes in a later release.
+To bring a project's tasks into the built-in tracker, open its **Settings** → **Tracker** and press **Move to the built-in tracker**. For now Huly, GitHub, Linear and Forgejo give their whole history (GitHub's and Forgejo's issues, not their pull requests; Linear's archived issues too, not those in its trash); for the other trackers the button is dimmed and its tip says the import comes in a later release.
 
 1. **The plan.** The window reads the whole project, closed tasks too, and counts what will move — tasks, comments, attachments, links, milestones, labels, components and changes. It shows which status each of the tracker's statuses becomes, and lists what stays behind: links and parents in other projects, time reports, the change history where the tracker gives none, and the milestone fields it does not keep. Milestones move with their target date, status and description, those without tasks too; Linear's have no status and arrive planned, and a closed one without a closing time (Huly's) takes the time its last task closed.
 
    Keep the window open while it reads: on a big project that takes minutes, and closing the window, or leaving the page, stops the read, so the next opening starts it anew. Once read, the plan is kept for half an hour.
 2. **Authors.** Under **Authors** you choose what each author of the tracker's tasks, comments and changes becomes here: the agent, you, or a person under their own name. Each starts as the tracker marks it, and the choice can no longer change once the copy begins. Its **Tasks** column counts the tasks the author created, its **Changes** column their other changes.
 3. **Move** copies every task under its own number, with its status, parent, links, attachments, comments with their authors and dates, and the change log. Nothing changes in the tracker, and the chain keeps working with it while the copy runs. The copy runs in the service, as the move the other way: close the window and come back; **Continue** goes on after a stop. When it ends, both sides are counted and shown side by side, in a window laid out as the move the other way ([its picture](#moving-to-a-real-tracker)); **Repeat** brings over what is missing, **Switch without them** switches as it is.
-4. **Switch to the built-in tracker** moves the project once the chain no longer works on it, and keeps the transfer's report under **Transfers**. Before the move it brings over the new tasks and those changed in the tracker since the copy (Linear gives no reliable time of a change, so there every task is read again) and counts both sides again; the window shows each step with its count, and you may close it meanwhile.
+4. **Switch to the built-in tracker** moves the project once the chain no longer works on it, and keeps the transfer's report under **Transfers**. Before the move it brings over the new tasks and those changed in the tracker since the copy (Linear and Forgejo give no reliable time of a change, so there every task is read again) and counts both sides again; the window shows each step with its count, and you may close it meanwhile.
 
 ### Coming back after a move
 
-A project that moved from the built-in tracker to Huly, GitHub or Linear comes back the same way, to its old tasks:
+A project that moved from the built-in tracker to Huly, GitHub, Linear or Forgejo comes back the same way, to its old tasks:
 
 - the tasks that left return to their old numbers with everything written there meanwhile, and the project gets its old key;
 - the tasks created there get the next free numbers; point at **New** in the plan to see which;
