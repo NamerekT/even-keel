@@ -22,12 +22,14 @@ describe("the page's end of a watched tab", () => {
     typed: TabInput[]
     given: Array<FileUpload & { hash: string }>
     chosen: string[][]
+    /** The tabs a person opened, and the sessions whose machine was told to bring the browser. */
+    opened: unknown[][]
     closed: number
     opening: Promise<void> | undefined
   }
 
   beforeEach(async () => {
-    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], closed: 0, opening: undefined }
+    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], opened: [], closed: 0, opening: undefined }
     tab = own
     fixture = await serverFixture({
       tabs: {
@@ -60,6 +62,14 @@ describe("the page's end of a watched tab", () => {
         show: async (session, file) => {
           if (file !== 'report/index.html') throw fail('browser.noEngine', {})
           return `${session}-index`
+        },
+        open: async (session, name, url) => {
+          own.opened.push([session, name, url])
+          return name || 'tab'
+        },
+        install: async (session) => {
+          if (session !== 's1') throw fail('browser.noSession', {})
+          own.opened.push([session])
         },
       },
     })
@@ -212,6 +222,19 @@ describe("the page's end of a watched tab", () => {
   it("opens a session's page file in a tab, or says why the browser cannot", async () => {
     expect(await post('/api/tab/open', { session: 's1', file: 'report/index.html' })).toEqual({ status: 200, body: { tab: 's1-index' } })
     expect(await post('/api/tab/open', { session: 's1', file: 'other.html' })).toMatchObject({ status: 400, body: { notice: { code: 'browser.noEngine' } } })
-    expect(await post('/api/tab/open', { session: 's1' })).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
+    expect(tab.opened).toEqual([])
+  })
+
+  it('opens a tab for the person: a new one, one on an address, one of this name', async () => {
+    expect(await post('/api/tab/open', { session: 's1' })).toEqual({ status: 200, body: { tab: 'tab' } })
+    expect(await post('/api/tab/open', { session: 's1', tab: 'main', url: 'example.com' })).toEqual({ status: 200, body: { tab: 'main' } })
+    expect(tab.opened).toEqual([['s1', '', null], ['s1', 'main', 'example.com']])
+    for (const wrong of [{}, { session: 's1', tab: 5 }, { session: 's1', url: 5 }]) expect(await post('/api/tab/open', wrong)).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
+  })
+
+  it("tells the session's machine to bring the browser", async () => {
+    expect(await post('/api/tab/engine', { session: 's1' })).toEqual({ status: 200, body: {} })
+    expect(tab.opened).toEqual([['s1']])
+    expect(await post('/api/tab/engine', { session: 'other' })).toMatchObject({ status: 400, body: { notice: { code: 'browser.noSession' } } })
   })
 })

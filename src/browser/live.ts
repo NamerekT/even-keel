@@ -6,16 +6,29 @@ import type { Notice } from '../notice/notice.js'
 
 export type MouseButton = 'left' | 'middle' | 'right' | 'back' | 'forward'
 
+export const GOES = ['back', 'forward', 'reload', 'stop'] as const
+
 /** A person's input, in the page's own CSS pixels. `mods` — Alt 1, Ctrl 2, Meta 4, Shift 8. */
 export type TabInput =
   | { kind: 'mouse'; type: 'move' | 'down' | 'up'; x: number; y: number; button?: MouseButton; clicks?: number; mods?: number }
   | { kind: 'wheel'; x: number; y: number; dx: number; dy: number; mods?: number }
-  /** `text` — what the key types; none for a key that types nothing. */
-  | { kind: 'key'; type: 'down' | 'up'; key: string; code: string; keyCode: number; text?: string; location?: number; repeat?: boolean; mods?: number }
+  /**
+   * `text` — what the key types; none for a key that types nothing. `primary` — held with the person's own main
+   * modifier, Cmd on a Mac and Ctrl elsewhere, not named in `mods`: the browser's machine may be of another system.
+   */
+  | { kind: 'key'; type: 'down' | 'up'; key: string; code: string; keyCode: number; text?: string; location?: number; repeat?: boolean; mods?: number; primary?: boolean }
   | { kind: 'text'; text: string }
   /** `points` — every finger still on the page. */
   | { kind: 'touch'; type: 'start' | 'move' | 'end' | 'cancel'; points: TouchPoint[] }
   | { kind: 'size'; width: number; height: number }
+  | { kind: 'go'; to: (typeof GOES)[number] }
+  /** The address as the person wrote it. */
+  | { kind: 'url'; url: string }
+  /** The person's name for the tab; empty — none any more. */
+  | { kind: 'name'; name: string }
+
+/** Whether an input takes the tab over from the agent: a mouse that only moves, a new size and a name do not. */
+export const takesOver = (input: TabInput): boolean => input.kind !== 'size' && input.kind !== 'name' && !(input.kind === 'mouse' && input.type === 'move')
 
 export interface TouchPoint {
   id: number
@@ -73,11 +86,48 @@ export interface FileUpload {
   size: number
 }
 
+/** Where the agent's step is about to act, in the page's CSS pixels. */
+export interface TabCursor {
+  x: number
+  y: number
+  /** The step of `tab_act`: `click`, `type`… */
+  act: string
+  /** The element's own name, never what it holds; a key for `press`. */
+  name: string | null
+  /** Grows with every press: the page draws a wave for each. */
+  n: number
+}
+
+/** What a watched tab is and who drives it: told whole at every change. */
+export interface PageState {
+  url: string
+  title: string
+  /** The person's name for the tab. */
+  label: string | null
+  back: boolean
+  forward: boolean
+  loading: boolean
+  driver: 'agent' | 'person' | null
+  /** The agent's step waits for the person to be done. */
+  waits: boolean
+  cursor: TabCursor | null
+  /** The text selected in the page: the person's browser takes it for "copy" without asking anybody. */
+  selection: string
+  /** Why the address the person wrote did not open. */
+  failed: Notice | null
+}
+
+/** How long the drawn cursor of the agent goes from one point to another, ms: the press waits for it. */
+export const glideMs = (from: { x: number; y: number } | null, to: { x: number; y: number }): number =>
+  from === null ? 200 : Math.round(Math.min(450, 180 + Math.hypot(to.x - from.x, to.y - from.y) * 0.35))
+
 /** Where a watched tab's frames go. `frame` resolves when the next one may come: until then only the newest is kept. */
 export interface TabSink {
   frame(frame: TabFrame): Promise<void>
   /** Told once the tab is watched and at every change. */
   files(state: FilesState): void
+  /** As `files`. */
+  page(state: PageState): void
   /** The tab or the way to it is gone; nothing comes after. */
   ended(notice: Notice): void
 }
@@ -105,6 +155,7 @@ export interface RecordHead {
   n?: number
   info?: FrameInfo
   files?: FilesState
+  page?: PageState
   /** Only from a machine to its hub. */
   done?: FilesDone
   end?: Notice
@@ -209,6 +260,10 @@ export class Held {
     } else if (input.kind === 'touch') this.touched = input.type !== 'cancel' && input.points.length > 0
   }
 
+  get any(): boolean {
+    return this.touched || this.buttons.size > 0 || this.keys.size > 0
+  }
+
   /** The buttons held, as `MouseEvent.buttons` counts them. */
   mask(): number {
     return [...this.buttons].reduce((mask, button) => mask | BUTTON_BITS[button], 0)
@@ -243,6 +298,8 @@ export function pagePoint(info: FrameInfo, box: { left: number; top: number; wid
 
 export const MAX_BATCH = 500
 export const MAX_TEXT = 200_000
+export const MAX_LABEL = 60
+const MAX_URL = 4_096
 const MIN_SIDE = 200
 const MAX_SIDE = 4_096
 const TYPES: Record<string, readonly string[]> = { mouse: ['move', 'down', 'up'], key: ['down', 'up'], touch: ['start', 'move', 'end', 'cancel'] }
@@ -263,7 +320,7 @@ const isPoint = (value: unknown): value is TouchPoint => {
 
 function inputOf(raw: unknown): TabInput | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, points, width, height } = raw as Record<string, unknown>
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name } = raw as Record<string, unknown>
   if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
   if (mods !== undefined && !isNumber(mods)) return undefined
   const held = mods === undefined ? {} : { mods }
@@ -274,9 +331,12 @@ function inputOf(raw: unknown): TabInput | undefined {
   if (kind === 'wheel') return isNumber(x) && isNumber(y) && isNumber(dx) && isNumber(dy) ? { kind, x, y, dx, dy, ...held } : undefined
   if (kind === 'key') {
     if (!isShort(key) || !isShort(code) || !isNumber(keyCode) || (text !== undefined && !isShort(text)) || (location !== undefined && !isNumber(location))) return undefined
-    return { kind, type: type as 'down', key, code, keyCode, ...(text !== undefined && { text }), ...(location !== undefined && { location }), ...(repeat === true && { repeat }), ...held }
+    return { kind, type: type as 'down', key, code, keyCode, ...(text !== undefined && { text }), ...(location !== undefined && { location }), ...(repeat === true && { repeat }), ...(primary === true && { primary }), ...held }
   }
   if (kind === 'text') return typeof text === 'string' && text.length <= MAX_TEXT ? { kind, text } : undefined
+  if (kind === 'go') return GOES.includes(to as 'back') ? { kind, to: to as 'back' } : undefined
+  if (kind === 'url') return typeof url === 'string' && url.length <= MAX_URL ? { kind, url } : undefined
+  if (kind === 'name') return typeof name === 'string' && name.length <= MAX_LABEL ? { kind, name: name.replace(/\s+/g, ' ').trim() } : undefined
   if (kind === 'touch') {
     if (!Array.isArray(points) || points.length > 10 || !points.every(isPoint)) return undefined
     return { kind, type: type as 'start', points: points.map((point) => ({ id: point.id, x: point.x, y: point.y })) }

@@ -24,9 +24,12 @@ export const NO_NEWS: ChatNews = { said: undefined, waits: null }
 
 type Caller = Pick<SecretRequestCard, 'project' | 'task' | 'chat'>
 
-/** What waits for the person in the chat of this key (`useChatPanel`): its session's own question, or a card of the service. */
+/** The key (`useChatPanel`) of the chat a card of the service belongs to. */
+export const ownerKey = (card: Caller): string => (card.chat === null ? `${card.project}/${card.task}` : `chat:${card.chat}`)
+
+/** What waits for the person in the chat of this key: its session's own question, or a card of the service. */
 export function waitsIn(key: string, ask: Ask | null | undefined, cards: { secretRequests?: Caller[]; browserConsents?: Caller[] } | null): ChatWaits | null {
-  const own = (card: Caller) => key === (card.chat === null ? `${card.project}/${card.task}` : `chat:${card.chat}`)
+  const own = (card: Caller) => key === ownerKey(card)
   if (ask != null) return ask.permission === undefined ? 'question' : 'permission'
   if (cards?.secretRequests?.some(own)) return 'secret'
   return cards?.browserConsents?.some(own) ? 'consent' : null

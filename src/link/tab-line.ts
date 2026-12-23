@@ -1,6 +1,6 @@
 import { Agent, request, type ClientRequest, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type FilesState, type TabChannel, type TabSink } from '../browser/live.js'
+import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type RecordHead, type TabChannel, type TabSink } from '../browser/live.js'
 import { fail, noticeOf } from '../notice/notice.js'
 import { connectPinned, frameReader } from './machine-transport.js'
 import { bearerOf, HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, TAB_FILE_PATH, TAB_FRAME_PATH, TAB_PATH, type ConnectionToken, type TabLine } from './protocol.js'
@@ -85,18 +85,17 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       await new Promise<void>((resolve, reject) => void response.once('end', resolve).once('error', reject))
       if (response.statusCode !== 200) throw new Error(`the hub answered ${response.statusCode} to a frame`)
     }
-    let newest: FilesState | undefined
+    const newest = new Map<string, Pick<RecordHead, 'files' | 'page'>>()
     let telling = false
-    /** Tells the hub the tab's files: only the newest state while an earlier one is on its way. */
-    const tell = async (state: FilesState): Promise<void> => {
-      newest = state
+    /** Tells the hub the tab's files and its state: only the newest of each while an earlier one is on its way. */
+    const tell = async (what: 'files' | 'page', head: Pick<RecordHead, 'files' | 'page'>): Promise<void> => {
+      newest.set(what, head)
       if (telling) return
       telling = true
       try {
-        while (newest !== undefined && !over) {
-          const head = { files: newest }
-          newest = undefined
-          await record(encodeRecord(head))
+        for (let next = newest.entries().next().value; next !== undefined && !over; next = newest.entries().next().value) {
+          newest.delete(next[0])
+          await record(encodeRecord(next[1]))
         }
       } catch {
         close()
@@ -156,7 +155,8 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
             throw error
           }
         },
-        files: (state) => void tell(state),
+        files: (files) => void tell('files', { files }),
+        page: (page) => void tell('page', { page }),
         ended: (why) => void record(encodeRecord({ end: why })).catch(() => {}).finally(close),
       }).catch(async (error: unknown) => {
         // By the channel itself: closed without a word, it would reach the hub as a broken one before the command's answer.

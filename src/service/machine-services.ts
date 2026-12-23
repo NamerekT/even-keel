@@ -277,6 +277,8 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         return { name, file }
       },
       show: (tab, file) => ctx.packages.showFile(tab, file),
+      openTab: (tab, url) => ctx.packages.openTab(tab, url),
+      install: async () => ctx.packages.installBrowser(),
     },
   }
 }

@@ -830,6 +830,25 @@ export function SwapSidesIcon() {
   )
 }
 
+/** The agent's pointer on a live page: drawn in black and white by its own stylesheet (`liveTab.css`). */
+export function AgentPointerIcon() {
+  return (
+    <svg className="agent-cursor__arrow" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M2 2v14.5l4-3.6 2.6 5.6 2.9-1.3-2.6-5.5 5.6-.4Z" />
+    </svg>
+  )
+}
+
+/** A phone's keyboard: its keys and the space bar. */
+export function KeyboardIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="1.5" y="3.75" width="13" height="8.5" rx="1.5" />
+      <path d="M4 6.5h.01M6.67 6.5h.01M9.33 6.5h.01M12 6.5h.01M5.5 9.5h5" />
+    </svg>
+  )
+}
+
 /** A web page: a globe. */
 export function WebPageIcon() {
   return (

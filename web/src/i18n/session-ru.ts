@@ -1,4 +1,5 @@
 import { composerRu } from './composer-ru.js'
+import { liveTabRu } from './live-tab-ru.js'
 import { plural } from './plural.js'
 import type { ToolCounts } from './ru.js'
 
@@ -287,6 +288,7 @@ export const sessionRu = {
           counts.read === 0 ? '' : `прочитал ${counts.read === 1 ? 'файл' : counted('файл', 'файла', 'файлов')(counts.read)}`,
           counts.search === 0 ? '' : `искал${counts.search === 1 ? '' : ` ${counted('раз', 'раза', 'раз')(counts.search)}`}`,
           counts.run === 0 ? '' : `запустил ${counts.run === 1 ? 'команду' : counted('команду', 'команды', 'команд')(counts.run)}`,
+          counts.page === 0 ? '' : `сделал ${counts.page === 1 ? 'шаг' : counted('шаг', 'шага', 'шагов')(counts.page)} в браузере`,
           counts.other === 0 ? '' : `вызвал ${counts.other === 1 ? 'инструмент' : counted('инструмент', 'инструмента', 'инструментов')(counts.other)}`,
         ]),
       failed: (count: number) => `(${count} с ошибкой)`,
@@ -392,6 +394,7 @@ export const sessionRu = {
       empty: 'Агент ещё не запускал проверок. Здесь будут тесты, типы, линт и сборка, которые он прогонит, — со временем и выводом.',
       chip: (kind: string, outcome: string) => `Последняя проверка: ${kind}, ${outcome}. Открыть проверки`,
     },
+    live: liveTabRu,
     ...composerRu,
   },
 }

@@ -1,13 +1,22 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { motionMs, stillMotion } from '../ui/landing.js'
-import { closeTab, openTab, readTabs, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind } from './chatTabs.js'
+import { closeTab, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind } from './chatTabs.js'
 import { readPlace, writePlace, type PanelPlace } from './panelSplit.js'
 
 /** `--motion-appear` when the page's cannot be read, ms. */
 const APPEAR_MS = 200
 
-/** A kind of tab draws its tab whole through `TabFrame`: its own controls, its state, its content; `onClose` closes the tab. */
-export type TabView = ComponentType<{ tab: ChatTab; onClose: () => void }>
+export interface TabViewProps {
+  tab: ChatTab
+  onClose: () => void
+  /** What the tab shows now: its title in the strip and the address to open it again with. */
+  onTell?: (what: Pick<ChatTab, 'title' | 'url'>) => void
+  /** Takes the function that gives the tab a person's name; `null` — it takes none now. */
+  onRename?: (rename: ((name: string) => void) | null) => void
+}
+
+/** A kind of tab draws its tab whole through `TabFrame`: its own controls, its state, its content. */
+export type TabView = ComponentType<TabViewProps>
 
 /**
  * What draws each kind of tab. A kind that is not here is not offered: `openTab` of it does nothing and its remembered
@@ -37,6 +46,7 @@ export interface ChatPanelState {
   open: (tab: ChatTab) => void
   close: (id: string) => void
   pick: (id: string) => void
+  tell: (id: string, what: Pick<ChatTab, 'title' | 'url'>) => void
   show: (shown: boolean) => void
   expand: (full: boolean) => void
   fold: (folded: boolean) => void
@@ -79,6 +89,7 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
       },
       close: (id: string) => change((each) => closeTab(each, id)),
       pick: (id: string) => change((each) => ({ ...each, active: id })),
+      tell: (id: string, what: Pick<ChatTab, 'title' | 'url'>) => change((each) => retitle(each, id, what)),
       change,
     }
   }, [])
@@ -116,6 +127,7 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
     open: actions.open,
     close: actions.close,
     pick: actions.pick,
+    tell: actions.tell,
     show,
     expand: (next) => setMini(next ? { chat, folded: false } : null),
     fold: (next) => setMini({ chat, folded: next }),

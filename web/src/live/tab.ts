@@ -1,4 +1,4 @@
-import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
 import { notice, NoticeError, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { answerFailure, noAnswer, reach } from './answer.js'
 
@@ -21,6 +21,8 @@ export interface TabWatchOptions {
   onFrame: (frame: TabFrame) => void | Promise<void>
   /** The choice of files the page waits for and the files it gave: whole, once the tab is live and at every change. */
   onFiles: (files: FilesState) => void
+  /** The address, the title, who drives the tab: whole, as `onFiles`. */
+  onPage: (page: PageState) => void
   onState: (state: TabWatchState) => void
   send?: typeof fetch
 }
@@ -43,7 +45,7 @@ interface Line {
 }
 
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onFiles, onState, send = fetch }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onFiles, onPage, onState, send = fetch }: TabWatchOptions): TabWatch {
   let line: Line | undefined
   let state: TabWatchState | undefined
   let size: TabInput | undefined
@@ -142,6 +144,7 @@ export function watchTab({ session, tab, onFrame, onFiles, onState, send = fetch
       void pump(from)
     } else if (head.n !== undefined && head.info !== undefined) void show(from, head.n, { info: head.info, jpeg })
     else if (head.files !== undefined) onFiles(head.files)
+    else if (head.page !== undefined) onPage(head.page)
   }
   const heard = (from: Line) => {
     clearTimeout(silence)

@@ -29,7 +29,7 @@ function bench(over: Partial<TabPlaceDeps> = {}) {
     },
     ...over,
   }
-  const sink = { frame: async () => {}, files: () => {}, ended: () => {} }
+  const sink = { frame: async () => {}, files: () => {}, page: () => {}, ended: () => {} }
   return { deps, opened, sink }
 }
 const refused = (code: string, params: object = {}) => ({ notice: { code, params } })

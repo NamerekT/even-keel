@@ -1,0 +1,369 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import type { FilesState, PageState, TabFrame as Frame, TabInput } from '../../../src/browser/live.js'
+import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { say, t } from '../i18n/index.js'
+import { useCoarsePointer } from '../layout/useCoarsePointer.js'
+import { useLive } from '../live/context.js'
+import type { TabWatch, TabWatchState } from '../live/tab.js'
+import { Band } from '../ui/blocks.js'
+import { FoldPresence } from '../ui/Fold.js'
+import { CheckIcon, CloseIcon, CopyIcon, KeyboardIcon, NextIcon, OpenOutIcon, PrevIcon, RefreshIcon } from '../ui/icons.js'
+import { Tipped } from '../ui/Tipped.js'
+import { canCopy, useCopied } from '../ui/useCopied.js'
+import { ConsentBanner } from './ConsentBanner.js'
+import { ownerKey } from './ChatMini.js'
+import { TabFrame, type TabStatus } from './ChatSidePanel.js'
+import { FileAskCard, SavedFiles } from './LiveFiles.js'
+import { LivePicture, type PictureHandle } from './LivePicture.js'
+import { forgetRefusal, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
+import type { TabViewProps } from './useChatPanel.js'
+import './permission.css'
+import './liveTab.css'
+
+/** How often a tab asks whether the browser being installed has come. */
+const ENGINE_MS = 5_000
+const COPIED_MS = 2_000
+
+/** A page of the session's browser, live: a person sees it and drives it (BTN-2221, `docs/browser/live.md`). */
+export function LiveTab(props: TabViewProps) {
+  const host = useTabHost()
+  if (host === null || host.session === '') return <TabFrame status={{ is: 'gone', text: t.session.chat.live.closed }} onClose={props.onClose} />
+  return <Live key={host.session} {...props} host={host} />
+}
+
+function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: TabHostState }) {
+  const { state } = useLive()
+  const words = t.session.chat.live
+  const { session } = host
+  const [at, setAt] = useState<TabWatchState>({ at: 'opening' })
+  const [page, setPage] = useState<PageState | null>(null)
+  const [files, setFiles] = useState<FilesState | null>(null)
+  const [seen, setSeen] = useState(false)
+  const [keys, setKeys] = useState(false)
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  /** Why the tab did not open: nothing is watched until it does. */
+  const [refused, setRefused] = useState<Notice | null>(() => takeRefusal(session, tab.ref))
+  const [opening, setOpening] = useState(false)
+  const [installing, setInstalling] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const watch = useRef<TabWatch | null>(null)
+  const picture = useRef<PictureHandle | null>(null)
+  /** The first frame comes before there is a picture to draw it on. */
+  const first = useRef<Frame | null>(null)
+  /** The room the panel gives the page: two windows on one tab may give it two, and `size` is what it has. */
+  const sized = useRef<{ width: number; height: number } | null>(null)
+  const told = useRef(onTell)
+  told.current = onTell
+
+  const watching = refused === null
+  useEffect(() => {
+    if (!watching) return
+    const opened = tabWays.watch({
+      session,
+      tab: tab.ref,
+      onFrame: (frame) => {
+        const { width, height } = frame.info
+        setSize((now) => (now?.width === width && now.height === height ? now : { width, height }))
+        if (picture.current !== null) return picture.current.draw(frame)
+        first.current = frame
+        setSeen(true)
+      },
+      onFiles: setFiles,
+      onPage: setPage,
+      onState: setAt,
+    })
+    watch.current = opened
+    if (sized.current !== null) opened.input({ kind: 'size', ...sized.current })
+    return () => {
+      watch.current = null
+      opened.close()
+    }
+  }, [session, tab.ref, watching, attempt])
+
+  const onSize = (next: { width: number; height: number }) => {
+    sized.current = next
+    watch.current?.input({ kind: 'size', ...next })
+  }
+  const input = useCallback((next: TabInput) => watch.current?.input(next), [])
+  const pictureRef = useCallback((next: PictureHandle | null) => {
+    picture.current = next
+    if (next !== null && first.current !== null) void next.draw(first.current).catch(() => {})
+    first.current = null
+  }, [])
+
+  const live = watching && at.at === 'live'
+  const title = tabTitle(tab.ref, page)
+  const address = page === null ? tab.url ?? '' : shownAddress(page.url)
+  useEffect(() => {
+    if (page !== null) told.current?.({ title: title ?? words.untitled, ...(address !== '' && { url: address }) })
+  }, [page === null, title, address])
+  useEffect(() => {
+    onRename?.(live ? (name) => input({ kind: 'name', name }) : null)
+    return () => onRename?.(null)
+  }, [live])
+
+  const over = refused ?? (at.at === 'over' ? at.notice : null)
+  const openAgain = async (url = address) => {
+    setOpening(true)
+    try {
+      await tabWays.open(session, { tab: tab.ref, ...(url !== '' && { url }) })
+      forgetRefusal(session, tab.ref)
+      setInstalling(false)
+      setSeen(false)
+      setPage(null)
+      setAt({ at: 'opening' })
+      setRefused(null)
+      setAttempt((now) => now + 1)
+    } catch (error) {
+      setRefused(noticeOf(error))
+    } finally {
+      setOpening(false)
+    }
+  }
+  const again = useRef(openAgain)
+  again.current = openAgain
+  const waitsForEngine = installing && over?.code === 'browser.noEngine'
+  useEffect(() => {
+    if (!waitsForEngine) return
+    const timer = setInterval(() => void again.current(), ENGINE_MS)
+    return () => clearInterval(timer)
+  }, [waitsForEngine])
+  const getEngine = async () => {
+    setInstalling(true)
+    try {
+      await tabWays.install(session)
+    } catch (error) {
+      setInstalling(false)
+      setRefused(noticeOf(error))
+    }
+  }
+
+  const go = (url: string) => {
+    if (live) input({ kind: 'url', url })
+    else void openAgain(url)
+  }
+
+  let status: TabStatus = { is: seen ? 'ready' : 'loading' }
+  if (opening && !waitsForEngine) status = { is: 'loading' }
+  else if (over !== null) status = statusOf(over)
+
+  function statusOf(why: Notice): TabStatus {
+    if (why.code === 'browser.noEngine') {
+      const detail = engineDetail(why.cause)
+      return {
+        is: 'gone',
+        text: words.noEngine,
+        ...(detail !== undefined && { detail }),
+        action: (
+          <button type="button" className="button button--primary" disabled={waitsForEngine} aria-busy={waitsForEngine || undefined} onClick={() => void getEngine()}>
+            {waitsForEngine ? words.installing : words.install}
+          </button>
+        ),
+      }
+    }
+    if (why.code === 'browser.noTab' || why.code === 'browser.tabClosed' || why.code === 'browser.tabCrashed') {
+      return {
+        is: 'gone',
+        text: why.code === 'browser.tabCrashed' ? words.crashed : words.closed,
+        action: (
+          <button type="button" className="button button--primary" onClick={() => void openAgain()}>
+            {words.openAgain}
+          </button>
+        ),
+      }
+    }
+    return { is: 'error', error: why, onRetry: refused === null ? () => watch.current?.retry() : () => void openAgain() }
+  }
+
+  const shows = status.is === 'ready'
+  const consent = shows ? state?.browserConsents?.find((card) => card.tab === tab.ref && ownerKey(card) === host.chat) : undefined
+  return (
+    <TabFrame
+      status={status}
+      onClose={onClose}
+      onSize={onSize}
+      tools={<Tools page={page} address={address} live={live} onHub={host.onHub} onInput={input} onGo={go} onKeyboard={() => picture.current?.focus()} />}
+      foot={<Foot page={shows ? page : null} lost={shows && at.at === 'lost'} keys={keys} size={shows ? size : null} files={files} session={session} tab={tab.ref} />}
+    >
+      <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}`}>
+        <LivePicture page={page} live={live} onInput={input} onKeys={setKeys} handle={pictureRef} />
+        <div className="live-tab__over">
+          <FoldPresence>{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
+          <FoldPresence>
+            {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
+          </FoldPresence>
+          <FoldPresence>
+            {page?.failed != null && (
+              <Band tone="error" className="live-tab__failed">
+                <span role="alert">{say(page.failed)}</span>
+              </Band>
+            )}
+          </FoldPresence>
+        </div>
+      </div>
+    </TabFrame>
+  )
+}
+
+/** Why the machine has no browser that starts; the notices themselves are worded for the list of packages. */
+function engineDetail(cause: Notice | undefined): string | undefined {
+  const words = t.session.chat.live.engine
+  switch (cause?.code) {
+    // `installing` is what the button says already.
+    case undefined:
+    case 'browser.installing':
+      return undefined
+    case 'browser.offline':
+      return words.offline
+    case 'browser.installFailed':
+      return words.failed
+    case 'browser.noLibraries':
+      return words.libraries(cause.params.library, cause.params.command)
+    default:
+      return say(cause!)
+  }
+}
+
+interface ToolsProps {
+  page: PageState | null
+  address: string
+  live: boolean
+  onHub: boolean
+  onInput: (input: TabInput) => void
+  onGo: (url: string) => void
+  onKeyboard: () => void
+}
+
+function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard }: ToolsProps) {
+  const words = t.session.chat.live
+  const coarse = useCoarsePointer()
+  const { copied, press } = useCopied(COPIED_MS)
+  const loading = page?.loading === true
+  const here = opensHere(address, { page: location.hostname, onHub })
+  return (
+    <>
+      <div className="live-tools__ways">
+        <ToolButton tip={words.back} off={!live || page?.back !== true} onPress={() => onInput({ kind: 'go', to: 'back' })}>
+          <PrevIcon />
+        </ToolButton>
+        <ToolButton tip={words.forward} off={!live || page?.forward !== true} onPress={() => onInput({ kind: 'go', to: 'forward' })}>
+          <NextIcon />
+        </ToolButton>
+        <ToolButton tip={loading ? words.stop : words.reload} off={!live} onPress={() => onInput({ kind: 'go', to: loading ? 'stop' : 'reload' })}>
+          {loading ? <CloseIcon /> : <RefreshIcon />}
+        </ToolButton>
+      </div>
+      <AddressField address={address} onGo={onGo} />
+      <div className="live-tools__ways">
+        {page !== null && page.selection !== '' && canCopy() && (
+          <ToolButton tip={copied ? words.copied : words.copy} onPress={() => press(page.selection)}>
+            {copied ? <CheckIcon /> : <CopyIcon />}
+          </ToolButton>
+        )}
+        {coarse && (
+          <ToolButton tip={words.keyboard} off={!live} onPress={onKeyboard}>
+            <KeyboardIcon />
+          </ToolButton>
+        )}
+        {here === 'yes' ? (
+          <Tipped inline acts tip={words.open}>
+            <a className="icon-button live-tools__out" href={address} target="_blank" rel="noreferrer" aria-label={words.open}>
+              <OpenOutIcon />
+            </a>
+          </Tipped>
+        ) : (
+          <ToolButton tip={here === 'elsewhere' ? words.openElsewhere : words.openNothing} label={words.open} off onPress={() => {}}>
+            <OpenOutIcon />
+          </ToolButton>
+        )}
+      </div>
+    </>
+  )
+}
+
+/** Greyed, it still says what it is for: `aria-disabled` keeps its tip, a real `disabled` would not. */
+function ToolButton({ tip, label = tip, off = false, onPress, children }: { tip: string; label?: string; off?: boolean; onPress: () => void; children: ReactNode }) {
+  return (
+    <Tipped inline acts={!off} tip={tip}>
+      <button type="button" className="icon-button live-tools__button" aria-label={label} aria-disabled={off || undefined} onClick={off ? undefined : onPress}>
+        {children}
+      </button>
+    </Tipped>
+  )
+}
+
+/** The page's address; what is typed here stays the person's until it is sent or left. */
+function AddressField({ address, onGo }: { address: string; onGo: (url: string) => void }) {
+  const words = t.session.chat.live
+  const [draft, setDraft] = useState<string | null>(null)
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const url = (draft ?? address).trim()
+    if (url === '') return
+    onGo(url)
+    event.currentTarget.querySelector('input')?.blur()
+  }
+  return (
+    <form className="live-tools__address" onSubmit={submit}>
+      <input
+        type="text"
+        inputMode="url"
+        enterKeyHint="go"
+        aria-label={words.address}
+        placeholder={words.addressEmpty}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        maxLength={4_000}
+        value={draft ?? address}
+        onChange={(event) => setDraft(event.target.value)}
+        onFocus={(event) => event.currentTarget.select()}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+          // It leaves the field alone, not the chat.
+          event.preventDefault()
+          event.stopPropagation()
+          event.currentTarget.blur()
+        }}
+      />
+    </form>
+  )
+}
+
+interface FootProps {
+  page: PageState | null
+  lost: boolean
+  keys: boolean
+  size: { width: number; height: number } | null
+  files: FilesState | null
+  session: string
+  tab: string
+}
+
+/** Who drives the tab now, the size the page has, and the files it gave. Without a page it keeps its place: the picture's box must not change with it. */
+function Foot({ page, lost, keys, size, files, session, tab }: FootProps) {
+  const words = t.session.chat.live
+  const driver = page?.driver ?? null
+  const now = lost ? 'lost' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
+  return (
+    <>
+      <SavedFiles files={files?.saved ?? []} session={session} tab={tab} />
+      <div className="live-foot" data-now={now}>
+        {(page !== null || lost) && (
+          <Tipped
+            focusable
+            align="start"
+            className="live-foot__driver"
+            tip={[words.driverTip, ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
+          >
+            <span className="live-foot__dot" />
+            <span role="status">{words.driver[now]}</span>
+          </Tipped>
+        )}
+        {size !== null && <span className="live-foot__size">{`${Math.round(size.width)}×${Math.round(size.height)}`}</span>}
+      </div>
+    </>
+  )
+}

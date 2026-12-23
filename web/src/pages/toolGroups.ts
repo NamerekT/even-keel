@@ -3,7 +3,7 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 /** Events further apart than this get a time mark between them. */
 const GAP_MS = 5 * 60_000
 
-export type ToolKind = 'edit' | 'read' | 'search' | 'run' | 'other'
+export type ToolKind = 'edit' | 'read' | 'search' | 'run' | 'page' | 'other'
 
 const KINDS: Record<string, ToolKind> = {
   Edit: 'edit',
@@ -55,7 +55,7 @@ export interface EditTotal {
 }
 
 export interface GroupSummary {
-  /** Files for edits and reads, calls for the rest. */
+  /** Files for edits and reads, steps for the browser, calls for the rest. */
   counts: Record<ToolKind, number>
   failed: number
   /** `null` when no call of the group edits. */
@@ -124,9 +124,14 @@ export function feedEntries(lines: FeedLine[]): FeedEntry[] {
 }
 
 export function summarize(calls: Call[]): GroupSummary {
-  const counts: Record<ToolKind, number> = { edit: 0, read: 0, search: 0, run: 0, other: 0 }
+  const counts: Record<ToolKind, number> = { edit: 0, read: 0, search: 0, run: 0, page: 0, other: 0 }
   const files: Record<'edit' | 'read', Set<string>> = { edit: new Set(), read: new Set() }
   for (const { line } of calls) {
+    if (line.page !== undefined) {
+      // One call of the browser does several steps; the person counts what was done.
+      counts.page += line.page.steps?.length ?? 1
+      continue
+    }
     const kind = toolKind(line.name)
     if ((kind === 'edit' || kind === 'read') && line.subject !== undefined) {
       if (files[kind].has(line.subject)) continue
@@ -139,6 +144,17 @@ export function summarize(calls: Call[]): GroupSummary {
     failed: calls.filter((call) => call.failure !== null && !call.interrupted && !call.stopped).length,
     size: editTotals(calls.map((call) => call.line)),
   }
+}
+
+/** The tabs these calls opened and did not close again, each with its last address. */
+export function openedTabs(calls: readonly Call[]): { tab: string; url?: string }[] {
+  const tabs = new Map<string, { tab: string; url?: string }>()
+  for (const { line: { page }, failure } of calls) {
+    if (page === undefined || failure !== null) continue
+    if (page.does === 'close') tabs.delete(page.tab)
+    if (page.does === 'open') tabs.set(page.tab, { tab: page.tab, ...(page.url !== undefined && { url: page.url }) })
+  }
+  return [...tabs.values()]
 }
 
 /** The lines the edits of `lines` add and remove; `null` when none edits. */

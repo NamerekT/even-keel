@@ -3,13 +3,15 @@ import { textNotice } from '../../../src/notice/notice.js'
 import { TabFrame, type TabStatus } from '../pages/ChatSidePanel.js'
 import { openTab, NO_TABS, writeTabs, type ChatTab, type ChatTabs } from '../pages/chatTabs.js'
 import { tabViews, useOpenTab } from '../pages/useChatPanel.js'
+import { fakeLiveTab, isLiveMode } from './fakeLiveTab.js'
 
 /** The chat whose tabs are seeded: ABC-5's. */
 const CHAT = 'ABC/ABC-5'
 const MODE_KEY = 'even-keel.fake.panel'
 
 const SHOP: ChatTab = { kind: 'page', ref: 'http://localhost:4761/cart', title: 'Магазин' }
-const FILE: ChatTab = { kind: 'file', ref: 'src/chain/order.ts', title: 'order.ts' }
+const CART: ChatTab = { kind: 'page', ref: 'main', title: 'Корзина — Магазин', url: 'http://localhost:4761/cart' }
+const FILE: ChatTab ={ kind: 'file', ref: 'src/chain/order.ts', title: 'order.ts' }
 const LONG: ChatTab[] = [
   { kind: 'page', ref: 'http://localhost:4761/checkout', title: 'Оформление заказа: адрес доставки, способ оплаты и комментарий курьеру' },
   { kind: 'file', ref: 'docs/report.md', title: 'quarterly-report-with-a-very-long-file-name-2026-final.md' },
@@ -22,8 +24,8 @@ const LONG: ChatTab[] = [
 const SOURCE = Array.from({ length: 80 }, (_, index) => `${String(index + 1).padStart(3)}  export const step${index + 1} = (order: Order) => order.after('ABC-${index + 1}')`).join('\n')
 
 /**
- * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for each kind of tab and ABC-5's chat with some open.
- * The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
+ * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for each kind of tab and ABC-5's chat with some open;
+ * `live`, `person` and the rest of `fakeLiveTab` (BTN-2221) — the real tab of the browser over a made-up page. The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
  */
 export function fillPanel(mode: string): void {
   const status: TabStatus =
@@ -65,11 +67,13 @@ export function fillPanel(mode: string): void {
     )
   }
 
-  tabViews.page = FakePage
+  const live = isLiveMode(mode)
+  if (live) fakeLiveTab(mode)
+  else tabViews.page = FakePage
   tabViews.file = FakeFile
   if (localStorage.getItem(MODE_KEY) === mode) return
   localStorage.setItem(MODE_KEY, mode)
-  const all = mode === 'many' ? [SHOP, ...LONG, FILE] : [FILE, SHOP]
+  const all = live ? [FILE, CART] : mode === 'many' ? [SHOP, ...LONG, FILE] : [FILE, SHOP]
   const tabs = all.reduce<ChatTabs>(openTab, NO_TABS)
   writeTabs(localStorage, CHAT, mode === 'shut' ? { ...tabs, open: false } : tabs)
 }

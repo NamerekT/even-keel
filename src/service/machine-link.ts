@@ -155,6 +155,10 @@ export interface LinkedMachine {
   tabDownload(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<{ name: string; file: CarriedFile }>
   /** Opens a page file of the session's folder in a tab on the session's machine (BTN-2211); the tab's name. */
   showFile(sessionId: string, file: string): Promise<string>
+  /** Opens a tab of the session for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one. */
+  openTab(sessionId: string, name: string, url: string | null): Promise<string>
+  /** Brings the browser to the session's machine. */
+  installBrowser(sessionId: string): Promise<void>
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
   consents: BrowserConsents
   /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
@@ -786,6 +790,11 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       const { machine, tab } = await sessionPlace(tabs, sessionId, '')
       return (await browserOf(machine)).show(tab, file)
     },
+    openTab: async (sessionId, name, url) => {
+      const { machine, tab } = await sessionPlace(tabs, sessionId, name)
+      return (await browserOf(machine)).openTab(tab, url)
+    },
+    installBrowser: async (sessionId) => (await browserOf((await sessionPlace(tabs, sessionId, '')).machine)).install(),
     consents: new BrowserConsents({
       machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()])],
       answer: async (machine, id, answer) => (await browserOf(machine)).consent(id, answer),

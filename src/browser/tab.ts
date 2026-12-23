@@ -1,9 +1,14 @@
 import type { CDPSession, Frame, Locator, Page, Request } from 'playwright-core'
+import { readAddress } from './address.js'
+import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
 import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
 import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { glideMs } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
+import { NAME_OF } from './person-page.js'
+import { Person } from './person.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
 import { TabFiles, type FileDeps } from './tab-files.js'
@@ -38,6 +43,7 @@ const SHOT_SIDE = 4_000
 const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 /** A step whose request was held has this long to end by itself once it goes on. */
 const RELEASED_MS = 1_000
+const CURSOR_CHARS = 40
 const PRESSING_KEY = /(?:^|\+)(Enter|NumpadEnter|Space| )$/
 
 export interface Look {
@@ -50,6 +56,8 @@ export interface Look {
 export interface Shot {
   data: Buffer
   note: string
+  /** What the person did in the tab since the last answer, in the page's words. */
+  person?: string[]
 }
 
 /** The library calls only a function with the element: a text that is one it would only read. */
@@ -66,18 +74,11 @@ const NOT_TYPED: Record<string, string> = {
 
 /** The address a session named; only pages of the web: a file of the session has a way of its own (`docs/browser/files.md`). */
 export function addressOf(raw: string): string {
-  const text = raw.trim()
-  if (text === '') throw new BrowserRefused('url must be an address')
-  if (text === 'about:blank') return text
-  const known = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|javascript|file|blob|chrome|view-source|mailto):/i.test(text)
-  let url: URL
-  try {
-    url = new URL(known ? text : `http://${text}`)
-  } catch {
-    throw new BrowserRefused('url cannot be read as an address')
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new BrowserRefused(`the browser opens only http and https addresses, not ${url.protocol}`)
-  return url.href
+  const read = readAddress(raw)
+  if ('url' in read) return read.url
+  if (read.wrong === 'empty') throw new BrowserRefused('url must be an address')
+  if (read.wrong === 'unreadable') throw new BrowserRefused('url cannot be read as an address')
+  throw new BrowserRefused(`the browser opens only http and https addresses, not ${read.wrong.scheme}`)
 }
 
 function originOf(url: string): string {
@@ -99,6 +100,9 @@ export class Tab {
   private readonly notes: string[] = []
   private readonly running = new Set<Request>()
   readonly files: TabFiles
+  /** Who drives it now, a person or the agent. */
+  readonly drive: Drive
+  readonly person: Person
   /** The secrets the steps typed and the files they attached since the last answer, in words. */
   private readonly given: string[] = []
   private blind = false
@@ -140,7 +144,19 @@ export class Tab {
       void (leaving ? dialog.accept() : dialog.dismiss()).catch(() => {})
     })
     this.files = new TabFiles(page, guard, files)
-    page.on('crash', () => (this.broken = true))
+    this.drive = new Drive(guard)
+    this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
+    page.on('close', () => this.drive.close())
+    page.on('crash', () => {
+      this.broken = true
+      this.drive.close()
+    })
+  }
+
+  /** Nobody waits for the tab any more: a call of it that waits for a person ends. */
+  abandon(): void {
+    this.guard.close()
+    this.drive.close()
   }
 
   /** Something the next answer says once, such as a new tab the page opened. */
@@ -154,7 +170,8 @@ export class Tab {
 
   /** The tab in a list of tabs. */
   async line(): Promise<string> {
-    return `${this.name}: ${this.shown(this.page.url())}${await this.title()}`
+    const { label } = this.person
+    return `${this.name}${label === null ? '' : ` (the person calls it ${JSON.stringify(label)})`}: ${this.shown(this.page.url())}${await this.title()}`
   }
 
   async open(url: string): Promise<string> {
@@ -163,9 +180,14 @@ export class Tab {
   }
 
   /** Opens the address and waits for the page, without reading it. */
-  async visit(url: string): Promise<void> {
+  visit(url: string): Promise<void> {
+    return this.drive.working(() => this.arrive(url))
+  }
+
+  private async arrive(url: string): Promise<void> {
     await this.guard.ready
     await this.free()
+    await this.drive.free()
     const since = new Set(this.running)
     const files = this.files.begun
     let failure: string | undefined
@@ -239,12 +261,17 @@ export class Tab {
   }
 
   /** The steps in order; why it stopped, not yet scrubbed, when one of them failed. */
-  async run(steps: Step[], ms = this.limits.actMs): Promise<string | undefined> {
+  run(steps: Step[], ms = this.limits.actMs): Promise<string | undefined> {
+    return this.drive.working(() => this.steps(steps, ms))
+  }
+
+  private async steps(steps: Step[], ms: number): Promise<string | undefined> {
     const since = new Set(this.running)
     const deadline = Date.now() + ms - this.guard.heldMs()
     let stopped: string | undefined
     for (const [index, step] of steps.entries()) {
       try {
+        await this.drive.free()
         // A person's answer takes as long as it takes: only the steps' own time counts.
         const left = deadline + this.guard.heldMs() - Date.now()
         if (left <= 0) throw new BrowserRefused(`the steps of one call have ${Math.round(ms / 100) / 10} s in all: go on with the rest in another call`)
@@ -269,8 +296,13 @@ export class Tab {
   }
 
   /** A movement as numbers and a sheet of its frames (`motion.ts`). */
-  async motion(ask: MotionAsk): Promise<Motion> {
+  motion(ask: MotionAsk): Promise<Motion> {
+    return this.drive.working(() => this.film(ask))
+  }
+
+  private async film(ask: MotionAsk): Promise<Motion> {
     await this.free()
+    await this.drive.free()
     const deadline = Date.now() + this.limits.actMs - this.guard.heldMs()
     const left = () => Math.max(deadline + this.guard.heldMs() - Date.now(), 1)
     try {
@@ -322,7 +354,7 @@ export class Tab {
     const shot = await this.picture(options)
     // The page may have come to show it while the picture was taken.
     await this.unseen()
-    return shot
+    return { ...shot, person: this.person.told() }
   }
 
   /** Refuses a picture of a page that shows a kept secret: the text of an answer is scrubbed, a picture cannot be. */
@@ -386,36 +418,39 @@ export class Tab {
         const element = await this.element(step.on)
         this.guard.begin()
         await this.guard.press(await pressedOf(element, CLICKED, timeout))
-        return this.through(element.click({ timeout }))
+        return this.does(() => element.click({ timeout }), step.do, element)
       }
       case 'attach': {
         const element = await this.element(step.on)
         this.guard.begin()
         const press = async () => {
           await this.guard.press(await pressedOf(element, CLICKED, timeout))
-          await this.through(element.click({ timeout }))
+          await this.does(() => element.click({ timeout }), step.do, element)
         }
         return void this.given.push(this.hidden.scrub(await this.files.attach(element, step.files, press, timeout)))
       }
-      case 'hover':
-        return (await this.element(step.on)).hover({ timeout })
+      case 'hover': {
+        const element = await this.element(step.on)
+        await this.point(element, step.do, false)
+        return element.hover({ timeout })
+      }
       case 'type': {
         if ('secret' in step) return this.secret(step, timeout)
         const element = await this.element(step.on)
         this.guard.begin()
-        return this.through(element.fill(step.text, { timeout }))
+        return this.does(() => element.fill(step.text, { timeout }), step.do, element)
       }
       case 'select': {
         const element = await this.element(step.on)
         this.guard.begin()
-        return this.through(element.selectOption(step.text, { timeout }))
+        return this.does(() => element.selectOption(step.text, { timeout }), step.do, element)
       }
       case 'press': {
         const element = step.on === undefined ? undefined : await this.element(step.on)
         this.guard.begin()
         const key = PRESSING_KEY.exec(step.key)?.[1]
         if (key !== undefined) await this.pressing(element, key.endsWith('Enter'), timeout)
-        return this.through(element === undefined ? this.page.keyboard.press(step.key) : element.press(step.key, { timeout }))
+        return this.does(() => (element === undefined ? this.page.keyboard.press(step.key) : element.press(step.key, { timeout })), step.do, element, step.key)
       }
       case 'scroll':
         return 'on' in step ? (await this.element(step.on)).scrollIntoViewIfNeeded({ timeout }) : void (await this.page.evaluate(scrollPage(step.to)))
@@ -444,6 +479,9 @@ export class Tab {
     this.guard.begin()
     const value = await this.guard.secret(step.secret, origin, originOf(this.page.url()) !== origin)
     this.hidden.keep(value)
+    // The person may have taken the tab while the yes was awaited.
+    await this.point(await this.element(step.on), 'type', true)
+    await this.drive.free()
     const said = await within(handle.evaluate(functionOf<string | null>(TYPE_SECRET), { origin, value }).catch(() => 'moved'), timeout)
     if (said === undefined) throw new BrowserRefused('the page does not answer: look whether the secret was typed')
     if (said !== null) throw new BrowserRefused(this.closed ? 'the tab is closed' : NOT_TYPED[said] ?? NOT_TYPED.moved!)
@@ -455,6 +493,37 @@ export class Tab {
     if (element !== undefined) return this.guard.press(await pressedOf(element, keyed(enter), timeout))
     const found = await Promise.all(this.page.frames().map((frame) => within(frame.evaluate(focused(enter)).catch(() => null), FRAME_MS)))
     for (const each of found) if (each !== null && each !== undefined) await this.guard.press(each as Pressed)
+  }
+
+  /** The step itself, once its cursor stands at the element and the tab is the agent's: a person may have taken it while the element was sought or a yes awaited. */
+  private async does(work: () => Promise<unknown>, act: Step['do'], element: Locator | undefined, key?: string): Promise<void> {
+    await this.point(element, act, true, key)
+    await this.drive.free()
+    this.guard.acting(true)
+    try {
+      await this.through(work())
+    } finally {
+      this.guard.acting(false)
+    }
+  }
+
+  /** Shows whoever watches where the step acts, and lets the drawn cursor get there; nobody watches — nothing is asked of the page. */
+  private async point(element: Locator | undefined, act: Step['do'], pressed: boolean, key?: string): Promise<void> {
+    if (this.watchers === 0) return
+    const before = this.drive.cursor
+    if (element === undefined) {
+      if (before !== null) this.drive.point({ x: before.x, y: before.y, act, name: key ?? null }, pressed)
+      return
+    }
+    const timeout = FRAME_MS
+    // The step itself says what is wrong with the element.
+    const box = await element.scrollIntoViewIfNeeded({ timeout }).then(() => element.boundingBox({ timeout })).catch(() => null)
+    if (box === null) return
+    const name = key ?? (await element.evaluate(functionOf<string | null>(NAME_OF), undefined, { timeout }).catch(() => null))
+    const to = { x: box.x + box.width / 2, y: box.y + box.height / 2, act, name: name === null ? null : this.hidden.scrub(name).slice(0, CURSOR_CHARS) }
+    this.drive.point(to)
+    await pause(glideMs(before, to))
+    if (pressed) this.drive.point(to, true)
   }
 
   /**
@@ -646,6 +715,6 @@ export class Tab {
     const notes = [...this.notes.splice(0), ...this.files.told()].map(clean)
     this.errors.clear()
     const cut = errors.length - SHOWN_ERRORS
-    return [...notes, ...errors.slice(0, SHOWN_ERRORS), ...(cut > 0 ? [`… ${cut} more errors not shown`] : [])]
+    return [...this.person.told(), ...notes, ...errors.slice(0, SHOWN_ERRORS), ...(cut > 0 ? [`… ${cut} more errors not shown`] : [])]
   }
 }

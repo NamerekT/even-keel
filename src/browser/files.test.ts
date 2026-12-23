@@ -107,7 +107,7 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
   /** The tab as a person watches it; `ask()` — what the page asks for now. */
   const watched = async () => {
     const states: FilesState[] = []
-    channel = await browsers.watch(TASK, 'main', { frame: async () => {}, files: (state) => void states.push(state), ended: () => {} })
+    channel = await browsers.watch(TASK, 'main', { frame: async () => {}, files: (state) => void states.push(state), page: () => {}, ended: () => {} })
     const ask = async () => {
       await vi.waitFor(() => expect(states.at(-1)?.ask).toBeTruthy(), 5_000)
       return states.at(-1)!.ask!

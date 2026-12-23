@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
-import { fail, type Notice } from '../notice/notice.js'
+import { fail, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
 import type { Addresses } from './addresses.js'
 import { Consents } from './consents.js'
@@ -13,14 +13,15 @@ import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
-import type { TabChannel, TabInput, TabSink, TabTarget } from './live.js'
+import type { TabChannel, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
+import { watchState } from './page-state.js'
 import { Patience } from './patience.js'
 import { guardPipe, LIMITS } from './pipe.js'
 import type { SecretAnswer } from './secret-answer.js'
 import { isPageFile, SessionFiles } from './session-files.js'
 import type { SiteRules } from './sites.js'
-import type { Step } from './steps.js'
+import { reasonOf, type Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
 import { within } from './wait.js'
 import { watchPage } from './watch.js'
@@ -164,10 +165,7 @@ export class Browsers {
    * the file; the tab's name. Throws a notice, and downloads no browser: the page has a way to show the file without one.
    */
   async show({ name: _, ...caller }: TabTarget, file: string): Promise<string> {
-    if (this.engine.installed() === undefined || this.engine.problem() !== undefined) {
-      const cause = this.engine.problem()
-      throw fail('browser.noEngine', {}, cause === undefined ? {} : { cause })
-    }
+    this.installed()
     const folder = this.deps.folder(caller)
     if (folder === undefined) throw fail('browser.noFolder', {})
     const found = await fileInside(folder, file)
@@ -187,6 +185,47 @@ export class Browsers {
     } catch (error) {
       throw error instanceof BrowserRefused ? fail('browser.notOpened', { file }, { detail: error.message }) : error
     }
+  }
+
+  /**
+   * Opens a tab for the person (BTN-2221): an address in the tab `name` or in a new one, an empty tab without it. Their own
+   * address asks nobody. It does not wait for the page: whoever watches the tab sees how it goes. Throws a notice.
+   */
+  async openFor({ name, ...caller }: TabTarget, url: string | null): Promise<string> {
+    this.installed()
+    if (name !== '' && !NAME.test(name)) throw fail('browser.noTab', { name })
+    try {
+      return await this.inTurn(caller, SHOWN, async (owner) => {
+        const browser = await this.browserOf(caller.project)
+        const tabs = tabsOf(browser, owner)
+        let tab = tabs.get(name)
+        if (tab?.closed === true) {
+          tabs.delete(name)
+          await tab.close()
+          tab = undefined
+        }
+        if (tab === undefined) {
+          if (tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
+          tab = this.keep(browser, caller, name === '' ? freeName('tab', tabs) : name, await browser.context.newPage())
+          await tab.guard.ready
+        }
+        tab.usedAt = this.now()
+        if (url !== null) {
+          const address = { kind: 'url' as const, url }
+          tab.person.came([address])
+          void tab.person.does(address).catch(() => {})
+        }
+        return tab.name
+      })
+    } catch (error) {
+      if (error instanceof NoticeError) throw error
+      throw fail('browser.tabNotOpened', {}, { detail: error instanceof BrowserRefused ? error.message : reasonOf(error) })
+    }
+  }
+
+  private installed(): void {
+    const cause = this.engine.problem()
+    if (this.engine.installed() === undefined || cause !== undefined) throw fail('browser.noEngine', {}, cause === undefined ? {} : { cause })
   }
 
   private openAt(caller: Caller, name: string, addressFor: (owner: string) => Promise<string>): Promise<string> {
@@ -258,7 +297,7 @@ export class Browsers {
 
   async closeTab(caller: Caller, name: string): Promise<void> {
     // A call of the tab may wait for a person, and this one for its turn after it.
-    ;(await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.guard.close()
+    ;(await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.abandon()
     return this.turn(caller, name, async (owner) => {
       const tabs = (await this.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
@@ -277,27 +316,33 @@ export class Browsers {
     if (tab === undefined || tab.closed) throw fail('browser.noTab', { name })
     tab.watchers++
     let left = false
-    let quiet = () => {}
+    const ends: Array<() => void> = []
     const leave = () => {
       if (left) return
       left = true
-      quiet()
-      tab.watchers--
+      for (const end of ends) end()
+      if (--tab.watchers === 0) tab.drive.left()
       tab.usedAt = this.now()
     }
     try {
-      const channel = await watchPage(tab.page, name, sink, leave)
+      const channel = await watchPage(tab.page, name, sink, leave, (input) => tab.person.does(input))
       if (!left) {
-        quiet = tab.files.onChange(() => sink.files(tab.files.state()))
+        ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         sink.files(tab.files.state())
+        const end = await watchState(tab.page, tab, (state) => sink.page(state))
+        if (left) end()
+        else ends.push(end)
       }
       return {
         input: (batch) => {
-          if (batch.some(starts)) tab.guard.person()
+          tab.person.came(batch)
           channel.input(batch)
         },
         upload: ({ ask, name: file, size }, body) => tab.files.upload(ask, file, size, body),
-        choose: (ask, ids) => tab.files.choose(ask, ids),
+        choose: (ask, ids) => {
+          tab.drive.took()
+          return tab.files.choose(ask, ids)
+        },
         close: () => channel.close(),
       }
     } catch (error) {
@@ -622,9 +667,6 @@ function gateOwner(caller: Caller, owner: string, name: string): TabOwner {
   return { project: caller.project, ...(owner.startsWith('task:') ? { task: caller.task!, chat: null } : { task: null, chat: caller.chat! }), name }
 }
 
-/** Whether a person's input may start something in the page: a mouse that only moves and a new size do not. */
-const starts = (input: TabInput): boolean => input.kind !== 'size' && !(input.kind === 'mouse' && input.type === 'move')
-
 function tabsOf(browser: Running, owner: string): Map<string, Tab> {
   let tabs = browser.tabs.get(owner)
   if (tabs === undefined) browser.tabs.set(owner, (tabs = new Map()))
@@ -633,7 +675,10 @@ function tabsOf(browser: Running, owner: string): Map<string, Tab> {
 
 /** A free name of a tab for a file: its own without the extension. */
 function nameFor(path: string, tabs: Map<string, Tab>): string {
-  const name = basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page'
+  return freeName(basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page', tabs)
+}
+
+function freeName(name: string, tabs: Map<string, Tab>): string {
   let free = name
   for (let number = 2; tabs.has(free); number++) free = `${name}-${number}`
   return free

@@ -8,7 +8,7 @@ export const CONSENT_WAIT_MS = 10 * 60_000
 /** The call goes on without its answer: the same call made again gets it. */
 export class StillWaiting extends BrowserRefused {
   constructor() {
-    super('Still waiting for the person to allow it on the page of Even Keel. Call it again with the same arguments: nothing is done twice, the call goes on from where it is.')
+    super('Still waiting for the person: to allow it on the page of Even Keel, or to be done in this tab themselves. Call it again with the same arguments: nothing is done twice, the call goes on from where it is.')
   }
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { Held, type FilesState, type FileUpload, type TabChannel, type TabFrame, type TabInput, type TabSink } from '../browser/live.js'
+import { Held, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink } from '../browser/live.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 
 /** How long a frame waits for a viewer free to take it before the source may send a newer one in its place. */
@@ -22,6 +22,8 @@ export interface TabViewer {
   frame(n: number, frame: TabFrame): void
   /** What the page asks for and what it gave: told after `start` and at every change, whatever the frames wait for. */
   files(state: FilesState): void
+  /** What the tab is and who drives it, as `files`. */
+  page(state: PageState): void
   end(why: Notice): void
 }
 
@@ -55,6 +57,7 @@ interface Source {
   n: number
   newest: TabFrame | undefined
   files: FilesState | undefined
+  page: PageState | undefined
   /** Lets the source send its next frame. */
   taken: (() => void) | undefined
 }
@@ -88,6 +91,7 @@ export class TabWatches {
     this.watching.set(watching.id, watching)
     viewer.start(watching.id)
     if (source.files !== undefined) viewer.files(source.files)
+    if (source.page !== undefined) viewer.page(source.page)
     this.show(watching)
     return () => this.leave(watching)
   }
@@ -125,13 +129,17 @@ export class TabWatches {
   }
 
   private source(tab: WatchedTab): Source {
-    const source: Source = { tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, taken: undefined }
+    const source: Source = { tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, page: undefined, taken: undefined }
     this.sources.set(tab.key, source)
     const files = (state: FilesState) => {
       source.files = state
       for (const { viewer } of source.viewers) viewer.files(state)
     }
-    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), files, ended: (why) => this.ended(source, why) }).then(
+    const page = (state: PageState) => {
+      source.page = state
+      for (const { viewer } of source.viewers) viewer.page(state)
+    }
+    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), files, page, ended: (why) => this.ended(source, why) }).then(
       (channel) => (source.open = channel),
       (error: unknown) => {
         this.forget(source)

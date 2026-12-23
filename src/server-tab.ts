@@ -15,6 +15,7 @@ export const TAB_PULSE_MS = 20_000
 export const TAB_CHOICE = '/api/tab/files'
 export const TAB_DOWNLOAD = '/api/tab/download'
 export const TAB_OPEN = '/api/tab/open'
+export const TAB_ENGINE = '/api/tab/engine'
 /** A pasted text of the longest kind `inputsOf` takes, every character of it escaped. */
 const MAX_INPUT_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BYTES = 64 * 1024
@@ -27,6 +28,10 @@ export interface TabRoutes {
   download(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<TaskFile>
   /** Opens a page file of the session's folder in a tab of the session; the tab's name. */
   show(sessionId: string, file: string): Promise<string>
+  /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; the tab's name. */
+  open(sessionId: string, name: string, url: string | null): Promise<string>
+  /** Brings the browser to the session's machine, in the background. */
+  install(sessionId: string): Promise<void>
 }
 
 /** The page's end of a watched tab (BTN-2208, `docs/browser/live.md`): `false` — the request is not for it. */
@@ -43,7 +48,8 @@ export async function tabRoute(
   else if (request.method === 'POST' && url.pathname === TAB_FILE) await takeFile(tabs, request, response, url.searchParams, device)
   else if (request.method === 'POST' && url.pathname === TAB_CHOICE) await takeChoice(tabs, request, response, device)
   else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams)
-  else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openFile(tabs, request, response)
+  else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openTab(tabs, request, response)
+  else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await installEngine(tabs, request, response)
   else return false
   return true
 }
@@ -79,6 +85,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
         },
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),
         files: (files) => send({ files }),
+        page: (page) => send({ page }),
         end: (why) => {
           send({ end: why })
           response.end()
@@ -144,10 +151,22 @@ async function giveDownload(tabs: TabRoutes, response: ServerResponse, search: U
   await sendFile(response, file)
 }
 
-async function openFile(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+/** `{session, file}` — a page file of the session's folder; `{session, tab?, url?}` — an address, or an empty tab. */
+async function openTab(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
   try {
-    const { session, file } = await readJsonBody(request, MAX_JSON_BYTES)
-    sendJson(response, 200, { tab: await tabs.show(textOf(session, 'session'), textOf(file, 'file')) })
+    const { session, file, tab, url } = await readJsonBody(request, MAX_JSON_BYTES)
+    const id = textOf(session, 'session')
+    const name = file !== undefined ? await tabs.show(id, textOf(file, 'file')) : await tabs.open(id, tab === undefined ? '' : textOf(tab, 'tab'), url === undefined ? null : textOf(url, 'url'))
+    sendJson(response, 200, { tab: name })
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function installEngine(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  try {
+    await tabs.install(textOf((await readJsonBody(request, MAX_JSON_BYTES)).session, 'session'))
+    sendJson(response, 200, {})
   } catch (error) {
     sendFailure(response, error)
   }

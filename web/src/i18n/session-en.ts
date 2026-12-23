@@ -1,4 +1,5 @@
 import { composerEn } from './composer-en.js'
+import { liveTabEn } from './live-tab-en.js'
 import { plural } from './plural.js'
 import type { ToolCounts } from './ru.js'
 
@@ -289,6 +290,7 @@ export const sessionEn = {
           counts.read === 0 ? '' : `read ${counts.read === 1 ? 'a file' : counted('file', 'files')(counts.read)}`,
           counts.search === 0 ? '' : `searched${counts.search === 1 ? '' : ` ${counts.search} times`}`,
           counts.run === 0 ? '' : `ran ${counts.run === 1 ? 'a command' : counted('command', 'commands')(counts.run)}`,
+          counts.page === 0 ? '' : `did ${counts.page === 1 ? 'a step' : counted('step', 'steps')(counts.page)} in the browser`,
           counts.other === 0 ? '' : `used ${counts.other === 1 ? 'a tool' : counted('tool', 'tools')(counts.other)}`,
         ]),
       failed: (count: number) => `(${count} failed)`,
@@ -394,6 +396,7 @@ export const sessionEn = {
       empty: 'The agent has run no checks yet. The tests, types, lint and builds it runs will show here, with their times and output.',
       chip: (kind: string, outcome: string) => `The last check: ${kind}, ${outcome}. Open the checks`,
     },
+    live: liveTabEn,
     ...composerEn,
   },
 }

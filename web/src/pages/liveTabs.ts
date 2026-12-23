@@ -1,0 +1,111 @@
+/** What a live tab of the browser is on the page beside its picture: its name, its address, its opening (BTN-2221, `docs/browser/live.md`). */
+import { createContext, useContext, useMemo } from 'react'
+import type { PageState } from '../../../src/browser/live.js'
+import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import type { EvenKeelState } from '../../../src/state.js'
+import { answerFailure, reach } from '../live/answer.js'
+import { watchTab } from '../live/tab.js'
+import type { ChatTab } from './chatTabs.js'
+import { loopbackName } from './inviteOrigin.js'
+
+/** The chat whose tabs the side panel shows. */
+export interface TabHostState {
+  /** Empty — no session yet. */
+  session: string
+  /** `ChatPanelState.chat`. */
+  chat: string
+  /** The session works on the machine of the hub, which may be the person's own. */
+  onHub: boolean
+}
+
+/** `null` — a transcript that is only read: its tabs are nobody's to open. */
+export const TabHost = createContext<TabHostState | null>(null)
+export const useTabHost = () => useContext(TabHost)
+
+/** The host of a chat's tabs. `machine` — where a project chat works; a task's session is looked up by its `task`. */
+export function useHostedTabs(state: EvenKeelState | null, { session, chat, task, machine, takes }: { session: string; chat: string; task?: string; machine?: string; takes: boolean }): TabHostState | null {
+  const place = machine ?? (task === undefined ? undefined : state?.taskSessions?.[task]?.find((run) => run.sessionId === session)?.machine)
+  const onHub = place === undefined || place === state?.ownMachine
+  // Only a chat that takes a message shows the tabs of its session (`tabPlace` of the service).
+  return useMemo(() => (takes ? { session, chat, onHub } : null), [takes, session, chat, onHub])
+}
+
+/** The names a tab has by itself, not given by the agent for what is in it. */
+const PLAIN_NAME = /^(?:main|(?:tab|popup)(?:-\d+)?)$/
+
+/** The address as the person reads it; empty for a page of no address. */
+export const shownAddress = (url: string): string => (/^(?:about:blank|chrome-error:.*)?$/.test(url) ? '' : url)
+
+/** The person's name, else the agent's own, else the page's title, else its host; `null` — an empty tab. */
+export function tabTitle(name: string, page: Pick<PageState, 'label' | 'title' | 'url'> | null): string | null {
+  if (page?.label != null && page.label !== '') return page.label
+  if (!PLAIN_NAME.test(name)) return name
+  if (page === null) return null
+  if (page.title.trim() !== '') return page.title
+  const address = shownAddress(page.url)
+  return address === '' ? null : hostOf(address) ?? address
+}
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).host || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether the person's own browser can open the address: `elsewhere` — it is of the machine the tab is on, and the
+ * person sits at another as far as the page can tell; `none` — no address of a site.
+ */
+export function opensHere(url: string, { page, onHub }: { page: string; onHub: boolean }): 'yes' | 'elsewhere' | 'none' {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return 'none'
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return 'none'
+  const local = loopbackName(parsed.hostname) || parsed.hostname === '0.0.0.0'
+  return !local || (onHub && loopbackName(page)) ? 'yes' : 'elsewhere'
+}
+
+async function ask<T>(path: string, body: object): Promise<T> {
+  const response = await reach(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const answer = (await response.json().catch(() => null)) as (T & { notice?: unknown }) | null
+  if (!response.ok || answer === null) throw answerFailure(path, response.status, answer)
+  return answer
+}
+
+/** The ways to the session's browser; `dev:fake` and the tests put their own here. */
+export const tabWays = {
+  watch: watchTab,
+  /** Opens a tab of the session: without `tab` a new one, without `url` an empty one; its name. Throws the notice to show. */
+  open: async (session: string, what: { tab?: string; url?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
+  /** Asks the session's machine for the browser; it comes in the background. */
+  install: (session: string): Promise<unknown> => ask('/api/tab/engine', { session }),
+}
+
+/** Why a tab did not open, by its name, until the tab on the page shows it. */
+const refusals = new Map<string, Notice>()
+
+const refusalKey = (session: string, name: string) => `${session} ${name}`
+
+export function takeRefusal(session: string, name: string): Notice | null {
+  return refusals.get(refusalKey(session, name)) ?? null
+}
+
+export const forgetRefusal = (session: string, name: string): void => void refusals.delete(refusalKey(session, name))
+
+/** A new empty tab for the person; one that did not open stands in the strip all the same and says why. */
+export async function newTab(session: string, there: readonly ChatTab[], title: string): Promise<ChatTab> {
+  try {
+    return { kind: 'page', ref: await tabWays.open(session), title }
+  } catch (error) {
+    const taken = new Set(there.map(({ ref }) => ref))
+    let name = 'tab'
+    for (let n = 2; taken.has(name); n++) name = `tab-${n}`
+    refusals.set(refusalKey(session, name), noticeOf(error))
+    return { kind: 'page', ref: name, title }
+  }
+}

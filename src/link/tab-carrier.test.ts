@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BIG, BIG_LIMIT, bytes, grown, hashOf } from '../browser/files.fixture.js'
-import type { FilesState, TabChannel, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { FilesState, PageState, TabChannel, TabFrame, TabInput, TabSink } from '../browser/live.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { createCertificate } from './cert.js'
 import { HubEnd } from './hub.js'
@@ -84,8 +84,14 @@ function hubSink() {
   const got: string[] = []
   const ends: Notice[] = []
   const files: FilesState[] = []
-  const sink: TabSink = { frame: async (shown) => void got.push(Buffer.from(shown.jpeg).toString()), files: (state) => void files.push(state), ended: (why) => void ends.push(why) }
-  return { got, ends, files, sink }
+  const pages: PageState[] = []
+  const sink: TabSink = {
+    frame: async (shown) => void got.push(Buffer.from(shown.jpeg).toString()),
+    files: (state) => void files.push(state),
+    page: (state) => void pages.push(state),
+    ended: (why) => void ends.push(why),
+  }
+  return { got, ends, files, pages, sink }
 }
 
 describe('a watched tab over HTTPS', () => {
@@ -122,7 +128,7 @@ describe('a watched tab over HTTPS', () => {
     const { tabs, token, machine } = await bench()
     const tab = machineTab()
     let take!: () => void
-    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), files: () => {}, ended: () => {} }
+    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), files: () => {}, page: () => {}, ended: () => {} }
     await tabs.open(machine, 'main', sink, (id) => httpsTabs(token)(id, tab.watch))
     let gone = false
     void tab.seen.sink!.frame(frame('a')).then(() => (gone = true))
@@ -191,6 +197,16 @@ describe('a watched tab over HTTPS', () => {
     for (const state of states) tab.seen.sink!.files(state)
     await until(() => page.files.at(-1)?.ask?.id === 'a3', 'the last state')
     expect(page.files).toEqual([states[0], states[2]])
+  })
+
+  it('tells what the tab is and who drives it, the newest last', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
+    const states = ['One', 'Two', 'Three'].map((title): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: 'person', waits: true, cursor: null, selection: 'текст', failed: null }))
+    for (const state of states) tab.seen.sink!.page(state)
+    await until(() => page.pages.at(-1)?.title === 'Three', 'the last state')
+    expect(page.pages).toEqual([states[0], states[2]])
   })
 
   it('carries a file of 30 MB whole and holds little of it, then the choice', { timeout: BIG_LIMIT }, async () => {

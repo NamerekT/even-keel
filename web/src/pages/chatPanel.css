@@ -96,10 +96,27 @@
   border-bottom: 1px solid var(--border);
 }
 
+.side-panel__strip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.side-panel__add {
+  flex: none;
+}
+
+.side-panel__add .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .side-panel__tabs {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   gap: var(--space-4);
   min-width: 0;
   overflow-x: auto;
@@ -179,6 +196,21 @@
   white-space: nowrap;
 }
 
+.panel-tab__field {
+  width: 140px;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-13);
+}
+
 .panel-tab__close {
   flex: none;
 }
@@ -235,7 +267,15 @@
 }
 
 .tab-frame__gone p {
+  max-width: 480px;
   margin: 0;
+}
+
+.tab-frame__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-8);
 }
 
 .transcript .chat__panel-toggle {
@@ -358,6 +398,7 @@
   }
 
   .side-panel__back,
+  .side-panel__add .icon-button,
   .panel-tab__close {
     width: 44px;
     height: 44px;
