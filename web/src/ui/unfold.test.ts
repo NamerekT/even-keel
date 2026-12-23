@@ -38,6 +38,8 @@ interface Page {
   full: number
   /** How tall the body is now. */
   height: number
+  /** How tall its clip says it is, when that is not the body's height. */
+  clip?: number
   growing: boolean
 }
 
@@ -118,7 +120,7 @@ beforeEach(() => {
     return { top: top - host.scrollTop, bottom: top - host.scrollTop + height, height } as DOMRect
   })
   // The clip shows what the body has room for.
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => page.height)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => page.clip ?? page.height)
 })
 
 afterEach(async () => {
@@ -147,6 +149,16 @@ describe('a fold opened by its line (BTN-2322)', () => {
     await grow(200, true)
     expect(host.scrollTop).toBe(130)
     expect(body().getBoundingClientRect().bottom).toBe(VIEW)
+  })
+
+  it('goes no further than the end when the clip lags behind the body: Safari after a quick press', async () => {
+    await start({ full: 200 }, 0)
+    await press()
+    page.clip = 40
+    await grow(190)
+    delete page.clip
+    await grow(200, true)
+    expect(host.scrollTop).toBe(130)
   })
 
   it('takes a long body to its start in one movement, not in its first frames', async () => {

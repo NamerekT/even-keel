@@ -85,7 +85,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   - "Rule changes" starts open; the other foldable sections start closed (`folds.ts`). The saved browser choice
     (`localStorage`, `even-keel.stats.open`) wins, an empty saved list too; picking a chart mark opens "Rule changes".
   - Every disclosure is the shared `Fold`, which animates closing as well as opening. Long header explanations live in
-    `HelpTip`; counts and handwritten remarks stay visible folded.
+    `HelpTip`; counts and handwritten remarks stay visible folded. An open section's head stays under the page's header
+    while the section is on the screen (BTN-2322), folded ones too: sticky only while open, it would leave the pointer.
 - Model shares below 1% are grouped into "others" with a breakdown tip (each one's name and sum) and disclosure.
   Components in "Time and estimates" show the top 10 by task count, with the rest behind "Show all".
 - **No facts glued with `·`** (BTN-1384, the rule in `docs/design.md`). For example, "Spent stuck" shows its share as

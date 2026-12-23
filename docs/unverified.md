@@ -451,6 +451,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 505 | [The chats' order and its glide on a real phone](unverified/page.md#the-chats-order-and-its-glide-on-a-real-phone-btn-2271) | anyone opening the Chats tab on a phone while two or more chats work | a card moves under the finger and the tap opens its neighbour; go back and open the right one | — |
 | 506 | [The live browser tab on a real phone and a Mac](unverified/page.md#the-live-browser-tab-on-a-real-phone-and-a-mac-btn-2221) | anyone who types into a session's page from a phone, or from Safari | letters are lost or doubled, the keyboard does not come up, nothing is copied, a date cannot be picked, or a finger cannot frame an area; use the tab from a computer | BTN-2213 |
 | 507 | [Packages changed in a live session](unverified/packages.md#packages-changed-in-a-live-session-btn-2319) | anyone who turns a package on or off while a Claude or Copilot session runs | the session has no tools of the package, or tools that answer "turned off", until its next start; on Copilot the next message rereads the chat | — |
+| 508 | [What unfolds under a finger on a real phone](unverified/page.md#what-unfolds-under-a-finger-on-a-real-phone-btn-2322) | anyone opening a group, a call or a long message in a chat on a phone | the start of what opened goes off the top, or the feed moves against the finger; scroll back by hand | — |
 
 ### Waiting for the event / not checked by choice
 

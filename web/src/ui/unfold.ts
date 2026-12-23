@@ -77,10 +77,13 @@ function blockOf(body: HTMLElement, trigger: HTMLElement, line: HTMLElement): Sp
   return { top: box.top, bottom: box.bottom + gap + trigger.getBoundingClientRect().height }
 }
 
-/** How much the body has yet to grow, px: its own opening, and a height glide of what is inside. */
+/**
+ * How much the body has yet to grow, px: its own opening, and a height glide of what is inside. Counted from the body's
+ * height, not the clip's: midway Safari reports a clip lower than the body it fills, and the feed would go too far.
+ */
 function restOf(body: HTMLElement): number {
   const clip = body.firstElementChild
-  const opening = clip !== null && body.getAnimations().length > 0 ? Math.max(0, clip.scrollHeight - clip.clientHeight) : 0
+  const opening = clip !== null && body.getAnimations().length > 0 ? Math.max(0, clip.scrollHeight - body.getBoundingClientRect().height) : 0
   return opening + leftToGlide(body)
 }
 
