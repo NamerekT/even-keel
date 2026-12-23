@@ -16,6 +16,7 @@ import { killBrowser, RunningBrowsers } from './left.js'
 import type { TabChannel, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
+import { guardPipe, LIMITS } from './pipe.js'
 import type { SecretAnswer } from './secret-answer.js'
 import { isPageFile, SessionFiles } from './session-files.js'
 import type { SiteRules } from './sites.js'
@@ -73,6 +74,8 @@ export interface BrowsersDeps {
   folder: (caller: Caller) => string | undefined
   /** The largest file either way (tests). */
   fileLimit?: number
+  /** The longest message of the browser that is read (tests). */
+  messageLimit?: number
   /** How long a call waits for a person (tests). */
   consentWaitMs?: number
   now?: () => number
@@ -461,6 +464,8 @@ export class Browsers {
     let gate: Gate
     let downloads: DownloadWatch
     try {
+      const longest = this.deps.messageLimit ?? LIMITS.message
+      guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
       downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
       gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {

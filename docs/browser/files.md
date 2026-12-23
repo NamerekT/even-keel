@@ -44,7 +44,7 @@ The routes go by the rule of the live picture (`sessionPlace`, `src/service/tab-
 
 ## What does not work
 
-- **A page that sends a file as the raw body of its own request, some 300 MB and more, takes the machine's process down** (BTN-2313): the gate gets the whole body in one CDP message, longer than a string of Node.js may be. 100 MB passes. A form and `FormData` are safe: the message names their files by path.
+- **A page that sends some 600 MB as the raw body of one request loses its browser**: Chromium itself ends on it, and the next call starts another. 300 MB go through whole, in about 16 s; a form and `FormData` have no such limit. What keeps the machine's process out of it: [browser.md](../browser.md), "The pipe".
 - A choice of a whole folder: the session is told, the person is not asked.
 
 ## Tests

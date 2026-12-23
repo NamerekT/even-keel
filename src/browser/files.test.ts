@@ -29,6 +29,17 @@ const LINKS = `<title>Links</title><a id="same" href="/file?name=report.txt">Rep
   <a id="climbs" download="../../x">Climbs</a><br><a id="big" href="/big">Big</a><br><a id="endless" href="/endless">Endless</a>
   <script>climbs.href = URL.createObjectURL(new Blob(['climbed']))</script>`
 
+/** A body of the same bytes as `bytes(BIG)`, and a console line of 20 MB. */
+const RAW = `<title>Raw</title><button id="send" onclick="send()">Send</button><button id="log" onclick="console.log('x'.repeat(20 << 20))">Log</button><p id="out">nothing</p>
+  <script>
+    const body = new Uint8Array(${BIG})
+    for (let at = 0; at < body.length; at += ${CHUNK}) {
+      body.fill(at / ${CHUNK}, at, at + ${CHUNK})
+      new DataView(body.buffer).setUint32(at, at / ${CHUNK}, true)
+    }
+    const send = () => fetch('/hash', { method: 'POST', body: new Blob([body]) }).then((r) => r.text()).then((text) => (out.textContent = 'sent ' + text))
+  </script>`
+
 const EXPECTED = await hashOf(bytes(BIG))
 
 /** The file of a form with nothing else in it, without the form's lines around it. */
@@ -115,6 +126,8 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
       '/fields': FIELDS,
       '/links': LINKS,
       '/file': named,
+      '/raw': RAW,
+      '/hash': (req, res) => void hashOf(req).then((hash) => res.end(hash)),
       '/take': (req, res) => void hashOf(fileOfForm(req)).then((hash) => res.end(hash)),
       '/big': (_req, res) => {
         res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="big.bin"', 'content-length': BIG })
@@ -183,6 +196,23 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
       const growth = await grown(async () => void (await act({ do: 'attach', on: '#one', files: ['big.bin'] }, { do: 'click', on: '#send' }, { do: 'wait', text: `sent ${EXPECTED}` })))
       expect(await browsers.look(TASK, 'main', { find: 'sent' })).toContain(EXPECTED)
       expect(growth).toBeLessThan(BIG / 2)
+    })
+
+    it('sends the raw body of a page whole and holds little of it', async () => {
+      await browsers.open(TASK, 'main', `${own.origin}/raw`)
+      const growth = await grown(async () => void (await act({ do: 'click', on: '#send' }, { do: 'wait', text: `sent ${EXPECTED}` })))
+      expect(await browsers.look(TASK, 'main', { find: 'sent' })).toContain(EXPECTED)
+      expect(growth).toBeLessThan(BIG / 2)
+    })
+
+    it('ends only the browser on a message that is too long, and the next call starts another', async () => {
+      const lines: string[] = []
+      await again({ messageLimit: 10 * 1024 * 1024, log: (line) => void lines.push(line) })
+      await browsers.open(TASK, 'main', `${own.origin}/raw`)
+      await act({ do: 'click', on: '#log' }).catch(() => {})
+      await vi.waitFor(() => expect(lines.join('\n')).toContain('it stopped by itself'), 10_000)
+      expect(lines.join('\n')).toContain('a message longer than 10 MB')
+      expect(await browsers.open(TASK, 'main', `${own.origin}/raw`)).toContain('Raw')
     })
 
     it('gives a foreign site a file only with a yes, asked each time', async () => {

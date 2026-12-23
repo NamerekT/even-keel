@@ -48,6 +48,16 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 - **The sandbox.** The first launch asks for Chromium's own; where the system refuses it (a container, a Linux that forbids unprivileged user namespaces) the browser runs without it, and the log says so once. A page then has only the renderer's own limits between it and the service's user; a foreign site opens only after a person's yes, but that says nothing of what the site does to the renderer.
 - **The environment** is `sessionBase`, without the credentials of the service.
 
+### The pipe
+
+Playwright runs inside the machine's process and makes one string of each message of the browser. A string of Node.js ends at 512 MB, and the error of a longer one is thrown where nobody catches it, so a page's script alone could end the process with every session in it (BTN-2313). `guardPipe` (`pipe.ts`) stands between the browser's pipe and Playwright:
+
+- **A request's body** comes whole in `Fetch.requestPaused` and `Network.requestWillBeSent`, twice in the first; no option of CDP leaves it out. More than 1 MB of it is taken out as it streams by, its strings left empty: the request goes on whole from the browser, and nothing here holds it. The gate takes such a body for a sending one, a GraphQL query too.
+- **Any other message over 128 MB**, as a page's `console.log` of one huge line, ends that project's browser. The log says so, and the next call starts another.
+- **The browser's stderr** is read and dropped once it has started: the shell prints a page's console there at any log level, and Playwright keeps the last lines whole.
+
+Playwright has no public way to its pipe, so `guardPipe` reaches it through the library's own fields. When an update moves them, no browser starts and the tests of `pipe.test.ts` and `files.test.ts` fail.
+
 ## The profile
 
 - `state/browser/profiles/<project id>/`, a folder only its owner reads, one a project on each machine: a sign-in one session makes is there for the next. Chromium drops the cookies of a session when it closes, so they are kept in `session-cookies.json` beside it.
