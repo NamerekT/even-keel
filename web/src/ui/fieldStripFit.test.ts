@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { stripFit } from './fieldStripFit.js'
+import { firstFit, stripFit } from './fieldStripFit.js'
+
+describe('firstFit (BTN-2251)', () => {
+  it('picks the longest form that fits, the last one when none does', () => {
+    expect(firstFit(100, [90, 60, 40])).toBe(0)
+    expect(firstFit(60, [90, 60.4, 40])).toBe(1)
+    expect(firstFit(45, [90, 60, 40])).toBe(2)
+    expect(firstFit(20, [90, 60, 40])).toBe(2)
+  })
+})
 
 describe('the text a strip under a field shows', () => {
   it('shows the whole text while it fits', () => {

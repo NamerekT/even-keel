@@ -11,6 +11,12 @@ export interface StripLine {
 
 export type StripFit = 'full' | 'short' | 'cut'
 
+/** The first of ever shorter forms that fits `room`, the last one when none does. */
+export function firstFit(room: number, widths: number[]): number {
+  const index = widths.findIndex((width) => width <= room + 0.5)
+  return index === -1 ? Math.max(0, widths.length - 1) : index
+}
+
 /** What a strip with `room` pixels for its text shows: the whole text, the short one, or the text cut with its whole in a tip. */
 export function stripFit(room: number, full: number, short: number | null): StripFit {
   // The text is measured to a fraction of a pixel, the room is a whole width: half a pixel over is still a fit.

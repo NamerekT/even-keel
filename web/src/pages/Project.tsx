@@ -33,13 +33,13 @@ import {
 } from '../state.js'
 import { focusAfterClose, focusOnEntry, nextOpenAfter } from '../ui/focus.js'
 import { EnqueueIcon, KeepGoingIcon, RefreshIcon, StartIcon, StopIcon } from '../ui/icons.js'
-import '../ui/fieldStrip.css'
 import { Loading } from '../ui/Loader.js'
 import { Said } from '../ui/ProjectLinks.js'
 import { machinePath } from '../machineColor.js'
 import { Morph } from '../ui/Morph.js'
 import { taskRunLook } from '../taskRun.js'
 import { Tipped } from '../ui/Tipped.js'
+import { waitForms } from '../ui/waitStrip.js'
 import { TrackerPages } from '../ui/TrackerPages.js'
 import { chainWaits, type ChainWait } from '../waits.js'
 import type { ChainStatus } from '../state.js'
@@ -56,6 +56,7 @@ import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { emptyMilestones } from '../ui/addGhost.js'
 import { withStops } from '../ui/chainStops.js'
 import { stopStrip } from './ChainStop.js'
+import { RunStrip, type RunLine } from './RunStrip.js'
 import { useProjectMilestones } from './useProjectMilestones.js'
 import { ChainWaits, WaitLine } from './ChainWaits.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
@@ -593,7 +594,7 @@ function ChainControls({
   // What only says how the chain runs lives in the strip and its tip, so a press or a passing wait moves nothing under
   // the head; a wait with a fix of its own keeps its line and button (BTN-1162).
   const standing = status.kind === 'idle' ? state.chain.projects[project]?.stops?.find((each) => each.reached !== undefined && each.until !== undefined) : undefined
-  const line: ReturnType<typeof runLine> & { short?: string } = standing === undefined ? runLine(status, waits[0], stopsAfter ? stopsOn : undefined, after === null ? null : projectLabel(state, after)) : stopStrip(standing.until!)
+  const line = standing === undefined ? runLine(status, waits[0], stopsAfter ? stopsOn : undefined, after === null ? null : projectLabel(state, after)) : stopStrip(standing.until!)
   const loud = waits.filter((wait) => ((wait.kind === 'packages' || wait.kind === 'machinePackages') && !wait.passing) || wait.kind === 'slot' || wait.kind === 'folder' || wait.kind === 'remote')
   return (
     <>
@@ -607,17 +608,7 @@ function ChainControls({
             {stop}
           </div>
           <div className="field-strip__room">
-            <Tipped tip={line.tip} off={line.tip === null} focusable={line.tip !== null} align="end" className={`chip chip--${line.kind} field-strip__line project__state`}>
-              <Morph id={`${line.text}:${line.count ?? ''}`}>
-                {line.short === undefined ? line.text : (
-                  <>
-                    <span className="project__state-long">{line.text}</span>
-                    <span className="project__state-short">{line.short}</span>
-                  </>
-                )}
-                {line.count !== null && <span className="count-badge">{line.count}</span>}
-              </Morph>
-            </Tipped>
+            <RunStrip line={line} />
           </div>
         </div>
       </div>
@@ -651,10 +642,10 @@ function ChainControls({
  * (`stopsOn`, `null` when no session is named), the first thing a running chain waits for, the project a queued one
  * waits behind.
  */
-function runLine(status: ChainStatus, wait: ChainWait | undefined, stopsOn: string | null | undefined, after: string | null): { kind: string; text: string; count: number | null; tip: ReactNode } {
-  if (status.kind === 'running' && stopsOn !== undefined) return { kind: 'stopping', text: t.project.stopping, count: null, tip: t.project.stopsAfter(stopsOn) }
+function runLine(status: ChainStatus, wait: ChainWait | undefined, stopsOn: string | null | undefined, after: string | null): RunLine {
+  if (status.kind === 'running' && stopsOn !== undefined) return { kind: 'stopping', texts: [t.project.stopping], count: null, tip: t.project.stopsAfter(stopsOn) }
   if (status.kind === 'running' && wait !== undefined) {
-    return { kind: 'waiting', text: t.chainStatus.waiting, count: null, tip: <WaitLine wait={wait} compact={false} /> }
+    return { kind: 'waiting', texts: waitForms(wait, new Date()), count: null, tip: <WaitLine wait={wait} compact={false} /> }
   }
   if (status.kind === 'queued') {
     const tip = (
@@ -663,7 +654,7 @@ function runLine(status: ChainStatus, wait: ChainWait | undefined, stopsOn: stri
         {after !== null && <span>{t.project.after(after)}</span>}
       </>
     )
-    return { kind: 'queued', text: t.chainStatus.queued, count: status.position, tip }
+    return { kind: 'queued', texts: [t.chainStatus.queued], count: status.position, tip }
   }
-  return { kind: status.kind, text: t.chainStatus[status.kind], count: null, tip: null }
+  return { kind: status.kind, texts: [t.chainStatus[status.kind]], count: null, tip: null }
 }

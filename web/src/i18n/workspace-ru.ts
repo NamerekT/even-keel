@@ -383,6 +383,7 @@ export const chainRU = {
       stopUntilField: 'Остановить цепочку до',
       held: 'Цепочка стоит',
       until: (when: string) => `до ${when}`,
+      untilTight: (when: string) => `д. ${when}`,
       tomorrowAt: (time: string) => `завтра, ${time}`,
       left: ({ days, hours, minutes }: StopLeft) => `ещё ${days > 0 ? `${days} д ${hours} ч` : hours > 0 ? `${hours} ч ${minutes} мин` : `${minutes} мин`}`,
       today: 'Сегодня',

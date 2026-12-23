@@ -10,7 +10,7 @@ A stop of the chain is a wire across the whole list with a small label on it, ne
 - **The label**: "Stop the chain", a timed one with "until tomorrow, 09:00" as a segment of its own, a press on which changes the time. No number, lamp or key. Neutral; yellow only when the chain stands at it, with "The chain stands" and how much is left. On a phone the label takes two lines.
 - **The rails** of links and families run through the row unbroken (`Rails`).
 - **The cross** slides out at the right as the row is pointed at, the wire giving way by as much; on a touch screen it is always there. It removes at once, with no question.
-- **The run strip** of the head says "stands until 09:00" while the chain stands at a timed stop, "until 09:00" on a phone.
+- **The run strip** of the head says "stands until 09:00" while the chain stands at a timed stop, "until 09:00" or shorter where that does not fit ([`head.md`](head.md), "A wait with a known time says it"), the whole of it in the tip.
 
 ## Putting one
 

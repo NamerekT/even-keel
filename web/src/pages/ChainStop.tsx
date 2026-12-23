@@ -7,6 +7,8 @@ import type { Rail } from '../ui/look.js'
 import type { Point } from '../ui/reorder.js'
 import { Select } from '../ui/Select.js'
 import { clock, daysBetween, FIRST_WHEN, leftOf, shortDate, STOP_DAYS, typedClock, untilOf, whenOf, type StopWhen } from '../ui/stopTime.js'
+import { untilForms } from '../ui/waitStrip.js'
+import type { RunLine } from './RunStrip.js'
 import './chainStop.css'
 
 /** The time of a stop as its row and the chain's strip say it: "09:00" today, "tomorrow, 09:00", else with the date. */
@@ -18,10 +20,17 @@ export function stopWhenLabel(until: string, now: Date): string {
 }
 
 /** The strip under the chain's buttons while the chain stands at a timed stop: the clock alone within a day, else with the date. */
-export function stopStrip(until: string): { kind: string; text: string; short: string; count: null; tip: string } {
+export function stopStrip(until: string): RunLine {
   const now = new Date()
   const when = Date.parse(until) - now.getTime() < 86_400_000 ? clock(new Date(until)) : stopWhenLabel(until, now)
-  return { kind: 'waiting', text: t.chain.stops.stands(when), short: t.chain.stops.until(when), count: null, tip: t.chain.stops.standsTip }
+  const stands = t.chain.stops.stands(when)
+  const tip = (
+    <>
+      <span>{stands}</span>
+      <span>{t.chain.stops.standsTip}</span>
+    </>
+  )
+  return { kind: 'waiting', texts: [stands, ...untilForms(until, now)], count: null, tip }
 }
 
 /** A clock that ticks once a minute while `on`, for the countdown of a stop the chain stands at. */

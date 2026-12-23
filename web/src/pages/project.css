@@ -319,17 +319,9 @@
   color: var(--warn-fg);
 }
 
-.project__state-short {
-  display: none;
-}
-
 @media (max-width: 760px) {
-  .project__state-long {
-    display: none;
-  }
-
-  .project__state-short {
-    display: inline;
+  .project__run .project__state {
+    padding-inline: var(--space-4);
   }
 
   .project__tools,

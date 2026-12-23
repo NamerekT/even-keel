@@ -383,6 +383,7 @@ export const chainEN: Messages['chain'] = {
       stopUntilField: 'Stop the chain until',
       held: 'The chain stands',
       until: (when: string) => `until ${when}`,
+      untilTight: (when: string) => `u. ${when}`,
       tomorrowAt: (time: string) => `tomorrow, ${time}`,
       left: ({ days, hours, minutes }: StopLeft) => `${days > 0 ? `${days} d ${hours} h` : hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`} left`,
       today: 'Today',
