@@ -564,6 +564,14 @@
   top: calc(var(--continued-tab) - var(--continued-pill));
 }
 
+/* Out, the pill stands lower than its tab did: the reach goes on up to the feed's edge, so a pointer resting on the tab's
+   place does not leave the block and send the pill back (BTN-2345). */
+.chat-continued--out::before {
+  position: absolute;
+  inset: calc(-1 * var(--space-8)) 0 100%;
+  content: '';
+}
+
 .chat-continued__pill {
   position: relative;
   display: flex;
