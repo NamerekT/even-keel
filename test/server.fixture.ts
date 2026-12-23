@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 import { EventHub } from '../src/events.js'
 import { guardHosts } from '../src/guard.js'
 import { createEvenKeelServer, type AccountControl, type ChainControl, type ServerDeps } from '../src/server.js'
+import { optionalDeps } from '../src/server-optional.fixture.js'
 
 export const RULE = { place: 'user' as const, file: 'ts/style.md', strict: true, shots: false, except: [] }
 export const STANDARD = { doc: 'docs/design.md', files: ['web/**/*.tsx'], except: ['**/*.test.*'], shots: true }
@@ -66,6 +67,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     cancel: record('cancel'),
   }
   const server = createEvenKeelServer({
+    ...optionalDeps(calls),
     hub,
     publicDir,
     getState: () => ({ chain: [] }),
@@ -98,6 +100,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       profileMoves: async (id, moves) => record('profileMoves')(id, moves),
       sourceMoves: async (project, feed, moves) => record('sourceMoves')(project, feed, moves),
       milestoneOrder: record('milestoneOrder'),
+      feedRules: record('feedRules'),
       remove: record('removeProject'),
       dismissUpdate: record('dismiss'),
       muteUpdates: record('mute'),
@@ -112,6 +115,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       closeUpdateResult: record('closeUpdateResult'),
       warmAhead: async (ms) => record('warmAhead')(ms),
     },
+    profiles: { setRules: record('profileRules') } as unknown as ServerDeps['profiles'],
     packages: {
       install: async (name) => record('install')(name),
       update: async (name) => record('update')(name),
@@ -135,7 +139,6 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     },
     tally: { set: async (mode, server) => record('tally')(mode, server) },
     launches: () => [{ task: 'ABC-1' }],
-    badge: (project, theme, still) => (project === 'p 1' ? `<svg data-theme="${theme}"${still ? ' data-still=""' : ''}/>` : undefined),
     sessionRecord: async (id) => {
       if (id === 'bad') throw new Error('sessions: bad is not a session id')
       return id === '0a1b2c3d' ? { sessionId: id } : undefined

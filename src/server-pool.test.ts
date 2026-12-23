@@ -70,7 +70,7 @@ describe('the routes of a project pool', () => {
   })
 
   it('answers an empty pool without the machines service', async () => {
-    const { publicDir, base, close } = await serverFixture()
+    const { publicDir, base, close } = await serverFixture({ pool: undefined })
     try {
       const response = await fetch(`${base}/api/machines/pool`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"project":"ABC"}' })
       expect(await response.json()).toEqual({ machines: [], others: [], servers: [] })

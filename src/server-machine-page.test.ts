@@ -57,7 +57,7 @@ describe('the routes of a machine page (BTN-1272)', () => {
   })
 
   it('answers no such machine without the machines service', async () => {
-    const { publicDir, base, close } = await serverFixture()
+    const { publicDir, base, close } = await serverFixture({ machinePage: undefined })
     try {
       const response = await fetch(`${base}/api/machines/view`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"machine":"srv"}' })
       expect(response.status).toBe(400)
