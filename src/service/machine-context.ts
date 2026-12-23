@@ -12,7 +12,9 @@ import { promptLanguageOf } from '../language.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { folderHere } from '../machine/account-here.js'
 import { BriefCopy } from '../machine/brief.js'
-import { StartedPackages } from '../packages/started.js'
+import { handoffsOf } from '../chain/launches.js'
+import { LiveApply } from '../packages/live-apply.js'
+import { StartedPackages, type KeptSets } from '../packages/started.js'
 import { MachineConfig, SELECTION_EVENT, type CliChoices } from '../machine/config.js'
 import { setMachineValue } from '../machine/state.js'
 import type { Notice } from '../notice/notice.js'
@@ -89,10 +91,13 @@ export interface MachineOwn {
   stopTaskSessions: (project: string, repo: string, task: string, count: number, shared?: boolean) => ReturnType<typeof stopTaskSessions>
   taskRun: (task: string, cwd: string, account: string) => SetupRun
   syncProject: (project: string) => Promise<Notice | null>
-  /** `reconnect` — always a stop and a resume with the current packages, never into the live session (BTN-2041). */
-  resumeWith: (task: string, session: HandoffSession, prompt: string, reconnect?: boolean) => Promise<string>
-  /** The packages each task session started with (BTN-2041). */
+  resumeWith: (task: string, session: HandoffSession, prompt: string) => Promise<string>
+  /** The packages each live session works with (BTN-2041). */
   startedPackages: StartedPackages
+  /** Brings the live sessions to their sets as these change (BTN-2319). */
+  liveApply: LiveApply
+  /** The user's message goes by a stop and a resume, for the servers it brings (`chain.restarts`). */
+  restarts: (task: string, session: HandoffSession) => Promise<boolean>
   approved: (task: string, session: HandoffSession, prompt: string) => boolean
   /** The user's message into the session's inbox socket (`chain.toldInbox`, BTN-1322); `false` — it goes another way. */
   toldInbox: (task: string, session: HandoffSession, prompt: string) => Promise<boolean>
@@ -132,7 +137,7 @@ export function laterTell(): LaterTell {
  * The machine's context (`docs/machines/seam.md`, "The machine's context"): the host's objects and, from the hub's brief, the
  * config, the tasks' runs and lists and the chain's switches. Read lazily: the host's objects are made after it.
  */
-export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterTell, cli: CliChoices = {}): MachineContext {
+export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterTell, cli: CliChoices = {}, started?: KeptSets): MachineContext {
   const writes = new Writes((line) => console.warn(line))
   const configStore = new MachineConfig(brief, cli,
     (choices) => writes.add('the machine CLI choices', setMachineValue(host.machineDb, 'cli', choices)),
@@ -178,8 +183,9 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     stopTaskSessions: (project, repo, task, count, shared = false) => stopTaskSessions(ctx, project, repo, task, count, shared),
     taskRun: (task, cwd, account) => chain.taskRun(ctx, task, cwd, account),
     syncProject: (project) => chain.syncProject(ctx, project),
-    resumeWith: (task, session, prompt, reconnect = false) => chain.resumeWith(ctx, task, session, prompt, reconnect),
-    startedPackages: new StartedPackages(),
+    resumeWith: (task, session, prompt) => chain.resumeWith(ctx, task, session, prompt),
+    startedPackages: new StartedPackages(started, (kept) => writes.add('the packages of the sessions', setMachineValue(host.machineDb, 'packages.started', kept))),
+    restarts: (task, session) => chain.restarts(ctx, task, session),
     approved: (task, session, prompt) => chain.approved(ctx, task, session, prompt),
     toldInbox: (task, session, prompt) => chain.toldInbox(ctx, task, session, prompt),
     typedIn: (task, session, prompt) => chain.typedIn(ctx, task, session, prompt),
@@ -206,6 +212,19 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
   lazy(own, 'settingsFor', () => createSessionSettings({ config, packages: host.packages, globalDir: host.homes.global.dir, trim: () => brief.trimTools, projectOf: own.projectOf, git: runGit, branchOf: own.branchOf, windowOf: (project, task) => chainWindow(own.choiceFor(project, task), CLAUDE) }))
   lazy(own, 'chatSettingsFor', () => createChatSettings({ config, packages: host.packages, globalDir: host.homes.global.dir }))
   lazy(own, 'withProject', () => wireWithProject({ configStore, promptLanguage: own.promptLanguage }))
+  lazy(own, 'liveApply', () => new LiveApply({
+    started: own.startedPackages,
+    runOf: (sessionId) => handoffsOf(host.journal, sessionId),
+    packages: host.packages,
+    live: () => host.sessions.filter((each) => each.lamp !== 'finished' && each.ended !== true),
+    change: async (session, change) => {
+      const handle = host.monitor.handoff(session.task)
+      const home = handle?.sessionId === session.sessionId ? host.homes.find(handle.account) : undefined
+      return (home === undefined ? undefined : await host.agentOf(home).change?.(home, handle!, change)) ?? null
+    },
+    changed: () => tell.changed(),
+    log: (line) => console.log(line),
+  }))
   const ctx = new Proxy(own, {
     get: (target, name: string) => (name in target ? target[name as keyof MachineOwn] : host[name as keyof MachineHost]),
     set: (target, name, value) => Reflect.set(name in target ? target : host, name, value),

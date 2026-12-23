@@ -282,8 +282,8 @@ export type FixOutcome = 'landed' | 'dropped' | 'unneeded' | 'carried'
  * the API key ran out of money; `message` — of a `restart`: the user sent a chat message as a new session (BTN-757);
  * `transient` — the same session resumed after a temporary model error; `landing` — the task's merge did not land in the
  * remote's main and went back to its session, resumed or handed over (BTN-1581); `cutOff` — the same session told to go
- * on after a restart broke its turn off (BTN-1970); `packages` — the user's "Reconnect" resumed it with the project's
- * current packages (BTN-2041).
+ * on after a restart broke its turn off (BTN-1970); `packages` — only in entries of versions whose chat had
+ * "Reconnect" (BTN-2041, gone with BTN-2319).
  */
 export type RelayCause = 'limit' | 'credit' | 'mainFixed' | 'review' | 'landing' | 'message' | 'transient' | 'cutOff' | 'packages' | ReturnReason
 

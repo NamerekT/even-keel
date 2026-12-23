@@ -8,9 +8,10 @@ import type { PGlite } from '@electric-sql/pglite'
  * keeps `moves.held` — the hub's last move call of each task (`HeldMove[]`) — and `brief.kept`, the hub's last brief, so
  * it moves its tasks without the hub after a restart too (BTN-1226). `mail.last` — the highest number the machine's
  * mailbox gave a message (`MailNumbers`, BTN-1699). `tally.experiments` — the version the Tally collector's backfill of
- * experiment ids finished at (`string`, BTN-2166).
+ * experiment ids finished at (`string`, BTN-2166). `packages.started` — the packages each session works with and each
+ * chat's own choice (`KeptSets`, BTN-2319).
  */
-export type MachineStateName = 'cli.downloaded' | 'stores.imported' | 'stores.hostImported' | 'cliCheck.history' | 'accounts.adoptLegacy' | 'cli' | 'moves.held' | 'brief.kept' | 'mail.last' | 'tally.experiments'
+export type MachineStateName = 'cli.downloaded' | 'stores.imported' | 'stores.hostImported' | 'cliCheck.history' | 'accounts.adoptLegacy' | 'cli' | 'moves.held' | 'brief.kept' | 'mail.last' | 'tally.experiments' | 'packages.started'
 
 export async function machineValue(db: Queryable, name: MachineStateName): Promise<unknown> {
   const { rows } = await db.query<{ value: string }>('select value from machine_state where name = $1', [name])

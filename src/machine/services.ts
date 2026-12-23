@@ -107,11 +107,9 @@ export interface ChatStart {
  * A chat's next message. `hubMail` — the hub, not this machine, keeps the mailbox the session's hooks ask: they ask the
  * hub's page from a machine elsewhere (BTN-1633, BTN-1930). A machine of an older build ignores it. `signIn` — the
  * continue after a sign-in from the chat's card (BTN-2024): `typed` goes only as the user's message is typed in, never
- * to the inbox or the mailbox; `restart` stops the session and resumes it in a new process. `reconnect` — the chat's
- * "Reconnect" (BTN-2044): a stop and a resume with the project's current packages, refused mid-turn or on a question; a
- * machine of an older build takes it as a plain message.
+ * to the inbox or the mailbox; `restart` stops the session and resumes it in a new process.
  */
-export type ChatSend = Omit<ChatStart, 'account'> & { hubMail?: true; signIn?: 'typed' | 'restart'; reconnect?: true }
+export type ChatSend = Omit<ChatStart, 'account'> & { hubMail?: true; signIn?: 'typed' | 'restart' }
 
 /** A message `send` left to the hub's mailbox: the session whose hooks take it at their next call (BTN-1930). */
 export interface ChatMail {
@@ -130,6 +128,11 @@ export interface MachineChats {
    * With `hubMail`, a message for the mailbox of a turn at work is left to the hub (`ChatMail`).
    */
   send(project: string, chat: string, start: ChatSend): Promise<string | ChatMail>
+  /**
+   * The chat's own choice of packages changed (BTN-2319): its live session gets the set at once where it can, else with
+   * the next message, which carries the choice too. A machine of an older build has no such command.
+   */
+  choose(chat: string, packages: Record<string, boolean>): Promise<void>
   /** Stops the chat's session, mid-turn too; one the monitor never saw is left alone. */
   stop(chat: string): Promise<void>
   /**
@@ -368,7 +371,7 @@ export const SERVICE_COMMANDS = {
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'stopCommand', 'withdraw', 'saveInbox'],
   records: ['restore', 'launched'],
   folders: ['check', 'clone', 'addRemotes', 'probe', 'read', 'init'],
-  chats: ['launch', 'send', 'stop', 'title', 'past', 'transcriptPart'],
+  chats: ['launch', 'send', 'choose', 'stop', 'title', 'past', 'transcriptPart'],
   git: ['identity'],
   branch: ['move', 'back'],
   update: ['follow'],

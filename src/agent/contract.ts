@@ -114,6 +114,11 @@ export interface SessionStart {
    */
   mcp?: SessionMcp[]
   /**
+   * Optional. The servers of the installed packages that are off: a Claude `--bg` session is started with them too, empty
+   * until their package is turned on (`declaredServers`, BTN-2319). No other agent needs them.
+   */
+  spare?: SessionMcp[]
+  /**
    * Optional. Variables the session's commands get on top of the agent's own environment, on every launch and resume:
    * `ek-secret`'s launch key and path (`runKeyEnv`, BTN-2077). Claude's `--bg` session takes them through `--settings`,
    * its daemon's environment being frozen.
@@ -205,6 +210,16 @@ export function gatewayName(server: SessionMcp): string {
   return server.plugin === null ? server.name : `plugin_${server.plugin}_${server.name}`
 }
 
+/** What a live session is to work with from now on (`Agent.change`). */
+export interface SetChange {
+  /** Every server it is to have. */
+  mcp: readonly SessionMcp[]
+  /** Those it had and is to lose. */
+  gone: readonly SessionMcp[]
+  /** Plugins it has not loaded yet; one turned off stays until its process ends. */
+  plugins: readonly SessionPlugin[]
+}
+
 /** A session as the agent knows it: the id of its job or process and the id of its conversation. */
 export interface SessionHandle {
   agentId: string
@@ -251,6 +266,11 @@ export interface Agent {
    * resume (a Claude `--bg` session through its daemon, BTN-1824). `false` — it cannot; the caller goes another way.
    */
   typeIn?(home: AccountHome, session: SessionHandle, prompt: string): Promise<boolean>
+  /**
+   * Optional. Changes the packages of a live session, mid-turn too, with no stop and no word to it (BTN-2319). `errors` —
+   * the servers that did not connect, by `gatewayName`; `null` — the session is not live here or cannot change so.
+   */
+  change?(home: AccountHome, session: SessionHandle, change: SetChange): Promise<{ errors: Record<string, string> } | null>
   /** Stops a session, mid-turn too, and waits until it is gone; a session already gone is left alone. */
   stop(home: AccountHome, session: SessionHandle): Promise<void>
   /**

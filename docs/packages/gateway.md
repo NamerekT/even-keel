@@ -65,6 +65,26 @@ Only a bridge keeps a `GET` stream open; the tasks and memory servers answer `GE
 - **The solution.** Each open `GET` stream of a bridge gets an SSE comment `: keep-alive` every 30 s (`STREAM_PING_MS`); an SSE parser skips it, so it is no message to the session.
 - **The trap.** An open stream is also a live session: a bridge does not close idle while one is open, and its 30 minutes start when the last one closes. A session that dies closes its socket, so its bridge still goes.
 
+### A set that changes while the session lives
+
+A package turned on or off, for the project or in one chat, reaches the live sessions by itself (BTN-2319): `Packages` tells `LiveApply` (`src/packages/live-apply.ts`), which brings each to its set. Nothing is said to the session, and none is stopped for it ([`docs/chain/exceptions.md`](../chain/exceptions.md), exception 17).
+
+| Session | When | How |
+| --- | --- | --- |
+| Claude, Agent SDK | at once, mid-turn too | `Agent.change` → `setMcpServers` ([`docs/sessions/sdk.md`](../sessions/sdk.md)) |
+| Claude `--bg` | at once where the server has a stream, else with the user's next message | `LiveSet`, below; the message goes by a stop and `--resume` (`restarts` in `src/service/machine-chain.ts`) |
+| Codex, OpenCode, Copilot | with the next message | every turn starts with the current set |
+
+- **What a `--bg` session is started with** (`declaredServers`, `launch.ts`). Every installed package's servers, on or off (`SessionPackages.spare`), in one order, each on an address with `?live=<task or chat>`. So a switch changes nothing on its command line. The keep-warm fork gets the plain set.
+- **`LiveSet`** (`live-set.ts`) stands in front of the gateway for addresses with `live` and hands the request on without it.
+  - *A server whose package is off* is answered there: it starts, lists no tools and holds a stream. Turned on, its stream gets `notifications/tools/list_changed`, and the session's requests go through to the server on an MCP session the layer opens itself.
+  - *A server that was on from the start* keeps its own MCP session and the stream it gives; its `initialize` answer is made to say `tools.listChanged`. Turned off, its calls are refused at once and `list_changed` takes its tools away.
+  - *A server that answers `GET` with 405* (`tasks`, `memory`, `ci`) has no stream, and gets none here either: the CLI drops a server whose stream stays broken (BTN-1529, "A bridge through a restart"), while without one it outlives any restart. Turned off, its calls are refused at once, and it leaves the list of tools with the next message. `announce` answers `false` for such a one.
+  - After a restart of the service a session's stream comes back a moment later than the change may have; `opened` applies the set again then.
+- **With the next message** come also the servers of a package installed after the session's start. Skills and hooks alone never cause a restart: an SDK session loads an added plugin (`reloadPlugins`), any other takes it at its next start; a plugin turned off stays loaded until the process ends.
+- **A change that failed** is logged and not tried again until the set changes once more or the user writes (`LiveApply.refused`).
+- **The trap.** What goes in the process's environment comes only with a new process: the `secrets` package turned on gives the session its tools at once, `ek-secret`'s launch key (`runKeyEnv`, [`docs/sessions/secrets.md`](../sessions/secrets.md)) at the next start.
+
 ## Launch
 
 What each agent reads of a plugin (`pluginReach` in `src/agent/projectRules.ts`); a plugin with more than the agent reads is marked `unsupported`, which holds nothing:

@@ -238,5 +238,5 @@ export class MachineMoves {
 
 /** A reply's `user` as the hub's call carries it; anything else is Even Keel's own words. */
 function replyFrom(user: unknown): ReplyFrom {
-  return user === true || user === 'typed' || user === 'reconnect' ? user : false
+  return user === true || user === 'typed' ? user : false
 }

@@ -177,24 +177,35 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
-  it("reconnects a chat's session with the current packages, with nothing of it kept in the chat (BTN-2044)", async () => {
-    const { chats, calls, sessions, store, close } = await setup()
+  it("keeps the chat's changed choice of packages and tells its session's machine, with no message (BTN-2319)", async () => {
+    const { chats, calls, store, close } = await setup()
     try {
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null }, FAR)
       const own = { 'lint@example': true }
-      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null, packages: own }, FAR)
+      // No session to change yet: its first start takes the choice.
+      expect((await chats.choosePackages(id, own)).packages).toEqual(own)
+      expect(calls).toEqual([])
       await chats.send(id, { text: 'Why is the build slow?', files: [] })
       const said = store.get(id)
-      const sessionId = `session-${id}`
-      sessions.push(view(id, sessionId, { lamp: 'working', background: null }))
-      await expect(chats.reconnect(id, sessionId)).rejects.toMatchObject({ notice: { code: 'chats.reconnectBusy' } })
-      sessions[0] = view(id, sessionId, { ask: { id: 'ask-1' } as SessionView['ask'] })
-      await expect(chats.reconnect(id, sessionId)).rejects.toMatchObject({ notice: { code: 'chats.reconnectAsking' } })
-      await expect(chats.reconnect(id, 'session-other')).rejects.toMatchObject({ notice: { code: 'chats.moved' } })
-      expect(calls.some((call) => call[0] === 'send')).toBe(false)
-      sessions[0] = view(id, sessionId, { lamp: 'working', background: { command: 'npm test' } as SessionView['background'] })
-      await chats.reconnect(id, sessionId)
-      expect(calls.at(-1)).toEqual(['send', ABC, id, { model: 'opus', effort: null, prompt: PROMPTS.en.reconnect, packages: own, reconnect: true }])
-      expect(store.get(id)).toEqual(said)
+      await chats.choosePackages(id, {})
+      expect(calls.at(-1)).toEqual(['choose', id, {}])
+      expect(store.get(id)).toEqual({ ...said, packages: {} })
+      await expect(chats.choosePackages('chat-unknown', {})).rejects.toMatchObject({ notice: { code: 'chats.unknown' } })
+    } finally {
+      await close()
+    }
+  })
+
+  it('keeps the choice when the machine has no such command (BTN-2319)', async () => {
+    const { chats, calls, store, switches, close } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null }, FAR)
+      await chats.send(id, { text: 'Hello', files: [] })
+      switches.old = true
+      await expect(chats.choosePackages(id, { 'lint@example': false })).resolves.toMatchObject({ packages: { 'lint@example': false } })
+      await chats.send(id, { text: 'Go on', files: [] })
+      expect(calls.at(-1)).toMatchObject(['send', ABC, id, { packages: { 'lint@example': false } }])
+      expect(store.get(id)!.packages).toEqual({ 'lint@example': false })
     } finally {
       await close()
     }

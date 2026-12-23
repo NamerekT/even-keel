@@ -228,11 +228,10 @@ describe('An answer to a skipped task while its chain runs another one (BTN-2187
     expect(refusal(() => say(context))).toBe('answer.busy')
   })
 
-  it('stays refused for what only a current task takes: a new session, a reconnect, mail without its words', async () => {
+  it('stays refused for what only a current task takes: a new session, mail without its words', async () => {
     const { dispatcher } = await skipped()
     expect(refusal(() => dispatcher.renew('ABC', 'ABC-1', 'asking', null, 'x'))).toBe('chain.notCurrent')
     expect(refusal(() => dispatcher.answerable('ABC', 'ABC-1', 'asking', null, false, true))).toBe('chain.notCurrent')
-    expect(refusal(() => dispatcher.reconnect('ABC', 'ABC-1', 'asking'))).toBe('chain.notCurrent')
     expect(refusal(() => dispatcher.signedIn('ABC', 'ABC-1', 'asking', 'x', false))).toBe('chain.notCurrent')
     expect(refusal(() => dispatcher.answer('ABC', 'ABC-1', 'asking', null, 'x'))).toBe('chain.notCurrent')
   })

@@ -44,18 +44,20 @@ function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = fals
   const releaseChat = vi.fn()
   const chatSettingsFor = vi.fn((_project: string, _folder: string, _own: Record<string, boolean>) => CHAT_SETTINGS)
   const chatSessions = new ChatSessions()
-  const chatNamesFor = vi.fn((_project: string, _own: Record<string, boolean>) => ['tasks'])
+  const pinnedNames = vi.fn((_project: string, _holder: string) => ['tasks'])
   const startedPackages = new StartedPackages()
+  const restarts = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+  const liveApply = { apply: vi.fn<(holder: string) => Promise<void>>().mockResolvedValue() }
   const chats = wireMachineChats({
-    agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions, startedPackages,
+    agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions, startedPackages, restarts, liveApply,
     homeOf: () => ({ ...home, agent }), homes: { global: { dir: '/home/john/.claude' } }, agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
-    packages: { chatStartOf, chatNamesFor, holdChat, releaseChat }, chatSettingsFor, brief: { runKey: () => undefined },
+    packages: { chatStartOf, pinnedNames, holdChat, releaseChat }, chatSettingsFor, brief: { runKey: () => undefined },
   } as unknown as MachineChatsContext)
   return {
     send: (prompt = start.prompt) => chats.send('project', chat, { ...start, prompt }),
     launch: () => chats.launch('project', '/project', chat, { ...start, account: session.account }),
-    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, chatNamesFor, holdChat, releaseChat, chatSettingsFor, chatSessions, startedPackages,
+    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, pinnedNames, holdChat, releaseChat, chatSettingsFor, chatSessions, startedPackages, restarts, liveApply,
   }
 }
 
@@ -273,6 +275,19 @@ describe('a message to an existing project chat', () => {
     expect(launchIn.mock.calls[0]![1]).not.toHaveProperty('ownPlugins')
   })
 
+  // The agents other than Claude Code change their set only so: each turn is a new process (BTN-2319).
+  it.each(['codex', 'copilot', 'opencode'])("resumes a %s chat for each message with the packages the project and the chat have then", async (agent) => {
+    const own = { 'huly@even-keel': false }
+    const before = setup('idle', undefined, false, agent)
+    await before.chats.send('project', chat, start)
+    expect(before.resumeIn.mock.calls[0]![2].mcp).toEqual(set.mcp)
+    const after = setup('idle', undefined, false, agent)
+    after.chatStartOf.mockReturnValue({ plugins: [bridge], mcp: [] })
+    await after.chats.send('project', chat, { ...start, packages: own })
+    expect(after.resumeIn.mock.calls[0]![2].mcp).toEqual([])
+    expect(after.chatStartOf).toHaveBeenLastCalledWith('project', chat, agent, own)
+  })
+
   it("starts and resumes a chat with its own choice of packages over the project's (BTN-1696)", async () => {
     const own = { 'huly@even-keel': false, 'lint@example': true }
     const { chats, chatStartOf, chatSettingsFor } = setup('idle')
@@ -348,20 +363,21 @@ describe("the continue after a sign-in from a project chat's card", () => {
   })
 })
 
-describe("a project chat's packages and its Reconnect (BTN-2044)", () => {
+describe("a project chat's packages that change while it lives (BTN-2319)", () => {
   const own = { 'lint@example': true }
-  const reconnect = (chats: ReturnType<typeof setup>['chats']) => chats.send('project', chat, { ...start, prompt: 'Reconnected', packages: own, reconnect: true })
+  const send = (chats: ReturnType<typeof setup>['chats']) => chats.send('project', chat, { ...start, packages: own })
 
-  it('remembers the set each launch and resume started with, the chat\'s own choice too', async () => {
-    const { chats, launchIn, resumeIn, chatNamesFor, startedPackages } = setup('idle')
-    launchIn.mockResolvedValue('first')
+  it('remembers the set each launch and resume started with and the chat\'s own choice', async () => {
+    const { chats, launchIn, resumeIn, pinnedNames, startedPackages } = setup('idle')
+    // The CLI asks for its servers while the launch still runs.
+    launchIn.mockImplementation(async () => (expect(startedPackages.ownOf(chat)).toEqual(own), 'first'))
     resumeIn.mockResolvedValue('copy')
-    chatNamesFor.mockReturnValueOnce(['tasks']).mockReturnValueOnce(['tasks', 'lint@example'])
+    pinnedNames.mockReturnValueOnce(['tasks']).mockReturnValueOnce(['tasks', 'lint@example'])
     await chats.launch('project', '/project', chat, { ...start, account: session.account, packages: own })
-    await chats.send('project', chat, { ...start, packages: own })
-    expect(startedPackages.of('first')).toEqual({ project: 'project', task: chat, names: ['tasks'], own })
-    expect(startedPackages.of('copy')).toEqual({ project: 'project', task: chat, names: ['tasks', 'lint@example'], own })
-    expect(chatNamesFor.mock.calls).toEqual([['project', own], ['project', own]])
+    await send(chats)
+    expect(startedPackages.of('first')).toEqual({ project: 'project', task: chat, names: ['tasks'] })
+    expect(startedPackages.of('copy')).toEqual({ project: 'project', task: chat, names: ['tasks', 'lint@example'] })
+    expect(pinnedNames.mock.calls).toEqual([['project', chat], ['project', chat]])
   })
 
   it('leaves the record of a session that took the message live', async () => {
@@ -371,36 +387,37 @@ describe("a project chat's packages and its Reconnect (BTN-2044)", () => {
     expect(startedPackages.of(session.sessionId)).toBeUndefined()
   })
 
-  it('stops and resumes the session with the current set, never into it live or as an approval', async () => {
-    const { chats, reply, typedIn, toldInbox, approved, stopIn, resumeIn, chatStartOf, startedPackages } = setup('idle')
-    reply.mockResolvedValue(session.sessionId)
+  it('takes the message into a new process when servers wait for one, never into the live session', async () => {
+    const { chats, restarts, reply, typedIn, toldInbox, stopIn, resumeIn, chatStartOf } = setup('idle')
+    restarts.mockResolvedValue(true)
     typedIn.mockResolvedValue(true)
-    toldInbox.mockResolvedValue(true)
-    approved.mockReturnValue(true)
     resumeIn.mockResolvedValue('copy')
-    await expect(reconnect(chats)).resolves.toBe('copy')
-    expect([reply, typedIn, toldInbox, approved].map((each) => each.mock.calls.length)).toEqual([0, 0, 0, 0])
+    await expect(send(chats)).resolves.toBe('copy')
+    expect(restarts).toHaveBeenCalledWith(chat, session)
+    expect([reply, typedIn, toldInbox].map((each) => each.mock.calls.length)).toEqual([0, 0, 0])
     expect(stopIn).toHaveBeenCalledWith(home, session)
-    expect(resumeIn).toHaveBeenCalledWith(home, session, expect.objectContaining({ prompt: 'Reconnected', ...set }))
+    expect(resumeIn).toHaveBeenCalledWith(home, session, expect.objectContaining({ prompt: start.prompt, ...set }))
     expect(chatStartOf).toHaveBeenCalledWith('project', chat, CLAUDE, own)
-    expect(startedPackages.of('copy')?.own).toEqual(own)
   })
 
-  it('is refused mid-turn, but a turn that ended on its own background command counts as ended', async () => {
-    const busy = setup('busy')
-    busy.mailbox.listen(session.sessionId)
-    await expect(reconnect(busy.chats)).rejects.toMatchObject({ notice: { code: 'chats.reconnectBusy' } })
-    expect(busy.mailbox.post).not.toHaveBeenCalled()
-    expect(busy.stopIn).not.toHaveBeenCalled()
-    const shell = setup('shell')
-    await reconnect(shell.chats)
-    expect(shell.resumeIn).toHaveBeenCalledTimes(1)
+  it('restarts nothing for an approval or the continue after a sign-in', async () => {
+    const allowed = setup('idle')
+    allowed.approved.mockReturnValue(true)
+    await send(allowed.chats)
+    const signedIn = setup('idle')
+    signedIn.typedIn.mockResolvedValue(true)
+    await signedIn.chats.send('project', chat, { ...start, signIn: 'typed' })
+    expect(allowed.restarts).not.toHaveBeenCalled()
+    expect(signedIn.restarts).not.toHaveBeenCalled()
   })
 
-  it('is refused while the session waits on its question', async () => {
-    const { chats, stopIn } = setup('idle', 'question-1')
-    await expect(reconnect(chats)).rejects.toMatchObject({ notice: { code: 'chats.reconnectAsking' } })
+  it('brings the live session to the choice made in the chat, with no message', async () => {
+    const { chats, liveApply, startedPackages, stopIn, resumeIn } = setup('idle')
+    liveApply.apply.mockImplementation(async () => expect(startedPackages.ownOf(chat)).toEqual(own))
+    await chats.choose(chat, own)
+    expect(liveApply.apply).toHaveBeenCalledWith(chat)
     expect(stopIn).not.toHaveBeenCalled()
+    expect(resumeIn).not.toHaveBeenCalled()
   })
 })
 

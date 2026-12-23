@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { isAlive } from '../../agent/process.js'
 import { replyPrompt, type Ask } from '../../sessions/ask.js'
 import { forkAnswer, messageContent, replyMove, SdkSessions, sessionOptions, sessionTitle, type SdkHostOptions } from './host.js'
@@ -106,6 +106,63 @@ describe('SdkSessions.stop', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
+})
+
+// BTN-2319; the CLI answers as `sdk.d.ts` 0.3.356 describes `setMcpServers`.
+describe('SdkSessions.change', () => {
+  const home = { key: 'global', dir: '/accounts/global', agent: 'claude', global: true }
+  const server = (name: string) => ({ name, plugin: name === 'tasks' ? 'tasks' : null, url: `http://127.0.0.1:1/${name}` })
+  const names = (servers: object) => Object.keys(servers)
+
+  /** A live session whose CLI was started with `given` and lets go of a server only once a call has named it. */
+  async function changed(given: string[], change: Parameters<SdkSessions['change']>[2], stopped = false) {
+    const dir = mkdtempSync(join(tmpdir(), 'even-keel-sdk-change-'))
+    try {
+      const sessions = new SdkSessions({ dir, log: () => undefined } as unknown as SdkHostOptions)
+      sessions.registry.save({ sessionId: 'session-1', name: 'ABC-1', cwd: dir, account: 'global', startedAt: 1, executor: 1, pipe: 'pipe', model: null, ...(stopped && { stopped }) } as never)
+      const has = new Set(given)
+      let known: string[] = []
+      const setMcpServers = vi.fn(async (servers: object) => {
+        const removed = known.filter((name) => !names(servers).includes(name))
+        const added = names(servers).filter((name) => !has.has(name))
+        for (const name of removed) has.delete(name)
+        for (const name of added) has.add(name)
+        known = names(servers)
+        return { added, removed, errors: { ...(has.has('broken') && { broken: 'refused' }) } }
+      })
+      const reloadPlugins = vi.fn(async (_: unknown) => ({}))
+      vi.spyOn(sessions as unknown as { connected: () => Promise<unknown> }, 'connected').mockResolvedValue({ query: { setMcpServers, reloadPlugins } })
+      return { answer: await sessions.change(home, 'session-1', change), has: [...has].sort(), setMcpServers, reloadPlugins }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it('gives the CLI the whole set, a plugin\'s server under its own name, and the servers that failed back', async () => {
+    const { answer, has, setMcpServers, reloadPlugins } = await changed(['plugin_tasks_tasks'], { mcp: [server('tasks'), server('broken')], gone: [], plugins: [] })
+    expect(answer).toEqual({ errors: { broken: 'refused' } })
+    expect(has).toEqual(['broken', 'plugin_tasks_tasks'])
+    expect(setMcpServers).toHaveBeenCalledTimes(1)
+    expect(reloadPlugins).not.toHaveBeenCalled()
+  })
+
+  it('names a server given at the start once before it goes', async () => {
+    const { has, setMcpServers } = await changed(['plugin_tasks_tasks', 'mail'], { mcp: [server('tasks')], gone: [server('mail')], plugins: [] })
+    expect(has).toEqual(['plugin_tasks_tasks'])
+    expect(setMcpServers.mock.calls.map(([servers]) => names(servers))).toEqual([['plugin_tasks_tasks'], ['plugin_tasks_tasks', 'mail'], ['plugin_tasks_tasks']])
+  })
+
+  it('loads the plugins the session lacks', async () => {
+    const plugin = { package: 'docs@example', dir: '/cache/docs', name: 'docs', marketplace: 'm', marketplaceFile: 'm.json', servers: [] }
+    const { reloadPlugins } = await changed([], { mcp: [], gone: [], plugins: [plugin] })
+    expect(reloadPlugins).toHaveBeenCalledExactlyOnceWith({ addPlugins: [{ type: 'local', path: '/cache/docs' }] })
+  })
+
+  it('has no say in a session that is stopped', async () => {
+    const { answer, setMcpServers } = await changed([], { mcp: [], gone: [], plugins: [] }, true)
+    expect(answer).toBeNull()
+    expect(setMcpServers).not.toHaveBeenCalled()
+  })
 })
 
 /** The CLI the sessions of these tests run on. */
