@@ -565,6 +565,7 @@
 }
 
 .chat-continued__pill {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -617,6 +618,28 @@
   .chat-continued__pill,
   .chat-continued__pill > * {
     transition: none;
+  }
+}
+
+/* The tab's own mark (BTN-2243): a touch screen has no pointer to slide the pill out by chance, so there the tab shows the
+   icon in its middle, in place of the one hidden with the words. */
+.chat-continued__pill > .chat-continued__mark {
+  position: absolute;
+  inset: auto 0 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--continued-tab);
+  opacity: 0;
+}
+
+.chat-continued--tucked:not(.chat-continued--out) .chat-continued__pill > .chat-continued__mark {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .chat-continued__pill > .chat-continued__mark {
+    display: flex;
   }
 }
 

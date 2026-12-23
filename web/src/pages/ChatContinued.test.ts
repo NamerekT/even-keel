@@ -67,6 +67,13 @@ it('is one button that opens the chat it goes on from, its title in it (BTN-2078
   expect(onOpen).toHaveBeenCalledWith(earlier)
 })
 
+it('carries its icon a second time as the mark of the tab, unheard by a screen reader (BTN-2243)', () => {
+  const mark = button().querySelector('.chat-continued__mark')!
+  expect(mark.querySelector('.icon')).not.toBeNull()
+  expect(mark.getAttribute('aria-hidden')).toBe('true')
+  expect(mark.textContent).toBe('')
+})
+
 it('slides out a moment after the pointer comes and tucks back a while after it leaves (BTN-2078)', async () => {
   await scrollTo(200)
   await point('pointerover')
@@ -100,6 +107,15 @@ it('on a touch screen slides out on the first tap of the tab and opens the chat 
   expect(classes()).toEqual(['chat-continued--tucked', 'chat-continued--out'])
   await act(async () => button().click())
   expect(onOpen).toHaveBeenCalledWith(earlier)
+})
+
+it('slides out on a tap beside the tab, within its reach, and opens nothing by such taps (BTN-2243)', async () => {
+  await scrollTo(200)
+  await act(async () => pill().click())
+  expect(classes()).toEqual(['chat-continued--tucked', 'chat-continued--out'])
+  await act(async () => pill().click())
+  expect(classes()).toEqual(['chat-continued--tucked', 'chat-continued--out'])
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 it('tucks back on a tap elsewhere (BTN-2078)', async () => {
