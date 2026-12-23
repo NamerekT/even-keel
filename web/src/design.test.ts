@@ -16,6 +16,7 @@ import { PRESS_SHEET, stretchedPressSpots } from './ui/pressRules.js'
 import { rowCounts, rowScanned, rowSpots } from './ui/rowRules.js'
 import { sharedSheetOverrides } from './ui/sheetOrderRules.js'
 import { importantFonts, TOUCH_FIELD_SHEET, TOUCH_FIELDS, touchFieldRuleOk } from './ui/touchFieldRules.js'
+import { importantAnimations, missingWindowExits, WINDOW_EXIT_SHEET } from './ui/windowExitRules.js'
 
 // Read from the disk, not through `import.meta.glob`: vitest's module cache keeps a glob's file list from the transform
 // that first ran, so a file added later would stay unseen until this test changes.
@@ -129,6 +130,11 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
       path === PRESS_SHEET ? [] : stretchedPressSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`),
     )
     expect(spots, 'Use pressBlock and pressKey of ui/press.ts (docs/design.md, "A pressable block"); a layer that takes no press gets pointer-events: none').toEqual([])
+  })
+  it('a closed window fades out whatever place it was mounted in, never with that place\'s own animation', () => {
+    expect(missingWindowExits(sheets[WINDOW_EXIT_SHEET] ?? ''), `Keep !important on the window's way out in ${WINDOW_EXIT_SHEET} (docs/design/blocks.md, "A window comes and goes with a fade")`).toEqual([])
+    const beating = Object.entries(sheets).flatMap(([path, css]) => importantAnimations(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
+    expect(beating, 'An animation set with !important can beat the way out of a window: drop the !important').toEqual([])
   })
   it('a stylesheet both @imported and imported by a module is not restyled by its importer, whose rule its later copy beats', () => {
     const modules = read((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
