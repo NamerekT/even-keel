@@ -30,7 +30,7 @@ function setup(behave: string, of: () => Promise<number> = async () => 2) {
     fs.readFileSync(0, 'utf8')
     const marks = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).plugin.map((entry) => entry[1].loaded)
     const owed = marks.map((mark) => path.basename(mark))
-    fs.writeFileSync('started.json', JSON.stringify({ pid: process.pid, owed, folder: path.dirname(marks[0]) }))
+    fs.writeFileSync('started.json', JSON.stringify({ pid: process.pid, args: process.argv.slice(2), owed, folder: path.dirname(marks[0]) }))
     const mark = (names) => { for (const file of marks) if (names.includes(path.basename(file))) fs.writeFileSync(file, '') }
     const say = (event) => console.log(JSON.stringify({ sessionID: 'ses_1', ...event }))
     const stay = () => setTimeout(() => {}, 60_000)
@@ -42,7 +42,7 @@ function setup(behave: string, of: () => Promise<number> = async () => 2) {
   const started = () => {
     const file = join(cwd, 'started.json')
     if (!existsSync(file)) return undefined
-    const read = JSON.parse(readFileSync(file, 'utf8')) as { pid: number; owed: string[]; folder: string }
+    const read = JSON.parse(readFileSync(file, 'utf8')) as { pid: number; args: string[]; owed: string[]; folder: string }
     pids.push(read.pid)
     return read
   }
@@ -71,9 +71,11 @@ it("takes a turn once every plugin has left its mark, a new session's and a resu
   expect(await cli.launch(home, start)).toBe('ses_1')
   expect(marked()).toBe(1)
   expect(started()!.owed).toEqual(['user-env', 'protection'])
+  expect(started()!.args).toContain('--standalone')
   expect(existsSync(started()!.folder)).toBe(false)
   expect(await cli.resume(home, 'ses_1', start)).toBe('ses_1')
   expect(marked()).toBe(2)
+  expect(started()!.args).toEqual(expect.arrayContaining(['-s', 'ses_1', '--standalone']))
 }, 40_000)
 
 it("names the worktree's rules and turns OpenCode's own search off only where it would find others", async () => {

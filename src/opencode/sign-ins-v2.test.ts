@@ -45,7 +45,9 @@ function setup(major = 2, before = '') {
     }
   `)
   for (const command of ['models', 'session']) writeFileSync(join(db.dir, command), `${note}\nconsole.log('anthropic/claude-example')`)
-  writeFileSync(join(db.dir, 'run'), `console.log(JSON.stringify({ type: 'text', sessionID: 'ses_1', part: { text: 'done' } }))`)
+  writeFileSync(join(db.dir, 'run'), `${note}
+    fs.writeFileSync('config.json', process.env.OPENCODE_CONFIG_CONTENT)
+    console.log(JSON.stringify({ type: 'text', sessionID: 'ses_1', part: { text: 'done' } }))`)
   const cli = new OpenCodeCli(() => process.execPath, 20_000, () => process.env, new TurnRegistry(db.dir), undefined, { of: async () => major, now: () => major })
   const home = { key: 'example', dir: db.dir, agent: 'opencode' as const, global: false }
   const calls = () => (existsSync(join(db.dir, 'calls')) ? readFileSync(join(db.dir, 'calls'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as string[]) : [])
@@ -176,9 +178,10 @@ describe('the other calls of the CLI', { timeout: 40_000 }, () => {
     expect(calls()).toEqual([['models', '--standalone']])
   })
 
-  it.each([[2, ['--standalone']], [1, []]] as const)('delete the session of a turn of its own on %s.x', async (major, flags) => {
+  it.each([[2, '--standalone', ['--standalone']], [1, '--pure', []]] as const)('run a turn of its own in the form of %s.x and delete its session', async (major, flag, flags) => {
     const { db, cli, home, calls } = setup(major)
     await cli.write(home, { cwd: db.dir, prompt: 'go', model: null, timeoutMs: 20_000 })
-    expect(calls()).toEqual([['session', 'delete', 'ses_1', ...flags]])
+    expect(calls()).toEqual([['run', flag, '--format', 'json', '--title', 'Even Keel'], ['session', 'delete', 'ses_1', ...flags]])
+    expect('policies' in JSON.parse(readFileSync(join(db.dir, 'config.json'), 'utf8'))).toBe(major === 2)
   })
 })
