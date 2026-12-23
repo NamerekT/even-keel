@@ -34,14 +34,14 @@ The feed follows by `feedPin.ts` alone: at its end it stays there, scrolled up i
 
 ## Tabs
 
-- **A tab** is `{ kind: 'page' | 'file', ref, title, url? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
+- **A tab** is `{ kind: 'page' | 'file', ref, title, url?, file? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
 - **Kept in this browser**: the tabs, the active one and whether the panel is open by chat (`even-keel.chat.tabs`, the last 50 chats; the key is `<project>/<task>`, or `chat:<id>` for a project chat), the side and the share for all chats (`even-keel.chat.panelPlace`).
 - **A closed active tab** gives its place to the next one, the last in the strip to the one before it; the last tab closed takes the panel with it. The middle button and Delete close too.
 - **Many tabs**: the strip scrolls sideways, by the wheel too, and brings the active tab into view; a name is cut at 200 px and whole in the tip.
 
 ## A new kind of content
 
-`tabViews` in `useChatPanel.ts` maps a kind to its component (`TabView`), and `panelKinds.ts` fills it. A kind without one is not offered: `openTab` of it does nothing and its remembered tabs are not shown. In the service there is `page`, a tab of the session's browser ([`live-tab.md`](live-tab.md)); `file` is only in `dev:fake`.
+`tabViews` in `useChatPanel.ts` maps a kind to its component (`TabView`), and `panelKinds.ts` fills it. A kind without one is not offered: `openTab` of it does nothing and its remembered tabs are not shown. There are two: `page`, a tab of the session's browser ([`live-tab.md`](live-tab.md)), and `file`, a file of the chat ([`media.md`](media.md#a-files-tile-and-tab)).
 
 The component is given `tab`, `onClose`, `onTell` (its title in the strip and the address to open it again with) and `onRename`, which takes the function that gives the tab a person's name: with one, a double click on the name or F2 edits it in place.
 

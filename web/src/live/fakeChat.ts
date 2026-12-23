@@ -248,7 +248,46 @@ export function fakeImageUrl(tool: string, index: number): string {
 }
 
 export function fakeSentFileUrl(name: string): string {
+  if (/\.(log|txt)$/.test(name)) return textUrl(FAKE_LOG)
+  if (name === 'Makefile') return textUrl('build:\n\tnpm run build\n\ntest: build\n\tnpm test\n')
+  if (/\.(xlsx|7z|zip)$/.test(name)) return EMPTY_ZIP
   return picture(800, 600, '#2a78d6', '#1baf7a', name)
+}
+
+const textUrl = (text: string, type = 'text/plain') => `data:${type};charset=utf-8,${encodeURIComponent(text)}`
+const EMPTY_ZIP = 'data:application/zip;base64,UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA=='
+
+const FAKE_LOG = [
+  '> example-project@1.4.0 build',
+  '> tsc -p tsconfig.json && vite build',
+  '',
+  ...Array.from({ length: 400 }, (_, index) => `09:${String(Math.floor(index / 60)).padStart(2, '0')}:${String(index % 60).padStart(2, '0')} [build] module ${index + 1} of 400 transformed: src/chain/step-${index + 1}.ts, no warnings, taken from the cache of the last run`),
+].join('\n')
+
+const SHARED_CODE = [
+  "import type { Task } from './task.js'",
+  '',
+  '/** The order of the chain: a task goes after every task that blocks it. */',
+  'export function orderOf(tasks: readonly Task[]): Task[] {',
+  '  const done = new Set<string>()',
+  '  return tasks.toSorted((a, b) => a.rank - b.rank).filter((task) => task.blockedBy.every((id) => done.has(id)) && done.add(task.id))',
+  '}',
+  '',
+  ...Array.from({ length: 120 }, (_, index) => `export const step${index + 1} = (order: Task[]) => order.at(${index})`),
+].join('\n')
+
+const SHARED_PAGE = `<!doctype html><meta charset="utf-8"><title>Отчёт</title>
+<style>body{margin:0;font:16px system-ui;background:#f4f3ef;color:#1c1c1a}header{padding:48px;background:#2a78d6;color:#fff}h1{margin:0;font-size:44px}main{display:flex;flex-wrap:wrap;gap:24px;padding:48px}section{flex:1;min-width:160px;padding:24px;border-radius:12px;background:#fff}b{font-size:40px}</style>
+<header><h1>Отчёт о прогоне</h1></header><main><section><b>128</b><p>сценариев</p></section><section><b>3</b><p>упали</p></section><section><b id="n">0</b><p>нажатий</p><button>Нажми</button></section></main>
+<script>let n=0;document.querySelector('button').onclick=()=>{document.querySelector('#n').textContent=++n}</script>`
+
+/** The files of `fakeShare` the page shows by their text, by their place in it. */
+const SHARED_TEXTS: Record<number, string> = {
+  6: textUrl(SHARED_PAGE),
+  7: textUrl(SHARED_CODE),
+  8: textUrl(JSON.stringify({ name: 'example-project', version: '1.4.0', scripts: { build: 'vite build', test: 'vitest' } }, null, 2)),
+  9: textUrl('Прогон 23 декабря\n\nВсе сценарии цепочки прошли, кроме трёх.\nУпавшие: порядок после отмены, пауза ночью, повтор вопроса.'),
+  10: EMPTY_ZIP,
 }
 
 const SHARED_AUDIT = [
@@ -275,9 +314,9 @@ const SHARED_VIDEO =
   'Grijl4ECWACGAECSHABZAAADIAAAXpG9Ihq4o5eBAyAAhgBAkpwAVqAAAyAAAF6RvSIauKOXgQPoAIYAQJIcAFkAAAMgAABekb0iGrijl4EEsACGAECSnABYAAADIAAAXpG9Ihq4o5eBBXgAhgBAkhwAWQAAAyAA' +
   'AF6RvSIauKOXgQZAAIYAQJKcAFRgAAMgAABekb0iGrijl4EHCACGAECSHABZAAADIAAAXpG9Ihq4HFO7a5G7j7OBALeK94EB8YIBtvCBAw=='
 
-/** A share of the session: a markdown audit, a screenshot, a video, an archive, and a note and a video its cleaned-up worktree took with it. */
+/** A share of the session: a markdown audit, a screenshot, a video, an archive, a note and a video its cleaned-up worktree took with it, and a file of each kind the page shows by its text. */
 export function fakeShare(at: (minutes: number) => string): FeedLine[] {
-  const files = ['audit.md', 'chain-dark.png', 'chain-demo.webm', 'logs.zip', 'plan.md', 'before.mp4'].map((name) => `${ROOT}\\.temp\\${name}`)
+  const files = ['audit.md', 'chain-dark.png', 'chain-demo.webm', 'logs.zip', 'plan.md', 'before.mp4', 'report.html', 'order.ts', 'package.json', 'notes.txt', 'budget-2026.xlsx'].map((name) => `${ROOT}\\.temp\\${name}`)
   return [
     {
       at: at(8),
@@ -291,11 +330,13 @@ export function fakeShare(at: (minutes: number) => string): FeedLine[] {
   ]
 }
 
-/** `gone` — the last two files are ones the cleaned-up worktree took with it: their addresses answer 404; `late` — they do not answer at all. */
+/** `gone` — the two of `plan.md` and `before.mp4` are ones the cleaned-up worktree took with it: their addresses answer 404; `late` — they do not answer at all. */
 export function fakeSharedUrl(tool: string, index: number, last: 'here' | 'gone' | 'late' = 'gone'): string {
   if (index === 1) return SHOTS.toolu_fake_dark!
   if (index === 2 || (index === 5 && last === 'here')) return SHARED_VIDEO
-  if (index === 3) return `data:application/zip;base64,UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==`
+  if (index === 3) return EMPTY_ZIP
+  const text = SHARED_TEXTS[index]
+  if (text !== undefined) return text
   if (index === 0 || last === 'here') return `data:text/markdown;charset=utf-8,${encodeURIComponent(SHARED_AUDIT)}`
   return `${last === 'gone' ? FAKE_GONE : 'http://127.0.0.1:9'}/${tool}/${index}`
 }

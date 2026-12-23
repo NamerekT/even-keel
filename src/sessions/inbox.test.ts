@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { freeName, inboxImage, inboxImageIn, inboxName, saveInbox } from './inbox.js'
+import { freeName, inboxFile, inboxFileIn, inboxName, saveInbox } from './inbox.js'
 
 const dirs: string[] = []
 const workdir = () => {
@@ -63,7 +63,7 @@ describe('saveInbox', () => {
   })
 })
 
-describe('inboxImage', () => {
+describe('inboxFile', () => {
   const sent = [
     'C:\\repos\\example\\.temp\\inbox\\order.png',
     '/home/john/example/.temp/inbox/shot.JPG',
@@ -74,34 +74,46 @@ describe('inboxImage', () => {
   ]
 
   it('finds a picture the session was sent in an inbox folder, by its name', () => {
-    expect(inboxImage(sent, 'order.png')).toEqual({ path: sent[0], type: 'image/png' })
-    expect(inboxImage(sent, 'shot.JPG')).toEqual({ path: sent[1], type: 'image/jpeg' })
+    expect(inboxFile(sent, 'order.png')).toEqual({ path: sent[0], type: 'image/png' })
+    expect(inboxFile(sent, 'shot.JPG')).toEqual({ path: sent[1], type: 'image/jpeg' })
   })
 
   it('finds a video the session was sent in an inbox folder (BTN-1704)', () => {
-    expect(inboxImage(sent, 'clip.MP4')).toEqual({ path: sent[4], type: 'video/mp4' })
+    expect(inboxFile(sent, 'clip.MP4')).toEqual({ path: sent[4], type: 'video/mp4' })
   })
 
-  it('refuses a file outside an inbox folder, one not sent and one that is not a picture or a video', () => {
-    expect(inboxImage(sent, 'notes.png')).toBeUndefined()
-    expect(inboxImage(sent, 'other.png')).toBeUndefined()
-    expect(inboxImage(sent, 'log.txt')).toBeUndefined()
-    expect(inboxImage(sent, 'demo.webm')).toBeUndefined()
+  it('finds any other file sent, one of an unknown type as bytes to download (BTN-2217)', () => {
+    const files = ['notes.md', 'page.html', 'data.xlsx', 'Makefile'].map((name) => `/home/john/example/.temp/inbox/${name}`)
+    expect(inboxFile(sent, 'log.txt')).toEqual({ path: sent[3], type: 'text/plain; charset=utf-8' })
+    expect(inboxFile(files, 'notes.md')).toEqual({ path: files[0], type: 'text/markdown; charset=utf-8' })
+    for (const [index, name] of ['page.html', 'data.xlsx', 'Makefile'].entries()) {
+      expect(inboxFile(files, name), name).toEqual({ path: files[index + 1], type: 'application/octet-stream' })
+    }
+  })
+
+  it('refuses a file outside an inbox folder, one not sent and a folder', () => {
+    expect(inboxFile(sent, 'notes.png')).toBeUndefined()
+    expect(inboxFile(sent, 'other.png')).toBeUndefined()
+    expect(inboxFile(['/home/john/example/src/log.txt', '/home/john/inbox/log.txt'], 'log.txt')).toBeUndefined()
+    expect(inboxFile(['/home/john/example/.temp/inbox/logs/'], 'logs')).toBeUndefined()
+    expect(inboxFile(['/home/john/example/.temp/inbox/logs/'], '')).toBeUndefined()
+    expect(inboxFile(sent, 'demo.webm')).toBeUndefined()
   })
 })
 
-describe('inboxImageIn', () => {
+describe('inboxFileIn', () => {
   it('finds a picture in the inbox of the session folder before the transcript names it', () => {
     const dir = workdir()
-    expect(inboxImageIn(dir, 'order.png')).toEqual({ path: join(dir, '.temp', 'inbox', 'order.png'), type: 'image/png' })
-    expect(inboxImageIn(dir, 'clip.mov')).toEqual({ path: join(dir, '.temp', 'inbox', 'clip.mov'), type: 'video/quicktime' })
+    expect(inboxFileIn(dir, 'order.png')).toEqual({ path: join(dir, '.temp', 'inbox', 'order.png'), type: 'image/png' })
+    expect(inboxFileIn(dir, 'clip.mov')).toEqual({ path: join(dir, '.temp', 'inbox', 'clip.mov'), type: 'video/quicktime' })
+    expect(inboxFileIn(dir, 'log.txt')).toEqual({ path: join(dir, '.temp', 'inbox', 'log.txt'), type: 'text/plain; charset=utf-8' })
   })
 
-  it('refuses a name with folders, a name inboxName would change, a file that is not a picture and no folder', () => {
+  it('refuses a name with folders, a name inboxName would change, and no folder', () => {
     const dir = workdir()
-    for (const name of ['../order.png', '..\\order.png', 'sub/order.png', 'C:\\order.png', '..', ' order.png', 'log.txt']) {
-      expect(inboxImageIn(dir, name), name).toBeUndefined()
+    for (const name of ['../order.png', '..\\order.png', 'sub/order.png', 'C:\\order.png', '..', ' order.png', '']) {
+      expect(inboxFileIn(dir, name), name).toBeUndefined()
     }
-    expect(inboxImageIn(null, 'order.png')).toBeUndefined()
+    expect(inboxFileIn(null, 'order.png')).toBeUndefined()
   })
 })

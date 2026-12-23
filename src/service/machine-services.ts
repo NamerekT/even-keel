@@ -25,7 +25,7 @@ import { fileShelf } from '../machine/carried-file.js'
 import { fromCarried, type MachineServices } from '../machine/services.js'
 import type { MachineContext } from './machine-context.js'
 import { callIoOf } from '../sessions/callIo.js'
-import { inboxImage, inboxImageIn, saveInbox } from '../sessions/inbox.js'
+import { inboxFile, inboxFileIn, saveInbox } from '../sessions/inbox.js'
 import type { InboxMail } from '../sessions/inboxes.js'
 import { deliveredMail } from '../sessions/mail.js'
 import { noteWritten } from '../sessions/note.js'
@@ -145,10 +145,10 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       },
       inboxFile: async (sessionId, name) => {
         const feed = await shownFeed(sessionId)
-        const named = inboxImage(feed?.lines.flatMap((line) => line.files ?? []) ?? [], name)
+        const named = inboxFile(feed?.lines.flatMap((line) => line.files ?? []) ?? [], name)
         if (named !== undefined) return fileOf(named.type, named.path)
         const workdir = await ctx.inHomes(async (home) => (await ctx.agentOf(home).record(home, sessionId))?.workdir ?? undefined)
-        const saved = inboxImageIn(workdir ?? null, name)
+        const saved = inboxFileIn(workdir ?? null, name)
         return saved === undefined ? undefined : fileOf(saved.type, saved.path)
       },
       sharedFile: async (sessionId, tool, index) => {

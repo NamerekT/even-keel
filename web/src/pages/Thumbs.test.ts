@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.js'
 import type { Media } from './MediaViewer.js'
-import { InboxThumb, SentFiles, ThumbStack } from './Thumbs.js'
+import { SentFiles } from './SentFiles.js'
+import { InboxThumb, ThumbStack } from './Thumbs.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

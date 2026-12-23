@@ -1,0 +1,162 @@
+import { useMemo, useRef, useState } from 'react'
+import { t } from '../i18n/index.js'
+import { useLive } from '../live/context.js'
+import type { FileStart } from '../live/reads.js'
+import { CheckIcon, CopyIcon, DownloadIcon } from '../ui/icons.js'
+import { SessionMarkdown } from '../ui/SessionMarkdown.js'
+import { Tipped } from '../ui/Tipped.js'
+import { canCopy, useCopied } from '../ui/useCopied.js'
+import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind } from './feedFiles.js'
+import { TabFrame, type TabStatus } from './ChatSidePanel.js'
+import { useDownload } from './Download.js'
+import type { TabViewProps } from './useChatPanel.js'
+import { useFileStart, type FileRead } from './useFileStart.js'
+import './liveTab.css'
+import './chatFile.css'
+
+export type FileLook = 'preview' | 'source'
+
+/** What a tab reads of a file. Rendering markdown costs far more than showing text; a page cut in two is no page. */
+const TAB_BYTES: Record<FileKind, number> = { text: 524_288, code: 524_288, other: 524_288, markdown: 131_072, html: 4_194_304 }
+/** The text shown at most: an HTML with pictures inside is read further than it is worth showing. */
+const SHOWN_CHARS = 524_288
+const COPIED_MS = 2_000
+
+/** A file of the chat by the `ref` of its tab: what it is called, its address now, and what has been read of it. */
+export function useTabFile(ref: string | undefined, wanted = true) {
+  const live = useLive()
+  const [attempt, setAttempt] = useState(0)
+  const source = useMemo(() => (ref === undefined ? null : parseFileRef(ref)), [ref])
+  const url = source === null ? null : fileUrl(source, live)
+  const kind = fileKind(source?.name ?? '')
+  const read = useFileStart(url, attempt, { bytes: wanted ? TAB_BYTES[kind] : null, cache: 'no-store' })
+  return { source, url, kind, read, again: () => setAttempt((now) => now + 1) }
+}
+
+export function fileStatus(read: FileRead, again: () => void): TabStatus {
+  if (read.is === 'reading') return { is: 'loading' }
+  if (read.is === 'gone') return { is: 'gone', text: t.session.chat.share.goneTip }
+  if (read.is === 'error') return { is: 'error', error: read.error, onRetry: again }
+  return { is: 'ready' }
+}
+
+/** A file of the chat the page shows by itself, with no browser on the session's machine (BTN-2217). */
+export function FileTab({ tab, onClose }: TabViewProps) {
+  const words = t.session.chat.file
+  const { source, url, kind, read, again } = useTabFile(tab.ref)
+  const [look, setLook] = useState<FileLook>('preview')
+  if (source === null || url === null) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
+  const start = read.is === 'read' ? read.start : null
+  const raw = !hasSource(kind) || look === 'source'
+  return (
+    <TabFrame
+      status={fileStatus(read, again)}
+      onClose={onClose}
+      tools={
+        <>
+          {hasSource(kind) && <LookSwitch look={look} onLook={setLook} />}
+          <span className="file-tools__room" />
+          {start !== null && start.text !== '' && <CopyText text={start.text} whole={start.whole} />}
+          {read.is !== 'gone' && <DownloadButton name={source.name} url={url} />}
+        </>
+      }
+      foot={start !== null && <CutLine start={start} raw={raw} />}
+    >
+      {start === null ? null : start.text === '' ? (
+        <p className="file-view__empty">{words.empty}</p>
+      ) : raw ? (
+        <SourceView text={start.text} kind={kind} />
+      ) : kind === 'markdown' ? (
+        <div className="file-view file-view--markdown">
+          <SessionMarkdown text={start.text} />
+        </div>
+      ) : (
+        <PageView html={start.text} name={source.name} />
+      )}
+    </TabFrame>
+  )
+}
+
+export function LookSwitch({ look, onLook }: { look: FileLook; onLook: (look: FileLook) => void }) {
+  const words = t.session.chat.file
+  return (
+    <div className="segmented" role="group" aria-label={words.look}>
+      {(['preview', 'source'] as const).map((each) => (
+        <button key={each} type="button" className={each === look ? 'segmented__item segmented__item--on' : 'segmented__item'} aria-pressed={each === look} onClick={() => onLook(each)}>
+          {words[each]}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function CopyText({ text, whole }: { text: string; whole: boolean }) {
+  const words = t.session.chat.file
+  const { copied, press } = useCopied(COPIED_MS)
+  if (!canCopy()) return null
+  const tip = copied ? words.copied : whole ? words.copy : words.copyStart
+  return (
+    <Tipped inline acts tip={tip}>
+      <button type="button" className="icon-button live-tools__button" aria-label={tip} onClick={() => press(text)}>
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </button>
+    </Tipped>
+  )
+}
+
+export function DownloadButton({ name, url }: { name: string; url: string }) {
+  const { press, already } = useDownload(name, url)
+  return (
+    <>
+      {already}
+      <Tipped inline acts tip={t.session.chat.share.download(name)}>
+        <a className="icon-button live-tools__button" href={url} download={name} aria-label={t.session.chat.share.download(name)} onClick={press}>
+          <DownloadIcon />
+        </a>
+      </Tipped>
+    </>
+  )
+}
+
+/** Says that the end of the file is not here; the whole of it is a download away. */
+export function CutLine({ start, raw }: { start: FileStart; raw: boolean }) {
+  if (start.whole && (!raw || start.text.length <= SHOWN_CHARS)) return null
+  return <div className="file-view__cut">{t.session.chat.file.cut(start.size === null ? null : t.card.attachment.size(start.size))}</div>
+}
+
+/** The text as it is in the file: code by numbered lines that never wrap, a text and a log wrapped. */
+export function SourceView({ text, kind }: { text: string; kind: FileKind }) {
+  const shown = text.length > SHOWN_CHARS ? text.slice(0, SHOWN_CHARS) : text
+  // Two columns of one text each: a row of its own for each of ten thousand lines takes the page a second.
+  const numbers = useMemo(() => shown.replace(/\n$/, '').split('\n').map((_, index) => index + 1).join('\n'), [shown])
+  if (kind === 'text') return <pre className="file-view file-view--text" tabIndex={0}>{shown}</pre>
+  return (
+    <div className="file-view file-view--code" tabIndex={0}>
+      <pre className="file-view__numbers" aria-hidden="true">{numbers}</pre>
+      <pre className="file-view__lines">{shown}</pre>
+    </div>
+  )
+}
+
+/**
+ * HTML of a session where its machine has no browser: an empty page of ours with a policy of its own gets the text by a
+ * message. Its scripts run, and with no origin (`sandbox` without `allow-same-origin`) they reach neither this page nor
+ * the service. The page's own policy would go along into `srcdoc` and a blob, and no script would run there.
+ */
+function PageView({ html, name }: { html: string; name: string }) {
+  const sent = useRef(false)
+  return (
+    <iframe
+      className="file-view__page"
+      sandbox="allow-scripts"
+      src="/file-frame.html"
+      title={name}
+      onLoad={(event) => {
+        // What is written into the frame loads once more.
+        if (sent.current) return
+        sent.current = true
+        event.currentTarget.contentWindow?.postMessage(html, '*')
+      }}
+    />
+  )
+}

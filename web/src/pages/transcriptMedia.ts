@@ -3,10 +3,9 @@ import { fileName } from './feedLine.js'
 import type { Media } from './MediaViewer.js'
 import { failedTools } from './toolGroups.js'
 
-/** The pictures and videos the service gives for a sent file (`inboxImage`); any other file is a tile by its name. */
+/** The pictures and videos the service gives for a sent file (`inboxFile`) that the chat shows by their preview; any other file is a tile (`fileKind`). */
 const SENT_IMAGE = /\.(png|jpe?g|gif|webp)$/i
 const SENT_VIDEO = /\.(mp4|m4v|mov|webm|ogv)$/i
-const SHARED_MARKDOWN = /\.(md|markdown)$/i
 
 /** What a file the user sends shows as in the chat: a picture or a video by its preview, anything else by a file tile. */
 export const sentKind = (name: string): Media['kind'] | null => (SENT_IMAGE.test(name) ? 'image' : SENT_VIDEO.test(name) ? 'video' : null)
@@ -37,11 +36,6 @@ export interface TranscriptMedia {
   byFile: Map<string, number>
   /** The place in `items` of each picture and video a session sent the user, by `<call id>/<index of the file>`. */
   byShare: Map<string, number>
-}
-
-/** How the chat shows a file a session sent the user: markdown rendered, a picture or a video as a thumbnail, the rest to download. */
-export function sharedKind(path: string): 'markdown' | Media['kind'] | 'file' {
-  return SHARED_MARKDOWN.test(path) ? 'markdown' : sentKind(path) ?? 'file'
 }
 
 const INBOX = '/.temp/inbox/'

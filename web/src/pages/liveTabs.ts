@@ -36,6 +36,15 @@ const PLAIN_NAME = /^(?:main|(?:tab|popup)(?:-\d+)?)$/
 /** The address as the person reads it; empty for a page of no address. */
 export const shownAddress = (url: string): string => (/^(?:about:blank|chrome-error:.*)?$/.test(url) ? '' : url)
 
+/** Whether the page is an HTML file of the session: the machine's browser gives each folder a host of its own (`SessionFiles`). */
+export function isFileSite(url: string): boolean {
+  try {
+    return new URL(url).hostname.endsWith('.localhost')
+  } catch {
+    return false
+  }
+}
+
 /** The person's name, else the agent's own, else the page's title, else its host; `null` — an empty tab. */
 export function tabTitle(name: string, page: Pick<PageState, 'label' | 'title' | 'url'> | null): string | null {
   if (page?.label != null && page.label !== '') return page.label
@@ -80,8 +89,8 @@ async function ask<T>(path: string, body: object): Promise<T> {
 /** The ways to the session's browser; `dev:fake` and the tests put their own here. */
 export const tabWays = {
   watch: watchTab,
-  /** Opens a tab of the session: without `tab` a new one, without `url` an empty one; its name. Throws the notice to show. */
-  open: async (session: string, what: { tab?: string; url?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
+  /** Opens a tab of the session: without `tab` a new one, without `url` an empty one, with `file` an HTML file of its folder; its name. Throws the notice to show. */
+  open: async (session: string, what: { tab?: string; url?: string; file?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
   /** Asks the session's machine for the browser; it comes in the background. */
   install: (session: string): Promise<unknown> => ask('/api/tab/engine', { session }),
 }

@@ -233,6 +233,17 @@ export const sessionRu = {
     picture: 'Картинка',
     openPicture: (name: string) => `Открыть ${name}`,
     openPictures: (name: string, count: number) => `Открыть ${name}, первую из ${count} ${forms('картинки', 'картинок', 'картинок')(count)}`,
+    file: {
+      open: (name: string) => `Открыть ${name} рядом с чатом`,
+      look: 'Как показать файл',
+      preview: 'Просмотр',
+      source: 'Исходник',
+      copy: 'Скопировать текст',
+      copyStart: 'Скопировать показанный текст',
+      copied: 'Скопировано',
+      empty: 'Файл пустой',
+      cut: (size: string | null) => `Показано только начало файла${size === null ? '' : `, весь он ${size}`}. Целиком его даёт скачивание.`,
+    },
     share: {
       title: 'Файлы от сессии',
       download: (name: string) => `Скачать ${name}`,

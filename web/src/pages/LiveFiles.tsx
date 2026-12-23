@@ -3,7 +3,7 @@ import type { FileAsk, SavedFile } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { Tipped } from '../ui/Tipped.js'
-import { DownloadLine } from './ShareCard.js'
+import { DownloadLine } from './Download.js'
 
 /** The page waits for files, as after a press on its upload button: the person's own are chosen here (BTN-2211). */
 export function FileAskCard({ ask, onGive }: { ask: FileAsk; onGive: (files: File[]) => Promise<void> }) {

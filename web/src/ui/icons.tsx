@@ -898,6 +898,14 @@ export function WebPageIcon() {
   )
 }
 
+export function DownloadIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 2.5v7.5M4.75 7 8 10.25 11.25 7M3 13.25h10" />
+    </svg>
+  )
+}
+
 /** A file: a sheet with its corner folded. */
 export function FileIcon() {
   return (
