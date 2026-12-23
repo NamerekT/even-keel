@@ -63,7 +63,7 @@ export class SessionMonitor {
   private readonly jobIds: JobIds = new Map()
   private readonly activity = new TurnActivity()
   /** The sessions the chain is resuming: shown working, not finished, while the daemon respawns them. */
-  readonly holds = new ResumeHolds()
+  readonly holds = new ResumeHolds(Date.now, () => this.refresh())
   /** By account; `null` when its agent has no Remote Control. */
   private readonly remoteEnabled = new Map<string, boolean | null>()
   /** The compactions seen in each transcript followed since the start, kept after its session leaves the agents' list. */
@@ -119,7 +119,9 @@ export class SessionMonitor {
       // The chat's sign-in card starts a sign-in into this folder and tells a later refusal by its time (BTN-2024).
       // With no e-mail to tell, the folder is what still names the session's account (BTN-2116).
       const view = refused?.kind === 'auth' ? { ...told, folder: account, apiErrorAt: refused.at } : email === null ? { ...told, folder: account } : told
-      return view.lamp === 'finished' && this.holds.held(view.sessionId) ? { ...view, lamp: 'working' as const } : view
+      const starting = view.startupDialog === null && this.holds.starting(view.sessionId, view.ask?.id ?? null)
+      const lamp = view.lamp === 'finished' && this.holds.held(view.sessionId) ? ('working' as const) : view.lamp
+      return { ...view, lamp, ...(starting && { starting }) }
     })
   }
 

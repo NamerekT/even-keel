@@ -8,7 +8,7 @@ function setup(stopped: boolean) {
   const resumeIn = vi.fn().mockRejectedValue(new Error('thread/resume failed: no rollout found'))
   const home = { key: 'global' }
   const ctx = {
-    monitor: { holds: { during: (_id: string, action: () => Promise<string>) => action() } },
+    monitor: { holds: { during: (_id: string, action: () => Promise<string>) => action(), starts: () => {} } },
     approved: () => false,
     homeOf: () => home,
     goOnWith: () => ({ prompt: 'Answer' }),

@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { idleBeforePrompt } from '../../../src/sessions/boot.js'
 import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
@@ -108,6 +109,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
       feedTop={chat.previous !== null && <ChatContinued previous={chat.previous} onOpen={onOpen} />}
       mail={archived || chat.sessionId === null ? undefined : (state?.mailbox[chat.sessionId] ?? NO_MAIL)}
       session={archived ? undefined : session}
+      launching={chat.state === 'new' || chat.state === 'starting' || chat.state === 'working' || (session !== undefined && idleBeforePrompt(session, new Date()))}
       onClose={onClose}
       onBack={onBack}
       foot={(parts) =>

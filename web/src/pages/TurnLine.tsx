@@ -1,4 +1,4 @@
-import { useContext, useEffect, useReducer, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatClock, formatElapsed, formatLineTime } from '../format.js'
 import { t } from '../i18n/index.js'
@@ -13,12 +13,16 @@ const TURN_OVER_MS = 500
 
 /**
  * The window's one phase of the turn: the line tells it, and the feed leaves the stop of the command it names to the line
- * (BTN-2143). Time alone ends only a delivery, so the window ticks during one and no longer.
+ * (BTN-2143). Time alone ends only a delivery, so the window ticks during one and no longer. A start once seen is told
+ * until its message lands: the service sees the new process a moment before the transcript has the prompt (BTN-2239).
  */
 export function useTurnPhase(facts: TurnFacts | null): TurnPhase | null {
   const [, tick] = useReducer((count: number) => count + 1, 0)
-  const phase = facts === null ? null : turnPhase(facts, Date.now())
-  const delivering = phase?.kind === 'delivering'
+  const started = useRef(false)
+  const now = facts === null ? null : turnPhase(facts, Date.now())
+  const phase: TurnPhase | null = now?.kind === 'delivering' && started.current ? { ...now, kind: 'starting' } : now
+  started.current = phase?.kind === 'starting'
+  const delivering = phase?.kind === 'delivering' || phase?.kind === 'starting'
   useEffect(() => {
     if (!delivering) return
     const timer = setInterval(tick, TICK_MS)
@@ -45,7 +49,7 @@ export function useTurnOver(resting: boolean): boolean {
 
 type ShownPhase = Exclude<TurnPhase, { kind: 'delivering' }>
 
-/** During delivery the mark under the message takes the line's place (BTN-1362). */
+/** A delivery with no start of the session is told by the mark under the message alone (BTN-1362). */
 export const turnLineShown = (phase: TurnPhase | null): phase is ShownPhase => phase !== null && phase.kind !== 'delivering'
 
 /** The current action and its ticking clock. `call` — the command the line names, when it can be stopped (`turnCall`). */
@@ -58,14 +62,17 @@ export function TurnLine({ phase, command, call }: { phase: ShownPhase; command:
     ? t.session.chat.stopping(named ?? commandTitle(call))
     : phase.kind === 'background'
       ? t.session.chat.background(phase.command)
-      : phase.kind === 'thinking'
-        ? t.session.chat.thinking
-        : t.session.chat.running(phase.tool)
+      : phase.kind === 'starting'
+        ? t.session.chat.starting
+        : phase.kind === 'thinking'
+          ? t.session.chat.thinking
+          : t.session.chat.running(phase.tool)
   // The running command's own clock against its usual time (BTN-1303), a fact of its own before the action.
   const usual = phase.kind === 'running' && command !== null
     ? t.session.chat.tools.runningUsual(formatClock(now.getTime() - Date.parse(command.since)), formatClock(command.usual * 1000))
     : undefined
-  return <TurnRow doing={doing} elapsed={elapsed} since={phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} told />} />
+  // No turn goes yet while the session starts: the pill has no tip that tells when it began.
+  return <TurnRow doing={doing} elapsed={elapsed} since={phase.kind === 'starting' ? null : phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} told />} />
 }
 
 /**

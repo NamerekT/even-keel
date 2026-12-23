@@ -110,6 +110,7 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
       const next = startOf(project, chat, session.cwd, start, home.agent)
       const resumed = () =>
         ctx.monitor.holds.during(session.sessionId, async () => {
+          ctx.monitor.holds.starts(session.sessionId)
           await ctx.stopIn(home, session)
           await ctx.daemons.prepare(home)
           // Worked out anew: an install `next` names may be gone since, when an update came during the stop.

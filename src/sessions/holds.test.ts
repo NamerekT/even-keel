@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ResumeHolds } from './holds.js'
 
 describe('ResumeHolds', () => {
@@ -92,5 +92,43 @@ describe('ResumeHolds.turning', () => {
     const holds = new ResumeHolds(clock)
     await expect(holds.during('s1', () => Promise.reject(new Error('no')))).rejects.toThrow('no')
     expect(holds.turning('s1', null)).toBe(false)
+  })
+})
+
+describe('ResumeHolds.starting (BTN-2239)', () => {
+  it('starts from the stop of the old process, told at once, until the new one is seen working', async () => {
+    const told = vi.fn()
+    const holds = new ResumeHolds(() => 0, told)
+    await holds.during('s1', async () => {
+      expect(holds.starting('s1', null)).toBe(false)
+      holds.starts('s1')
+      expect(told).toHaveBeenCalledOnce()
+      expect(holds.starting('s1', null)).toBe(true)
+      return 's1'
+    })
+    expect(holds.starting('s1', null)).toBe(true)
+    holds.sweep(() => true, () => true)
+    expect(holds.starting('s1', null)).toBe(false)
+  })
+
+  it('goes on in the copy a resume made', async () => {
+    const holds = new ResumeHolds(() => 0)
+    await holds.during('s1', async () => {
+      holds.starts('s1')
+      return 'copy'
+    })
+    expect(holds.starting('s1', null)).toBe(false)
+    expect(holds.starting('copy', null)).toBe(true)
+  })
+
+  it('is no start when the live process took the message, nor after a refused resume', async () => {
+    const holds = new ResumeHolds(() => 0)
+    await holds.during('s1', async () => 's1')
+    expect(holds.starting('s1', null)).toBe(false)
+    await expect(holds.during('s2', async () => {
+      holds.starts('s2')
+      throw new Error('no')
+    })).rejects.toThrow('no')
+    expect(holds.starting('s2', null)).toBe(false)
   })
 })

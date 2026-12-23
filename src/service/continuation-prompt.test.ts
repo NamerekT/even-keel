@@ -27,7 +27,7 @@ function setup() {
   const ctx = {
     planFor: wirePlanFor(planning), projectOf: planning.projectOf,
     agentExtras: () => ({ protection: false }), settingsFor: () => ({ test: true }),
-    monitor: { holds: { during: (_id: string, action: () => Promise<string>) => action() } },
+    monitor: { holds: { during: (_id: string, action: () => Promise<string>) => action(), starts: () => {} } },
     approved: () => false, homeOf: () => home, liveView: () => undefined,
     agentOf: () => ({ reply }), daemons: { prepare: vi.fn() }, stopIn: vi.fn(), resumeIn,
   } as unknown as Parameters<typeof goOnWith>[0]

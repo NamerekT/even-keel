@@ -167,6 +167,8 @@ interface Props {
   mail?: SessionMail
   /** A project chat's session: its turn line shows over the foot, as a task chat's does (BTN-1427). */
   session?: SessionView
+  /** A project chat whose first message starts its session, for the turn line; told only until that message lands (BTN-2239). */
+  launching?: boolean
   /**
    * A project chat's rename (BTN-1774): the head's title is edited in place and its key copies the session's id; it
    * answers with the title shown now.
@@ -188,7 +190,7 @@ interface Props {
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, machine }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, machine }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -564,13 +566,15 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     </p>
   )
   const waited = backgroundTitle(lines, commands)
-  const phase = useTurnPhase(turning === null ? null : {
-    working: true,
+  const firstStart = launching === true && awaitingFirstPrompt
+  const phase = useTurnPhase(turning === null && !firstStart ? null : {
+    working: turning?.lamp === 'working',
+    starting: firstStart || turning?.starting === true,
     turn,
     lastReplyAt: lines?.findLast(isReply)?.at ?? null,
     answers: [chat?.answeredAt ?? null, delivered.findLast((each) => !each.midTurn && each.decision === undefined)?.line.at ?? null].filter((at) => at !== null),
     delivering: chat?.delivering ?? false,
-    background: turning.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
+    background: turning?.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
     waits: waited === null ? null : { command: waited, since: lines?.at(-1)?.at ?? null },
   })
   // A session that only waits for its background command has ended its turn (EKR-154).

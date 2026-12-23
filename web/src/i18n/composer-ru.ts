@@ -143,6 +143,7 @@ export const composerRu = {
     filter: 'Введите для фильтра',
     groups: { 'even-keel': 'Even Keel', user: 'Ваши команды и навыки', package: 'Из пакетов проекта' },
   },
+  starting: 'Сессия запускается…',
   thinking: 'Думает',
   background: (command: string | null) => (command === null ? 'Ждёт фоновую команду' : `Ждёт фоновую команду: ${command}`),
   running: (tool: string) => `Выполняет: ${tool}`,
