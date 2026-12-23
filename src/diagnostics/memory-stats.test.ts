@@ -70,7 +70,9 @@ describe('the databases the service opens', { timeout: 120_000 }, () => {
     const machine = await openMachineDatabase(join(stateDir, MACHINE_DIR))
     try {
       process.env.EVEN_KEEL_MEMORY_STATS = '1'
-      expect(memoryStats.report()).toMatch(/; PGlite: state \d+ MB, machine \d+ MB$/)
+      // The files of the `shared` set run in one process, so either database may have been opened first.
+      const open = memoryStats.report()?.split('; PGlite: ')[1]?.split(', ').sort()
+      expect(open).toEqual([expect.stringMatching(/^machine \d+ MB$/), expect.stringMatching(/^state \d+ MB$/)])
     } finally {
       if (before === undefined) delete process.env.EVEN_KEEL_MEMORY_STATS
       else process.env.EVEN_KEEL_MEMORY_STATS = before
