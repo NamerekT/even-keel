@@ -1,25 +1,40 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject, type TouchEvent } from 'react'
 
 /** How far from its end, px, a feed still counts as at its end. */
 const PINNED_SLACK = 24
 /** How long after the reader's wheel, touch or key a scroll still counts as theirs, ms: smooth scrolling runs on after it. */
 const INPUT_MS = 800
 // Tab too: the browser scrolls a focused link or button of the feed into view.
-const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab'])
+const SCROLL_KEYS = new Map<string, Way>([
+  ['ArrowUp', 'up'], ['PageUp', 'up'], ['Home', 'up'], ['ArrowDown', 'down'], ['PageDown', 'down'], ['End', 'down'], [' ', 'down'], ['Tab', 'any'],
+])
+/** How far down, px, the reader's input must turn back to count as a way down: a slow finger trembles. */
+const TURN = 4
+
+/** Where the reader's input takes the feed; `any` — a press on the box or its scrollbar, which does not say. */
+type Way = 'up' | 'down' | 'any'
 
 /**
  * What a scroll event of a feed means. It comes after the layout it was raised in: content that grew in between (late
  * layout of folds, images, the mail list) and a box that shrank back (the chat's foot laid out late, the browser clamping
  * the position) leave a pinned feed short of its end with no move of the reader's (BTN-1372). So a pinned feed lets go
- * only when the reader moved it, and not even then while it went no higher than it was put.
+ * only when the reader moved it up, and then at once, however small the step (EKR-253); a free one is pinned again only
+ * on a move down to its end. `way` — the reader's input, null when the scroll is not theirs; `placed` — the last `top`.
  * `held` — a fold the reader opened let the feed go and they have not scrolled since: only their own scroll pins it
  * again, not the browser clamping it to its end (EKR-217).
  * `end` — put it at its end again; `pinned` — at its end within the slack; `free` — the reader is elsewhere.
  */
-export function afterScroll(pinned: boolean, reader: boolean, top: number, placed: number, gap: number, held = false): 'end' | 'pinned' | 'free' {
-  if (pinned && (!reader || top >= placed - 1)) return gap < 1 ? 'pinned' : 'end'
-  if (held && !reader) return 'free'
-  return gap < PINNED_SLACK ? 'pinned' : 'free'
+export function afterScroll(pinned: boolean, way: Way | null, top: number, placed: number, gap: number, held = false): 'end' | 'pinned' | 'free' {
+  const moved = top - placed
+  if (pinned) {
+    // A press that comes with a clamp leaves the feed at its end; past the end a phone's overscroll bounces back up.
+    if (moved < 0 && ((way === 'up' && gap > 0) || (way === 'any' && gap >= 1))) return 'free'
+    if (gap < 1) return 'pinned'
+    return way !== null && moved > 0 && gap < PINNED_SLACK ? 'pinned' : 'end'
+  }
+  if (held && way === null) return 'free'
+  if (way === 'up') return gap <= 0 || (moved > 0 && gap < 1) ? 'pinned' : 'free'
+  return gap < (moved < 0 ? 1 : PINNED_SLACK) ? 'pinned' : 'free'
 }
 
 /**
@@ -72,10 +87,26 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const inputAt = useRef(Number.NEGATIVE_INFINITY)
   const closedAt = useRef(Number.NEGATIVE_INFINITY)
   const pressed = useRef(false)
+  const way = useRef<Way>('any')
+  const turned = useRef(0)
+  const fingerAt = useRef(0)
   const [raised, setRaised] = useState(false)
   const [under, setUnder] = useState(false)
-  const touched = () => {
+  const recent = () => performance.now() - inputAt.current < INPUT_MS
+  const touched = (to: Way) => {
+    way.current = to
+    turned.current = 0
     inputAt.current = performance.now()
+  }
+  /** Input of the wheel or a finger that takes the feed `by` px down; negative — up. */
+  const steered = (by: number) => {
+    if (by < 0) return touched('up')
+    if (by > 0 && way.current === 'up' && recent() && turned.current + by < TURN) {
+      turned.current += by
+      inputAt.current = performance.now()
+      return
+    }
+    touched(by > 0 ? 'down' : recent() ? way.current : 'any')
   }
   const gapOf = (list: HTMLElement) => list.scrollHeight - list.scrollTop - list.clientHeight
   const pin = () => {
@@ -91,11 +122,11 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const onScroll = () => {
     const list = ref.current
     if (list === null) return
-    const reader = pressed.current || performance.now() - inputAt.current < INPUT_MS
+    const reader = pressed.current || recent() ? way.current : null
     const gap = gapOf(list)
     const now = afterScroll(pinned.current, reader, list.scrollTop, placed.current, gap, held.current)
     pinned.current = now !== 'free'
-    if (reader || pinned.current) held.current = false
+    if (reader !== null || pinned.current) held.current = false
     placed.current = list.scrollTop
     setRaised((was) => feedRaised(was, pinned.current, gap))
     setUnder(list.scrollTop > 0)
@@ -105,10 +136,12 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   // Keys scroll the box from anywhere in its window, a typed space or arrow does not.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key) && (event.key === 'Tab' || !editable(event.target))) touched()
+      const to = SCROLL_KEYS.get(event.key)
+      if (to !== undefined && (event.key === 'Tab' || !editable(event.target))) touched(event.key === ' ' && event.shiftKey ? 'up' : to)
     }
     const onRelease = () => {
-      if (pressed.current) touched()
+      // The way stays: the browser cancels a finger's press as soon as it scrolls by it.
+      if (pressed.current) inputAt.current = performance.now()
       pressed.current = false
     }
     // A delete that leaves an empty last line in a growing field: Chrome lays the field out a line short for a moment
@@ -138,7 +171,7 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
     const toggle = list === null ? null : foldOf(event.target, list)
     if (toggle === null) return
     if (toggle.getAttribute('aria-expanded') === 'true') {
-      touched()
+      touched('any')
       closedAt.current = performance.now()
       return
     }
@@ -151,11 +184,18 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>) {
   const handlers = {
     onScroll,
     onClickCapture,
-    onWheel: touched,
-    onTouchMove: touched,
+    onWheel: (event: { deltaY: number }) => steered(event.deltaY),
+    onTouchStart: (event: TouchEvent) => {
+      fingerAt.current = event.touches[0]?.clientY ?? 0
+    },
+    onTouchMove: (event: TouchEvent) => {
+      const y = event.touches[0]?.clientY ?? fingerAt.current
+      steered(fingerAt.current - y)
+      fingerAt.current = y
+    },
     onPointerDown: () => {
       pressed.current = true
-      touched()
+      touched('any')
     },
   }
   return { pinned, pin, handlers, raised, under }

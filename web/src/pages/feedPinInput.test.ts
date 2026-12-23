@@ -110,6 +110,78 @@ describe('useFeedPin on the field\'s input', () => {
   })
 })
 
+describe('useFeedPin on a slow scroll (EKR-253)', () => {
+  const wheel = (deltaY: number) => list().dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY }))
+  const finger = (type: string, clientY: number) =>
+    list().dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches: [{ clientY }] }))
+  const move = (by: number) => {
+    list().scrollTop += by
+    scrolled()
+  }
+
+  it.each([0.34, 1, 2])('goes up with the wheel by %f px a step, new lines or not', (step) => {
+    for (let i = 0; i < 10; i++) {
+      wheel(-step)
+      move(-step)
+      if (i % 3 === 0) grow(40)
+    }
+    expect(list().scrollTop).toBeCloseTo(end - step * 10)
+    expect(feed.pinned.current).toBe(false)
+  })
+
+  it.each([0.34, 1, 2])('goes up with a finger by %f px a step', (step) => {
+    list().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    finger('touchstart', 300)
+    for (let i = 1; i <= 10; i++) {
+      finger('touchmove', 300 + i * step)
+      // The browser takes the press over as its own scroll.
+      if (i === 1) window.dispatchEvent(new PointerEvent('pointercancel'))
+      move(-step)
+    }
+    grow(40)
+    expect(list().scrollTop).toBeCloseTo(end - step * 10)
+  })
+
+  it('stays free when the finger trembles a pixel back on its way up', () => {
+    finger('touchstart', 300)
+    finger('touchmove', 308)
+    move(-8)
+    finger('touchmove', 307)
+    move(1)
+    grow(40)
+    expect(list().scrollTop).toBe(end - 7)
+  })
+
+  it('goes up by a key and by the scrollbar a pixel at a time', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    move(-1)
+    expect(feed.pinned.current).toBe(false)
+    feed.pinned.current = true
+    feed.pin()
+    list().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    move(-1)
+    expect(feed.pinned.current).toBe(false)
+  })
+
+  it('pins again once the reader leads it down to its end', () => {
+    wheel(-6)
+    move(-6)
+    for (let i = 0; i < 6; i++) {
+      wheel(1)
+      move(1)
+    }
+    grow(40)
+    expect(list().scrollTop).toBe(height - BOX)
+  })
+
+  it('goes up at once after a scroll down to the end', () => {
+    wheel(30)
+    wheel(-1)
+    move(-1)
+    expect(feed.pinned.current).toBe(false)
+  })
+})
+
 describe('useFeedPin beside a controlled field (BTN-2249)', () => {
   it('keeps the typed letter when a render of new lines is waiting', async () => {
     let redraw = () => {}
