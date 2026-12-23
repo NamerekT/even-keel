@@ -333,7 +333,7 @@ button.transcript__chat-key:focus-visible {
 .delivery--delivering .clock__hour {
   transform-box: view-box;
   transform-origin: center;
-  animation: spin var(--motion-tick) linear infinite;
+  animation: spin var(--motion-tick) linear infinite var(--endless);
 }
 
 .delivery--delivering .clock__hour {

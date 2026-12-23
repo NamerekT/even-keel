@@ -626,7 +626,7 @@
 
 .account-toggle--login .queue-toggle__dot {
   background: var(--lamp-waiting);
-  animation: blink var(--motion-blink) ease-in-out infinite;
+  animation: blink var(--motion-blink) ease-in-out infinite var(--endless);
 }
 
 .account-toggle__label {

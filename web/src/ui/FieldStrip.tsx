@@ -20,7 +20,7 @@ interface FieldStripProps {
  * wraps instead.
  */
 export function FieldStrip({ line, fold = false, wide = false, children }: FieldStripProps) {
-  const className = ['field-strip', fold && 'field-strip--fold', wide && 'field-strip--wide'].filter(Boolean).join(' ')
+  const className = ['field-strip', fold && 'field-strip--fold', wide && 'field-strip--wide', line?.tone === 'error' && 'field-strip--error'].filter(Boolean).join(' ')
   return (
     <div className={className}>
       {children}

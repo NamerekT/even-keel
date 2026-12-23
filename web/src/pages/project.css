@@ -161,7 +161,7 @@
 }
 
 .project__refresh[aria-busy='true'] .icon {
-  animation: project-refresh 0.8s linear infinite;
+  animation: project-refresh 0.8s linear infinite var(--endless);
 }
 
 @keyframes project-refresh {

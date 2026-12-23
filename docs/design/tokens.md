@@ -92,6 +92,10 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 
 Folds and their carets have no transition with reduced motion. A new animation takes a token and an existing keyframe rather than a copy. Only the chain's beat choreography (`--beat-*` in `chain.css`) and one-off decorations (the basement, the stats stamp, the scanner) keep their own timings.
 
+**Endless animations stand under a modal window** (EKR-254). One running lamp makes the browser recalculate styles in almost every frame, so the window over it scrolls slower. Every `infinite` animation therefore ends with `var(--endless)`, its play state: `ui/windowStack.ts` pauses it on the page and in the lower windows while a modal `<dialog>` is open, and the window on top runs its own. A drawing by `requestAnimationFrame` asks `underWindow` and `onWindowsChange` of the same module (the night sky, the idle panel).
+
+**A `:has()` rule can cost every change of the page.** One that looks for a deep descendant on a common block, such as `.field-strip:has(.field-strip__line--error) > :first-child`, was checked again at each change of any text: 16 ms a change. Where the code already knows the state, put a class on the block instead.
+
 ## Guards
 
 `web/src/design.test.ts` holds the page to the rules of this document; each guard's rules are a module of `web/src/ui/` with its own unit test beside it (`cssRules.test.ts` tests `cssViolations` on samples, `design.test.ts` runs it over every stylesheet). The code read is `web/src` without tests and `live/fake*`.
@@ -116,4 +120,5 @@ The rules each guard holds are in [`blocks.md`](blocks.md) and [`fields.md`](fie
 - a `notice--error` inside an `add-package__body` (the error of a whole form, [`fields.md`](fields.md));
 - a selector of a stylesheet that is both `@import`ed and imported by a module, restyled in the sheet that `@import`s it (`sheetOrderRules.ts`): the build inlines such a sheet into its importer and emits it once more as a chunk of its own, which `index.html` may link after the importer, so its copy beats the importer's rule — a `@media` override too — on the built page while `dev:fake` shows it right (BTN-2001: `stats.css` narrowed `overview.css`'s body of `/stats` to one column, and phones kept two). The rule and its override live in the imported sheet;
 - a `base.css` without the touch screen rule that gives every text field 16 px, or a font set with `!important` in any other stylesheet (`touchFieldRules.ts`; Font on a touch screen, [`fields.md`](fields.md));
-- a short label that can split mid-word (`labelWrapRules.ts`; Short labels, [`blocks.md`](blocks.md)): `.button` without `overflow-wrap: break-word` in `controls.css`, a plaque or a chain key without `white-space: nowrap` in `chain.css`, or any rule whose subject is a button, a plaque or a task key (`.button`, `.chip`, `.tag`, `.block__key`, `.archived__key`, `.backlog__key`) that sets `overflow-wrap: anywhere` or `word-break: break-all`, or a button's `min-width: 0`.
+- a short label that can split mid-word (`labelWrapRules.ts`; Short labels, [`blocks.md`](blocks.md)): `.button` without `overflow-wrap: break-word` in `controls.css`, a plaque or a chain key without `white-space: nowrap` in `chain.css`, or any rule whose subject is a button, a plaque or a task key (`.button`, `.chip`, `.tag`, `.block__key`, `.archived__key`, `.backlog__key`) that sets `overflow-wrap: anywhere` or `word-break: break-all`, or a button's `min-width: 0`;
+- an `infinite` animation without `var(--endless)` (`endlessRules.ts`; Motion above).

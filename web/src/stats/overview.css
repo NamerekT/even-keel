@@ -83,7 +83,7 @@
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
   background-size: 35% 100%;
-  animation: sweep 1.1s linear infinite;
+  animation: sweep 1.1s linear infinite var(--endless);
 }
 
 .stats-page__foot {

@@ -213,7 +213,7 @@
 }
 
 .chat__dictate[aria-pressed='true'] .icon {
-  animation: blink var(--motion-blink) ease-in-out infinite;
+  animation: blink var(--motion-blink) ease-in-out infinite var(--endless);
 }
 
 /* Recording for the service (BTN-1391): the button widens into a pill with the time, the microphone in the error red. */
@@ -247,7 +247,7 @@
   border: 2px solid var(--accent);
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin var(--motion-spin) linear infinite;
+  animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
 @media (prefers-reduced-motion: reduce) {

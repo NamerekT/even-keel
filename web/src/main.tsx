@@ -25,6 +25,7 @@ import { SignIn } from './pages/SignIn.js'
 import { fetchOrNull, SESSION_WAIT_MS } from './live/reads.js'
 import { pageIdle, reloadOnMissingChunk, watchBuild } from './live/reload.js'
 import { watchTheme } from './theme.js'
+import { watchWindows } from './ui/windowStack.js'
 import './styles.css'
 
 /**
@@ -225,6 +226,7 @@ async function fakeSignIn(): Promise<SignInProps | null> {
 }
 
 watchTheme()
+watchWindows()
 if (!(await signInShown())) {
   const source = await createSource()
   createRoot(document.getElementById('root')!).render(
