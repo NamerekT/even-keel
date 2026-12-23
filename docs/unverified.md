@@ -462,6 +462,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 517 | ["Starting the session…" after a send](unverified/page.md#starting-the-session-after-a-send-btn-2239) | anyone who writes to a session that is not running, or starts a project chat | the line is missing or stays up to 45 s too long; the message is delivered all the same | — |
 | 518 | [The offer of the browser over an HTML file](unverified/page.md#the-offer-of-the-browser-over-an-html-file-btn-2224) | anyone who opens an HTML file where the session's machine has no browser | the line stays on the download or the offer comes back; the package is turned on in the project's packages | — |
 | 519 | [The offer of the browser for a local site](unverified/page.md#the-offer-of-the-browser-for-a-local-site-btn-2225) | anyone whose session starts a site where the browser is off | no offer over the field, or one for an address that is no site; the package is turned on in the project's packages | — |
+| 520 | [A list of choices as a sheet on a phone](unverified/page.md#a-list-of-choices-as-a-sheet-on-a-phone-btn-2247) | anyone who picks from a list on a phone | the keyboard covers the rows or the search, or a tap picks nothing; hide the keyboard, or turn the phone, where the list opens beside the field | BTN-1327 |
 
 ### Waiting for the event / not checked by choice
 

@@ -93,6 +93,15 @@ describe('closing', () => {
     expect(runs).toHaveLength(1)
   })
 
+  it('goes back down from where it stands when closed while still rising', async () => {
+    const risen = 'matrix(1, 0, 0, 1, 0, 140)'
+    const computed = vi.spyOn(window, 'getComputedStyle').mockReturnValue({ transform: risen, opacity: '0.4', getPropertyValue: () => '' } as never)
+    await act(async () => sheet().querySelector<HTMLButtonElement>('.panel__close')!.click())
+    computed.mockRestore()
+    expect(runs[0]!.frames[0]!.transform).toBe(risen)
+    expect(fades.map(({ frames }) => frames)).toEqual([[{ opacity: 0.4 }, { opacity: 0 }]])
+  })
+
   it('closes at once with reduced motion', async () => {
     still = true
     await act(async () => sheet().querySelector<HTMLButtonElement>('.panel__close')!.click())
@@ -209,5 +218,18 @@ describe('a finger pulling it down', () => {
     await finger('touchstart', 100, 500, 0)
     expect((await finger('touchmove', 100, 560, 16)).defaultPrevented).toBe(false)
     expect(runs).toHaveLength(0)
+  })
+})
+
+describe('a list inside it', () => {
+  it('is scrolled back up by the finger before the sheet is pulled', async () => {
+    const text = sheet().querySelector('p')!
+    text.scrollTop = 40
+    await finger('touchstart', 100, 500, 0)
+    expect((await finger('touchmove', 100, 560, 50)).defaultPrevented).toBe(false)
+    await finger('touchend', 100, 560, 60)
+    text.scrollTop = 0
+    await finger('touchstart', 100, 500, 100)
+    expect((await finger('touchmove', 100, 560, 150)).defaultPrevented).toBe(true)
   })
 })

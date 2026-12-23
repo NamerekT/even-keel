@@ -37,6 +37,46 @@ export function standBeside(element: HTMLElement, at: { top: number; bottom: num
   element.style.top = `${down ? start : end - Math.min(height, room)}px`
 }
 
+/** The strip of the dimmed page left over a sheet of full height, as in `bottomSheet.css`, px. */
+const OVER_SHEET = 48
+
+/**
+ * Holds a sheet of the screen's bottom on a phone's keyboard while one is up, no taller than the room over it (BTN-2247):
+ * the keyboard covers the window's bottom without a word to the layout. With none the sheet's own CSS places it.
+ */
+export function standOnKeyboard(sheet: HTMLElement): () => void {
+  const viewport = window.visualViewport
+  if (viewport == null) return () => {}
+  let timers: ReturnType<typeof setTimeout>[] = []
+  const stand = () => {
+    const { top, bottom } = visibleBand()
+    const up = window.innerHeight - (bottom - top) > 1
+    sheet.style.bottom = up ? `${window.innerHeight - bottom}px` : ''
+    sheet.style.maxHeight = up ? `${bottom - top - OVER_SHEET}px` : ''
+  }
+  const stopLooking = () => timers.forEach(clearTimeout)
+  const lookAgain = () => {
+    stopLooking()
+    timers = LOOK_AGAIN_MS.map((ms) => setTimeout(stand, ms))
+  }
+  const resized = () => {
+    stand()
+    lookAgain()
+  }
+  stand()
+  viewport.addEventListener('resize', resized)
+  viewport.addEventListener('scroll', stand)
+  sheet.addEventListener('focusin', lookAgain)
+  sheet.addEventListener('focusout', lookAgain)
+  return () => {
+    stopLooking()
+    viewport.removeEventListener('resize', resized)
+    viewport.removeEventListener('scroll', stand)
+    sheet.removeEventListener('focusin', lookAgain)
+    sheet.removeEventListener('focusout', lookAgain)
+  }
+}
+
 /**
  * The one rule of when an open list, menu or tip leaves its anchor (EKR-208). The user's scroll that moves the anchor and
  * a new width of the window close it. A phone's keyboard, raised by the list's own field or hidden as the focus goes to

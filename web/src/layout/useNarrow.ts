@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const NARROW = '(max-width: 760px)'
+export const NARROW = '(max-width: 760px)'
 
 function subscribe(onChange: () => void) {
   const query = window.matchMedia(NARROW)

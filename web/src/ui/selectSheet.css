@@ -1,0 +1,52 @@
+/* The options of a `Select` on a phone (BTN-2247): the sheet's title and the search stand, the rows scroll under them. */
+.select-sheet {
+  overflow: hidden;
+  font: var(--text-14)/1.45 var(--font);
+}
+
+.select-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.select-sheet .bottom-sheet__frame,
+.select-sheet__body,
+.select-sheet__rows {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.select-sheet__body {
+  transition: height var(--motion-appear) ease-out;
+}
+
+.select-sheet .select__options {
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+.select-sheet .select__search {
+  margin-bottom: var(--space-8);
+  padding: 10px 12px;
+}
+
+/* A row for a finger, its text wrapped rather than run off the screen. */
+.select-sheet .select__option {
+  min-height: 44px;
+  padding: var(--space-8) 12px;
+}
+
+.select-sheet .select__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.select-sheet .select__group {
+  padding-inline: 12px;
+}
+
+.select-sheet .select__none {
+  padding: var(--space-8) 12px;
+}
