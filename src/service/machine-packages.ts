@@ -80,7 +80,11 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     poolOf: () => ({}),
     port: ctx.mcpPort,
     log: (line) => console.log(line),
-    onChange: () => ctx.machineChanged(),
+    onChange: () => {
+      ctx.machineChanged()
+      ctx.liveApply.sweep()
+    },
+    live: { ownOf: (holder) => ctx.startedPackages.ownOf(holder), opened: (holder) => void ctx.liveApply.apply(holder) },
     waited: (project) => ctx.brief.active().some((chain) => chain.project === project && !chain.paused),
   })
 }

@@ -178,7 +178,7 @@ describe('the project memory in a launch on the machine (BTN-1647)', () => {
       planFor: (_task: string, prompt: string) => ({ prompt, model: 'example', provider: agent, fallback: null }),
       agentExtras: () => ({}),
       settingsFor: async () => undefined,
-      packages: { namesFor: () => [] },
+      packages: { pinnedNames: () => [] },
       startedPackages: new StartedPackages(),
       launchIn,
     } as unknown as MachineContext

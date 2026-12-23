@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { PROMPTS } from '../chain/prompts.js'
+import { errorReason } from '../error-reason.js'
 import type { Language } from '../language.js'
 import type { ChatStart, MachineServices } from '../machine/services.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
@@ -353,35 +354,29 @@ export class ProjectChats {
   }
 
   /**
-   * Invariant 1, exception 17 (BTN-2044): the chat's "Reconnect" stops its session and resumes it with the project's
-   * current packages. Even Keel's words, which the chat keeps none of; refused mid-turn and on the session's question,
-   * here by the hub's view and again on the machine by its own.
+   * Invariant 1, exception 17 (BTN-2319): the chat's own choice of packages changed; its live session gets the set by
+   * itself, with nothing said to it. Nobody waits for the session: a machine out of reach, or of a version with no such
+   * command, takes the choice with the next message.
    */
-  async reconnect(id: string, sessionId: string): Promise<ChatCard> {
+  async choosePackages(id: string, packages: Record<string, boolean>): Promise<ChatCard> {
     const chat = await this.active(id)
-    if (chat.sessionId !== sessionId || chat.machine === null) throw fail('chats.moved', {})
-    const services = this.deps.services(chat.machine)
-    if (services === undefined) throw fail('chats.noMachine', {})
-    const view = this.viewOf(chat)
-    if (view?.ask != null) throw fail('chats.reconnectAsking', {})
-    if (view?.lamp === 'working' && view.background == null) throw fail('chats.reconnectBusy', {})
-    const went = await this.sendTo(services, chat.machine, chat, PROMPTS[this.deps.language(chat.project)].reconnect, 'reconnect')
-    const now = this.deps.store.get(id) ?? chat
-    const next = went !== sessionId && now.sessionId === sessionId ? { ...now, sessionId: went } : now
-    if (next !== now) this.deps.store.put(next)
-    this.deps.log(`chats: ${id}: the session ${sessionId} was reconnected with the project's current packages as ${went}`)
+    const next: ChatRecord = { ...chat, packages }
+    this.deps.store.put(next)
     this.deps.changed()
+    const services = next.sessionId === null || next.machine === null ? undefined : this.deps.services(next.machine)
+    void services?.chats.choose(id, packages).catch((error: unknown) => {
+      this.deps.log(`chats: ${id}: its session takes the new packages with the next message: ${errorReason(error)}`)
+    })
     return this.cardOf(next)
   }
 
   /**
    * The chat's next message to its session on `machine`; one the machine leaves to the hub's mailbox goes there. `how` —
-   * Even Keel's own words: the continue after a sign-in (`typed`, `restart`) or "Reconnect".
+   * Even Keel's own words: the continue after a sign-in.
    */
-  private async sendTo(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string, how?: 'typed' | 'restart' | 'reconnect'): Promise<string> {
+  private async sendTo(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string, how?: 'typed' | 'restart'): Promise<string> {
     const hub = how === undefined && this.deps.hubMail?.elsewhere(machine) === true ? this.deps.hubMail : undefined
-    const mode = how === 'reconnect' ? { reconnect: true as const } : how !== undefined ? { signIn: how } : {}
-    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }), ...mode })
+    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }), ...(how !== undefined && { signIn: how }) })
     if (typeof sent === 'string') return sent
     if (hub === undefined) throw new Error(`the machine ${machine} left a message of ${chat.id} to a mailbox the hub does not keep for it`)
     hub.post(chat.id, sent.mailbox, prompt)

@@ -94,16 +94,6 @@ export const sessionEn = {
   cutOffTitle: 'The turn broke off midway',
   cutOffContinue: 'Continue',
   cutOffClose: 'Hide. The session still waits: a message in the chat makes it go on.',
-  packages: {
-    title: 'Project packages changed',
-    added: (names: string) => `Turned on: ${names}.`,
-    removed: (names: string) => `Turned off: ${names}.`,
-    hint: 'The session keeps the packages it started with. Reconnect resumes it with the current ones, the conversation stays.',
-    reconnect: 'Reconnect',
-    busy: "Available once the session's turn ends.",
-    asking: "Answer the session's question first.",
-    close: 'Hide for this session. It keeps the old packages until it is reconnected or replaced.',
-  },
   acceptWhy: 'The session ended its turn without a mark.',
   acceptClose: "Hide until the session's next turn. The answer can still be accepted from the menu of its last message: right click, or a long press on a phone.",
   silent: (quiet: string, restartAt: string, hungAt: string) =>

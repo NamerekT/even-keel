@@ -1,50 +1,50 @@
-import { describe, expect, it } from 'vitest'
-import { changedPackages, packagesChange, StartedPackages, type ChangedDeps } from './started.js'
+import { describe, expect, it, vi } from 'vitest'
+import { StartedPackages, type KeptSets } from './started.js'
 
-function depsOf(current: string[], pinned: string[] = [], run?: { project: string; task: string }): ChangedDeps {
-  return { started: new StartedPackages(), runOf: () => run, current: () => current, pinned: () => pinned }
-}
-
-describe('packagesChange', () => {
-  it('names what was turned on and off, sorted', () => {
-    expect(packagesChange(['tasks', 'logbook'], ['tasks', 'mail', 'drafts'])).toEqual({ added: ['drafts', 'mail'], removed: ['logbook'] })
+describe('StartedPackages', () => {
+  it('keeps the latest set of a session and the servers that did not connect', () => {
+    const started = new StartedPackages()
+    started.record('s1', 'p', 'ABC-1', ['tasks'])
+    expect(started.of('s1')).toEqual({ project: 'p', task: 'ABC-1', names: ['tasks'] })
+    started.record('s1', 'p', 'ABC-1', ['tasks', 'mail'], ['mail'])
+    expect(started.of('s1')).toEqual({ project: 'p', task: 'ABC-1', names: ['tasks', 'mail'], failed: ['mail'] })
+    expect(started.of('s2')).toBeUndefined()
   })
 
-  it('is no change for the same names in another order', () => {
-    expect(packagesChange(['a', 'b'], ['b', 'a'])).toBeUndefined()
-  })
-})
-
-describe('changedPackages', () => {
-  it('compares the set the session started with to the current one', () => {
-    const deps = depsOf(['tasks', 'mail'])
-    deps.started.record('s1', 'p', 'ABC-1', ['tasks'])
-    expect(changedPackages(deps, 's1')).toEqual({ added: ['mail'], removed: [] })
+  it('knows a chat by its own choice, a task by none', () => {
+    const started = new StartedPackages()
+    started.choose('chat-1', { mail: true })
+    started.choose('chat-2', {})
+    expect(started.ownOf('chat-1')).toEqual({ mail: true })
+    expect(started.ownOf('chat-2')).toEqual({})
+    expect(started.ownOf('ABC-1')).toBeUndefined()
   })
 
-  it('takes the latest record of a session: a resume with the current set ends the change', () => {
-    const deps = depsOf(['tasks', 'mail'])
-    deps.started.record('s1', 'p', 'ABC-1', ['tasks'])
-    deps.started.record('s1', 'p', 'ABC-1', ['tasks', 'mail'])
-    expect(changedPackages(deps, 's1')).toBeUndefined()
+  it('goes on after a restart of the machine from what it saved', () => {
+    let kept: KeptSets | undefined
+    const started = new StartedPackages(undefined, (each) => (kept = JSON.parse(JSON.stringify(each)) as KeptSets))
+    started.record('s1', 'p', 'chat-1', ['tasks', 'mail'], ['mail'])
+    started.choose('chat-1', { mail: true })
+    const again = new StartedPackages(kept)
+    expect(again.of('s1')).toEqual(started.of('s1'))
+    expect(again.ownOf('chat-1')).toEqual({ mail: true })
   })
 
-  it('falls back on the pin of the task the journal names, after a restart', () => {
-    const deps = depsOf(['tasks'], ['tasks', 'mail'], { project: 'p', task: 'ABC-1' })
-    expect(changedPackages(deps, 's1')).toEqual({ added: [], removed: ['mail'] })
+  it('saves nothing for the same choice again: every message carries it', () => {
+    const save = vi.fn()
+    const started = new StartedPackages(undefined, save)
+    started.choose('chat-1', { mail: true })
+    started.choose('chat-1', { mail: true })
+    expect(save).toHaveBeenCalledTimes(1)
   })
 
-  it('knows nothing of a session neither the record nor the journal names', () => {
-    expect(changedPackages(depsOf(['tasks']), 's1')).toBeUndefined()
-  })
-})
-
-describe('changedPackages of a project chat (BTN-2044)', () => {
-  it('takes the current set with the chat\'s own choice', () => {
-    const asked: unknown[] = []
-    const deps: ChangedDeps = { ...depsOf([]), current: (project, task, own) => (asked.push([project, task, own]), ['tasks', 'mail']) }
-    deps.started.record('s1', 'p', 'chat-1', ['tasks'], { mail: true })
-    expect(changedPackages(deps, 's1')).toEqual({ added: ['mail'], removed: [] })
-    expect(asked).toEqual([['p', 'chat-1', { mail: true }]])
+  it('forgets the sessions recorded longest ago past 500', () => {
+    const started = new StartedPackages()
+    for (let at = 0; at < 500; at++) started.record(`s${at}`, 'p', 'ABC-1', [])
+    started.record('s0', 'p', 'ABC-1', [])
+    started.record('new', 'p', 'ABC-1', [])
+    expect(started.of('s0')).toBeDefined()
+    expect(started.of('s1')).toBeUndefined()
+    expect(started.of('new')).toBeDefined()
   })
 })

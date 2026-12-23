@@ -86,3 +86,16 @@ To check, on the bench hub, with a test account of a real site: have a session a
 A session and a person give files to a page and get those it gives, and a session's HTML opens as a tab (`docs/browser/files.md`). Checked by unit tests on the real headless shell with 30 MB each way, by the scenario `elsewhere-tabs` over a real link, and the card on the page's fake data; a small file each way was seen in the chat's panel on one computer ([verified](../verified/packages.md)). Assumed: the upload fields of real sites, their own drop areas among them, open a chooser the browser sees; a model finds `attach` and the file of a download by the tools' descriptions; a phone's picker gives the page its file after the watch connected anew; a proxy before the hub passes a body of hundreds of megabytes without gathering or cutting it; `localhost` names with a token open under the Windows service and on macOS.
 
 To check, on the bench hub: have a session attach a file on a foreign site and answer the card, and download one; press the site's upload button in the live picture and send a video from a phone and a file over 100 MB from a computer, cancel once; fetch a download to the phone; open a report with pictures from the panel; the same with the session on a machine elsewhere, once with its network cut in the middle of a file.
+
+## Packages changed in a live session (BTN-2319)
+
+A package turned on or off reaches the running sessions without a word to them (`docs/packages/gateway.md`, "A set that changes while the session lives"). Checked by unit tests, by a scenario of `src/e2e/chats.test.ts` with the scripted agent, and by probes of the CLIs on 2026-12-23: `setMcpServers` between turns and mid-turn, `list_changed` to a `--bg` session mid-turn, Codex and OpenCode with the next message. Assumed:
+
+- a `--bg` session that sits idle hears `list_changed` as one mid-turn does;
+- the CLI opens a `GET` stream to a server whose `initialize` answer named no session id; if not, such a server changes with the next message;
+- `reloadPlugins` loads an added plugin's skills and hooks into a live SDK session and leaves the plugin's own MCP servers off, as at a start;
+- Copilot keeps its prompt cache over a change when its MCP tools are `deferred` (tool search, Claude models and new GPT ones), and loses it once per change otherwise.
+
+If wrong, the session goes without the package's tools, or sees ones that answer "turned off", until its next start; a message after a stop of the session brings the current set.
+
+To check, on the bench hub: a Claude chat over `--bg`, idle, with a bridged server's package turned on, then off, and a question about its tools after each; the same mid-turn; one over the Agent SDK with a plugin package that has skills and a server; a Copilot chat on a paid plan, the cached tokens of the turn before and after a switch.

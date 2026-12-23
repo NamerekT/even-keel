@@ -296,6 +296,7 @@ const noRoots: MachineServices['roots'] = {
 const noChats: MachineServices['chats'] = {
   launch: async () => { throw fail('chats.noMachine', {}) },
   send: async () => { throw fail('chats.noMachine', {}) },
+  choose: async () => {},
   stop: async () => {},
   title: async () => null,
   past: async () => null,

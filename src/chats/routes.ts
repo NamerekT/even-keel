@@ -24,7 +24,11 @@ export const CHATS_QUERIES: Record<string, Query> = {
     return {}
   },
   'chats/send': (deps, body) => chats(deps).send(idOf(body), messageOf(body)),
-  'chats/reconnect': (deps, body) => chats(deps).reconnect(idOf(body), textOf(body.sessionId, 'sessionId')),
+  'chats/packages': (deps, body) => {
+    const packages = packagesOf(body.packages)
+    if (packages === undefined) throw fail('request.required', { field: 'packages' })
+    return chats(deps).choosePackages(idOf(body), packages)
+  },
   'chats/renew': (deps, body) => chats(deps).renew(idOf(body), messageOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/continue': (deps, body) => chats(deps).continueEarly(idOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/rename': (deps, body) => chats(deps).rename(idOf(body), textOf(body.name ?? '', 'name')),

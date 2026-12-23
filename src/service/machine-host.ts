@@ -16,6 +16,7 @@ import type { loadEnv } from '../locations.js'
 import { BriefCopy } from '../machine/brief.js'
 import type { CliChoices } from '../machine/config.js'
 import { machineValue, setMachineValue } from '../machine/state.js'
+import type { KeptSets } from '../packages/started.js'
 import type { Packages } from '../packages/service.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import type { KeepWarm } from '../sessions/keepwarm.js'
@@ -283,7 +284,7 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
   const limitsFile = join(stateDir, 'rate-limits.json')
   const accountFile = join(stateDir, 'account.json')
 
-  const machine = machineContext(host, new BriefCopy(), inputs.tell, (await machineValue(machineDb, 'cli') as CliChoices | undefined) ?? {})
+  const machine = machineContext(host, new BriefCopy(), inputs.tell, (await machineValue(machineDb, 'cli') as CliChoices | undefined) ?? {}, await machineValue(machineDb, 'packages.started') as KeptSets | undefined)
   const transcriptWatch = bootstrap.assembleTranscriptWatch((sessionId) => inputs.tell.transcript(sessionId))
   const homes = await openAccountHomes(machineDb, inputs.env, 'machine_state')
   /** What the transfer wrote into each account folder's settings.json and each account's own layer (BTN-901), written behind. */

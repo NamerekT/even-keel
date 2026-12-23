@@ -120,7 +120,6 @@ export const COMMANDS: Record<string, Command> = {
   'task/milestone':({ tasks }, body) => tasks.moveMilestone(taskOf(body), body.milestone === null ? null : textOf(body.milestone, 'milestone')),
   'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
   'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
-  'session/reconnect': ({ control }, body) => control.reconnect(projectOf(body), taskOf(body), textOf(body.sessionId, 'sessionId')),
   'session/command/stop': ({ sessions }, body) => sessions.stopCommand(textOf(body.sessionId, 'sessionId'), textOf(body.tool, 'tool'), textOf(body.title, 'title')),
   'session/signin':({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
   'session/signin/cancel': ({ sessions }, body) => sessions.cancelSignIn(textOf(body.sessionId, 'sessionId')),

@@ -19,6 +19,7 @@ import { isLogbookUrl } from '../logbook/server.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { takeHeldPort } from './held-port.js'
 import { parseRoute } from './launch.js'
+import { LiveSet, type LiveSetDeps } from './live-set.js'
 import type { ServerEntry } from './model.js'
 
 const IDLE_MS = 30 * 60_000
@@ -90,6 +91,8 @@ export interface GatewayDeps {
   secrets?: LocalMcp
   /** Even Keel's own browser server (BTN-2207): package routes to it, answered here on every machine, never by the hub for it. */
   browser?: LocalMcp
+  /** The sets of the Claude `--bg` sessions that change while they live (BTN-2319); only a machine's own gateway has them. */
+  live?: Pick<LiveSetDeps, 'wants' | 'pathOf' | 'opened'>
   /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
   bridgeTiming?: BridgeTiming
 }
@@ -174,8 +177,12 @@ export class McpGateway {
   /** The last error of each route's server, logged once until it changes or the server answers again (BTN-589). */
   private readonly failing = new Map<string, string>()
   private hub: GatewayHub | undefined
+  /** The servers of sessions whose set changes while they live; absent — no such sessions come here. */
+  readonly live: LiveSet | undefined
 
-  constructor(private readonly deps: GatewayDeps) {}
+  constructor(private readonly deps: GatewayDeps) {
+    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: deps.bridgeTiming?.pingMs ?? STREAM_PING_MS, ...deps.live, origin: () => this.origin })
+  }
 
   /** From now on the servers holding keys and the tasks server are the hub's, reached over the link. */
   throughHub(hub: GatewayHub): void {
@@ -212,6 +219,7 @@ export class McpGateway {
 
   /** Resolves once every server process has exited, not only been signalled (BTN-723). */
   async close(): Promise<void> {
+    this.live?.close()
     const stopped = [...[...this.shared.values()].map((each) => stopProcess(each.child)), ...[...this.bridges.values()].map((each) => each.close())]
     this.shared.clear()
     this.bridges.clear()
@@ -235,6 +243,7 @@ export class McpGateway {
     // The task of `/tasks` is the one the machine's gateway names when it carries a chain session's call (BTN-990).
     if (own !== undefined && tasks !== undefined) return this.local(req, res, tasks, { project: own, task: url.searchParams.get('task'), ...asksOf(url), ...machine })
     const route = parseRoute(url.pathname)
+    if (route !== null && this.live !== undefined && LiveSet.takes(url)) return this.live.handle(req, res, url, route)
     if (route !== null && this.hub?.servers().includes(url.pathname)) {
       return this.relayed(req, res, url, `${route.name}/${route.server}`, this.hub)
     }
