@@ -1,0 +1,94 @@
+# How to write a test here
+
+Every rule below stands on a bug or a red run of this repository, its task in brackets. The numbers are from the two audits of December 2026: 59 product bugs of v0.5 (BTN-2288), and the red runs and leaks since the workers became shared (BTN-2289). A new rule needs a finding of its own; what a machine can check becomes a check, not a line here.
+
+Which runs a merge waits for is in `CLAUDE.md`, "Tests"; the end-to-end scenarios and how to read a failed run in [chain/e2e.md](chain/e2e.md); what tests keep on disk in [storage/tests.md](storage/tests.md).
+
+## Which check for what
+
+43 of the 59 bugs sat in a file with a test file of its own. The test was there and looked at something else, so first ask which check can see the change at all.
+
+| What changes | The check |
+| --- | --- |
+| Logic: the chain's order, a status, parsing | a unit test |
+| The same rule for a task, a fix, a carry and a chat | one unit table over all of them |
+| Wiring in `src/service.ts` | no unit test loads that file: move the logic into a module with a test, or add a case to a scenario of `src/e2e/` that starts on settings other than the defaults (BTN-2199, BTN-2298) |
+| Several parts of the chain over time: a machine refuses, an answer comes late, the hub restarts | `src/e2e/` (BTN-2120, BTN-2187) |
+| Layout | `npm run shot` at 390 px with the longest text ([web/screenshots.md](web/screenshots.md)); a unit test sees no sizes (BTN-2115, BTN-2269) |
+| Motion | a frame-by-frame recording in a real browser (BTN-2101, BTN-2277) |
+| A phone's gestures, selection and keyboard | a real phone (BTN-2117, BTN-2125) |
+| What an agent's CLI or a model does with what we send | a live check. A unit test holds only what we sent (BTN-2154, BTN-2194) |
+
+What could not be checked live goes into `docs/unverified/`, as `CLAUDE.md` says.
+
+## What to check
+
+- **The result, through the way a person or a caller takes.** Mount the component, press, look at the page. The functions around the search bar were tested, yet the down arrow could be cut off with every test green (BTN-2296).
+- **With the parent, when a window, a queue or an event comes from outside the component.** A photo's `close` reached the chat it was opened from (BTN-2276); a line waited in a queue its page provides (BTN-2165). A notification is followed from the event to its closing (BTN-2156).
+- **Every field of a request with a value that is not the default**, and every optional dependency given: a branch behind a missing one never runs. `serverFixture` (`test/server.fixture.ts`) gives them all (BTN-2297).
+- **Only the fields the test is about.** `toEqual` on a whole server answer or settings object made 14 of the 20 tests that went red from a correct change: somebody added a field. Use `toMatchObject` or pick the fields; compare the whole only where the set of fields is the subject, as in `src/settings/golden.test.ts` (BTN-2289).
+- **"Does not" and "everyone else gets 404" with the reason beside it.** Four bugs were held in place by a test that asserted the wrong behaviour (BTN-2050, BTN-2180, BTN-2189, BTN-2194), and a fifth by a 404 nobody had questioned (BTN-2201). Without a reason to write down, find out whether the behaviour is wanted before pinning it.
+
+## The cases that get forgotten
+
+Go through this list before calling a test complete:
+
+- **The same thing twice**: the same tool call asked about again (BTN-2136).
+- **The other order**: facts from two places come either way round, so test both. A new scenario that is red every other time is a bug, not a flaky test (BTN-2135).
+- **Late, or already over**: an event that arrives after its question was answered (BTN-2060).
+- **While something else is running**: an answer to a skipped task when the chain is on another one (BTN-2187).
+- **An action that leaves no trace** where the code waits for one: Allow and Deny write nothing into the transcript (BTN-2131).
+- **One source ahead of the other**: a model the account lists before the catalog has it (BTN-2227).
+- **The other kinds**: a rule written for a task that a fix, a carry or a project chat needs too. Use one `it.each` over the kinds (BTN-2056, BTN-2201, BTN-2229, BTN-2270).
+- **Text that is not Latin** (BTN-2036) and **data of a newer version** (BTN-2019).
+
+## Stand-ins
+
+A stand-in is right for what is slow, paid or random: a CLI, a tracker, the clock. It hides a bug when it is tidier than the real thing.
+
+- **Feed the raw record, not a ready intermediate form.** Give the transcript line as the CLI writes it, or a sample from `test/fixtures/cli/`, and let the real parser run. A hand-made feed line kept the line breaks the real one loses (BTN-2196); a hand-made error lacked the provider's nested answer (BTN-2118).
+- **Give the empty and the late state too.** A signed-out account has no e-mail (BTN-2116); a saved draft is read after the first frame (BTN-2128).
+- **An assumption about someone else's program is not proven by a stand-in that shares it.** Take a sample or check it live (BTN-2194).
+
+## A test for a bug
+
+Write it before the fix and see it fail for the reason in the bug report, not for a missing import or an empty stand-in. When a test of that place already exists, find out why it stayed green: it may assert the bug itself (BTN-2050, BTN-2180), and then it is corrected, not joined by a second one.
+
+A chain bug found live also gets a scenario in `src/e2e/` when the scripted agent reproduces it ([chain/e2e.md](chain/e2e.md), "Which files to run").
+
+## Sharing a worker
+
+Most files share a worker with their neighbours ("The unit suite's speed" below), so what one leaves behind can fail another, in some other task. `test/shared-worker.ts` cleans up the known things; the rest is the file's own business.
+
+- **Put back what you set** on `navigator`, `window`, `document` or a prototype, in the same file. Vitest undoes `vi.stubGlobal`, `vi.stubEnv` and spies; it does not see `Object.defineProperty` or a plain assignment (BTN-2142, BTN-2281).
+- **Unmount and close** in `afterEach` what the test mounted or opened: a dialog left open is the first one the next file finds (BTN-2289).
+- **Do not count on a module's shared object being empty.** Make an instance of your own, or check without the order (BTN-2245).
+- **A frame loop or a timer that outlives its component is a bug of the product**, not of the test (BTN-2282). `npx vitest run --detectAsyncLeaks <file>` names it.
+
+**Red in the full run, green alone.** Look for a neighbour before blaming the load: run the suspects in one worker in a random order, and try a few seeds: some of them keep the order that passes.
+
+```sh
+npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=1 <file> <file>
+```
+
+## Time, processes, git and the database
+
+- **Wait for the fact, not for a pause.** `vi.waitFor` on the state, or the end of the process by its pid; a fixed 400 ms was enough on a quiet machine only (BTN-1592).
+- **A test that starts a process or a browser sets its own limit**, `{ timeout: 30_000 }` on the `describe`. The default 5 s does not hold under load: a hook that takes 0.5 s took over 5 (BTN-2343). In `src/e2e/` it is `scaled(…)`.
+- **CPU time is `process.threadCpuUsage()`**: on threads the process is every worker at once. `scripts/vitest-scope.test.ts` fails on `process.cpuUsage()` (BTN-1856).
+- **A server a test opens closes with every socket it handed out**, late ones too, or `afterEach` waits for them (BTN-1902).
+- **A database** is `memoryDatabase()` (`src/storage/memory.ts`), a copy of one migrated once per run.
+- **A git repository** built the same way every time is `copyRepository` (`src/git/template.fixture.ts`): on Windows each git process is costly (BTN-1483). `quietGit()` (`src/memory/git/quiet-git.fixture.ts`) switches off auto maintenance, a third of the processes of a test that commits and pushes a lot (BTN-1836).
+- **Ready setups**: `setup()` of `src/chain/dispatcher.fixture.ts` for the chain, `setup()` of `src/chats/chats.fixture.ts` for project chats, `serverFixture` for the HTTP server, `testEngine` and `site` of `src/browser/engine.fixture.ts` for a real browser.
+
+## The unit suite's speed (BTN-1856)
+
+Vitest gives each test file a worker of its own (`isolate`), and on Windows starting one costs ~190 ms as a process (forks, the default) and ~130 ms as a thread. So `npm test` and any run that names no end-to-end folder go on threads on Windows outside CI (`poolOf`, `scripts/vitest-scope.ts`): on a quiet 12-core machine 274 s against 299 s, medians of five and two runs. The scenarios of `src/e2e/` stay on forks: threads share one process's libuv pool, and a full run of the scenarios on them lost 29 of 190 to timeouts against 3 on forks. Linux, macOS and CI keep forks, where a process starts cheaply and nothing was measured.
+
+`maxWorkers` stays at half the cores: three quarters took the unit suite from ~270 s to ~240 s on a quiet machine, but chain sessions run their suites side by side and timeouts grow with the workers. Where the time goes: the memory git tests, real git at ~70 processes a test, are a third of the suite (BTN-1870); the docs round trip of `descriptionDoc.test.ts` reuses the two writes `previewCheck` made instead of repeating them.
+
+**Shared workers (BTN-1871).** The suite is two vitest projects. `isolated` keeps a worker a file for every file that mocks a module (`vi.mock`, `vi.doMock`, `vi.unmock`, `vi.doUnmock`) and every end-to-end scenario; `shared` runs the rest, about 1,090 of 1,160 files, with `isolate: false`. Without isolation vitest resets the mocks between files but not the module cache: a mock reaches only the modules not loaded yet, and the modules loaded under it keep it for the next file, so which files fail changes from run to run (13 in one, 18 others in the next). The list is taken when the config loads, by scanning the files (`needsIsolation`, `isolatedFiles` in `scripts/vitest-scope.ts`), so a new test with a module mock is isolated by itself.
+
+What a file of `shared` stubbed or switched and left behind goes back after it in `test/shared-worker.ts`: real timers, globals, environment variables, and the page's language, project labels and account names (five web tests used to leave Russian on for their neighbours), and what a file set with `Object.defineProperty` or a plain assignment, which vitest does not count as a stub: `navigator.clipboard` (BTN-2142) and any property of an element's prototype, such as `offsetHeight` or `animate` (`test/dom-prototypes.ts`, BTN-2281). The page's `<body>` is emptied too: the document outlives the file, and a dialog one file left there was the first one its neighbour found. Module state of other kinds is still the file's own business: a test that sets one in its body puts it back in `afterAll`. The global setups stay in the root config only: a project's own would run them again, and the projects inherit what the root provides.
+
+On the 4-core Linux machine under the load of the service (load average 4.3-6.5), 2026-11-29: the split suite 465 s, median of five runs (450-498 s), against 761 s with every file isolated (`--isolate`), median of four (719-765 s). Four of the five split runs passed whole; the fifth lost one test of `src/link/carrier.test.ts` to a race of its own proxy, fixed in BTN-1902.

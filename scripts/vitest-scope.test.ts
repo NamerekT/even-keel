@@ -1,10 +1,21 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { excludedEndToEnd, isolatedFiles, needsIsolation, poolOf } from './vitest-scope.js'
 
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
+
+describe('the test files', () => {
+  it("measure their own thread's CPU time, not that of the process, which on threads is every worker at once", () => {
+    const root = fileURLToPath(new URL('..', import.meta.url))
+    const files = globSync(['{src,web/src,tally/src,plugins,scripts,deploy,test}/**/*.{test,fixture}.{ts,mjs}'], { cwd: root, exclude: ['**/node_modules/**'] })
+    expect(files.length).toBeGreaterThan(1000)
+    const wrong = files.filter((path) => /\bprocess\.cpuUsage\(/.test(readFileSync(join(root, path), 'utf8')))
+    expect(wrong, 'Use process.threadCpuUsage() (docs/tests.md, "Time, processes, git and the database").').toEqual([])
+  })
+})
 
 describe('excludedEndToEnd', () => {
   it('leaves every end-to-end folder out of a bare run', () => {

@@ -6,7 +6,7 @@ const MODULE_MOCK = /\bvi\.(mock|doMock|unmock|doUnmock)\(/
 const END_TO_END = new RegExp(`(^|/)(${FOLDERS.join('|')})/`)
 
 /**
- * Whether a test file keeps a worker of its own (`isolate`) instead of sharing one with its neighbours (docs/chain/e2e.md,
+ * Whether a test file keeps a worker of its own (`isolate`) instead of sharing one with its neighbours (docs/tests.md,
  * "The unit suite's speed"). A shared worker keeps the module cache between files: a module mock reaches only the modules
  * evaluated after it, and the modules it reached keep it for the next file. So every file that mocks a module, and every
  * end-to-end scenario, stays isolated; the rest share.
@@ -37,7 +37,7 @@ export function excludedEndToEnd(args: readonly string[], mode: string): string[
 }
 
 /**
- * The pool of a run, `undefined` for vitest's default forks (docs/chain/e2e.md, "The unit suite's speed"). Threads start
+ * The pool of a run, `undefined` for vitest's default forks (docs/tests.md, "The unit suite's speed"). Threads start
  * a file's worker faster on Windows; the end-to-end scenarios stay on forks, since threads share one process's libuv
  * pool and the scenarios timed out on them in a full run.
  */

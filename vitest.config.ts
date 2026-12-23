@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
   const resolve = { alias: [{ find: /^even-keel-badge$/, replacement: fileURLToPath(new URL('src/badge/drawing.ts', import.meta.url)) }] }
   const project = {
     setupFiles: ['test/pglite.ts'],
-    // Threads for `npm test` on Windows outside CI, the default forks for the rest (docs/chain/e2e.md, "The unit suite's speed").
+    // Threads for `npm test` on Windows outside CI, the default forks for the rest (docs/tests.md, "The unit suite's speed").
     pool: poolOf(args, mode, process.platform, process.env.CI),
     // Vitest empties every stylesheet by default, `?raw` too; the design test (`web/src/design.test.ts`) reads them raw.
     css: { include: [/\.css\?raw$/] },
@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
       // a child process (the SDK executor's socket, the CLI samples, a plugin hook) time out (2026-11-02). A CI runner keeps the default.
       maxWorkers: process.env.CI ? undefined : '50%',
       // A file that mocks a module, and every end-to-end scenario, in a worker of its own; the rest share workers, which
-      // saves a worker's start a file (docs/chain/e2e.md, "The unit suite's speed").
+      // saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [
         { resolve, test: { ...project, name: 'isolated', include: isolated } },
         { resolve, test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: [...project.setupFiles, 'test/shared-worker.ts'] } },

@@ -4,7 +4,7 @@ import { keepDomPrototypes } from './dom-prototypes.js'
 
 const restorePrototypes = keepDomPrototypes()
 
-// A file of the shared project hands its worker to the next file (docs/chain/e2e.md, "The unit suite's speed"): what it
+// A file of the shared project hands its worker to the next file (docs/tests.md, "The unit suite's speed"): what it
 // stubbed, faked or switched and forgot to put back goes back here, after its own hooks. Vitest itself restores only spies.
 afterAll(() => {
   vi.useRealTimers()

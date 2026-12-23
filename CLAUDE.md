@@ -23,13 +23,14 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/accounts.md` | account folders, sign-in and switching, the apps panel |
 | `docs/web.md` | the interface, translation and message codes, live config, `dev:fake` |
 | `docs/design.md` | how the page looks: tokens, the CSS test, shared blocks, the check of a screen |
-| `docs/settings.md` | every setting and its levels (Even Keel, project, task label) |
+| `docs/settings.md` | every setting and its levels |
 | `docs/stats.md` | the `/stats` page |
 | `docs/badge.md` | the README badge and its Worker |
 | `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
-| `docs/tally.md` | the Tally collector and its database: sources, schema, steps, views, rule versions |
+| `docs/tally.md` | the Tally collector and its database: sources, schema, views, rule versions |
 | `docs/service.md` | the service on Windows, Linux and macOS |
-| `docs/releases.md` | branches `main`, `dev`, `release/*`; trackers `BTN`, `EKR`, GitHub issues; releases and the CLI check |
+| `docs/releases.md` | branches, trackers, GitHub issues, releases and the CLI check |
+| `docs/tests.md` | how to write a test, the unit suite's speed |
 | `docs/guide/` | the public user guide behind the README |
 | `docs/unverified.md`, `docs/verified.md` | behaviour never checked live; the log of every live check |
 | `docs/posts/` | posts of Tally numbers with their `.sql`; drafts and author's notes stay out of the repo |
@@ -102,6 +103,6 @@ Without the service: `npm install`, `npm run build`, `npm start`. On Windows —
 
 ## Tests
 
-TDD for logic: chain order, status transitions, parsing transcripts and tracker answers. A chain bug found live also gets a scenario in `src/e2e/` when the scripted agent reproduces it. Before a merge: `npm run typecheck`, `npm test` and the e2e files of the area touched (`docs/chain/e2e.md`); the rest of e2e runs on CI. What failed is in the output's last lines and `.temp/vitest-last.json`: never rerun for a name. Process handling, network and layout are checked live, with screenshots in `.temp/`. The user works only in the dark theme: screenshot it first, the light one only must not break. Look through `npm run shot` (`docs/web/screenshots.md`), not the Playwright MCP: each MCP step puts the page's whole accessibility tree into the context.
+TDD for logic: chain order, status transitions, parsing transcripts and tracker answers. Before writing a test read `docs/tests.md`. Before a merge: `npm run typecheck`, `npm test` and the e2e files of the area touched (`docs/chain/e2e.md`); the rest of e2e runs on CI. What failed is in the output's last lines and `.temp/vitest-last.json`: never rerun for a name. Process handling, network and layout are checked live, with screenshots in `.temp/`. The user works only in the dark theme: screenshot it first, the light one only must not break. Look through `npm run shot` (`docs/web/screenshots.md`), not the Playwright MCP: each MCP step puts the page's whole accessibility tree into the context.
 
 Live checks run only on the benches of `stands/README.md` in `even-keel-backstage`, the maintainer's private repo next to the main checkout: read its "Left changed" first, put back every setting a check changes.

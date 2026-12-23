@@ -30,6 +30,7 @@ For contributors and coding agents. These documents are dense: they are written 
 | [tally.md](tally.md) | the statistics collector and its database: sources, schema, views |
 | [service.md](service.md) | the service on Windows, Linux and macOS |
 | [releases.md](releases.md) | branches, trackers, how a version is released |
+| [tests.md](tests.md) | how to write a test here, the unit suite's speed |
 
 The rules every change follows are in [CLAUDE.md](../CLAUDE.md) at the root.
 
