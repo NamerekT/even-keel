@@ -5,7 +5,7 @@ import { fail } from './notice/notice.js'
 import type { ServerDeps } from './server.js'
 
 async function post(dictation: ServerDeps['dictation'], body: unknown) {
-  const { server, base, publicDir, close } = await serverFixture(dictation === undefined ? {} : { dictation })
+  const { server, base, publicDir, close } = await serverFixture({ dictation })
   onTestFinished(async () => {
     server.closeAllConnections()
     await close()
