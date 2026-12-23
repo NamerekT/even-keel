@@ -40,7 +40,7 @@ Click the page, and the keyboard goes to it: a blue frame shows it. Every key th
 
 Paste with Ctrl+V or Cmd+V. To copy, select text on the page and press Ctrl+C or Cmd+C, or the copy button that shows over the page while something is selected.
 
-An open drop-down list or a calendar does not show in the picture yet. The arrow keys and Enter choose in it all the same.
+A drop-down list opens at its field, as on any page. For a date, a time or a colour a card opens over the page: pick the value there and press **Choose**. While such a list or card is open the session waits for you, up to a minute.
 
 ## Files
 
