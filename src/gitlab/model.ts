@@ -144,8 +144,8 @@ export interface GitlabLabelEvent {
   label: { name: string } | null
 }
 
-/** The system notes GitLab leaves on a change of the title or the description. */
-const TEXT_NOTE = /^changed (?:the description|title )/
+/** The system notes GitLab leaves on a change of the title or the description; since GitLab 18 the title's is HTML. */
+const TEXT_NOTE = /^(?:<p>)?changed (?:the description|title )/
 
 /**
  * The changes of the issue's text by its author or a deleted account (BTN-1124): their system notes, and the label
