@@ -64,7 +64,10 @@ describe('GitLab task source', () => {
     expect(remaining()).toBe(0)
   })
 
-  it('reads the text changes of an outsider\'s open issue by its author, with the label puttings (BTN-1124)', async () => {
+  it.each([
+    ['Markdown, before GitLab 18', 'changed title from **a** to **b**'],
+    ['HTML, since GitLab 18 (BTN-2335)', '<p>changed title from <code class="idiff"><span class="idiff left right deletion">a</span></code> to <code class="idiff"><span class="idiff left right addition">b</span></code></p>'],
+  ])('reads the text changes of an outsider\'s open issue by its author, with the label puttings (BTN-1124): %s', async (_form, renamed) => {
     const note = (id: number, body: string, author: number | null, at: string) => ({ id, body, created_at: at, system: true, author: author === null ? null : { id: author, username: 'someone' } })
     const { source, calls, remaining } = await connect([
       { body: [issue({ iid: 1, milestone: null, author: { id: 30, username: 'stranger' } })] },
@@ -72,7 +75,7 @@ describe('GitLab task source', () => {
       {
         body: [
           note(1, 'changed the description', 30, '2026-01-02T10:05:00Z'),
-          note(2, 'changed title from **a** to **b**', 30, '2026-01-02T10:07:00Z'),
+          note(2, renamed, 30, '2026-01-02T10:07:00Z'),
           note(3, 'changed the description', 9, '2026-01-02T10:30:00Z'),
           note(4, 'added ~"bug" label', 30, '2026-01-02T10:40:00Z'),
         ],

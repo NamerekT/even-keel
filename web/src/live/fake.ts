@@ -1,6 +1,7 @@
 import { fail, notice, textNotice } from '../../../src/notice/notice.js'
 import { prepareHeaderLevels, withDivergedAccounts, withHeaderLevels } from './fakeHeaderLevels.js'
 import { fixName } from '../../../src/chain/fix.js'
+import type { MergeFact } from '../../../src/chain/model.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
@@ -640,7 +641,9 @@ export function createFakeSource(search: string): LiveSource {
     const base = session('ABC-5', contextTokens, 'waiting')
     const answered: SessionView = { ...base, waitingFor: null, asking: false, ask: null, feed: [...base.feed, { at: ago(0), kind: 'text', text: 'Both formats are supported; details are in the task description.' }] }
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? answered : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: answered.sessionId, since: ago(42) } }]
+    // Without the landing's check the turn would read as merging for `MERGE_CHECK_MS`.
+    const merge: MergeFact = { session: answered.sessionId, state: 'unmerged', at: ago(0), lastReply: null }
+    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: answered.sessionId, since: ago(42), merge } }]
   }
   // An OpenCode turn a restart of the service broke off after an edit: the row's line and the chat's "Continue" (BTN-1966).
   if (params.get('chain') === 'cutOff' && current.state !== null && active) {

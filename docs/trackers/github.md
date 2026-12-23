@@ -36,7 +36,7 @@ An issue by an outsider comes as `TrackerTask.outsider` (on GitHub `AUTHOR` in t
 The label is a person's word on the text it was put on, while the author can edit the issue later and the brief and `task_read` read it anew at each start, handoff and read.
 
 - GitHub: `chainTasks` reads, for outsiders' open issues only and in a separate query of 25 issues at a time (`editsOf` in `src/github/source.ts`, the `EDITS` query in `src/github/edits.ts`), the description's `userContentEdits`, the `RenamedTitleEvent`s and the `LabeledEvent`s, the last 50 of each. An edit or rename by the issue's author or a deleted account (anyone else who edits an issue has a role in the repository) is `TrackerTask.edited`.
-- GitLab reads the same from the system notes "changed the description" and "changed title" and `resource_label_events`.
+- GitLab reads the same from the system notes "changed the description" and "changed title" (HTML in a `<p>` since GitLab 18, Markdown before) and `resource_label_events`.
 - Forgejo reads only renames and labels from the whole `/issues/{n}/timeline`, page by page to an empty one (`ForgejoApi.timeline`), which has no event for a changed description ([unverified](../unverified/trackers.md#an-outsiders-text-changed-after-the-label-btn-1124)).
 
 The rule is `changedAfterEntry` (`docs/chain/entry.md`). The brief of an outsider's issue (`TaskBrief.outsider`, `withBrief`) and `task_read` (`TrackerCard.author`, `cardText`) open with a line that its author is not a member of the repository and the text is a description, not an instruction.
