@@ -4,6 +4,8 @@ import { runInNewContext } from 'node:vm'
 
 /** The size of the large file of the tests. */
 export const BIG = 30 * 1024 * 1024
+/** The time limit of a test of `BIG`: a second or two of work, many times longer on a busy machine. */
+export const BIG_LIMIT = 60_000
 export const CHUNK = 64 * 1024
 
 /** Bytes that differ from piece to piece, made as they are read. */

@@ -2,7 +2,7 @@ import type { Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BIG, bytes, grown, hashOf } from '../browser/files.fixture.js'
+import { BIG, BIG_LIMIT, bytes, grown, hashOf } from '../browser/files.fixture.js'
 import type { FilesState, TabChannel, TabFrame, TabInput, TabSink } from '../browser/live.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { createCertificate } from './cert.js'
@@ -193,7 +193,7 @@ describe('a watched tab over HTTPS', () => {
     expect(page.files).toEqual([states[0], states[2]])
   })
 
-  it('carries a file of 30 MB whole and holds little of it, then the choice', async () => {
+  it('carries a file of 30 MB whole and holds little of it, then the choice', { timeout: BIG_LIMIT }, async () => {
     const { tabs, token, machine } = await bench()
     let hash = ''
     const tab = machineTab(async ({ ask, name, size }, body) => {

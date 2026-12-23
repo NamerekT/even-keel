@@ -1,8 +1,8 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
-import { BIG, bytes, grown } from './files.fixture.js'
+import { BIG, BIG_LIMIT, bytes, grown } from './files.fixture.js'
 
-describe('the measure of what a file adds to the memory', () => {
+describe('the measure of what a file adds to the memory', { timeout: BIG_LIMIT }, () => {
   /** Passes the large file by, `keep` of every piece. */
   const pass = (keep: (piece: Buffer) => void) =>
     grown(async () => {
