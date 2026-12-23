@@ -11,7 +11,7 @@
 - Chain sessions: the gateway runs the server in its HTTP mode with the `HULY_*` of the project's profile (`docs/packages.md`); the session sees only the gateway's address. `sessionBase` removes `HULY_*` from the sessions' environment.
 - Sessions started by hand: the default Huly profile's credentials are in `env` of `~/.claude/settings.json`, unless the profile is hidden from them ([`profiles.md`](profiles.md#hidden-from-sessions-started-by-hand-btn-1498)): the session applies it itself, and `share.ts` transfers the file into account folders.
 - How to use it — `plugins/huly/README.md`.
-- OpenCode gets both Huly guards from `plugins/huly/opencode/huly.mjs` (plugin 0.5.8): markdown writes are checked before execution; estimate calibration shares the command hook's request and once-per-session marks. For MCP calls OpenCode passes the raw result to `tool.execute.after`, so calibration is appended as a text block in `content`, before OpenCode assembles the output (the plugin also accepts the assembled `output` shape). Checked live with OpenCode 1.18.25 ([verified](../verified/opencode.md)).
+- OpenCode gets both Huly guards from `plugins/huly/opencode/huly.mjs` (plugin 0.5.8): markdown writes are checked before execution; estimate calibration shares the command hook's request and once-per-session marks. For MCP calls OpenCode passes the raw result to `tool.execute.after`, so calibration is appended as a text block in `content`, before OpenCode assembles the output (the plugin also accepts the assembled `output` shape). Checked live with OpenCode 1.18.25 ([verified](../verified/opencode.md)). OpenCode 2 loads `plugins/huly/opencode2/` instead ([`opencode.md`](../sessions/opencode.md#the-plugins-under-opencode-2-btn-2326)).
 
 ### `github` (BTN-65)
 

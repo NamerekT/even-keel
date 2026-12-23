@@ -9,7 +9,6 @@ import {
   hungEntry,
   parseModels,
   parseWriteAnswer,
-  pluginFiles,
   resolveOpenCodeBinary,
   sessionConfig,
   sessionOf,
@@ -21,6 +20,7 @@ import {
   writeArgs,
   writeConfig,
 } from './cli.js'
+import { pluginFiles } from './plugins.js'
 
 describe('turnArgs', () => {
   it('titles a new session with its task and resumes one by its id', () => {

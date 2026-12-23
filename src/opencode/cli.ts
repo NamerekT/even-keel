@@ -1,10 +1,9 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { closeSync, existsSync, openSync, readdirSync, readFileSync } from 'node:fs'
-import { appendFile, readFile, rm, stat } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
+import { appendFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import type { GithubUsers } from '../account/github-user.js'
 import type { AccountHome } from '../account/homes.js'
@@ -20,7 +19,7 @@ import { polledProcessStartedAt, processBelongsToTurn, processStartedAt, turnSta
 import { lastEvent, listedEntry, outputTail, type CodexSession, type TurnRegistry } from '../codex/turns.js'
 import { parseJsonc } from '../jsonc.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
-import { samePath } from '../paths.js'
+import { binaryPath, samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
 import { copilotTokenOf, keepOwnInstructions, parseAuth, readAuth } from './home.js'
@@ -31,7 +30,9 @@ import { protectionRules } from '../sessions/protection.js'
 import { plainRules } from '../tools/ruleDelivery.js'
 import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
+import { missingPlugins, ownPlugin, pluginFiles, pluginFolders, type PluginEntry } from './plugins.js'
 import { foldSession } from './transcript.js'
+import { MajorVersions } from './version.js'
 import { readCatalogue, sessionWindow, windowConfig, type SessionWindow } from './window.js'
 
 const run = promisify(execFile)
@@ -118,11 +119,12 @@ export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort'>,
  * gateway's servers and none of the project's own, the skills and the OpenCode plugins of the project's plugin
  * packages, `external_directory` allowed, which a merge into the main checkout from a worktree needs, and the
  * session's window, if Even Keel sets one (`windowConfig`). The built-in config hook reapplies Protection after
- * agent-specific permissions have been merged; the built-in `user-env-plugin` gives the session's commands the user's
+ * agent-specific permissions have been merged; the built-in `user-env` plugin gives the session's commands the user's
  * XDG folders back. `instructions` — the rules files without masks (BTN-2185): OpenCode reads none itself, adds them to
  * the account's own list and puts their text into the system prompt of every request, so a compaction loses none.
+ * `marks` — the folder of the plugins' load marks, given for OpenCode 2, whose plugins are other ones (`plugins.ts`).
  */
-export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'protection' | 'outsideRepo'>, projectServers: string[], skillDirs: string[], plugins: string[] = [], window?: SessionWindow, instructions: string[] = []): string {
+export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'protection' | 'outsideRepo'>, projectServers: string[], skillDirs: string[], plugins: PluginEntry[] = [], window?: SessionWindow, instructions: string[] = [], marks?: string): string {
   const huly = start.mcp?.filter(server => server.plugin === 'huly' || server.name === 'huly').map(gatewayName)
   const rules = protectionRules(start.protection, [], undefined, huly, start.outsideRepo === true).opencode
   const permission = {
@@ -138,32 +140,10 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
   }
   if (skillDirs.length > 0) config.skills = { paths: skillDirs }
   if (instructions.length > 0) config.instructions = instructions
-  const overlay = rules.bash.length > 0 || rules.tools.length > 0 ? [[ownPlugin('protection-plugin'), rules]] : []
-  config.plugin = [...plugins, ownPlugin('user-env-plugin'), ...overlay]
+  const overlay = rules.bash.length > 0 || rules.tools.length > 0 ? [ownPlugin('protection', { ...rules }, marks)] : []
+  config.plugin = [...plugins, ownPlugin('user-env', {}, marks), ...overlay]
   if (window !== undefined) Object.assign(config, windowConfig(window))
   return JSON.stringify(config)
-}
-
-/** The file URL of one of Even Keel's own OpenCode plugins next to this module, `.ts` under the tests. */
-function ownPlugin(name: string): string {
-  return new URL(`./${name}.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url).href
-}
-
-/**
- * The OpenCode plugins of the project's plugin packages: the scripts in a package's `opencode/` folder, as the file
- * URLs OpenCode's `plugin` key loads (the `agent-bridge` package's hooks, BTN-274).
- */
-export function pluginFiles(start: Pick<SessionStart, 'plugins'>): string[] {
-  return (start.plugins ?? []).flatMap((plugin) => {
-    const dir = join(plugin.dir, 'opencode')
-    let files: string[]
-    try {
-      files = readdirSync(dir)
-    } catch {
-      return []
-    }
-    return files.filter((file) => /\.m?js$/.test(file)).sort().map((file) => pathToFileURL(join(dir, file)).href)
-  })
 }
 
 /** The tools `Agent.write`'s turn may not use: it only reads, with Read, Grep and Glob. */
@@ -270,6 +250,11 @@ export function turnEnded(stdout: string): boolean {
   return event?.type === 'step_finish' && part?.reason !== 'tool-calls'
 }
 
+/** Whether the model has begun a step of the turn: OpenCode 2 sets every plugin up before the first one. */
+export function stepStarted(stdout: string): boolean {
+  return stdout.split('\n').some((line) => parse(line)?.type === 'step_start')
+}
+
 /** An error that ended a turn: OpenCode leaves no row of it in `opencode.db` (a model it does not know). */
 export interface TurnError {
   at: number
@@ -328,6 +313,8 @@ export class OpenCodeCli {
     private readonly registry: TurnRegistry,
     /** Who the GitHub user of a `github-copilot` sign-in is (EKR-171); none — the status names no account. */
     private readonly github?: GithubUsers,
+    /** The major version of the binary turns run on, read once a build. */
+    private readonly major: Pick<MajorVersions, 'of'> = new MajorVersions((binary, env) => this.version(env, binary)),
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
@@ -463,22 +450,38 @@ export class OpenCodeCli {
    * A turn is a detached process writing its JSON events into a file, as Codex's is. OpenCode takes its working folder
    * from `PWD` before the process's own, so `PWD` is set too. The session id is in its first event; a turn that sends
    * none yet is found in the account's database by its title. A resume takes its own id once the process outlives
-   * `RESUME_GRACE_MS`.
+   * `RESUME_GRACE_MS`. OpenCode 2 goes on without a plugin it could not load, with a warning in its log only, so its
+   * turn is taken once every plugin of ours has left its load mark (`missingPlugins`) and killed when the model began
+   * without one.
    */
   private async turn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
+    const marks = (await this.majorVersion(home, cwd, failure)) >= 2 ? await mkdtemp(join(tmpdir(), 'even-keel-plugins-')) : undefined
     try {
-      return await this.startTurn(home, start, args, cwd, failure, window)
+      return await this.startTurn(home, start, args, cwd, failure, window, marks)
     } catch (error) {
       if (!(error instanceof LockedStart)) throw error
       await delay(LOCKED_RETRY_MS)
-      return this.startTurn(home, start, args, cwd, failure, window)
+      return await this.startTurn(home, start, args, cwd, failure, window, marks)
+    } finally {
+      if (marks !== undefined) await rm(marks, { recursive: true, force: true }).catch(() => {})
     }
   }
 
-  private async startTurn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
+  private async majorVersion(home: AccountHome, cwd: string, failure: Notice): Promise<number> {
+    const env = this.envOf(home)
+    try {
+      return await this.major.of(binaryPath(this.bin(), env, cwd) ?? this.bin(), env)
+    } catch (error) {
+      throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
+    }
+  }
+
+  private async startTurn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined, marks: string | undefined): Promise<StartedTurn> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
-    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), pluginFiles(start), window, plainRules(start.ruleFiles, cwd).map((rule) => rule.path))
+    const { entries, outdated } = marks === undefined ? { entries: pluginFiles(start), outdated: [] } : pluginFolders(start, marks)
+    if (outdated.length > 0) throw fail('opencode.pluginsOutdated', { task: start.name, plugins: outdated })
+    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), entries, window, plainRules(start.ruleFiles, cwd).map((rule) => rule.path), marks)
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
     const fd = openSync(out, 'a')
@@ -508,13 +511,22 @@ export class OpenCodeCli {
       closeSync(fd)
     }
     const resumed = resumedId(args)
-    const deadline = at + (resumed === undefined ? APPEAR_TIMEOUT_MS : RESUME_GRACE_MS)
+    const deadline = at + (resumed === undefined || marks !== undefined ? APPEAR_TIMEOUT_MS : RESUME_GRACE_MS)
     for (;;) {
       const text = await readFile(out, 'utf8').catch(() => '')
       const session = sessionOf(text) ?? (resumed === undefined ? await this.titled(home, start.name, cwd, at) : undefined)
-      if (session !== undefined && child.pid !== undefined) return { session, pid: child.pid, out, at }
+      // Read after the output: the plugins are set up before the first step, so a step in it settles a missing mark.
+      const missing = marks === undefined ? [] : missingPlugins(config, marks)
+      const over = exited || turnEnded(text)
+      if (missing.length > 0 && (stepStarted(text) || (!over && Date.now() > deadline))) {
+        if (!exited && child.pid !== undefined) await killTree(child.pid)
+        throw new NoticeError({ ...notice('opencode.pluginsNotLoaded', { task: start.name, plugins: missing }), detail: text.trim().slice(-500) })
+      }
+      // A turn that ended before its first step is taken as it is: its own error is the reason to show.
+      const settled = missing.length === 0 || over
+      if (session !== undefined && child.pid !== undefined && settled) return { session, pid: child.pid, out, at }
       // A resume knows its session: a live silent process is OpenCode retrying the API, and the hang check watches it.
-      if (resumed !== undefined && !exited && child.pid !== undefined && Date.now() > deadline) return { session: resumed, pid: child.pid, out, at }
+      if (resumed !== undefined && !exited && child.pid !== undefined && settled && Date.now() > at + RESUME_GRACE_MS) return { session: resumed, pid: child.pid, out, at }
       if (exited || Date.now() > deadline) {
         if (!exited && child.pid !== undefined) await killTree(child.pid)
         const detail = text.trim().slice(-500) || silentTurnDetail({ exited, spawnError, waitedMs: Date.now() - at })

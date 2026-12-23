@@ -16,7 +16,7 @@ it('delivers prompts longer than a Windows command line on stdin at launch and r
       fs.writeFileSync('received.json', JSON.stringify({ args, prompt, mark: process.env.EVEN_KEEL_TASK ?? null }))
       console.log(JSON.stringify({ type: 'step_start', sessionID: 'ses_1' }))
     `)
-    const cli = new OpenCodeCli(() => process.execPath, 1000, () => process.env, new TurnRegistry(cwd))
+    const cli = new OpenCodeCli(() => process.execPath, 1000, () => process.env, new TurnRegistry(cwd), undefined, { of: async () => 1 })
     const home = { key: 'example', dir: cwd, agent: 'opencode' as const, global: false }
     const start = { name: 'ABC-1', cwd, model: 'example/model', prompt: '- "café"\n'.repeat(5000), mark: 'project-1/ABC-1' }
     const received = () => JSON.parse(readFileSync(join(cwd, 'received.json'), 'utf8'))

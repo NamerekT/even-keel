@@ -1,0 +1,6 @@
+{
+  "name": "even-keel-tasks",
+  "private": true,
+  "type": "module",
+  "evenKeel": { "loadMark": true }
+}

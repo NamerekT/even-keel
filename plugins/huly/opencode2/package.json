@@ -1,0 +1,6 @@
+{
+  "name": "even-keel-huly",
+  "private": true,
+  "type": "module",
+  "evenKeel": { "loadMark": true }
+}

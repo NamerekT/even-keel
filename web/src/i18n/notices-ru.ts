@@ -477,6 +477,10 @@ export const noticesRu: NoticeTexts = {
   'opencode.resumeFailed': (p) => `OpenCode: не удалось продолжить ${p.task} в ${p.cwd}`,
   'opencode.otherSession': (p) => `OpenCode: ${p.task} продолжали как ${p.asked}, а поднялась сессия ${p.got}`,
   'opencode.unknownSession': (p) => `OpenCode: сессию ${p.session} запускал не Even Keel`,
+  'opencode.pluginsNotLoaded': (p) =>
+    `OpenCode: ${p.task} остановлена: не загрузилось ${list(p.plugins)}, без этого сессия работала бы без части «Защиты» и проверок. Поищите плагин с тем же именем в папке .opencode проекта и продолжите`,
+  'opencode.pluginsOutdated': (p) =>
+    `OpenCode: ${p.task} не запущена: у ${list(p.plugins)} плагины только для OpenCode 1, вторая версия вела бы сессию без них. Обновите пакет или выключите его в проекте и продолжите`,
   'opencode.stillRunning': (p) => `OpenCode: ход ${p.session} убит, но ещё идёт`,
   'opencode.streamError': () => 'OpenCode сообщил об ошибке потока и ждёт. Отправьте ответ для повтора или нажмите «Новая сессия».',
 

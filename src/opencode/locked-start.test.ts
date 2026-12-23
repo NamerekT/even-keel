@@ -30,7 +30,7 @@ function setup(locked: number) {
     }
     console.log(JSON.stringify({ type: 'step_start', sessionID: 'ses_' + starts }))
   `)
-  const cli = new OpenCodeCli(() => process.execPath, 1000, () => process.env, new TurnRegistry(cwd))
+  const cli = new OpenCodeCli(() => process.execPath, 1000, () => process.env, new TurnRegistry(cwd), undefined, { of: async () => 1 })
   const home = { key: 'example', dir: cwd, agent: 'opencode' as const, global: false }
   const start = { name: 'ABC-1', cwd, model: 'example/model', prompt: 'go' }
   const starts = () => (existsSync(join(cwd, 'starts')) ? Number(readFileSync(join(cwd, 'starts'), 'utf8')) : 0)

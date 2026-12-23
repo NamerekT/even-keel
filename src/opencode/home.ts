@@ -11,7 +11,7 @@ import { chatGptProfileOf } from '../limits/chatgpt.js'
  */
 const XDG = { XDG_DATA_HOME: 'data', XDG_CONFIG_HOME: 'config', XDG_STATE_HOME: 'state', XDG_CACHE_HOME: 'cache' } as const
 
-/** The user's own XDG folders as JSON, `null` for one not set: the session's commands get them back (`user-env-plugin.ts`). */
+/** The user's own XDG folders as JSON, `null` for one not set: the session's commands get them back (`user-env.ts`). */
 export const USER_XDG = 'EVEN_KEEL_USER_XDG'
 
 /**
@@ -26,7 +26,7 @@ export function openCodeEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.Proces
 
 /**
  * `openCodeEnv` for a project's setup and check commands (BTN-1864): the user's XDG folders back, one the user had not
- * set dropped, as `user-env-plugin.ts` does for the session's own commands; the account's folders are OpenCode's only.
+ * set dropped, as `user-env.ts` does for the session's own commands; the account's folders are OpenCode's only.
  */
 export function commandEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
   const env = openCodeEnv(base, dir)
