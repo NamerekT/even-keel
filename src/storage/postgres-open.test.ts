@@ -10,8 +10,9 @@ import { ABC, fixture, schemaOf } from './database.fixture.js'
 import { DATABASE_VERSION, databaseVersion, openDatabase, STEPS, type Database } from './database.js'
 import { databaseDirOf, dataDirOf, openStateDatabase, readStateDatabase, type StateDatabase } from './owner.js'
 import { serverName, ServerWaitError } from './postgres-client.js'
-import { folderValue, MoveFailedError, openServerDatabase, transferToServer, type ServerOpenOptions } from './postgres-open.js'
+import { fillServer, folderValue, MoveFailedError, openServerDatabase, transferToServer, type ServerOpenOptions } from './postgres-open.js'
 import { PostgresDatabase } from './postgres.js'
+import { copyOfSaved, savedRows, saveRowsBeforeSteps } from './saved-rows.js'
 import { setStateValue, stateValue } from './service-state.js'
 import { prepareDatabase, STATE_FILES } from './state-files.js'
 
@@ -78,6 +79,17 @@ describe.skipIf(TEST_POSTGRES === undefined)('the state database opened in a Pos
     const again = await open({ beforeSteps: before })
     expect(await databaseVersion(again.db)).toBe(DATABASE_VERSION)
     expect(before).not.toHaveBeenCalled()
+  })
+
+  it('saves the rows of the server before new steps, for the copy made once the service is up', async () => {
+    const old = await openDatabase(undefined, STEPS.slice(0, -1))
+    const rows = await rowsOf(old)
+    await old.close()
+    await fillServer(rows, DATABASE_VERSION - 1, { settings: base.settings, log: note })
+    const { db } = await open({ beforeSteps: saveRowsBeforeSteps(stateDir, note) })
+    expect(await databaseVersion(db)).toBe(DATABASE_VERSION)
+    const [saved] = savedRows(stateDir)
+    expect(await copyOfSaved(saved!.file, join(dir, 'copy'), stateDir)).toMatchObject({ version: DATABASE_VERSION - 1 })
   })
 
   it('holds the state folder too: one service per installation', async () => {

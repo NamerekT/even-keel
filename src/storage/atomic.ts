@@ -8,15 +8,16 @@ const waitBuffer = new Int32Array(new SharedArrayBuffer(4))
  * Writes the file whole or not at all: into a temporary file next to it, then a rename over it.
  * In-process readers must use synchronous fs calls: a pending async close cannot run during rename's retry wait.
  * Off Windows the file keeps the permissions of the one it replaces, so a 600 account file does not turn 644 under the
- * umask (EKR-95); `mode` sets them instead, for a file that must stay private whether it is new or not.
+ * umask (EKR-95); `mode` sets them instead, for a file that must stay private whether it is new or not. `flush` puts the
+ * bytes on the disk before the rename, for a file that must outlive a power cut right after.
  */
-export function writeAtomic(file: string, text: string, mode?: number): void {
+export function writeAtomic(file: string, text: string, mode?: number, flush = false): void {
   mkdirSync(dirname(file), { recursive: true })
   const temp = `${file}.${process.pid}.tmp`
   try {
     const kept = process.platform === 'win32' ? undefined : mode ?? modeOf(file)
     // Owner-only until the chmod, so a private file's text is never readable by others on the way.
-    writeFileSync(temp, text, kept === undefined ? {} : { mode: 0o600 })
+    writeFileSync(temp, text, kept === undefined ? { flush } : { mode: 0o600, flush })
     if (kept !== undefined) chmodSync(temp, kept)
     renameOver(temp, file)
   } catch (error) {

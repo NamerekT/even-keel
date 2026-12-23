@@ -17,9 +17,10 @@ import { runOfLabel } from '../sessions/launch.js'
 import { dropRunImport, dropTaskRun, loadRunImports, loadTaskRuns, saveTaskRun } from '../sessions/runs-store.js'
 import { TaskRuns, type TaskRun } from '../sessions/runs.js'
 import { inferredTallyMode } from '../stats/mode.js'
-import { Backups, copyOnThread, takeStartFailure } from '../storage/backup-schedule.js'
+import { Backups, copyOnThread } from '../storage/backup-schedule.js'
 import { backupDirOf } from '../storage/backup.js'
 import { databaseDirOf, memoryDirOf } from '../storage/owner.js'
+import { savedRows, takeStartFailure } from '../storage/saved-rows.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import type { TrackerLink } from '../tracker/link.js'
 import { profileStatusesOf } from '../tracker/statuses.js'
@@ -39,13 +40,14 @@ export async function assembleEventLog(ctx: Pick<ServiceContext, 'db' | 'writes'
   )
 }
 
-/** The automatic backup; the page shows the failure of the copy made before this start's schema steps from the first. */
+/** The automatic backup; the page shows from the first that the rows were not saved before this start's schema steps. */
 export function assembleBackups(ctx: Pick<ServiceContext, 'db' | 'attachmentsDir' | 'configStore' | 'stateChanged'>) {
   const backups = new Backups({
     db: ctx.db,
     files: ctx.attachmentsDir,
     // Not `ctx.stateDir`: the backups are assembled before the service's own `stateDir` is set.
     memory: memoryDirOf(databaseDirOf(stateDirOf())),
+    saved: () => savedRows(stateDirOf()),
     settings: () => ({ dir: backupDirOf(stateDirOf(), ctx.configStore.current.backup.dir), keep: ctx.configStore.current.backup.keep }),
     run: copyOnThread,
     log: (line) => console.log(line),

@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NoticeError, type Notice } from '../notice/notice.js'
-import { BackupError, CHECK_FILE, ownCopies, ownName, type CopyCheck, type CopyJob } from './backup.js'
-import { Backups, copyBeforeSteps, copyOnThread, takeStartFailure } from './backup-schedule.js'
+import { BackupError, CHECK_FILE, ownCopies, ownName, savedText, type CopyCheck, type CopyJob } from './backup.js'
+import { Backups, copyOnThread } from './backup-schedule.js'
 import { rowsTextOf } from './copy.js'
-import { DATABASE_VERSION, openDatabase, SQLITE_VERSIONS, STEPS } from './database.js'
+import { DATABASE_VERSION } from './database.js'
 import { memoryDatabase } from './memory.js'
-import { databaseDirOf, dataDirOf } from './owner.js'
+import { savedRows, savedRowsDirOf } from './saved-rows.js'
 
 const HOUR = 60 * 60_000
 
@@ -30,8 +30,9 @@ async function setup(options: { keep?: number; fail?: BackupError } = {}) {
   const lines: string[] = []
   let changes = 0
   const db = await memoryDatabase()
-  const backups = new Backups({
+  const make = () => new Backups({
     db,
+    saved: () => savedRows(root),
     files: join(root, 'files'),
     settings: () => ({ dir, keep: options.keep ?? 14 }),
     run: async (job) => {
@@ -48,7 +49,15 @@ async function setup(options: { keep?: number; fail?: BackupError } = {}) {
     now: () => clock,
   })
   return {
-    backups,
+    backups: make(),
+    /** The service started again on the same folders. */
+    again: make,
+    save: (name: string, version: number) => {
+      const file = join(savedRowsDirOf(root), `${name}.json`)
+      mkdirSync(savedRowsDirOf(root), { recursive: true })
+      writeFileSync(file, savedText(version, '{}'))
+      return file
+    },
     jobs,
     lines,
     get changes() { return changes },
@@ -72,7 +81,7 @@ describe('the automatic backup', { timeout: 30_000 }, () => {
     await t.backups.look()
     expect(t.jobs).toHaveLength(1)
     expect(t.jobs[0]).toMatchObject({ version: DATABASE_VERSION, dir: join(t.dir, ownName(new Date('2026-11-13T10:00:00Z'), DATABASE_VERSION)) })
-    expect(Object.keys(JSON.parse(t.jobs[0]!.rows) as object)).toContain('builtin_files')
+    expect(Object.keys(JSON.parse(t.jobs[0]!.rows as string) as object)).toContain('builtin_files')
     expect(t.backups.view()).toMatchObject({ at: '2026-11-13T10:00:00.000Z', running: false, failure: null })
     expect(t.lines.some((line) => /storage: the backup read the database in \d+ ms/.test(line))).toBe(true)
     expect(t.changes).toBeGreaterThan(0)
@@ -153,47 +162,103 @@ describe('the automatic backup', { timeout: 30_000 }, () => {
   })
 })
 
-describe('the copy before the schema steps', () => {
-  const OLD = DATABASE_VERSION - 2
+describe('the copy of the rows saved before the schema steps', { timeout: 30_000 }, () => {
+  const OLD = DATABASE_VERSION - 1
+  const NAME = `even-keel-auto-20261113-095900-v${OLD}`
 
-  /** A state folder whose database is `OLD`, with the backup settings' rows. */
-  async function oldState(settings: Record<string, unknown> = {}) {
-    const stateDir = mkdtempSync(join(tmpdir(), 'ek-before-'))
-    const dataDir = dataDirOf(databaseDirOf(stateDir))
-    const db = await openDatabase(dataDir, STEPS.slice(0, OLD - SQLITE_VERSIONS))
-    for (const [key, value] of Object.entries(settings)) {
-      await db.query("insert into setting_definitions (key, kind, spec, scopes) values ($1, 'string', '{}', 'global')", [key])
-      await db.query("insert into setting_values (key, qualifier, value, updated_at, updated_by) values ($1, '', $2, now()::text, 'test')", [key, JSON.stringify(value)])
-    }
-    await db.close()
-    return { stateDir, dataDir }
-  }
-
-  it('is made on the old schema into the folder of the setting, checked, before the steps', { timeout: 120_000 }, async () => {
-    const lines: string[] = []
-    const { stateDir, dataDir } = await oldState()
-    const dir = join(stateDir, 'elsewhere')
-    const { dataDir: other } = await oldState({ 'backup.dir': dir, 'backup.keep': 3 })
-    const db = await openDatabase(other, STEPS, copyBeforeSteps(stateDir, (line) => lines.push(line)))
-    await db.close()
-    expect(ownCopies(dir).map((copy) => copy.check?.version)).toEqual([OLD])
-    expect(takeStartFailure()).toBeNull()
-    expect(lines.some((line) => line.includes(`the copy before the schema steps from ${OLD} is checked`))).toBe(true)
-    // A database already at the current schema takes no copy.
-    const current = await openDatabase(dataDir, STEPS)
-    await current.close()
-    const again = await openDatabase(dataDir, STEPS, copyBeforeSteps(stateDir, () => {}))
-    await again.close()
-    expect(existsSync(join(stateDir, 'backups'))).toBe(false)
+  it('is made as soon as the service is up, at their schema, and only then the file goes', async () => {
+    const t = await setup()
+    const file = t.save(NAME, OLD)
+    const release = t.holdRuns()
+    t.backups.start()
+    await expect.poll(() => t.jobs.length, { timeout: 20_000 }).toBe(1)
+    expect(t.jobs[0]).toMatchObject({ rows: { file }, version: OLD, dir: join(t.dir, NAME), recorded: [] })
+    expect(t.backups.view().running).toBe(true)
+    expect(existsSync(file)).toBe(true)
+    // Neither the daily look nor the button starts a copy beside it.
+    await t.backups.look()
+    expect(() => t.backups.copyNow()).toThrow(expect.objectContaining({ notice: { code: 'storage.backupRunning', params: {} } }))
+    expect(t.jobs).toHaveLength(1)
+    release()
+    await t.backups.idle()
+    expect(existsSync(file)).toBe(false)
+    expect(ownCopies(t.dir).map(({ name, check }) => [name, check?.version])).toEqual([[NAME, OLD]])
+    expect(t.lines.some((line) => line.includes(`the copy before the schema steps from ${OLD} is checked in ${join(t.dir, NAME)}`))).toBe(true)
+    await t.backups.look()
+    expect(t.jobs).toHaveLength(1)
+    await t.backups.stop()
   })
 
-  it('does not stop the steps when it fails, and leaves its notice for the service', { timeout: 120_000 }, async () => {
-    const { stateDir, dataDir } = await oldState()
-    writeFileSync(join(stateDir, 'backups'), 'a file where the folder would be')
-    const db = await openDatabase(dataDir, STEPS, copyBeforeSteps(stateDir, () => {}))
-    await db.close()
-    expect(takeStartFailure()).toMatchObject({ code: 'storage.backupFailed' })
-    expect(takeStartFailure()).toBeNull()
+  it('cut short by the stop keeps the file, and the next start makes it', async () => {
+    const t = await setup()
+    const file = t.save(NAME, OLD)
+    const release = t.holdRuns()
+    t.backups.start()
+    await expect.poll(() => t.jobs.length, { timeout: 20_000 }).toBe(1)
+    t.failWith(new BackupError('copy', 'the thread ended without an answer'))
+    const stopped = t.backups.stop()
+    release()
+    await stopped
+    expect(existsSync(file)).toBe(true)
+    expect(existsSync(join(t.dir, NAME))).toBe(false)
+    expect(t.backups.view().failure).toBeNull()
+    // A crash leaves the half-written folder as well.
+    mkdirSync(join(t.dir, NAME), { recursive: true })
+    writeFileSync(join(t.dir, NAME, 'half'), '')
+    t.failWith(undefined)
+    const next = t.again()
+    next.start()
+    await next.idle()
+    expect(existsSync(file)).toBe(false)
+    expect(existsSync(join(t.dir, NAME, 'half'))).toBe(false)
+    expect(ownCopies(t.dir).map(({ check }) => check?.version)).toEqual([OLD])
+    await next.stop()
+  })
+
+  it('checked before a crash is not made again, only its file goes', async () => {
+    const t = await setup()
+    const file = t.save(NAME, OLD)
+    written({ rows: '', version: OLD, dir: join(t.dir, NAME) }, new Date('2026-11-13T09:59:30Z'))
+    await t.backups.look()
+    expect(t.jobs).toEqual([])
+    expect(existsSync(file)).toBe(false)
+  })
+
+  it('that fails its check keeps the file and shows it until it is made, past a daily copy that succeeds', async () => {
+    const t = await setup()
+    const file = t.save(NAME, OLD)
+    t.failWith(new BackupError('check', 'rows differ'))
+    t.backups.start()
+    await t.backups.idle()
+    expect(existsSync(file)).toBe(true)
+    expect(existsSync(join(t.dir, NAME))).toBe(false)
+    expect(t.backups.view().failure).toMatchObject({ code: 'storage.backupCheckFailed' })
+    expect(t.lines.some((line) => line.includes('rows differ') && line.includes(file))).toBe(true)
+    t.failWith(undefined)
+    t.pass(5 * 60_000)
+    await t.backups.look()
+    expect(t.jobs.map(({ version }) => version)).toEqual([OLD, DATABASE_VERSION])
+    expect(t.backups.view().failure).toMatchObject({ code: 'storage.backupCheckFailed' })
+    t.pass(HOUR)
+    await t.backups.look()
+    expect(t.backups.view().failure).toBeNull()
+    expect(existsSync(file)).toBe(false)
+    expect(ownCopies(t.dir).map(({ check }) => check?.version)).toEqual([OLD, DATABASE_VERSION])
+    await t.backups.stop()
+  })
+
+  it('that failed is tried again by "Make a copy now", before the new copy', async () => {
+    const t = await setup()
+    t.save(NAME, OLD)
+    t.failWith(new BackupError('copy', 'no space left'))
+    t.backups.start()
+    await t.backups.idle()
+    t.failWith(undefined)
+    t.backups.copyNow()
+    await t.backups.idle()
+    expect(t.jobs.map(({ version }) => version)).toEqual([OLD, OLD, DATABASE_VERSION])
+    expect(t.backups.view().failure).toBeNull()
+    await t.backups.stop()
   })
 })
 
@@ -204,5 +269,11 @@ describe('the copy on its own thread', () => {
     const check = await copyOnThread({ rows: await rowsTextOf(db), version: DATABASE_VERSION, dir }, new AbortController().signal)
     expect(check.version).toBe(DATABASE_VERSION)
     expect(existsSync(join(dir, CHECK_FILE))).toBe(true)
+  })
+
+  it('does not start once the service is stopping', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'ek-thread-')), 'copy')
+    await expect(copyOnThread({ rows: '{}', version: DATABASE_VERSION, dir }, AbortSignal.abort())).rejects.toThrow(/stopping/)
+    expect(existsSync(dir)).toBe(false)
   })
 })

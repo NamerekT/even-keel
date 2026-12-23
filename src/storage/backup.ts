@@ -32,6 +32,8 @@ export interface CopyCheck {
   tables: Record<string, number>
   /** The attachments' files whose bytes were hashed. */
   files: number
+  /** The attachments the copy's rows name and it has no file of: deleted between the rows' read and the copy. */
+  removed?: string[]
 }
 
 export const CHECK_FILE = 'check.json'
@@ -46,8 +48,8 @@ export function ownName(at: Date, version: number): string {
 
 /** A copy of the database to write, sent to the backup's thread. */
 export interface CopyJob {
-  /** The rows as `rowsTextOf` read them. */
-  rows: string
+  /** The rows as `rowsTextOf` read them, or the file they were saved in before the schema steps (`saved-rows.ts`). */
+  rows: string | { file: string }
   /** The source's schema version: the copy is made at it. */
   version: number
   /** The copy's new folder. */
@@ -56,6 +58,11 @@ export interface CopyJob {
   files?: string
   /** The source's folder of memory repositories. */
   memory?: string
+  /**
+   * For rows read long before the copy: the sha256 of the attachments the database names now. A file missing for a
+   * record it no longer has was swept since and does not fail the check. Absent — every record must find its file.
+   */
+  recorded?: string[]
   /** The trial restore's folder, made and removed by the check; a fresh temporary one by default. */
   temp?: string
 }
@@ -75,7 +82,7 @@ export async function makeCopy(job: CopyJob): Promise<CopyCheck> {
   if (existsSync(job.dir)) throw new BackupError('copy', `${job.dir} exists`)
   let tables: Record<string, number>
   try {
-    const rows = JSON.parse(job.rows) as Rows
+    const rows = typeof job.rows === 'string' ? (JSON.parse(job.rows) as Rows) : rowsOfFile(job.rows.file, job.version)
     tables = Object.fromEntries(Object.entries(rows).map(([table, list]) => [table, list.length]))
     await writeRows(rows, job.dir, job.files, STEPS.slice(0, job.version - SQLITE_VERSIONS), job.memory)
   } catch (error) {
@@ -83,7 +90,7 @@ export async function makeCopy(job: CopyJob): Promise<CopyCheck> {
     throw new BackupError('copy', messageOf(error))
   }
   try {
-    const check = await checkCopy(job.dir, job.version, tables, job.temp)
+    const check = await checkCopy(job.dir, job.version, tables, job.temp, job.recorded)
     writeFileSync(join(job.dir, CHECK_FILE), `${JSON.stringify(check, null, 2)}\n`)
     return check
   } catch (error) {
@@ -92,12 +99,21 @@ export async function makeCopy(job: CopyJob): Promise<CopyCheck> {
   }
 }
 
+/** The text of a file of saved rows; `rows` as `rowsTextOf` read them. */
+export const savedText = (version: number, rows: string) => `{"version":${version},"rows":${rows}}`
+
+function rowsOfFile(file: string, version: number): Rows {
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as { version: number; rows: Rows }
+  if (saved.version !== version) throw new Error(`${file} is of schema ${saved.version}, not ${version}`)
+  return saved.rows
+}
+
 /**
  * A trial restore: the copy is copied whole into a temporary folder and opened there as the service would open it.
  * Its schema must be `version`, its tables those of `tables` with as many rows, and each `builtin_files` record must
- * find its file with the same sha256. The temporary folder goes either way.
+ * find its file with the same sha256, but for the ones `recorded` excuses (`CopyJob`). The temporary folder goes either way.
  */
-export async function checkCopy(dir: string, version: number, tables: Record<string, number>, temp?: string): Promise<CopyCheck> {
+export async function checkCopy(dir: string, version: number, tables: Record<string, number>, temp?: string, recorded?: string[]): Promise<CopyCheck> {
   const trial = temp ?? mkdtempSync(join(tmpdir(), 'even-keel-check-'))
   try {
     cpSync(dir, trial, { recursive: true })
@@ -114,8 +130,8 @@ export async function checkCopy(dir: string, version: number, tables: Record<str
       if (differ.length > 0) {
         throw new Error(`rows differ: ${differ.map((name) => `${name} has ${counted[name] ?? 'no table'} of ${tables[name] ?? 'none'}`).join(', ')}`)
       }
-      const files = Object.hasOwn(counted, 'builtin_files') ? await checkFiles(db, filesDirOf(trial)) : 0
-      return { at: new Date().toISOString(), version, tables: counted, files }
+      const { files, removed } = Object.hasOwn(counted, 'builtin_files') ? await checkFiles(db, filesDirOf(trial), recorded) : { files: 0, removed: [] }
+      return { at: new Date().toISOString(), version, tables: counted, files, ...(removed.length > 0 ? { removed } : {}) }
     } finally {
       await db.close()
     }
@@ -124,16 +140,19 @@ export async function checkCopy(dir: string, version: number, tables: Record<str
   }
 }
 
-async function checkFiles(db: PGlite, dir: string): Promise<number> {
+async function checkFiles(db: PGlite, dir: string, recorded?: string[]): Promise<{ files: number; removed: string[] }> {
   const { rows } = await db.query<{ sha256: string }>('select distinct sha256 from builtin_files order by sha256')
   const bad: string[] = []
+  const removed: string[] = []
   for (const { sha256 } of rows) {
     const path = join(dir, sha256)
-    if (!existsSync(path)) bad.push(`${sha256} is missing`)
-    else if ((await hashOf(path)) !== sha256) bad.push(`${sha256} has other bytes`)
+    if (!existsSync(path)) {
+      if (recorded === undefined || recorded.includes(sha256)) bad.push(`${sha256} is missing`)
+      else removed.push(sha256)
+    } else if ((await hashOf(path)) !== sha256) bad.push(`${sha256} has other bytes`)
   }
   if (bad.length > 0) throw new Error(`attachments: ${bad.join(', ')}`)
-  return rows.length
+  return { files: rows.length - removed.length, removed }
 }
 
 async function hashOf(path: string): Promise<string> {
@@ -166,7 +185,8 @@ export function ownCopies(dir: string): OwnCopy[] {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-function checkOf(path: string): CopyCheck | null {
+/** The check of the copy in the folder `path`; `null` — no checked copy is there. */
+export function checkOf(path: string): CopyCheck | null {
   try {
     const parsed = JSON.parse(readFileSync(join(path, CHECK_FILE), 'utf8')) as Partial<CopyCheck>
     return typeof parsed.at === 'string' && typeof parsed.version === 'number' ? (parsed as CopyCheck) : null

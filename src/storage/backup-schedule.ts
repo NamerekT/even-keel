@@ -1,17 +1,17 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { fail, notice, type Notice } from '../notice/notice.js'
-import { BackupError, backupDirOf, lastChecked, makeCopy, ownName, rotate, type CopyCheck, type CopyJob } from './backup.js'
-import { DEFAULT_BACKUP_KEEP, MAX_BACKUP_KEEP, type BackupView } from './backup-model.js'
+import { BackupError, checkOf, lastChecked, ownName, rotate, type CopyCheck, type CopyJob } from './backup.js'
+import type { BackupView } from './backup-model.js'
 import { rowsTextOf } from './copy.js'
-import { databaseVersion, type BeforeSteps, type Database } from './database.js'
-import { databaseDirOf, filesDirOf, memoryDirOf } from './owner.js'
+import { databaseVersion, type Database } from './database.js'
+import type { SavedRows } from './saved-rows.js'
 
 // The service's daily copy of the state database (BTN-1083): the rows are read here, the copy is written and checked
-// on its own thread. `docs/storage/backup.md`.
+// on its own thread. So is the copy of the rows the start saved before the schema steps (BTN-2286). `docs/storage/backup.md`.
 
 const MINUTE = 60_000
 export const BACKUP_FIRST_LOOK_MS = 5 * MINUTE
@@ -33,6 +33,8 @@ export interface BackupsOptions {
   files: string
   /** The memory repositories' folder of the database. */
   memory?: string
+  /** The rows saved before schema steps that are no copy yet, oldest first (`savedRows`). */
+  saved?: () => SavedRows[]
   /** Read at each copy and each view: the settings change on the fly. */
   settings: () => BackupSettings
   /** Writes and checks the copy away from the event loop; `signal` aborts it at the service's stop. */
@@ -48,12 +50,16 @@ export class Backups {
   private running: Promise<void> | null = null
   private failure: Notice | null = null
   private failedAt = 0
+  /** Of the saved rows' copy, apart from the daily one's: a daily copy that succeeds does not make up for it. */
+  private savedFailure: Notice | null = null
+  private savedFailedAt = 0
   private last: { dir: string; at: string | null } | null = null
   private readonly abort = new AbortController()
 
   constructor(private readonly options: BackupsOptions) {}
 
   start(): void {
+    void this.copySaved()
     this.timer = setTimeout(() => this.tick(), BACKUP_FIRST_LOOK_MS)
     this.timer.unref()
   }
@@ -65,18 +71,22 @@ export class Backups {
     await this.running
   }
 
-  /** The copy made before the schema steps at the start failed: shown until a copy succeeds, the first look tries one. */
+  /** The rows were not saved before the schema steps at the start: shown until a copy succeeds. */
   failedAtStart(failure: Notice): void {
     this.failure = failure
   }
 
   view(): BackupView {
     const { dir } = this.options.settings()
-    return { dir, at: this.lastAt(dir), running: this.running !== null, failure: this.failure }
+    return { dir, at: this.lastAt(dir), running: this.running !== null, failure: this.failure ?? this.savedFailure }
   }
 
-  /** Makes a copy when the newest checked one is older than a day, unless a failed one waits for its retry. */
+  /**
+   * Makes the copies of the saved rows, then the daily one when the newest checked copy is older than a day; a failed
+   * one waits for its retry.
+   */
   async look(): Promise<void> {
+    await this.copySaved()
     if (this.running !== null || this.abort.signal.aborted) return
     const now = this.now().getTime()
     const { dir } = this.options.settings()
@@ -84,14 +94,17 @@ export class Backups {
     const at = this.lastAt(dir)
     if (at !== null && now - Date.parse(at) < BACKUP_EVERY_MS) return
     if (this.failedAt > 0 && now - this.failedAt < BACKUP_RETRY_MS) return
-    this.begin()
+    this.begin(() => this.copy())
     await this.running
   }
 
-  /** Starts a copy and returns at once; refused while one runs. */
+  /** Starts a copy, after those of the saved rows, and returns at once; refused while one runs. */
   copyNow(): void {
     if (this.running !== null) throw fail('storage.backupRunning', {})
-    this.begin()
+    this.begin(async () => {
+      await this.copies()
+      if (!this.abort.signal.aborted) await this.copy()
+    })
   }
 
   /** The copy under way, if any, ended. */
@@ -107,13 +120,69 @@ export class Backups {
     })
   }
 
-  private begin(): void {
-    this.running = this.copy().finally(() => {
+  private async copySaved(): Promise<void> {
+    if (this.running !== null || this.abort.signal.aborted || this.saved().length === 0) return
+    if (this.savedFailedAt > 0 && this.now().getTime() - this.savedFailedAt < BACKUP_RETRY_MS) return
+    this.begin(() => this.copies())
+    await this.running
+  }
+
+  private begin(work: () => Promise<void>): void {
+    this.running = work().finally(() => {
       this.running = null
       this.last = null
       this.options.changed()
     })
     this.options.changed()
+  }
+
+  /** A copy of each file of saved rows, named by the time they were read; the file goes only once its copy is checked. */
+  private async copies(): Promise<void> {
+    const { db, files, memory, run, log } = this.options
+    for (const { file, name, version } of this.saved()) {
+      if (this.abort.signal.aborted) return
+      const { dir, keep } = this.options.settings()
+      const target = join(dir, name)
+      try {
+        // A checked copy already there: the service ended before it removed the file.
+        if (checkOf(target) === null) {
+          rmSync(target, { recursive: true, force: true })
+          mkdirSync(dir, { recursive: true })
+          const { rows } = await db.query<{ sha256: string }>('select distinct sha256 from builtin_files')
+          const recorded = rows.map(({ sha256 }) => sha256)
+          const check = await run({ rows: { file }, version, dir: target, files, memory, recorded }, this.abort.signal)
+          const lost = check.removed === undefined ? '' : `, ${check.removed.length} more deleted since the rows were read`
+          log(`storage: the copy before the schema steps from ${version} is checked in ${target}: ${check.files} files${lost}`)
+        }
+      } catch (error) {
+        rmSync(target, { recursive: true, force: true })
+        if (this.abort.signal.aborted) return
+        this.savedFailure = this.failed(`the copy before the schema steps from ${version} into ${target}`, error, `; its rows stay in ${file}`)
+        this.savedFailedAt = this.now().getTime()
+        return
+      }
+      this.failure = null
+      this.failedAt = 0
+      try {
+        rmSync(file, { force: true })
+        const gone = rotate(dir, keep)
+        if (gone.length > 0) log(`storage: removed the older copies ${gone.join(', ')}`)
+      } catch (error) {
+        log(`storage: ${file} or an older copy is not removed: ${messageOf(error)}`)
+      }
+    }
+    this.savedFailure = null
+    this.savedFailedAt = 0
+  }
+
+  private failed(what: string, error: unknown, after = ''): Notice {
+    const stage = error instanceof BackupError ? error.stage : 'copy'
+    this.options.log(`storage: ${what} failed at the ${stage}: ${messageOf(error)}${after}`)
+    return notice(stage === 'check' ? 'storage.backupCheckFailed' : 'storage.backupFailed', {})
+  }
+
+  private saved(): SavedRows[] {
+    return this.options.saved?.() ?? []
   }
 
   private async copy(): Promise<void> {
@@ -135,9 +204,7 @@ export class Backups {
     } catch (error) {
       if (target !== null) rmSync(target, { recursive: true, force: true })
       if (this.abort.signal.aborted) return
-      const stage = error instanceof BackupError ? error.stage : 'copy'
-      log(`storage: the backup into ${target ?? dir} failed at the ${stage}: ${error instanceof Error ? error.message : String(error)}`)
-      this.failure = notice(stage === 'check' ? 'storage.backupCheckFailed' : 'storage.backupFailed', {})
+      this.failure = this.failed(`the backup into ${target ?? dir}`, error)
       this.failedAt = this.now().getTime()
     }
   }
@@ -152,54 +219,7 @@ export class Backups {
   }
 }
 
-let startFailure: Notice | null = null
-
-/** The failure of the copy made before the schema steps, once: the service's `Backups` shows it. */
-export function takeStartFailure(): Notice | null {
-  const failure = startFailure
-  startFailure = null
-  return failure
-}
-
-/**
- * The copy made at the start before an existing database takes new schema steps, on its old schema: in this thread,
- * the service does not run yet. The settings are read from their rows as they are; a failure does not stop the start.
- */
-export function copyBeforeSteps(stateDir: string, log: (line: string) => void): BeforeSteps {
-  return async (db, from) => {
-    const { dir, keep } = await storedSettings(db, stateDir)
-    const target = join(dir, ownName(new Date(), from))
-    try {
-      mkdirSync(dir, { recursive: true })
-      const check = await makeCopy({ rows: await rowsTextOf(db), version: from, dir: target, files: filesDirOf(databaseDirOf(stateDir)), memory: memoryDirOf(databaseDirOf(stateDir)) })
-      const gone = rotate(dir, keep)
-      log(`storage: the copy before the schema steps from ${from} is checked in ${target}: ${check.files} files${gone.length > 0 ? `; removed ${gone.join(', ')}` : ''}`)
-    } catch (error) {
-      rmSync(target, { recursive: true, force: true })
-      const stage = error instanceof BackupError ? error.stage : 'copy'
-      log(`storage: the copy before the schema steps from ${from} into ${target} failed at the ${stage}, the start goes on: ${error instanceof Error ? error.message : String(error)}`)
-      startFailure = notice(stage === 'check' ? 'storage.backupCheckFailed' : 'storage.backupFailed', {})
-    }
-  }
-}
-
-async function storedSettings(db: Database, stateDir: string): Promise<BackupSettings> {
-  const values = new Map<string, unknown>()
-  try {
-    const { rows } = await db.query<{ key: string; value: string }>(
-      "select key, value from setting_values where key in ('backup.dir', 'backup.keep') and project_id is null and qualifier = ''",
-    )
-    for (const { key, value } of rows) values.set(key, JSON.parse(value))
-  } catch {
-    // A schema from before the settings' rows, or a value that does not parse: the defaults.
-  }
-  const dir = values.get('backup.dir')
-  const keep = values.get('backup.keep')
-  return {
-    dir: backupDirOf(stateDir, typeof dir === 'string' && isAbsolute(dir) ? dir : null),
-    keep: Number.isInteger(keep) && (keep as number) >= 1 && (keep as number) <= MAX_BACKUP_KEEP ? (keep as number) : DEFAULT_BACKUP_KEEP,
-  }
-}
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const fromSources = import.meta.url.endsWith('.ts')
 // The sources under tsx, the compiled `dist/src/storage/` from the build.
@@ -215,6 +235,8 @@ export type CopyAnswer = { check: CopyCheck } | { stage: BackupError['stage']; e
 /** `Backups`' `run` of the service: the copy on its own thread, terminated on abort. */
 export function copyOnThread(job: CopyJob, signal: AbortSignal): Promise<CopyCheck> {
   return new Promise((resolve, reject) => {
+    // The service stopped while the rows were read: `abort` does not fire again.
+    if (signal.aborted) return reject(new BackupError('copy', 'the service is stopping'))
     const thread = new Worker(workerFile, { workerData: job, execArgv: workerArgv })
     let answer: CopyAnswer | null = null
     const onAbort = () => void thread.terminate()

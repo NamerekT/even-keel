@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { copyBeforeSteps } from '../storage/backup-schedule.js'
+import { savedRowsDirOf, saveRowsBeforeSteps } from '../storage/saved-rows.js'
 import type { Database } from '../storage/database.js'
 import { assembleBackups, assembleChainControl, assembleStartChain } from './hub-bootstrap.js'
 
@@ -61,9 +61,9 @@ describe('the backups of the hub', () => {
 
   const assembled = () => assembleBackups({ db: {}, attachmentsDir: join(stateDir, 'files'), configStore: { current: { backup: { dir: null, keep: 3 } } }, stateChanged: () => {} } as never)
 
-  it('show the page that the copy before the schema steps failed at the start', async () => {
-    writeFileSync(join(stateDir, 'backups'), 'a file where the folder would be')
-    await copyBeforeSteps(stateDir, () => {})({ query: async () => ({ rows: [] }) } as unknown as Database, 5)
+  it('show the page that the rows were not saved before the schema steps at the start', async () => {
+    writeFileSync(savedRowsDirOf(stateDir), 'a file where the folder would be')
+    await saveRowsBeforeSteps(stateDir, () => {})({ query: async () => ({ rows: [] }) } as unknown as Database, 5)
 
     expect(assembled().view().failure).toMatchObject({ code: 'storage.backupFailed' })
   })

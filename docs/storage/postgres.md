@@ -45,7 +45,7 @@ So code that needs several reads calls them together (`Promise.all`), as `withRe
 1. Connect and take the lock. No answer is `storage.serverUnreachable`, a refused sign-in `storage.serverRefused`: both are a `ServerWaitError`, so the page shows them and the start tries again every 3 seconds (`src/storage/startup.ts`).
 2. `serverVersion`: a server older than 15 (`storage.serverOld`), another encoding than UTF8 (`storage.serverEncoding`) or tables of something else (`storage.serverForeign`) block the start; as with a wrong variable (`storage.serverSettings`), the start waits without a timer for the blocked page's form ("From the page" below), which wakes it (`FIXED_BY_FORM`, `src/storage/startup.ts`). Tables of extensions do not count.
 3. An empty database while the folder has a state — `pgdata/` or the files of v0.1 — is `storage.notTransferred`, also waited on: the hub never starts as a new one next to an existing state, and goes on by itself once `to-postgres` has run.
-4. The steps, each in its transaction, with the checked copy before them as in the folder ([`backup.md`](backup.md#before-schema-steps)).
+4. The steps, each in its transaction, with the rows saved before them for a checked copy, as in the folder ([`backup.md`](backup.md#before-schema-steps)).
 
 ## A connection lost while running
 
