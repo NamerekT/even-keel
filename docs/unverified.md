@@ -465,6 +465,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 520 | [A list of choices as a sheet on a phone](unverified/page.md#a-list-of-choices-as-a-sheet-on-a-phone-btn-2247) | anyone who picks from a list on a phone | the keyboard covers the rows or the search, or a tap picks nothing; hide the keyboard, or turn the phone, where the list opens beside the field | BTN-1327 |
 | 521 | [A toast swiped away on a real phone](unverified/page.md#a-toast-swiped-away-on-a-real-phone-btn-2248) | anyone who swipes a notification on a phone by their own thumb | the toast comes back, or the swipe goes "Back" instead: press "Close" | BTN-2238 |
 | 522 | [A picture put into the visual editor of a real service](unverified/page.md#a-picture-put-into-the-visual-editor-of-a-real-service-btn-2254) | anyone who puts a picture into a built-in task's description in Preview | the name stays in the picture's place, or the saved text lacks the picture: put it in through Markdown | — |
+| 523 | [Backlog tasks sent into the chain from a real phone](unverified/page.md#backlog-tasks-sent-into-the-chain-from-a-real-phone-btn-2257) | anyone who sends a backlog task into the chain on a phone with the search's keyboard up | the keyboard covers the toast, or "Show" stops short of the task; close the backlog and find the task in the chain | — |
 
 ### Waiting for the event / not checked by choice
 

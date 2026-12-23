@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChainBlock } from '../state.js'
-import { CHAIN_MORE, CHAIN_PAGE, droppedOrder, milestonePage, staysInView } from './chainPage.js'
+import { CHAIN_MORE, CHAIN_PAGE, droppedOrder, milestonePage, staysInView, stepsTo } from './chainPage.js'
 
 interface Row {
   id: string
@@ -62,6 +62,13 @@ describe('milestonePage', () => {
     const page = milestonePage(blocks, 0, { keeps, focus: `T-${CHAIN_PAGE + 20}` })
     expect(page.head).toHaveLength(CHAIN_PAGE + 2 * CHAIN_MORE)
     expect(milestonePage(blocks, 0, { keeps, focus: `T-${CHAIN_PAGE + 1}` }).head).toHaveLength(CHAIN_PAGE + CHAIN_MORE)
+  })
+
+  it('says how many presses show a row, so the page stays open once the row is no longer pointed at', () => {
+    const blocks = rows(CHAIN_PAGE + 40)
+    expect([1, CHAIN_PAGE, CHAIN_PAGE + 1, CHAIN_PAGE + 20].map((at) => stepsTo(blocks, `T-${at}`))).toEqual([0, 0, 1, 2])
+    expect(stepsTo(blocks, 'T-999')).toBe(0)
+    expect(ids(milestonePage(blocks, stepsTo(blocks, `T-${CHAIN_PAGE + 20}`), { keeps }).head)).toContain(`T-${CHAIN_PAGE + 20}`)
   })
 
   it('does not count an uncounted row toward the page and hides it past the cut', () => {

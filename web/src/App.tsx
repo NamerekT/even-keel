@@ -12,6 +12,7 @@ import { MachineLoginDialog } from './layout/MachineSignIns.js'
 import { AddMachineDialog } from './layout/AddMachineDialog.js'
 import { MachineArrivalToast } from './layout/MachineArrival.js'
 import { ChainRefusalToast } from './layout/ChainRefusalToast.js'
+import { EnteredChainToast } from './layout/EnteredChainToast.js'
 import { MachineRequestDialog } from './layout/MachineRequest.js'
 import { MachineFilterProvider } from './layout/MachineFilter.js'
 import { MachinePanel } from './layout/MachinePanel.js'
@@ -138,6 +139,7 @@ export function App() {
         <EventToasts />
         <MachineArrivalToast />
         <ChainRefusalToast />
+        <EnteredChainToast />
       </ToastStack>
     </div>
     </MachineFilterProvider>

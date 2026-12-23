@@ -8,7 +8,7 @@ import { chainRefusal } from '../chainRefusal.js'
 import { blockMetered, type ChainBlock, type Ghost, type ReadyButton, type TaskLinks } from '../state.js'
 import { ARCHIVE_PAGE, archiveView } from '../ui/archive.js'
 import { inOrder, underWayFirst, withOrder } from '../ui/chainOrder.js'
-import { isStopName, isTaskRow, placeAfter, regrouped, stopGaps, stopIdOf, stopMoves } from '../ui/chainStops.js'
+import { isStopName, isTaskRow, placeAfter, regrouped, stopGaps, stopIdOf, stopMoves, taskNumbers } from '../ui/chainStops.js'
 import { ChevronIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
 import { landingIndex, revealElement } from '../ui/landing.js'
@@ -21,7 +21,7 @@ import { placeLeaving, type Mark, type Motion, type Slot } from '../ui/motion.js
 import { firstGroup, type GroupTone } from '../ui/runningGroup.js'
 import { useRowGlide } from './useRowGlide.js'
 import { useRowSizes } from './useRowSizes.js'
-import { droppedOrder, milestonePage, staysInView, type MilestonePage } from '../ui/chainPage.js'
+import { droppedOrder, milestonePage, staysInView, stepsTo, type MilestonePage } from '../ui/chainPage.js'
 import { relatives } from '../ui/reorder.js'
 import './chain.css'
 import { ChangelogButton } from './ChangelogDialog.js'
@@ -160,15 +160,24 @@ export function ChainList(props: Props) {
     arriving: arrival !== null,
     empty,
   })
-  // A ghost or an arrival behind a milestone's button stays there: only the address's focus opens the page (BTN-1188).
+  // A ghost or an arrival behind a milestone's button stays there: only the address's focus (BTN-1188) and the arrival
+  // the person asked to see (BTN-2257) open the page.
+  const sought = arrival?.asked === true ? arrival.id : null
   const pages = view.sections.map((section) =>
-    milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: (block) => block.stop !== undefined || staysInView(block), counts: (block) => !stands(block), focus }),
+    milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: (block) => block.stop !== undefined || staysInView(block), counts: (block) => !stands(block), focus: sought ?? focus }),
   )
+  // The page opened for it stays open once its mark is over.
+  useEffect(() => {
+    const section = sought === null ? undefined : view.sections.find((each) => each.blocks.some((block) => block.id === sought))
+    if (section === undefined) return
+    const steps = stepsTo(section.blocks.filter((block) => !stands(block)), sought!)
+    setMore((current) => (steps <= (current.get(pageKey(section)) ?? 0) ? current : new Map(current).set(pageKey(section), steps)))
+  }, [sought])
   const rows = pages.map((page) => [...page.head, ...page.kept])
   const blocks = rows.flat()
   const shown = new Set([...archive.archived, ...blocks].map((block) => block.id))
   const open = new Set(linkedIds(ordered))
-  const numbers = new Map(view.sections.flatMap((section) => section.blocks).filter(isTaskRow).map((block, index) => [block.id, index + 1]))
+  const numbers = taskNumbers(view.sections.flatMap((section) => section.blocks))
   const [hovered, setHovered] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   // Each view of the feed and each machine's keeps its own last frame: a switch of the view is no motion of the chain.

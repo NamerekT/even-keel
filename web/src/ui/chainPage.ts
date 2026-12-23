@@ -29,12 +29,17 @@ export function staysInView(block: Pick<ChainBlock, 'current' | 'question' | 'la
   return block.current || block.question || block.lamp === 'error' || blockMetered(block)
 }
 
+/** How many presses of the button it takes to show the row; `blocks` — the counted rows of its milestone. */
+export function stepsTo(blocks: readonly { id: string }[], row: string): number {
+  const at = blocks.findIndex((block) => block.id === row)
+  return at < CHAIN_PAGE ? 0 : Math.ceil((at + 1 - CHAIN_PAGE) / CHAIN_MORE)
+}
+
 /** One milestone's rows cut at `CHAIN_PAGE` plus `more` presses of `CHAIN_MORE`. */
 export function milestonePage<T extends { id: string }>(blocks: T[], more: number, rules: PageRules<T>): MilestonePage<T> {
   const counts = rules.counts ?? (() => true)
   const counted = blocks.filter(counts)
-  const target = rules.focus === undefined ? -1 : counted.findIndex((block) => block.id === rules.focus)
-  const steps = Math.max(more, target < CHAIN_PAGE ? 0 : Math.ceil((target + 1 - CHAIN_PAGE) / CHAIN_MORE))
+  const steps = Math.max(more, rules.focus === undefined ? 0 : stepsTo(counted, rules.focus))
   const limit = CHAIN_PAGE + steps * CHAIN_MORE
   const head: T[] = []
   const kept: T[] = []

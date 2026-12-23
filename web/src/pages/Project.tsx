@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { TrackerView } from '../../../src/tracker/health.js'
 import { formatAgo } from '../format.js'
+import { enteredChain } from '../enteredChain.js'
 import { say, t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { useMachineFilter } from '../layout/MachineFilter.js'
@@ -50,11 +51,12 @@ import { ChatsChip, ChatsPanel } from './ChatsPanel.js'
 import { CardOverContext } from './ChatTaskRefs.js'
 import { useProjectChats } from './useProjectChats.js'
 import { FeedSwitch } from './FeedSwitch.js'
-import { chainCalls, feedView, parentBlocks, parentsTo } from '../parents.js'
+import { chainCalls, chainTo, feedView, parentBlocks, parentsTo } from '../parents.js'
 import { BUILTIN } from '../../../src/builtin/model.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { emptyMilestones } from '../ui/addGhost.js'
-import { withStops } from '../ui/chainStops.js'
+import { underWayFirst } from '../ui/chainOrder.js'
+import { taskNumbers, withStops } from '../ui/chainStops.js'
 import { stopStrip } from './ChainStop.js'
 import { RunStrip, type RunLine } from './RunStrip.js'
 import { useProjectMilestones } from './useProjectMilestones.js'
@@ -96,6 +98,9 @@ import './project.css'
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
 const badgeDialogChunk = chunkOf(async () => (await import('./BadgeDialog.js')).BadgeDialog)
 const projectPackagesChunk = chunkOf(async () => (await import('../tools/ProjectPackages.js')).ProjectPackages)
+
+/** The backlog of a narrow screen covers the chain: a ghost under it would only scroll the page unseen. */
+const NO_AIM = () => {}
 
 export function Project({ state, project: key }: { state: EvenKeelState; project: string }) {
   const location = useLocation()
@@ -152,7 +157,17 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   useEffect(() => {
     if (focus !== '') document.getElementById(focus)?.scrollIntoView({ block: 'nearest' })
   }, [focus])
-  const arrival = useArrival(state, key, blocks, close)
+  const showEntered = useRef<(task: string) => void>(() => {})
+  const onCovered = useCallback(
+    (task: string) => enteredChain.set({ task, place: taskNumbers(underWayFirst(machineBlocks)).get(task), show: () => showEntered.current(task) }),
+    [machineBlocks],
+  )
+  const arrival = useArrival(state, key, blocks, onCovered)
+  showEntered.current = (task) => {
+    navigate(chainTo(location.search))
+    arrival.show(task)
+  }
+  useEffect(() => () => enteredChain.set(null), [key])
   // The stats know a project by its key (Tally), not by its id.
   const statsKey = state.projectKeys[key] ?? key
   const strip = useStrip(statsKey, projectSlot(state, key))
@@ -351,7 +366,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
               links={links}
               onCard={openCard}
               onClose={close}
-              onPoint={arrival.point}
+              onPoint={narrow ? NO_AIM : arrival.point}
               leaving={arrival.leaving}
               onMove={(task) => arrival.move(task.id, task.title)}
               onSettled={arrival.settle}

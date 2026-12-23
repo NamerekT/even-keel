@@ -71,6 +71,8 @@ On GitHub and GitLab, which have no backlog status, the backlog is the open issu
 
 The backlog panel shows a task's provider and model next to its key when its card set them, and has a search field under its head: it keeps the tasks whose key, title, provider and model or milestone hold every word typed, with the found words marked in the rows, and Escape clears it before it closes the panel. A long backlog shows its first 50 tasks and a **More** button for the next 50.
 
+On a phone the panel covers the chain. After **Into the chain** it stays open with your search, so you can send several tasks in a row; a note at the bottom says which number the task took, and **Show** in it closes the panel and scrolls to the task.
+
 ### Outside the chain
 
 The switch above the chain has a third view, the crossed-out eye: the open tasks that are neither in the chain nor in the backlog.
