@@ -31,6 +31,8 @@ const PAGES = {
     <button onclick="box.classList.add('on'); box.onanimationend = () => { ended.textContent += 'x'; box.remove() }">Go</button><div id="box"></div><p id="ended"></p>`,
   '/ends': `<title>Ends</title><style>${BOX} @keyframes out { to { opacity: .1 } } #box.on { animation: out .2s }</style>
     <button onclick="box.classList.add('on')">Go</button><div id="box"></div><p id="ended"></p><script>box.onanimationend = () => { ended.textContent += 'x' }</script>`,
+  '/eval': `<title>Eval</title><style>${BOX} @keyframes spin { to { transform: rotate(360deg) } } #box { animation: spin .5s linear infinite }</style><div id="box"></div>
+    <script>eval("setTimeout(function busy() { const end = performance.now() + 120; while (performance.now() < end); }, 300)")</script>`,
   '/shows': `<title>Shows</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.className = p.value; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>`,
 }
 
@@ -151,6 +153,23 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     expect(text).toContain('spin on div#box has no end')
     expect(text).not.toContain('there was one run')
     expect(picture).toBeDefined()
+  })
+
+  it("blames the page's script without a file, never the recorder", async () => {
+    await tab.open(`${local.origin}/eval`)
+    const cdp = await tab.page.context().newCDPSession(tab.page)
+    // At full speed the recorder's callbacks are too short to be reported at all.
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 40 })
+    // The page's inline script, named by its address, is long enough on a slow machine only.
+    const held = async () => new Set((await tab.page.evaluate<Seen>(finish(ROOM_MS))).long.flatMap(({ script }) => (script === undefined ? [] : [script.replace(/^\d+ ms in /, '')])).filter((each) => !each.startsWith(local.origin)))
+    await tab.page.evaluate(record(true))
+    await tab.page.mouse.move(50, 60)
+    // The page's timer may still be ahead at the start of this run.
+    expect([...(await held())].filter((each) => each !== 'busy')).toEqual([])
+    await cdp.send('Page.enable')
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: record(true) })
+    await tab.page.reload()
+    expect(await held()).toEqual(new Set(['busy']))
   })
 
   it('hides a password in its words, and takes its cover off', async () => {
