@@ -1,0 +1,54 @@
+# The browser tab in the side panel
+
+A page of the session's browser, live beside its chat (BTN-2221): a person sees it, drives it and opens tabs of their own. The panel around it is in [`side-panel.md`](side-panel.md), the way of the frames and who drives the tab in [`../../browser/live.md`](../../browser/live.md).
+
+## The parts
+
+| File (`web/src/pages/`) | What is in it |
+| --- | --- |
+| `LiveTab.tsx` | the tab: its watch, its states, the row of controls, the foot |
+| `LivePicture.tsx` | the picture on a canvas, the mouse, the fingers, the keyboard, the agent's cursor |
+| `liveInput.ts` | keys, clicks and typed text as the channel's input |
+| `LiveFiles.tsx` | the card of a file choice, the files the page gave |
+| `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
+| `PageCards.tsx` | the browser's calls in the feed |
+| `panelKinds.ts` | registers the kind `page` |
+
+- **The chat of the tabs.** `TabHost` is `null` in a transcript that is only read: no `+`, no cards in the feed, a remembered tab says it is closed. The service refuses such a session too (`tabPlace`).
+- **Only the active tab is watched.** Another tab, a closed panel and a hidden window close the stream: the component goes, or `watchTab` sees the page hidden.
+- **The title** is the person's name for the tab, else the agent's own, else the page's title, else its host (`tabTitle`). `main`, `tab-2` and `popup-1` are no names. A name is written by a double click or F2, kept on the machine by the input `name`, and an empty one gives the tab back its title.
+- **The address** goes into `ChatTab.url`, so a tab closed on the machine opens again where it was. An address of this computer (`localhost`) opens in the person's browser only when the page itself is open by such a name and the session is on the hub's machine; otherwise the button is grey and its tip says why (`opensHere`).
+
+## The picture
+
+- **The size.** The page takes the size of the panel's box once the edge is let go (`TabFrame`'s `onSize`). The foot names the size the page has, from its frames: a second window on the same tab may have set another, and the picture is then scaled down to fit, never up. The foot is there in every state, or the box would change its height and the page its size with it.
+- **The keyboard** goes to a text field out of sight, so that a paste, a copy, a composition and a phone's keyboard work as in any field. The field takes the focus with a press on the picture, and a blue frame shows it. Every key is the page's then, Escape too: Even Keel's own work again after Shift+Escape, which moves the focus to the tab's name.
+- **A copy** takes the selection the page told of (`PageState.selection`) into the person's clipboard, by Ctrl+C or Cmd+C and by the button that stands in the row while something is selected.
+- **On a phone** a finger is the page's own: it presses and scrolls there. The phone's keyboard comes by its own button in the row, since the page does not say whether the press put the focus into a field.
+- **Lists the browser draws in a window of its own** — an open `<select>`, a calendar — are not in the picture (BTN-2316). The arrows and Enter choose in them unseen.
+
+## Over the picture and under it
+
+- The consent for this tab ([`consent.md`](../../browser/consent.md)), the choice of files the page waits for and the address that did not open stand over the picture, one under another. The consent is in the chat too; an answer to either takes both away.
+- The files the page gave stand in a row over the foot, the newest first.
+
+## The states
+
+| What came | What the tab shows |
+| --- | --- |
+| nothing yet | the loader until the first frame |
+| `lost` | the last picture faded, "connecting again" in the foot |
+| `browser.noTab`, `browser.tabClosed`, `browser.tabCrashed` | what happened and **Open again**, with the last address |
+| `browser.noEngine` | **Install the browser**; the tab then tries every 5 s and opens by itself. A download that failed is told why |
+| `browser.machineOffline`, `browser.machineOld` and the rest | the notice with **Retry** |
+
+A new tab that did not open stands in the strip all the same and says why (`takeRefusal`): a button that does nothing would say less. Tabs of files do not depend on any of it.
+
+## In the feed
+
+A call of the browser's tools carries `FeedLine.page` (`pageCallOf`, `src/sessions/page-call.ts`): what it did, the tab, the address and the kinds of its steps, never what was typed. A folded group counts the steps, "Did 8 steps in the browser", and each row says them in words. Under a group stand the cards of the pages it opened and did not close again, whether the group is folded or not; a press shows the tab.
+
+## Seeing it
+
+- `dev:fake` with `?panel=live` and the other states of [`chain-states.md`](../fake-states/chain-states.md): the page there is drawn, and answers to clicks and keys.
+- `?panel=real` with a real browser and without a session: `npx tsx scripts/tab-bench.ts`, then `EVEN_KEEL_URL=http://127.0.0.1:5198 npm run dev:fake`. The bench has a page of fields to try and takes the agent's steps by `POST :5198/agent`.
