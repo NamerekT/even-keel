@@ -53,7 +53,8 @@ jobs:
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
     runs-on: ${{ inputs.runner || 'macos-latest' }}
-    timeout-minutes: 20
+    # As e2e: a slow Intel runner was still at the tests at 20 with nothing hung (2026-12-23).
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
@@ -91,7 +92,7 @@ jobs:
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
     runs-on: ${{ inputs.runner || 'macos-latest' }}
-    # Above the other jobs' 20: the doubled timeouts and a retry may take a slow shard past them.
+    # Above the service job's 20: the doubled timeouts and a retry may take a slow shard past them.
     timeout-minutes: 30
     strategy:
       fail-fast: false

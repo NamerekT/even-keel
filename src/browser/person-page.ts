@@ -100,6 +100,25 @@ export const OFFERS = `(element) => {
   return { type: 'select', name, value: String(element.selectedIndex), options, min: '', max: '', step: '' }
 }`
 
+/**
+ * Closes the open list of a `<select>`; `false` — the field is another one. Not by Escape: on macOS the list is a menu of
+ * the system, so the key would reach the page and leave the list open. Chromium closes either kind at once when the field
+ * loses its box, and with the box back in the same task the page gets no event and the field keeps the focus.
+ */
+export const CLOSE_LIST = `(element) => {
+  if (element.localName !== 'select') return false
+  const { style } = element
+  const styled = element.hasAttribute('style')
+  const [display, priority] = [style.getPropertyValue('display'), style.getPropertyPriority('display')]
+  style.setProperty('display', 'none', 'important')
+  getComputedStyle(element).display
+  // Not the attribute's text: a page that forbids inline styles would not take it back.
+  if (display === '') style.removeProperty('display')
+  else style.setProperty('display', display, priority)
+  if (!styled) element.removeAttribute('style')
+  return true
+}`
+
 /** Gives such a field the person's value, told to the page as their own pick would be; whether it took it. */
 export const PICK = `(element, value) => {
   if (!element.isConnected || element.disabled) return false
