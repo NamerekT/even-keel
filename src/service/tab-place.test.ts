@@ -3,7 +3,7 @@ import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { API_VERSION } from '../link/protocol.js'
 import type { MachineAbout } from '../link/view.js'
-import { tabPlace, type TabPlaceDeps } from './tab-place.js'
+import { sessionPlace, tabPlace, type TabPlaceDeps } from './tab-place.js'
 
 const CHAT = 'chat-0123456789ab'
 const launch = (sessionId: string, task: string): LaunchEntry => ({ at: '2026-12-22T10:00:00.000Z', project: 'p1', task, sessionId })
@@ -12,7 +12,7 @@ function bench(over: Partial<TabPlaceDeps> = {}) {
   const opened: Array<{ where: string; tab: TabTarget }> = []
   const open = (where: string) => async (tab: TabTarget) => {
     opened.push({ where, tab })
-    return { input: () => {}, close: () => {} }
+    return { input: () => {}, upload: async () => '', choose: async () => {}, close: () => {} }
   }
   const deps: TabPlaceDeps = {
     launches: [launch('s1', 'ABC-1'), launch('s2', 'ABC-2')],
@@ -29,7 +29,7 @@ function bench(over: Partial<TabPlaceDeps> = {}) {
     },
     ...over,
   }
-  const sink = { frame: async () => {}, ended: () => {} }
+  const sink = { frame: async () => {}, files: () => {}, ended: () => {} }
   return { deps, opened, sink }
 }
 const refused = (code: string, params: object = {}) => ({ notice: { code, params } })
@@ -70,5 +70,19 @@ describe('tabPlace', () => {
   it('names a machine of another build and one that is away, instead of waiting for it', async () => {
     await expect(tabPlace(bench({ machineOf: async () => 'old' }).deps, 's1', 'main')).rejects.toMatchObject(refused('browser.machineOld', { name: 'name of old' }))
     await expect(tabPlace(bench({ machineOf: async () => 'away' }).deps, 's1', 'main')).rejects.toMatchObject(refused('browser.machineOffline', { name: 'name of away' }))
+  })
+})
+
+describe('sessionPlace', () => {
+  it("names the machine of the session and the tab there, opening nothing", async () => {
+    const { deps, opened } = bench({ machineOf: async (session) => (session === 's1' ? 'laptop' : undefined) })
+    expect(await sessionPlace(deps, 's1', 'main')).toEqual({ machine: 'laptop', tab: { project: 'p1', task: 'ABC-1', name: 'main' } })
+    expect(await sessionPlace(deps, 's3', '')).toEqual({ machine: 'hub', tab: { project: 'p2', chat: CHAT, name: '' } })
+    expect(opened).toEqual([])
+  })
+
+  it('refuses what a tab to watch is refused', async () => {
+    await expect(sessionPlace(bench().deps, 's2', 'main')).rejects.toMatchObject(refused('answer.closed', { task: 'ABC-2' }))
+    await expect(sessionPlace(bench({ machineOf: async () => 'away' }).deps, 's1', 'main')).rejects.toMatchObject(refused('browser.machineOffline', { name: 'name of away' }))
   })
 })

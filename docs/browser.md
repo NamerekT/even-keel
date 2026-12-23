@@ -1,6 +1,6 @@
 # The browser of the sessions (BTN-2207, `src/browser/`)
 
-The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. On Even Keel's page a person sees what keeps the browser from starting, and the cards of what it waits for their yes to: foreign sites and risky presses ([browser/consent.md](browser/consent.md)). How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md). A kept secret typed by its name: [browser/secrets.md](browser/secrets.md).
+The `browser` package gives a session a headless Chromium on its own machine and eight tools to open a page, act on it, read what changed and see how it looks and moves. On Even Keel's page a person sees what keeps the browser from starting, and the cards of what it waits for their yes to: foreign sites and risky presses ([browser/consent.md](browser/consent.md)). How a person's page gets a tab's live picture and types into it: [browser/live.md](browser/live.md). A movement as a sheet of frames and one address in many cases: [browser/motion.md](browser/motion.md). A kept secret typed by its name: [browser/secrets.md](browser/secrets.md). Files both ways and a session's HTML as a tab: [browser/files.md](browser/files.md).
 
 ## Why
 
@@ -59,7 +59,7 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 
 | Tool | What it answers |
 | --- | --- |
-| `tab_open` | the list of the page: a line for each thing to read, a ref (`e12`) on what can be pressed or typed into; at most 6,000 characters |
+| `tab_open` | the list of the page: a line for each thing to read, a ref (`e12`) on what can be pressed or typed into; at most 6,000 characters. It takes `url`, or `file` for an HTML file of the session ([browser/files.md](browser/files.md)) |
 | `tab_act` | what up to 20 steps changed; at most 3,000 characters |
 | `tab_look` | the list again, with `find` only the lines with all the words, with `in` only one element's inside |
 | `tab_shot` | a JPEG of the visible part, one element (`on`) or the whole page (`full`) |
@@ -67,12 +67,12 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 | `tab_grid` | one address in up to 12 cases of size, theme, language, reduced motion and sign-in on a sheet or a few, a line for each case with something wrong |
 | `tab_list`, `tab_close` | the caller's tabs, at most 8 (`TABS_EACH`) |
 
-- **The steps** (`steps.ts`): `click`, `type`, `press`, `select`, `scroll`, `hover`, `wait`, `back`, `reload`. A batch is checked whole before its first step. It stops at the first that fails: the answer says which, why, how many were done and how many were not, and still tells what changed.
+- **The steps** (`steps.ts`): `click`, `type`, `press`, `select`, `scroll`, `hover`, `attach`, `wait`, `back`, `reload`. A batch is checked whole before its first step. It stops at the first that fails: the answer says which, why, how many were done and how many were not, and still tells what changed.
 - **What changed** (`changesOf`, `snapshot.ts`): the new address, `~` changed, `+` new and `-` gone lines, then new console errors and failed requests, each told once. A new page, or one redrawn for the most part, is answered with its list.
 - **When it is read.** After the steps `Tab.settle` waits until the requests they started are over and the document has not changed for 150 ms, 3 s at most, 10 s while a new page loads. A page that changes later is what the step `wait` is for.
 - **What is cut is named**: the count of lines left out and how to see them.
 - Every answer with a page's text opens with a line that marks it as data, not instructions.
-- **A popup** becomes a tab of the same caller, `popup-1` and on. Downloads are refused. Only http and https addresses open; which of them without a person's yes: [browser/consent.md](browser/consent.md).
+- **A popup** becomes a tab of the same caller, `popup-1` and on. A download is saved into the session's folder ([browser/files.md](browser/files.md)). Only http and https addresses open; which of them without a person's yes: [browser/consent.md](browser/consent.md).
 
 ## Passwords
 

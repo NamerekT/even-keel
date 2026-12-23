@@ -269,6 +269,14 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         await deps.tabs(channel, (sink) => ctx.packages.watchTab(tab, sink))
       },
       consent: async (id, answer) => ctx.packages.answerConsent(id, answer),
+      download: async (tab, id) => {
+        const { path, name } = await ctx.packages.tabDownload(tab, id)
+        // Never a type of its own: what a foreign page gave is only saved, not shown on Even Keel's address.
+        const file = await fileOf('application/octet-stream', path, SHARE_LIMIT)
+        if (file === undefined) throw fail('browser.fileGone', {})
+        return { name, file }
+      },
+      show: (tab, file) => ctx.packages.showFile(tab, file),
     },
   }
 }

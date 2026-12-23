@@ -1,5 +1,9 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { recordReader, type RecordHead, type TabInput, type TabSink, type TabTarget } from '../browser/live.js'
+import { bytes, hashOf } from '../browser/files.fixture.js'
+import { recordReader, type FilesState, type FileUpload, type RecordHead, type TabInput, type TabSink, type TabTarget } from '../browser/live.js'
+import { PART_BYTES } from '../machine/carried-file.js'
 import type { Notice } from '../notice/notice.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
@@ -22,7 +26,16 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
   })
 
   const chain = () => run.service.dispatcher.state.active.find((each) => each.project === PROJECT_ID)
-  const address = (sessionId: string) => `http://${run.service.listen.host}:${run.service.listen.port}/api/tab/watch?session=${sessionId}&tab=main`
+  const base = () => `http://${run.service.listen.host}:${run.service.listen.port}`
+  const address = (sessionId: string) => `${base()}/api/tab/watch?session=${sessionId}&tab=main`
+
+  /** The page's answer, the clock going on meanwhile. */
+  async function done<T>(answer: Promise<T>, what: string): Promise<T> {
+    let over = false
+    void answer.catch(() => {}).finally(() => (over = true))
+    await run.until(() => over, what, { step: 100 })
+    return answer
+  }
 
   async function refusedWatch(sessionId: string): Promise<Notice | undefined> {
     let said: Notice | undefined
@@ -55,12 +68,22 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
 
     const asked: TabTarget[] = []
     const typed: TabInput[] = []
+    const given: Array<FileUpload & { hash: string }> = []
+    const chosen: string[][] = []
     let sink: TabSink | undefined
     let closed = 0
     vi.spyOn(elsewhere.host.packages, 'watchTab').mockImplementation(async (tab, to) => {
       asked.push(tab)
       sink = to
-      return { input: (batch) => void typed.push(...batch), close: () => void closed++ }
+      return {
+        input: (batch) => void typed.push(...batch),
+        upload: async (file, body) => {
+          given.push({ ...file, hash: await hashOf(body) })
+          return 'file-7'
+        },
+        choose: async (ask, ids) => void chosen.push([ask, ...ids]),
+        close: () => void closed++,
+      }
     })
     const records: Array<RecordHead & { jpeg: string }> = []
     const stop = new AbortController()
@@ -78,6 +101,29 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     expect(await run.answer('tab/input', { watch: records[0]!.watch, ack: 1, input: [down] })).toEqual({})
     await run.until(() => typed.length === 1, 'the click on the machine', { step: 100 })
     expect(typed).toEqual([down])
+
+    const files: FilesState = { ask: { id: 'ask-1', multiple: false, accept: '' }, saved: [] }
+    sink!.files(files)
+    await run.until(() => records.length === 3, 'the choice of files on the page', { step: 100 })
+    expect(records[2]).toMatchObject({ files })
+    const large = [...bytes(PART_BYTES + 5)]
+    const watch = records[0]!.watch!
+    expect(await done(fetch(`${base()}/api/tab/file?${new URLSearchParams({ watch, ask: 'ask-1', name: 'a.bin' })}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: Buffer.concat(large) }).then((response) => response.json()), 'the file taken')).toEqual({ file: 'file-7' })
+    expect(given).toEqual([{ ask: 'ask-1', name: 'a.bin', size: PART_BYTES + 5, hash: await hashOf(large) }])
+    expect(await done(run.answer('tab/files', { watch, ask: 'ask-1', files: ['file-7'] }), 'the choice taken')).toEqual({})
+    expect(chosen).toEqual([['ask-1', 'file-7']])
+
+    const path = join(elsewhere.dir, 'saved.bin')
+    writeFileSync(path, Buffer.concat(large))
+    const saved = vi.spyOn(elsewhere.host.packages, 'tabDownload').mockResolvedValue({ path, name: 'saved.bin' })
+    const download = await done(fetch(`${base()}/api/tab/download?session=${sessionId}&tab=main&file=d1`).then(async (response) => ({ headers: response.headers, hash: await hashOf(response.body!) })), 'the download')
+    expect(download.hash).toBe(await hashOf(large))
+    expect(download.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''saved.bin")
+    expect(saved).toHaveBeenCalledWith({ project: PROJECT_ID, task: 'ABC-1', name: 'main' }, 'd1')
+
+    const show = vi.spyOn(elsewhere.host.packages, 'showFile').mockResolvedValue('report')
+    expect(await done(run.answer('tab/open', { session: sessionId, file: 'report/index.html' }), 'the file open')).toEqual({ tab: 'report' })
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ project: PROJECT_ID, task: 'ABC-1' }), 'report/index.html')
     stop.abort()
     await run.until(() => closed === 1, 'the tab let go', { step: 100 })
     expect(typed[1]).toMatchObject({ kind: 'mouse', type: 'up', button: 'left' })

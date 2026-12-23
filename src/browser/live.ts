@@ -43,16 +43,60 @@ export interface TabTarget {
   name: string
 }
 
+/** The page asks for a file, as a file field pressed by hand does. */
+export interface FileAsk {
+  id: string
+  multiple: boolean
+  /** The field's own `accept`: `image/*,.pdf`; empty — any file. */
+  accept: string
+}
+
+/** A file the page gave, kept in the session's folder; `failed` — it was not saved: too large, or broken off. */
+export interface SavedFile {
+  id: string
+  name: string
+  size: number
+  failed?: 'tooLarge' | 'broken'
+}
+
+/** The files of a tab (BTN-2211, `docs/browser/files.md`): told whole at every change. */
+export interface FilesState {
+  ask: FileAsk | null
+  /** Oldest first. */
+  saved: SavedFile[]
+}
+
+/** A person's file for the choice `ask`, told before its bytes. */
+export interface FileUpload {
+  ask: string
+  name: string
+  size: number
+}
+
 /** Where a watched tab's frames go. `frame` resolves when the next one may come: until then only the newest is kept. */
 export interface TabSink {
   frame(frame: TabFrame): Promise<void>
+  /** Told once the tab is watched and at every change. */
+  files(state: FilesState): void
   /** The tab or the way to it is gone; nothing comes after. */
   ended(notice: Notice): void
 }
 
 export interface TabChannel {
   input(batch: readonly TabInput[]): void
+  /** Carries one file to the tab's machine as it comes; its id for `choose`. Throws a notice, as `choose` does. */
+  upload(file: FileUpload, body: AsyncIterable<Uint8Array>): Promise<string>
+  /** Answers the page's choice `ask` with the files of these ids; none — the choice is cancelled. */
+  choose(ask: string, ids: readonly string[]): Promise<void>
   close(): void
+}
+
+/** What a machine tells of an upload or a choice it was asked for over a tab's channel. */
+export interface FilesDone {
+  id: string
+  /** The id of the file that came. */
+  file?: string
+  failed?: Notice
 }
 
 /** The head of a record: `watch` — the watch's id, the page's first record; `end` — why it is over; none of them — a pulse. */
@@ -60,6 +104,9 @@ export interface RecordHead {
   watch?: string
   n?: number
   info?: FrameInfo
+  files?: FilesState
+  /** Only from a machine to its hub. */
+  done?: FilesDone
   end?: Notice
 }
 

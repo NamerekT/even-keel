@@ -172,6 +172,12 @@ describe('guard: Content-Type', () => {
     expect(guard(local, request({ url: '/api/state' }))).toEqual({ kind: 'pass' })
     expect(post('/', 'text/plain')).toEqual({ kind: 'pass' })
   })
+
+  it("takes a tab's file only as the type a foreign page cannot send unasked", () => {
+    expect(post('/api/tab/file?watch=w&name=a', 'application/octet-stream')).toEqual({ kind: 'pass' })
+    for (const type of ['text/plain', 'image/png', undefined]) expect(post('/api/tab/file', type)).toMatchObject({ kind: 'refuse', status: 415 })
+    expect(post('/api/tab/files', 'application/octet-stream')).toMatchObject({ kind: 'refuse', status: 415 })
+  })
 })
 
 describe('guard: token', () => {

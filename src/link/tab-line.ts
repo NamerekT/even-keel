@@ -1,9 +1,9 @@
 import { Agent, request, type ClientRequest, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { encodeRecord, MAX_RECORD_BYTES, type TabChannel, type TabSink } from '../browser/live.js'
-import { noticeOf } from '../notice/notice.js'
+import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type FilesState, type TabChannel, type TabSink } from '../browser/live.js'
+import { fail, noticeOf } from '../notice/notice.js'
 import { connectPinned, frameReader } from './machine-transport.js'
-import { bearerOf, HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FRAME_PATH, TAB_PATH, type ConnectionToken, type TabLine } from './protocol.js'
+import { bearerOf, HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, TAB_FILE_PATH, TAB_FRAME_PATH, TAB_PATH, type ConnectionToken, type TabLine } from './protocol.js'
 
 const TIMEOUT_MS = 15_000
 
@@ -54,6 +54,7 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
   return async (channel, watch) => {
     const down = new PinnedAgent(token, timeoutMs)
     const up = new PinnedAgent(token, timeoutMs)
+    const files = new PinnedAgent(token, timeoutMs)
     let shown: TabChannel | undefined
     let over = false
     let quiet: NodeJS.Timeout | undefined
@@ -63,6 +64,7 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       clearTimeout(quiet)
       down.destroy()
       up.destroy()
+      files.destroy()
       shown?.close()
     }
     const heard = () => {
@@ -83,6 +85,46 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       await new Promise<void>((resolve, reject) => void response.once('end', resolve).once('error', reject))
       if (response.statusCode !== 200) throw new Error(`the hub answered ${response.statusCode} to a frame`)
     }
+    let newest: FilesState | undefined
+    let telling = false
+    /** Tells the hub the tab's files: only the newest state while an earlier one is on its way. */
+    const tell = async (state: FilesState): Promise<void> => {
+      newest = state
+      if (telling) return
+      telling = true
+      try {
+        while (newest !== undefined && !over) {
+          const head = { files: newest }
+          newest = undefined
+          await record(encodeRecord(head))
+        }
+      } catch {
+        close()
+      } finally {
+        telling = false
+      }
+    }
+    /** Takes a person's file from the hub as it comes. */
+    const uploaded = async (to: TabChannel, { id, ask, name, size }: Extract<TabLine, { kind: 'upload' }>): Promise<string> => {
+      const sent = post(TAB_FILE_PATH, files, { [TAB_CHANNEL_HEADER]: channel, [TAB_FILE_HEADER]: id }, '')
+      sent.on('error', () => {})
+      try {
+        const response = await answered(sent).catch(() => {
+          throw fail('browser.uploadBroken', { name })
+        })
+        // The person's own connection sets the pace from here; a dead way is the channel's to notice.
+        sent.setTimeout(0)
+        response.on('error', () => {})
+        if (response.statusCode !== 200) throw new Error(`the hub answered ${response.statusCode} to a file`)
+        return await to.upload({ ask, name, size }, response)
+      } finally {
+        sent.destroy()
+      }
+    }
+    const answer = async (id: string, work: Promise<string | void>): Promise<void> => {
+      const done: FilesDone = await work.then((file) => ({ id, ...(typeof file === 'string' && { file }) }), (error: unknown) => ({ id, failed: noticeOf(error) }))
+      if (!over) await record(encodeRecord({ done })).catch(close)
+    }
 
     try {
       const opened = post(TAB_PATH, down, { 'Content-Type': 'application/json; charset=utf-8', Accept: 'text/event-stream' }, JSON.stringify({ channel }))
@@ -91,7 +133,10 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       opened.on('error', close)
       if (stream.statusCode !== 200) throw new Error(`the hub answered ${stream.statusCode} to a tab's channel`)
       const read = frameReader<TabLine>((line) => {
-        if (!over && line.kind === 'input') shown?.input(line.input)
+        if (over || shown === undefined) return
+        if (line.kind === 'input') shown.input(line.input)
+        else if (line.kind === 'upload') void answer(line.id, uploaded(shown, line))
+        else if (line.kind === 'choose') void answer(line.id, shown.choose(line.ask, line.files))
       })
       stream.setEncoding('utf8')
       stream.on('data', (chunk: string) => {
@@ -111,6 +156,7 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
             throw error
           }
         },
+        files: (state) => void tell(state),
         ended: (why) => void record(encodeRecord({ end: why })).catch(() => {}).finally(close),
       }).catch(async (error: unknown) => {
         // By the channel itself: closed without a word, it would reach the hub as a broken one before the command's answer.

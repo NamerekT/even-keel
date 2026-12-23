@@ -1,22 +1,32 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { encodeRecord, inputsOf, type RecordHead } from './browser/live.js'
 import type { EventHub } from './events.js'
+import { TAB_FILE } from './guard.js'
 import { fail } from './notice/notice.js'
 import { textOf } from './server-request.js'
-import { readJsonBody, sendFailure, sendJson } from './server-response.js'
+import { readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
 import type { TabWatches, WatchedTab } from './service/tab-watches.js'
+import type { TaskFile } from './tracker/source.js'
 
 export const TAB_WATCH = '/api/tab/watch'
 export const TAB_INPUT = '/api/tab/input'
 /** How often a still page's stream says it is alive; the page gives it up after two missed (`web/src/live/tab.ts`). */
 export const TAB_PULSE_MS = 20_000
+export const TAB_CHOICE = '/api/tab/files'
+export const TAB_DOWNLOAD = '/api/tab/download'
+export const TAB_OPEN = '/api/tab/open'
 /** A pasted text of the longest kind `inputsOf` takes, every character of it escaped. */
 const MAX_INPUT_BYTES = 2 * 1024 * 1024
+const MAX_JSON_BYTES = 64 * 1024
 
 export interface TabRoutes {
   /** Where the session's tab is; throws why it cannot be shown to one who writes in the session's chat. */
   place(sessionId: string, name: string): Promise<WatchedTab>
-  watches: Pick<TabWatches, 'watch' | 'take'>
+  watches: Pick<TabWatches, 'watch' | 'take' | 'upload' | 'choose'>
+  /** A file the tab's pages gave (BTN-2211, `docs/browser/files.md`); throws when it is gone. */
+  download(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<TaskFile>
+  /** Opens a page file of the session's folder in a tab of the session; the tab's name. */
+  show(sessionId: string, file: string): Promise<string>
 }
 
 /** The page's end of a watched tab (BTN-2208, `docs/browser/live.md`): `false` — the request is not for it. */
@@ -30,6 +40,10 @@ export async function tabRoute(
   if (tabs === undefined) return false
   if (request.method === 'GET' && url.pathname === TAB_WATCH) await watchTab(tabs, hub, response, url.searchParams, device)
   else if (request.method === 'POST' && url.pathname === TAB_INPUT) await takeInput(tabs, request, response, device)
+  else if (request.method === 'POST' && url.pathname === TAB_FILE) await takeFile(tabs, request, response, url.searchParams, device)
+  else if (request.method === 'POST' && url.pathname === TAB_CHOICE) await takeChoice(tabs, request, response, device)
+  else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams)
+  else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openFile(tabs, request, response)
   else return false
   return true
 }
@@ -64,6 +78,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
           pulse = setInterval(() => send({}), TAB_PULSE_MS)
         },
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),
+        files: (files) => send({ files }),
         end: (why) => {
           send({ end: why })
           response.end()
@@ -87,6 +102,52 @@ async function takeInput(tabs: TabRoutes, request: IncomingMessage, response: Se
     if (ack !== undefined && typeof ack !== 'number') throw fail('request.required', { field: 'ack' })
     const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(batch !== undefined && { input: batch }) })
     sendJson(response, 200, taken ? {} : { gone: true })
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+/** One file of the person for the page's choice, its bytes the body itself: they go on to the tab's machine as they come. */
+async function takeFile(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, search: URLSearchParams, device: string | undefined): Promise<void> {
+  try {
+    const size = Number(request.headers['content-length'] ?? Number.NaN)
+    if (!Number.isSafeInteger(size)) throw fail('request.required', { field: 'content-length' })
+    const file = { ask: textOf(search.get('ask'), 'ask'), name: textOf(search.get('name'), 'name'), size }
+    // Left open when it is not read to its end: the page still gets the reason.
+    const body = request.iterator({ destroyOnReturn: false }) as AsyncIterable<Uint8Array>
+    sendJson(response, 200, { file: await tabs.watches.upload(textOf(search.get('watch'), 'watch'), device, file, body) })
+  } catch (error) {
+    if (!response.destroyed) sendFailure(response, error)
+  }
+}
+
+async function takeChoice(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
+  try {
+    const { watch, ask, files } = await readJsonBody(request, MAX_JSON_BYTES)
+    if (!Array.isArray(files) || !files.every((file) => typeof file === 'string')) throw fail('request.required', { field: 'files' })
+    await tabs.watches.choose(textOf(watch, 'watch'), device, textOf(ask, 'ask'), files as string[])
+    sendJson(response, 200, {})
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function giveDownload(tabs: TabRoutes, response: ServerResponse, search: URLSearchParams): Promise<void> {
+  const gone = readerGone(response)
+  let file: TaskFile
+  try {
+    file = await tabs.download(textOf(search.get('session'), 'session'), textOf(search.get('tab'), 'tab'), textOf(search.get('file'), 'file'), gone)
+  } catch (error) {
+    if (!gone.aborted) sendFailure(response, error)
+    return
+  }
+  await sendFile(response, file)
+}
+
+async function openFile(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  try {
+    const { session, file } = await readJsonBody(request, MAX_JSON_BYTES)
+    sendJson(response, 200, { tab: await tabs.show(textOf(session, 'session'), textOf(file, 'file')) })
   } catch (error) {
     sendFailure(response, error)
   }

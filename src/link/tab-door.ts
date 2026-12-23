@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { TabChannel, TabFrame, TabSink } from '../browser/live.js'
+import type { FilesDone, FilesState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { TabLine } from './protocol.js'
 
@@ -14,11 +14,26 @@ export interface TabStream {
   close(): void
 }
 
+/** A person's file as the machine takes it. */
+export interface FileBody {
+  size: number
+  bytes: AsyncIterable<Uint8Array>
+}
+
+/** An upload or a choice the machine has not answered yet. */
+interface Job {
+  /** Given to the machine once. */
+  body: FileBody | undefined
+  resolve: (file: string | undefined) => void
+  reject: (error: Error) => void
+}
+
 interface Channel {
   machine: string
   name: string
   sink: TabSink
   stream: TabStream | undefined
+  jobs: Map<string, Job>
   /** Lets the opening go with the reason. */
   refuse: (error: Error) => void
 }
@@ -34,7 +49,7 @@ export class TabDoor {
     const id = randomUUID()
     let timer: NodeJS.Timeout | undefined
     const refused = new Promise<never>((_, reject) => {
-      this.channels.set(id, { machine, name, sink, stream: undefined, refuse: reject })
+      this.channels.set(id, { machine, name, sink, stream: undefined, jobs: new Map(), refuse: reject })
       timer = setTimeout(() => reject(fail('browser.noPicture', { name })), this.openMs)
     })
     try {
@@ -46,10 +61,48 @@ export class TabDoor {
     } finally {
       clearTimeout(timer)
     }
+    const job = async (line: (job: string) => TabLine, body?: FileBody): Promise<string | undefined> => {
+      const channel = this.channels.get(id)
+      if (channel?.stream === undefined) throw fail('browser.channelLost', { name })
+      const jobId = randomUUID()
+      const done = new Promise<string | undefined>((resolve, reject) => channel.jobs.set(jobId, { body, resolve, reject }))
+      channel.stream.send(line(jobId))
+      return done
+    }
     return {
       input: (input) => this.channels.get(id)?.stream?.send({ kind: 'input', input }),
+      upload: async (file, bytes) => {
+        const came = await job((each) => ({ kind: 'upload', id: each, ...file }), { size: file.size, bytes })
+        if (came === undefined) throw fail('browser.uploadBroken', { name: file.name })
+        return came
+      },
+      choose: async (ask, files) => void (await job((each) => ({ kind: 'choose', id: each, ask, files }))),
       close: () => this.forget(id),
     }
+  }
+
+  /** The files of the tab as the machine told them; `false` — nobody waits for them any more. */
+  files(id: string, state: FilesState): boolean {
+    this.channels.get(id)?.sink.files(state)
+    return this.channels.has(id)
+  }
+
+  /** The machine's answer to an upload or a choice; `false` — nobody waits for the tab any more. */
+  done(id: string, { id: jobId, file, failed }: FilesDone): boolean {
+    const channel = this.channels.get(id)
+    const job = channel?.jobs.get(jobId)
+    channel?.jobs.delete(jobId)
+    if (failed === undefined) job?.resolve(file)
+    else job?.reject(new NoticeError(failed))
+    return channel !== undefined
+  }
+
+  /** The bytes of the upload `job`, once; `undefined` — the channel waits for none by this id. */
+  body(id: string, job: string): FileBody | undefined {
+    const upload = this.channels.get(id)?.jobs.get(job)
+    const body = upload?.body
+    if (upload !== undefined) upload.body = undefined
+    return body
   }
 
   /** The machine's stream of a channel; `undefined` — nobody waits for it, or not from this machine. Returns what its end calls. */
@@ -97,5 +150,6 @@ export class TabDoor {
     const channel = this.channels.get(id)
     this.channels.delete(id)
     channel?.stream?.close()
+    for (const job of channel?.jobs.values() ?? []) job.reject(fail('browser.channelLost', { name: channel!.name }))
   }
 }

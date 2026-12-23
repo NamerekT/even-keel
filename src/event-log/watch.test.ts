@@ -120,6 +120,13 @@ describe('observe', () => {
     ])
   })
 
+  it("names the files a session's browser is to give away and the site they go to (BTN-2211)", () => {
+    const card = { project: 'p1', tab: 'main', site: 'example.com', address: 'https://example.com/send', since: '2026-12-22T10:00:00Z', id: 'c1', kind: 'file', files: ['a.txt', 'b.txt'], task: 'ABC-1', chat: null }
+    const [event] = step(none, { ...none, browserConsents: [card] } as unknown as WatchInput)
+    expect(event!.notice).toEqual(notice('eventLog.consent', { task: 'ABC-1', id: 'c1', kind: 'file', site: 'example.com', files: ['a.txt', 'b.txt'] }))
+    expect(renderNotice(event!.notice, en)).toBe('waits for your yes: give a.txt, b.txt to example.com')
+  })
+
   it('gives each kind of event its level and place', () => {
     const red = { ...none, fixes: { p1: [{ id: 'ABC-FIX.1', red: 'abc1234def', at: '2026-11-05T11:00:00Z', end: null }] } } as WatchInput
     expect(step(none, red)).toEqual([

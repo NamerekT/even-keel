@@ -23,10 +23,11 @@ const TRANSCRIPT_MS: Record<keyof TranscriptReads, number> = {
 }
 
 /**
- * The deadline of a command, by its type (EKR-237): only the reads of `TranscriptReads` have one, since an answer the
- * hub stopped waiting for changes nothing there. `undefined` — it waits as long as it takes.
+ * The deadline of a command, by its type (EKR-237): only the reads of `TranscriptReads` and of a tab's downloads have one,
+ * since an answer the hub stopped waiting for changes nothing there. `undefined` — it waits as long as it takes.
  */
 export function readLimit(type: string): number | undefined {
+  if (type === 'browser.download') return FILE_READ_MS
   const [group, name] = type.split('.')
   return group === 'transcript' && Object.hasOwn(TRANSCRIPT_MS, name!) ? TRANSCRIPT_MS[name as keyof TranscriptReads] : undefined
 }

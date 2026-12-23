@@ -7,7 +7,7 @@ import './secretBanner.css'
 
 /**
  * What the session's browser waits for a yes to, over the chat's field (BTN-2209): a site not the project's to open, a
- * button that pays, sends or deletes there, or a request that sends. Only a site may be allowed to the whole project.
+ * button that pays, sends or deletes there, a request that sends, or files given to it (BTN-2211). Only a site may be allowed to the whole project.
  * A kept secret (BTN-2210) is allowed on its address for good or not at all.
  */
 export function ConsentBanner({ card }: { card: ConsentCard }) {
@@ -20,12 +20,20 @@ export function ConsentBanner({ card }: { card: ConsentCard }) {
         ? words.open(card.site)
         : card.kind === 'send'
           ? words.send(card.site)
-          : words.press(card.label, card.site)
+          : card.kind === 'file'
+            ? words.file(card.files?.length ?? 1, card.site)
+            : words.press(card.label, card.site)
   const answer = (said: ConsentAnswer) => void send('consent/answer', { id: card.id, answer: said })
   return (
     <div className={`permission${sending ? ' permission--off' : ''}`} role="group" aria-label={title}>
       <div className="permission__head">{title}</div>
       <dl className="secret-ask__facts">
+        {card.files !== undefined && (
+          <>
+            <dt>{words.files(card.files.length)}</dt>
+            <dd>{card.files.join(', ')}</dd>
+          </>
+        )}
         <dt>{words.address}</dt>
         <dd>{card.address}</dd>
         <dt>{words.tab}</dt>

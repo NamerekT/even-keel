@@ -73,6 +73,19 @@ describe('a read the page waits for has a deadline (EKR-237)', () => {
     await posted
   })
 
+  it("gives up on a tab's download the machine never answers, and never on a file it was asked to open (BTN-2211)", async () => {
+    const { remote, answer } = setup()
+    const tab = { project: 'p1', task: 'ABC-1', name: 'main' }
+    const { browser } = remote.services()
+    const late = outcome(browser.download(tab, 'd1'))
+    const shown = browser.show(tab, 'index.html')
+    await vi.advanceTimersByTimeAsync(FILE_READ_MS)
+    expect(await late).toEqual({ notice: { code: 'machine.readLate', params: { seconds: FILE_READ_MS / 1000 } } })
+    await vi.advanceTimersByTimeAsync(FILE_READ_MS)
+    await answer(2, 'index')
+    expect(await shown).toBe('index')
+  })
+
   it('lets a read go once its reader is gone, and never sends the signal to the machine', async () => {
     const { remote, sent, transcript } = setup()
     const gone = new AbortController()

@@ -1,18 +1,23 @@
+import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
 import { fail, type Notice } from '../notice/notice.js'
+import { SHARE_LIMIT } from '../sessions/share.js'
 import type { Addresses } from './addresses.js'
 import { Consents } from './consents.js'
+import { watchDownloads, type DownloadWatch } from './downloads.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
+import { fileInside, NO_FOLDER, withFiles } from './folder.js'
 import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
-import type { TabChannel, TabInput, TabSink } from './live.js'
+import type { TabChannel, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
 import type { SecretAnswer } from './secret-answer.js'
+import { isPageFile, SessionFiles } from './session-files.js'
 import type { SiteRules } from './sites.js'
 import type { Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
@@ -34,6 +39,8 @@ const COOKIES_FILE = 'session-cookies.json'
 const PROJECT = /^[\w-]+$/
 /** The turn of a caller's grids; no tab can have this name. */
 const GRID = '(grid)'
+/** The turn of the files a person opens. */
+const SHOWN = '(shown)'
 const NAME = /^[\p{L}\p{N}._-]{1,40}$/u
 
 /** Whose tabs a call sees: a task's sessions, or a project chat's. */
@@ -62,13 +69,17 @@ export interface BrowsersDeps {
   unattended: () => boolean
   /** A kept secret for a tab to type on an origin (`docs/browser/secrets.md`): the hub's answer. */
   secret: (owner: TabOwner, name: string, origin: string) => Promise<SecretAnswer>
+  /** The folder of the caller's session: its files go to the pages, and theirs come there (`docs/browser/files.md`). */
+  folder: (caller: Caller) => string | undefined
+  /** The largest file either way (tests). */
+  fileLimit?: number
   /** How long a call waits for a person (tests). */
   consentWaitMs?: number
   now?: () => number
   engine?: Engine
 }
 
-type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'close'>
+type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'installed' | 'close'>
 
 type Cookies = Awaited<ReturnType<BrowserContext['cookies']>>
 
@@ -78,6 +89,7 @@ interface Running {
   anchor: Page | undefined
   hidden: Hidden
   gate: Gate
+  downloads: DownloadWatch
   /** By owner, then by the tab's name. */
   tabs: Map<string, Map<string, Tab>>
   pid: number | undefined
@@ -96,6 +108,7 @@ export class Browsers {
   private readonly patience: Patience<Tab>
   private readonly engine: Engine
   private readonly left: RunningBrowsers
+  private readonly pages = new SessionFiles()
   private readonly running = new Map<string, Promise<Running>>()
   private readonly closing = new Map<string, Promise<void>>()
   /** The last call on each tab: calls on one tab go in turn. */
@@ -127,8 +140,56 @@ export class Browsers {
 
   async open(caller: Caller, name: string, url: string): Promise<string> {
     const address = addressOf(url)
+    return this.openAt(caller, name, async () => address)
+  }
+
+  /** Opens a page file of the session's folder; the files beside it work, the way out of its folder does not. */
+  openFile(caller: Caller, name: string, file: string): Promise<string> {
+    return this.openAt(caller, name, async (owner) => {
+      const folder = this.deps.folder(caller)
+      if (folder === undefined) throw new BrowserRefused(NO_FOLDER)
+      const found = await fileInside(folder, file)
+      if (found === 'outside') throw new BrowserRefused(`${file} is outside this session's folder, and only its files are opened`)
+      if (found === 'gone') throw new BrowserRefused(`there is no file ${file}`)
+      if (!isPageFile(found.path)) throw new BrowserRefused(`${file} is no page: the browser opens .html, .htm, .xhtml and .svg files`)
+      return this.pages.addressOf(`${caller.project}/${owner}`, found.path)
+    })
+  }
+
+  /**
+   * Opens a session's page file for the person (BTN-2211): in the tab that shows it already, or in a new one named by
+   * the file; the tab's name. Throws a notice, and downloads no browser: the page has a way to show the file without one.
+   */
+  async show({ name: _, ...caller }: TabTarget, file: string): Promise<string> {
+    if (this.engine.installed() === undefined || this.engine.problem() !== undefined) {
+      const cause = this.engine.problem()
+      throw fail('browser.noEngine', {}, cause === undefined ? {} : { cause })
+    }
+    const folder = this.deps.folder(caller)
+    if (folder === undefined) throw fail('browser.noFolder', {})
+    const found = await fileInside(folder, file)
+    if (found === 'outside') throw fail('browser.fileOutside', { file })
+    if (found === 'gone') throw fail('browser.noFile', { file })
+    if (!isPageFile(found.path)) throw fail('browser.notPage', { file })
+    try {
+      return await this.inTurn(caller, SHOWN, async (owner) => {
+        const address = await this.pages.addressOf(`${caller.project}/${owner}`, found.path)
+        const tabs = tabsOf(await this.browserOf(caller.project), owner)
+        const shown = [...tabs].find(([, tab]) => !tab.closed && tab.page.url().replace(/[?#].*$/s, '') === address)?.[0]
+        if (shown === undefined && tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
+        const name = shown ?? nameFor(found.path, tabs)
+        await this.openAt(caller, name, async () => address)
+        return name
+      })
+    } catch (error) {
+      throw error instanceof BrowserRefused ? fail('browser.notOpened', { file }, { detail: error.message }) : error
+    }
+  }
+
+  private openAt(caller: Caller, name: string, addressFor: (owner: string) => Promise<string>): Promise<string> {
     const since = Date.now()
     return this.turn(caller, name, async (owner) => {
+      const address = await addressFor(owner)
       const browser = await this.browserOf(caller.project)
       const tabs = tabsOf(browser, owner)
       let tab = tabs.get(name)
@@ -143,12 +204,21 @@ export class Browsers {
     })
   }
 
+  /** A file the tab's pages gave, still where it was saved, for the person. */
+  async download({ name, ...caller }: TabTarget, id: string): Promise<{ path: string; name: string }> {
+    const saved = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.files.savedAt(id)
+    const folder = this.deps.folder(caller)
+    const found = saved === undefined || folder === undefined ? 'gone' : await fileInside(folder, saved.path)
+    if (saved === undefined || typeof found === 'string') throw fail('browser.fileGone', {})
+    return { path: found.path, name: saved.name }
+  }
+
   look(caller: Caller, name: string, what: Look): Promise<string> {
     return this.on(caller, name, ['look', what], (tab) => tab.look(what))
   }
 
   act(caller: Caller, name: string, steps: Step[]): Promise<{ text: string; failed: boolean }> {
-    return this.on(caller, name, ['act', steps], (tab) => tab.act(steps), ({ text }) => text)
+    return this.on(caller, name, ['act', steps], async (tab) => tab.act(await withFiles(steps, this.deps.folder(caller))), ({ text }) => text)
   }
 
   shot(caller: Caller, name: string, options: { on?: string; full?: boolean }): Promise<Shot> {
@@ -156,18 +226,23 @@ export class Browsers {
   }
 
   motion(caller: Caller, name: string, ask: MotionAsk): Promise<Motion> {
-    return this.on(caller, name, ['motion', ask], (tab) => tab.motion(ask), ({ text }) => text)
+    const real = async (): Promise<MotionAsk> => {
+      const folder = this.deps.folder(caller)
+      return { ...ask, start: ask.start && (await withFiles([ask.start], folder))[0], again: ask.again && (await withFiles(ask.again, folder)) }
+    }
+    return this.on(caller, name, ['motion', ask], async (tab) => tab.motion(await real()), ({ text }) => text)
   }
 
   /** One address in many cases, in contexts of their own beside the caller's tabs. */
   async grid(caller: Caller, ask: GridAsk): Promise<Grid> {
     const url = addressOf(ask.url)
     return this.inTurn(caller, GRID, async (owner) => {
+      const steps = await withFiles(ask.steps, this.deps.folder(caller))
       const { context, hidden, gate } = await this.browserOf(caller.project)
       const whose = gateOwner(caller, owner, GRID)
       const why = await gate.unasked(url, whose)
       if (why !== undefined) throw new BrowserRefused(`${url} did not open: ${why}`)
-      return gridOf(context, hidden, { ...ask, url }, (page) => gate.addSilent(page, whose))
+      return gridOf(context, hidden, { ...ask, url, steps }, (page) => gate.addSilent(page, whose))
     })
   }
 
@@ -199,19 +274,27 @@ export class Browsers {
     if (tab === undefined || tab.closed) throw fail('browser.noTab', { name })
     tab.watchers++
     let left = false
+    let quiet = () => {}
     const leave = () => {
       if (left) return
       left = true
+      quiet()
       tab.watchers--
       tab.usedAt = this.now()
     }
     try {
       const channel = await watchPage(tab.page, name, sink, leave)
+      if (!left) {
+        quiet = tab.files.onChange(() => sink.files(tab.files.state()))
+        sink.files(tab.files.state())
+      }
       return {
         input: (batch) => {
           if (batch.some(starts)) tab.guard.person()
           channel.input(batch)
         },
+        upload: ({ ask, name: file, size }, body) => tab.files.upload(ask, file, size, body),
+        choose: (ask, ids) => tab.files.choose(ask, ids),
         close: () => channel.close(),
       }
     } catch (error) {
@@ -256,6 +339,12 @@ export class Browsers {
       for (const page of browser.context.pages()) if (!kept.has(page)) void page.close().catch(() => {})
       await this.keepCookies(project, browser)
     }
+    const owners = new Set(this.calls.keys())
+    for (const [project, starting] of [...this.running]) {
+      const browser = await starting.catch(() => undefined)
+      for (const owner of browser?.tabs.keys() ?? []) owners.add(`${project}/${owner}`)
+    }
+    this.pages.keep((owner) => owners.has(owner) || this.calls.has(owner))
   }
 
   /** Every browser is closed, and none starts again. */
@@ -263,11 +352,20 @@ export class Browsers {
     this.stopped = true
     clearInterval(this.timer)
     this.timer = undefined
-    await Promise.all([this.cleaned, this.engine.close(), ...[...this.running.keys()].map((project) => this.end(project)), ...this.closing.values()])
+    await Promise.all([this.cleaned, this.engine.close(), this.pages.close(), ...[...this.running.keys()].map((project) => this.end(project)), ...this.closing.values()])
   }
 
   private now(): number {
     return this.deps.now?.() ?? Date.now()
+  }
+
+  private get fileLimit(): number {
+    return this.deps.fileLimit ?? SHARE_LIMIT
+  }
+
+  /** The files on their way either way; empty at the browser's start. */
+  private filesOf(project: string): string {
+    return join(this.deps.dir, 'files', project)
   }
 
   private profileOf(project: string): string {
@@ -353,11 +451,17 @@ export class Browsers {
     mkdirSync(profile, { recursive: true, mode: 0o700 })
     // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
     for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
-    const context = await this.launch(profile, executable)
+    // What a browser before this one had on its way: nobody waits for it.
+    rmSync(this.filesOf(project), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    const downloadsPath = join(this.filesOf(project), 'downloads')
+    mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
+    const context = await this.launch(profile, executable, downloadsPath)
     const { addresses, rules, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
+    let downloads: DownloadWatch
     try {
+      downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
       gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
       // A browser nobody watches opens nothing.
@@ -372,6 +476,7 @@ export class Browsers {
       anchor: context.pages()[0],
       hidden,
       gate,
+      downloads,
       tabs: new Map(),
       pid,
       recorded: pid === undefined ? Promise.resolve() : this.left.write(project, pid).catch(() => {}),
@@ -383,7 +488,7 @@ export class Browsers {
   }
 
   /** The first launch tries Chromium's sandbox; where the system refuses it (a container, a locked down Linux) the browser goes without. */
-  private async launch(profile: string, executable: string): Promise<BrowserContext> {
+  private async launch(profile: string, executable: string, downloadsPath: string): Promise<BrowserContext> {
     // Loaded only here: most installs never open a page.
     const { chromium } = await import('playwright-core')
     const launch = (chromiumSandbox: boolean) =>
@@ -396,7 +501,8 @@ export class Browsers {
         handleSIGINT: false,
         handleSIGTERM: false,
         handleSIGHUP: false,
-        acceptDownloads: false,
+        acceptDownloads: true,
+        downloadsPath,
         viewport: VIEWPORT,
         timeout: LAUNCH_MS,
       })
@@ -421,7 +527,12 @@ export class Browsers {
   private keep(browser: Running, caller: Caller, name: string, page: Page, opener?: GateTab): Tab {
     const owner = ownerOf(caller)
     const guard = browser.gate.add(page, gateOwner(caller, owner, name), opener)
-    const tab = new Tab(name, page, browser.hidden, undefined, guard)
+    const tab = new Tab(name, page, browser.hidden, undefined, guard, {
+      folder: () => this.deps.folder(caller),
+      staging: join(this.filesOf(caller.project), 'uploads', randomUUID()),
+      downloads: browser.downloads,
+      limit: this.fileLimit,
+    })
     tab.usedAt = this.now()
     const tabs = tabsOf(browser, owner)
     tabs.set(name, tab)
@@ -513,6 +624,14 @@ function tabsOf(browser: Running, owner: string): Map<string, Tab> {
   let tabs = browser.tabs.get(owner)
   if (tabs === undefined) browser.tabs.set(owner, (tabs = new Map()))
   return tabs
+}
+
+/** A free name of a tab for a file: its own without the extension. */
+function nameFor(path: string, tabs: Map<string, Tab>): string {
+  const name = basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page'
+  let free = name
+  for (let number = 2; tabs.has(free); number++) free = `${name}-${number}`
+  return free
 }
 
 function missing(name: string, tabs: Map<string, Tab> | undefined): BrowserRefused {

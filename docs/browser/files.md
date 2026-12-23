@@ -1,0 +1,52 @@
+# Files of the sessions' browser: both ways, and a session's HTML (BTN-2211)
+
+A session gives files of its folder to a page and gets those a page gives; a person does the same from the page of Even Keel, whatever machine the browser is on. An HTML file of the session opens as a tab. The buttons on the page are not built yet: they take `onFiles` and `give` of `watchTab` ([live.md](live.md)) and the routes below.
+
+## The session gives a file
+
+`tab_act` has the step `{do:"attach", on:"e5", files:["report/a.pdf"]}`, up to 20 files. `on` is the file field or the button that opens the choice: a field takes the files at once, anything else is pressed first and must open a choice.
+
+- **Only the session's folder** (`fileInside`, `src/browser/folder.ts`): the folder is the `cwd` of the caller's living session. Links are followed and the real path must lie inside. One path outside refuses the whole call before its first step; whether a file outside exists is not told.
+- **A foreign site waits for the person's yes every time**, with the names of the files and the site on the card ([consent.md](consent.md)). The site is that of the document the field is in, so a frame of a foreign site asks on a page of our own too. What the step sends after it has its yes already.
+- A field for a whole folder, a disabled one, and several files for a field of one are refused in words.
+
+## A person gives a file
+
+- **The page asks**: it opens a choice of files, by the session's press or by a person's click in the live picture. The machine keeps the chooser (`TabFiles`, `src/browser/tab-files.ts`) and tells the viewers `{files: {ask: {id, multiple, accept}, saved}}`; the session is told once in its next answer.
+- **The person's page sends** each file by `POST /api/tab/file?watch&ask&name`, its bytes the body itself, and gets an id. Then `POST /api/tab/files {watch, ask, files}` with the ids answers the choice; an empty list cancels it.
+
+- **The bytes are never whole in memory.** The hub hands the body on as it comes. To a machine elsewhere they go as the answer to the machine's own request to `/link/tab/file`, so neither the link's `MAX_BODY_BYTES` nor its queue of commands is touched. The machine writes them into `state/browser/files/<project id>/uploads/`; they stay until the tab closes, since Chromium reads a file only when the page sends it.
+- **The guard** lets this one path take `application/octet-stream` instead of JSON, and no other type (`TAB_FILE`, `src/guard.ts`).
+- **The server's `requestTimeout` is an hour**: Node.js cuts a request whose body takes longer than 5 minutes, and a large file from a phone does.
+- A person's own file asks for no consent.
+- The choice is over (`browser.choiceGone`) once it is answered, the session attached something, the page moved on, or the watch is not that device's.
+- A phone's own picker hides the page, so its watch closes and opens anew; `give` waits up to 20 s for it. The choice lives on the machine and does not depend on the watch.
+
+## A page gives a file
+
+- **Where it goes**: `.temp/downloads/` of the session's folder, with a `.gitignore` of its own. The answer to the session names the path and the size; a download longer than the call is named by a later answer.
+- **The name** is cleaned (`savedName`, `src/browser/downloads.ts`): no path, no control or direction characters, no name Windows keeps for a device. A taken name gets a number, `report (2).txt`, and nothing is written over. A link that leads `.temp` out of the folder is refused.
+- **Limits**: 1 GiB a file (`SHARE_LIMIT`), told by its length or by what has come; 50 downloads a tab.
+- A foreign site's download is not asked about: the page was let in already.
+- **The person gets it** by `GET /api/tab/download?session&tab&file`, with the id from `saved`. It is always `application/octet-stream` and an attachment: a page's file is never shown on Even Keel's address. It comes from a machine elsewhere in parts, as a shared file does ([link.md](../machines/link.md), "The body limit"). A file the session has deleted is `browser.fileGone`.
+
+## A session's HTML as a tab
+
+`tab_open` takes `file` instead of `url`: an `.html`, `.htm`, `.xhtml` or `.svg` of the session's folder.
+
+- **It is a site of its own** (`SessionFiles`, `src/browser/session-files.ts`): a server on loopback gives the file's folder at `http://` and a random token, `.localhost` and the port. `file:` stays closed. The page keeps its own storage, and the files beside it work by relative links.
+- **The way out is closed**: nothing above the file's folder, no hidden file or folder, no link that leads out, no other method than GET and HEAD. The token is in the host's name, so another page neither guesses nor reads it (`no-referrer`, `Cross-Origin-Resource-Policy: same-origin`). It is good while the session has a tab.
+- **For the person**: `POST /api/tab/open {session, file}` opens it in the tab that shows it already, or in a new one named by the file, and answers `{tab}`. It never downloads Chromium: without one the answer is `browser.noEngine` at once, and the page may show the file in its own way.
+
+## Who may
+
+The routes go by the rule of the live picture (`sessionPlace`, `src/service/tab-place.ts`): a session Even Keel started, its task not closed. An upload and a choice are taken only from the device that opened the watch.
+
+## What does not work
+
+- **A page that sends a file as the raw body of its own request, some 300 MB and more, takes the machine's process down** (BTN-2313): the gate gets the whole body in one CDP message, longer than a string of Node.js may be. 100 MB passes. A form and `FormData` are safe: the message names their files by path.
+- A choice of a whole folder: the session is told, the person is not asked.
+
+## Tests
+
+`files.test.ts` runs both ways on the real headless shell with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `folder.test.ts`, `session-files.test.ts` cover the paths. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.

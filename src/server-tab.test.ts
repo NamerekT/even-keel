@@ -1,7 +1,9 @@
 import { rmSync } from 'node:fs'
+import { Readable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { serverFixture } from '../test/server.fixture.js'
-import { recordReader, type RecordHead, type TabFrame, type TabInput, type TabSink } from './browser/live.js'
+import { BIG, bytes, grown, hashOf } from './browser/files.fixture.js'
+import { recordReader, type FilesState, type FileUpload, type RecordHead, type TabFrame, type TabInput, type TabSink } from './browser/live.js'
 import { fail, notice } from './notice/notice.js'
 import { TabWatches } from './service/tab-watches.js'
 
@@ -11,10 +13,17 @@ const down: TabInput = { kind: 'mouse', type: 'down', x: 10, y: 20, button: 'lef
 describe("the page's end of a watched tab", () => {
   let fixture: Awaited<ReturnType<typeof serverFixture>>
   /** The tab of this test alone: the one before is let go of only after its test is over. `opening` holds a tab's opening. */
-  let tab: { sink: TabSink | undefined; typed: TabInput[]; closed: number; opening: Promise<void> | undefined }
+  let tab: {
+    sink: TabSink | undefined
+    typed: TabInput[]
+    given: Array<FileUpload & { hash: string }>
+    chosen: string[][]
+    closed: number
+    opening: Promise<void> | undefined
+  }
 
   beforeEach(async () => {
-    const own: typeof tab = { sink: undefined, typed: [], closed: 0, opening: undefined }
+    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], closed: 0, opening: undefined }
     tab = own
     fixture = await serverFixture({
       tabs: {
@@ -27,9 +36,26 @@ describe("the page's end of a watched tab", () => {
             open: async (to) => {
               await own.opening
               own.sink = to
-              return { input: (batch) => void own.typed.push(...batch), close: () => void own.closed++ }
+              return {
+                input: (batch) => void own.typed.push(...batch),
+                upload: async (file, body) => {
+                  if (file.ask !== 'ask-1') throw fail('browser.choiceGone', {})
+                  own.given.push({ ...file, hash: await hashOf(body) })
+                  return `file-${own.given.length}`
+                },
+                choose: async (ask, ids) => void own.chosen.push([ask, ...ids]),
+                close: () => void own.closed++,
+              }
             },
           }
+        },
+        download: async (session, name, file) => {
+          if (file !== 'file-1') throw fail('browser.fileGone', {})
+          return { type: 'application/octet-stream', size: BIG, name: `${session} ${name} отчёт.html`, body: Readable.from(bytes(BIG)) }
+        },
+        show: async (session, file) => {
+          if (file !== 'report/index.html') throw fail('browser.noEngine', {})
+          return `${session}-index`
         },
       },
     })
@@ -123,5 +149,64 @@ describe("the page's end of a watched tab", () => {
     open()
     expect(await (await late).json()).toMatchObject({ notice: { code: 'browser.channelLost' } })
     expect(tab.closed).toBe(2)
+  })
+
+  const post = async (path: string, body: object) => {
+    const response = await fetch(`${fixture.base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    return { status: response.status, body: (await response.json()) as { tab?: string; notice?: { code: string } } }
+  }
+  const upload = (watch: string, ask: string, name: string, body: BodyInit, size?: number) =>
+    fetch(`${fixture.base}/api/tab/file?${new URLSearchParams({ watch, ask, name })}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', ...(size !== undefined && { 'content-length': String(size) }) },
+      body,
+      duplex: 'half',
+    } as RequestInit)
+
+  it('tells the page what the tab asks for and what it gave', async () => {
+    const page = await watch()
+    const files: FilesState = { ask: { id: 'ask-1', multiple: true, accept: 'image/*' }, saved: [{ id: 'file-1', name: 'a.txt', size: 3 }] }
+    tab.sink!.files(files)
+    await vi.waitFor(() => expect(page.records[1]).toMatchObject({ files }))
+  })
+
+  it("carries a person's large file to the tab as it comes, then the choice", async () => {
+    const page = await watch()
+    let response!: Response
+    const more = await grown(async () => {
+      response = await upload(page.id(), 'ask-1', 'отчёт 1.bin', Readable.toWeb(Readable.from(bytes(BIG))) as ReadableStream, BIG)
+    })
+    expect([response.status, await response.json()]).toEqual([200, { file: 'file-1' }])
+    expect(tab.given).toEqual([{ ask: 'ask-1', name: 'отчёт 1.bin', size: BIG, hash: await hashOf(bytes(BIG)) }])
+    expect(more).toBeLessThan(BIG / 2)
+    expect(await post('/api/tab/files', { watch: page.id(), ask: 'ask-1', files: ['file-1'] })).toEqual({ status: 200, body: {} })
+    expect(await post('/api/tab/files', { watch: page.id(), ask: 'ask-1', files: [] })).toEqual({ status: 200, body: {} })
+    expect(tab.chosen).toEqual([['ask-1', 'file-1'], ['ask-1']])
+  })
+
+  it('answers why a file is not taken before its bytes are read, and why a choice is not', async () => {
+    const page = await watch()
+    const late = await upload(page.id(), 'ask-0', 'a.bin', new Uint8Array(4 * 1024 * 1024))
+    expect(late.status).toBe(400)
+    expect(await late.json()).toMatchObject({ notice: { code: 'browser.choiceGone' } })
+    expect(await post('/api/tab/files', { watch: 'none', ask: 'ask-1', files: [] })).toMatchObject({ status: 400, body: { notice: { code: 'browser.choiceGone' } } })
+    expect(await post('/api/tab/files', { watch: page.id(), ask: 'ask-1', files: [1] })).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
+    expect([tab.given, tab.chosen]).toEqual([[], []])
+  })
+
+  it('gives a file of the tab to be saved, never shown on this address', async () => {
+    const response = await fetch(`${fixture.base}/api/tab/download?session=s1&tab=main&file=file-1`)
+    expect(response.headers.get('content-type')).toBe('application/octet-stream')
+    expect(response.headers.get('content-disposition')).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('s1 main отчёт.html')}`)
+    expect(response.headers.get('content-length')).toBe(String(BIG))
+    expect(await hashOf(response.body!)).toBe(await hashOf(bytes(BIG)))
+    const gone = await fetch(`${fixture.base}/api/tab/download?session=s1&tab=main&file=other`)
+    expect([gone.status, await gone.json()]).toMatchObject([400, { notice: { code: 'browser.fileGone' } }])
+  })
+
+  it("opens a session's page file in a tab, or says why the browser cannot", async () => {
+    expect(await post('/api/tab/open', { session: 's1', file: 'report/index.html' })).toEqual({ status: 200, body: { tab: 's1-index' } })
+    expect(await post('/api/tab/open', { session: 's1', file: 'other.html' })).toMatchObject({ status: 400, body: { notice: { code: 'browser.noEngine' } } })
+    expect(await post('/api/tab/open', { session: 's1' })).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
   })
 })

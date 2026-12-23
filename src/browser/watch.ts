@@ -8,11 +8,15 @@ const INPUT_MS = 1_000
 /** More input than this waiting is a page that stands still: the channel ends rather than grow. */
 const MAX_QUEUE = 2_000
 
+/** The picture and the input alone; the tab's files are `TabFiles`. */
+type PageSink = Pick<TabSink, 'frame' | 'ended'>
+type PageChannel = Pick<TabChannel, 'input' | 'close'>
+
 /**
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: TabSink, onClosed: () => void): Promise<TabChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
   const watched = new WatchedPage(page, cdp, name, sink, onClosed)
   try {
@@ -24,7 +28,7 @@ export async function watchPage(page: Page, name: string, sink: TabSink, onClose
   return watched
 }
 
-class WatchedPage implements TabChannel {
+class WatchedPage implements PageChannel {
   private closed = false
   private newest: TabFrame | undefined
   private sending = false
@@ -38,7 +42,7 @@ class WatchedPage implements TabChannel {
     private readonly page: Page,
     private readonly cdp: CDPSession,
     private readonly name: string,
-    private readonly sink: TabSink,
+    private readonly sink: PageSink,
     private readonly onClosed: () => void,
   ) {
     page.on('close', this.onClose)

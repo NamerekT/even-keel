@@ -691,7 +691,15 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     transcript: (sessionId, after, signal) => transcripts.feed(sessionId, after, signal),
     transcriptImage: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index, signal), signal),
     callIo: (sessionId, tool, query, signal) => transcripts.call(sessionId, tool, query, signal),
-    tabs: { place: (sessionId, name) => ctx.machineLink.tab(sessionId, name), watches: new TabWatches() },
+    tabs: {
+      place: (sessionId, name) => ctx.machineLink.tab(sessionId, name),
+      watches: new TabWatches(),
+      download: async (sessionId, tab, id, signal) => {
+        const { name, file } = await ctx.machineLink.tabDownload(sessionId, tab, id, signal)
+        return { ...taskFileOf(sessionId, file, signal)!, name }
+      },
+      show: (sessionId, file) => ctx.machineLink.showFile(sessionId, file),
+    },
     inboxFile: async (sessionId, name, signal) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name, signal), signal),
     sharedFile: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.sharedFile(sessionId, tool, index, signal), signal),
     checkpoint: async (sessionId) => {

@@ -141,6 +141,8 @@ export interface Visitor {
 export const TOKEN_COOKIE = 'even-keel-token'
 export const OAUTH_CALLBACK_PATH = '/api/profiles/oauth/callback'
 const ATTACH_PATH = '/api/builtin/attach'
+/** A person's file for a session's tab (`server-tab.ts`), its bytes the body itself. */
+export const TAB_FILE = '/api/tab/file'
 const INBOX_PATH = /^\/api\/sessions\/[^/]+\/inbox$/
 export const AUTH_PREFIX = '/api/auth/'
 const OAUTH_COOKIE = 'even-keel-oauth'
@@ -345,12 +347,13 @@ function sameOrigin(origin: string, host: string): boolean {
 
 /**
  * A POST to the API only as JSON (BTN-1080): another type is a request a foreign page sends without a preflight.
- * An attached file's bytes come as their own type.
+ * An attached file's bytes come as their own type, a tab's as `application/octet-stream`, which asks for a preflight too.
  */
 function typeVerdict({ method, url, contentType }: GuardRequest): GuardVerdict {
   const path = url.split('?')[0]!
   if (method !== 'POST' || !path.startsWith('/api/') || path === ATTACH_PATH) return { kind: 'pass' }
   if (/^application\/json\s*(;|$)/i.test(contentType ?? '')) return { kind: 'pass' }
+  if (path === TAB_FILE && /^application\/octet-stream\s*(;|$)/i.test(contentType ?? '')) return { kind: 'pass' }
   return { kind: 'refuse', status: 415, reason: `POST ${path} came as ${contentType ?? '(no type)'}; the API takes application/json` }
 }
 

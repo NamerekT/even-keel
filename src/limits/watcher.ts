@@ -57,9 +57,12 @@ interface AccountLimits {
   /** The month a session's refusal spent, until a poll tells (`spendMonth`). */
   refused: RateLimits | undefined
   health: UsageHealth
-  /** Failed calls in a row. */
-  failures: number
+  /** When the first of the failed calls in a row failed. */
+  failingSince: number | undefined
 }
+
+/** Calls failing for less than this are only logged: a network outage passes by itself, in minutes (BTN-2285). */
+const FAILING_SHOWN_MS = 15 * 60_000
 
 const WAITING: UsageHealth = { state: 'waiting', reason: null, since: null }
 /** A folder never polled reads its limits from its sessions: nothing is missing. */
@@ -151,7 +154,11 @@ export class LimitsWatcher {
     if (plan.skip !== undefined) {
       const skip = new Set(plan.skip)
       for (const key of this.skip) if (!skip.has(key)) this.resumeAt.set(key, Date.now() + this.options.usageIntervalMs)
-      for (const key of skip) this.resumeAt.delete(key)
+      for (const key of skip) {
+        this.resumeAt.delete(key)
+        const known = this.accounts.get(key)
+        if (known !== undefined) known.failingSince = undefined
+      }
       this.skip = skip
     }
     for (const [key, limits] of Object.entries(plan.picture ?? {})) {
@@ -294,11 +301,11 @@ export class LimitsWatcher {
     let answer: UsageAnswer
     try {
       answer = await this.options.usage(home)!(at)
-      account.failures = 0
+      account.failingSince = undefined
     } catch (error) {
       const detail = (error instanceof Error ? error.message : String(error)).trim().slice(0, 200)
-      // A lone failure is usually the network: what was known stays until the next poll fails too.
-      if (++account.failures < 2) {
+      account.failingSince ??= Date.now()
+      if (Date.now() - account.failingSince < FAILING_SHOWN_MS) {
         this.options.onError(new Error(`the usage poll of ${home.key} failed, retrying at the next poll: ${detail}`))
         return
       }
@@ -366,7 +373,7 @@ export class LimitsWatcher {
   private of(key: string): AccountLimits {
     let known = this.accounts.get(key)
     if (known === undefined) {
-      known = { received: undefined, polled: undefined, streamed: undefined, hub: undefined, refused: undefined, health: WAITING, failures: 0 }
+      known = { received: undefined, polled: undefined, streamed: undefined, hub: undefined, refused: undefined, health: WAITING, failingSince: undefined }
       this.accounts.set(key, known)
     }
     return known

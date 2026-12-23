@@ -55,7 +55,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
       log: () => {},
       onChange: () => {},
       now: () => now,
-      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, close: async () => {} },
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
       ...more,
     })
   const act = (caller: Caller, ...steps: unknown[]) => browsers.act(caller, 'main', stepsOf(steps))
@@ -249,7 +249,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
   it("lets a person's own press through", async () => {
     await openForeign(TASK, '/shop')
     now += 60_000
-    const channel = await browsers.watch(TASK, 'main', { frame: async () => {}, ended: () => {} })
+    const channel = await browsers.watch(TASK, 'main', { frame: async () => {}, files: () => {}, ended: () => {} })
     const at = { kind: 'mouse', x: 30, y: 90 } as const
     const click: TabInput[] = [{ ...at, type: 'down', button: 'left', clicks: 1 }, { ...at, type: 'up', button: 'left', clicks: 1 }]
     // The buttons stand one under another: whichever the point falls on, something is sent.

@@ -14,7 +14,7 @@ function callerOf(card: ConsentCard, chatName: ChatName): { params: { task?: str
 }
 
 /** A secret's yes is for its whole origin: the event names the scheme and the port too. */
-const actOf = (card: ConsentCard) => ({ kind: card.kind, site: card.origin ?? card.site, ...(card.label !== undefined && { label: card.label }), ...(card.secret !== undefined && { secret: card.secret }) })
+const actOf = (card: ConsentCard) => ({ kind: card.kind, site: card.origin ?? card.site, ...(card.label !== undefined && { label: card.label }), ...(card.secret !== undefined && { secret: card.secret }), ...(card.files !== undefined && { files: card.files }) })
 
 /** A session's browser waits for a person's yes (BTN-2209). */
 export function consentDraft(card: ConsentCard, chatName: ChatName): EventDraft | null {

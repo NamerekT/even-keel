@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { FilesState, FileUpload, TabFrame, TabInput, TabSink } from '../browser/live.js'
 import { notice, type Notice } from '../notice/notice.js'
 import { ACK_MS, FRAME_WAIT_MS, TabWatches, type WatchedTab } from './tab-watches.js'
 
@@ -8,29 +8,56 @@ const down: TabInput = { kind: 'mouse', type: 'down', x: 10, y: 20, button: 'lef
 
 /** A tab whose channel the test drives: how many times it was opened, what was typed into it, whether it is closed. */
 function tab(key = 'one') {
-  const seen = { opened: 0, closed: 0, typed: [] as TabInput[], sink: undefined as TabSink | undefined }
+  const seen = {
+    opened: 0,
+    closed: 0,
+    typed: [] as TabInput[],
+    given: [] as Array<FileUpload & { text: string }>,
+    chosen: [] as string[][],
+    sink: undefined as TabSink | undefined,
+  }
   const watched: WatchedTab = {
     key,
     name: 'main',
     open: async (sink) => {
       seen.opened++
       seen.sink = sink
-      return { input: (batch) => void seen.typed.push(...batch), close: () => void seen.closed++ }
+      return {
+        input: (batch) => void seen.typed.push(...batch),
+        upload: async (file, body) => {
+          let text = ''
+          for await (const piece of body) text += Buffer.from(piece).toString()
+          seen.given.push({ ...file, text })
+          return `file-${seen.given.length}`
+        },
+        choose: async (ask, ids) => void seen.chosen.push([ask, ...ids]),
+        close: () => void seen.closed++,
+      }
     },
   }
   return { seen, watched }
 }
+const body = async function* (...pieces: string[]) {
+  for (const piece of pieces) yield Buffer.from(piece)
+}
+const asking = (id: string): FilesState => ({ ask: { id, multiple: false, accept: '' }, saved: [] })
 
 function viewer() {
   const got: string[] = []
   const numbers: number[] = []
   const ends: Notice[] = []
   const ids: string[] = []
+  const told: FilesState[] = []
   return {
     got,
     numbers,
     ends,
     ids,
+    told,
+    files: (state: FilesState) => {
+      expect(ids).toHaveLength(1)
+      told.push(state)
+    },
     start: (id: string) => {
       expect(got).toEqual([])
       ids.push(id)
@@ -179,5 +206,43 @@ describe('TabWatches', () => {
     expect(seen.typed).toEqual([])
     expect(watches.take(watch.id, 'phone', { input: [down] })).toBe(true)
     expect(seen.typed).toEqual([down])
+  })
+
+  it('tells of the files whatever the frames wait for, and the newest of them to a second viewer', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const early: WatchedTab = { ...watched, open: (sink) => (sink.files(asking('zero')), watched.open(sink)) }
+    const [first, second] = [viewer(), viewer()]
+    await look(watches, early, first)
+    void seen.sink!.frame(frame('a'))
+    seen.sink!.files(asking('one'))
+    expect(first.told).toEqual([asking('zero'), asking('one')])
+    await look(watches, early, second)
+    expect(second.told).toEqual([asking('one')])
+  })
+
+  it("carries a page's file and its choice to the tab", async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const { id } = await look(watches, watched, viewer(), { device: 'phone' })
+    const file = await watches.upload(id, 'phone', { ask: 'one', name: 'a.txt', size: 5 }, body('he', 'llo'))
+    await watches.choose(id, 'phone', 'one', [file])
+    await watches.choose(id, 'phone', 'two', [])
+    expect(seen.given).toEqual([{ ask: 'one', name: 'a.txt', size: 5, text: 'hello' }])
+    expect(seen.chosen).toEqual([['one', 'file-1'], ['two']])
+  })
+
+  it('takes no file and no choice from another device or for a watch that is over', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const { id, leave } = await look(watches, watched, viewer(), { device: 'phone' })
+    const gone = { notice: { code: 'browser.choiceGone' } }
+    const file = { ask: 'one', name: 'a.txt', size: 1 }
+    await expect(watches.upload(id, 'laptop', file, body('a'))).rejects.toMatchObject(gone)
+    await expect(watches.choose(id, undefined, 'one', [])).rejects.toMatchObject(gone)
+    leave()
+    await expect(watches.upload(id, 'phone', file, body('a'))).rejects.toMatchObject(gone)
+    await expect(watches.choose(id, 'phone', 'one', [])).rejects.toMatchObject(gone)
+    expect([seen.given, seen.chosen]).toEqual([[], []])
   })
 })

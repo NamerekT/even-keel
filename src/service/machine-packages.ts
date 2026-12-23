@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { sessionBase } from '../agent/env.js'
 import { Addresses } from '../browser/addresses.js'
-import { Browsers } from '../browser/host.js'
+import { Browsers, type Caller } from '../browser/host.js'
 import { DEFAULT_RISKY } from '../browser/risky.js'
 import { askSecret } from '../browser/secret-answer.js'
 import { BrowserMcp } from '../browser/server.js'
@@ -21,6 +21,12 @@ export function liveCallers(ctx: Pick<MachineContext, 'agentsRead' | 'sessions'>
   return new Set(ctx.sessions.filter((each) => each.lamp !== 'finished' && each.ended !== true).map((each) => each.task))
 }
 
+/** The folder of a caller's session, the living one before those that ended: a new session of a task may work in another. */
+export function folderOf(sessions: MachineContext['sessions'], { task, chat }: Caller): string | undefined {
+  const own = sessions.filter((each) => each.task === (task ?? chat) && each.cwd !== '')
+  return (own.find((each) => each.lamp !== 'finished' && each.ended !== true) ?? own[0])?.cwd
+}
+
 /** Even Keel by the names of its hub: the page behind a proxy or on its own port, and the machines' link. */
 export function keelUrls({ allowedHosts, machinesAddress }: Pick<EvenKeelConfig, 'allowedHosts' | 'machinesAddress'>, ports: number[]): string[] {
   const link = machinesAddress === null ? undefined : hubUrlOf(machinesAddress, MACHINES_PORT)
@@ -34,6 +40,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     dir: join(ctx.stateDir, 'browser'),
     env: baseEnv,
     live: () => liveCallers(ctx),
+    folder: (caller) => folderOf(ctx.sessions, caller),
     log: (line) => console.log(line),
     // The engine is asked for while a project's packages are checked: told at once, the change would build the state inside itself.
     onChange: () => void setImmediate(() => ctx.machineChanged()),

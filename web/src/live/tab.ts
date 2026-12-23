@@ -1,12 +1,15 @@
-import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
 import { notice, NoticeError, noticeOf, type Notice } from '../../../src/notice/notice.js'
-import { answerFailure, noAnswer } from './answer.js'
+import { answerFailure, noAnswer, reach } from './answer.js'
 
 const FIRST_RETRY_MS = 500
 const MAX_RETRY_MS = 10_000
 /** Two pulses of a still page missed (`TAB_PULSE_MS`): the way is dead though nothing said so. */
 const SILENCE_MS = 45_000
 const POST_MS = 10_000
+/** How long the files a person chose wait for the tab to be live again. */
+const LIVE_MS = 20_000
+const LIVE_POLL_MS = 100
 
 /** `lost` — it broke off and connects again by itself; `hidden` — nobody looks, the stream is closed; `over` — only `retry` goes on. */
 export type TabWatchState = { at: 'opening' | 'live' | 'lost' | 'hidden' } | { at: 'over'; notice: Notice }
@@ -16,6 +19,8 @@ export interface TabWatchOptions {
   tab: string
   /** Draws the frame; the next one is sent once it has: only the newest, never a queue. */
   onFrame: (frame: TabFrame) => void | Promise<void>
+  /** The choice of files the page waits for and the files it gave: whole, once the tab is live and at every change. */
+  onFiles: (files: FilesState) => void
   onState: (state: TabWatchState) => void
   send?: typeof fetch
 }
@@ -23,6 +28,8 @@ export interface TabWatchOptions {
 export interface TabWatch {
   /** In the page's CSS pixels (`pagePoint`). Typed into nothing while the tab is not live, but for the size, which waits. */
   input(next: TabInput): void
+  /** Gives the person's files to the page's choice `ask` of `onFiles`; none — cancels it. Throws the notice to show. */
+  give(ask: string, files: readonly File[]): Promise<void>
   retry(): void
   close(): void
 }
@@ -36,7 +43,7 @@ interface Line {
 }
 
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onState, send = fetch }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onFiles, onState, send = fetch }: TabWatchOptions): TabWatch {
   let line: Line | undefined
   let state: TabWatchState | undefined
   let size: TabInput | undefined
@@ -99,6 +106,21 @@ export function watchTab({ session, tab, onFrame, onState, send = fetch }: TabWa
     }
   }
 
+  /** The watch to name now: the phone's own picker of files hides the page, and it connects anew once a file is chosen. */
+  const live = async (): Promise<string> => {
+    for (const until = Date.now() + LIVE_MS; ; await new Promise((resolve) => setTimeout(resolve, LIVE_POLL_MS))) {
+      if (state?.at === 'over') throw new NoticeError(state.notice)
+      if (line?.id !== undefined) return line.id
+      if (closed || Date.now() >= until) throw noAnswer()
+    }
+  }
+  const posted = async <T>(path: string, type: string, body: BodyInit): Promise<T> => {
+    const response = await reach(path, { method: 'POST', headers: { 'content-type': type }, body }, send)
+    const answer = (await response.json().catch(() => null)) as (T & { notice?: unknown }) | null
+    if (!response.ok || answer === null) throw answerFailure(path.split('?')[0]!, response.status, answer)
+    return answer
+  }
+
   const show = async (from: Line, n: number, frame: TabFrame) => {
     try {
       await onFrame(frame)
@@ -119,6 +141,7 @@ export function watchTab({ session, tab, onFrame, onState, send = fetch }: TabWa
       tell({ at: 'live' })
       void pump(from)
     } else if (head.n !== undefined && head.info !== undefined) void show(from, head.n, { info: head.info, jpeg })
+    else if (head.files !== undefined) onFiles(head.files)
   }
   const heard = (from: Line) => {
     clearTimeout(silence)
@@ -171,6 +194,15 @@ export function watchTab({ session, tab, onFrame, onState, send = fetch }: TabWa
       if (to?.id === undefined) return
       for (const piece of next.kind === 'text' ? piecesOf(next.text) : [next]) queueInput(to.queue, piece)
       void pump(to)
+    },
+    give: async (ask, files) => {
+      const ids: string[] = []
+      for (const file of files) {
+        const search = new URLSearchParams({ watch: await live(), ask, name: file.name })
+        const { file: id } = await posted<{ file: string }>(`/api/tab/file?${search}`, 'application/octet-stream', file)
+        ids.push(id)
+      }
+      await posted('/api/tab/files', 'application/json', JSON.stringify({ watch: await live(), ask, files: ids }))
     },
     retry: () => {
       if (closed || state?.at === 'live') return

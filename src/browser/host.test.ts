@@ -32,7 +32,7 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
       log: (line) => log.push(line),
       onChange: () => {},
       now: () => now,
-      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, close: async () => {} },
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
   /** The browser's process and all under it. */
   const processes = async (project = 'p1'): Promise<number[]> => {
