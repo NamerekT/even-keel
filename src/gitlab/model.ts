@@ -8,6 +8,7 @@ export interface GitlabMilestone {
   title: string
   due_date: string | null
   state: 'active' | 'closed'
+  description?: string | null
 }
 
 export interface GitlabRef {
@@ -27,6 +28,7 @@ export interface GitlabIssue extends GitlabRef {
   issue_type?: string
   /** The estimate in seconds; 0 — none. */
   time_stats?: { time_estimate?: number }
+  created_at?: string
   closed_at?: string | null
   updated_at?: string | null
   /** Who opened it: an outsider's issue enters the chain only with an entry label (BTN-1123). */
@@ -50,6 +52,12 @@ export interface GitlabNote {
   created_at: string
   system: boolean
   author: { id: number; username: string } | null
+}
+
+/** A thread of an issue; a single comment and a system note are one each. */
+export interface GitlabDiscussion {
+  individual_note: boolean
+  notes: GitlabNote[]
 }
 
 export interface Hierarchy {

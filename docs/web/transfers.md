@@ -46,7 +46,7 @@ Both windows are of the `add-package` dialog's classes, laid out by one shared m
 
 ## Onto the built-in tracker
 
-The import window (BTN-1406, `BuiltinImport.tsx`, texts `t.transfer.imports`): its button "Move to the built-in tracker" takes the same place for any saved tracker but the built-in one (`BuiltinImportButton`). For a tracker whose `TrackerChoice.imports` is unset (its adapter gives no `importSource` — Jira, GitLab, Forgejo for now) the button is quiet (`aria-disabled`) and its tip says the import is not built yet.
+The import window (BTN-1406, `BuiltinImport.tsx`, texts `t.transfer.imports`): its button "Move to the built-in tracker" takes the same place for any saved tracker but the built-in one (`BuiltinImportButton`). For a tracker whose `TrackerChoice.imports` is unset (its adapter gives no `importSource`; none is so now) the button is quiet (`aria-disabled`) and its tip says the import is not built yet.
 
 It is the export's window the other way: no tracker block (the source is the project's tracker); the lead and the title's "?" say the tasks come with their whole history under the same numbers and the project moves only on "Switch". It reads `builtin/import/state` and stands in a phase of `importPhaseOf` (`importPhase.ts`). Every read of the window goes through `read`, off the page's loader (BTN-1452).
 

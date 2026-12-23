@@ -1,6 +1,6 @@
 # Linear, GitLab, Jira and Forgejo
 
-How these four adapters fill the contract of [`layer.md`](layer.md). Their tasks server editors are in [`tasks-server.md`](tasks-server.md#each-trackers-editor), their imports — Linear's only, the others have none — in [`import.md`](import.md).
+How these four adapters fill the contract of [`layer.md`](layer.md). Their tasks server editors are in [`tasks-server.md`](tasks-server.md#each-trackers-editor), their imports in [`import.md`](import.md).
 
 ## Linear (BTN-72, `src/linear/`)
 
@@ -26,6 +26,7 @@ How these four adapters fill the contract of [`layer.md`](layer.md). Their tasks
 - **Milestones** include inherited group milestones, with the issue's own closed one among the choices; they are assigned, copied and cleared, and `milestoneTasks` reads a named one's tasks for a changelog draft. Closed tasks of active milestones count in their progress.
 - **Notes.** The card shows every human note, in time order; system notes are left out.
 - **Members** (the outsider rule, [`github.md`](github.md#outsiders-on-public-repositories)): answers and last comments take only notes by the token's owner or a current member from `/members/all/:user_id` with `access_level >= 20` (Reporter), inherited membership included. A 403/404 lookup excludes the author, and a skipped note is logged once. The card marks an excluded author's note `outsider`, and an upload only such notes link to, for `task_read` to hide; a card asks after each note's author once. An open issue's author goes by the same rule for the entry gate (`authorTrust`, `markOutsiders` in `chainTasks`, and the card); the 5 s `tasks(ids)` poll reads statuses only and marks nothing. Members' answers carry their files to the session through the authenticated file route.
+- **The import** into the built-in tracker: [`import.md`](import.md#gitlab-btn-1410).
 - **Checked live** on GitLab.com and a self-managed CE 19.5, at the root and under a path prefix ([verified](../verified/trackers.md)); the hierarchy of older versions was not checked, so the guide recommends 19.5 or later. GitLab CI and merge requests use the same profile (`docs/ci.md`, `docs/chain/pr-mode.md`).
 
 ## Jira Cloud (BTN-417, `src/jira/`)
@@ -44,6 +45,7 @@ How these four adapters fill the contract of [`layer.md`](layer.md). Their tasks
 - **ADF.** Descriptions and comments are ADF: `adfToMarkdown` and `markdownToAdf` (`src/jira/adf.ts`) cover headings, lists (nested, ordered with a start, task lists), code, quotes and panels, tables, rules, hard breaks, mentions, emoji, cards, status lozenges, dates and media. Text nodes escape Markdown and HTML punctuation before their marks are applied, so literal tags, emphasis and line-leading block markers stay text on the card; code keeps its content, and the reverse converter reads backslash escapes, delimiters inside marks and link labels included. Briefs use the same Markdown.
 - **Files.** A media node names its file by `alt`, matched to the issue's attachment by file name (`mediaLinks`). The card's attachments are the issue's, with `url: null`; `file` serves only one of them, from `/attachment/content/<id>?redirect=false`. `commentsAfter` gives a comment's files by the same match.
 - **`create`** takes the project's `Task` type by `untranslatedName ?? name`, else the first standard type of `/issue/createmeta/<key>/issuetypes` (`hierarchyLevel === 0`, not a subtask), then readies the issue; with no standard type it fails before creating anything. `vocabulary` gives the project's statuses, every label of the site (`/label`, paged) and the names of the open versions; `milestoneTasks` reads a version's issues with their newest comment (`orderBy=-created`).
+- **The import** into the built-in tracker: [`import.md`](import.md#jira-btn-1409).
 - **The MCP token.** The profile's optional `JIRA_MCP_TOKEN` is only for the `jira@even-keel` plugin ([`profiles.md`](profiles.md#jira-mcp-oauth-and-the-mcp-token), [`plugins.md`](plugins.md#jira-btn-417)); REST never uses it.
 - **Links and checks.** The page links `<site>/browse/{id}` and `<site>/browse/<key>`. Fixtures cover the ADF conversion, the model, the profile, the gateway fallback and every source operation (`src/jira/*.test.ts`). Localized statuses, task reads and creation were checked live (BTN-473, [verified](../verified/trackers.md)).
 

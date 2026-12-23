@@ -7,10 +7,11 @@ import { GitlabApi, GitlabHttpError } from './api.js'
 import { GitlabBatch, limitedMap } from './batch.js'
 import { gitlabEditor } from './editor.js'
 import { GitlabHierarchy } from './hierarchy.js'
+import { gitlabImport } from './import.js'
 import { GitlabUploads, uploadType } from './uploads.js'
 import {
   GITLAB_STATUSES, gitlabPriority, gitlabStatus, gitlabTextEdit, ProjectMap, toCard, toTrackerTask,
-  type GitlabIssue, type GitlabLabelEvent, type GitlabLink, type GitlabMilestone, type GitlabNote,
+  type GitlabDiscussion, type GitlabIssue, type GitlabLabelEvent, type GitlabLink, type GitlabMilestone, type GitlabNote,
 } from './model.js'
 
 interface GitlabLabel extends DescribedLabel {
@@ -25,12 +26,18 @@ export interface GitlabSettings {
   projects: Readonly<Record<string, TrackerPlace>>
 }
 
+class GitlabGraphqlError extends Error {
+  constructor(messages: string) {
+    super(`gitlab: ${messages}`)
+  }
+}
+
 export async function connectGitlab(settings: GitlabSettings, timeoutMs: number, fetchImpl: typeof fetch = fetch, log: (line: string) => void = console.log): Promise<TaskSource> {
   const api = new GitlabApi(settings.web, settings.token, timeoutMs, fetchImpl)
   const projects = new ProjectMap(settings.projects, settings.web)
   const hierarchy = new GitlabHierarchy(api)
   const skipped = new Skipped(log)
-  const viewer = await api.rest<{ id: number }>('/user')
+  const viewer = await api.rest<{ id: number; username: string }>('/user')
 
   const pathOf = (project: string): string => {
     const path = projects.pathOf(project)
@@ -139,6 +146,23 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
     const outsiders = new Set<number>()
     for (const note of notes) if (!note.system && !(await trusted(note))) outsiders.add(note.id)
     return outsiders
+  }
+
+  async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const answer = await (await api.request('/api/graphql', 'POST', { query, variables })).json() as { data?: T; errors?: { message: string }[] }
+    if (answer.errors?.length) throw new GitlabGraphqlError(answer.errors.map((error) => error.message).join('; '))
+    return answer.data as T
+  }
+
+  /** Whether the project has any time report; a server that does not tell counts as having some. */
+  async function hasTimelogs(path: string): Promise<boolean> {
+    try {
+      const { project } = await graphql<{ project: { timelogs: { nodes: unknown[] } | null } | null }>('query($path: ID!) { project(fullPath: $path) { timelogs(first: 1) { nodes { spentAt } } } }', { path })
+      return project?.timelogs == null || project.timelogs.nodes.length > 0
+    } catch (error) {
+      if (error instanceof GitlabGraphqlError || error instanceof TrackerNotFound) return true
+      throw error
+    }
   }
 
   const source: TaskSource = {
@@ -350,15 +374,34 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
         throw error
       }
     },
+
+    async importSource(project) {
+      const base = projectBase(pathOf(project))
+      const [found, timeReports] = await Promise.all([
+        api.rest<{ id: number; path_with_namespace: string; namespace: { kind: string; path: string; full_path: string } }>(base),
+        hasTimelogs(pathOf(project)),
+      ])
+      const path = found.path_with_namespace
+      return gitlabImport({
+        projects,
+        project: { id: found.id, path, namespace: found.namespace.full_path },
+        viewer: viewer.username,
+        user: found.namespace.kind === 'user' ? found.namespace.path : null,
+        timeReports,
+        issues: () => api.collect<GitlabIssue>(`${base}/issues?state=all&scope=all&order_by=created_at&sort=asc`),
+        relations: (iids) => batch.read(path, iids),
+        milestones: () => api.collect<GitlabMilestone>(`${base}/milestones`),
+        discussions: (iid) => api.collect<GitlabDiscussion>(`${base}/issues/${iid}/discussions`),
+        events: <T>(iid: number, kind: string) => api.collect<T>(`${base}/issues/${iid}/resource_${kind}_events`),
+        download: (file) => api.download(`${base}/uploads/${file}`),
+      })
+    },
+
     close: async () => {},
   }
   source.editor = gitlabEditor({
     rest: (path, method, body) => api.rest(path, method, body),
-    async graphql<T>(query: string, variables: Record<string, unknown>) {
-      const answer = await (await api.request('/api/graphql', 'POST', { query, variables })).json() as { data?: T; errors?: { message: string }[] }
-      if (answer.errors?.length) throw new Error(`gitlab: ${answer.errors.map((error) => error.message).join('; ')}`)
-      return answer.data as T
-    },
+    graphql,
     projects,
     list: async (project) => {
       const path = pathOf(project)

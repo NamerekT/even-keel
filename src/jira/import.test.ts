@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { copiedEntry } from '../builtin/import-return.js'
+import { journalEntry } from '../tracker/export.js'
 import { TrackerRateLimited } from '../tracker/rate-limit.js'
-import type { AdfNode } from './adf.js'
+import { adfToMarkdown, markdownToAdf, type AdfNode } from './adf.js'
 import { JiraHttpError } from './api.js'
 import { BACKLOG, DONE, issue, ref, TODO } from './fixture.js'
 import type { JiraComment, JiraHistory } from './model.js'
@@ -264,5 +266,19 @@ describe('what the import says of the Jira project itself', () => {
     const passes = [new TrackerRateLimited('jira: rate limited', null), new JiraHttpError(503, ''), new TypeError('fetch failed'), Object.assign(new Error('late'), { name: 'TimeoutError' })]
     expect(passes.map((error) => source.transient!(error))).toEqual([true, true, true, true])
     expect(source.transient!(new JiraHttpError(403, ''))).toBe(false)
+  })
+})
+
+describe('a project copied to Jira that comes back', () => {
+  const at = Date.UTC(2026, 0, 2, 3, 4)
+
+  it.each([
+    ['a person', { author: 'person', model: null }],
+    ['the service', { author: 'service', model: null }],
+    ['an agent', { author: 'agent', model: null }],
+    ['an agent of a model with Markdown in its name', { author: 'agent', model: 'Claude | example_model-5[1m]' }],
+  ] as const)('knows the journal entry of %s after the comment went through ADF', (_, who) => {
+    for (const body of ['Written *here*', '- a list\n- of two', ''])
+      expect(copiedEntry(adfToMarkdown(markdownToAdf(journalEntry({ at, body, ...who } as Parameters<typeof journalEntry>[0]))))).toBe(true)
   })
 })
