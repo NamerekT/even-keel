@@ -5,12 +5,12 @@ import type { HubEnd } from './hub.js'
 import { isNonce } from './join-code.js'
 import type { JoinRequests } from './join-requests.js'
 import {
-  CREDENTIALS_PATH, EVENTS_PATH, GIT_PATH, HOOK_PATH, JOIN_PATH, MAX_BODY_BYTES, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, SNAPSHOT_PATH, STREAM_PATH, TAB_FRAME_PATH, TAB_PATH, TALLY_PATH, isAbout, isRefusal, megabytes,
+  CREDENTIALS_PATH, EVENTS_PATH, GIT_PATH, HOOK_PATH, JOIN_PATH, MAX_BODY_BYTES, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, SNAPSHOT_PATH, STREAM_PATH, TAB_FILE_PATH, TAB_FRAME_PATH, TAB_PATH, TALLY_PATH, isAbout, isRefusal, megabytes,
   type CredentialsPost, type EventsPost, type GitPost, type Frame, type HookPost, type JoinPost, type MachineHello, type McpPost, type Refusal, type RequestAnswerPost, type RequestPost,
   type SnapshotPost, type TallyPost,
 } from './protocol.js'
 import type { TabDoor } from './tab-door.js'
-import { frameChannel, tabFrame, tabStream } from './tab-server.js'
+import { frameChannel, tabFile, tabFrame, tabStream } from './tab-server.js'
 
 /** An MCP call carries the files a session attaches, each up to the attachment limit, as base64. */
 const MAX_MCP_BYTES = 256 * 1024 * 1024
@@ -206,12 +206,16 @@ export function createHubServer(options: HubServerOptions): Server {
       const asking = path === REQUEST_PATH || path === REQUEST_ANSWER_PATH
       const known = [STREAM_PATH, EVENTS_PATH, SNAPSHOT_PATH, MCP_PATH, HOOK_PATH, TALLY_PATH, CREDENTIALS_PATH, GIT_PATH, JOIN_PATH].includes(path)
       const { tabs } = options
-      const ofTab = tabs !== undefined && (path === TAB_PATH || path === TAB_FRAME_PATH)
+      const ofTab = tabs !== undefined && (path === TAB_PATH || path === TAB_FRAME_PATH || path === TAB_FILE_PATH)
       if (!known && !ofTab && !(asking && options.requests !== undefined)) throw new BadRequest(404, 'no such path')
       if (request.method !== 'POST') throw new BadRequest(405, 'POST only')
-      if (ofTab && path === TAB_FRAME_PATH) {
+      if (ofTab && path !== TAB_PATH) {
         const channel = frameChannel(tabs, request)
         if (channel === undefined) return refuse(response, { refused: 'connection' })
+        if (path === TAB_FILE_PATH) {
+          if (!(await tabFile(tabs, channel, request, response))) refuse(response, { refused: 'connection' })
+          return
+        }
         const taken = await tabFrame(tabs, channel, await bytesOf(request, limit))
         if (taken === undefined) throw new BadRequest(400, 'not a frame of a tab')
         return answerOf(response, taken ? {} : { refused: 'connection' })

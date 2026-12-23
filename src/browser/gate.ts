@@ -42,7 +42,7 @@ export interface Pressed {
 }
 
 /** What a card says beside its kind and its address. */
-type More = Pick<ConsentCard, 'label' | 'method' | 'secret' | 'origin'>
+type More = Pick<ConsentCard, 'label' | 'method' | 'secret' | 'origin' | 'files'>
 
 /** The gate as a tab sees it. */
 export interface Guard {
@@ -62,6 +62,8 @@ export interface Guard {
   press(pressed: Pressed): Promise<void>
   /** The value of a kept secret to type on `origin`, once a person has allowed it there; `framed` — in a frame of another site. Refused — `BrowserRefused`. */
   secret(name: string, origin: string, framed: boolean): Promise<string>
+  /** Waits for the yes to give files by these names to the page at `url`; refused — `BrowserRefused`. */
+  files(names: string[], url: string): Promise<void>
   /** Why something of the tab was not let through since the last ask. */
   refusal(): string | undefined
   /** A person clicked or typed in the tab. */
@@ -81,6 +83,7 @@ export const NO_GATE: Guard = {
   settled: () => {},
   press: async () => {},
   secret: async () => Promise.reject(new BrowserRefused('no secret is kept here')),
+  files: async () => {},
   refusal: () => undefined,
   person: () => {},
   close: () => {},
@@ -170,6 +173,10 @@ export class GateTab implements Guard {
 
   secret(name: string, origin: string, framed: boolean): Promise<string> {
     return this.gate.secret(this, name, origin, framed)
+  }
+
+  files(names: string[], url: string): Promise<void> {
+    return this.gate.files(this, names, url)
   }
 
   refusal(): string | undefined {
@@ -306,6 +313,15 @@ export class Gate {
     throw new BrowserRefused(`there is no secret ${name} this session may type: ask the user for it with secret_request of the secrets package, never in the chat (a package's own key is not typed)`)
   }
 
+  /** Asked every time: the page may send a file as soon as it has it, so what the step sends then has its yes already. */
+  async files(tab: GateTab, names: string[], url: string): Promise<void> {
+    if ((await this.deps.addresses.placeOf(url, this.deps.rules())) === 'free') return
+    const step = tab.actor?.who === 'agent' ? tab.actor : undefined
+    const allowed = await this.ask(tab, 'file', url, { files: names.map((name) => this.deps.scrub(name).slice(0, LABEL_CHARS)) })
+    if (step !== undefined) step.answer = allowed
+    if (!allowed) throw new BrowserRefused(tab.refusal() ?? 'the tab is closed')
+  }
+
   private async bind(tab: GateTab, page: Page): Promise<void> {
     try {
       const session = await page.context().newCDPSession(page)
@@ -389,8 +405,13 @@ export class Gate {
 
   private async answered(tab: GateTab, kind: ConsentCard['kind'], site: string, url: string, given: More): Promise<boolean> {
     const more = { ...given, ...(given.label !== undefined && { label: this.deps.scrub(given.label) }) }
-    const what =
-      kind === 'secret' ? `typing the secret ${more.secret} on ${more.origin}` : kind === 'open' ? `opening ${site}` : kind === 'press' ? `pressing ${JSON.stringify(more.label)} on ${site}` : `sending to ${site}`
+    const what = {
+      secret: `typing the secret ${more.secret} on ${more.origin}`,
+      open: `opening ${site}`,
+      press: `pressing ${JSON.stringify(more.label)} on ${site}`,
+      send: `sending to ${site}`,
+      file: `giving ${more.files?.join(', ')} to ${site}`,
+    }[kind]
     if (tab.closed) return false
     if (tab.owner.task !== null && this.deps.unattended()) {
       tab.refuse(`${what} needs a person's yes, and the chain runs unattended: go on without it and name it in your report`)

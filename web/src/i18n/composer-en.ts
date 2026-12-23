@@ -57,6 +57,8 @@ export const composerEn = {
     press: (label: string | undefined, site: string) => (label === undefined ? `The session wants to press a button on ${site}` : `The session wants to press “${label}” on ${site}`),
     send: (site: string) => `The session wants to send data to ${site}`,
     secret: (name: string, origin: string) => `The session wants to type the secret ${name} on ${origin}`,
+    file: (count: number, site: string) => `The session wants to give ${count === 1 ? 'a file' : `${count} files`} to ${site}`,
+    files: (count: number): string => (count === 1 ? 'File' : 'Files'),
     allow: 'Allow',
     secretTip: 'Sessions that may use this secret type it on this address without asking, until you take the address off in the project settings. The value is never shown to a session.',
     address: 'Address',

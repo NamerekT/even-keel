@@ -53,7 +53,7 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
       log: () => {},
       onChange: () => {},
       now: () => now,
-      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, close: async () => {} },
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
   })
   afterEach(async () => {
@@ -71,6 +71,7 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
         frames.push(frame)
         return new Promise((resolve) => (let_ = resolve))
       },
+      files: () => {},
       ended: (notice) => void ended.push(notice.code),
     }
     return { sink, frames, ended, next: () => let_() }
@@ -78,7 +79,7 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
   const fast = () => {
     const frames: TabFrame[] = []
     const ended: string[] = []
-    const sink: TabSink = { frame: async (frame) => void frames.push(frame), ended: (notice) => void ended.push(notice.code) }
+    const sink: TabSink = { frame: async (frame) => void frames.push(frame), files: () => {}, ended: (notice) => void ended.push(notice.code) }
     return { sink, frames, ended }
   }
   const saw = (...what: string[]) => vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining(what)), 5_000)

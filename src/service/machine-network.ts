@@ -1,4 +1,3 @@
-import type { ConsentAnswer } from '../browser/consents.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { TabDoor } from '../link/tab-door.js'
@@ -13,6 +12,7 @@ import { ASSIGN_COMMAND, HEARTBEAT_MS, type AssignPayload } from '../link/protoc
 import type { AddressChoice, HubBuild, MachineProjectSettings, MachineView, StateTooLarge, TakenFolder } from '../link/view.js'
 import type { LimitsPlan, MachineAccounts } from '../limits/polls.js'
 import type { RemoteMachine } from '../machine/remote.js'
+import type { MachineBrowser } from '../machine/services.js'
 import type { MachinePort } from '../machine/port.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import { samePath } from '../paths.js'
@@ -140,9 +140,9 @@ export class MachineNetwork {
     return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel))
   }
 
-  /** The person's answer to what a browser on a machine elsewhere waits for (BTN-2209). */
-  async answerConsent(machine: string, id: string, answer: ConsentAnswer): Promise<void> {
-    await (await accounts.servicesOf(this.host, machine)).browser.consent(id, answer)
+  /** The browser of a machine elsewhere, for a person's answer (BTN-2209) and the files of a tab (BTN-2211). */
+  async browserOf(machine: string): Promise<MachineBrowser> {
+    return (await accounts.servicesOf(this.host, machine)).browser
   }
 
   /** The chain's port of a machine elsewhere; `undefined` — it has not posted a snapshot since the hub started, or was revoked. */

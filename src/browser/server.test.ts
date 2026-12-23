@@ -12,7 +12,7 @@ function server(over: Partial<ConstructorParameters<typeof BrowserMcp>[0]> = {})
   const told = <T>(name: string, answer: T) => async (...args: unknown[]) => (calls.push([name, ...args]), answer)
   const mcp = new BrowserMcp(
     {
-      open: told('open', 'the list'), look: told('look', 'the list'), act: told('act', { text: '+ Added', failed: false }),
+      open: told('open', 'the list'), openFile: told('openFile', 'the list'), look: told('look', 'the list'), act: told('act', { text: '+ Added', failed: false }),
       shot: told('shot', { data: Buffer.from('jpeg'), note: 'the visible part of the tab' }), list: told('list', []), closeTab: told('close', undefined),
       motion: told('motion', { picture: Buffer.from('sheet'), text: 'moved: box' }), grid: told('grid', { pictures: [Buffer.from('one'), Buffer.from('two')], text: '7 cases' }), ...over,
     },
@@ -45,6 +45,13 @@ describe('BrowserMcp', () => {
     const { result } = (await mcp.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, nobody)) as { result: { tools: { name: string }[] } }
     expect(result.tools.map((each) => each.name)).toEqual(['tab_open', 'tab_act', 'tab_look', 'tab_shot', 'tab_motion', 'tab_grid', 'tab_list', 'tab_close'])
     expect(await mcp.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }, nobody)).toBeNull()
+  })
+
+  it('opens an address or a file of the session, one of them', async () => {
+    const { calls, call } = server()
+    await call('tab_open', { file: 'report/index.html', url: '', tab: 'report' })
+    expect(calls).toEqual([['openFile', { project: 'p1', task: 'ABC-1' }, 'report', 'report/index.html']])
+    for (const args of [{}, { url: 'localhost:3000', file: 'a.html' }]) expect(await call('tab_open', args)).toMatchObject({ error: true, text: 'tab_open takes url or file, one of them' })
   })
 
   it("passes the caller and the tab's name on, main by default", async () => {
@@ -109,7 +116,7 @@ describe('BrowserMcp', () => {
     expect(await call('tab_open', { url: 'a' })).toMatchObject({ text: 'no network', error: true })
     expect(await call('tab_look')).toMatchObject({ text: 'the browser refused it', error: true })
     expect((await call('tab_act', { steps: [{ do: 'type', on: 'e1' }] })).text).toContain('type needs text')
-    expect((await call('tab_open', { address: 'a' })).text).toBe('tab_open has no parameter address; it has url, tab')
+    expect((await call('tab_open', { address: 'a' })).text).toBe('tab_open has no parameter address; it has url, file, tab')
     expect((await call('tab_go')).text).toBe('there is no tool tab_go')
   })
 

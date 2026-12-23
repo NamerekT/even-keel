@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_STEPS, reasonOf, stepName, stepsOf } from './steps.js'
+import { MAX_FILES, MAX_STEPS, reasonOf, stepName, stepsOf } from './steps.js'
 
 describe('stepsOf', () => {
   it('reads every kind of step', () => {
@@ -43,6 +43,16 @@ describe('stepsOf', () => {
     expect(() => stepsOf([{ do: 'type', on: '#pw', secret: 'my secret' }])).toThrow('secret is the name of a kept secret')
     expect(() => stepsOf([{ do: 'select', on: '#pw', secret: 'b' }])).toThrow('select takes no secret')
     expect(stepName({ do: 'type', on: '#pw', secret: 'shop-password' })).toBe('type the secret shop-password in #pw')
+  })
+
+  it('takes the files to attach, one of them as text too', () => {
+    expect(stepsOf([{ do: 'attach', on: 'e1', files: ['a.png', ' docs/b.pdf'] }])).toEqual([{ do: 'attach', on: 'e1', files: ['a.png', ' docs/b.pdf'] }])
+    expect(stepsOf([{ do: 'attach', on: 'e1', files: 'a.png' }])).toEqual([{ do: 'attach', on: 'e1', files: ['a.png'] }])
+    expect(() => stepsOf([{ do: 'attach', files: ['a.png'] }])).toThrow('step 1: attach needs on; nothing was done')
+    expect(() => stepsOf([{ do: 'attach', on: 'e1' }])).toThrow('attach needs files')
+    expect(() => stepsOf([{ do: 'attach', on: 'e1', files: ['a.png', 3] }])).toThrow('attach needs files')
+    expect(() => stepsOf([{ do: 'attach', on: 'e1', files: Array.from({ length: MAX_FILES + 1 }, () => 'a') }])).toThrow(`at most ${MAX_FILES} files`)
+    expect(stepName({ do: 'attach', on: 'e1', files: ['C:/work/a.png'] })).toBe('attach e1')
   })
 
   it('reads a list sent as text and a single step', () => {

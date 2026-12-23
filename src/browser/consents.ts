@@ -15,9 +15,12 @@ export interface ConsentCard {
   site: string
   /**
    * `open` — a site not the project's; `press` — a button that says what it does; `send` — a request the press made;
-   * `secret` — a kept secret to type (BTN-2210), allowed for good or not at all.
+   * `secret` — a kept secret to type (BTN-2210), allowed for good or not at all; `file` — files of the session's folder
+   * given to the site (BTN-2211), asked every time.
    */
-  kind: 'open' | 'press' | 'send' | 'secret'
+  kind: 'open' | 'press' | 'send' | 'secret' | 'file'
+  /** The names of the files, without their folders. */
+  files?: string[]
   /** The name of the secret, and the whole origin it is to be typed on: the yes binds one to the other. */
   secret?: string
   origin?: string

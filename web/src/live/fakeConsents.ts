@@ -5,7 +5,7 @@ import { waitingChatId } from './fakeChats.js'
 const PROJECT = 'ABC'
 
 /**
- * `?consent=open|press|send|long|secret` (BTN-2209): what a session's browser waits for a yes to, over ABC-5's field and
+ * `?consent=open|press|send|long|secret|file` (BTN-2209): what a session's browser waits for a yes to, over ABC-5's field and
  * the waiting chat's; `long` — a button and an address as long as they come; `secret` — a kept secret to type (BTN-2210).
  */
 export function withConsents(state: EvenKeelState, mode: string | null): EvenKeelState {
@@ -19,7 +19,9 @@ export function withConsents(state: EvenKeelState, mode: string | null): EvenKee
           ? { ...base, kind: 'press', site: 'customer-portal.staging.shop.example.com', label: 'Delete the workspace, all of its members and every invoice of the last twelve months', address: `https://customer-portal.staging.shop.example.com/${'workspaces/'.repeat(9)}settings`, tab: 'a-tab-with-a-rather-long-name' }
           : mode === 'secret'
             ? { ...base, kind: 'secret', site: 'shop.example.com:8443', secret: 'SHOP_PASSWORD', origin: 'https://shop.example.com:8443', address: 'https://shop.example.com:8443/login' }
-            : { ...base, kind: 'open' }
+            : mode === 'file'
+              ? { ...base, kind: 'file', site: 'forms.example.com', files: ['report-2026-12.pdf', 'chart.png'], address: 'https://forms.example.com/requests/new' }
+              : { ...base, kind: 'open' }
   return {
     ...state,
     browserConsents: [

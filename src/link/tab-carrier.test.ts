@@ -1,7 +1,9 @@
 import type { Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
+import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { TabFrame, TabInput, TabSink } from '../browser/live.js'
+import { BIG, bytes, grown, hashOf } from '../browser/files.fixture.js'
+import type { FilesState, TabChannel, TabFrame, TabInput, TabSink } from '../browser/live.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { createCertificate } from './cert.js'
 import { HubEnd } from './hub.js'
@@ -58,14 +60,22 @@ async function bench(openMs?: number) {
   return { hub, tabs, token, server, machine: invite.machine, link }
 }
 
-/** The machine's tab: what was typed, whether it is closed, and the sink of its frames. */
-function machineTab() {
-  const seen = { typed: [] as TabInput[], closed: 0, sink: undefined as TabSink | undefined }
+/** The machine's tab: what was typed, whether it is closed, and the sink of its frames; `upload` — how it takes a file. */
+function machineTab(upload: TabChannel['upload'] = async () => 'f1') {
+  const seen = { typed: [] as TabInput[], closed: 0, sink: undefined as TabSink | undefined, chosen: [] as unknown[] }
   return {
     seen,
-    watch: async (sink: TabSink) => {
+    watch: async (sink: TabSink): Promise<TabChannel> => {
       seen.sink = sink
-      return { input: (batch: readonly TabInput[]) => void seen.typed.push(...batch), close: () => void seen.closed++ }
+      return {
+        input: (batch) => void seen.typed.push(...batch),
+        upload,
+        choose: async (ask, files) => {
+          if (ask !== 'a1') throw fail('browser.choiceGone', {})
+          seen.chosen.push(files)
+        },
+        close: () => void seen.closed++,
+      }
     },
   }
 }
@@ -73,7 +83,9 @@ function machineTab() {
 function hubSink() {
   const got: string[] = []
   const ends: Notice[] = []
-  return { got, ends, sink: { frame: async (shown: TabFrame) => void got.push(Buffer.from(shown.jpeg).toString()), ended: (why: Notice) => void ends.push(why) } }
+  const files: FilesState[] = []
+  const sink: TabSink = { frame: async (shown) => void got.push(Buffer.from(shown.jpeg).toString()), files: (state) => void files.push(state), ended: (why) => void ends.push(why) }
+  return { got, ends, files, sink }
 }
 
 describe('a watched tab over HTTPS', () => {
@@ -110,7 +122,7 @@ describe('a watched tab over HTTPS', () => {
     const { tabs, token, machine } = await bench()
     const tab = machineTab()
     let take!: () => void
-    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), ended: () => {} }
+    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), files: () => {}, ended: () => {} }
     await tabs.open(machine, 'main', sink, (id) => httpsTabs(token)(id, tab.watch))
     let gone = false
     void tab.seen.sink!.frame(frame('a')).then(() => (gone = true))
@@ -169,6 +181,87 @@ describe('a watched tab over HTTPS', () => {
     const tab = machineTab()
     await expect(httpsTabs(token)('00000000-0000-4000-8000-000000000000', tab.watch)).rejects.toThrow('409')
     expect(tab.seen.sink).toBeUndefined()
+  })
+
+  it("tells the tab's files, and the newest of them last", async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
+    const states = ['a1', 'a2', 'a3'].map((id): FilesState => ({ ask: { id, multiple: true, accept: '' }, saved: [] }))
+    for (const state of states) tab.seen.sink!.files(state)
+    await until(() => page.files.at(-1)?.ask?.id === 'a3', 'the last state')
+    expect(page.files).toEqual([states[0], states[2]])
+  })
+
+  it('carries a file of 30 MB whole and holds little of it, then the choice', async () => {
+    const { tabs, token, machine } = await bench()
+    let hash = ''
+    const tab = machineTab(async ({ ask, name, size }, body) => {
+      hash = `${ask} ${name} ${size} ${await hashOf(body)}`
+      return 'f7'
+    })
+    const channel = await tabs.open(machine, 'main', hubSink().sink, (id) => httpsTabs(token)(id, tab.watch))
+    const expected = await hashOf(bytes(BIG))
+    async function* body() {
+      yield* bytes(BIG)
+    }
+    const growth = await grown(async () => expect(await channel.upload({ ask: 'a1', name: 'фото.jpg', size: BIG }, body())).toBe('f7'))
+    expect(hash).toBe(`a1 фото.jpg ${BIG} ${expected}`)
+    expect(growth).toBeLessThan(BIG / 2)
+    await channel.choose('a1', ['f7'])
+    expect(tab.seen.chosen).toEqual([['f7']])
+    await expect(channel.choose('a2', [])).rejects.toMatchObject({ notice: { code: 'browser.choiceGone' } })
+  })
+
+  it("gives the machine's own refusal of a file, read or not, and goes on", async () => {
+    const { tabs, token, machine } = await bench()
+    const tab = machineTab(async ({ name }, body) => {
+      if (name === 'half') for await (const _ of body) break
+      if (name !== 'good') throw fail('browser.filesTooLarge', { limit: 1 })
+      return hashOf(body)
+    })
+    const channel = await tabs.open(machine, 'main', hubSink().sink, (id) => httpsTabs(token)(id, tab.watch))
+    const send = (name: string) => channel.upload({ ask: 'a1', name, size: 1024 * 1024 }, Readable.from(bytes(1024 * 1024)))
+    for (const name of ['unread', 'half']) await expect(send(name)).rejects.toMatchObject({ notice: { code: 'browser.filesTooLarge' } })
+    expect(await send('good')).toBe(await hashOf(bytes(1024 * 1024)))
+  })
+
+  it('gives the machine no file whose bytes broke off on the way', async () => {
+    const { tabs, token, machine } = await bench()
+    const tab = machineTab(async ({ name }, body) => {
+      await hashOf(body).catch(() => {
+        throw fail('browser.uploadBroken', { name })
+      })
+      return 'f1'
+    })
+    const channel = await tabs.open(machine, 'main', hubSink().sink, (id) => httpsTabs(token)(id, tab.watch))
+    async function* broken() {
+      yield Buffer.alloc(1000)
+      throw new Error('the page is gone')
+    }
+    await expect(channel.upload({ ask: 'a1', name: 'x', size: 5000 }, broken())).rejects.toMatchObject({ notice: { code: 'browser.uploadBroken' } })
+  })
+
+  it('refuses an upload on its way when the machine loses its link, on both sides', async () => {
+    const { tabs, token, machine } = await bench()
+    let ended = ''
+    let begun = false
+    const tab = machineTab(async (_, body) => {
+      begun = true
+      ended = await hashOf(body).then(() => 'whole', () => 'broken')
+      return 'f1'
+    })
+    const channel = await tabs.open(machine, 'main', hubSink().sink, (id) => httpsTabs(token)(id, tab.watch))
+    async function* slow() {
+      yield Buffer.alloc(1000)
+      await new Promise(() => {})
+    }
+    const upload = channel.upload({ ask: 'a1', name: 'x', size: 5000 }, slow())
+    await until(() => begun, 'the file on its way')
+    tabs.drop(machine)
+    await expect(upload).rejects.toMatchObject({ notice: { code: 'browser.channelLost' } })
+    await until(() => ended === 'broken', 'the machine to see the break')
+    await expect(channel.choose('a1', [])).rejects.toMatchObject({ notice: { code: 'browser.channelLost' } })
   })
 
   it('refuses a channel of another machine', async () => {

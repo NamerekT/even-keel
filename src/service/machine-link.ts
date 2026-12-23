@@ -31,7 +31,7 @@ import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
 import { BrowserConsents } from './consents.js'
 import { bindSecret } from './secret-requests.js'
-import { tabPlace } from './tab-place.js'
+import { sessionPlace, tabPlace, type TabPlaceDeps } from './tab-place.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
 import type { InventoryMachine } from './leaks-inventory.js'
@@ -75,7 +75,7 @@ import { loadMail } from '../sessions/mailbox.js'
 import { restoredPingsSince } from '../sessions/keepwarm.js'
 import { readWarmPings } from '../sessions/warm-pings.js'
 import { adoptMail } from '../sessions/mailbox-store.js'
-import type { MachineChat, MachineServices, TranscriptReads } from '../machine/services.js'
+import type { CarriedFile, MachineBrowser, MachineChat, MachineServices, TranscriptReads } from '../machine/services.js'
 import { elsewhereChat } from '../sessions/chat.js'
 import { BriefSender, hubBrief, trackerServer } from './hub-brief.js'
 import type { MachineContext } from './machine-context.js'
@@ -151,6 +151,10 @@ export interface LinkedMachine {
   transcripts: TranscriptReads
   /** A tab of a session's browser on the session's machine, for the page to watch (BTN-2208); throws why it cannot be shown. */
   tab(sessionId: string, name: string): Promise<WatchedTab>
+  /** File `file` that a tab of the session was given (BTN-2211), from the session's machine: `signal` — its reader is gone. */
+  tabDownload(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<{ name: string; file: CarriedFile }>
+  /** Opens a page file of the session's folder in a tab on the session's machine (BTN-2211); the tab's name. */
+  showFile(sessionId: string, file: string): Promise<string>
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
   consents: BrowserConsents
   /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
@@ -639,6 +643,17 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     elsewhere: (machine) => (network.connected(machine) ? network.remote(machine)?.services().transcript : undefined),
     nameOf: async (machine) => (await network.record(machine))?.name ?? machine,
   })
+  const browserOf = async (machine: string): Promise<MachineBrowser> => (machine === own ? services.browser : network.browserOf(machine))
+  const tabs: TabPlaceDeps = {
+    launches: ctx.launches,
+    sessions: () => sessions.sessions(),
+    chatProject: async (session) => (await chatOfSession(ctx.db, session))?.project,
+    closed: (project, task) => ctx.dispatcher.closed(project, task),
+    own: () => own,
+    machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
+    watchOwn: (tab, sink) => ctx.packages.watchTab(tab, sink),
+    elsewhere: network,
+  }
   const port = machinePool({
     own: () => own,
     port: (machine) => (machine === own ? ownPort : network.port(machine)),
@@ -762,24 +777,18 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     services,
     transcripts,
-    tab: (sessionId, name) =>
-      tabPlace(
-        {
-          launches: ctx.launches,
-          sessions: () => sessions.sessions(),
-          chatProject: async (session) => (await chatOfSession(ctx.db, session))?.project,
-          closed: (project, task) => ctx.dispatcher.closed(project, task),
-          own: () => own,
-          machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
-          watchOwn: (tab, sink) => ctx.packages.watchTab(tab, sink),
-          elsewhere: network,
-        },
-        sessionId,
-        name,
-      ),
+    tab: (sessionId, name) => tabPlace(tabs, sessionId, name),
+    tabDownload: async (sessionId, name, file, signal) => {
+      const { machine, tab } = await sessionPlace(tabs, sessionId, name)
+      return (await browserOf(machine)).download(tab, file, signal)
+    },
+    showFile: async (sessionId, file) => {
+      const { machine, tab } = await sessionPlace(tabs, sessionId, '')
+      return (await browserOf(machine)).show(tab, file)
+    },
     consents: new BrowserConsents({
       machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()])],
-      answer: (machine, id, answer) => (machine === own ? services.browser.consent(id, answer) : network.answerConsent(machine, id, answer)),
+      answer: async (machine, id, answer) => (await browserOf(machine)).consent(id, answer),
       allowSite: (project, site) => {
         ctx.configStore.saveAllowedSite(project, site)
         log(`page: ${site} opens without a question for ${projectLabel(ctx.configStore.current, project)}`)

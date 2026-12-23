@@ -4,9 +4,9 @@ import type { CiKind } from '../ci/model.js'
 import type { UpdateBlock } from '../updates/model.js'
 import { STARTUP_NOTICES } from './en-startup.js'
 import type { ConsentAnswer } from '../browser/consents.js'
-import { AGENT_NAMES, BUILTIN_FIELDS, consentAct, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type ConsentKind, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
+import { AGENT_NAMES, BUILTIN_FIELDS, consentAct, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type ConsentAct, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
 
-export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ConsentKind, type GitStep, type MoveLevel } from './en-values.js'
+export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ConsentAct, type GitStep, type MoveLevel } from './en-values.js'
 
 // The English texts of the server's messages: the log and the English page both read them.
 import { REVIEW_NOTICES } from './en-review.js'
@@ -781,6 +781,18 @@ export const en = {
   'browser.machineOld': (p: { name: string }) => `Machine ${p.name} runs another version of Even Keel, which cannot show its tabs: update Even Keel on it`,
   'browser.noPicture': (p: { name: string }) => `The picture of the tab ${p.name} did not come in time. Open the tab again`,
   'browser.channelLost': (p: { name: string }) => `The connection to the tab ${p.name} broke off. Open the tab again`,
+  'browser.choiceGone': () => 'The page no longer waits for these files: it went on, or the session answered it. Press its upload button again',
+  'browser.oneFile': () => 'The page takes one file here: choose one',
+  'browser.filesTooLarge': (p: { limit: number }) => `One upload takes ${megabytes(p.limit)} MB at most: choose fewer files or smaller ones`,
+  'browser.uploadBroken': (p: { name: string }) => `${p.name} did not arrive whole: choose it again`,
+  'browser.fileGone': () => "This file is no longer there: the tab was closed, or the file was moved or deleted. Look for it in the session's folder, in .temp/downloads",
+  'browser.noEngine': () => 'There is no browser on the machine of this session, so the file cannot be opened in a tab',
+  'browser.noFolder': () => 'This session has no folder on its machine now, so its files cannot be opened',
+  'browser.fileOutside': (p: { file: string }) => `${p.file} is outside the folder of the session, and only its own files are opened`,
+  'browser.noFile': (p: { file: string }) => `There is no file ${p.file} in the folder of the session any more`,
+  'browser.notPage': (p: { file: string }) => `${p.file} is no page: a tab shows .html, .htm, .xhtml and .svg files`,
+  'browser.tabsFull': (p: { limit: number }) => `The session has ${p.limit} tabs open, which is the most: close one and open the file again`,
+  'browser.notOpened': (p: { file: string }) => `${p.file} did not open in the browser. Try once more`,
   'secrets.unknown': (p: { name: string }) => `secrets: ${p.name} is not a credential the page sets`,
   'secrets.empty': (p: { name: string }) => `secrets: the value of ${p.name} is empty; removing a variable is its own action`,
   'secrets.outer': (p: { name: string }) => `secrets: ${p.name} comes from the service's environment, not .env; change it there`,
@@ -1142,9 +1154,9 @@ export const en = {
   'eventLog.secret': (p: { task?: string; project?: string; chat?: string; chatName?: string; secret: string }) =>
     p.chat === undefined ? `waits for the secret ${p.secret}` : `${p.chatName === undefined ? 'a chat' : `the chat “${p.chatName}”`} waits for the secret ${p.secret}`,
   /** A session's browser waits for a person's yes (BTN-2209): `id` is the card's, `label` the button's words; who asks as in `eventLog.secret`. */
-  'eventLog.consent': (p: { task?: string; project?: string; chat?: string; chatName?: string; id: string; kind: ConsentKind; site: string; label?: string; secret?: string }) =>
+  'eventLog.consent': (p: { task?: string; project?: string; chat?: string; chatName?: string; id: string } & ConsentAct) =>
     `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}waits for your yes: ${consentAct(p)}`,
-  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; kind: ConsentKind; site: string; label?: string; secret?: string; answer: ConsentAnswer }) =>
+  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; answer: ConsentAnswer } & ConsentAct) =>
     `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}${p.answer === 'deny' ? 'may not' : 'may'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', and so may the whole project from now on' : ''}`,
   'eventLog.conflict': (p: { project: string; into: string }) => `the carry into ${p.into} hit a conflict`,
   'eventLog.uncommitted': (p: { task: string; path: string }) => `the work is done but not committed, in ${p.path}`,

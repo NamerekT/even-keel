@@ -126,8 +126,13 @@ export interface BlockedStorage {
   change(body: BlockedStateDbChange): Promise<void>
 }
 
+/** How long the body of one request may come: a person's large file from a phone, over the 5 minutes Node.js gives by itself. */
+const BODY_MS = 60 * 60_000
+
 export function createEvenKeelServer(deps: ServerDeps): Server {
-  return guardedServer(deps.guard, (request, response, visitor) => route(deps, request, response, visitor))
+  const server = guardedServer(deps.guard, (request, response, visitor) => route(deps, request, response, visitor))
+  server.requestTimeout = BODY_MS
+  return server
 }
 
 /**

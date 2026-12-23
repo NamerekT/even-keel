@@ -328,6 +328,10 @@ export interface MachineBrowser {
   watch(tab: TabTarget, channel: string): Promise<void>
   /** The person's answer to a card of `MachineFacts.consents` (BTN-2209); throws when nobody waits for it any more. */
   consent(id: string, answer: ConsentAnswer): Promise<void>
+  /** File `id` that the tab's pages gave (BTN-2211), whole or as a handle for `filePart`; throws when it is gone. */
+  download(tab: TabTarget, id: string, signal?: AbortSignal): Promise<{ name: string; file: CarriedFile }>
+  /** Opens a page file of the session's folder in a tab of the session (BTN-2211), whatever `tab.name` says; the tab's name. */
+  show(tab: TabTarget, file: string): Promise<string>
 }
 
 /**
@@ -367,7 +371,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
-  browser: ['signOut', 'watch', 'consent'],
+  browser: ['signOut', 'watch', 'consent', 'download', 'show'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

@@ -101,7 +101,7 @@ describe.skipIf(engine === undefined)('typing a kept secret by its name (BTN-221
       live: () => new Set(['ABC-1', 'chat-1']),
       log: (line) => told.push(line),
       onChange: () => {},
-      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, close: async () => {} },
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
   })
   afterEach(async () => {

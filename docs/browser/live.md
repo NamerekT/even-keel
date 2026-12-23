@@ -16,7 +16,8 @@ The link's events and commands are numbered and kept until they are confirmed, i
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.
 - **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
-- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{end}` with the reason as a notice, `{}` as a pulse.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{files}` with what the tab asks for and gave, `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice.
+- **A person's files** go beside the frames: `POST /api/tab/file` and `/api/tab/files` to the hub, `/link/tab/file` to a machine elsewhere, which fetches the bytes over a connection of its own once the channel told it of the file ([files.md](files.md)). They are lost with the channel, never sent again.
 
 ## One frame on the way
 
@@ -48,7 +49,7 @@ A machine of another API version never joins the link, so its tab is refused at 
 
 ## The page's module
 
-`watchTab({session, tab, onFrame, onState})` gives `{input, retry, close}`. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+`watchTab({session, tab, onFrame, onFiles, onState})` gives `{input, give, retry, close}`; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 

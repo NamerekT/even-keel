@@ -57,6 +57,8 @@ export const composerRu = {
     press: (label: string | undefined, site: string) => (label === undefined ? `Сессия хочет нажать кнопку на ${site}` : `Сессия хочет нажать «${label}» на ${site}`),
     send: (site: string) => `Сессия хочет отправить данные на ${site}`,
     secret: (name: string, origin: string) => `Сессия хочет ввести секрет ${name} на ${origin}`,
+    file: (count: number, site: string) => `Сессия хочет передать ${count === 1 ? 'файл' : plural('ru', count, { one: `${count} файл`, few: `${count} файла`, many: `${count} файлов`, other: `${count} файла` })} на ${site}`,
+    files: (count: number): string => (count === 1 ? 'Файл' : 'Файлы'),
     allow: 'Разрешить',
     secretTip: 'Сессии, которым доступен этот секрет, вводят его на этом адресе без вопроса, пока вы не уберёте адрес в настройках проекта. Само значение сессия не видит.',
     address: 'Адрес',

@@ -71,6 +71,25 @@ export const IS_FIELD = `(element) => {
   return field.localName === 'textarea' || (field.localName === 'input' && /^(text|password|email|tel|url|search|number)$/.test(field.type))
 }`
 
+/** The file field an element is or names; `null` — it is none. `origin` — of its document, which `about:blank` and `blob:` take from their maker. */
+export const FILE_FIELD = `(element) => {
+  const field = element.localName === 'label' && element.control ? element.control : element
+  if (field.localName !== 'input' || field.type !== 'file') return null
+  const view = field.ownerDocument.defaultView
+  return { multiple: field.multiple, folder: field.webkitdirectory, disabled: field.disabled, accept: field.accept, origin: view ? view.origin : 'null' }
+}`
+
+export interface FileField {
+  multiple: boolean
+  folder: boolean
+  disabled: boolean
+  accept: string
+  origin: string
+}
+
+/** What a browser does when the choice of a file is closed with nothing chosen. */
+export const CANCEL_CHOICE = `(element) => void element.dispatchEvent(new Event('cancel', { bubbles: true }))`
+
 /** What the frame shows a person: its text and the fields that are not covered, shadow trees too. */
 export const SHOWN = `(() => {
   const mark = Symbol.for('even-keel.password')

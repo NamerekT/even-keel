@@ -1,4 +1,4 @@
-import { AGENT_NAMES, FORGES, megabytes, MODELS_NAMED, npmTrouble, PROVIDER_NAMES, sizeShown, whose, type BuiltinField, type ConsentKind, type ContinuedWhy,type GitStep, type HandoffWhy, type LoggedPackageProblem } from '../../../src/notice/en.js'
+import { AGENT_NAMES, FORGES, megabytes, MODELS_NAMED, npmTrouble, PROVIDER_NAMES, sizeShown, whose, type BuiltinField, type ConsentAct, type ContinuedWhy,type GitStep, type HandoffWhy, type LoggedPackageProblem } from '../../../src/notice/en.js'
 import type { NoticeTexts } from '../../../src/notice/notice.js'
 import type { UpdateBlock } from '../../../src/updates/model.js'
 import { plural } from './plural.js'
@@ -22,8 +22,8 @@ const ofTasks = (count: number) => `${count} ${plural('ru', count, { one: 'за�
 const chats = (count: number) => `${count} ${plural('ru', count, { one: 'чат', few: 'чата', many: 'чатов', other: 'чата' })}`
 
 /** What a session's browser asks for: «нажать „Pay“ на example.com». */
-const consentAct = (p: { kind: ConsentKind; site: string; label?: string; secret?: string }): string =>
-  p.kind === 'secret' ? `ввести секрет ${p.secret} на ${p.site}` : p.kind === 'open' ? `открыть ${p.site}` : p.kind === 'send' ? `отправить данные на ${p.site}` : p.label === undefined ? `нажать кнопку на ${p.site}` : `нажать «${p.label}» на ${p.site}`
+const consentAct = (p: ConsentAct): string =>
+  p.kind === 'file' ? `передать ${(p.files ?? []).join(', ')} на ${p.site}` : p.kind === 'secret' ? `ввести секрет ${p.secret} на ${p.site}` : p.kind === 'open' ? `открыть ${p.site}` : p.kind === 'send' ? `отправить данные на ${p.site}` : p.label === undefined ? `нажать кнопку на ${p.site}` : `нажать «${p.label}» на ${p.site}`
 
 const GIT_STEPS: Record<GitStep,(subject: string) => string> = {
   excludeFile: () => 'найти файл exclude в',
@@ -812,6 +812,18 @@ export const noticesRu: NoticeTexts = {
   'browser.machineOld': (p) => `На машине ${p.name} другая версия Even Keel, она не умеет показывать вкладки: обновите на ней Even Keel`,
   'browser.noPicture': (p) => `Картинка вкладки ${p.name} не пришла вовремя. Откройте вкладку снова`,
   'browser.channelLost': (p) => `Связь с вкладкой ${p.name} оборвалась. Откройте вкладку снова`,
+  'browser.choiceGone': () => 'Страница больше не ждёт эти файлы: она ушла дальше, или на выбор ответила сессия. Нажмите её кнопку загрузки снова',
+  'browser.oneFile': () => 'Страница берёт здесь один файл: выберите один',
+  'browser.filesTooLarge': (p) => `За один раз можно передать до ${megabytes(p.limit)} МБ: выберите меньше файлов или файлы поменьше`,
+  'browser.uploadBroken': (p) => `Файл ${p.name} пришёл не целиком: выберите его снова`,
+  'browser.fileGone': () => 'Этого файла больше нет: вкладку закрыли, либо файл перенесли или удалили. Поищите его в папке сессии, в .temp/downloads',
+  'browser.noEngine': () => 'На машине этой сессии нет браузера, поэтому файл не открыть во вкладке',
+  'browser.noFolder': () => 'У этой сессии сейчас нет папки на её машине, поэтому её файлы не открыть',
+  'browser.fileOutside': (p) => `${p.file} лежит вне папки сессии, а открываются только её собственные файлы`,
+  'browser.noFile': (p) => `Файла ${p.file} больше нет в папке сессии`,
+  'browser.notPage': (p) => `${p.file} — не страница: вкладка показывает файлы .html, .htm, .xhtml и .svg`,
+  'browser.tabsFull': (p) => `У сессии открыто вкладок: ${p.limit}, больше нельзя. Закройте одну и откройте файл снова`,
+  'browser.notOpened': (p) => `${p.file} не открылся в браузере. Попробуйте ещё раз`,
   'secrets.unknown': (p) => `${p.name} — не из тех доступов, что задаются на странице`,
   'secrets.empty': (p) => `значение ${p.name} пустое; удаление переменной — отдельное действие`,
   'secrets.outer': (p) => `${p.name} задана в окружении службы, а не в .env — меняйте её там`,

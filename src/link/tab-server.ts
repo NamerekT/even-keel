@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { pipeline } from 'node:stream/promises'
 import { recordReader, type RecordHead } from '../browser/live.js'
 import type { HubEnd } from './hub.js'
-import { HEARTBEAT_MS, TAB_CHANNEL_HEADER, type TabLine } from './protocol.js'
+import { HEARTBEAT_MS, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, type TabLine } from './protocol.js'
 import type { TabDoor } from './tab-door.js'
 
 /** Input the machine does not take from its stream past this is a way that stands still: the channel ends. */
@@ -48,7 +49,7 @@ export function frameChannel(tabs: TabDoor | undefined, request: IncomingMessage
   return typeof channel === 'string' && tabs?.takes(channel, request.headers.authorization) === true ? channel : undefined
 }
 
-/** Takes a frame or the tab's end; answers when the next one may come. `undefined` — the body is not one record. */
+/** Takes a frame, what the machine says of the tab's files, or the tab's end; answers when the next one may come. `undefined` — the body is not one record. */
 export async function tabFrame(tabs: TabDoor, channel: string, body: Buffer): Promise<boolean | undefined> {
   const records: Array<{ head: RecordHead; jpeg: Uint8Array }> = []
   try {
@@ -62,5 +63,18 @@ export async function tabFrame(tabs: TabDoor, channel: string, body: Buffer): Pr
     tabs.ended(channel, head.end)
     return true
   }
+  if (head.files !== undefined) return tabs.files(channel, head.files)
+  if (head.done !== undefined) return tabs.done(channel, head.done)
   return head.info === undefined ? undefined : tabs.frame(channel, { info: head.info, jpeg })
+}
+
+/** Gives the machine the bytes of the upload its request names, as they come from the page; `false` — none waits by that id. */
+export async function tabFile(tabs: TabDoor, channel: string, request: IncomingMessage, response: ServerResponse): Promise<boolean> {
+  const id = request.headers[TAB_FILE_HEADER]
+  const body = typeof id === 'string' ? tabs.body(channel, id) : undefined
+  if (body === undefined) return false
+  response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': body.size, 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' })
+  // Broken off, it is short of its length: the machine takes it for no file.
+  await pipeline(body.bytes, response).catch(() => response.destroy())
+  return true
 }

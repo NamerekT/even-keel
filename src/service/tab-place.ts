@@ -31,17 +31,21 @@ export interface TabPlaceDeps {
  * one of a task not closed or of a project chat. Throws why not.
  */
 export async function tabPlace(deps: TabPlaceDeps, sessionId: string, name: string): Promise<WatchedTab> {
-  const tab = await targetOf(deps, sessionId, name)
-  const own = deps.own()
-  const machine = (await deps.machineOf(sessionId)) ?? own
+  const { machine, tab } = await sessionPlace(deps, sessionId, name)
   const key = JSON.stringify([machine, tab.project, tab.task ?? null, tab.chat ?? null, name])
-  if (machine === own) return { key, name, open: (sink) => deps.watchOwn(tab, sink) }
-  if (!deps.elsewhere.connected(machine)) {
+  return { key, name, open: (sink) => (machine === deps.own() ? deps.watchOwn(tab, sink) : deps.elsewhere.watchTab(machine, tab, sink)) }
+}
+
+/** The machine of the session's browser, reachable now, and the tab as that machine names it. Throws why not, as `tabPlace`. */
+export async function sessionPlace(deps: TabPlaceDeps, sessionId: string, name: string): Promise<{ machine: string; tab: TabTarget }> {
+  const tab = await targetOf(deps, sessionId, name)
+  const machine = (await deps.machineOf(sessionId)) ?? deps.own()
+  if (machine !== deps.own() && !deps.elsewhere.connected(machine)) {
     const record = await deps.elsewhere.record(machine)
     const api = record?.about?.api
     throw fail(api !== undefined && api !== API_VERSION ? 'browser.machineOld' : 'browser.machineOffline', { name: record?.name ?? machine })
   }
-  return { key, name, open: (sink) => deps.elsewhere.watchTab(machine, tab, sink) }
+  return { machine, tab }
 }
 
 async function targetOf(deps: TabPlaceDeps, sessionId: string, name: string): Promise<TabTarget> {

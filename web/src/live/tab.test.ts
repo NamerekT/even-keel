@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { encodeRecord, MAX_TEXT, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import { encodeRecord, MAX_TEXT, type FilesState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
 import { notice } from '../../../src/notice/notice.js'
 import { watchTab, type TabWatch, type TabWatchState } from './tab.js'
 
@@ -18,8 +18,14 @@ interface Stream {
 function hub() {
   const streams: Stream[] = []
   const posts: Array<{ watch: string; ack?: number; input?: TabInput[] }> = []
-  const rules = { watch: undefined as (() => Response) | undefined, post: async () => Response.json({}) }
+  const given: string[] = []
+  const rules = { watch: undefined as (() => Response) | undefined, post: async () => Response.json({}), file: async () => Response.json({ file: `file-${given.length}` }) }
   const send = (async (path: string, init: RequestInit = {}) => {
+    if (path.startsWith('/api/tab/file?')) {
+      const { watch, ask, name } = Object.fromEntries(new URL(path, 'http://hub').searchParams)
+      given.push(`${watch} ${ask} ${name}: ${await (init.body as File).text()}`)
+      return rules.file()
+    }
     if (init.method === 'POST') {
       posts.push(JSON.parse(init.body as string))
       return rules.post()
@@ -36,7 +42,7 @@ function hub() {
     expect(path).toBe('/api/tab/watch?session=s1&tab=main')
     return new Response(body)
   }) as typeof fetch
-  return { streams, posts, rules, send }
+  return { streams, posts, given, rules, send }
 }
 
 describe('watchTab', () => {
@@ -44,6 +50,7 @@ describe('watchTab', () => {
   let watch: TabWatch | undefined
   let states: TabWatchState[]
   let drawn: string[]
+  let told: FilesState[]
   let draw: (frame: TabFrame) => void | Promise<void>
 
   beforeEach(() => {
@@ -51,6 +58,7 @@ describe('watchTab', () => {
     shown = true
     states = []
     drawn = []
+    told = []
     draw = () => {}
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (shown ? 'visible' : 'hidden'))
   })
@@ -70,6 +78,7 @@ describe('watchTab', () => {
       tab: 'main',
       send: at.send,
       onState: (state) => void states.push(state),
+      onFiles: (files) => void told.push(files),
       onFrame: (frame) => {
         drawn.push(new TextDecoder().decode(frame.jpeg))
         return draw(frame)
@@ -226,5 +235,58 @@ describe('watchTab', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(names()).toEqual(['opening', 'live'])
     expect(at.streams).toHaveLength(1)
+  })
+
+  const file = (name: string, text: string) => new File([text], name)
+
+  it("tells what the tab asks for and gives it the person's files, then the choice", async () => {
+    const at = hub()
+    const tab = await open(at)
+    const files: FilesState = { ask: { id: 'a1', multiple: true, accept: '' }, saved: [] }
+    at.streams[0]!.record({ files })
+    await settle()
+    expect(told).toEqual([files])
+    await tab.give('a1', [file('one & two.txt', 'x'), file('b.txt', 'y')])
+    expect(at.given).toEqual(['w1 a1 one & two.txt: x', 'w1 a1 b.txt: y'])
+    expect(at.posts).toEqual([{ watch: 'w1', ask: 'a1', files: ['file-1', 'file-2'] }])
+    await tab.give('a2', [])
+    expect(at.posts[1]).toEqual({ watch: 'w1', ask: 'a2', files: [] })
+  })
+
+  it("waits for the tab to be live again: the phone's picker of files hides the page", async () => {
+    const at = hub()
+    const tab = await open(at)
+    look(false)
+    const given = tab.give('a1', [file('a.txt', 'x')])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(at.given).toEqual([])
+    look(true)
+    await settle()
+    at.streams[1]!.record({ watch: 'w2' })
+    await vi.advanceTimersByTimeAsync(100)
+    await given
+    expect(at.given).toEqual(['w2 a1 a.txt: x'])
+    expect(at.posts).toEqual([{ watch: 'w2', ask: 'a1', files: ['file-1'] }])
+  })
+
+  it('throws why the files were not taken: the refusal, the end of the tab, a tab that never came back', async () => {
+    const at = hub()
+    const tab = await open(at)
+    const gone = notice('browser.choiceGone', {})
+    at.rules.file = async () => Response.json({ error: 'x', notice: gone }, { status: 400 })
+    await expect(tab.give('a1', [file('a.txt', 'x')])).rejects.toMatchObject({ notice: gone })
+    expect(at.posts).toEqual([])
+
+    look(false)
+    const waiting = expect(tab.give('a1', [])).rejects.toMatchObject({ notice: { code: 'request.noAnswer' } })
+    await vi.advanceTimersByTimeAsync(20_000)
+    await waiting
+
+    look(true)
+    await settle()
+    const closed = notice('browser.tabClosed', { name: 'main' })
+    at.streams[1]!.record({ end: closed })
+    await settle()
+    await expect(tab.give('a1', [])).rejects.toMatchObject({ notice: closed })
   })
 })

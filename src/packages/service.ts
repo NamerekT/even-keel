@@ -80,7 +80,7 @@ export interface PackagesDeps {
   /** Even Keel's own memory server, answered by the hub's gateway (BTN-1029). */
   memory?: LocalMcp
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
-  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'consents' | 'close'> }
+  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'consents' | 'close'> }
   port: number
   log: (line: string) => void
   /** The view or what a project is held on changed. */
@@ -194,6 +194,18 @@ export class Packages {
   async watchTab(tab: TabTarget, sink: TabSink): Promise<TabChannel> {
     if (this.deps.browser === undefined) throw fail('browser.noTab', { name: tab.name })
     return this.deps.browser.host.watch(tab, tab.name, sink)
+  }
+
+  /** Where a file is that a session's tab was given (BTN-2211). */
+  async tabDownload(tab: TabTarget, id: string): Promise<{ path: string; name: string }> {
+    if (this.deps.browser === undefined) throw fail('browser.fileGone', {})
+    return this.deps.browser.host.download(tab, id)
+  }
+
+  /** Opens a page file of the session's folder in this machine's browser (BTN-2211); the tab's name. */
+  async showFile(tab: TabTarget, file: string): Promise<string> {
+    if (this.deps.browser === undefined) throw fail('browser.noEngine', {})
+    return this.deps.browser.host.show(tab, file)
   }
 
   /** What this machine's browsers wait for a person's yes to (BTN-2209). */

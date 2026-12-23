@@ -6,6 +6,7 @@ import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, 
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
+import { TabFiles, type FileDeps } from './tab-files.js'
 import { pause, within } from './wait.js'
 
 const STEP_MS = 5_000
@@ -21,6 +22,10 @@ const DOCUMENT_MS = 10_000
 const POLL_MS = 100
 /** The steps of one call: with the last wait and the answer it stays under the minute a CLI gives a call. */
 const ACT_MS = 35_000
+/** An answer waits this long for a file on its way; a longer one is named by a later answer. */
+const DOWNLOAD_MS = 8_000
+/** A download is told of a moment after the action that began it, maybe while the answer is being put together. */
+const BEGUN_MS = 1_000
 /** What an answer may take; the cut is named in it. */
 export const LIST_CHARS = 6_000
 export const CHANGES_CHARS = 3_000
@@ -59,7 +64,7 @@ const NOT_TYPED: Record<string, string> = {
   'not taken': 'the field does not take this value: its kind is another, or the value has a line break',
 }
 
-/** The address a session named; only pages of the web, `file://` is a matter of its own (BTN-2211). */
+/** The address a session named; only pages of the web: a file of the session has a way of its own (`docs/browser/files.md`). */
 export function addressOf(raw: string): string {
   const text = raw.trim()
   if (text === '') throw new BrowserRefused('url must be an address')
@@ -93,12 +98,15 @@ export class Tab {
   private readonly errors = new Map<string, number>()
   private readonly notes: string[] = []
   private readonly running = new Set<Request>()
-  /** The secrets the steps typed since the last answer, in words. */
-  private readonly typed: string[] = []
+  readonly files: TabFiles
+  /** The secrets the steps typed and the files they attached since the last answer, in words. */
+  private readonly given: string[] = []
   private blind = false
   /** The document came since the session last saw the page: its changes are the whole of it. */
   private fresh = false
   private broken = false
+  /** An address was given up since the steps began: it may have been a file, told of a moment later. */
+  private dropped = false
 
   constructor(
     readonly name: string,
@@ -107,13 +115,16 @@ export class Tab {
     /** Shorter ones for tests of what never comes. */
     private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, actMs: ACT_MS },
     readonly guard: Guard = NO_GATE,
+    /** None — the tab saves no download and takes no file of a person: a page of a grid. */
+    files?: FileDeps,
   ) {
     page.on('request', (request) => WAITED.has(request.resourceType()) && this.running.add(request))
     page.on('requestfinished', (request) => this.running.delete(request))
     page.on('requestfailed', (request) => {
       this.running.delete(request)
       const why = request.failure()?.errorText ?? 'failed'
-      if (why !== 'net::ERR_ABORTED') this.failed(`${request.method()} ${request.url()}: ${why}`)
+      if (why === 'net::ERR_ABORTED') this.dropped ||= request.isNavigationRequest()
+      else this.failed(`${request.method()} ${request.url()}: ${why}`)
     })
     page.on('response', (response) => {
       if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) this.failed(`${response.status()} for ${response.request().method()} ${response.url()}`)
@@ -128,7 +139,7 @@ export class Tab {
       if (!leaving) this.note(`${dialog.type()} dialog dismissed: ${JSON.stringify(dialog.message())}`)
       void (leaving ? dialog.accept() : dialog.dismiss()).catch(() => {})
     })
-    page.on('download', (download) => this.note(`a download was not saved: ${JSON.stringify(download.suggestedFilename())}`))
+    this.files = new TabFiles(page, guard, files)
     page.on('crash', () => (this.broken = true))
   }
 
@@ -156,6 +167,7 @@ export class Tab {
     await this.guard.ready
     await this.free()
     const since = new Set(this.running)
+    const files = this.files.begun
     let failure: string | undefined
     this.guard.begin()
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -169,6 +181,13 @@ export class Tab {
         if (refused !== undefined) {
           this.guard.settled()
           throw new BrowserRefused(`${this.shown(url)} did not open: ${refused}`)
+        }
+        // The address gave a file, and the page before it stays in the tab.
+        if (/Download is starting/.test(String(error))) {
+          await this.files.began(files, BEGUN_MS)
+          await this.files.downloaded(DOWNLOAD_MS)
+          failure = undefined
+          break
         }
         const interrupted = /interrupted by another navigation/.test(String(error))
         failure = interrupted ? 'another address opened meanwhile' : /Timeout/.test(String(error)) ? `no answer in ${OPEN_MS / 1000} s` : reasonOf(error)
@@ -209,10 +228,14 @@ export class Tab {
   async act(steps: Step[]): Promise<{ text: string; failed: boolean }> {
     await this.free()
     if (this.seen === undefined) await this.remember()
-    this.typed.length = 0
+    this.given.length = 0
+    this.dropped = false
+    const files = this.files.begun
     const stopped = await this.run(steps)
+    if (this.dropped && stopped === undefined) await this.files.began(files, BEGUN_MS)
+    await this.files.downloaded(DOWNLOAD_MS)
     const text = await this.changes()
-    return { text: [...(stopped === undefined ? [] : [this.hidden.scrub(stopped)]), ...this.typed, text].join('\n'), failed: stopped !== undefined }
+    return { text: [...(stopped === undefined ? [] : [this.hidden.scrub(stopped)]), ...this.given, text].join('\n'), failed: stopped !== undefined }
   }
 
   /** The steps in order; why it stopped, not yet scrubbed, when one of them failed. */
@@ -365,6 +388,15 @@ export class Tab {
         await this.guard.press(await pressedOf(element, CLICKED, timeout))
         return this.through(element.click({ timeout }))
       }
+      case 'attach': {
+        const element = await this.element(step.on)
+        this.guard.begin()
+        const press = async () => {
+          await this.guard.press(await pressedOf(element, CLICKED, timeout))
+          await this.through(element.click({ timeout }))
+        }
+        return void this.given.push(this.hidden.scrub(await this.files.attach(element, step.files, press, timeout)))
+      }
       case 'hover':
         return (await this.element(step.on)).hover({ timeout })
       case 'type': {
@@ -415,7 +447,7 @@ export class Tab {
     const said = await within(handle.evaluate(functionOf<string | null>(TYPE_SECRET), { origin, value }).catch(() => 'moved'), timeout)
     if (said === undefined) throw new BrowserRefused('the page does not answer: look whether the secret was typed')
     if (said !== null) throw new BrowserRefused(this.closed ? 'the tab is closed' : NOT_TYPED[said] ?? NOT_TYPED.moved!)
-    this.typed.push(`typed the secret ${step.secret} on ${origin}`)
+    this.given.push(`typed the secret ${step.secret} on ${origin}`)
   }
 
   /** The yes for the button a key presses: the element's own, or that of the focused element of whichever frame has it. */
@@ -555,6 +587,7 @@ export class Tab {
 
   private async whole(): Promise<string> {
     const lines = await this.remember()
+    await this.files.downloaded(BEGUN_MS)
     return [await this.head(), lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS), ...this.told()].join('\n')
   }
 
@@ -562,6 +595,7 @@ export class Tab {
     const before = this.seen ?? []
     const from = this.address
     const lines = await this.remember(false)
+    await this.files.downloaded(BEGUN_MS)
     const moved = this.address === from ? [] : [`address: ${this.shown(this.address)}${await this.title()}`]
     const all = () => (lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS))
     if (this.fresh) {
@@ -609,7 +643,7 @@ export class Tab {
       return said.length > ERROR_CHARS ? `${said.slice(0, ERROR_CHARS)}…` : said
     }
     const errors = [...this.errors].map(([text, times]) => `${clean(text)}${times === 1 ? '' : ` (${times} times)`}`)
-    const notes = this.notes.splice(0).map(clean)
+    const notes = [...this.notes.splice(0), ...this.files.told()].map(clean)
     this.errors.clear()
     const cut = errors.length - SHOWN_ERRORS
     return [...notes, ...errors.slice(0, SHOWN_ERRORS), ...(cut > 0 ? [`… ${cut} more errors not shown`] : [])]

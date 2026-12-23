@@ -1,7 +1,9 @@
 import { BrowserRefused } from './engine.js'
 
 export const MAX_STEPS = 20
-const ACTIONS = ['click', 'type', 'press', 'select', 'scroll', 'hover', 'wait', 'back', 'reload'] as const
+const ACTIONS = ['click', 'type', 'press', 'select', 'scroll', 'hover', 'attach', 'wait', 'back', 'reload'] as const
+/** The files one step attaches, at most. */
+export const MAX_FILES = 20
 const WAIT_MS = 10_000
 const MAX_WAIT_MS = 30_000
 const SCROLLS = ['down', 'up', 'top', 'bottom'] as const
@@ -17,6 +19,8 @@ export type Step =
   | { do: 'press'; on?: string; key: string }
   | { do: 'scroll'; on: string }
   | { do: 'scroll'; to: Scroll }
+  /** `files` — as the session named them, real paths once `withFiles` has checked them. */
+  | { do: 'attach'; on: string; files: string[] }
   | { do: 'wait'; for: { text: string } | { gone: string } | { url: string } | { on: string } | undefined; ms: number }
   | { do: 'back' | 'reload' }
 
@@ -34,6 +38,7 @@ export const STEP_SCHEMA = {
     on: { type: 'string', description: 'the element: a ref of the list (e12) or a CSS or text= selector' },
     text: { type: 'string', description: 'type: replaces what the field holds; select: the option; press: the key, as Enter or Control+a; wait: the text to appear; scroll without on: down, up, top or bottom' },
     secret: { type: 'string', description: 'type, instead of text: the name of a kept secret' },
+    files: { type: 'array', items: { type: 'string' }, description: "attach: paths of files in this session's folder; on is the file field or the button that asks for a file" },
     gone: { type: 'string', description: 'wait: the text to disappear' },
     url: { type: 'string', description: 'wait: a part of the address to come' },
     ms: { type: 'integer', description: `wait: the longest wait, ${WAIT_MS} by default, ${MAX_WAIT_MS} at most; alone — just this pause` },
@@ -98,6 +103,12 @@ function stepOf(raw: unknown, number: number): Step {
       const to = SCROLLS.find((each) => each === (field('text') ?? 'down'))
       if (to === undefined) throw wrong(`scroll goes ${SCROLLS.join(', ')}, or to an element with on`)
       return { do: action, to }
+    }
+    case 'attach': {
+      const files = typeof step.files === 'string' ? [step.files] : step.files
+      if (!Array.isArray(files) || files.length === 0 || !files.every((each) => typeof each === 'string' && each.trim() !== '')) throw wrong('attach needs files, a list of paths')
+      if (files.length > MAX_FILES) throw wrong(`at most ${MAX_FILES} files a step`)
+      return { do: action, on: needed('on', on), files: files as string[] }
     }
     case 'wait':
       return waitOf(field, on, wrong)

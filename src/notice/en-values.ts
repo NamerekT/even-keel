@@ -17,9 +17,17 @@ export const SPENT_WINDOWS: Record<SpentWindow, string> = { fiveHour: '5-hour', 
 export type GitStep ='excludeFile' | 'addWorktree' | 'listRemotes' | 'listWorktrees' | 'listBranches' | 'readStatus' | 'countCommits' | 'addSlot' | 'clean' | 'switch' | 'commit'
 
 /** What a session's browser asks a person's yes for (`ConsentCard.kind`). */
-export type ConsentKind = 'open' | 'press' | 'send' | 'secret'
-export const consentAct = (p: { kind: ConsentKind; site: string; label?: string; secret?: string }): string =>
-  p.kind === 'secret' ? `type the secret ${p.secret} on ${p.site}` : p.kind === 'open' ? `open ${p.site}` : p.kind === 'send' ? `send data to ${p.site}` : p.label === undefined ? `press a button on ${p.site}` : `press “${p.label}” on ${p.site}`
+export type ConsentKind = 'open' | 'press' | 'send' | 'secret' | 'file'
+/** What the act of a consent is about, as `eventLog.consent` and `eventLog.consentAnswered` tell it. */
+export interface ConsentAct {
+  kind: ConsentKind
+  site: string
+  label?: string
+  secret?: string
+  files?: string[]
+}
+export const consentAct = (p: ConsentAct): string =>
+  p.kind === 'file' ? `give ${list(p.files ?? [])} to ${p.site}` : p.kind === 'secret' ? `type the secret ${p.secret} on ${p.site}` : p.kind === 'open' ? `open ${p.site}` : p.kind === 'send' ? `send data to ${p.site}` : p.label === undefined ? `press a button on ${p.site}` : `press “${p.label}” on ${p.site}`
 
 const NPM_OFFLINE = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH'])
 const NPM_NOT_FOUND = new Set(['E404', 'ETARGET'])
