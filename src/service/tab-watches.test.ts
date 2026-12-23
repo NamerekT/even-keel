@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FilesState, FileUpload, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { FilesState, FileUpload, PageState, TabFrame, TabInput, TabSink } from '../browser/live.js'
 import { notice, type Notice } from '../notice/notice.js'
 import { ACK_MS, FRAME_WAIT_MS, TabWatches, type WatchedTab } from './tab-watches.js'
 
@@ -40,6 +40,7 @@ function tab(key = 'one') {
 const body = async function* (...pieces: string[]) {
   for (const piece of pieces) yield Buffer.from(piece)
 }
+const state = (title: string): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null })
 const asking = (id: string): FilesState => ({ ask: { id, multiple: false, accept: '' }, saved: [] })
 
 function viewer() {
@@ -48,12 +49,18 @@ function viewer() {
   const ends: Notice[] = []
   const ids: string[] = []
   const told: FilesState[] = []
+  const pages: PageState[] = []
   return {
     got,
     numbers,
     ends,
     ids,
     told,
+    pages,
+    page: (state: PageState) => {
+      expect(ids).toHaveLength(1)
+      pages.push(state)
+    },
     files: (state: FilesState) => {
       expect(ids).toHaveLength(1)
       told.push(state)
@@ -219,6 +226,16 @@ describe('TabWatches', () => {
     expect(first.told).toEqual([asking('zero'), asking('one')])
     await look(watches, early, second)
     expect(second.told).toEqual([asking('one')])
+  })
+
+  it('tells what the tab is in the same way', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const [first, second] = [viewer(), viewer()]
+    await look(watches, watched, first)
+    for (const title of ['One', 'Two']) seen.sink!.page(state(title))
+    await look(watches, watched, second)
+    expect([first.pages, second.pages]).toEqual([[state('One'), state('Two')], [state('Two')]])
   })
 
   it("carries a page's file and its choice to the tab", async () => {

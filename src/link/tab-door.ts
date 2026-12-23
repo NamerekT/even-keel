@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { FilesDone, FilesState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
+import type { FilesDone, FilesState, PageState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { TabLine } from './protocol.js'
 
@@ -84,6 +84,12 @@ export class TabDoor {
   /** The files of the tab as the machine told them; `false` — nobody waits for them any more. */
   files(id: string, state: FilesState): boolean {
     this.channels.get(id)?.sink.files(state)
+    return this.channels.has(id)
+  }
+
+  /** What the tab is and who drives it, as `files`. */
+  page(id: string, state: PageState): boolean {
+    this.channels.get(id)?.sink.page(state)
     return this.channels.has(id)
   }
 

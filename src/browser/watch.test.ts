@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, IDLE_MS, type Caller } from './host.js'
-import type { TabFrame, TabInput, TabSink } from './live.js'
+import { pagePoint, type TabFrame, type TabInput, type TabSink } from './live.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -21,7 +21,12 @@ addEventListener('resize', () => tell('size ' + innerWidth + 'x' + innerHeight))
 document.querySelector('#i').addEventListener('input', (e) => tell('value ' + e.target.value))
 addEventListener('scroll', () => tell('scroll'), { once: true })
 </script>`
-const MOVING = '<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
+/** The middle of a small button of the zoomed pages, and a miss beside it is told too. */
+const TARGET = 203
+const zoomed = (zoom: number) => `<title>Zoom ${zoom}</title><style>html{zoom:${zoom}}body{margin:0;height:600px}i{position:absolute;left:200px;top:200px;width:6px;height:6px;background:red}</style><i></i><script>
+addEventListener('click', (e) => fetch('/seen', { method: 'POST', body: (e.target.localName === 'i' ? 'hit' : 'miss') + ' ${zoom}' }))
+</script>`
+const MOVING ='<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
 
 describe.skipIf(engine === undefined)('a watched tab', () => {
   let local: Site
@@ -34,6 +39,9 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
     local = await site({
       '/': PAGE,
       '/moving': MOVING,
+      '/zoom-1': zoomed(1),
+      '/zoom-1.5': zoomed(1.5),
+      '/zoom-2': zoomed(2),
       '/seen': (req, res) => {
         let text = ''
         req.on('data', (chunk) => (text += String(chunk))).on('end', () => (seen.push(text), res.end()))
@@ -72,6 +80,7 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
         return new Promise((resolve) => (let_ = resolve))
       },
       files: () => {},
+      page: () => {},
       ended: (notice) => void ended.push(notice.code),
     }
     return { sink, frames, ended, next: () => let_() }
@@ -79,7 +88,7 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
   const fast = () => {
     const frames: TabFrame[] = []
     const ended: string[] = []
-    const sink: TabSink = { frame: async (frame) => void frames.push(frame), files: () => {}, ended: (notice) => void ended.push(notice.code) }
+    const sink: TabSink = { frame: async (frame) => void frames.push(frame), files: () => {}, page: () => {}, ended: (notice) => void ended.push(notice.code) }
     return { sink, frames, ended }
   }
   const saw = (...what: string[]) => vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining(what)), 5_000)
@@ -125,6 +134,29 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
     await saw('click 320,110 0', 'value ж', 'value жввод', 'scroll', 'size 900x700')
     expect(seen.filter((each) => !each.startsWith('scroll') && !each.startsWith('size'))).toEqual(['mousedown 320,110 1', 'mouseup 320,110 0', 'click 320,110 0', 'keydown ж', 'value ж', 'keyup ж', 'value жввод'])
     await vi.waitFor(() => expect(frames.at(-1)!.info).toMatchObject({ width: 900, height: 700 }), 5_000)
+    channel.close()
+  })
+
+  it('presses exactly what the person sees, whatever the zoom of the page and the DPI of their screen', { timeout: 30_000 }, async () => {
+    const zooms = [1, 1.5, 2]
+    await browsers.open(ONE, 'main', `${local.origin}/zoom-1`)
+    const { sink, frames } = fast()
+    const channel = await browsers.watch(ONE, 'main', sink)
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(0), 5_000)
+    for (const zoom of zooms) {
+      if (zoom !== 1) await browsers.open(ONE, 'main', `${local.origin}/zoom-${zoom}`)
+      for (const dpi of zooms) {
+        // The same panel, 900 pixels of the screen wide, and a pointer that stands on whole pixels of the screen.
+        const box = { left: 401 / dpi, top: 97 / dpi, width: 900 / dpi, height: 562 / dpi }
+        const { info } = frames.at(-1)!
+        const on = (at: number, start: number, shown: number, whole: number) => Math.round((start + (at * shown) / whole) * dpi) / dpi
+        const [x, y] = [on(TARGET * zoom, box.left, box.width, info.width), on(TARGET * zoom, box.top, box.height, info.height)]
+        const at = pagePoint(info, box, x, y)
+        channel.input([{ kind: 'mouse', type: 'down', ...at, clicks: 1 }, { kind: 'mouse', type: 'up', ...at, clicks: 1 }])
+        await vi.waitFor(() => expect(seen).toHaveLength(1), 1_000)
+        expect([dpi, ...seen.splice(0)]).toEqual([dpi, `hit ${zoom}`])
+      }
+    }
     channel.close()
   })
 

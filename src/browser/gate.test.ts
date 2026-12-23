@@ -7,7 +7,7 @@ import type { ConsentAnswer, ConsentCard } from './consents.js'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { casesOf } from './grid.js'
 import { Browsers, IDLE_MS, type BrowsersDeps, type Caller } from './host.js'
-import type { TabInput } from './live.js'
+import type { TabInput, TabSink } from './live.js'
 import { DEFAULT_RISKY } from './risky.js'
 import { covers, siteOf, type SiteRules } from './sites.js'
 import { stepsOf } from './steps.js'
@@ -15,6 +15,10 @@ import { stepsOf } from './steps.js'
 const engine = testEngine()
 const TASK: Caller = { project: 'p1', task: 'ABC-1' }
 const CHAT: Caller = { project: 'p1', chat: 'chat-1' }
+
+const WATCHED: TabSink = { frame: async () => {}, files: () => {}, page: () => {}, ended: () => {} }
+/** Takes the tab over and presses nothing. */
+const WHEEL: TabInput = { kind: 'wheel', x: 600, y: 300, dx: 0, dy: 10 }
 
 const FOREIGN = {
   '/': '<title>Foreign</title><h1>Foreign</h1><a href="/next">Next page</a>',
@@ -249,7 +253,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
   it("lets a person's own press through", async () => {
     await openForeign(TASK, '/shop')
     now += 60_000
-    const channel = await browsers.watch(TASK, 'main', { frame: async () => {}, files: () => {}, ended: () => {} })
+    const channel = await browsers.watch(TASK, 'main', WATCHED)
     const at = { kind: 'mouse', x: 30, y: 90 } as const
     const click: TabInput[] = [{ ...at, type: 'down', button: 'left', clicks: 1 }, { ...at, type: 'up', button: 'left', clicks: 1 }]
     // The buttons stand one under another: whichever the point falls on, something is sent.
@@ -260,6 +264,16 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
     channel.close()
     expect(posts.length).toBeGreaterThan(0)
     expect(browsers.consents.cards()).toEqual([])
+  })
+
+  it("still asks for the agent's press that waited for the person in its tab", async () => {
+    await openForeign(TASK, '/shop')
+    const channel = await browsers.watch(TASK, 'main', WATCHED)
+    channel.input([WHEEL])
+    const pressed = act(TASK, { do: 'click', on: '#bare' })
+    expect(await answer('once')).toMatchObject({ method: 'POST' })
+    expect((await pressed).text).toContain('sent /bare')
+    channel.close()
   })
 
   describe('a grid', () => {
@@ -320,6 +334,18 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
       await vi.waitFor(() => expect(posts).toEqual(['/buy']))
       expect((await act(TASK, { do: 'click', on: '#pay' })).text).toContain('sent /buy')
       expect(posts).toEqual(['/buy'])
+    })
+
+    it('for a person who drives the tab ends in the same words, and the step is done once they are', async () => {
+      await browsers.open(TASK, 'main', `${own.origin}/send`)
+      const channel = await browsers.watch(TASK, 'main', WATCHED)
+      channel.input([WHEEL])
+      await expect(act(TASK, { do: 'click', on: 'text=Delete' })).rejects.toThrow('be done in this tab themselves')
+      let text = ''
+      await vi.waitFor(async () => void ({ text } = await act(TASK, { do: 'click', on: 'text=Delete' })), 6_000)
+      expect(text).toContain('the person in this tab meanwhile: scrolled')
+      await vi.waitFor(async () => expect((await browsers.list(TASK))[0]).toContain('Saved'), 5_000)
+      channel.close()
     })
 
     it('gives its answer to another call, whose own steps are not done', async () => {

@@ -64,6 +64,7 @@ export async function tabFrame(tabs: TabDoor, channel: string, body: Buffer): Pr
     return true
   }
   if (head.files !== undefined) return tabs.files(channel, head.files)
+  if (head.page !== undefined) return tabs.page(channel, head.page)
   if (head.done !== undefined) return tabs.done(channel, head.done)
   return head.info === undefined ? undefined : tabs.frame(channel, { info: head.info, jpeg })
 }

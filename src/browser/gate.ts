@@ -48,10 +48,13 @@ type More = Pick<ConsentCard, 'label' | 'method' | 'secret' | 'origin' | 'files'
 export interface Guard {
   /** The gate knows the page from here on: before it nothing is opened. */
   readonly ready: Promise<void>
-  /** A request of the tab waits for a person's answer now. */
+  /** A request of the tab waits for a person's answer now, or a step for a person who has taken the tab over. */
   readonly held: boolean
   whenHeld(): Promise<void>
   whenFree(): Promise<void>
+  /** The tab waits for a person from here on, until as many `release`. */
+  hold(): void
+  release(): void
   /** How long the tab has waited for people in all. */
   heldMs(): number
   /** A step that may press something begins: what it sends is the agent's doing. */
@@ -66,8 +69,10 @@ export interface Guard {
   files(names: string[], url: string): Promise<void>
   /** Why something of the tab was not let through since the last ask. */
   refusal(): string | undefined
-  /** A person clicked or typed in the tab. */
-  person(): void
+  /** The begun step presses now, or has: meanwhile the tab's doings are the agent's, whatever the person presses beside it. */
+  acting(now: boolean): void
+  /** A person clicked or typed in the tab; `own` — it can be nobody else's doing, as an address they wrote. */
+  person(own?: boolean): void
   /** Nobody waits for the tab any more: its cards go, and nothing of it is asked about again. */
   close(): void
 }
@@ -78,6 +83,8 @@ export const NO_GATE: Guard = {
   held: false,
   whenHeld: () => new Promise(() => {}),
   whenFree: async () => {},
+  hold: () => {},
+  release: () => {},
   heldMs: () => 0,
   begin: () => {},
   settled: () => {},
@@ -85,6 +92,7 @@ export const NO_GATE: Guard = {
   secret: async () => Promise.reject(new BrowserRefused('no secret is kept here')),
   files: async () => {},
   refusal: () => undefined,
+  acting: () => {},
   person: () => {},
   close: () => {},
 }
@@ -121,6 +129,9 @@ export class GateTab implements Guard {
   private heldFrom = 0
   private total = 0
   private refused: string | undefined
+  /** The agent's newest step, kept while a person drives the tab. */
+  private step: AgentStep | undefined
+  private pressing = false
   private readonly onHeld = new Set<() => void>()
   private readonly onFree = new Set<() => void>()
 
@@ -154,8 +165,14 @@ export class GateTab implements Guard {
   }
 
   begin(): void {
-    this.actor = { who: 'agent', until: Infinity }
+    this.actor = this.step = { who: 'agent', until: Infinity }
     this.leaving = false
+  }
+
+  acting(now: boolean): void {
+    this.pressing = now
+    // The person drove the tab while the step waited, and what it does now is not theirs.
+    if (now && this.step !== undefined) this.actor = this.step
   }
 
   settled(): void {
@@ -163,7 +180,8 @@ export class GateTab implements Guard {
   }
 
   /** The person clicked or typed in the tab: what it starts is their own. */
-  person(): void {
+  person(own = false): void {
+    if (this.pressing && !own) return
     this.actor = { who: 'person', until: this.gate.deps.now() + PERSON_MS }
   }
 

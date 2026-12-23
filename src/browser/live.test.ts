@@ -74,8 +74,14 @@ describe('inputsOf', () => {
       { kind: 'key', type: 'down', key: 'я', code: 'KeyZ', keyCode: 90, text: 'я', repeat: true },
       { kind: 'text', text: 'pasted' },
       { kind: 'touch', type: 'start', points: [{ id: 0, x: 1, y: 2 }] },
+      { kind: 'key', type: 'down', key: 'a', code: 'KeyA', keyCode: 65, primary: true },
+      { kind: 'go', to: 'reload' },
+      { kind: 'url', url: 'localhost:4761/cart' },
+      { kind: 'name', name: 'Stand' },
     ]
     expect(inputsOf(batch)).toEqual(batch)
+    expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])
+    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])
     for (const wrong of [{}, 'x', [null], [{ kind: 'mouse', type: 'press', x: 1, y: 1 }], [{ kind: 'mouse', type: 'down', x: '1', y: 1 }], [{ kind: 'close' }], [batch[0], { kind: 'text' }]]) {
       expect(inputsOf(wrong)).toBeUndefined()

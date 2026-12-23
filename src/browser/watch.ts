@@ -1,6 +1,7 @@
 import type { CDPSession, Page } from 'playwright-core'
 import { notice, type Notice } from '../notice/notice.js'
 import { Held, queueInput, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
+import { shortcutOf } from './shortcut.js'
 
 const QUALITY = 60
 /** An input the page does not take in this long no longer holds the next ones; the browser keeps their order. */
@@ -11,14 +12,16 @@ const MAX_QUEUE = 2_000
 /** The picture and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'ended'>
 type PageChannel = Pick<TabChannel, 'input' | 'close'>
+/** Told of each input in its turn, right before the page gets it; `true` — the page does not get it. */
+type Before = (input: TabInput) => Promise<boolean>
 
 /**
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before)
   try {
     await watched.start()
   } catch (error) {
@@ -44,6 +47,7 @@ class WatchedPage implements PageChannel {
     private readonly name: string,
     private readonly sink: PageSink,
     private readonly onClosed: () => void,
+    private readonly before: Before,
   ) {
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
@@ -116,13 +120,15 @@ class WatchedPage implements PageChannel {
     for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
       let timer: NodeJS.Timeout | undefined
       const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, INPUT_MS)))
-      await Promise.race([this.dispatch(next).catch(() => {}), late])
+      const input = next
+      await Promise.race([this.before(input).catch(() => false).then((done) => (done ? undefined : this.dispatch(input))).catch(() => {}), late])
       clearTimeout(timer)
     }
   }
 
   private async dispatch(input: TabInput): Promise<void> {
     this.held.note(input)
+    if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name') return
     if (input.kind === 'size') return this.page.setViewportSize({ width: input.width, height: input.height })
     if (input.kind === 'text') return void (await this.cdp.send('Input.insertText', { text: input.text }))
     if (input.kind === 'touch') {
@@ -130,7 +136,7 @@ class WatchedPage implements PageChannel {
       const type = input.type === 'cancel' ? 'touchCancel' : input.points.length === 0 ? 'touchEnd' : input.type === 'start' ? 'touchStart' : 'touchMove'
       return void (await this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchCancel' ? [] : input.points }))
     }
-    const modifiers = input.kind !== 'key' || input.mods !== undefined ? (input.mods ?? 0) : 0
+    const modifiers = input.mods ?? 0
     if (input.kind === 'wheel') {
       return void (await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: input.x, y: input.y, deltaX: input.dx, deltaY: input.dy, modifiers }))
     }
@@ -149,7 +155,7 @@ class WatchedPage implements PageChannel {
       location,
       isKeypad: location === 3,
       autoRepeat: input.repeat === true,
-      modifiers,
+      ...shortcutOf(input, process.platform),
       ...(input.type === 'down' && text !== undefined && { text, unmodifiedText: text }),
     })
   }

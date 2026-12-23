@@ -1,0 +1,55 @@
+import type { Page } from 'playwright-core'
+import type { Drive } from './drive.js'
+import type { PageState } from './live.js'
+import type { Person } from './person.js'
+
+/** A title changed by a script, or an address changed without a load, is seen this late at most. */
+const POLL_MS = 1_000
+
+/** Tells what the tab is and who drives it for as long as it is watched (BTN-2221): at once and at every change. */
+export async function watchState(page: Page, { drive, person }: { drive: Drive; person: Person }, tell: (state: PageState) => void): Promise<() => void> {
+  const cdp = await page.context().newCDPSession(page)
+  let over = false
+  let loading = false
+  let said = ''
+  let at = { url: page.url(), title: '', back: false, forward: false }
+  const say = () => {
+    if (over) return
+    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed }
+    const now = JSON.stringify(state)
+    if (now === said) return
+    said = now
+    tell(state)
+  }
+  /** From the browser and not from the page: a page that stands still answers nothing. */
+  const read = async () => {
+    try {
+      const { currentIndex, entries } = await cdp.send('Page.getNavigationHistory')
+      const entry = entries[currentIndex]
+      if (entry !== undefined) at = { url: entry.url, title: entry.title, back: currentIndex > 0, forward: currentIndex < entries.length - 1 }
+    } catch {
+      // The page is going: the end of the watch tells it.
+    }
+    say()
+  }
+  await cdp.send('Page.enable')
+  const { frameTree } = await cdp.send('Page.getFrameTree')
+  const loads = (now: boolean) => ({ frameId }: { frameId: string }) => {
+    if (frameId !== frameTree.frame.id) return
+    loading = now
+    void read()
+  }
+  cdp.on('Page.frameStartedLoading', loads(true))
+  cdp.on('Page.frameStoppedLoading', loads(false))
+  cdp.on('Page.frameNavigated', () => void read())
+  cdp.on('Page.navigatedWithinDocument', () => void read())
+  const ends = [drive.onChange(say), person.onChange(say)]
+  const timer = setInterval(() => void read(), POLL_MS).unref()
+  await read()
+  return () => {
+    over = true
+    clearInterval(timer)
+    for (const end of ends) end()
+    void cdp.detach().catch(() => {})
+  }
+}

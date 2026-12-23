@@ -175,8 +175,8 @@ export class BrowserMcp {
       }
       case 'tab_shot': {
         const on = textOf(args, 'on')
-        const { data, note } = await this.host.shot(caller, tab, { ...(on !== undefined && { on }), ...((args.full === true || args.full === 'true') && { full: true }) })
-        return { content: [pictureOf(data), { type: 'text', text: note }], failed: false }
+        const { data, note, person = [] } = await this.host.shot(caller, tab, { ...(on !== undefined && { on }), ...((args.full === true || args.full === 'true') && { full: true }) })
+        return { content: [pictureOf(data), { type: 'text', text: note }, ...(person.length === 0 ? [] : page(person.join('\n')).content)], failed: false }
       }
       case 'tab_motion': {
         const on = textOf(args, 'on')
