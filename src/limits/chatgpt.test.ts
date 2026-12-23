@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { askChatGpt, chatGptAccountIn, chatGptAccountOf, chatGptLimits, chatGptSignInIn, CHATGPT_USAGE_URL } from './chatgpt.js'
+import { askChatGpt, chatGptAccountIn, chatGptAccountOf, chatGptLimits, chatGptSignInIn, CHATGPT_RESETS_URL, CHATGPT_USAGE_URL } from './chatgpt.js'
 import { notice } from '../notice/notice.js'
 
 const AT = '2026-10-23T10:00:00.000Z'
@@ -161,6 +161,50 @@ describe('askChatGpt', () => {
       kind: 'unknown',
       reason: notice('usage.chatGptUnread', {}),
     })
+  })
+})
+
+describe('the dates of the banked resets', () => {
+  const later = (hours: number) => new Date(Date.parse(AT) + hours * 3600_000).toISOString()
+  const credit = (expires_at: string | null, status = 'available') => ({ id: 'example', reset_type: 'codex_rate_limits', status, granted_at: AT, expires_at })
+  const provider = (state: { count: number; credits?: unknown[]; status?: number }) =>
+    vi.fn(async (url: string) =>
+      url === CHATGPT_USAGE_URL
+        ? new Response(JSON.stringify({ ...PLUS, rate_limit_reset_credits: { available_count: state.count } }))
+        : new Response(JSON.stringify({ credits: state.credits, available_count: state.count }), { status: state.status ?? 200 }))
+  const read = async (account: string, at: string, fetchImpl: ReturnType<typeof provider>) => {
+    const answer = await askChatGpt({ token: 'tok', accountId: account, expiresAt: null }, at, 1000, fetchImpl as unknown as typeof fetch)
+    return answer.kind === 'limits' ? answer.limits.resets : undefined
+  }
+  const datesAsked = (fetchImpl: ReturnType<typeof provider>) => fetchImpl.mock.calls.filter(([url]) => url === CHATGPT_RESETS_URL).length
+  const full = (expiresAt: string | null) => ({ clears: ['fiveHour', 'sevenDay'], expiresAt })
+
+  it('asks nothing while the count is zero', async () => {
+    const fetchImpl = provider({ count: 0 })
+    expect(await read('dates-0', AT, fetchImpl)).toMatchObject({ available: 0 })
+    expect(datesAsked(fetchImpl)).toBe(0)
+  })
+
+  it('lists the available ones by their end and asks again only on another count or after six hours', async () => {
+    const state = { count: 2, credits: [credit(later(500)), credit(later(1), 'redeemed'), credit(later(72))] }
+    const fetchImpl = provider(state)
+    expect(await read('dates-1', AT, fetchImpl)).toEqual({ available: 2, applicable: null, list: [full(later(72)), full(later(500))], updatedAt: AT })
+    await read('dates-1', later(5), fetchImpl)
+    expect(datesAsked(fetchImpl)).toBe(1)
+    state.count = 1
+    state.credits = [credit(later(500))]
+    expect((await read('dates-1', later(5.1), fetchImpl))?.list).toEqual([full(later(500))])
+    await read('dates-1', later(12), fetchImpl)
+    expect(datesAsked(fetchImpl)).toBe(3)
+  })
+
+  it('keeps the count with no dates on a refusal, asks again in an hour, and never fails the poll', async () => {
+    const fetchImpl = provider({ count: 2, status: 429 })
+    expect((await read('dates-2', AT, fetchImpl))?.list).toEqual([full(null), full(null)])
+    await read('dates-2', later(0.9), fetchImpl)
+    expect(datesAsked(fetchImpl)).toBe(1)
+    await read('dates-2', later(1), fetchImpl)
+    expect(datesAsked(fetchImpl)).toBe(2)
   })
 })
 

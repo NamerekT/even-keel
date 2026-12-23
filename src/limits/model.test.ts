@@ -175,6 +175,17 @@ describe('newestLimits', () => {
 })
 
 describe('limit resets in currentLimits', () => {
+  const polled = { fiveHour: null, sevenDay: null, updatedAt: RECEIVED_AT, source: 'usage' as const, resets: { available: 1, applicable: null, updatedAt: RECEIVED_AT } }
+
+  it('drops a reading the provider has not confirmed for over two hours', () => {
+    expect(currentLimits(polled, new Date('2026-01-01T13:59:00.000Z'))?.resets?.available).toBe(1)
+    expect(currentLimits(polled, new Date('2026-01-01T14:01:00.000Z'))).not.toHaveProperty('resets')
+  })
+
+  it('keeps them through a session report', () => {
+    expect(withSessionLimits(polled, {}, '2026-01-01T12:10:00.000Z').resets).toEqual(polled.resets)
+  })
+
   it('drops resets read before the sign-in', () => {
     const limits = { fiveHour: null, sevenDay: null, updatedAt: '2026-01-01T13:00:00.000Z', source: 'api' as const, resets: { available: 2, applicable: null, updatedAt: RECEIVED_AT } }
     expect(currentLimits(limits, new Date('2026-01-01T14:00:00.000Z'), '2026-01-01T12:30:00.000Z')).not.toHaveProperty('resets')

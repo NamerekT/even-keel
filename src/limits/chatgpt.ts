@@ -1,11 +1,18 @@
 import { notice } from '../notice/notice.js'
-import type { LimitResets, LimitWindow, RateLimits } from './model.js'
+import type { LimitWindow, RateLimits } from './model.js'
+import { dateless, resetsOfList, type LimitReset, type LimitResets } from './resets.js'
 import type { UsageAnswer } from './usage.js'
 import { chatGptCredits } from './overage.js'
 import { chatGptSeatUsageUrl, isChatGptSeat, ownSeatMonth, seatMonth, spendCapReached, spentSeatMonth } from './chatgpt-seat.js'
 
 /** What Codex's `/status` asks: the windows of the ChatGPT subscription, shared by every client signed in to it. */
 export const CHATGPT_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
+/** The dates of the banked resets; the usage answer has only their count. The same path with `/consume` spends one: never asked. */
+export const CHATGPT_RESETS_URL = 'https://chatgpt.com/backend-api/wham/rate-limit-reset-credits'
+/** The dates change only with the count, and frequent requests are refused with 429. */
+const RESETS_KEPT_MS = 6 * 60 * 60_000
+const RESETS_RETRY_MS = 60 * 60_000
+const resetDates = new Map<string, { count: number; until: number; list: LimitReset[] | undefined }>()
 const AUTH_CLAIM = 'https://api.openai.com/auth'
 const FIVE_HOURS = 300
 const WEEK = 10080
@@ -158,10 +165,41 @@ export async function askChatGpt(signIn: ChatGptSignIn, at: string, timeoutMs: n
   const monthly = asks ? await askSeatMonth(accountId, headers, timeoutMs, fetchImpl) : undefined
   const limits = chatGptLimits(body, at, monthly)
   if (limits === undefined) return { kind: 'unknown', reason: notice('usage.chatGptUnread', {}) }
+  if (limits.resets !== undefined && limits.resets.available > 0) limits.resets = await datedResets(limits.resets, accountId ?? signIn.token, headers, timeoutMs, fetchImpl)
   return {
     kind: 'limits',
     limits: accountId === null ? limits : { ...limits, pool: chatGptPool(accountId) },
     ...(limits.spendCap?.reached === true && { reason: notice('usage.chatGptSpendCap', {}) }),
+  }
+}
+
+/** The counted resets with their dates; the ones the detail answer does not name stay full resets with no date. */
+async function datedResets(resets: LimitResets, key: string, headers: Record<string, string>, timeoutMs: number, fetchImpl: typeof fetch): Promise<LimitResets> {
+  const now = Date.parse(resets.updatedAt)
+  let held = resetDates.get(key)
+  if (held === undefined || held.count !== resets.available || held.until <= now) {
+    const list = await askResetDates(headers, timeoutMs, fetchImpl)
+    held = { count: resets.available, until: now + (list === undefined ? RESETS_RETRY_MS : RESETS_KEPT_MS), list }
+    resetDates.set(key, held)
+  }
+  const dated = (held.list ?? []).filter((reset) => reset.expiresAt === null || Date.parse(reset.expiresAt) > now).slice(0, resets.available)
+  return { ...resetsOfList([...dated, ...dateless(resets.available - dated.length)], resets.updatedAt, resets.applicable), available: resets.available }
+}
+
+/** The available rows of the detail answer, the soonest end first; `undefined` on any refusal, failure or other shape. */
+async function askResetDates(headers: Record<string, string>, timeoutMs: number, fetchImpl: typeof fetch): Promise<LimitReset[] | undefined> {
+  try {
+    const response = await fetchImpl(CHATGPT_RESETS_URL, { headers, signal: AbortSignal.timeout(timeoutMs) })
+    const body: unknown = response.ok ? await response.json() : undefined
+    if (!isRecord(body) || !Array.isArray(body.credits)) return undefined
+    const list = body.credits.flatMap((credit): LimitReset[] => {
+      if (!isRecord(credit) || credit.status !== 'available') return []
+      const end = typeof credit.expires_at === 'string' ? Date.parse(credit.expires_at) : Number.NaN
+      return [{ clears: ['fiveHour', 'sevenDay'], expiresAt: Number.isNaN(end) ? null : new Date(end).toISOString() }]
+    })
+    return resetsOfList(list, '').list
+  } catch {
+    return undefined
   }
 }
 

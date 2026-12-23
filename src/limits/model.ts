@@ -1,4 +1,5 @@
 import { claudeOverage, type Overage } from './overage.js'
+import { currentResets, type LimitResets } from './resets.js'
 
 export interface LimitWindow {
   usedPercentage: number
@@ -62,19 +63,8 @@ export interface RateLimits {
    * `month` until a poll says otherwise. It and that month outlive newer snapshots of other sources, which lack both.
    */
   spendCap?: { reached: boolean; updatedAt: string }
-  /** Limit resets the ChatGPT account has banked (BTN-1269); only a usage poll reads them, so they carry their own time. */
+  /** Limit resets the account may press (BTN-1269, BTN-981); only a usage poll reads them, so they carry their own time. */
   resets?: LimitResets
-}
-
-/**
- * `wham/usage`'s `rate_limit_reset_credits`: `available` is the count Codex itself shows, `applicable` the answer's
- * `applicable_available_count` (its meaning is not documented; `null` — absent). Expiry is not in this answer: it is
- * only in the separate `wham/rate-limit-reset-credits`, which Even Keel does not ask. The user spends a reset, never us.
- */
-export interface LimitResets {
-  available: number
-  applicable: number | null
-  updatedAt: string
 }
 
 /**
@@ -150,6 +140,7 @@ export function withSessionLimits(known: RateLimits | undefined, reported: Sessi
     source: 'sdk',
     ...(pool !== undefined && { pool }),
     ...(known?.freePlan === true && { freePlan: true }),
+    ...(known?.resets !== undefined && { resets: known.resets }),
     ...(known?.open === false && { open: false }),
     ...(reported.overage !== undefined ? { overage: { ...reported.overage, updatedAt: at } } : known?.overage !== undefined ? { overage: known.overage } : {}),
   }
@@ -199,7 +190,9 @@ export function currentLimits(limits: RateLimits | undefined, now: Date, notBefo
   const live = (window: LimitWindow | null) => (window !== null && Date.parse(window.resetsAt) > now.getTime() ? window : null)
   const current = { ...limits, fiveHour: live(limits.fiveHour), sevenDay: live(limits.sevenDay) }
   if (notBefore !== null && current.overage !== undefined && Date.parse(current.overage.updatedAt) < Date.parse(notBefore)) delete current.overage
-  if (notBefore !== null && current.resets !== undefined && Date.parse(current.resets.updatedAt) < Date.parse(notBefore)) delete current.resets
+  const resets = currentResets(limits.resets, now)
+  if (resets === undefined || (notBefore !== null && Date.parse(resets.updatedAt) < Date.parse(notBefore))) delete current.resets
+  else current.resets = resets
   if (current.models !== undefined) {
     const weeks = current.models.weeks.filter((week) => week.resetsAt === null || Date.parse(week.resetsAt) > now.getTime())
     if (notBefore !== null && Date.parse(current.models.updatedAt) < Date.parse(notBefore)) delete current.models

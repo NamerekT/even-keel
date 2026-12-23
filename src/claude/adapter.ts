@@ -25,6 +25,7 @@ import { agentsFallback } from './instructions.js'
 import { CLAUDE } from './name.js'
 import { hasOAuthTokens, oauthTransition, otherOAuthFolders, readOAuthShape, type OAuthShape } from './oauth.js'
 import { claudeBinaryIn, claudeLatest, fetchClaude } from './release.js'
+import { ClaudeResets } from './resets.js'
 import { SdkSessions } from './sdk/host.js'
 import { SDK_KIND } from './sdk/registry.js'
 import { fetchSdk, sdkModuleIn, sdkVersionOf } from './sdk/release.js'
@@ -63,6 +64,7 @@ export const claude: AgentAdapter = {
     const system = () => resolveClaudeBinary(env())
     const onMachine = () => findBinary(system(), env())
     const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log)
+    const resets = new ClaudeResets({ timeoutMs, log })
     const oauthShapes = new Map<string, OAuthShape>()
     const observeOAuth = async (home: AccountHome) => {
       const current = await readOAuthShape(home.dir)
@@ -167,7 +169,11 @@ export const claude: AgentAdapter = {
       installed: () => findBinary(bin(), env()),
       version: () => cli.version(env()),
       system: { installed: onMachine, version: () => cli.version(env(), system()) },
-      usage: async (home, at) => parseUsage(await cli.usage(home, workDir), at),
+      usage: async (home, at) => {
+        const answer = parseUsage(await cli.usage(home, workDir), at)
+        const banked = answer.kind === 'limits' ? await resets.read(home, at) : undefined
+        return answer.kind === 'limits' && banked !== undefined ? { ...answer, limits: { ...answer.limits, resets: banked } } : answer
+      },
       models: async () => ({ models: [...MODEL_ALIASES], complete: false }),
       contextWindow: async (home, model, settings) => parseContextWindow(await cli.context(home, workDir, model, settings)),
       windowStamp: async (home) => {
