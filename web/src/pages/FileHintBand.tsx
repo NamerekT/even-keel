@@ -2,19 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { useCommand, useLanding } from '../live/useCommand.js'
 import { Band, CommandBlock } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useBrowserSwitch } from './browserOffer.js'
 import { closeHint, fileHint, hintMark, useClosedHints, type FileHint } from './fileHint.js'
 import { keepRefusal, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 
 /** How often the tab asks whether the browser has come. */
 const ENGINE_MS = 5_000
-/** The package shows as on within this after the service took the press. */
-const TURN_ON_MS = 15_000
 
 /**
  * The line over an HTML shown in the isolated frame (BTN-2224): what is not loaded there, and the browser package to turn
@@ -86,8 +84,7 @@ function Hint({ tab, path, host: { session, project }, onClose }: Pick<TabViewPr
 
 function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; project: string; onRetry: () => Promise<void>; onDismiss: () => void }) {
   const words = t.session.chat.file.hint
-  const { send, failure } = useCommand()
-  const landing = useLanding(hint.is, TURN_ON_MS)
+  const { button, failure } = useBrowserSwitch(project, hint.is)
   const [trying, setTrying] = useState(false)
   const [refused, setRefused] = useState<Notice | null>(null)
   const retry = async () => {
@@ -110,11 +107,7 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
       className="file-band"
       action={
         <>
-          {hint.is === 'offer' && (
-            <button type="button" className="button button--small" disabled={landing.on} onClick={() => void landing.land(() => send('packages/project', { project, name: hint.name, choice: 'on' }))}>
-              {words.turnOn}
-            </button>
-          )}
+          {hint.is === 'offer' && button(hint.name)}
           {stuck && (
             <button type="button" className="button button--small" disabled={trying} onClick={() => void retry()}>
               {words.retry}
@@ -128,7 +121,7 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
         </>
       }
     >
-      <span>{words.notLoaded} {hint.is === 'offer' ? words.offer : whyText(hint.cause)}</span>
+      <span>{words.notLoaded} {hint.is === 'offer' ? `${words.offer} ${t.session.browserOffer.download}` : whyText(hint.cause)}</span>
       {lacks !== null && <CommandBlock command={String(lacks.command)} />}
       {error !== null && <span className="file-band__error" role="alert">{say(error)}</span>}
     </Band>

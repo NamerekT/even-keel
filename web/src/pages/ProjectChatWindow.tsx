@@ -20,6 +20,7 @@ import { askAnswers, decisionOf, NO_PICK, permissionAnswer, pickAnswer, type Pic
 import { ConsentBanner } from './ConsentBanner.js'
 import { PermissionBanner } from './PermissionBanner.js'
 import { SecretBanner } from './SecretBanner.js'
+import { SiteHintBanner } from './SiteHintBanner.js'
 import { sentLine } from './ChatComposer.js'
 import { encoded } from './fileCopy.js'
 import { chatRenewal, renewalChoice, type ChatRenewal } from './chatRenewal.js'
@@ -247,6 +248,9 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   // would not know what the turn left done. The draft stays in the field.
   const [cutOffClosed, setCutOffClosed] = useState<string | null>(null)
   const cutOff = (session === undefined ? chat.cutOff === true : session.cutOff === true) && cutOffClosed !== chat.sessionId
+  const cutOffShown = cutOff && locked === null
+  // The chat's own choice may have the browser on where the project has not.
+  const siteHint = parts.siteHint !== null && chat.packages?.[parts.siteHint.name] === true ? null : parts.siteHint
   // A first message the session never got goes again in place of the reply, which the server decides (EKR-200).
   const goOn = async () => {
     const shown = chat.unsent === true && chat.last?.from === 'user' ? chat.last.text : CHAT_CUT_OFF_REPLY
@@ -328,7 +332,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
-        {cutOff && locked === null && (
+        {cutOffShown && (
           <ComposerBanner
             tone="warn"
             tip={say(notice('session.cutOff', {}))}
@@ -344,6 +348,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           </ComposerBanner>
         )}
       </FoldPresence>
+      <SiteHintBanner hint={siteHint} waits={ask !== null || secret !== undefined || consent !== undefined || failure !== undefined || cutOffShown} />
       {!asking && (
         <ComposerBox
           command={command}

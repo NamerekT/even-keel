@@ -1,3 +1,5 @@
+import { ANSI, localSites } from './local-sites.js'
+
 /**
  * What a shell command of a session checks (BTN-1304): the project's check commands, the table of runners below and
  * the wrappers around them (`docs/web/session-panel/checks.md`). Pure, no `node:*`: the transcript readers, the
@@ -19,6 +21,8 @@ export interface CallEnd {
   failed: boolean
   /** The last lines of its output (`outputTail`), kept only for a command that may be a check (`mayBeCheck`). */
   tail?: string
+  /** The sites on the session's computer its output names (`localSites`, BTN-2225); absent — none. */
+  sites?: string[]
 }
 
 export type CheckOutcome = 'passed' | 'failed' | 'unknown' | 'running'
@@ -123,7 +127,6 @@ const SCRIPT_DEPTH = 3
 
 const TAIL_LINES = 40
 const TAIL_CHARS = 4000
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
 
 /** The commands of a chain of them: `a && b; c | d` is four. A quoted separator splits too, harmless for a lookup. */
 function segmentsOf(command: string): string[] {
@@ -232,7 +235,12 @@ export function outputTail(output: string): string {
   return tail.length > TAIL_CHARS ? tail.slice(-TAIL_CHARS) : tail
 }
 
-/** A tool line's end for its feed: the tail only where the command may be a check. */
+/** A tool line's end for its feed: the tail only where the command may be a check, the sites its output names. */
 export function callEnd(command: string | undefined, failed: boolean, output: string): CallEnd {
-  return command !== undefined && mayBeCheck(command) ? { failed, tail: outputTail(output) } : { failed }
+  const sites = localSites(output)
+  return {
+    failed,
+    ...(command !== undefined && mayBeCheck(command) && { tail: outputTail(output) }),
+    ...(sites.length > 0 && { sites }),
+  }
 }

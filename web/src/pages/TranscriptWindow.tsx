@@ -33,6 +33,7 @@ import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
 import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from './copiedFeed.js'
 import type { DraftOwner } from './useChatDraft.js'
+import { useSiteHint, type SiteHint } from './siteHint.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
 import { escapeFull, FoldChat, waitsIn } from './ChatMini.js'
@@ -131,6 +132,8 @@ export interface WindowFoot {
   handle: Ref<ComposerHandle>
   /** Questions the feed holds answers to: their panel is never offered again. */
   answered: ReadonlySet<string>
+  /** A site of this session to offer the browser for (BTN-2225). */
+  siteHint: SiteHint | null
   /** Shows a sent message and its chosen `files` in the feed until the transcript has it. */
   onSent: (line: FeedLine, files: File[], midTurn: boolean, decision?: Decision) => Echo
 }
@@ -348,6 +351,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
+  const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded)
   const openFile = useOpenFile(side, tabHost)
   const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])
   const paneled = side.shown && !narrow
@@ -775,6 +779,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 awaitingFirstPrompt,
                 handle: composerRef,
                 answered,
+                siteHint,
                 onSent: (line, files, midTurn, decision) => addSent(line, files, midTurn, decision, session === null),
               })}
             </div>
@@ -826,6 +831,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 accepts={chat.accepts === true}
                 mail={chat.mail}
                 answered={answered}
+                siteHint={siteHint}
                 handle={composerRef}
                 status={status}
                 handing={handing.shown !== null}

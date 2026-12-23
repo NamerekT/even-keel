@@ -1,9 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { PackagesView } from '../../../src/state.js'
-
-/** Even Keel's own plugin that gives the sessions a browser (`docs/browser.md`). */
-const BROWSER_PLUGIN = 'browser'
+import { browserPackage } from './browserOffer.js'
 
 /** What the line over an HTML in the isolated frame says of the session's browser (BTN-2224). */
 export type FileHint =
@@ -17,11 +15,10 @@ export type FileHint =
  * lies outside the session's folder, the machine is away, this Even Keel has no such package.
  */
 export function fileHint(view: PackagesView | undefined, project: string | undefined, refusal: Notice | null): FileHint | null {
-  if (view === undefined || project === undefined || refusal?.code !== 'browser.noEngine') return null
-  const name = `${BROWSER_PLUGIN}@${view.marketplace?.name}`
-  const cell = view.projects[project]?.cells[name]
-  if (cell === undefined || view.packages.find((each) => each.name === name)?.removed !== false) return null
-  if (!cell.enabled) return { is: 'offer', name }
+  if (refusal?.code !== 'browser.noEngine') return null
+  const found = browserPackage(view, project)
+  if (found === null) return null
+  if (!found.enabled) return { is: 'offer', name: found.name }
   return { is: 'why', ...(refusal.cause !== undefined && { cause: refusal.cause }) }
 }
 

@@ -766,6 +766,23 @@ it('shows the first message going again on Continue of a turn cut off before the
   expect(bubbles(host)).not.toContain(CHAT_CUT_OFF_REPLY)
 })
 
+it.each([
+  ['offers the browser for a local site the session started', {}, true],
+  ["offers no browser where the chat's own packages have it on", { packages: { 'browser@even-keel': true } }, false],
+])('%s (BTN-2225)', async (_name, own: Partial<ChatCard>, offered) => {
+  live = {
+    config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [] }, mailbox: {}, siteHint: { ports: [], offers: {} },
+    packages: { marketplace: { name: 'even-keel' }, packages: [{ name: 'browser@even-keel', removed: false }], projects: { project: { cells: { 'browser@even-keel': { enabled: false } } } } },
+  }
+  transcript.mockResolvedValue({ lines: [{ kind: 'text', at: card.lastAt, text: 'The site is up: http://localhost:5173/cart' }], turn: null })
+  command.mockResolvedValue(undefined)
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, ...own, sessionId: 'first-session', state: 'waiting' })
+  await vi.waitFor(() => expect(host.textContent).toContain('The site is up'))
+  expect(host.querySelector('.chat-banner--offer') !== null).toBe(offered)
+})
+
 it('denies the call by its button', async () => {
   const { host, ask } = await permission()
   command.mockResolvedValueOnce(undefined)

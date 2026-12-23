@@ -90,6 +90,12 @@ export const sessionEn = {
   skip: 'Skip',
   accept: 'Accept as answer',
   acceptTitle: "The session's last message goes on the task as a comment, the task moves to Done, and the chain cleans up and takes the next one. For a task with no change in the repository.",
+  browserOffer: {
+    download: "Turning it on downloads Chromium to the session's machine once, about 130 MB.",
+    turnOn: 'Turn on the browser for this project',
+    site: (address: string) => `You can watch ${address} beside the chat.`,
+    close: 'Do not offer this in this project again',
+  },
   acceptAsk: 'Close the task with this answer?',
   cutOffTitle: 'The turn broke off midway',
   cutOffContinue: 'Continue',
@@ -245,8 +251,7 @@ export const sessionEn = {
       cut: (size: string | null) => `Only the start of the file is shown${size === null ? '' : `, its size is ${size}`}. Download it to see the whole.`,
       hint: {
         notLoaded: 'Pictures and styles beside the file are not loaded here.',
-        offer: "A browser on the session's machine shows the page whole. Turning it on downloads Chromium to that machine once, about 130 MB.",
-        turnOn: 'Turn on the browser for this project',
+        offer: "A browser on the session's machine shows the page whole.",
         retry: 'Retry',
         close: 'Close',
         installing: "Chromium is being downloaded to the session's machine; the page then opens in it by itself.",

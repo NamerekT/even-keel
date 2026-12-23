@@ -102,3 +102,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The way back to the built-in tracker
 
 - **Step 102** (BTN-1294, `docs/trackers/return.md`): the new table `builtin_former_names` — `project_id`, `tracker`, `place`, `number` (the key of all four), `name` (indexed), `task_id` (the built-in task's row, no foreign key on purpose), `present` (still there when the project came back), `at`; `tracker_imports.return_key`, the key a project coming back gets, null on an ordinary import; `tracker_import_tasks.base`, JSON of what a returned task was before; the stage `pending` of `tracker_import_tasks`, a number given and no task yet. Sample `database-v102/`. Test `database-former-names.test.ts`.
+
+### The offer of the browser for a local site
+
+- **Step 103** (BTN-2225): the new table `site_offers`, empty at the update: the chat that showed a project's hint and whether it was closed for good. Sample `database-v103/`. Test `database-site-offers.test.ts`.

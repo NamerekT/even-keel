@@ -4,6 +4,7 @@ import { AccessBook } from './access/book.js'
 import { InviteDesk } from './access/invites.js'
 import { PageOrigins } from './access/origins.js'
 import { LeakChoices } from './leaks/choices.js'
+import { SiteOffers } from './browser/site-offers.js'
 import { KeptSecrets } from './secret-requests/store.js'
 import { hubRunKey } from './link/identity.js'
 import { endSecretsOf, wireSecretRequests } from './service/secret-requests.js'
@@ -241,6 +242,7 @@ const context = {
   get memory() { return memory },
   get mergeMarks() { return mergeMarks },
   get leakChoices() { return leakChoices },
+  get siteOffers() { return siteOffers },
   get keptSecrets() { return keptSecrets },
   get secretRequests() { return secretRequests },
   get runKeySecret() { return runKeySecret },
@@ -407,6 +409,8 @@ if (await importMachineStores(machineDb, db, new Date())) console.log('machine: 
 const mergeMarks = new MergeMarks(await loadMergeMarks(db), (mark) => writes.add(`the close of ${mark.task}`, saveMergeMark(db, mark)))
 /** The projects' postponed and kept items of the Leaks page (BTN-2032). */
 const leakChoices = await LeakChoices.load(db)
+/** The projects whose hint of a local site was seen or closed (BTN-2225). */
+const siteOffers = await SiteOffers.load(db)
 /** The secrets sessions asked for and were given, and the requests still open (BTN-2075). */
 const keptSecrets = await KeptSecrets.load(db)
 const secretRequests = wireSecretRequests(context)

@@ -445,6 +445,8 @@ export interface ServerDeps {
   secrets: SecretsControl
   askedSecrets: AskedSecretsControl
   consents: ConsentsControl
+  /** The chat's hint of a local site (BTN-2225): a person saw it in the chat `place`, or closed it for good. */
+  siteOffers?: { see(project: string, place: string): Promise<void>; close(project: string): Promise<void> }
   tally: TallyControl
   /** The "State database" settings (BTN-2163); a machine's page has none. */
   stateDb?: StateDbControl

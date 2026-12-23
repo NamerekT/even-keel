@@ -34,6 +34,7 @@ import { trustFolder } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
 import { askedSecretsControl } from './secret-requests.js'
 import { useSecret } from '../secret-requests/use.js'
+import { siteOffersControl } from './site-offers.js'
 import { applyProjectLeaks, projectLeakServers, returnProjectLeak } from './leak-choices.js'
 import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-mode.js'
 import { removalBlock } from '../projects/removal.js'
@@ -148,9 +149,11 @@ export type HostingContext = Pick<ServiceContext,
   | 'keepWarm'
   | 'launches'
   | 'leakChoices'
+  | 'siteOffers'
   | 'linkFor'
   | 'linkOf'
   | 'listen'
+  | 'mcpPort'
   | 'listenError'
   | 'lockedReaders'
   | 'mailRelay'
@@ -651,6 +654,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     packages: ctx.packages,
     askedSecrets: askedSecretsControl(ctx),
     consents: ctx.machineLink.consents,
+    siteOffers: siteOffersControl(ctx),
     secrets: {
       set: (name, value) => {
         ctx.secrets.set(name, value)

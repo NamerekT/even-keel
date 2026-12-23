@@ -17,6 +17,8 @@ import { askAnswers, carriedPicks, decisionOf, NO_PICK, permissionAnswer, pickAn
 import { ConsentBanner } from './ConsentBanner.js'
 import { PermissionBanner } from './PermissionBanner.js'
 import { SecretBanner } from './SecretBanner.js'
+import { SiteHintBanner } from './SiteHintBanner.js'
+import type { SiteHint } from './siteHint.js'
 import { holdKey, sendAhead, shownAsk, type Echo } from './composerHold.js'
 import { lockReason } from './composerLock.js'
 import { useAcceptClosed } from './acceptClosed.js'
@@ -66,6 +68,8 @@ interface Props {
   mail: SessionMail | undefined
   /** Questions the feed holds answers to: their panel is never offered again. */
   answered: ReadonlySet<string>
+  /** A site of this session to offer the browser for (BTN-2225). */
+  siteHint: SiteHint | null
   /** Echo the send before the request starts. */
   onSent: (line: FeedLine, files: File[], midTurn: boolean, decision?: Decision) => Echo
   /** A new session is taking the message over (BTN-1281): the field is shut until it is up. */
@@ -84,7 +88,7 @@ interface Props {
  * card hides the field until it is answered or skipped, and the draft outlives it unsent. A reply is sent while the
  * session waits, or mid-turn straight in when it steers and into its mailbox when its hooks listen.
  */
-export function ChatComposer({ project, task, owner, closed, session, aside, held, limited, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
+export function ChatComposer({ project, task, owner, closed, session, aside, held, limited, renews, accepts, mail, answered, siteHint, onSent, handing, onRenew, restore, handle, status }: Props) {
   const command = useRef<CommandTextHandle>(null)
   const replies = useRef<RepliesHandle>(null)
   const menu = useChatMenu(project, task, session.agent)
@@ -193,6 +197,12 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
     if (!midTurn && !renew && !keeps) sent.begin()
   }
 
+  const keptShown = kept !== null && !closed && keptClosed !== kept.at
+  const unsavedShown = ask?.unsaved === true && unsavedClosed !== ask.id
+  const acceptShown = accepts && !sent.on && !acceptClosed
+  const cutOffShown = session.cutOff === true && kept === null && !closed && !handing && !sent.on && cutOffClosed !== session.sessionId
+  const above = ask !== null || secret !== undefined || consent !== undefined || failure !== null || keptShown || unsavedShown || acceptShown || cutOffShown
+
   return (
     <form
       className="chat"
@@ -258,21 +268,21 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
-        {kept !== null && !closed && keptClosed !== kept.at && (
+        {keptShown && (
           <ComposerBanner tip={<span className="chat__kept">{t.session.chat.keptTip(plainNotes(kept.text))}</span>} onClose={() => setKeptClosed(kept.at)}>
             {t.session.chat.kept}
           </ComposerBanner>
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
-        {ask?.unsaved && unsavedClosed !== ask.id && (
+        {unsavedShown && (
           <ComposerBanner tone="warn" tip={t.session.chat.unsaved} onClose={() => setUnsavedClosed(ask.id)}>
             {t.session.chat.unsavedTitle}
           </ComposerBanner>
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner chat__banner--accept">
-        {accepts && !sent.on && !acceptClosed && (
+        {acceptShown && (
           <ComposerBanner
             actions={
               <Tipped inline tip={`${t.session.acceptWhy} ${t.session.acceptTitle}`}>
@@ -289,7 +299,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
         )}
       </FoldPresence>
       <FoldPresence className="chat__banner">
-        {session.cutOff === true && kept === null && !closed && !handing && !sent.on && cutOffClosed !== session.sessionId && (
+        {cutOffShown && (
           <ComposerBanner
             tone="warn"
             tip={say(notice('session.cutOff', {}))}
@@ -305,6 +315,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
           </ComposerBanner>
         )}
       </FoldPresence>
+      <SiteHintBanner hint={closed ? null : siteHint} waits={above} />
       {!asking && (
         <ComposerBox
           command={command}

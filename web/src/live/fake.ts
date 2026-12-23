@@ -20,6 +20,7 @@ import { EVENT_MS, fakeEvent } from './fakeEvents.js'
 import { fakeUpdates } from './fakeUpdates.js'
 import { fillPanel } from './fakePanel.js'
 import { fakePageCalls, isLiveMode } from './fakeLiveTab.js'
+import { fakeSiteLines, withFakeSite } from './fakeSite.js'
 import { fakeBackup } from './fakeBackup.js'
 import { fakeBlocked } from './fakeBlocked.js'
 import { fakeConfigConflictCommand, fakeConfigConflicts } from './fakeConfigConflicts.js'
@@ -159,6 +160,7 @@ export function createFakeSource(search: string): LiveSource {
     entry.name = params.get('limit') === 'codexLong' ? 'Build account for the documentation and integration project with a deliberately long display name' : 'Build account'
   }
   if (current.state !== null) current.state.chain.active = current.state.chain.active.map((lane) => withFakeSpent(current.state!, lane))
+  if (params.has('site') && current.state !== null) current.state = withFakeSite(current.state, params.get('site')!)
   if (params.has('badgeState') && current.state !== null) current.state = withFakeBadge(current.state, params.get('badgeState')!)
   if (params.has('fillMilestone') && current.state !== null) current.state = withMilestonePreview(current.state, params.get('fillMilestone')!)
   if (params.has('landing') && current.state !== null) current.state = withFakeLanding(current.state, params.get('landing')!)
@@ -971,13 +973,13 @@ export function createFakeSource(search: string): LiveSource {
       // A chat made on the page has no history before its first message.
       const fresh = /^chat-.+-session$/.test(sessionId)
       if (chats.turns !== null && (fresh || sessionId.includes('-chat-session-'))) {
-        const history = fresh ? [] : params.get('feed') === 'long' ? fakeLongTranscript() : content(fakeTranscript(written, params.get('shots')))
+        const history = fresh ? [] : params.get('feed') === 'long' ? fakeLongTranscript() : content([...fakeTranscript(written, params.get('shots')), ...(params.has('site') ? fakeSiteLines(ago) : [])])
         const run = chats.turns.read(sessionId)
         return { lines: [...history, ...run.lines].slice(after), took: run.took, turn: run.turn ?? (run.lines.length === 0 ? turn : null), workdir: FAKE_WORKDIR }
       }
       const running = params.get('took') === 'running'
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
-      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(isLiveMode(params.get('panel') ?? '') ? fakePageCalls(ago) : []), ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
+      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(isLiveMode(params.get('panel') ?? '') ? fakePageCalls(ago) : []), ...(params.has('site') ? fakeSiteLines(ago) : []), ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
       if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { ...fakeGrowingFeed(growPolls++), turn }
       if (params.get('grow') === 'answers') return { lines: fakeGrowingAnswers(growPolls++), turn }

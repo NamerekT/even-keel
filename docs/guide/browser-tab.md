@@ -21,7 +21,7 @@ There are two uses for it:
 
 ## Turning it on
 
-The browser is off until you turn it on, for each project by itself: the project's settings → **Sessions** → **Project packages**, the switch of `browser`. For one chat alone it is among [the chat's packages](project-chats.md).
+The browser is off until you turn it on, for each project by itself: the project's settings → **Sessions** → **Project packages**, the switch of `browser`. For one chat alone it is among [the chat's packages](project-chats.md). When a session starts a site on `localhost` or gives you a link to one, its chat offers the same switch over the message field, once a project; ✕ there means it is not offered again.
 
 Even Keel then downloads Chromium, about 130 MB, to the machine the session runs on. With [several machines](hub-machine.md) each one gets its own, once. The computer or phone you look from needs nothing.
 

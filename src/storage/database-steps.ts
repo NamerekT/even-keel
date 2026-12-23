@@ -584,4 +584,13 @@ export const STEPS: readonly string[] = [
   alter table tracker_import_tasks drop constraint tracker_import_tasks_stage_check;
   alter table tracker_import_tasks add constraint tracker_import_tasks_stage_check check (stage in ('pending', 'created', 'linked', 'attached', 'journaled', 'done'));
   `,
+  // The hint that a local site can be watched beside the chat (BTN-2225, `docs/web/session-panel/composer.md`), a row a
+  // project: `place` — the chat a person saw it in first, null when it was closed unseen; `closed` — for good.
+  `
+  create table site_offers (
+    project_id text primary key,
+    place      text,
+    closed     boolean not null
+  );
+  `,
 ]

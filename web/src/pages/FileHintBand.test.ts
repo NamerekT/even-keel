@@ -84,7 +84,7 @@ it('offers the browser where the package is off, saying what is downloaded befor
   noEngine()
   await show()
   expect(band()?.textContent).toContain('Pictures and styles beside the file are not loaded here.')
-  expect(band()?.textContent).toContain("downloads Chromium to that machine")
+  expect(band()?.textContent).toContain("downloads Chromium to the session's machine")
   expect(button(TURN_ON)).toBeDefined()
   await pass(20_000)
   expect([browser.mock.calls.length, install.mock.calls.length, command.mock.calls.length]).toEqual([1, 0, 0])

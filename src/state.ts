@@ -539,6 +539,8 @@ export interface EvenKeelState {
   hotkeys?: Record<string, import('./hotkeys.js').HotkeyBindings>
   /** The Leaks page's postponed and kept items by project (BTN-2032), for the project's settings; a project without any is left out. */
   leakChoices?: Record<string, import('./stats/leaks.js').LeakChoice[]>
+  /** The hint that a local site can be watched beside the chat (BTN-2225): where it was seen, where it is closed. */
+  siteHint?: import('./browser/site-offers.js').SiteHintView
   /** The installed CLIs whose version is not the one Even Keel was last checked against (BTN-249): a banner each until closed. */
   cliVersions: CliVersionView[]
   cliCopies?: Record<string, import('./agent/cli-state.js').CliCopyView>

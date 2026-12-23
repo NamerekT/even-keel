@@ -14,7 +14,7 @@ A command is first cut at `&&`, `||`, `;`, `|` and new lines; each piece loses i
 
 ## A call's end
 
-A shell call's tool line in a whole transcript carries `ended: { failed, tail? }` (`FeedLine.ended`, `callEnd`): failed by the agent's word, and the last 40 lines (at most 4 KB, colour codes taken off) of its output only where the command may be a check (`mayBeCheck`: a runner of the table or a wrapper of any name — the scripts are not known while the transcript is read). A late end comes in `Feed.ended` by call id with the same rule as `Feed.took` (`feedFrom`, `withEnded` on the page).
+A shell call's tool line in a whole transcript carries `ended: { failed, tail?, sites? }` (`FeedLine.ended`, `callEnd`): failed by the agent's word, the last five addresses of local sites in its output for [the offer of the browser](composer.md#banners-over-the-field), and the last 40 lines (at most 4 KB, colour codes taken off) of its output only where the command may be a check (`mayBeCheck`: a runner of the table or a wrapper of any name — the scripts are not known while the transcript is read). A late end comes in `Feed.ended` by call id with the same rule as `Feed.took` (`feedFrom`, `withEnded` on the page).
 
 | Agent | Failed when | Output |
 | --- | --- | --- |

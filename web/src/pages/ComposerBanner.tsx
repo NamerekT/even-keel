@@ -14,13 +14,14 @@ interface Props {
   /** What ✕ does when it is more than closing, as its tip. */
   closeTip?: string
   onClose: () => void
+  className?: string
 }
 
 /**
  * A message over the chat's field (BTN-1363): a card with a short line at the left and its buttons with ✕ at the right,
  * as a desktop chat shows a notice over its input. Everything the field has to say but the status line goes so.
  */
-export function ComposerBanner({ tone = 'note', children, tip, actions, closeTip, onClose }: Props) {
+export function ComposerBanner({ tone = 'note', children, tip, actions, closeTip, onClose, className }: Props) {
   const close = (
     <button type="button" className="chat-banner__close" aria-label={t.session.chat.banner.close} onClick={onClose}>
       <CloseIcon />
@@ -29,7 +30,7 @@ export function ComposerBanner({ tone = 'note', children, tip, actions, closeTip
   return (
     <Band
       tone={tone}
-      className="chat-banner"
+      className={className === undefined ? 'chat-banner' : `chat-banner ${className}`}
       action={
         <>
           {actions}

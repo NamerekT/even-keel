@@ -77,6 +77,38 @@
   white-space: nowrap;
 }
 
+/* The hint of a local site: more words than a banner has, so its button goes under them where the chat is narrow. */
+.ui-band.chat-banner--offer {
+  position: relative;
+  flex-wrap: wrap;
+  /* The width of the ✕ in the corner with the gaps around it. */
+  padding-right: 44px;
+}
+
+.chat-banner--offer .ui-band__text {
+  flex-basis: 24em;
+}
+
+.chat-banner--offer .chat-banner__text {
+  text-wrap: pretty;
+}
+
+/* In the corner at any width: beside a wrapped button it would read as that button's own. */
+.chat-banner--offer .ui-band__action > :last-child {
+  position: absolute;
+  top: var(--space-6);
+  right: var(--space-6);
+}
+
+.chat-banner__aside {
+  color: var(--fg-muted);
+}
+
+.chat-banner__error {
+  display: block;
+  color: var(--error-fg);
+}
+
 .chat-banner__close {
   display: inline-grid;
   place-items: center;

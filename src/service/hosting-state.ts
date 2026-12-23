@@ -9,6 +9,7 @@ import { fixEpisodes, launchDays, taskSessions, type TaskSession } from '../chai
 import { spentLimit } from '../chain/limitNotice.js'
 import { ciViews } from '../ci/wiring.js'
 import { idPrefixOf, projectLabels, readerIds, runSettings } from '../config.js'
+import { machinesPortOf } from '../link/address.js'
 import { DEMO_ACCOUNT } from '../demo/model.js'
 import { slowBuilds, type Part } from '../diagnostics/build-parts.js'
 import { dictationSettings } from '../dictation/transcribe.js'
@@ -183,6 +184,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       const choices = ctx.leakChoices.of(project)
       return choices.length === 0 ? [] : [[project, choices]]
     })),
+    siteHint: { ports: [ctx.listen.port, ctx.mcpPort, machinesPortOf(process.env)], offers: ctx.siteOffers.all() },
     cliVersions: [...ctx.cliVersions.view(), ...ctx.daemons.outdated().map((daemon) => outdatedDaemonView(daemon, AGENTS[daemon.agent]!.title))],
     cliCopies: Object.fromEntries(Object.entries(ctx.cliCopies.view()).map(([name, copy]) => [name, { ...copy, installed: ctx.cliVersions.installedOf(name) }])),
     cliChecks: ctx.cliChecks.view(),

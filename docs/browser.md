@@ -20,7 +20,7 @@ The list of the opened page is 3,459 characters of it, against 12,122 of the tre
 
 ## The package
 
-- The plugin `browser` of Even Keel's marketplace (`plugins/browser`), off by default. Its `.mcp.json` names `http://127.0.0.1:4748/browser`; the gateway knows a server entry with the path `/browser` on a local address (`isBrowserUrl`, `src/browser/server.ts`).
+- The plugin `browser` of Even Keel's marketplace (`plugins/browser`), off by default. The page offers to turn it on in the project over an HTML file ([media.md](web/session-panel/media.md#a-files-tile-and-tab)) and, once a project, over the field of a chat whose session named a local site ([composer.md](web/session-panel/composer.md#banners-over-the-field)). Its `.mcp.json` names `http://127.0.0.1:4748/browser`; the gateway knows a server entry with the path `/browser` on a local address (`isBrowserUrl`, `src/browser/server.ts`).
 - **It is answered on the machine of the session, never by the hub for it** (`GatewayDeps.browser`), so the browser is beside the session's dev server and works while the hub is away. The route is not in `hubRoutes`.
 - **The caller** is `?task=` of a chain session or `?chat=` of a project chat, put into the address by `sessionPackages`. A call with neither is refused; the probe's `initialize` is answered to anyone.
 - **The call's timeout** in the plugin is 720 s: a call waits up to 10 minutes for a person's yes ([browser/consent.md](browser/consent.md)). Without one a first call may wait 40 s for the engine and 20 s for the launch, and the steps of one call have 35 s in all.
