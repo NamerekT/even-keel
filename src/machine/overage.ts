@@ -30,6 +30,7 @@ export class OverageStops {
       const source = evidence?.session.sessionId === held.session.sessionId && evidence.session.limit.at === held.session.limit.at ? evidence.source : undefined
       const reason = source !== undefined && source !== 'claude-usage' ? 'paid usage detected' : 'included allowance exhausted; paid usage possible, not confirmed'
       this.deps.log(`chain: ${current.task}: ${reason} on account ${held.session.account}; session ${held.session.sessionId} stopped; waiting for included allowance`)
+      this.deps.journal({ at: this.deps.now().toISOString(), project: chain.project, task: current.task, sessionId: held.session.sessionId, reason: 'limitStop' })
       return true
     } catch (error) {
       this.halt(chain, noticeOf(error))

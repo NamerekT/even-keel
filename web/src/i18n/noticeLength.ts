@@ -32,6 +32,9 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   'eventLog.packages': { problem: 'noResponse' },
   'eventLog.continued': { why: 'answer' },
   'eventLog.handoff': { why: 'credit' },
+  'eventLog.limitHeld': { own: 'fix' },
+  'eventLog.creditHeld': { own: 'fix' },
+  'eventLog.limitStopped': { own: 'fix' },
 }
 const paramsOf = (code: string): unknown => new Proxy({}, { get: (_, key) => (typeof key === 'string' ? SAMPLES[code]?.[key] : undefined) ?? stub })
 

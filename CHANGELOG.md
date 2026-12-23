@@ -4,6 +4,42 @@ All notable changes to Even Keel are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4] - 2026-12-22
+
+A patch of 0.4: files of any size to and from a session on another machine, chat drafts that outlive a reload, and a chat on an iPhone that holds its place.
+
+### Added
+
+- **Your rules in `~/.claude/rules`** reach sessions in account folders again and are the same on the hub and every machine: Claude Code stopped reading them there since 2.1.347.
+- **A session stopped on a spent limit says so**: its chat ends with a line that names the reset and links to the session that took the task over, and **Log** has an entry.
+
+### Changed
+
+- **Copilot sessions take what Even Keel adds as yours**: the handoff ask on a full context and your chat messages reach them mid-turn, at the next tool call. A small model may still ignore one.
+- Codex sessions run without Codex's sleep tool, so a turn can no longer put itself to sleep for hours.
+- Stats price GPT-6.3 Astra, Opus 5.6 and Sonnet 5.6 by their own prices, and correct those of GPT-5.6 Sol and of Sonnet 5.5's cache reads.
+- Checked against Claude Code 2.1.356 and codex-cli 0.179.0.
+
+### Security
+
+- parse5, which reads the HTML in a task's text on the page, and Vite, which only builds the page, are raised past their security advisories.
+
+### Fixed
+
+- **Large files between a chat and another machine**: a file over about 6 MB from the session reaches the page, and one of about 40 MB sent to the session no longer cuts that machine off the hub.
+- **A chat no longer reads forever** when a machine does not answer: within a minute it says so, with **Retry**. A file downloads once at a time.
+- **An unsent draft stays**: it outlives a page reload, and **Continue in new session…** takes its text and files along. No letter is lost while the feed is drawn anew.
+- **The chat on an iPhone**: opening the keyboard no longer drops it half a screen, and the feed no longer jumps when the text of a shared file comes late, even while it still coasts after a flick.
+- **A chat whose session went on as a copy** keeps its feed, sent messages and place at once, and shows its whole history from the start.
+- **A Claude sign-in after the computer was off** is renewed only over a connection that holds, so that a lost answer does not empty it.
+- A turn started by another session's message is seen as a turn on the page and in the stats.
+- A machine's accounts on the page follow a change at once, not up to 30 seconds later.
+- A release project's carry whose release commit is not in the main branch yet no longer starts a landing with nothing to land, and a session of an earlier carry or fix stays with that one.
+
+### Known issues
+
+- **Copilot on an Intel Mac**: Copilot CLI 1.0.128, the version **Checked** runs, does not start there, a [fault of its own build](https://github.com/github/copilot-cli/issues/5782). Install an earlier one, reported to work, with `npm install -g @github/copilot@1.0.127` and set **CLI version** of Copilot to **Yours**.
+
 ## [0.4.3] - 2026-12-16
 
 A patch of 0.4: the chat on a phone holds still over the keyboard, project chats keep their tools through a package update, and messages to sessions on other machines are not lost.

@@ -95,7 +95,8 @@
   overflow-wrap: anywhere;
 }
 
-.field-strip:has(.field-strip__line--error) > :first-child {
+/* A class and not `:has()` on the line: that one rule made every change of the page's text cost 16 ms (EKR-254). */
+.field-strip.field-strip--error > :first-child {
   border-color: color-mix(in srgb, var(--lamp-error) 45%, var(--border));
 }
 

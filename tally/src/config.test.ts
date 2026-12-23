@@ -147,7 +147,7 @@ describe('the shipped tally.config.json and prices.json', () => {
   })
 
   it('gives a model it does not list no price of a relative', () => {
-    for (const model of ['claude-opus-5-7', 'claude-opus-6', 'gpt-6.3-astra', 'gpt-6.2-sol-healthcare']) expect(priceOf(model), model).toBeUndefined()
+    for (const model of ['claude-opus-5-7', 'claude-opus-6', 'gpt-6.4-astra', 'gpt-6.2-sol-healthcare']) expect(priceOf(model), model).toBeUndefined()
     expect(priceOf('claude-haiku-4-5-20251001')?.model).toBe('claude-haiku-4-5')
   })
 
@@ -158,11 +158,22 @@ describe('the shipped tally.config.json and prices.json', () => {
   })
 
   it('prices the models Codex runs by their own entry, with the long prompt over 272k', () => {
-    for (const model of ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
+    for (const model of ['gpt-6.3-astra', 'gpt-6.2-astra','gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
       expect(priceOf(model)?.model).toBe(model)
       expect(priceOf(model)?.longPrompt?.over).toBe(272_000)
     }
     expect(priceOf('gpt-5.4-mini')).toMatchObject({ model: 'gpt-5.4-mini', input: 0.75, output: 4.5, longPrompt: null })
+  })
+
+  it('uses the official rates of GPT-6.3 Astra and GPT-5.6 Sol', () => {
+    expect(priceOf('gpt-6.3-astra')).toMatchObject({
+      input: 8, output: 40, cacheRead: 0.4, cacheWrite5m: 10,
+      longPrompt: { input: 16, output: 60, cacheRead: 0.8, cacheWrite5m: 20 },
+    })
+    expect(priceOf('gpt-5.6-sol')).toMatchObject({
+      input: 5, output: 30, cacheRead: 0.5, cacheWrite5m: 6.25,
+      longPrompt: { input: 10, output: 45, cacheRead: 1, cacheWrite5m: 12.5 },
+    })
   })
 
   it('uses the official Terra standard and long-context rates', () => {

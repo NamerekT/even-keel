@@ -57,6 +57,29 @@ describe('FolderCalls', () => {
     expect(span(next.stdout)[0] - started).toBeGreaterThanOrEqual(750)
   })
 
+  it('holds the folder until what is around a call has ended, and passes its arguments first', async () => {
+    const calls = new FolderCalls()
+    const order: string[] = []
+    const around = async (launch: (extra: string[]) => Promise<void>) => {
+      order.push('before')
+      await launch(['-e', 'console.log(process.argv[1])'])
+      await delay(100)
+      order.push('after')
+    }
+    const first = calls.run('/accounts/one', NODE, ['given'], { env, timeoutMs: 20_000, around })
+    const second = calls.run('/accounts/one', NODE, sleeper(0), { env, timeoutMs: 20_000 }).then(() => order.push('second'))
+    expect((await first).stdout.trim()).toBe('given')
+    await second
+    expect(order).toEqual(['before', 'after', 'second'])
+  })
+
+  it('fails a call at once when what is around it refuses to launch it, and frees the folder', async () => {
+    const calls = new FolderCalls()
+    const refused = calls.run('/accounts/one', NODE, ['given'], { env, timeoutMs: 20_000, around: async () => Promise.reject(new Error('not now')) })
+    await expect(refused).rejects.toThrow('not now')
+    expect((await calls.run('/accounts/one', NODE, ['-e', 'console.log("next")'], { env, timeoutMs: 20_000 })).stdout.trim()).toBe('next')
+  })
+
   it('never starts a call whose timeout passed while it waited for the folder', async () => {
     const calls = new FolderCalls()
     const marker = join(await mkdtemp(join(tmpdir(), 'even-keel-calls-')), 'ran')

@@ -12,6 +12,11 @@ export interface CallOptions {
   maxBuffer?: number
   /** Waits only for the running call and earlier priority ones, not for the ordinary calls queued before it. */
   priority?: boolean
+  /**
+   * Runs once the folder is free and holds it until it ends. Calls `launch` once, `extra` going before the arguments, or
+   * throws instead: the call then fails with that error.
+   */
+  around?: (launch: (extra: string[]) => Promise<void>) => Promise<void>
 }
 
 export interface CallOutput {
@@ -82,19 +87,19 @@ export class FolderCalls {
 
   constructor(private readonly killAfterMs = KILL_AFTER_MS) {}
 
-  run(folder: string, file: string, args: string[], { cwd, env, timeoutMs, maxBuffer, priority = false }: CallOptions): Promise<CallOutput> {
+  run(folder: string, file: string, args: string[], { cwd, env, timeoutMs, maxBuffer, priority = false, around }: CallOptions): Promise<CallOutput> {
     return new Promise((resolve, reject) => {
       let settled = false
       const timer = setTimeout(() => {
         settled = true
         reject(new CallTimeout(file, args))
       }, timeoutMs)
-      const start = () =>
+      const launch = (extra: string[]) =>
         new Promise<void>((ended) => {
           if (settled) return ended()
           let kill: NodeJS.Timeout | undefined
           try {
-            const child = execFile(file, args, { cwd, env, maxBuffer, windowsHide: true }, (error, stdout, stderr) => {
+            const child = execFile(file, [...extra, ...args], { cwd, env, maxBuffer, windowsHide: true }, (error, stdout, stderr) => {
               clearTimeout(kill)
               ended()
               if (settled) return
@@ -115,6 +120,16 @@ export class FolderCalls {
             reject(error as Error)
           }
         })
+      const start = async () => {
+        if (settled) return
+        if (around === undefined) await launch([])
+        else
+          await around(launch).catch((error: unknown) => {
+            settled = true
+            clearTimeout(timer)
+            reject(error as Error)
+          })
+      }
       this.enqueue(pathKey(folder), { priority, start })
     })
   }

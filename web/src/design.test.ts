@@ -8,6 +8,7 @@ import noteBaselineText from './note-baseline.json?raw'
 import rowBaselineText from './row-baseline.json?raw'
 import { buttonOrderScanned, buttonOrderSpots } from './ui/buttonOrderRules.js'
 import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.js'
+import { endlessSpots } from './ui/endlessRules.js'
 import { iconButtonLookalikes, listedExceptions } from './ui/iconButtonRules.js'
 import { glueCounts, glueScanned, glueSpots } from './ui/glueRules.js'
 import { labelWrapSpots, missingLabelBases } from './ui/labelWrapRules.js'
@@ -135,6 +136,10 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () =
     expect(missingWindowExits(sheets[WINDOW_EXIT_SHEET] ?? ''), `Keep !important on the window's way out in ${WINDOW_EXIT_SHEET} (docs/design/blocks.md, "A window comes and goes with a fade")`).toEqual([])
     const beating = Object.entries(sheets).flatMap(([path, css]) => importantAnimations(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
     expect(beating, 'An animation set with !important can beat the way out of a window: drop the !important').toEqual([])
+  })
+  it('an endless animation stands under a modal window, where it would make every frame of the window\'s scroll dear', () => {
+    const spots = Object.entries(sheets).flatMap(([path, css]) => endlessSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
+    expect(spots, 'Add var(--endless) after `infinite` (docs/design/tokens.md, "Motion")').toEqual([])
   })
   it('a stylesheet both @imported and imported by a module is not restyled by its importer, whose rule its later copy beats', () => {
     const modules = read((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))

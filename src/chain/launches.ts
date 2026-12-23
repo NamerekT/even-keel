@@ -40,6 +40,8 @@ export interface TaskSession {
   answeredAt?: string
   left?: { at: string; reason: ReleaseReason; blockers: string[] }
   replaced?: { at: string; how: HandOver | 'relay'; cause?: RelayCause }
+  /** When Even Keel stopped it on a spent allowance (EKR-246), oldest first; absent — never. */
+  limitStops?: LimitStop[]
   /** How many times its context was compacted, from its transcript while the service tails it; absent — none seen. */
   compactions?: number
   /** The e-mail of the account the session ran on; `null` when it is not known. */
@@ -48,6 +50,12 @@ export interface TaskSession {
   agent?: string
   /** The machine the session started on (`LaunchEntry.machine`); absent — not known, the own one before machines. */
   machine?: string
+}
+
+/** `next` — the session the work went on in, the same one after a resume in place; absent — nothing went on yet. */
+export interface LimitStop {
+  at: string
+  next?: string
 }
 
 type HandOver = 'restart' | 'checkpoint'
@@ -102,6 +110,10 @@ export function fixEpisodes(entries: LaunchEntry[]): { episodes: Record<string, 
       of.set(entry, open.id)
       continue
     }
+    if (entry.reason === 'limitStop') {
+      if (open !== undefined) of.set(entry, open.id)
+      continue
+    }
     if (entry.reason === undefined && (open === undefined || open.red === null || open.red !== entry.commit)) {
       if (open !== undefined) open.end = { at: entry.at, how: 'lost', commit: null }
       open = start()
@@ -135,6 +147,12 @@ export function taskSessions(
     if (isOutcome(entry)) continue
     const rows = rowsOf(rowOf(entry))
     const known = rows.get(entry.sessionId)
+    if (entry.reason === 'limitStop') {
+      if (known !== undefined) (known.limitStops ??= []).push({ at: entry.at })
+      continue
+    }
+    const before = entry.previous === undefined ? undefined : rows.get(entry.previous)
+    for (const stop of before?.limitStops ?? []) stop.next ??= entry.sessionId
     if (known !== undefined) {
       if (entry.reason === 'resume') known.resumed++
       if (entry.reason === 'answer') {
@@ -154,16 +172,29 @@ export function taskSessions(
       resumed: 0,
       answers: 0,
       ...(entry.machine === undefined ? {} : { machine: entry.machine }),
+      // A resume that made a copy: the same talk, its feed shows the lines before the stop too (EKR-243).
+      ...((entry.reason === 'resume' || entry.reason === 'answer') && before?.limitStops !== undefined && { limitStops: before.limitStops.map((stop) => ({ ...stop })) }),
     })
     if ((how === 'restart' || how === 'checkpoint' || how === 'relay') && entry.previous !== undefined) {
       const old = rows.get(entry.previous)
       if (old !== undefined) old.replaced = { at: entry.at, how, ...(cause === undefined ? {} : { cause }) }
     }
   }
+  // The agent lists a session long after its episode is over: one the journal names stays in that episode (EKR-247), one
+  // it does not know in the first that was not over when the session started (EKR-249).
+  const episodeOf = new Map([...fixes.of].map(([entry, id]) => [entry.sessionId, id]))
+  const liveRowOf = ({ task, sessionId, startedAt }: Pick<SessionView, 'task' | 'sessionId' | 'startedAt'>): string => {
+    if (!isOwnName(task)) return task
+    const known = episodeOf.get(sessionId)
+    if (known !== undefined) return known
+    const fix = fixTaskOf(task)
+    const project = entries.findLast((entry) => fixTaskOf(entry.task) === fix)?.project
+    const episodes = (project === undefined ? undefined : fixes.episodes[project]) ?? []
+    const over = episodes.find(({ id, end }) => fixTaskOf(id) === fix && end !== null && Date.parse(startedAt) < Date.parse(end.at))
+    return over?.id ?? liveFixId(fix, episodes)
+  }
   for (const view of live) {
-    const fix = isOwnName(view.task) ? fixTaskOf(view.task) : null
-    const project = fix === null ? undefined : entries.findLast((entry) => fixTaskOf(entry.task) === fix)?.project
-    const rows = rowsOf(fix === null ? view.task : liveFixId(fix, (project === undefined ? undefined : fixes.episodes[project]) ?? []))
+    const rows = rowsOf(liveRowOf(view))
     if (!rows.has(view.sessionId)) rows.set(view.sessionId, { sessionId: view.sessionId, at: view.startedAt, how: 'manual', resumed: 0, answers: 0 })
   }
   for (const entry of releases) {
@@ -292,9 +323,9 @@ export function taskSources(entries: LaunchEntry[]): TaskSource[] {
   return [...sources.values()]
 }
 
-/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened. */
+/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened, not a stop on the limit. */
 export function isLaunch(entry: LaunchEntry): boolean {
-  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened'
+  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened' && entry.reason !== 'limitStop'
 }
 
 function isRelease(entry: LaunchEntry): entry is LaunchEntry & { reason: ReleaseReason } {

@@ -363,7 +363,7 @@
   border-radius: var(--radius-small);
   background: linear-gradient(100deg, var(--border) 35%, var(--surface) 50%, var(--border) 65%);
   background-size: 300% 100%;
-  animation: shimmer var(--motion-skeleton) linear infinite;
+  animation: shimmer var(--motion-skeleton) linear infinite var(--endless);
 }
 
 /* A phone wraps a long path whole and puts each key over its value. */

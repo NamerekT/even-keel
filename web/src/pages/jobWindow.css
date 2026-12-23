@@ -86,7 +86,7 @@
 .job-window__dot--running {
   border-color: var(--accent);
   border-right-color: transparent;
-  animation: job-window-spin var(--motion-spin) linear infinite;
+  animation: job-window-spin var(--motion-spin) linear infinite var(--endless);
 }
 
 @keyframes job-window-spin {
@@ -140,7 +140,7 @@
 /* No percent yet: a glint runs along the bar instead of a fill; with reduced motion the bar is gone. */
 .job-window__bar--unknown {
   background: linear-gradient(90deg, var(--surface-muted) 30%, var(--accent) 50%, var(--surface-muted) 70%) 0 0 / 300% 100%;
-  animation: shimmer var(--motion-skeleton) linear infinite;
+  animation: shimmer var(--motion-skeleton) linear infinite var(--endless);
 }
 
 .job-window__bar--unknown .job-window__fill {

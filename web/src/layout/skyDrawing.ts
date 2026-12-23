@@ -1,8 +1,10 @@
 /**
  * The night sky of unattended mode, drawn on a canvas behind the header (BTN-1883): three layers of stars that drift
  * and follow the pointer by their depth, a faint band of the galaxy, a moon in the header's free room and a meteor now
- * and then. Reduced motion draws one still frame; a hidden tab draws nothing.
+ * and then. Reduced motion draws one still frame; a hidden tab draws nothing, and under a modal window the sky stands.
  */
+
+import { onWindowsChange, underWindow } from '../ui/windowStack.js'
 
 export interface Star {
   x: number
@@ -188,7 +190,7 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
     schedule()
   }
   const schedule = () => {
-    if (frame === 0 && !reduced.matches && !document.hidden) frame = requestAnimationFrame(tick)
+    if (frame === 0 && !reduced.matches && !document.hidden && !underWindow(canvas)) frame = requestAnimationFrame(tick)
   }
   const redraw = () => {
     draw(performance.now())
@@ -214,9 +216,11 @@ export function startSky(canvas: HTMLCanvasElement, header: HTMLElement, onMoon:
   document.addEventListener('visibilitychange', show)
   canvas.addEventListener('contextrestored', resize)
   reduced.addEventListener('change', redraw)
+  const unheard = onWindowsChange(schedule)
   resize()
 
   return () => {
+    unheard()
     observer.disconnect()
     removeEventListener('pointermove', follow)
     document.removeEventListener('visibilitychange', show)

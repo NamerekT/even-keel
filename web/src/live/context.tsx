@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import type { EvenKeelState } from '../../../src/state.js'
 import { liveActions, type LiveActions } from './actions.js'
 import { activity } from './activity.js'
 import type { LiveSnapshot, LiveSource } from './connection.js'
@@ -11,11 +12,25 @@ export function LiveProvider({ source, children }: { source: LiveSource; childre
 
 /** The live snapshot and the source's actions, the person's own waits on the top bar (`liveActions`). */
 export function useLive(): LiveSnapshot & LiveActions {
+  const { source, subscribe } = useSource()
+  const snapshot = useSyncExternalStore(subscribe, () => source.snapshot())
+  return { ...snapshot, ...liveActions(source, activity) }
+}
+
+/**
+ * One part of the state, for a component drawn many times over: it renders again only when that part changed (EKR-255).
+ * `select` gives the part as it stands in the state, not a new object: a part no patch names keeps its identity.
+ */
+export function useLivePart<T>(select: (state: EvenKeelState | null) => T): T {
+  const { source, subscribe } = useSource()
+  return useSyncExternalStore(subscribe, () => select(source.snapshot().state))
+}
+
+function useSource() {
   const source = useContext(LiveContext)
   if (source === null) throw new Error('useLive needs a LiveProvider')
   const subscribe = useCallback((listener: () => void) => source.subscribe(listener), [source])
-  const snapshot = useSyncExternalStore(subscribe, () => source.snapshot())
-  return { ...snapshot, ...liveActions(source, activity) }
+  return { source, subscribe }
 }
 
 /**

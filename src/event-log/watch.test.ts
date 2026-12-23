@@ -3,7 +3,7 @@ import type { LaunchEntry } from '../chain/model.js'
 import { NOTICE_LIMITS } from '../../web/src/i18n/noticeLength.js'
 import { noticesRu } from '../../web/src/i18n/notices-ru.js'
 import { en } from '../notice/en.js'
-import { notice, renderNotice } from '../notice/notice.js'
+import { englishOf, notice, renderNotice } from '../notice/notice.js'
 import { relativeUnder } from '../paths.js'
 import type { EventsInput } from './page-events.js'
 import { BLINK_MS, GRACE_MS, launchDraft, observe, settingsDrafts, stopDraft, watchedOf, type WatchInput } from './watch.js'
@@ -456,6 +456,20 @@ describe('launchDraft', () => {
       notice: notice('eventLog.reviewOpened', { task: 'ABC-1' }),
       place: { view: 'task', project: 'p1', task: 'ABC-1' },
     })
+  })
+})
+
+describe('a running task stopped on the limit (EKR-246)', () => {
+  const stop = (task: string) => launchDraft({ at: '2026-12-22T15:48:03Z', project: 'p1', task, sessionId: 's1', reason: 'limitStop' })
+
+  it('writes the stop Even Keel made itself as a warning, a fix or a carry about its project', () => {
+    expect(stop('ABC-1')).toEqual({ level: 'warning', notice: notice('eventLog.limitStopped', { task: 'ABC-1' }), place: { view: 'task', project: 'p1', task: 'ABC-1' } })
+    expect(stop('ABC-FIX')).toEqual({ level: 'warning', notice: notice('eventLog.limitStopped', { project: 'p1', own: 'fix' }), place: { view: 'project', project: 'p1' } })
+    expect(stop('EKR-CARRY')).toEqual({ level: 'warning', notice: notice('eventLog.limitStopped', { project: 'p1', own: 'carry' }), place: { view: 'project', project: 'p1' } })
+  })
+
+  it('says a stop on an exhausted allowance without claiming that anything was paid', () => {
+    expect(englishOf(stop('ABC-1')!.notice)).not.toMatch(/paid|usage beyond|money/i)
   })
 })
 

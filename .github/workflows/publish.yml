@@ -36,13 +36,13 @@ jobs:
             exit 1
           fi
 
-      # A red night of the real CLIs or of the tracker contract holds the release; once a run is green again, re-run this.
-      - name: The nightly workflows are green
+      - run: npm ci
+
+      # The real CLIs, the tracker contract, macOS and the Huly contract, on this very commit; once they are green, re-run this.
+      - name: The release checks are green on the tag's commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh scripts/nights-green.sh
-
-      - run: npm ci
+        run: npm run release-checks
 
       # A version already on npm is skipped, so a re-run after a failure publishes only what is missing.
       - name: npm publish

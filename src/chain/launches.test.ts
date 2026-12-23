@@ -317,6 +317,43 @@ describe('taskSessions', () => {
   })
 })
 
+describe('the stops on a spent allowance (EKR-246)', () => {
+  const entry = (minute: number, sessionId: string, more: Partial<LaunchEntry> = {}): LaunchEntry => ({ at: `2026-12-22T15:0${minute}:00.000Z`, project: 'ABC', task: 'ABC-1', sessionId, ...more })
+  const stopsOf = (entries: LaunchEntry[], id = 'ABC-1') => Object.fromEntries(taskSessions(entries, [])[id]!.map((row) => [row.sessionId, row.limitStops]))
+
+  it('is no launch, and its session keeps when it was stopped', () => {
+    const entries = [entry(0, 'a'), entry(1, 'a', { reason: 'limitStop' })]
+    expect(isLaunch(entries[1]!)).toBe(false)
+    expect(launchDays(entries, new Date('2026-12-22T15:30:00.000Z'), 1)[0]!.counts).toEqual({ ABC: 1 })
+    expect(stopsOf(entries)).toEqual({ a: [{ at: entry(1, 'a').at }] })
+    expect(stopsOf([entry(0, 'a')])).toEqual({ a: undefined })
+  })
+
+  it('names the session the work went on in: the same one, then a new one', () => {
+    const entries = [
+      entry(0, 'a'),
+      entry(1, 'a', { reason: 'limitStop' }),
+      entry(2, 'a', { reason: 'resume', cause: 'limit', previous: 'a' }),
+      entry(3, 'a', { reason: 'limitStop' }),
+      entry(4, 'b', { reason: 'relay', cause: 'limit', previous: 'a' }),
+    ]
+    expect(stopsOf(entries)).toEqual({ a: [{ at: entry(1, 'a').at, next: 'a' }, { at: entry(3, 'a').at, next: 'b' }], b: undefined })
+  })
+
+  it('goes with the talk into a copy a resume made, whose feed holds the lines before the stop', () => {
+    const entries = [entry(0, 'a'), entry(1, 'a', { reason: 'limitStop' }), entry(2, 'copy', { reason: 'resume', cause: 'limit', previous: 'a' })]
+    const stop = { at: entry(1, 'a').at, next: 'copy' }
+    expect(stopsOf(entries)).toEqual({ a: [stop], copy: [stop] })
+  })
+
+  it('stays with the episode of a carry and never begins one', () => {
+    const carry = (minute: number, sessionId: string, more: Partial<LaunchEntry> = {}) => entry(minute, sessionId, { task: 'EKR-CARRY', ...more })
+    const entries = [carry(0, 'a', { commit: 'abc1234' }), carry(1, 'a', { reason: 'limitStop' }), carry(2, 'b', { reason: 'relay', cause: 'limit', previous: 'a' })]
+    expect(stopsOf(entries, 'EKR-CARRY.1')).toEqual({ a: [{ at: carry(1, 'a').at, next: 'b' }], b: undefined })
+    expect(fixEpisodes([carry(0, 'a', { commit: 'abc1234' }), carry(1, 'a', { reason: 'carried' }), carry(2, 'a', { reason: 'limitStop' })]).episodes['ABC']).toHaveLength(1)
+  })
+})
+
 describe('sessionLaunchMachine', () => {
   const entry = (sessionId: string, task: string, over: Partial<LaunchEntry> = {}): LaunchEntry => ({ at: '2026-11-27T10:00:00Z', project: 'p', task, sessionId, ...over })
 
@@ -559,6 +596,59 @@ describe('taskSessions of the fix of main', () => {
       [{ task: 'ABC-FIX', sessionId: 'f9', startedAt: '2026-10-16T09:30:00.000Z' }],
     )
     expect(Object.keys(list)).toEqual(['ABC-FIX.1', 'ABC-FIX.2'])
+  })
+
+  it('leaves a session of the journal in its own episode, one by hand in the open one (EKR-247)', () => {
+    const journal = [
+      entry('2026-10-16T06:30:00.000Z', 'ABC-CARRY', 'c1', { commit: 'rel1', machine: 'pc' }),
+      entry('2026-10-16T07:00:00.000Z', 'ABC-CARRY', 'c1', { reason: 'carried', commits: 2 }),
+      entry('2026-10-16T09:00:00.000Z', 'ABC-CARRY', 'c2', { commit: 'rel2', machine: 'srv' }),
+    ]
+    const live = (sessionId: string, startedAt: string) => ({ task: 'ABC-CARRY', sessionId, startedAt })
+    const shown = (list: ReturnType<typeof taskSessions>) =>
+      Object.fromEntries(Object.entries(list).map(([id, runs]) => [id, runs.map(({ sessionId, how }) => [sessionId, how])]))
+
+    const old = live('c1', '2026-10-16T06:30:00.000Z')
+    expect(shown(taskSessions(journal, [old, live('c2', '2026-10-16T09:00:00.000Z'), live('c9', '2026-10-16T09:30:00.000Z')]))).toEqual({
+      'ABC-CARRY.1': [['c1', 'launch']],
+      'ABC-CARRY.2': [['c9', 'manual'], ['c2', 'launch']],
+    })
+    expect(shown(taskSessions(journal.slice(0, 2), [old]))).toEqual({ 'ABC-CARRY.1': [['c1', 'launch']] })
+  })
+
+  it('leaves a session by hand in the episode it ended (EKR-247)', () => {
+    const list = taskSessions(
+      [
+        entry('2026-10-16T06:30:00.000Z', 'ABC-FIX', 'f1', { commit: 'red1' }),
+        entry('2026-10-16T07:00:00.000Z', 'ABC-FIX', 'f9', { reason: 'landed', commit: 'green1' }),
+        entry('2026-10-16T09:00:00.000Z', 'ABC-FIX', 'f2', { commit: 'red2' }),
+      ],
+      [{ task: 'ABC-FIX', sessionId: 'f9', startedAt: '2026-10-16T06:40:00.000Z' }],
+    )
+    expect(list['ABC-FIX.1']?.map(({ sessionId, how }) => [sessionId, how])).toEqual([['f9', 'manual'], ['f1', 'launch']])
+    expect(list['ABC-FIX.2']?.map(({ sessionId }) => sessionId)).toEqual(['f2'])
+  })
+
+  it('puts a session by hand the journal does not know into the episode it started in (EKR-249)', () => {
+    const journal = [
+      entry('2026-10-16T06:30:00.000Z', 'ABC-FIX', 'f1', { commit: 'red1' }),
+      entry('2026-10-16T07:00:00.000Z', 'ABC-FIX', 'f1', { reason: 'landed', commit: 'green1' }),
+      entry('2026-10-16T07:10:00.000Z', 'ABC-CARRY', 'c1', { commit: 'rel1' }),
+      entry('2026-10-16T09:00:00.000Z', 'ABC-FIX', 'f2', { commit: 'red2' }),
+      entry('2026-10-16T10:00:00.000Z', 'ABC-FIX', 'f3', { commit: 'red3' }),
+    ]
+    const rowOf = (entries: typeof journal, startedAt: string) => {
+      const list = taskSessions(entries, [{ task: 'ABC-FIX', sessionId: 'f9', startedAt }])
+      return Object.keys(list).filter((id) => list[id]!.some(({ sessionId, how }) => sessionId === 'f9' && how === 'manual'))
+    }
+
+    expect(rowOf(journal, '2026-10-16T06:40:00.000Z')).toEqual(['ABC-FIX.1'])
+    expect(rowOf(journal.slice(0, 3), '2026-10-16T06:40:00.000Z')).toEqual(['ABC-FIX.1'])
+    // Started between two episodes, it was shown in the one to come and stays there.
+    expect(rowOf(journal, '2026-10-16T07:30:00.000Z')).toEqual(['ABC-FIX.2'])
+    // The second one was lost: the launch for another commit ended it.
+    expect(rowOf(journal, '2026-10-16T09:30:00.000Z')).toEqual(['ABC-FIX.2'])
+    expect(rowOf(journal, '2026-10-16T10:30:00.000Z')).toEqual(['ABC-FIX.3'])
   })
 
   it('does not count the outcome of a fix as a launch nor a handoff', () => {

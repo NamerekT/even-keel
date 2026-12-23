@@ -1,17 +1,17 @@
 #!/bin/sh
 # The Huly contract before a release (BTN-1489, docs/trackers.md, "Contract tests on live trackers"): brings the
-# self-hosted Huly stand up, runs trackers-e2e.yml with `on_demand` on `dev` (only the stands up on demand), waits for
-# its result and brings Huly down again — also after a failure or Ctrl+C. scripts/nights-green.sh holds a release until
-# the latest such run on `dev` is green.
+# self-hosted Huly stand up, runs trackers-e2e.yml with `on_demand` on a branch (only the stands up on demand), waits for
+# its result and brings Huly down again — also after a failure or Ctrl+C. scripts/release-checks.ts starts it with the
+# other checks of a release and holds the release until such a run is green on its commit.
 # The commands are the host's, never the repository's: EVEN_KEEL_HULY_UP and EVEN_KEEL_HULY_DOWN, from the environment
 # or from the file EVEN_KEEL_HULY_STAND names (~/.config/even-keel/huly-stand by default), read by sh, such as
 #   EVEN_KEEL_HULY_UP='ssh stand-host ./night.sh up'
 #   EVEN_KEEL_HULY_DOWN='ssh stand-host ./night.sh down'
 # The up command returns once Huly answers.
-# usage: huly-contract.sh [ref]  (dev by default); needs gh signed in with `actions: write`
+# usage: huly-contract.sh [branch]  (the checked-out one by default); needs gh signed in with `actions: write`
 set -u
 repo=${GITHUB_REPOSITORY:-NamerekT/even-keel}
-ref=${1:-dev}
+ref=${1:-$(git symbolic-ref --short HEAD)} || exit 2
 title='Huly contract'
 config=${EVEN_KEEL_HULY_STAND:-$HOME/.config/even-keel/huly-stand}
 

@@ -176,8 +176,10 @@ export class RemoteMachine {
       head: (project) => call('head', { project }, [project]),
       tree: (project, commit) => call('tree', { project }, [project, commit]),
       // The checkout's own main is asked by the landing and the main check, each taking a failure for "not known yet".
-      merged: (project, task, local) =>
-        local === true ? this.untilLost(call('merged', { project }, [project, task, true]), 'merged') : call('merged', { project }, [project, task]),
+      merged: (project, task, local, commit) =>
+        local === true
+          ? this.untilLost(call('merged', { project }, commit === undefined ? [project, task, true] : [project, task, true, commit]), 'merged')
+          : call('merged', { project }, [project, task]),
       carried: (project, commit) => call('carried', { project }, [project, commit]),
       land: (project, task, commit) => call('land', { project }, commit === undefined ? [project, task] : [project, task, commit]),
       forward: (project, commit) => call('forward', { project }, [project, commit]),

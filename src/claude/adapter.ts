@@ -32,7 +32,7 @@ import { fetchSdk, sdkModuleIn, sdkVersionOf } from './sdk/release.js'
 import { trustFolder } from './trust.js'
 
 /** The version the README's "Before you run it" names; raised after the live run of each release (`docs/releases.md`). */
-const CHECKED = '2.1.350'
+const CHECKED = '2.1.356'
 /** Even Keel's folder of SDK sessions in `state/` and of the SDK's copies in `state/cli/`. */
 export const CLAUDE_SDK = 'claude-sdk'
 const SDK_TRANSPORT: Transport = 'sdk'
@@ -45,7 +45,7 @@ export const claude: AgentAdapter = {
   checked: CHECKED,
   latest: claudeLatest,
   setup(options) {
-    const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress, transport, unattended, language, onLimits } = options
+    const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress, transport, unattended, language, onLimits, settle } = options
     const copy = new PinnedCli({
       dir: join(workDir, 'cli', CLAUDE),
       version,
@@ -63,7 +63,7 @@ export const claude: AgentAdapter = {
     const bin = () => resolveClaudeBinary(env(), pinned())
     const system = () => resolveClaudeBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log)
+    const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log, settle)
     const resets = new ClaudeResets({ timeoutMs, log })
     const oauthShapes = new Map<string, OAuthShape>()
     const observeOAuth = async (home: AccountHome) => {

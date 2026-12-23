@@ -1360,6 +1360,18 @@ describe('chainBlocks', () => {
       expect(fixBlockOf(chainBlocks(live, 'ABC'), 'XYZ-CARRY')).toBe('XYZ-CARRY.1')
     })
 
+    it('names the machine its session runs on, not the one of the lane that leads it (EKR-247)', () => {
+      const run = { sessionId: 'c1', at: '2026-01-01T10:00:00.000Z', how: 'launch' as const, resumed: 0, answers: 0, machine: 'pc' }
+      const lane = running('XYZ-CARRY')
+      const machinesOf = (taskSessions: EvenKeelState['taskSessions']) =>
+        chainBlocks(
+          stateOf({ tasks, taskSessions, forwards: { XYZ: forward }, chain: chain({ active: [{ ...lane, machine: 'srv' }], projects: order }), machineNames: { pc: 'PC', srv: 'Server' } }),
+          'ABC',
+        ).find((block) => block.id === 'XYZ-CARRY.1')?.machines
+      expect(machinesOf({ 'XYZ-CARRY.1': [run] })).toEqual([{ id: 'pc', name: 'PC' }])
+      expect(machinesOf({})).toBeUndefined()
+    })
+
     it('shows no session while asked for: the last carry of the same name is not its own (EKR-134)', () => {
       const old = { ...view('XYZ-CARRY', 'finished', '2026-01-01T09:50:00.000Z'), sessionId: 'old' }
       const carried = { id: 'XYZ-CARRY.1', red: 'abc1234', at: '2026-01-01T09:30:00.000Z', end: { at: '2026-01-01T10:00:00.000Z', how: 'carried' as const, commit: null, commits: 2 } }

@@ -1124,6 +1124,9 @@ export const noticesRu: NoticeTexts = {
   'project.gitDirty': (p) =>
     `в папке ${p.project} есть незакоммиченные изменения, сделанные без git (${p.files.length}): отметьте «Закоммитить их одним коммитом» в «Включить git» или закоммитьте их сами`,
   'eventLog.limit': () => 'цепочка встала на лимите',
+  'eventLog.limitHeld': (p) => `${SESSIONS_ABOUT[p.own ?? 'task'].stopped} на лимите`,
+  'eventLog.creditHeld': (p) => `${SESSIONS_ABOUT[p.own ?? 'task'].stopped}: на API-ключе кончились деньги`,
+  'eventLog.limitStopped': (p) => `Even Keel остановил ${SESSIONS_ABOUT[p.own ?? 'task'].whom}: лимит подписки выбран`,
   'eventLog.red': (p) => `main красный на ${p.commit}${p.cis.length > 0 ? ` (${list(p.cis.map((ci) => FORGES[ci]))})` : ''}`,
   'eventLog.ciRed': (p) => `${list(p.cis.map((ci) => FORGES[ci]))} красный на ${p.commit}, цепочка идёт дальше`,
   'eventLog.ciRerun': (p) => `main красный на ${p.commit} (${list(p.cis.map((ci) => FORGES[ci]))}); упавшие задания перезапущены один раз до починки`,
@@ -1194,6 +1197,13 @@ const NPM_TROUBLE: Record<ReturnType<typeof npmTrouble>, (code: string) => strin
   offline: () => 'npm registry недоступен',
   notFound: () => 'нет такого пакета или версии',
   other: (code) => `ошибка npm ${code}`,
+}
+
+/** `stopped` — the session stopped by itself, `whom` — Even Keel stopped it. */
+const SESSIONS_ABOUT: Record<'task' | 'fix' | 'carry', { stopped: string; whom: string }> = {
+  task: { stopped: 'сессия остановилась', whom: 'сессию' },
+  fix: { stopped: 'сессия починки main остановилась', whom: 'сессию починки main' },
+  carry: { stopped: 'сессия переноса остановилась', whom: 'сессию переноса' },
 }
 
 const CONTINUED: Record<ContinuedWhy, string> = {

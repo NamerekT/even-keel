@@ -112,7 +112,7 @@ function tokens(value: string): string[] {
   return parts
 }
 
-function withoutComments(css: string): string {
+export function withoutComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
 }
 

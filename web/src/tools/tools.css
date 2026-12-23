@@ -470,7 +470,7 @@
   height: 1px;
   background: var(--lamp-error);
   box-shadow: 0 0 4px var(--lamp-error);
-  animation: tools-scan-mini 0.9s ease-in-out infinite alternate;
+  animation: tools-scan-mini 0.9s ease-in-out infinite alternate var(--endless);
 }
 
 .tools-loading__section {
@@ -496,7 +496,7 @@
   border-radius: 50%;
   vertical-align: 1px;
   background: var(--lamp-working);
-  animation: blink var(--motion-blink) ease-in-out infinite;
+  animation: blink var(--motion-blink) ease-in-out infinite var(--endless);
 }
 
 .tools-loading__project--ready::before {
@@ -510,7 +510,7 @@
   margin: 3px 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--fg) 11%, transparent);
-  animation: tools-pulse var(--motion-skeleton) ease-in-out calc(var(--i, 0) * 90ms) infinite;
+  animation: tools-pulse var(--motion-skeleton) ease-in-out calc(var(--i, 0) * 90ms) infinite var(--endless);
 }
 
 .tools-loading__bar--chip {

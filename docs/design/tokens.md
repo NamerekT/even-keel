@@ -93,6 +93,10 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 
 Folds and their carets have no transition with reduced motion. A new animation takes a token and an existing keyframe rather than a copy. Only the chain's beat choreography (`--beat-*` in `chain.css`) and one-off decorations (the basement, the stats stamp, the scanner) keep their own timings.
 
+**Endless animations stand under a modal window** (EKR-254). One running lamp makes the browser recalculate styles in almost every frame, so the window over it scrolls slower. Every `infinite` animation therefore ends with `var(--endless)`, its play state: `ui/windowStack.ts` pauses it on the page and in the lower windows while a modal `<dialog>` is open, and the window on top runs its own. A drawing by `requestAnimationFrame` asks `underWindow` and `onWindowsChange` of the same module (the night sky, the idle panel).
+
+**A `:has()` rule can cost every change of the page.** One that looks for a deep descendant on a common block, such as `.field-strip:has(.field-strip__line--error) > :first-child`, was checked again at each change of any text: 16 ms a change. Where the code already knows the state, put a class on the block instead.
+
 ### Opacity
 
 | Token | Value | What |
@@ -125,4 +129,5 @@ The rules each guard holds are in [`blocks.md`](blocks.md) and [`fields.md`](fie
 - a `base.css` without the touch screen rule that gives every text field 16 px, or a font set with `!important` in any other stylesheet (`touchFieldRules.ts`; Font on a touch screen, [`fields.md`](fields.md));
 - a short label that can split mid-word (`labelWrapRules.ts`; Short labels, [`blocks.md`](blocks.md)): `.button` without `overflow-wrap: break-word` in `controls.css`, a plaque or a chain key without `white-space: nowrap` in `chain.css`, or any rule whose subject is a button, a plaque or a task key (`.button`, `.chip`, `.tag`, `.block__key`, `.archived__key`, `.backlog__key`) that sets `overflow-wrap: anywhere` or `word-break: break-all`, or a button's `min-width: 0`;
 - a `::before` or `::after` with `position: absolute` and `inset: 0` outside `ui/press.css` (`pressRules.ts`; Pressable blocks, [`blocks.md`](blocks.md#pressable-blocks)): a stretched link of its own, which the block's bars and chips cover. A decorative layer takes `pointer-events: none`; a mark centred by `margin: auto` does not count;
-- a window's way out in `windows.css` without `!important`, or any other `animation` with it (`windowExitRules.ts`; "A window comes and goes with a fade", [`blocks.md`](blocks.md)): an animation of the place the window is mounted in would show it once more.
+- a window's way out in `windows.css` without `!important`, or any other `animation` with it (`windowExitRules.ts`; "A window comes and goes with a fade", [`blocks.md`](blocks.md)): an animation of the place the window is mounted in would show it once more;
+- an `infinite` animation without `var(--endless)` (`endlessRules.ts`; Motion above).

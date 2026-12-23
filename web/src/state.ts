@@ -643,7 +643,8 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
     const named = ownSession(name)
     const seen = named !== null && (lane !== undefined || sessions.some((run) => run.sessionId === named.sessionId)) ? named : null
     const session = seen !== null && idleBeforePrompt(seen, now) ? { ...seen, lamp: 'working' as const } : seen
-    const machines = taskMachines(state, sessions, lane)
+    // A carry is led by the head lane but not bound to its machine: only its sessions name the one it runs on (EKR-247).
+    const machines = taskMachines(state, sessions, isCarryName(name) ? undefined : lane)
     return {
       ...fixRow(id, title, taskLamp(undefined, session, false, limitHeld(lanes, name), landing.has(name)), rows[at]?.milestone ?? null, session, sessions),
       ...(landing.has(name) && { landing: true as const }),

@@ -1,4 +1,5 @@
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import type { LimitStopMark } from './limitStops.js'
 
 /** Events further apart than this get a time mark between them. */
 const GAP_MS = 5 * 60_000
@@ -46,8 +47,8 @@ export interface Call {
   stopped?: true
 }
 
-/** What the chat lays out: a line of its own (`failure` — the error of a message to another session), the calls between two texts, or a mark of the time after a pause. */
-export type FeedEntry = { kind: 'line'; line: FeedLine; failure?: string } | { kind: 'tools'; calls: Call[] } | { kind: 'gap'; at: string }
+/** What the chat lays out: a line of its own (`failure` — the error of a message to another session), the calls between two texts, a mark of the time after a pause, or a stop on the limit (`withLimitStops`). */
+export type FeedEntry = { kind: 'line'; line: FeedLine; failure?: string } | { kind: 'tools'; calls: Call[] } | { kind: 'gap'; at: string } | { kind: 'limitStop'; stop: LimitStopMark }
 
 export interface EditTotal {
   added: number

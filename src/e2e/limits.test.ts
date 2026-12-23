@@ -184,6 +184,20 @@ describe('limits end to end', { timeout: scaled(60_000) }, () => {
     await run.until(() => stopped().length > 0, 'the session stopped', { step: 30_000, limitMs: 20 * 60_000 })
     expect(stopped()).toEqual([expect.stringContaining('included allowance exhausted; paid usage possible, not confirmed on account script')])
     expect(run.log.filter((line) => line.includes('paid usage detected'))).toEqual([])
+    // The page tells of the stop in its log and in the session's chat, after a restart too (EKR-246).
+    const told = () => {
+      const state = run.service.getState()
+      return {
+        entries: state.eventLog.map((entry) => entry.notice.code).filter((code) => /^eventLog\.(limit|credit)/.test(code)),
+        stops: state.taskSessions['ABC-1']?.map((row) => row.limitStops),
+      }
+    }
+    const once = { entries: ['eventLog.limitStopped'], stops: [[{ at: expect.any(String) }]] }
+    await run.pass(5_000)
+    expect(told()).toEqual(once)
+    await run.restart()
+    await run.pass(5_000)
+    expect(told()).toEqual(once)
     gate.open()
   })
 

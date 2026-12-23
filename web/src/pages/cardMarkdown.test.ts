@@ -1,10 +1,15 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import Markdown from 'react-markdown'
 import { expect, it, vi } from 'vitest'
 import type { TaskCard } from '../../../src/tracker/card.js'
 import { useCardMarkdown } from './CardText.js'
 
+vi.mock(import('react-markdown'), async (original) => {
+  const real = await original()
+  return { ...real, default: vi.fn(real.default) }
+})
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const url = '/api/tasks/ABC-1/files/0123abcd'
@@ -29,6 +34,19 @@ it('keeps the picture of a description the same node across state events', async
       await act(async () => root.render(createElement(Probe, { onOpen: vi.fn() })))
     }
     expect(host.querySelector('img')).toBe(picture)
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
+
+it('parses a description once, not again on every state event', async () => {
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(createElement(Probe, { onOpen: vi.fn() })))
+    const parsed = vi.mocked(Markdown).mock.calls.length
+    expect(parsed).toBeGreaterThan(0)
+    await act(async () => root.render(createElement(Probe, { onOpen: vi.fn() })))
+    expect(vi.mocked(Markdown).mock.calls.length).toBe(parsed)
   } finally {
     await act(async () => root.unmount())
   }

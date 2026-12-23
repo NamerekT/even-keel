@@ -44,6 +44,8 @@ Its accounts live only in `~/.opencode-accounts`: your own OpenCode's folders ar
 
 With **Checked**, its sessions run on the checked version: Even Keel unpacks the platform's npm package of its native binary (`@github/copilot-win32-x64@<version>` and the like, checked against the registry's sha512, ~155 MB a version) into `state/cli/copilot/<version>/`, with `--no-auto-update` and `COPILOT_AUTO_UPDATE=false`.
 
+**On an Intel Mac** Copilot CLI 1.0.128 does not start, a [fault of its own build](https://github.com/github/copilot-cli/issues/5782). Install an earlier version, reported to work, with `npm install -g @github/copilot@1.0.127` and set **CLI version** to **Yours**.
+
 With **Yours**, sessions run on the `copilot` you installed: on Windows Even Keel finds by itself the `copilot.exe` of `winget install GitHub.Copilot` and the native `copilot.exe` of `npm install -g @github/copilot` (npm's own `copilot` wrappers need a shell and are not run); `EVEN_KEEL_COPILOT_BIN` overrides both, for a binary installed anywhere else. When the binary cannot be started, the chain pauses and says so, with a button to the **CLI version** setting.
 
 Sign in once with `copilot login`, or add accounts with tokens on the accounts page. Its accounts live only in `~/.copilot-accounts`: your own `~/.copilot` is not listed.

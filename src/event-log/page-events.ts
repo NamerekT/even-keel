@@ -17,11 +17,12 @@ export type EventsInput = Pick<EvenKeelState, 'ci' | 'mainCi' | 'fixes' | 'forwa
 
 /**
  * Something that waits for a person, an entry of the event log when it comes (BTN-350): a chain held by the usage limit,
- * a red main, a session that asks, a carry of a release held by a conflict, work left in the folder of a task out of
+ * a running task its agent refused on the limit, a red main, a session that asks, a carry of a release held by a conflict, work left in the folder of a task out of
  * the chain. `key` tells one occurrence from the next; the service reads them, the page only shows the log.
  */
 export type PageEvent =
   | { key: string; kind: 'limit'; project: string; until?: string }
+  | { key: string; kind: 'hold'; project: string; task: string; credit: boolean }
   | { key: string; kind: 'red'; project: string; cis: CiKind[]; commit: string }
   | { key: string; kind: 'ciRed'; project: string; cis: CiKind[]; commit: string }
   | { key: string; kind: 'ask'; project: string | null; task: string }
@@ -48,6 +49,12 @@ export function pageEvents(state: EventsInput): PageEvent[] {
     if (chain.limitUntil !== undefined) events.push({ key: limit, kind: 'limit', project, until: chain.limitUntil })
     else if (chain.modelWeek !== undefined) events.push({ key: limit, kind: 'limit', project })
     else if (chain.paused && error?.code === 'chain.limitSpent') events.push({ key: limit, kind: 'limit', project })
+    // A stop Even Keel made itself (`overage`) is told by the launch log (`launchDraft`).
+    const hold = chain.current?.limit
+    if (hold !== undefined && hold.acted === null && hold.transient !== true && hold.overage === undefined) {
+      const { task } = chain.current!
+      events.push({ key: `hold|${project}|${task}|${hold.at}`, kind: 'hold', project, task, credit: hold.credit === true })
+    }
     if (chain.paused && error !== null && /^(ci|check)\./.test(error.code) && 'commit' in error.params) red(project, String(error.params.commit))
   }
   for (const [project, views] of Object.entries(state.ci)) {

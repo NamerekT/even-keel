@@ -24,6 +24,7 @@ import {
 import { TypedLine } from '../ui/Typed.js'
 import { shownAt, typedAt, typingTime } from '../ui/typing.js'
 import { VOYAGE_TICK_MS, VOYAGE_WIDTH, voyageFrame } from '../ui/voyage.js'
+import { underWindow } from '../ui/windowStack.js'
 
 const IDLE_PACE = { charMs: 40, pauseMs: 1500 }
 /** How long a line stays typed before it is erased for the next one: a general line always, the others at least. */
@@ -74,7 +75,16 @@ export function IdlePanel({ project, scene }: { project: string; scene: Scene })
 
   useEffect(() => {
     if (stillMotion()) return
+    let seenAt = performance.now()
     let frame = requestAnimationFrame(function step(now) {
+      const passed = now - seenAt
+      seenAt = now
+      // Under a modal window the line stands where it was, as every endless animation does (`windowStack.ts`).
+      if (room.current !== null && underWindow(room.current)) {
+        line.current.start += passed
+        frame = requestAnimationFrame(step)
+        return
+      }
       const { meme, parts, chat, starts, cue, draw } = latest.current
       const elapsed = now - line.current.start
       setLimitsGone('chat' in meme && meme.chat === 'limits' && limitsGone(starts, elapsed))
@@ -116,6 +126,7 @@ export function IdlePanel({ project, scene }: { project: string; scene: Scene })
   useEffect(() => {
     if (stillMotion() || !visible) return
     const timer = setInterval(() => {
+      if (room.current !== null && underWindow(room.current)) return
       const { sea, cloud } = motion.current
       if (sea !== 0 || cloud !== 0) setTick((current) => ({ sea: current.sea + sea, cloud: current.cloud + cloud }))
     }, VOYAGE_TICK_MS)

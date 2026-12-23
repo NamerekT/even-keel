@@ -52,7 +52,7 @@
 .ui-loader__hull {
   transform-box: fill-box;
   transform-origin: 50% 85%;
-  animation: loader-rock var(--motion-sway) ease-in-out infinite;
+  animation: loader-rock var(--motion-sway) ease-in-out infinite var(--endless);
 }
 
 .ui-loader__sail {
@@ -77,7 +77,7 @@
   stroke: var(--fg-muted);
   stroke-width: 1.4;
   stroke-linecap: round;
-  animation: loader-sea calc(var(--motion-sway) / 2) linear infinite;
+  animation: loader-sea calc(var(--motion-sway) / 2) linear infinite var(--endless);
 }
 
 .ui-loader__wave--deep {

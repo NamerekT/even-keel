@@ -3,10 +3,23 @@ import { startSky } from './skyDrawing.js'
 
 type Listener = () => void
 
+const heardWindows = vi.hoisted(() => new Set<() => void>())
+vi.mock('../ui/windowStack.js', async (original) => ({
+  ...(await original<typeof import('../ui/windowStack.js')>()),
+  onWindowsChange: (listener: Listener) => {
+    heardWindows.add(listener)
+    return () => heardWindows.delete(listener)
+  },
+}))
+
 class FakeCanvas {
   width = 0
   height = 0
   lost = false
+  under = false
+  closest() {
+    return this.under ? { dataset: { endless: 'paused' } } : null
+  }
   readonly listeners = new Map<string, Listener>()
   readonly calls: string[] = []
   private readonly context = new Proxy(
@@ -101,6 +114,15 @@ describe('startSky after the page sat in the background', () => {
   it('draws the band and the crescent anew when the tab is shown again', () => {
     showAgain()
     expect(made).toHaveLength(4)
+  })
+
+  it('stands under a modal window and goes on when the window closes', () => {
+    canvas.under = true
+    runFrame()
+    expect(frames).toHaveLength(0)
+    canvas.under = false
+    for (const heard of heardWindows) heard()
+    expect(frames).toHaveLength(1)
   })
 
   it('draws nothing anew while the tab is hidden', () => {

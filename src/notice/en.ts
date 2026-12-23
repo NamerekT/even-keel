@@ -1136,6 +1136,9 @@ export const en = {
   // The event log's entries (BTN-350, `src/event-log/`). The task or project they are about is not in the text: the log
   // shows it in a column of its own, a toast before the text (`subjectOf`, BTN-852).
   'eventLog.limit': (_: { project: string }) => 'the chain stopped on the usage limit',
+  'eventLog.limitHeld': (p: SessionAbout) => `${SESSIONS_ABOUT[p.own ?? 'task']} stopped on the usage limit`,
+  'eventLog.creditHeld': (p: SessionAbout) => `${SESSIONS_ABOUT[p.own ?? 'task']} stopped: the API key ran out of credit`,
+  'eventLog.limitStopped': (p: SessionAbout) => `Even Keel stopped ${SESSIONS_ABOUT[p.own ?? 'task']}: the subscription limit is used up`,
   'eventLog.red': (p: { project: string; commit: string; cis: CiKind[] }) =>
     `main is red at ${p.commit}${p.cis.length > 0 ? ` (${list(p.cis.map((ci) => FORGES[ci]))})` : ''}`,
   'eventLog.ciRed': (p: { project: string; commit: string; cis: CiKind[] }) =>
@@ -1237,6 +1240,15 @@ const NPM_TROUBLE: Record<ReturnType<typeof npmTrouble>, (code: string) => strin
   offline: () => 'the npm registry is unreachable',
   notFound: () => 'no such package or version',
   other: (code) => `npm error ${code}`,
+}
+
+/** Whose session an entry is about: a task's, or with `own` the project's session fixing main or resolving a carry. */
+export type SessionAbout = { task: string; own?: undefined } | { project: string; own: 'fix' | 'carry' }
+
+const SESSIONS_ABOUT: Record<'task' | 'fix' | 'carry', string> = {
+  task: 'its session',
+  fix: 'the session fixing main',
+  carry: 'the session resolving a carry',
 }
 
 /** What moved a session that goes on (`launchDraft`): the reason of its launch log entry, and for a resume its cause. */

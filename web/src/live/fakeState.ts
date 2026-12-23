@@ -183,8 +183,15 @@ export function fakeState(
       ? {}
       : {
           'ABC-5': [
-            { sessionId: session('ABC-5', 0).sessionId, at: ago(42), how: 'relay', resumed: 0, answers: 0, account: 'john.doe@example.com' },
-            { sessionId: '00000000-0000-4000-8000-000000000105', at: ago(400), how: 'launch', resumed: 1, answers: 2, compactions: 1, account: 'jane.roe@example.com' },
+            {
+              sessionId: session('ABC-5', 0).sessionId, at: ago(42), how: 'relay', resumed: 0, answers: 0, account: 'john.doe@example.com',
+              ...(limit === 'stopped' && { limitStops: [{ at: ago(0) }] }),
+            },
+            {
+              sessionId: '00000000-0000-4000-8000-000000000105', at: ago(400), how: 'launch', resumed: 1, answers: 2, compactions: 1, account: 'jane.roe@example.com',
+              // Every fake transcript ends about now, so the stop that ended this one is as late.
+              ...(limit === 'stopped' && { limitStops: [{ at: ago(0), next: session('ABC-5', 0).sessionId }], replaced: { at: ago(42), how: 'relay' as const } }),
+            },
           ],
           'ABC-4': [
             { sessionId: session('ABC-4', 0).sessionId, at: ago(900), how: 'checkpoint', resumed: 0, answers: 0, account: 'john.doe@example.com' },
@@ -245,7 +252,16 @@ function fakeLimit(kind: string | null): { limit: LimitHold } | Record<string, n
   const resetsAt = kind === 'spend' ? '2026-11-01T00:00:00.000Z' : kind === 'unknown' || credit ? null : new Date(Date.now() + 95 * 60_000).toISOString()
   const account = KEY_LIMIT_AGENTS[kind] ? 'ci-key' : kind.startsWith('codex') ? 'codex' : 'john@example.com'
   return {
-    limit: { at: ago(3), account, resetsAt, lastReplyAt: ago(4), then: kind === 'resume' || kind === 'stopped' ? 'resume' : 'relay', acted: null },
+    limit: { at: ago(3), account, resetsAt, lastReplyAt: ago(4), then: kind === 'resume' || kind === 'stopped' ? 'resume' : 'relay', acted: null, ...(kind === 'stopped' && { overage: { session: stoppedSession(account), stopped: true } }) },
+  }
+}
+
+/** What the lane keeps of the session Even Keel stopped (EKR-246). */
+function stoppedSession(account: string): NonNullable<LimitHold['overage']>['session'] {
+  const folder = 'D:/work/abc'
+  return {
+    sessionId: session('ABC-5', 0).sessionId, agentId: 'abc-5', account, cwd: folder, workdir: folder, branch: 'abc-5/task', transcript: null,
+    lastReplyAt: ago(4), recent: [], lastMessage: null, checkpoint: null, limit: { at: ago(3), text: '' },
   }
 }
 
