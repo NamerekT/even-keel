@@ -60,8 +60,10 @@ export interface TaskSource {
    * in one request to the tracker (BTN-2085): the page's search bar. Without it the bar finds only an exact id, through
    * `tasks`. With `descriptions` (BTN-2096) it matches the descriptions too, one request still, and gives each task's
    * `description`.
+   * With `among` (BTN-2348) only those ids are wanted and `limit` does not count the rest: a tracker that can ask by key
+   * gives every match among them (up to its page), another one a full page of its open tasks, which the caller filters.
    */
-  search?(project: string, text: string, limit: number, descriptions?: boolean): Promise<SearchedTask[]>
+  search?(project: string, text: string, limit: number, descriptions?: boolean, among?: readonly string[]): Promise<SearchedTask[]>
   /**
    * Optional. The title and description of a task; Even Keel adds them to the launch and handoff prompts,
    * so a session needs nothing but the adapter to know its task. `brief: false` in `even-keel.config.json`
@@ -498,7 +500,7 @@ export interface Tracker {
   chainTasks(project: string, rules: ChainRules): Promise<ChainTasks>
   tasks(ids: string[]): Promise<Task[]>
   closedPage?(project: string, rules: ChainRules, page: PageRequest): Promise<ClosedPage<Task>>
-  search?(project: string, text: string, limit: number, descriptions?: boolean): Promise<Searched[]>
+  search?(project: string, text: string, limit: number, descriptions?: boolean, among?: readonly string[]): Promise<Searched[]>
   brief?(id: string): Promise<TaskBrief>
   complete?(id: string, status?: string): Promise<boolean>
   moveTo?(id: string, status: string): Promise<TaskStatus | null>
@@ -547,8 +549,8 @@ export function trackerOf(source: TaskSource): Tracker {
     }
   }
   if (source.search !== undefined) {
-    tracker.search = async (project, text, limit, descriptions = false) =>
-      (await source.search!(project, text, limit, descriptions)).map(({ description, ...task }) => ({ task: toTask(task), ...(description !== undefined && { description }) }))
+    tracker.search = async (project, text, limit, descriptions = false, among) =>
+      (await source.search!(project, text, limit, descriptions, among)).map(({ description, ...task }) => ({ task: toTask(task), ...(description !== undefined && { description }) }))
   }
   if (source.brief !== undefined) tracker.brief = (id) => briefWithAncestors(source, id)
   if (source.complete !== undefined) tracker.complete = (id, status) => (status === undefined ? source.complete!(id) : source.complete!(id, status))

@@ -92,6 +92,7 @@ import { useHotkey } from '../hotkeys/useHotkeys.js'
 import { chunkOf } from '../ui/chunk.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { publishChats } from '../search/pageStore.js'
+import { describable } from '../search/remote.js'
 import { cardAddress, OpenCard } from './OpenCard.js'
 import './project.css'
 
@@ -359,6 +360,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           )}
           {backlogOpen && (
             <BacklogPanel
+              project={key}
+              describes={describable(state, key)}
               tasks={backlog}
               runOf={(task) => taskRunLook(state, key, task)}
               works={backlogWorks}

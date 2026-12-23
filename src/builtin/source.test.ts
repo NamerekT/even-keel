@@ -56,6 +56,13 @@ describe('the built-in tracker as a task source', () => {
     expect(statuses).toContain('In Review')
   })
 
+  it('searches among the given tasks before it counts its limit (BTN-2348)', async () => {
+    for (let number = 1; number <= 25; number++) await store.create({ project: ABC, title: `Login ${number}` })
+    await store.create({ project: ABC, title: 'Spinner', description: 'the login form' })
+    const found = await source.search!(ABC, 'login', 20, true, ['ABC-24', 'ABC-26', 'XYZ-1'])
+    expect(found.map((task) => [task.id, task.description])).toEqual([['ABC-24', ''], ['ABC-26', 'the login form']])
+  })
+
   it('numbers a task past the other projects of its key and finds it by its id', async () => {
     expect(await source.create!({ project: ABC, title: 'One', description: '', priority: 'none', milestoneOf: null })).toBe('ABC-1')
     expect(await source.create!({ project: SECOND_ABC, title: 'Two', description: 'text', priority: 'none', milestoneOf: null })).toBe('ABC-2')

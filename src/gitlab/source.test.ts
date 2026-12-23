@@ -126,6 +126,12 @@ describe('GitLab task source', () => {
     expect(remaining()).toBe(0)
   })
 
+  it('among given tasks asks for a whole page of the open issues (BTN-2348)', async () => {
+    const { source, calls } = await connect([{ body: [] }])
+    await source.search!('project-id', 'login', 20, false, ['APP-3'])
+    expect(calls[1]!.url).toBe(`${SETTINGS.web}/api/v4/projects/group%2Fsubgroup%2Fapp/issues?search=login&in=title&scope=all&state=opened&order_by=updated_at&per_page=100`)
+  })
+
   it('names a task to a merge request by its issue’s address, and none of another tracker', async () => {
     const { source } = await connect([])
     expect(source.closingRef!('APP-7')).toBe('https://gitlab.example.com/group/subgroup/app/-/issues/7')

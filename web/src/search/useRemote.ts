@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { TaskSearch } from '../../../src/tracker/search.js'
 import { useLive } from '../live/context.js'
 import type { Hit } from './match.js'
@@ -26,25 +26,45 @@ export function useRemoteTasks(query: string, scope: Scope, tab: string, descrip
 
 const DESCRIPTIONS_KEY = 'even-keel.search.descriptions'
 
-/** The "Search descriptions" switch (BTN-2096): off by default, kept in the browser across reloads and openings. */
-export function useDescriptionsSwitch(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => {
-    try {
-      return localStorage.getItem(DESCRIPTIONS_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  const set = (next: boolean) => {
-    setOn(next)
-    try {
-      if (next) localStorage.setItem(DESCRIPTIONS_KEY, '1')
-      else localStorage.removeItem(DESCRIPTIONS_KEY)
-    } catch {
-      // A browser without storage keeps the switch for this opening only.
-    }
+const switchPlaces = new Set<() => void>()
+/** The choice the browser refused to store: it holds for this opening only. */
+let unstored: boolean | null = null
+
+function subscribeSwitch(changed: () => void): () => void {
+  switchPlaces.add(changed)
+  window.addEventListener('storage', changed)
+  return () => {
+    switchPlaces.delete(changed)
+    window.removeEventListener('storage', changed)
   }
-  return [on, set]
+}
+
+function switchOn(): boolean {
+  if (unstored !== null) return unstored
+  try {
+    return localStorage.getItem(DESCRIPTIONS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function setSwitch(next: boolean): void {
+  try {
+    if (next) localStorage.setItem(DESCRIPTIONS_KEY, '1')
+    else localStorage.removeItem(DESCRIPTIONS_KEY)
+    unstored = null
+  } catch {
+    unstored = next
+  }
+  for (const changed of switchPlaces) changed()
+}
+
+/**
+ * The "Search descriptions" switch (BTN-2096): off by default, kept in the browser across reloads and openings, and one
+ * for the search bar and the backlog (BTN-2348).
+ */
+export function useDescriptionsSwitch(): [boolean, (on: boolean) => void] {
+  return [useSyncExternalStore(subscribeSwitch, switchOn), setSwitch]
 }
 
 /**

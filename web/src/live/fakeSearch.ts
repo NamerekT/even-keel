@@ -24,6 +24,7 @@ const DESCRIBED: Readonly<Record<number, string | null>> = {
  *
  * With `descriptions` (BTN-2096) a few old tasks match by their descriptions whatever the text, one of them without a
  * piece, and the page's first task comes back with a piece too; `?searchTitleOnly` — a feed says it searched titles only.
+ * With `among` (BTN-2348, the backlog's search) two of those tasks match by their descriptions, one without a piece.
  */
 export async function fakeSearch(state: EvenKeelState, body: Record<string, unknown>, params: URLSearchParams): Promise<TaskSearch> {
   await new Promise((resolve) => setTimeout(resolve, Number(params.get('searchDelay') ?? 300)))
@@ -40,8 +41,19 @@ export async function fakeSearch(state: EvenKeelState, body: Record<string, unkn
     return at < 0 ? `${description} ${typed}` : `${description.slice(0, at)} ${typed}${description.slice(at)}`
   }
   const pageTask = state.tasks.find((task) => projects.includes(task.project))
+  const notices: TaskSearch['notices'] = descriptions && params.has('searchTitleOnly') ? [{ code: 'search.titleOnly', params: { tracker: 'Linear', feed: 'ABC/LIN' } }] : []
+  const { among } = body
+  if (Array.isArray(among)) {
+    // The second and the fourth: apart from each other, so the list shows where the sort puts them.
+    const tasks = [among[1], among[3]].flatMap((id, index): FoundTask[] => {
+      const task = state.tasks.find((each) => each.id === id)
+      if (!descriptions || task === undefined) return []
+      return [{ project: task.project, id: task.id, title: task.title, status: task.status, milestone: null, snippet: index === 0 ? snippetOf(DESCRIBED[58]!) : null }]
+    })
+    return { notices, tasks }
+  }
   return {
-    notices: descriptions && params.has('searchTitleOnly') ? [{ code: 'search.titleOnly', params: { tracker: 'Linear', feed: 'ABC/LIN' } }] : [],
+    notices,
     tasks: [
       ...(descriptions && pageTask !== undefined && !pageTask.title.toLowerCase().includes(text)
         ? [{ project: pageTask.project, id: pageTask.id, title: pageTask.title, status: pageTask.status, milestone: null, snippet: snippetOf(DESCRIBED[58]!) }]
