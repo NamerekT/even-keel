@@ -28,6 +28,17 @@ it('opens whole task numbers from every project and feed, including unlisted tas
   }
 })
 
+it('opens a key of a tracker a project left (BTN-1294)', async () => {
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  try {
+    await act(async () => root.render(cardMarkdown({ ...state, formerPrefixes: ['OLD'] }, vi.fn(), []).render('As in OLD-42.')))
+    expect(host.querySelector('button.task-card__inline-ref')?.textContent).toBe('OLD-42')
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
+
 it('preserves code, existing links, addresses, branches, word boundaries and unknown prefixes', async () => {
   const host = document.createElement('div')
   const root = createRoot(host)

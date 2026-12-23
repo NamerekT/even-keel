@@ -176,6 +176,13 @@ describe('TaskRuns', () => {
     expect(kept.calls).toEqual(['drop ABC-1', 'save GH-7 claude|opus|high'])
   })
 
+  it('keeps each run when a new id is another task\'s old one (BTN-1294)', () => {
+    const run = (effort: 'low' | 'high') => taskRun({ provider: 'claude', model: 'opus', effort })
+    const runs = new TaskRuns([{ project: 'p1', task: 'GH-5', ...run('low') }, { project: 'p1', task: 'GH-12', ...run('high') }])
+    runs.rename('p1', new Map([['GH-5', 'GH-12'], ['GH-12', 'GH-20']]))
+    expect(runs.ofProject('p1')).toEqual({ 'GH-12': run('low'), 'GH-20': run('high') })
+  })
+
   it('moves the run label of each open task of a marked project into a run, once', () => {
     const kept = store()
     const runs = new TaskRuns([{ project: 'p1', task: 'ABC-4', ...taskRun({ provider: 'codex', model: null, effort: 'low' }) }], ['p1'], kept)

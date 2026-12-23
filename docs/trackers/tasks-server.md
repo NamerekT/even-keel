@@ -27,6 +27,10 @@ With `keys` instead of `key`, `task_update` makes the same change to several tas
 - The answer is a line a task in the order given: what changed, `already so`, or that task's error (a key of no tracker of the project, no such task, the tracker's refusal), which does not stop the rest.
 - A tracker that stops answering (`didNotAnswer` of `src/tracker/link.ts`: the call's timeout, a failed connection) stops the batch: the refusal holds the lines done, then the reason and the keys not reached, and a repeat of the same call is safe.
 
+### Former names
+
+A key no tracker of the project gives may be the name a task had before its project moved between trackers (BTN-1294, [`return.md`](return.md#former-names)): `task_read`, `task_update` and `task_comment` answer for the task by its key now, which the answer names. `parent`, `blocks`, `blockedBy` and `relates` take only keys of now.
+
 ## Files in `task_read`
 
 BTN-923, `attachmentLines` in `src/taskmcp/downloads.ts`. Every file of the card's `attachments` — the task's and its comments', but for one only outsiders' comments carry (`outsider`, BTN-1122), which is left out — is a line `- name (size) — <where>`:

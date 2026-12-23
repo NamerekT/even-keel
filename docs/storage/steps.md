@@ -98,3 +98,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The order of the chats
 
 - **Step 101** (BTN-2271): the new table `raised_moments`, the moments the places in the chats' list and the search go by; a chat not archived starts with its `last_at`, so the update moves no card. Sample `database-v101/`. Test `database-raised-moments.test.ts`.
+
+### The way back to the built-in tracker
+
+- **Step 102** (BTN-1294, `docs/trackers/return.md`): the new table `builtin_former_names` — `project_id`, `tracker`, `place`, `number` (the key of all four), `name` (indexed), `task_id` (the built-in task's row, no foreign key on purpose), `present` (still there when the project came back), `at`; `tracker_imports.return_key`, the key a project coming back gets, null on an ordinary import; `tracker_import_tasks.base`, JSON of what a returned task was before; the stage `pending` of `tracker_import_tasks`, a number given and no task yet. Sample `database-v102/`. Test `database-former-names.test.ts`.

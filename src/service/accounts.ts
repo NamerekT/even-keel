@@ -117,6 +117,7 @@ export type AccountsContext = Pick<ServiceContext,
   | 'keyOrganizations'
   | 'keySpend'
   | 'runOfTask'
+  | 'formerNames'
   | 'launchProfiles'
   | 'setTaskRun'
   | 'launches'

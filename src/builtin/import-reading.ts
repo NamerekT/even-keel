@@ -4,6 +4,7 @@ import { countTasks, type CountedTask, type ImportPlanning } from '../tracker/im
 import { notice, NoticeError } from '../notice/notice.js'
 import { abortableSource, sourceBusy } from '../tracker/import-retry.js'
 import { errorText } from '../tracker/link.js'
+import type { OpenedReturn, ReturnFacts } from './import-return.js'
 
 /**
  * How long a read history stays after its last ask: the window open over the plan, each pick of an author asking again,
@@ -18,6 +19,8 @@ export interface PlanRead {
   source: Pick<ImportSource, 'changes' | 'timeReports' | 'milestoneGaps'>
   counted: CountedTask[]
   milestones: ImportMilestone[]
+  /** The project was on the built-in tracker before (BTN-1294). */
+  returning?: ReturnFacts
 }
 
 interface Entry {
@@ -31,7 +34,7 @@ interface Entry {
 
 export interface PlanReadsDeps {
   /** `signal` aborted — the source sends nothing more, a pause between tries included. */
-  open: (project: string, signal?: AbortSignal) => Promise<OpenedImportSource>
+  open: (project: string, signal?: AbortSignal) => Promise<OpenedReturn>
   say: (line: string) => void
   now: () => number
   keepMs?: number
@@ -59,7 +62,7 @@ export class PlanReads {
    * For the start: the read kept of the tracker `opened` reads, else a read of `opened`, left open. The read is dropped
    * either way: the import's records keep the plan from here.
    */
-  async take(project: string, opened: OpenedImportSource): Promise<PlanRead> {
+  async take(project: string, opened: OpenedReturn): Promise<PlanRead> {
     this.sweep()
     const kept = this.entries.get(project)
     try {
@@ -91,7 +94,7 @@ export class PlanReads {
     return true
   }
 
-  private begin(project: string, given: OpenedImportSource | null): Promise<PlanRead> {
+  private begin(project: string, given: OpenedReturn | null): Promise<PlanRead> {
     const progress: Entry['progress'] = { planning: { done: 0, total: 0 } }
     const stop = given === null ? new AbortController() : undefined
     const entry: Entry = { read: this.read(project, given, progress, stop?.signal), progress, usedAt: this.deps.now(), ...(stop === undefined ? {} : { stop }) }
@@ -110,7 +113,7 @@ export class PlanReads {
   }
 
   /** Reads the history from `given`, left open, else from the project's tracker opened and closed for it. */
-  private async read(project: string, given: OpenedImportSource | null, progress: Entry['progress'], signal?: AbortSignal): Promise<PlanRead> {
+  private async read(project: string, given: OpenedReturn | null,progress: Entry['progress'], signal?: AbortSignal): Promise<PlanRead> {
     const opened = given ?? (await this.deps.open(project, signal))
     try {
       signal?.throwIfAborted()
@@ -129,6 +132,7 @@ export class PlanReads {
         source: { ...(changes === undefined ? {} : { changes: async () => [] }), ...(timeReports === undefined ? {} : { timeReports }), ...(milestoneGaps === undefined ? {} : { milestoneGaps }) },
         counted,
         milestones,
+        ...(opened.returning === undefined ? {} : { returning: opened.returning }),
       }
     } catch (error) {
       const busy = sourceBusy(error)

@@ -19,5 +19,6 @@ The area is split by subtopic, a file each in `docs/trackers/`: read this table,
 | [`builtin.md`](trackers/builtin.md) | The built-in tracker: the model, tasks, journal, history, components, milestones, attachments |
 | [`copy.md`](trackers/copy.md) | The copy of the built-in tracker into another tracker and the switch to the copy's target |
 | [`import.md`](trackers/import.md) | Reading a project's whole history and the import into the built-in tracker |
+| [`return.md`](trackers/return.md) | The way back of a copied project: old numbers, the old key, the tasks' former names, a repeated copy |
 | [`tasks-server.md`](trackers/tasks-server.md) | The tasks server (`src/taskmcp/`): the tools, their limits on each tracker |
 | [`plugins.md`](trackers/plugins.md) | The Claude Code plugins of the trackers |

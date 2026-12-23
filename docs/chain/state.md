@@ -58,7 +58,7 @@ The built-in tracker (BTN-767, `docs/trackers.md`) keeps its tasks in the same s
 - With no saved order, the computed one is saved (BTN-1195), ranking the backlog and the own waiting blockers with the chain after a manual order (BTN-1199: a target without Backlog puts them into the chain, where unranked they would be new and go first).
 - The switch is refused while the chain runs or holds a task of the project (the current one, a released or shelved one, an open pull request).
 - Everything else that names a task by id — launches, `closed_tasks`, `merge_closes`, handoffs, questions — keeps the old id, linked to the new one by `tracker_export_tasks`.
-- The switch after an import into the built-in tracker (BTN-1405) is held by the same refusals. The tasks keep their numbers under the project's key, so ids change only where the source's own differ from `<key>-<number>`; those move the same way. The import's progress (`tracker_imports`, `tracker_import_tasks`) is the dispatcher's own until the switch, which drops it; the source's tasks are never written to.
+- The switch after an import into the built-in tracker (BTN-1405) is held by the same refusals. The tasks keep their numbers under the project's key, so ids change only where the source's own differ from `<key>-<number>`; those move the same way. A project coming back to its old tasks (BTN-1294, `docs/trackers/return.md`) gets its old key and numbers, so all its ids change; the ones it had in the tracker stay in `builtin_former_names`. The import's progress (`tracker_imports`, `tracker_import_tasks`) is the dispatcher's own until the switch, which drops it; the source's tasks are never written to.
 
 ## State files and the schema version (BTN-132)
 

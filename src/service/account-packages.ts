@@ -189,6 +189,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
           const id = Object.keys(readers.projects).find((each) => idPrefixOf(readers, each).toUpperCase() === prefix && servesTasks(ADAPTERS[readers.trackers[each]!]))
           return id === undefined ? null : { id, project: ownerOf(readers, id), prefix }
         },
+        nowOf: (key) => ctx.formerNames.nowOf(key),
         rulesOf: (reader) => ctx.readerRules(reader),
         sessionLabels: (reader) => {
           const { settings, projects } = ctx.configStore.current

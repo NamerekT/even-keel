@@ -5,6 +5,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { emptyChainState, type ChainState } from '../chain/model.js'
 import type { TrackerMove } from '../config-form.js'
+import { parseConfig } from '../config.js'
 import { NoticeError } from '../notice/notice.js'
 import type { PullRequest } from '../review/model.js'
 import { openDatabase } from '../storage/database.js'
@@ -178,6 +179,7 @@ function imports(
     say: (line) => lines.push(line),
     retryPausesMs: [0, 0],
     switching: {
+      config: () => parseConfig({ projects: [{ id: ABC, key: 'ABC', repo: '/repos/abc', tracker: 'huly' }] }),
       chain: () => chain,
       rename: (_project, names) => renames.push(names),
       move: (_project, move) => moves.push(move),
@@ -641,7 +643,7 @@ describe('the import into the built-in tracker', () => {
     expect(report).toMatchObject({ matched: true })
   })
 
-  it('refuses a project the built-in tracker already has tasks of', async () => {
+  it('refuses a project the built-in tracker already has tasks of that no copy took to the tracker it reads', async () => {
     await store.create({ project: ABC, title: 'left from before' })
     const { service } = imports(fakeSource().source)
     expect(await refusal(service.plan(ABC))).toBe('import.hadBuiltin')

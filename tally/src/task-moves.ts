@@ -18,21 +18,42 @@ where t.stage = 'marked' and t.new_key is not null and e.source_key is not null
   )
 order by e.source_key, t.number`
 
+// The names of the tasks in trackers their project came back from (step 102): to the built-in id, or, once the project
+// left again, to the last copy's. A name under the key the built-in project has now is a live task's own id.
+const FORMER = `
+with former as (
+  select f.name as old, f.at, p.key, b.number, c.new_key,
+    exists (select 1 from setting_values v where v.key = 'tracker' and v.project_id = f.project_id and v.qualifier = '' and v.value = $1) as here
+  from builtin_former_names f
+  join projects p on p.id = f.project_id
+  join builtin_tasks b on b.id = f.task_id
+  left join tracker_export_tasks c on c.project_id = f.project_id and c.task_id = f.task_id and c.stage = 'marked'
+),
+now as (select old, at, key, here, case when here then key || '-' || number else new_key end as task from former)
+select distinct on (old) old, task from now
+where task is not null and task <> old and not (here and regexp_replace(old, '-[0-9]+$', '') = upper(key))
+order by old, at desc`
+
 /**
- * The copied tasks of the projects switched off the built-in tracker, from Even Keel's state database (`source_key` of
- * step 50, `tracker_export_tasks` of BTN-1073). A database before step 50 has none.
+ * The moved tasks of the projects switched off the built-in tracker and back, from Even Keel's state database
+ * (`source_key` of step 50, `tracker_export_tasks` of BTN-1073, `builtin_former_names` of BTN-1294), an old id once: the
+ * last copy's says over an earlier name. A database before those steps has none.
  */
 export async function taskMoves(db: Queryable): Promise<TaskMove[]> {
-  const { rows } = await db.query<{ old: string; task: string }>(MOVES, [JSON.stringify(BUILTIN)]).catch(() => ({ rows: [] }))
-  return rows.map((row) => ({ old: row.old, task: row.task }))
+  const read = async (sql: string) => (await db.query<TaskMove>(sql, [JSON.stringify(BUILTIN)]).catch(() => ({ rows: [] }))).rows
+  const former = await read(FORMER)
+  const moves = new Map([...former, ...(await read(MOVES))].map((row) => [row.old, row.task]))
+  return [...moves].map(([old, task]) => ({ old, task }))
 }
 
 /**
- * $1 — `TaskMove[]`. Each link is kept (a project forgotten by Even Keel keeps its tasks' links), and the new task's
- * row, while no tracker gave it a title, takes the old task's.
+ * $1 — `TaskMove[]`. Each link is kept (a project forgotten by Even Keel keeps its tasks' links) until its old id is a
+ * task's id again: a project that came back has its first ids. The new task's row, while no tracker gave it a title,
+ * takes the old task's.
  */
 export const TASK_MOVES = `
 with x as (select old, task from jsonb_to_recordset($1::jsonb) as x(old text, task text)),
+again as (delete from task_moves where old_task in (select task from x) and old_task not in (select old from x)),
 moved as (
   insert into task_moves (old_task, task) select old, task from x
   on conflict (old_task) do update set task = excluded.task where task_moves.task is distinct from excluded.task

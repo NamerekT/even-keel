@@ -37,6 +37,7 @@ export class Board {
   constructor(private readonly kind: BoardKind = BOARD) {}
 
   readonly tasks = new Map<string, TrackerTask>()
+  private readonly removed = new Set<string>()
   readonly comments = new Map<string, string[]>()
   /** The files of each comment by its id, as `attach` added them. */
   readonly files = new Map<string, { name: string; data: string }[]>()
@@ -73,6 +74,13 @@ export class Board {
 
   status(id: string): string {
     return this.tasks.get(id)!.status.name
+  }
+
+  /** The user deletes the task on the tracker's page: the links to it go, its number is never given again. */
+  remove(id: string): void {
+    this.removed.add(id)
+    this.tasks.delete(id)
+    for (const task of this.tasks.values()) task.blockedBy = task.blockedBy.filter((each) => each !== id)
   }
 
   /** The user moves the task on the tracker's page. */
@@ -285,7 +293,7 @@ export class Board {
       list: async () => [],
       create: async (project, draft) => {
         const key = this.keys.get(project) ?? 'TASK'
-        const id = `${key}-${[...this.tasks.keys()].filter((each) => each.startsWith(`${key}-`)).length + 1}`
+        const id = `${key}-${[...this.tasks.keys(), ...this.removed].filter((each) => each.startsWith(`${key}-`)).length + 1}`
         this.tasks.set(id, fakeTask(id, { title: draft.title, parent: draft.parent }))
         return id
       },

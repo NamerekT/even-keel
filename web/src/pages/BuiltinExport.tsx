@@ -216,6 +216,7 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
             <SwitchField className="settings__field" label={t.transfer.historySummary} hint={t.transfer.historySummaryHint} checked={kept.history} disabled={fixed !== null || busy} onChange={setHistory} />
             {phase === 'pick' && plan !== null && (
               <>
+                {plan.earlier !== undefined && <p className="notice notice--warn">{t.transfer.earlier(plan.earlier, target.place === '' ? target.key : target.place)}</p>}
                 <TransferMoves counts={plan.counts} />
                 <TransferStatuses rows={plan.statuses} tracker={tracker} />
                 <Losses plan={plan} recheck={fixable ? () => setRecheck((count) => count + 1) : null} checking={checking} />
@@ -290,13 +291,14 @@ function checkNoticeOf(exported: ExportState): { tone: 'warn' | 'error'; text: s
  * "N of M" as the download meter shows its megabytes: the step the copy is at, a bar, the figures of that step (BTN-1194);
  * "Moved" once every task is through. An import (BTN-1406) has four steps of its own, without the marks.
  */
-export function Progress({ exported, direction = 'export' }: { exported: { progress: Partial<Record<ExportStep, number>>; total: number }; direction?: TransferDirection }) {
+export function Progress({ exported, direction = 'export' }: { exported: { progress: Partial<Record<ExportStep, number>>; total: number; back?: unknown }; direction?: TransferDirection }) {
   const steps = direction === 'export' ? EXPORT_STEPS : IMPORT_STEPS
   const { stage, step, done } = meterOf(exported.progress, exported.total, steps)
   const total = Math.max(exported.total, done)
   const own = direction === 'import' ? t.transfer.imports : null
   const name = stage === null ? t.transfer.progress : ((own?.stages as Partial<Record<ExportStep, string>> | undefined)?.[stage] ?? t.transfer.stages[stage])
-  const what = stage === null ? '' : own === null ? t.transfer.stageTips[stage] : own.stageTips[stage as ImportStep]
+  const created = own !== null && exported.back !== undefined && stage === 'created' ? own.back.created : null
+  const what = stage === null ? '' : own === null ? t.transfer.stageTips[stage] : (created ?? own.stageTips[stage as ImportStep])
   return (
     <div className="transfer__meter">
       {stage === null ? (

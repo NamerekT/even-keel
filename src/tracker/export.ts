@@ -153,6 +153,8 @@ export interface ExportPlan {
   /** In the order of the categories, then of the first task of each. */
   statuses: ExportStatusRow[]
   losses: ExportLoss[]
+  /** Tasks of an earlier move of the project left in the same place (BTN-1294): the new ones go beside them; absent — none. */
+  earlier?: number
 }
 
 const CATEGORIES: readonly StatusCategory[] = ['UnStarted', 'ToDo', 'Active', 'Won', 'Lost']

@@ -130,6 +130,11 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
     setError(null)
     load(task).then(
       (answer) => {
+        // Opened by a name the task had in a tracker its project left (BTN-1294): the address takes its key now.
+        if (answer !== null && answer.id !== task) {
+          if (live) onOpen(answer.id)
+          return
+        }
         rememberCard(project, task, answer)
         if (live) setCard(answer)
       },

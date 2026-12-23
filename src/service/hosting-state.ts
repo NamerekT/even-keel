@@ -68,6 +68,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     projectKeys: ctx.configStore.current.keys,
     projectLabels: projectLabels(ctx.configStore.current),
     taskPrefixes: Object.fromEntries(Object.keys(ctx.configStore.current.keys).map((project) => [project, idPrefixOf(ctx.configStore.current, project)])),
+    formerPrefixes: ctx.formerNames.prefixes(),
     demo: ctx.demo.view(),
     config: ctx.configStore.view(ctx.lockedReaders()),
     branchDrift: ctx.branches.view(),

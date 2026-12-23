@@ -14,7 +14,7 @@ import { ImportAuthors } from './ImportAuthors.js'
 import { importPhaseOf } from './importPhase.js'
 import { POLL_MS, usePolledState } from './polledState.js'
 import { HelpTip } from './settingsParts.js'
-import { checkMatched, Losses, shortKinds, TransferCheckTable, TransferFailure, TransferMoves, TransferStatuses } from './TransferPlan.js'
+import { checkMatched, Losses, shortKinds, TransferBack, TransferCheckTable, TransferFailure, TransferMoves, TransferStatuses } from './TransferPlan.js'
 import '../tools/addPackage.css'
 import { CloseIcon } from '../ui/icons.js'
 import './builtinExport.css'
@@ -50,7 +50,9 @@ export function BuiltinImportButton({ state, project, tracker }: { state: EvenKe
  * the key and the numbers stay — so it opens on the plan, read from the source as a whole; then the import's meter while
  * it runs in the service, "Continue" after a stop, "Read again" after a refused plan, and the check with the switch at
  * its end. Its state is the
- * service's, so a window opened again comes back to the step the import is at.
+ * service's, so a window opened again comes back to the step the import is at. A project that was on the built-in
+ * tracker before comes back to its old tasks (BTN-1294): the plan says what happens to them (`TransferBack`), and an old
+ * key another project has now is refused with a button that keeps the tracker's.
  */
 function BuiltinImportDialog({ project, tracker, onClose }: { project: string; tracker: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -62,6 +64,9 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
   const [planRefusal, setPlanRefusal] = useState<Notice | null>(null)
   // Each "Read again" after a refused plan asks the service anew (BTN-1460).
   const [planAsks, setPlanAsks] = useState(0)
+  // A project coming back whose old key another project has now keeps the tracker's (BTN-1294).
+  const [keepKey, setKeepKey] = useState(false)
+  const asked = { project, ...(keepKey ? { keepKey } : {}) }
   const [refusal, setRefusal] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const picks = useRef(0)
@@ -91,7 +96,7 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
   useEffect(() => {
     if (phase !== 'pick' || plan !== null || planRefusal !== null) return
     let live = true
-    quiet<ImportPlan>('builtin/import/plan', { project }).then(
+    quiet<ImportPlan>('builtin/import/plan', asked).then(
       (answer) => live && setPlan(answer),
       (reason) => live && setPlanRefusal(noticeOf(reason)),
     )
@@ -121,6 +126,10 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
     setPlanAsks((asks) => asks + 1)
     setTimeout(() => void read(), POLL_MS / 3)
   }
+  const keepSourceKey = () => {
+    setKeepKey(true)
+    readPlanAgain()
+  }
 
   const run = async (name: string, body: Record<string, unknown>) => {
     setBusy(true)
@@ -140,10 +149,10 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
     if (plan === null) return
     const authors = pickAuthor(plan.authors, author, as)
     setPlan({ ...plan, authors })
-    const asked = ++picks.current
-    quiet<ImportPlan>('builtin/import/plan', { project, authors: authorChoices(authors) }).then(
-      (answer) => asked === picks.current && setPlan(answer),
-      (reason) => asked === picks.current && setRefusal(noticeOf(reason)),
+    const turn = ++picks.current
+    quiet<ImportPlan>('builtin/import/plan', { ...asked, authors: authorChoices(authors) }).then(
+      (answer) => turn === picks.current && setPlan(answer),
+      (reason) => turn === picks.current && setRefusal(noticeOf(reason)),
     )
   }
   // "Move", "Continue" and "Repeat" alike: the service goes on from what it has, and a finished import passes again. The
@@ -152,14 +161,14 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
     picks.current += 1
     // A start past the kept read reads the source again: its meter shows meanwhile.
     setTimeout(() => void read(), POLL_MS / 3)
-    const answer = await run('builtin/import/start', phase === 'pick' && plan !== null ? { project, authors: authorChoices(plan.authors) } : { project })
+    const answer = await run('builtin/import/start', phase === 'pick' && plan !== null ? { ...asked, authors: authorChoices(plan.authors) } : { project })
     if (answer !== undefined) setImported(answer as ImportState)
   }
   // The switch takes minutes on a big project: the state is read on while it goes, for its meter.
   const switchOver = async (anyway: boolean) => {
-    const asked = run('builtin/import/switch', { project, ...(anyway ? { anyway } : {}) })
+    const switched = run('builtin/import/switch', { project, ...(anyway ? { anyway } : {}) })
     setTimeout(() => void read(), POLL_MS / 3)
-    if ((await asked) !== undefined) onClose()
+    if ((await switched) !== undefined) onClose()
     else void read()
   }
 
@@ -172,6 +181,9 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
   const checkNotice = phase === 'finished' ? checkNoticeOf(imported!, tracker) : null
   const matched = check !== null && checkMatched(check)
   const shownRefusal = stopped ?? (phase === 'pick' ? planRefusal : null)
+  const back = imported?.back ?? plan?.back
+  const lead = back === undefined ? t.transfer.imports.lead(tracker) : t.transfer.imports.back.lead(tracker, back.key)
+  const keyTaken = phase === 'pick' && planRefusal?.code === 'import.keyTaken' ? planRefusal.params.kept : null
 
   return (
     <dialog
@@ -188,7 +200,7 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
         <header className="add-package__head">
           <h2 id={heading} className="add-package__title transfer__title">
             {t.transfer.imports.title}
-            <HelpTip text={`${t.transfer.imports.lead(tracker)} ${t.transfer.imports.leadTip(tracker)}`} align="start" />
+            <HelpTip text={`${lead} ${t.transfer.imports.leadTip(tracker)}`} align="start" />
           </h2>
           <button type="button" className="panel__close" aria-label={t.common.close} onClick={onClose}>
             <CloseIcon />
@@ -198,6 +210,7 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
           <Loading busy={reading} label={t.transfer.imports.reading(tracker)} fit="block">
             {phase === 'pick' && plan !== null && (
               <>
+                {plan.back !== undefined && <TransferBack back={plan.back} tracker={tracker} />}
                 <TransferMoves counts={plan.counts} />
                 <TransferStatuses rows={plan.statuses} tracker={tracker} direction="import" />
                 <ImportAuthors authors={plan.authors} onPick={busy ? null : pick} />
@@ -249,8 +262,13 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
             </button>
           )}
           {phase === 'pick' && planRefusal !== null && (
-            <button type="button" className="button button--primary" disabled={busy} onClick={readPlanAgain}>
+            <button type="button" className={keyTaken === null ? 'button button--primary' : 'button'} disabled={busy} onClick={readPlanAgain}>
               {t.transfer.imports.readAgain}
+            </button>
+          )}
+          {keyTaken !== null && (
+            <button type="button" className="button button--primary" disabled={busy} onClick={keepSourceKey}>
+              {t.transfer.imports.back.keepKey(keyTaken)}
             </button>
           )}
           {phase === 'pick' && planRefusal === null && (

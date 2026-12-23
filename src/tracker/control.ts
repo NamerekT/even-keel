@@ -16,6 +16,8 @@ import { taskRunOf, type TaskRun } from '../sessions/runs.js'
 
 export interface TaskControlDeps {
   configuredProject(task: string): string | undefined
+  /** The key now of the task that had this one in a tracker its project left (`FormerNames`); `null` — none had. */
+  nowOf?(task: string): Promise<string | null>
   /** A session of the task is live: "To the backlog" would be a new way to touch it. */
   live(task: string): boolean
   linkFor(project: string, task: string): TrackerLink | undefined
@@ -52,6 +54,9 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
     return linkFor(project, task)
   }
 
+  /** The key to read the task by (BTN-1294): one no tracker gives now may be its former name. */
+  const readBy = async (task: string): Promise<string> => (configuredProject(task) === undefined ? ((await deps.nowOf?.(task)) ?? task) : task)
+
   // A refusal the tracker named itself (a Linear label group) goes to the page as it is; any other is a permission one.
   const refused = (link: TrackerLink, task: string, error: unknown): NoticeError => {
     console.error(`relabel: the labels of ${task} in ${link.name} are not changed; cause: ${englishOf(noticeOf(error))}`)
@@ -80,7 +85,8 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
   }
 
   return {
-    card: async (task) => {
+    card: async (named) => {
+      const task = await readBy(named)
       const project = configuredProject(task)
       const link = linkOf(project, task)
       if (link === undefined) return undefined
@@ -91,7 +97,8 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
         return cardOf(card, rulesOf(project!, task), can, milestones)
       })
     },
-    file: async (task, file) => {
+    file: async (named, file) => {
+      const task = await readBy(named)
       const project = configuredProject(task)
       const link = linkOf(project, task)
       if (link === undefined) return undefined

@@ -804,6 +804,14 @@ describe('task_update of several tasks (BTN-957)', () => {
     expect(lines[4]).toBe('ABC-3: priority → high')
   })
 
+  it('takes a task by the name it had in a tracker its project left, and answers with its key now (BTN-1294)', async () => {
+    tools = new TasksTools({ ...deps(), nowOf: async (key) => (key === 'OLD-42' ? 'ABC-1' : null) })
+    expect(await call('task_read', { key: 'old-42' })).toContain('# ABC-1 Parent')
+    expect(await call('task_comment', { key: 'OLD-42', text: 'Seen' })).toBe('ABC-1: comment added')
+    expect(await call('task_update', { keys: ['OLD-42'], priority: 'high' })).toBe('ABC-1: priority → high')
+    expect(await refusal(call('task_read', { key: 'OLD-7' }))).toContain('OLD-7 is not a task of this project')
+  })
+
   it('refuses the whole batch on an unknown name before anything is written', async () => {
     const refused = await refusal(call('task_update', { keys: ['ABC-1', 'ABC-2'], priority: 'high', milestone: 'v1' }))
     expect(refused).toMatch(/^there is no milestone "v1"/)

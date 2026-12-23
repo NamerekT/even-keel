@@ -394,6 +394,8 @@ export interface EvenKeelState {
   projectLabels: Record<string, string>
   /** The prefix of each project's task ids (`idPrefixOf`): its key, or its tracker project's where that is another one. */
   taskPrefixes: Record<string, string>
+  /** The prefixes of the names tasks had in trackers their projects left (BTN-1294): a card opens by such a key too. */
+  formerPrefixes?: readonly string[]
   /** The demo on the first run (BTN-776); `null` — there is none. Its project is in `projects` like any. */
   demo: import('./demo/model.js').DemoView | null
   config: ConfigView

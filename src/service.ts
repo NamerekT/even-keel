@@ -213,6 +213,7 @@ const context = {
   get setTaskRun() { return setTaskRun },
   get launchProfiles() { return launchProfiles },
   get taskRuns() { return taskRuns },
+  get formerNames() { return formerNames },
   get launchIn() { return launchIn },
   get launches() { return launches },
   get journal() { return journal },
@@ -415,6 +416,7 @@ const runKeySecret = await hubRunKey(db)
 const pendingCloses = new PendingCloses()
 /** What each task's sessions run on, set on its card (BTN-983), and the projects whose run labels are still to be moved. */
 const taskRuns = await hubBootstrap.assembleTaskRuns(context)
+const formerNames = await hubBootstrap.assembleFormerNames(context)
 /** The `rare:` lines already written and the pairs still open (BTN-814); unreadable rows only risk a repeated line. */
 rareEvents.restore(await loadRareEvents(db).catch((error: unknown) => {
   console.warn(`storage: the rare events not read: ${error instanceof Error ? error.message : String(error)}`)

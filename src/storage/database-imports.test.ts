@@ -20,7 +20,7 @@ it('step 71 keeps the name of a comment by another person and an import under wa
     expect(comments.map((each) => [each.author, each.name])).toEqual([['person', 'Jane Doe']])
     await insertRows(made, await rowsOf(frozen))
     expect(await rowsOf(made)).toEqual(await rowsOf(frozen))
-    await frozen.exec(STEPS[71]!) // step 74's column, read by today's rows
+    for (const step of [74, 102]) await frozen.exec(STEPS[step - 3]!) // their columns, read by today's rows
     const records = new ImportRecords(frozen)
     expect(await records.header(XYZ)).toMatchObject({ tracker: 'huly', key: 'XYZ', finishedAt: null, authors: [{ kind: 'person', name: 'Jane Doe', as: 'person' }, { kind: 'agent', as: 'agent' }] })
     expect((await records.rows(XYZ)).map((row) => [row.ref, row.number, row.stage, row.changes, row.seen])).toEqual([
@@ -28,7 +28,7 @@ it('step 71 keeps the name of a comment by another person and an import under wa
       ['huly-issue-8', 8, 'created', 0, null],
     ])
     await upgraded.exec(fixture(70))
-    await upgraded.exec(STEPS[68]!)
+    for (const step of [71, 102]) await upgraded.exec(STEPS[step - 3]!)
     expect(await new ImportRecords(upgraded).header(XYZ)).toBeNull()
   } finally {
     await Promise.all([frozen.close(), made.close(), upgraded.close()])

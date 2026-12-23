@@ -94,11 +94,12 @@ export const BUILTIN_QUERIES: Record<string, Query> = {
   // The reports of the project's finished transfers (BTN-1291).
   'builtin/transfers': async (deps, body) => ({ transfers: await exports(deps).transfers(projectOf(body)) }),
   'builtin/transfer': async (deps, body) => ({ report: await exports(deps).transfer(textOf(body.id, 'id')) }),
-  // The import of the project's whole history from its tracker (BTN-1405); `authors` — the plan's choices.
-  'builtin/import/plan': (deps, body) => imports(deps).plan(projectOf(body), authorsOf(body)),
+  // The import of the project's whole history from its tracker (BTN-1405); `authors` — the plan's choices, `keepKey` — a
+  // project coming back to its old tasks here keeps the source's key (BTN-1294).
+  'builtin/import/plan': async (deps, body) => imports(deps).plan(projectOf(body), authorsOf(body), keepKeyOf(body)),
   // Sent as the window closes while its plan is read (BTN-1453).
   'builtin/import/planStop': async (deps, body) => imports(deps).stopPlan(projectOf(body)),
-  'builtin/import/start': (deps, body) => imports(deps).start(projectOf(body), authorsOf(body)),
+  'builtin/import/start': async (deps, body) => imports(deps).start(projectOf(body), authorsOf(body), keepKeyOf(body)),
   'builtin/import/state': (deps, body) => imports(deps).state(projectOf(body)),
   'builtin/import/switch': async (deps, body) => {
     if (body.anyway !== undefined && typeof body.anyway !== 'boolean') throw fail('request.required', { field: 'anyway' })
@@ -129,6 +130,11 @@ function authorsOf(body: Record<string, unknown>): ImportAuthorChoice[] {
     if (kind === undefined || as === undefined || (item.name !== null && typeof item.name !== 'string')) throw fail('request.required', { field: 'authors' })
     return { kind, name: item.name, as }
   })
+}
+
+function keepKeyOf(body: Record<string, unknown>): boolean {
+  if (body.keepKey !== undefined && typeof body.keepKey !== 'boolean') throw fail('request.required', { field: 'keepKey' })
+  return body.keepKey === true
 }
 
 function targetOf(body: Record<string, unknown>): ExportTargetFields {

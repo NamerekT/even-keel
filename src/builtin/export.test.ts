@@ -455,6 +455,15 @@ describe('the switch after the copy (BTN-1074)', () => {
     expect(await exports.state(ABC)).toMatchObject({ target: null, running: false })
   })
 
+  it("counts an earlier move's tasks left in the same place, and none for another place (BTN-1294)", async () => {
+    await seed()
+    await db.exec(`delete from builtin_former_names; insert into builtin_former_names (project_id, tracker, place, number, name, task_id, present, at) values
+      ('${ABC}', 'github', 'example/repo', 5, 'GH-5', 't1', true, '2026-01-01'), ('${ABC}', 'github', 'example/repo', 6, 'GH-6', 't2', false, '2026-01-01')`)
+    const exports = exportsSwitching(fakeTarget(), switching().deps)
+    expect((await exports.plan(ABC, { ...TARGET, place: 'Example/Repo' })).earlier).toBe(1)
+    expect((await exports.plan(ABC, { ...TARGET, place: 'example/else' })).earlier).toBeUndefined()
+  })
+
   it('moves the project to the target and renames its copied tasks, once the copy is finished', async () => {
     await seed()
     const tracker = fakeTarget()

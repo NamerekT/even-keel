@@ -36,6 +36,27 @@ describe("taskMoves: the copied tasks of Even Keel's state database (BTN-1076)",
     expect(await taskMoves(state)).toEqual([{ old: 'ABC-5', task: 'GH-12' }])
   })
 
+  it('links the former names of a project that came back, over the next copy too, and the last copy says first (BTN-1294)', async () => {
+    await state.exec(`
+      insert into builtin_tasks (id, project_id, number, title, description, description_rev, status, priority, version, created_at, updated_at) values
+        ('b1', '${COPYING}', 1, 'One', '', 0, 'Todo', 'none', 1, '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z'),
+        ('b2', '${COPYING}', 2, 'Two', '', 0, 'Todo', 'none', 1, '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z');
+      insert into builtin_former_names (project_id, tracker, place, number, name, task_id, present, at) values
+        ('${COPYING}', 'github', 'example/other', 4, 'OLD-4', 'b1', true, '2026-11-02T00:00:00.000Z'),
+        ('${COPYING}', 'github', 'example/other', 5, 'OLD-5', 'b2', false, '2026-11-02T00:00:00.000Z'),
+        ('${COPYING}', 'github', 'example/third', 2, 'DEF-2', 'b1', true, '2026-11-02T00:00:00.000Z');`)
+    expect(await taskMoves(state)).toEqual([{ old: 'OLD-4', task: 'DEF-1' }, { old: 'OLD-5', task: 'DEF-2' }, { old: 'ABC-5', task: 'GH-12' }])
+    await state.exec(`
+      update setting_values set value = '"github"' where project_id = '${COPYING}';
+      update projects set key = 'GHO' where id = '${COPYING}';
+      delete from tracker_export_tasks where project_id = '${COPYING}';
+      insert into tracker_export_tasks (project_id, task_id, number, new_key, url, stage, marker, done, at) values
+        ('${COPYING}', 'b1', 1, 'GHO-8', null, 'marked', null, 0, '2026-11-12T09:04:00.000Z'),
+        ('${COPYING}', 'b2', 2, 'GHO-9', null, 'marked', null, 0, '2026-11-12T09:04:00.000Z');`)
+    const moves = Object.fromEntries((await taskMoves(state)).map((each) => [each.old, each.task]))
+    expect(moves).toEqual({ 'ABC-5': 'GH-12', 'OLD-4': 'GHO-8', 'OLD-5': 'GHO-9', 'DEF-1': 'GHO-8', 'DEF-2': 'GHO-9' })
+  })
+
   it('reads none from a database before step 50', async () => {
     const old = await PGlite.create()
     try {
@@ -93,5 +114,10 @@ describe('the sessions of an old id count for the new one (BTN-1076)', () => {
   it('keeps a link once Even Keel no longer gives it', async () => {
     await move([{ old: 'ABC-6', task: 'GH-13' }])
     expect(await sessionTasks()).toEqual({ before: 'GH-12', after: 'GH-12', other: 'GH-13' })
+  })
+
+  it('gives every session the first id once the project came back (BTN-1294)', async () => {
+    await move([{ old: 'GH-12', task: 'ABC-5' }, { old: 'GH-13', task: 'ABC-6' }])
+    expect(await sessionTasks()).toEqual({ before: 'ABC-5', after: 'ABC-5', other: 'ABC-6' })
   })
 })

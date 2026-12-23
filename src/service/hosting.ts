@@ -201,6 +201,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'tallyMode'
   | 'taskNote'
   | 'taskRuns'
+  | 'formerNames'
   | 'tasksByProject'
   | 'runOfTask'
   | 'launchProfiles'
@@ -247,7 +248,10 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     places: () => builtinPlaces(ctx.configStore.current),
     filesDir: attachmentsDirOf(stateDirOf()),
     connect: (project, target) => connectExportTarget(ADAPTERS, ctx.profiles.current(), BUILTIN, project, target, ctx.TRACKER_CHECK_MS),
-    refresh: (project) => ctx.refreshProject(project),
+    refresh: async (project) => {
+      await ctx.formerNames.load()
+      return ctx.refreshProject(project)
+    },
     event: (draft) => ctx.eventLog.add(draft),
     trackerTitle: (kind) => ADAPTERS[kind]?.title ?? kind,
     switching: {
@@ -270,9 +274,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     db: ctx.db,
     filesDir: attachmentsDirOf(stateDirOf()),
     open: (project) => connectImportSource(ADAPTERS, ctx.profiles.current(), ctx.configStore.current, BUILTIN, project, ctx.TRACKER_CHECK_MS),
-    refresh: (project) => ctx.refreshProject(project),
+    refresh: async (project) => {
+      await ctx.formerNames.load()
+      return ctx.refreshProject(project)
+    },
     event: (draft) => ctx.eventLog.add(draft),
     switching: {
+      config: () => ctx.configStore.current,
       chain: () => ctx.dispatcher.state,
       rename: (project, names) => {
         ctx.dispatcher.rename(project, names)
@@ -855,6 +863,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return home === undefined ? null : ctx.models.of(home)
     },
     tasks: taskControl({
+      nowOf: (task) => ctx.formerNames.nowOf(task),
       configuredProject: ctx.configuredProject, linkFor: ctx.linkFor, disabled: (reader) => disabledNotice(ctx.profiles.disabledFor(reader)), rulesOf: ctx.rulesOf, readerFor: ctx.readerFor, refreshers: ctx.refreshers, readerTasks: ctx.readerTasks, refreshProject: ctx.refreshProject,
       live: (task) => holdsTask(ctx.machineLink.sessions.liveView(task)),
       pollReviews: (project) => ctx.dispatcher.pollReviews(project),
@@ -870,7 +879,11 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         linkOf: ctx.linkOf,
         prefixOf: (reader) => idPrefixOf(readersOf(ctx.configStore.current), reader),
         feedOf: (reader) => (readersOf(ctx.configStore.current).owners[reader] === undefined ? undefined : readerLabel(ctx.configStore.current, reader)),
-        moved:(text, projects) => movedByOldId(ctx.db, text, Object.fromEntries(projects.map((project) => [project, ctx.configStore.current.keys[project] ?? project]))),
+        moved: async (text, projects) => {
+          const former = await ctx.formerNames.find(text)
+          const copied = await movedByOldId(ctx.db, text, Object.fromEntries(projects.map((project) => [project, ctx.configStore.current.keys[project] ?? project])))
+          return former === null || !projects.includes(former.project) ? copied : [...copied, former]
+        },
       },
     }),
     changelog: async (project, milestone, op) => {

@@ -105,7 +105,7 @@ Every task moves, closed ones too; a status becomes the built-in one of its cate
 - `timeReports` where the tracker keeps them (`ImportSource.timeReports`);
 - `milestones` with the fields of `milestoneGaps` as its names (the window names them by `milestoneFields`).
 
-A project the built-in tracker already has tasks of, and no import wrote, is refused with `import.hadBuiltin`: it was on the built-in tracker, and a way back is not built yet.
+A project that left the built-in tracker by a copy comes back to its old tasks: [`return.md`](return.md). Old tasks no copy to that tracker accounts for refuse the plan with `import.hadBuiltin`.
 
 ### The plan's read (BTN-1452)
 

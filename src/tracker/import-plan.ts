@@ -42,6 +42,24 @@ export interface ImportPlan extends ExportPlan {
   counts: ImportCounts
   /** By how much each wrote, the most first. */
   authors: ImportPlanAuthor[]
+  /** The project was on the built-in tracker before (BTN-1294); absent — it was not. */
+  back?: ImportBack
+}
+
+/** What a project's way back to the built-in tracker does to its old tasks there (BTN-1294). */
+export interface ImportBack {
+  /** The key the project gets: its old one, else the source's. */
+  key: string
+  /** Tasks that come back to their old numbers. */
+  returned: number
+  /** Tasks made in the source since: they get the next free numbers. */
+  fresh: number
+  /** Old tasks no copy was made of: nothing of them changes. */
+  stay: number
+  /** Old tasks whose copy the source has no more, by their ids here: the open ones are canceled. */
+  gone: string[]
+  /** The new number of each task made there. */
+  numbers: { from: string; to: string }[]
 }
 
 /** A project's import as the page sees it (`builtin/import/state`). */
@@ -67,6 +85,8 @@ export interface ImportState {
   switching: ImportSwitching | null
   /** The plan's read of the source going on (BTN-1452); `null` — none. */
   planning: ImportPlanning | null
+  /** The way back of a project that was on the built-in tracker (BTN-1294); absent — an ordinary import. */
+  back?: ImportBack
 }
 
 /** The plan's read: `done` tasks of the `total` the source gave; `total` is 0 until it gave its list. */
@@ -104,6 +124,12 @@ export function importedStatus(status: TaskStatus): TaskStatus {
   return BUILTIN_STATUSES.find((each) => each.name === name) ?? BUILTIN_STATUSES[1]!
 }
 
+/** The built-in status the import gives the task: a returned one's is settled already (BTN-1294). */
+export function statusGiven(task: Pick<ImportTask, 'status' | 'returned'>): TaskStatus {
+  const own = task.returned === undefined ? undefined : BUILTIN_STATUSES.find((each) => each.name === task.returned!.status)
+  return own ?? importedStatus(task.status)
+}
+
 const authorKey = (kind: ImportAuthorKind, name: string | null) => `${kind}\u0000${name ?? ''}`
 
 /**
@@ -137,7 +163,7 @@ export function importOrder<T extends { task: ImportTask }>(tasks: readonly T[])
 export async function countTasks(source: ImportSource, progress?: (done: number, total: number) => void): Promise<CountedTask[]> {
   return readTasks(source, await source.tasks(), progress, async (task) => {
     const [comments, changes, files] = await Promise.all([source.comments(task.ref), source.changes?.(task.ref) ?? [], source.files(task.ref)])
-    return { task, comments: comments.map((each) => each.author), changes: changes.map((each) => each.author), files: distinctFiles(files).length }
+    return { task, comments: comments.map((each) => each.author), changes: changes.map((each) => each.author), files: distinctFiles(files).filter((file) => file.here !== true).length }
   })
 }
 
@@ -212,7 +238,7 @@ export function importPlan(
     changes: sum((each) => each.changes.length),
   }
   return {
-    tasks: moving.map(({ task }) => ({ id: task.id, title: task.title, status: importedStatus(task.status).name })),
+    tasks: moving.map(({ task }) => ({ id: task.id, title: task.title, status: statusGiven(task).name })),
     counts,
     statuses: statusesOf(moving.map((each) => each.task)),
     losses,
@@ -245,10 +271,11 @@ function authorsOf(moving: readonly CountedTask[], choices: readonly ImportAutho
 function statusesOf(tasks: readonly ImportTask[]): ExportStatusRow[] {
   const rows = new Map<string, ExportStatusRow>()
   for (const task of tasks) {
-    const key = `${task.status.category}\u0000${task.status.name}`
+    const target = statusGiven(task)
+    const key = `${task.status.category}\u0000${task.status.name}\u0000${target.name}`
     const row = rows.get(key)
     if (row !== undefined) row.tasks += 1
-    else rows.set(key, { name: task.status.name, category: task.status.category, tasks: 1, target: importedStatus(task.status) })
+    else rows.set(key, { name: task.status.name, category: task.status.category, tasks: 1, target })
   }
   return [...rows.values()].sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category))
 }

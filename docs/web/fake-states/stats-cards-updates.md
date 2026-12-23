@@ -65,6 +65,7 @@ Open with `npm run shot -- '/p/ABC?tracker=builtin&chain=idle&export=done' --cli
 - `failed` — stopped at the attachments step, three tasks through it, the band naming the task, the stage, the file and the reason (BTN-1455; wait for `dialog .notice--error`).
 - `done` — every task through, the switch waits (a switch turns the project to the profile's tracker); `held` — through, the switch refused while the chain works on the project, its current task and two released ones each a link to its card (BTN-1459); `mismatch` — through with a check short of two attachments until "Repeat" (BTN-1291).
 - `reports` — the Tracker tab lists two transfer reports, the second switched past a check that did not match.
+- `again` — the plan of a filled target warns of 24 tasks an earlier move left in the same place (BTN-1294).
 - `long` — the history loss counts every task, so with `chain=long` its tip lists 20 keys and "and N more" (BTN-1189).
 - The switch "Move the closed tasks too" (BTN-1289) adds the closed tasks to the plan, Done and Canceled as their own status rows, and drops the plan's link loss. With `card=builtin&export=done` a card's parent and related tasks say "Moved to ABCGH-…".
 
@@ -74,7 +75,8 @@ ABC on Huly. Open with `npm run shot -- '/p/ABC?chain=idle&import=done' --click 
 
 - Without `import`: the plan is read once, 120 ms a task with the meter "Read N of M", and a later ask answers at once (BTN-1452); the window closed mid-read drops it (`builtin/import/planStop`, BTN-1453), so the next one reads from 0. The plan leaves behind two tasks' links to another project, the time reports and the milestones' closing time (BTN-1436), and has four authors (an agent without a name, the user, two people, one with a long name; BTN-1416) whose picks the plan answers with and the first start keeps. "Move" passes a task through a step each 300 ms, four steps, then checks a task a step with the meter "Check N of M" (BTN-1461).
 - `reading` — the read held at 40 % (wait for `.transfer__meter`) with the note to keep the window open; `checking` — the run through, its check at 40 %.
-- `refused` — the plan refuses a project that had built-in tasks (`import.hadBuiltin`); `running` — an import runs from the start.
+- `refused` — the plan refuses a project whose old tasks here cannot be matched (`import.hadBuiltin`); `running` — an import runs from the start.
+- `return` — the project was on the built-in tracker as DEMO: the plan opens with the old tasks' block, two tasks gone from Huly under it (BTN-1294); `keyTaken` — the same, refused as another project has DEMO by now, until "Keep the key ABC".
 - `failed` — stopped at the attachments step, the band naming the task (a link to its Huly card), the stage, the file and a reason with no message of its own (`StorageError (HTTP 503)`; BTN-1455; wait for `dialog .notice--error`).
 - `done` — through, the switch waits (a switch turns ABC to the built-in tracker and lists its report under "Transfers"); `held` — the switch refused while the chain works on the project; `mismatch` — a check short of two attachments until "Repeat".
 - `switching` — the switch goes on (BTN-1432): the last pass over three tasks, the check of every task, then the move, a step each 300 ms, the window showing the stage with its count.

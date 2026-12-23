@@ -12,6 +12,7 @@ import { atStage, stackOf, stopExtras } from '../tracker/transfer-stop.js'
 import type { TrackerPlace } from '../tracker/source.js'
 import { checkExport, checkMatched, repairExport, type TransferReport, type TransferSummary } from '../tracker/transfer-check.js'
 import { ExportRecords, type ExportHeader, type ExportTargetFields } from './export-store.js'
+import { copiesLeft, placeName } from './former-names.js'
 import { TransferReports } from './transfer-store.js'
 import { whileExporting } from './exporting.js'
 import { checkMove, switchTracker, type SwitchDeps, type Switched } from './switch.js'
@@ -169,7 +170,10 @@ export class BuiltinExports {
     this.checkTarget(project, fields)
     const target = await this.deps.connect(project, fields)
     try {
-      return await exportPlan(source, target)
+      const plan = await exportPlan(source, target)
+      const tracker = this.deps.switching?.profiles().profiles.find((each) => each.id === fields.profile)?.kind
+      const earlier = tracker === undefined ? 0 : await copiesLeft(this.deps.db, project, { tracker, place: placeName(fields) })
+      return earlier === 0 ? plan : { ...plan, earlier }
     } finally {
       await target.close().catch(() => {})
     }

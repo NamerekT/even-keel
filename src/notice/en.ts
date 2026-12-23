@@ -875,7 +875,11 @@ export const en = {
   'switch.notCopied': (p: { tasks: string[] }) => `These open tasks were not copied and would be lost: ${list(p.tasks)}. Copy the tasks again to bring them over, then switch.`,
   'switch.held': (p: { key: string }) => `${p.key} stays on its tracker while the chain works on it`,
   // The import into the built-in tracker (BTN-1405).
-  'import.hadBuiltin': () => 'This project was on Even Keel\'s own tracker before, and its tasks are still there. Moving them back will come in a later version.',
+  'import.hadBuiltin': () =>
+    'Even Keel still has this project\'s old tasks, but they were not copied to the tracker project it reads now. Point the project at the one they were copied to, then import.',
+  // A project coming back whose old key was taken meanwhile (BTN-1294); the plan's window gives "Keep the key".
+  'import.keyTaken': (p: { prefix: string; other: string; kept: string }) =>
+    `The project would get its old key ${p.prefix} back, but the tasks of ${p.other} are named ${p.prefix}-… now. Give ${p.other} another key, or keep the key ${p.kept} for this project.`,
   'import.builtin': () => 'This project\'s tasks are already on Even Keel\'s own tracker: there is nothing to import.',
   'import.otherTracker': (p: { tracker: string }) => `Part of the tasks were already imported from another tracker. Finish that import before importing from ${p.tracker}.`,
   'import.none': (p: { tracker: string }) => `The import from ${p.tracker} is not built yet. It will come in a later version.`,

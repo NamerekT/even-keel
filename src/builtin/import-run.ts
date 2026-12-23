@@ -1,15 +1,16 @@
 import { inTransaction, type Db, type Tx } from '../storage/database.js'
 import type { ChangeAuthor } from '../tracker/history.js'
 import { sameName } from '../chain/rules.js'
-import { withBefore, type ImportComment, type ImportGone, type ImportImage, type ImportLink, type ImportMilestone, type ImportSource, type ImportTask } from '../tracker/import.js'
-import { importedAuthor, importedStatus, importOrder, type ImportAuthorChoice } from '../tracker/import-plan.js'
+import { withBefore, type ImportComment, type ImportGone, type ImportImage, type ImportLink, type ImportMilestone, type ImportMilestoneField, type ImportSource, type ImportTask, type ReturnBase } from '../tracker/import.js'
+import { importedAuthor, importOrder, statusGiven, type ImportAuthorChoice } from '../tracker/import-plan.js'
 import { isOpen } from '../tracker/model.js'
 import { errorText } from '../tracker/error-text.js'
 import { atStage } from '../tracker/transfer-stop.js'
 import { componentIdOf } from './components.js'
 import { BuiltinFiles, fileUrl } from './files.js'
 import { logTask, SERVICE_AUTHOR, writerOf } from './history-log.js'
-import { importMilestone, milestoneIdOf } from './milestones.js'
+import { cancelGone, type ReturnFacts } from './import-return.js'
+import { importMilestone, listMilestones, milestoneIdOf } from './milestones.js'
 import { BuiltinStore, type TaskKey } from './store.js'
 import { estimateOf } from './task-rows.js'
 
@@ -20,8 +21,8 @@ import { estimateOf } from './task-rows.js'
  * The progress is kept by `ImportLog`, so a repeat goes on from where a failure stopped it.
  */
 
-/** Each task's last finished stage. */
-export const IMPORT_STAGES = ['created', 'linked', 'attached', 'journaled', 'done'] as const
+/** Each task's last finished stage; `pending` — a way back gave the task its number here and wrote nothing yet (BTN-1294). */
+export const IMPORT_STAGES = ['pending', 'created','linked', 'attached', 'journaled', 'done'] as const
 export type ImportStage = (typeof IMPORT_STAGES)[number]
 
 /**
@@ -46,6 +47,8 @@ export interface ImportRow {
   changes: number
   /** The source as the last check saw the task; `null` — not checked yet. */
   seen: ImportSeen | null
+  /** What a task that comes back was here before (BTN-1294); absent — a task the import made. */
+  base?: ReturnBase
 }
 
 /** A task of the source at a check: its time of change and its counts, for a last pass that passes over it (BTN-1432). */
@@ -75,6 +78,8 @@ export interface ImportRun {
   filesDir?: string
   authors: readonly ImportAuthorChoice[]
   log: ImportLog
+  /** The way back of a project that was here before (BTN-1294), `source` seen through `returningSource`; `title` — the source's name. */
+  returning?: { facts: ReturnFacts; title: string }
   /** A line of the service log, in English. */
   say?: (line: string) => void
   /** Called as each task the call takes is through: how many of how many. */
@@ -90,6 +95,10 @@ export const unchanged = (task: ImportTask, row: ImportRow | undefined): boolean
  * the stage it reached. With `sync` — the last pass before the switch — a task through already gets what changed in the
  * source since: its fields, new links, attachments, comments and changes; one whose time of change stayed as the last
  * check saw it is passed over (BTN-1432). Answers how many tasks the call took.
+ *
+ * On a way back (`returning`, BTN-1294) every number is kept before anything is written, since the free ones are given
+ * in the source's order; a task that comes back gets its fields in place of a create, and one whose copy is gone from
+ * the source is canceled.
  */
 export async function runImport(run: ImportRun, sync = false): Promise<number> {
   const { source, db, project, log, say = () => {} } = run
@@ -122,19 +131,31 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
       if (!known && component !== '') await storeAt(Date.now()).saveComponent(project, null, { name: component, description: '' })
     })
   }
-  await importMilestones(db, project, await atStage({ stage: 'milestones', task: null }, () => source.milestones()), tasks, sync)
+  const milestones = await atStage({ stage: 'milestones', task: null }, () => source.milestones())
+  await importMilestones(db, project, milestones, tasks, sync || run.returning !== undefined, run.returning === undefined ? [] : (source.milestoneGaps ?? []))
 
+  if (run.returning !== undefined) {
+    for (const task of tasks) {
+      if (rows.has(task.ref)) continue
+      const base = task.returned?.base
+      await atStage({ stage: 'create', task: task.id }, () =>
+        save({ ref: task.ref, number: task.number, stage: 'pending', done: 0, files: {}, changes: 0, seen: null, ...(base === undefined ? {} : { base }) }),
+      )
+    }
+  }
   for (const task of tasks) {
-    if (rows.has(task.ref)) continue
+    const kept = rows.get(task.ref)
+    if (kept !== undefined && kept.stage !== 'pending') continue
     await atStage({ stage: 'create', task: task.id }, async () => {
+      if (task.returned !== undefined) await setFields(db, project, task, parentOf(task), storeAt(Date.now()))
       // A create that stopped before its row was saved left the task: it is not made twice.
-      if ((await storeAt(task.createdAt).get(keyOf(task))) === undefined) {
+      else if ((await storeAt(task.createdAt).get(keyOf(task))) === undefined) {
         await storeAt(task.createdAt, writer(task.createdBy)).create({
           project,
           number: task.number,
           title: task.title.trim() === '' ? task.id : task.title,
           description: task.description,
-          status: importedStatus(task.status).name,
+          status: statusGiven(task).name,
           priority: task.priority,
           milestone: task.milestone,
           component: task.component === null || task.component.trim() === '' ? null : task.component,
@@ -142,9 +163,13 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
           estimate: task.estimate,
         })
       }
-      await setParent(db, project, task.number, own(task.parent)?.number ?? null)
-      await save({ ref: task.ref, number: task.number, stage: 'created', done: 0, files: {}, changes: 0, seen: null })
+      await setParent(db, project, task.number, parentOf(task))
+      await save({ ...(kept ?? { ref: task.ref, number: task.number, done: 0, files: {}, changes: 0, seen: null }), stage: 'created' })
     })
+  }
+  if (run.returning !== undefined) {
+    const { facts, title } = run.returning
+    await atStage({ stage: 'create', task: null }, () => cancelGone(storeAt(Date.now()), project, facts, tasks, title))
   }
   await fillLabelMeanings()
 
@@ -173,10 +198,10 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
   for (const { task, row } of at('done')) {
     // A task the stages above took now has all the source gave.
     if (!throughBefore.has(task.ref) || unchanged(task, row)) continue
-    await atStage({ stage: 'fields', task: task.id }, () => setFields(db, project, task, own(task.parent)?.number ?? null, storeAt(Date.now())))
+    await atStage({ stage: 'fields', task: task.id }, () => setFields(db, project, task, parentOf(task), storeAt(Date.now())))
     await links(task)
     await attach(task, row)
-    const posted = await atStage({ stage: 'journal', task: task.id }, async () => (await storeAt(Date.now()).comments(keyOf(task))).length)
+    const posted = await atStage({ stage: 'journal', task: task.id }, async () => (await storeAt(Date.now()).comments(keyOf(task))).length - (row.base?.comments ?? 0))
     await journal(task, rows.get(task.ref)!, posted)
     await history(task, rows.get(task.ref)!)
     await dated(task)
@@ -196,8 +221,15 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
     }
   }
 
+  function parentOf(task: ImportTask): number | null {
+    return own(task.parent)?.number ?? task.returned?.parent ?? null
+  }
+
   function links(task: ImportTask): Promise<void> {
-    return atStage({ stage: 'links', task: task.id }, () => linkTask(db, project, task, own))
+    return atStage({ stage: 'links', task: task.id }, async () => {
+      if (task.returned !== undefined) await unlinkTask(db, project, task, own, new Set(tasks.flatMap((each) => (each.returned === undefined ? [] : [each.number]))))
+      await linkTask(db, project, task, own)
+    })
   }
 
   /**
@@ -266,7 +298,7 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
   async function writeHistory(task: ImportTask, row: ImportRow): Promise<void> {
     if (source.changes === undefined) {
       if (row.changes > 0 || task.closedAt === null || isOpen(task.status)) return
-      await writeChanges(db, project, task.number, [{ at: task.closedAt, author: SERVICE_AUTHOR, field: 'status', from: null, to: importedStatus(task.status).name }])
+      await writeChanges(db, project, task.number, [{ at: task.closedAt, author: SERVICE_AUTHOR, field: 'status', from: task.returned?.base.status ?? null, to: statusGiven(task).name }])
       await save({ ...row, changes: 1 })
       return
     }
@@ -300,12 +332,22 @@ export function commentBody(comment: ImportComment, files: Readonly<Record<strin
 
 /**
  * The source's milestones before the tasks, so a task finds its own (BTN-1436); the last pass sets an existing one's
- * fields again. A closed milestone the source gives no closing time of takes the last closing of its tasks.
+ * fields again. A closed milestone the source gives no closing time of takes the last closing of its tasks. `keeps` — the
+ * fields the source has none of: a milestone here before keeps its own (BTN-1294).
  */
-async function importMilestones(db: Db, project: string, milestones: readonly ImportMilestone[], tasks: readonly ImportTask[], update: boolean): Promise<void> {
+async function importMilestones(db: Db, project: string, milestones: readonly ImportMilestone[], tasks: readonly ImportTask[], update: boolean, keeps: readonly ImportMilestoneField[]): Promise<void> {
   const stamp = { at: new Date().toISOString(), writer: writerOf(SERVICE_AUTHOR) }
-  for (const milestone of milestones) {
-    if (milestone.name.trim() === '') continue
+  const here = keeps.length === 0 ? [] : await listMilestones(db, project)
+  for (const each of milestones) {
+    if (each.name.trim() === '') continue
+    const had = here.find((one) => sameName(one.name, each.name))
+    const milestone: ImportMilestone = {
+      ...each,
+      ...(had !== undefined && keeps.includes('date') && { date: had.date }),
+      ...(had !== undefined && keeps.includes('status') && { status: had.status }),
+      ...(had !== undefined && keeps.includes('description') && { description: had.description }),
+      ...(had?.closedAt != null && keeps.includes('closedAt') && { closedAt: Date.parse(had.closedAt) }),
+    }
     const closings = tasks.flatMap((task) => (task.closedAt !== null && task.milestone !== null && sameName(task.milestone, milestone.name) ? [task.closedAt] : []))
     const closedAt = milestone.closedAt ?? (closings.length === 0 ? null : Math.max(...closings))
     const { name, date, status, description } = milestone
@@ -347,6 +389,30 @@ async function linkTask(db: Db, project: string, task: ImportTask, own: (link: I
   })
 }
 
+/**
+ * Takes off the links of a task that came back which its copy has no more (BTN-1294), with no history: the source's
+ * change log carries it. Only between two tasks that came back (`returned`, by number), and only of a kind the copy
+ * carried: any other link never left.
+ */
+async function unlinkTask(db: Db, project: string, task: ImportTask, own: (link: ImportLink | null) => ImportTask | null, returned: ReadonlySet<number>): Promise<void> {
+  const numbers = (links: readonly ImportLink[]) => new Set(links.flatMap((link) => own(link)?.number ?? []))
+  const has = { blocks: numbers(task.blocks), blockedBy: numbers(task.blockedBy), relates: numbers(task.related) }
+  await inTransaction(db, async (tx) => {
+    const { rows } = await tx.query<{ from_id: string; to_id: string; kind: 'blocks' | 'relates'; out: boolean; other: number }>(
+      `select r.from_id, r.to_id, r.kind, r.from_id = t.id as out, o.number as other
+         from builtin_tasks t join builtin_relations r on r.from_id = t.id or r.to_id = t.id
+         join builtin_tasks o on o.id = case when r.from_id = t.id then r.to_id else r.from_id end and o.project_id = t.project_id
+        where t.project_id = $1 and t.number = $2`,
+      [project, task.number],
+    )
+    for (const row of rows) {
+      const kept = row.kind === 'relates' ? has.relates : row.out ? has.blocks : has.blockedBy
+      if (task.returned!.keeps[row.kind] || !returned.has(row.other) || kept.has(row.other)) continue
+      await tx.query('delete from builtin_relations where from_id = $1 and to_id = $2 and kind = $3', [row.from_id, row.to_id, row.kind])
+    }
+  })
+}
+
 /** The description with its pictures pointing at their attachments, with no history: it is the source's text. */
 async function rewriteDescription(db: Db, project: string, number: number, text: string): Promise<void> {
   await db.query('update builtin_tasks set description = $3 where project_id = $1 and number = $2 and description <> $3', [project, number, text])
@@ -382,7 +448,7 @@ async function setFields(db: Db, project: string, task: ImportTask, parent: numb
     await tx.query(
       `update builtin_tasks set title = $3, status = $4, priority = $5, estimate = $6, milestone_id = $7, component_id = $8
         where project_id = $1 and number = $2`,
-      [project, task.number, task.title.trim() === '' ? task.id : task.title.trim(), importedStatus(task.status).name, task.priority, estimateOf(task.estimate), milestone, component],
+      [project, task.number, task.title.trim() === '' ? task.id : task.title.trim(), statusGiven(task).name, task.priority, estimateOf(task.estimate), milestone, component],
     )
   })
   await setParent(db, project, task.number, parent)

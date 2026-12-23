@@ -107,6 +107,13 @@ export function switchHolds(state: Readonly<ChainState>, project: string, kept: 
  * Asked before the config's own checks: a feed's `config.feedPrefix` would name the clash without saying what to do.
  */
 export function checkPrefix(config: EvenKeelConfig, project: string, move: TrackerMove): void {
+  const { prefix, other } = prefixAfter(config, project, move)
+  if (idPrefixOf(config, project).toLowerCase() === prefix.toLowerCase()) throw fail('switch.samePrefix', { prefix })
+  if (other !== null) throw fail('switch.prefixTaken', { prefix, other })
+}
+
+/** The prefix the project's tasks get by the move and the other project or feed whose tasks have it already; `null` — none. */
+export function prefixAfter(config: EvenKeelConfig, project: string, move: TrackerMove): { prefix: string; other: string | null } {
   const readers = readersOf(config)
   const place = move.trackerProject ?? undefined
   const moved = {
@@ -115,9 +122,6 @@ export function checkPrefix(config: EvenKeelConfig, project: string, move: Track
     trackerProjects: Object.fromEntries([...Object.entries(readers.trackerProjects).filter(([id]) => id !== project), ...(place === undefined ? [] : [[project, place]])]),
   }
   const prefix = idPrefixOf(moved, project)
-  const same = (other: string) => other.toLowerCase() === prefix.toLowerCase()
-  if (same(idPrefixOf(config, project))) throw fail('switch.samePrefix', { prefix })
-  const other = Object.keys(readers.projects).find((reader) => reader !== project && same(idPrefixOf(readers, reader)))
-  if (other === undefined) return
-  throw fail('switch.prefixTaken', { prefix, other: readerLabel(config, other) })
+  const other = Object.keys(readers.projects).find((reader) => reader !== project && idPrefixOf(readers, reader).toLowerCase() === prefix.toLowerCase())
+  return { prefix, other: other === undefined ? null : readerLabel(config, other) }
 }

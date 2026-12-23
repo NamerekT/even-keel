@@ -40,6 +40,13 @@ describe('which keys of a chat name a task (BTN-2027)', () => {
     expect(own).toHaveBeenCalledWith(['APP-7', 'APP-9'])
   })
 
+  it('knows the name a task had in a tracker its project left, with no call (BTN-1294)', async () => {
+    const external = vi.fn(async () => [])
+    const { deps } = fixture(external)
+    expect(await knownTasks({ ...deps, nowOf: async (task) => (task === 'OLD-42' ? 'EXT-1' : null) }, ['OLD-42', 'OLD-7'])).toEqual(['OLD-42'])
+    expect(external).not.toHaveBeenCalled()
+  })
+
   it('leaves out a key of no project and anything that is no key, with no call at all', async () => {
     const external = vi.fn(async () => [])
     const { deps, own } = fixture(external)

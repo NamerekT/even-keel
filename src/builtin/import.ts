@@ -1,5 +1,6 @@
 import type { ChainState } from '../chain/model.js'
 import type { TrackerMove } from '../config-form.js'
+import { idPrefixOf, type EvenKeelConfig } from '../config.js'
 import type { EventDraft, EventLevel, EventPlace } from '../event-log/model.js'
 import { englishOf, fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { Db } from '../storage/database.js'
@@ -10,18 +11,21 @@ import { abortableSource, retryingSource } from '../tracker/import-retry.js'
 import { errorText } from '../tracker/link.js'
 import { checkImport, checkMatched, sourceCounts, type ImportedTask, type TransferCheck } from '../tracker/transfer-check.js'
 import { atStage, stackOf, stopExtras } from '../tracker/transfer-stop.js'
-import { PlanReads } from './import-reading.js'
+import { ExportRecords } from './export-store.js'
+import { PlanReads, type PlanRead } from './import-reading.js'
+import { backOf, formerPlaceOf, hadBuiltin, returnFacts, returningSource, settleReturn, type OpenedReturn } from './import-return.js'
 import { ImportRecords, type ImportHeader } from './import-store.js'
 import { goneKeys, IMPORT_STAGES, runImport, unchanged, type ImportRow } from './import-run.js'
 import { listMilestones } from './milestones.js'
 import { BUILTIN } from './model.js'
 import { BuiltinStore } from './store.js'
-import { switchHolds } from './switch.js'
+import { prefixAfter, switchHolds } from './switch.js'
 import { TransferReports } from './transfer-store.js'
 
 export type { OpenedImportSource }
 
 export interface ImportSwitchDeps {
+  config(): EvenKeelConfig
   chain(): Readonly<ChainState>
   /** Moves the dispatcher's state and the tasks' runs to the new ids; called only when some id changes. */
   rename(project: string, names: ReadonlyMap<string, string>): void
@@ -50,7 +54,8 @@ export interface BuiltinImportsDeps {
 /**
  * The import of a project's whole history into the built-in tracker (BTN-1405): the plan, the start, the state and the
  * switch. An import runs in the service whatever the page does; the project stays on its tracker until the switch, and
- * the source's tasks are not marked.
+ * the source's tasks are not marked. A project that was on the built-in tracker before comes back to its old tasks
+ * (`import-return.ts`, BTN-1294), under its old key unless another project has it by now and the person keeps the source's.
  */
 export class BuiltinImports {
   private readonly records: ImportRecords
@@ -65,8 +70,11 @@ export class BuiltinImports {
   private readonly plans: PlanReads
   private readonly say: (line: string) => void
   private readonly now: () => Date
-  /** The project's tracker with each transient refusal asked again (BTN-1460): every read of the import goes through it. */
-  private readonly open: (project: string, signal?: AbortSignal) => Promise<OpenedImportSource>
+  /**
+   * The project's tracker with each transient refusal asked again (BTN-1460): every read of the import goes through it.
+   * On a way back its tasks come as the built-in tracker is to have them; `keepKey` — under the source's key.
+   */
+  private readonly open: (project: string, signal?: AbortSignal, keepKey?: boolean) => Promise<OpenedReturn>
 
   constructor(private readonly deps: BuiltinImportsDeps) {
     this.now = deps.now ?? (() => new Date())
@@ -75,22 +83,38 @@ export class BuiltinImports {
     this.say = deps.say ?? ((line) => console.log(line))
     const retry = { say: this.say, ...(deps.retryPausesMs === undefined ? {} : { pauses: deps.retryPausesMs }) }
     // `signal` — the plan's read its window may stop (BTN-1453): neither a try nor a new ask goes after it.
-    this.open = async (project, signal) => {
+    this.open = async (project, signal, keepKey = false) => {
       const opened = await deps.open(project)
-      if (signal === undefined) return { ...opened, source: retryingSource(opened.source, retry) }
-      return { ...opened, source: retryingSource(abortableSource(opened.source, signal), { ...retry, signal }) }
+      try {
+        const source = signal === undefined ? retryingSource(opened.source, retry) : retryingSource(abortableSource(opened.source, signal), { ...retry, signal })
+        const header = await this.records.header(project)
+        const facts = header !== null && header.returnKey === null ? null : await returnFacts(deps.db, project, formerPlaceOf(opened), header?.returnKey ?? (keepKey ? opened.key : undefined))
+        if (facts === null) return { ...opened, source }
+        return { ...opened, source: returningSource(source, { db: deps.db, project, facts, rows: () => this.records.rows(project) }), returning: facts }
+      } catch (error) {
+        await opened.close().catch(() => {})
+        throw error
+      }
     }
     this.plans = new PlanReads({ open: this.open, say: this.say, now: () => this.now().getTime(), ...(deps.planKeepMs === undefined ? {} : { keepMs: deps.planKeepMs }) })
   }
 
   /**
    * What the import would write, with the authors as `authors` picks them. Nothing is written. The source is read once
-   * for the window: a pick counts again from the same read (`PlanReads`).
+   * for the window: a pick counts again from the same read (`PlanReads`). `keepKey` — a project coming back keeps the
+   * source's key.
    */
-  async plan(project: string, authors: readonly ImportAuthorChoice[] = []): Promise<ImportPlan> {
-    await this.checkEmpty(project)
-    const read = await this.plans.get(project)
-    return importPlan(read.source, read.counted, authors, read.milestones)
+  async plan(project: string, authors: readonly ImportAuthorChoice[] = [], keepKey = false): Promise<ImportPlan> {
+    await this.checkKey(project, keepKey)
+    return this.planOf(project, await this.plans.get(project), authors, keepKey)
+  }
+
+  private async planOf(project: string, read: PlanRead, authors: readonly ImportAuthorChoice[], keepKey: boolean): Promise<ImportPlan> {
+    const plan = importPlan(read.source, read.counted, authors, read.milestones)
+    if (read.returning === undefined) return plan
+    const { returnKey } = (await this.records.header(project)) ?? { returnKey: null }
+    const key = returnKey ?? (keepKey ? read.from.key : read.returning.sourceKey)
+    return { ...plan, back: await backOf(this.deps.db, project, read.returning, read.counted, key) }
   }
 
   /**
@@ -102,12 +126,12 @@ export class BuiltinImports {
   }
 
   /** Starts the import, or goes on with one that stopped; answers at once, the import runs on. */
-  async start(project: string, authors: readonly ImportAuthorChoice[] = []): Promise<ImportState> {
+  async start(project: string, authors: readonly ImportAuthorChoice[] = [], keepKey = false): Promise<ImportState> {
     if (this.runs.has(project)) return this.state(project)
     if (this.switches.has(project)) throw fail('import.running', {})
-    await this.checkEmpty(project)
     const prepared = (async () => {
-      const opened = await this.open(project)
+      await this.checkKey(project, keepKey)
+      const opened = await this.open(project, undefined, keepKey)
       try {
         const header = await this.records.header(project)
         const same = header !== null && header.tracker === opened.tracker && header.place === opened.place && header.key === opened.key
@@ -116,8 +140,8 @@ export class BuiltinImports {
           if (header.finishedAt !== null) await this.records.reopen(project)
         } else {
           const read = await this.plans.take(project, opened)
-          const plan = importPlan(read.source, read.counted, authors, read.milestones)
-          await this.records.begin(project, opened, authors, plan)
+          const plan = await this.planOf(project, read, authors, keepKey)
+          await this.records.begin(project, opened, authors, plan, opened.returning?.key ?? null)
         }
         this.failures.delete(project)
         const total = (await this.records.header(project))!.plan?.counts.tasks ?? 0
@@ -155,6 +179,7 @@ export class BuiltinImports {
       checking: this.checks.get(project) ?? null,
       switching: this.switches.get(project) ?? null,
       planning: this.plans.planning(project),
+      ...(header?.plan?.back === undefined ? {} : { back: header.plan.back }),
     }
   }
 
@@ -166,7 +191,8 @@ export class BuiltinImports {
   /**
    * Moves the project onto the built-in tracker after its import (BTN-1405): a last pass takes what changed in the
    * source since, the check counts again and is frozen into the report, and the project's tracker becomes the built-in
-   * one under the same key. `anyway` — past a check that did not match.
+   * one under the same key, a project coming back under the one its import began with (BTN-1294). `anyway` — past a check
+   * that did not match.
    */
   async switch(project: string, anyway = false): Promise<{ key: string; renamed: number }> {
     if (this.runs.has(project) || this.switches.has(project)) throw fail('import.running', {})
@@ -174,6 +200,7 @@ export class BuiltinImports {
     if (header === null || header.finishedAt === null) throw fail('import.notFinished', {})
     if (header.checked === null) throw fail('switch.noCheck', {})
     if (!checkMatched(header.checked) && !anyway) throw fail('switch.mismatch', {})
+    await this.checkKey(project, false)
     // The ids the switch changes are known only after the source's read: its released tasks are asked again then.
     this.checkHolds(project, header, () => true)
     const step = (stage: ImportSwitching['stage']) => (done: number, total: number) => this.switches.set(project, { stage, done, total })
@@ -192,7 +219,7 @@ export class BuiltinImports {
     step: (stage: ImportSwitching['stage']) => (done: number, total: number) => void,
   ): Promise<{ key: string; renamed: number }> {
     this.say(`import: ${project}: the switch begins with a last pass over what changed in the source`)
-    const { check, names, title } = await this.opened(project, async (opened) => {
+    const { check, names, title, returned } = await this.opened(project, async (opened) => {
       try {
         return await this.lastPass(project, header, opened, step)
       } catch (error) {
@@ -205,36 +232,45 @@ export class BuiltinImports {
     if (!checkMatched(check) && !anyway) throw fail('switch.mismatch', {})
     // Asked again at the move: the chain may have started during the pass.
     this.checkHolds(project, header, (task) => !names.has(task))
+    await this.checkKey(project, false)
     step('switch')(0, 0)
+    const key = header.returnKey ?? header.key
     if (names.size > 0) this.deps.switching.rename(project, names)
-    this.deps.switching.move(project, { tracker: BUILTIN, trackerProject: null, key: header.key })
+    this.deps.switching.move(project, { tracker: BUILTIN, trackerProject: null, key })
     this.say(`import: ${project}: the project now reads its tasks from the built-in tracker`)
+    if (returned !== null) await settleReturn(this.deps.db, project, formerPlaceOf(header), returned, this.now().toISOString())
     const report = await this.report(project, header, check)
     await this.records.forget(project)
     const place: EventPlace = { view: 'tracker', project, ...(report === null ? {} : { transfer: report }) }
     const matched = checkMatched(check)
     this.event(matched ? 'info' : 'warning', notice(matched ? 'eventLog.importMatched' : 'eventLog.importMismatched', { project, tracker: title }), place)
     await this.deps.refresh(project).catch(() => {})
-    return { key: header.key, renamed: names.size }
+    return { key, renamed: names.size }
   }
 
-  /** The switch's last pass over what changed in the source and its check. */
+  /**
+   * The switch's last pass over what changed in the source and its check; `names` — the ids the switch changes, with
+   * their new ones, `returned` — the source's tasks on a way back.
+   */
   private async lastPass(
     project: string,
     header: ImportHeader,
-    opened: OpenedImportSource,
+    opened: OpenedReturn,
     step: (stage: ImportSwitching['stage']) => (done: number, total: number) => void,
-  ): Promise<{ check: TransferCheck; names: Map<string, string>; title: string }> {
+  ): Promise<{ check: TransferCheck; names: Map<string, string>; title: string; returned: ImportTask[] | null }> {
     const tasks = await atStage({ stage: 'read', task: null }, () => opened.source.tasks())
-    const taken = await runImport({ ...this.runOf(project, header, opened.source), progress: step('pass') }, true)
+    const taken = await runImport({ ...this.runOf(project, header, opened), progress: step('pass') }, true)
     this.say(`import: ${project}: the last pass took ${taken} of ${tasks.length} tasks, new or changed in ${opened.title}`)
     step('check')(0, tasks.length)
     this.say(`import: ${project}: the check of the switch begins`)
     const check = await this.count(project, opened.source, true, step('check'))
     await this.records.saveCheck(project, check)
     this.say(`import: ${project}: the check of the switch ${checkMatched(check) ? 'matched' : 'did not match'}`)
-    const names = new Map(tasks.flatMap((task) => (task.id === `${header.key}-${task.number}` ? [] : [[task.id, `${header.key}-${task.number}`] as const])))
-    return { check, names, title: opened.title }
+    const nameOf = (number: number) => `${header.returnKey ?? header.key}-${number}`
+    // A task gone from the source has its old id again: what the dispatcher kept of its copy goes there.
+    const copies = [...(opened.returning?.copies.values() ?? [])].map((copy) => [copy.name, nameOf(copy.number)] as const)
+    const names = new Map([...copies, ...tasks.map((task) => [task.id, nameOf(task.number)] as const)].filter(([from, to]) => from !== to))
+    return { check, names, title: opened.title, returned: opened.returning === undefined ? null : tasks }
   }
 
   /** Refuses the switch while the chain works on the project; released tasks and pull requests whose ids it `kept` do not hold it. */
@@ -251,7 +287,7 @@ export class BuiltinImports {
         direction: 'import',
         tracker: header.tracker,
         place: header.place,
-        key: header.key,
+        key: header.returnKey ?? header.key,
         sourceKey: header.key,
         closed: true,
         history: header.plan?.losses.every((loss) => loss.kind !== 'history') ?? false,
@@ -269,14 +305,21 @@ export class BuiltinImports {
     }
   }
 
-  /** Refuses a project the built-in tracker has tasks of that no import of it wrote: it was on the built-in tracker. */
-  private async checkEmpty(project: string): Promise<void> {
-    if ((await this.records.header(project)) !== null) return
-    const { rows } = await this.deps.db.query<{ count: number }>('select count(*)::int as count from builtin_tasks where project_id = $1', [project])
-    if ((rows[0]?.count ?? 0) > 0) throw fail('import.hadBuiltin', {})
+  /**
+   * Refuses a project coming back whose old key another project or feed took meanwhile, before anything of the source is
+   * read; `keepKey` — it keeps the source's, which is its own now.
+   */
+  private async checkKey(project: string, keepKey: boolean): Promise<void> {
+    const header = await this.records.header(project)
+    if (header !== null ? header.returnKey === null : keepKey || !(await hadBuiltin(this.deps.db, project))) return
+    const key = header?.returnKey ?? (await new ExportRecords(this.deps.db).header(project))?.sourceKey
+    if (key == null) return
+    const config = this.deps.switching.config()
+    const { prefix, other } = prefixAfter(config, project, { tracker: BUILTIN, trackerProject: null, key })
+    if (other !== null) throw fail('import.keyTaken', { prefix, other, kept: idPrefixOf(config, project) })
   }
 
-  private async opened<T>(project: string, body: (opened: OpenedImportSource) => Promise<T>): Promise<T> {
+  private async opened<T>(project: string, body: (opened: OpenedReturn) => Promise<T>): Promise<T> {
     const opened = await this.open(project)
     try {
       return await body(opened)
@@ -285,12 +328,13 @@ export class BuiltinImports {
     }
   }
 
-  private runOf(project: string, header: ImportHeader, source: ImportSource) {
+  private runOf(project: string, header: ImportHeader, opened: OpenedReturn) {
     return {
-      source,
+      source: opened.source,
       db: this.deps.db,
       project,
-      key: header.key,
+      key: header.returnKey ?? header.key,
+      ...(opened.returning === undefined ? {} : { returning: { facts: opened.returning, title: opened.title } }),
       ...(this.deps.filesDir === undefined ? {} : { filesDir: this.deps.filesDir }),
       authors: header.authors,
       log: this.records.log(project),
@@ -298,11 +342,11 @@ export class BuiltinImports {
     }
   }
 
-  private async run(project: string, opened: OpenedImportSource): Promise<void> {
+  private async run(project: string, opened: OpenedReturn): Promise<void> {
     const place: EventPlace = { view: 'tracker', project }
     try {
       const header = (await this.records.header(project))!
-      await runImport(this.runOf(project, header, opened.source))
+      await runImport(this.runOf(project, header, opened))
       await this.records.finish(project)
       const imported = importProgress(await this.records.rows(project)).done
       this.say(`import: ${project}: ${imported} tasks are imported from ${opened.title}`)
@@ -375,9 +419,11 @@ export class BuiltinImports {
       const got = await store.get(key)
       if (got === undefined) return null
       const passed = new Set(rows.has(task.ref) ? goneKeys(rows.get(task.ref)!) : [])
+      // A task that came back had a journal and a history here before.
+      const base = rows.get(task.ref)?.base
       return {
-        comments: (await store.comments(key)).length,
-        changes: (await store.history(key)).filter((each) => each.field !== 'created').length,
+        comments: (await store.comments(key)).length - (base?.comments ?? 0),
+        changes: (await store.history(key)).filter((each) => each.field !== 'created').length - (base?.changes ?? 0),
         files: (await store.files(key)).length,
         ...(passed.size === 0 ? {} : { gone: distinctFiles(await source.files(task.ref)).filter((file) => passed.has(file.key)).map((file) => file.name) }),
         blocks: refs(got.blocks),

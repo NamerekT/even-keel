@@ -5,3 +5,6 @@ export function withMarker(description: string, marker: string | undefined): str
   if (marker === undefined) return description
   return description.length === 0 ? markerComment(marker) : `${description}\n\n${markerComment(marker)}`
 }
+
+/** The description without the marker a create ended it with (BTN-1294): a task that comes back takes its text alone. */
+export const withoutMarker = (description: string): string => description.replace(/\s*<!-- even-keel:[^>]* -->\s*$/, '')

@@ -27,7 +27,8 @@ It writes nothing and gives:
 - the tasks with their new status;
 - `counts` of what moves (BTN-1290): tasks, journal entries (`ExportTask.comments`), attachments, `blocks`, `relates` (a pair once) and subtasks between the copied tasks, the distinct milestones and labels the target has. Each counts only where the target keeps it, so a kind it loses counts 0 here and stands in the losses;
 - `statuses`: a row per status of the copied tasks, in the order of the categories, with how many have it and the target's status they get (`null` — its default);
-- the losses by kind, below.
+- the losses by kind, below;
+- `earlier` (BTN-1294): the tasks an earlier move left in the same place, absent with none ([`return.md`](return.md#another-copy-to-the-same-place)).
 
 The losses:
 

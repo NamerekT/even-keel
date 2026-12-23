@@ -36,6 +36,27 @@ function fixture(relabel?: TaskSource['relabel'], connectionError?: Error, refre
   return { control, listed: () => listed, set, setTasks, setRun, broadcast }
 }
 
+it('reads a card and a file by the name the task had in a tracker its project left (BTN-1294)', async () => {
+  const asked: string[] = []
+  const source: TaskSource = {
+    chainTasks: async () => ({ tasks: [], statuses: [] }), tasks: async () => [], close: async () => {},
+    card: async (id) => {
+      asked.push(id)
+      throw new Error('enough')
+    },
+    file: async (id) => {
+      asked.push(id)
+      return null
+    },
+  }
+  const link = new TrackerLink({ name: 'example', connect: async () => trackerOf(source), timeoutMs: 1000 })
+  const { control } = fixture(undefined, undefined, undefined, { linkFor: () => link, nowOf: async (task) => (task === 'OLD-42' ? 'APP-7' : null) })
+  await control.card('OLD-42').catch(() => {})
+  await control.file!('OLD-42', 'one')
+  expect(asked).toEqual(['APP-7', 'APP-7'])
+  expect(await control.card('OLD-43')).toBeUndefined()
+})
+
 describe('task label controls', () => {
   it('refreshes through the normal entry path when available, so new admissions get their milestone first', async () => {
     const relabel = vi.fn(async () => ['Ready'])

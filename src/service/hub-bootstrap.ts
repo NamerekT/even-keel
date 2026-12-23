@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { FormerNames } from '../builtin/former-names.js'
 import { type TrackerPlace } from '../chain/relay.js'
 import { ciToken, gitlabUrls, projectTargets } from '../ci/adapters.js'
 import { ProtectionAudit } from '../ci/protection-audit.js'
@@ -83,6 +84,13 @@ export async function assembleTaskRuns(ctx: Pick<ServiceContext, 'db' | 'writes'
     drop: (project, task) => ctx.writes.add(`the run of ${task}`, dropTaskRun(ctx.db, project, task)),
     imported: (project) => ctx.writes.add(`the moved run labels of ${project}`, dropRunImport(ctx.db, project)),
   })
+}
+
+/** The names tasks had in trackers their projects left (BTN-1294): read again after each switch of a project's tracker. */
+export async function assembleFormerNames(ctx: Pick<ServiceContext, 'db' | 'configStore'>) {
+  const names = new FormerNames(ctx.db, () => ctx.configStore.current)
+  await names.load()
+  return names
 }
 
 export function assembleProtectionAudit(ctx: Pick<ServiceContext, 'configStore' | 'ciTokenOf' | 'profiles' | 'stateChanged'>) {

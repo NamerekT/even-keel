@@ -561,4 +561,27 @@ export const STEPS: readonly string[] = [
   );
   insert into raised_moments (id, raised_at) select id, last_at from chats where archived_at is null;
   `,
+  // The way back to the built-in tracker (BTN-1294, `docs/trackers/return.md`): the names a built-in task had in the
+  // trackers the project was moved to, one a task and place; `present` — it was still there when the project came back.
+  // `task_id` is no foreign key: the copy of a task deleted here must still not come back as a new one.
+  // `tracker_imports.return_key` — the key a project coming back gets, null for an ordinary import. A task of such an
+  // import is `pending` once its number is taken, and `base`, JSON, is what a task coming back was here before it.
+  `
+  create table builtin_former_names (
+    project_id text not null,
+    tracker    text not null,
+    place      text not null,
+    number     integer not null,
+    name       text not null,
+    task_id    text not null,
+    present    boolean not null,
+    at         text not null,
+    primary key (project_id, tracker, place, number)
+  );
+  create index builtin_former_names_name on builtin_former_names (name);
+  alter table tracker_imports add column return_key text;
+  alter table tracker_import_tasks add column base text;
+  alter table tracker_import_tasks drop constraint tracker_import_tasks_stage_check;
+  alter table tracker_import_tasks add constraint tracker_import_tasks_stage_check check (stage in ('pending', 'created', 'linked', 'attached', 'journaled', 'done'));
+  `,
 ]

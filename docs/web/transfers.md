@@ -27,6 +27,7 @@ Both windows are of the `add-package` dialog's classes, laid out by one shared m
 - **"Statuses"** (its "?" gives the rule of `statusFor`): a table "Here | Tasks | In <tracker>" of the plan's `statuses`, each with the category's dot (`StatusDot.tsx`), "Default" where the tracker has no status of the category.
 - **"What will not move"**: the plan's losses by kind (its tip says why), the names and "N tasks" (the ids in a tip); for labels and milestones "Check again" asks the plan anew after they are made in the tracker.
 - The primary button is "Move", or "Move without them" with losses.
+- **An earlier move to the same place** (BTN-1294, the plan's `earlier`): an amber band over the tiles counts its tasks there and asks to close them.
 - Refusals: a refused key (`switch.samePrefix`, `switch.prefixTaken`) is the key field's strip, any other refusal of the plan the tracker project's strip, a refused start or switch the dialog's band.
 
 ### Running and stopped
@@ -57,6 +58,7 @@ It is the export's window the other way: no tracker block (the source is the pro
 
 ### The plan
 
+- **"Old tasks here"** (BTN-1294, `TransferBack`, only on the way back of a project, `docs/trackers/return.md`) stands first: tiles "Go back", "New" (its tip lists the new numbers, the first 20), "Stay as they are" and "Project key", under them a line of the tasks gone from the tracker, their ids in a tip. The title's "?" then tells of the old numbers and the key. The old key another project has (`import.keyTaken`) refuses the plan, the primary being "Keep the key ABC": the plan and the start are then sent with `keepKey`.
 - The tiles with "Changes" and "Components" added (`TransferMoves` shows them when the counts have them).
 - Statuses "In <tracker> | Tasks | Becomes" (`TransferStatuses` with `direction="import"`).
 - The losses with the import's own names and tips for links and parents in other projects (their count only, the ids being other projects') and the change history.

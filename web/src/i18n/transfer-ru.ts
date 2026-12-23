@@ -48,6 +48,9 @@ export const transferRu = {
   statusTasks: 'Задач',
   statusThere: (tracker: string) => `В ${tracker}`,
   statusDefault: 'По умолчанию',
+  /** The place already has tasks of the project's earlier move (BTN-1294). */
+  earlier: (count: number, place: string) =>
+    `В ${place} уже ${plural('ru', count, { one: 'лежит', few: 'лежат', many: 'лежит', other: 'лежат' })} ${tasks(count)} прошлого переноса: новые встанут рядом, старые закройте сами.`,
   losses: 'Что не перенесётся',
   lossesNone: 'Перенесётся всё: статусы, связи, вложения, метки, вехи и журнал.',
   lossTasks: tasks,
@@ -167,6 +170,24 @@ export const transferRu = {
     planningTip: (tracker: string) => `У каждой задачи из ${tracker} читаются комментарии, изменения и файлы, чтобы их посчитать. Пока ничего не пишется.`,
     planningNote: 'Лучше не закрывать окно, пока план не прочитан: если закрыть, чтение прервётся и при следующем открытии начнётся заново.',
     readAgain: 'Прочитать снова',
+    /** The way back of a project that was on the built-in tracker (BTN-1294). */
+    back: {
+      lead: (tracker: string, key: string) =>
+        `Старые задачи проекта лежат здесь: задачи из ${tracker} вернутся на свои прежние номера, новые получат следующие свободные. Ключ проекта будет ${key}. По номерам из ${tracker} задачи тоже будут открываться.`,
+      title: 'Старые задачи здесь',
+      returned: 'Вернутся на место',
+      returnedTip: (tracker: string) => `Скопированы отсюда в ${tracker}. Вернутся на прежние номера со всем, что там накопилось; пометка «Перенесена» снимется.`,
+      fresh: 'Новые',
+      freshTip: (tracker: string) => `Созданы в ${tracker}. Здесь их номера будут:`,
+      freshMore: (count: number) => `и ещё ${tasks(count)}`,
+      stay: 'Остаются как были',
+      stayTip: 'Их не копировали: они закрылись ещё до переноса. С ними ничего не произойдёт.',
+      key: 'Ключ проекта',
+      gone: (count: number) => `${count} ${plural('ru', count, { one: 'задачи', few: 'задач', many: 'задач', other: 'задач' })}`,
+      goneRest: (tracker: string) => `больше нет в ${tracker}: открытые здесь станут Canceled с записью в журнале.`,
+      keepKey: (key: string) => `Оставить ключ ${key}`,
+      created: 'Старые задачи обновляются на своих номерах, новые создаются на следующих свободных.',
+    },
     checking: 'Сверка',
     checkingTip: (tracker: string) => `Каждая задача заново читается из ${tracker} и сверяется со своей копией здесь: комментарии, изменения, файлы и связи.`,
     checkingNote: (count: number, tracker: string) => `Все ${tasks(count)} уже здесь, сверка читает каждую заново из ${tracker}. Окно можно закрыть: сверка идёт в сервисе.`,

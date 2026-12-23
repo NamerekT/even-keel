@@ -70,6 +70,8 @@ export interface TasksDeps extends RunChangeDeps {
   readers(project: string): TaskReader[]
   /** The tracker the tools serve whose task keys carry this prefix, a project's or a feed's; `null` — none. */
   readerOfPrefix(prefix: string): TaskReader | null
+  /** The key of the task that had this one in a tracker its project left (`FormerNames`); `null` — none had. */
+  nowOf?(key: string): Promise<string | null>
   /** The chain rules the reader's tasks are judged by: the project's, or a feed's own (`feedRules`). */
   rulesOf(reader: string): ChainRules
   /** Whether the reader's project lets sessions make labels (BTN-2279); `null` — whether any project does. Absent — none does. */
@@ -243,8 +245,7 @@ export class TasksTools {
   }
 
   private async read(args: Args, scope: TasksScope): Promise<string> {
-    const key = args.required('key').trim().toUpperCase()
-    const reader = await this.readerOfTask(key, scope)
+    const { key, reader } = await this.taskOf(args.required('key').trim().toUpperCase(), scope)
     const rules = this.deps.rulesOf(reader.id)
     const { card, rev, terms, files, why } = await this.deps.run(reader.id, async (tracker) => {
       const editor = editorOf(tracker)
@@ -433,9 +434,10 @@ export class TasksTools {
     // A key no tracker of the project gives is that task's line; the rest of the batch goes on.
     const lines: (string | undefined)[] = keys.map(() => undefined)
     const groups = new Map<string, { reader: TaskReader; at: number[] }>()
-    for (const [index, key] of keys.entries()) {
+    for (const [index, given] of keys.entries()) {
       try {
-        const reader = await this.readerOfTask(key, scope)
+        const { key, reader } = await this.taskOf(given, scope)
+        keys[index] = key
         const group = groups.get(reader.id) ?? { reader, at: [] }
         group.at.push(index)
         groups.set(reader.id, group)
@@ -571,9 +573,8 @@ export class TasksTools {
   }
 
   private async comment(args: Args, scope: TasksScope): Promise<string> {
-    const key = args.required('key').trim().toUpperCase()
     const body = args.required('text')
-    const reader = await this.readerOfTask(key, scope)
+    const { key, reader } = await this.taskOf(args.required('key').trim().toUpperCase(), scope)
     const model = this.modelOf(scope)
     const attach = args.texts('attach')
     const notes: string[] = []
@@ -682,6 +683,20 @@ export class TasksTools {
       throw new EditRefused(`${key} is not a task of this project; its trackers give ${readers.map((each) => each.prefix).join(', ')} keys`)
     }
     return this.anyReader(parsed.project, scope)
+  }
+
+  /**
+   * The task `key` names and its tracker. A key no tracker of the call gives may be a former name of a task whose project
+   * came back to the built-in tracker (BTN-1294): the task goes by its key now.
+   */
+  private async taskOf(key: string, scope: TasksScope): Promise<{ key: string; reader: TaskReader }> {
+    try {
+      return { key, reader: await this.readerOfTask(key, scope) }
+    } catch (error) {
+      const now = error instanceof EditRefused ? ((await this.deps.nowOf?.(key)) ?? null) : null
+      if (now === null) throw error
+      return { key: now, reader: await this.readerOfTask(now, scope) }
+    }
   }
 
   /** The tracker of any project the tools serve whose keys carry this prefix, within a machine's pool. */

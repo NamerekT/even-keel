@@ -5,7 +5,7 @@ import { BuiltinFiles } from '../builtin/files.js'
 import { BuiltinStore } from '../builtin/store.js'
 import { commitAndMerge, ends } from './agent.fixture.js'
 import { FEED_ID, FEED_KEY, Harness, PROJECT_ID } from './service.fixture.js'
-import { BOARD_TRACKER } from './tracker.fixture.js'
+import { ACTIVE, BOARD_TRACKER, DONE } from './tracker.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
 describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => {
@@ -260,6 +260,88 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
     expect(launches).toEqual(['ABC-1', 'ABC-2'])
     expect(await statusOf(1)).toBe('Done')
     expect(run.board.status('ABC-1')).toBe('Todo')
+  })
+
+  it('goes to another tracker and back twice: old numbers return, new tasks get the next ones, nothing doubles, every former number opens (BTN-1294)', async () => {
+    interface Back { key: string; returned: number; fresh: number; stay: number; gone: string[]; numbers: { from: string; to: string }[] }
+    run.project.tracker = 'builtin'
+    await run.start()
+    const store = new BuiltinStore(run.service.db)
+    const blockersOf = async (number: number) => (await store.get({ project: PROJECT_ID, number }))?.blockedBy.map((each) => each.number)
+    const said = async (number: number) => (await store.comments({ project: PROJECT_ID, number })).map((each) => each.body)
+    const through = async (table: 'tracker_exports' | 'tracker_imports') => {
+      let checked = false
+      await run.until(() => {
+        void run.service.db.query<{ checked: string | null }>(`select checked from ${table}`).then(({ rows }) => (checked = rows[0]?.checked != null))
+        return checked
+      }, `${table} finished and checked`)
+    }
+    const leave = async () => {
+      const target = { project: PROJECT_ID, profile: run.service.profiles.current().profiles.find((each) => each.kind === BOARD_TRACKER)!.id, place: '', key: 'BRD' }
+      const { earlier } = await run.answer<{ earlier?: number }>('builtin/export/plan', target)
+      await run.post('builtin/export/start', target)
+      await through('tracker_exports')
+      await run.post('builtin/export/switch', { project: PROJECT_ID })
+      return earlier
+    }
+    const comeBack = async () => {
+      const { back } = await run.answer<{ back: Back }>('builtin/import/plan', { project: PROJECT_ID })
+      await run.post('builtin/import/start', { project: PROJECT_ID, authors: [] })
+      await through('tracker_imports')
+      expect(await run.answer('builtin/import/switch', { project: PROJECT_ID })).toMatchObject({ key: 'ABC' })
+      expect(run.service.configStore.current).toMatchObject({ trackers: { [PROJECT_ID]: 'builtin' }, keys: { [PROJECT_ID]: 'ABC' } })
+      return back
+    }
+
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Closed before', status: 'Done' })
+    for (const title of ['Parser', 'Printer', 'Lexer']) await run.post('builtin/create', { project: PROJECT_ID, title })
+    await run.post('builtin/relate', { task: 'ABC-2', other: 'ABC-4', kind: 'blocks' })
+    await run.post('builtin/comment', { task: 'ABC-2', text: 'Written before' })
+    run.board.keys.set(PROJECT_ID, 'BRD')
+
+    expect(await leave()).toBeUndefined()
+    run.board.reply('BRD-1', 'Said on the board')
+    run.board.move('BRD-1', ACTIVE)
+    run.board.add('BRD-4', 'BRD-1')
+    run.board.remove('BRD-2')
+    expect(await comeBack()).toEqual({ key: 'ABC', returned: 2, fresh: 1, stay: 1, gone: ['ABC-3'], numbers: [{ from: 'BRD-4', to: 'ABC-5' }] })
+    expect((await store.list([PROJECT_ID])).map((each) => [each.number, each.status.name])).toEqual([[1, 'Done'], [2, 'In Progress'], [3, 'Canceled'], [4, 'Todo'], [5, 'Todo']])
+    expect(await blockersOf(4)).toEqual([2])
+    expect(await blockersOf(5)).toEqual([2])
+    expect(await said(2)).toEqual(['Written before', 'Said on the board'])
+    expect(await said(3)).toEqual([expect.stringMatching(/^Deleted in /)])
+
+    // The board still has the three copies of the first round.
+    expect(await leave()).toBe(3)
+    expect([...run.board.tasks.keys()]).toEqual(['BRD-1', 'BRD-3', 'BRD-4', 'BRD-5', 'BRD-6', 'BRD-7'])
+    run.board.reply('BRD-5', 'Said in the second round')
+    run.board.move('BRD-6', DONE)
+    run.board.add('BRD-8', 'BRD-7')
+    expect(await comeBack()).toEqual({ key: 'ABC', returned: 3, fresh: 1, stay: 2, gone: [], numbers: [{ from: 'BRD-8', to: 'ABC-6' }] })
+    expect((await store.list([PROJECT_ID])).map((each) => [each.number, each.status.name])).toEqual([[1, 'Done'], [2, 'In Progress'], [3, 'Canceled'], [4, 'Done'], [5, 'Todo'], [6, 'Todo']])
+    expect(await blockersOf(5)).toEqual([2])
+    expect(await blockersOf(6)).toEqual([5])
+    expect(await said(2)).toEqual(['Written before', 'Said on the board', 'Said in the second round'])
+    for (const number of [4, 5, 6]) expect(await said(number)).toEqual([])
+
+    const names = { 'BRD-1': 'ABC-2', 'BRD-3': 'ABC-4', 'BRD-4': 'ABC-5', 'BRD-5': 'ABC-2', 'BRD-7': 'ABC-5', 'BRD-8': 'ABC-6' }
+    for (const [former, now] of Object.entries(names)) expect((await run.read<{ id: string }>(`tasks/${former}`))?.id).toBe(now)
+    let read = ''
+    run.agent.script('ABC-2', async (context) => {
+      read = await context.tool('tasks', 'task_read', { key: 'BRD-4' })
+      return commitAndMerge('ABC-2.txt')(context)
+    })
+    run.agent.script('ABC-5', commitAndMerge('ABC-5.txt'))
+    run.agent.script('ABC-6', commitAndMerge('ABC-6.txt'))
+    await run.post('packages/server', { name: 'tasks', server: { type: 'http', url: 'http://127.0.0.1:4748/tasks' }, project: PROJECT_ID })
+    await run.until(() => run.service.packages.unready(PROJECT_ID).length === 0, 'the tasks package installed')
+    await run.startChain(PROJECT_ID)
+    let last: string | undefined
+    await run.until(() => {
+      void statusOf(6).then((status) => (last = status))
+      return last === 'Done'
+    }, 'ABC-6 done')
+    expect(read).toMatch(/^# ABC-5 .*\n\nTodo · blocked by ABC-2 · blocks ABC-6 /)
   })
 
   it('switches an import past a released task: it stays released, and its Done on the built-in tracker cleans up after it (BTN-1459)', async () => {

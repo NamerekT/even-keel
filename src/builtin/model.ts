@@ -23,6 +23,7 @@ export const BUILTIN_STATUSES: readonly TaskStatus[] = [
 export const BACKLOG = BUILTIN_STATUSES[0]!
 export const TODO = BUILTIN_STATUSES[1]!
 export const DONE = BUILTIN_STATUSES[4]!
+export const CANCELED = BUILTIN_STATUSES[5]!
 
 /** What Even Keel moves a task into on its start, on its pull request and on its merge: fixed, as the statuses are. */
 export const BUILTIN_MOVES = { start: 'In Progress', review: 'In Review', done: 'Done' } as const

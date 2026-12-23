@@ -1,7 +1,7 @@
 import { fail, notice } from '../../../src/notice/notice.js'
 import { answerFailure } from './answer.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import type { ImportAuthorChoice, ImportPlan, ImportPlanAuthor, ImportPlanning, ImportState, ImportSwitching } from '../../../src/tracker/import-plan.js'
+import type { ImportAuthorChoice, ImportBack, ImportPlan, ImportPlanAuthor, ImportPlanning, ImportState, ImportSwitching } from '../../../src/tracker/import-plan.js'
 import { importedStatus } from '../../../src/tracker/import-plan.js'
 import type { TransferCheck, TransferReport } from '../../../src/tracker/transfer-check.js'
 
@@ -15,7 +15,9 @@ import type { TransferCheck, TransferReport } from '../../../src/tracker/transfe
  * the last pass over three changed tasks, the check of every task, then the move, a task each `STEP_MS`; `reading`: the
  * plan's read stands at 40 % (BTN-1452); `gone`: through, its check matched with an attachment Huly has no file of;
  * `lost`: an import runs, and the state's reads after the first fail for a while, as a proxy's 502 (BTN-1456); `busy`:
- * the plan's first read is refused as Huly overloaded past its retries, the next answers (BTN-1460).
+ * the plan's first read is refused as Huly overloaded past its retries, the next answers (BTN-1460); `return`: the
+ * project was on the built-in tracker as DEMO, and its old tasks are there (BTN-1294); `keyTaken`: the same, its old key
+ * another project's by now, until "Keep the key".
  */
 const STEP_MS = 300
 const STEPS = 4
@@ -49,6 +51,7 @@ export function fakeImportQuery(state: EvenKeelState, name: string, body: Record
   switch (name) {
     case 'builtin/import/plan': {
       if (mode === 'refused') throw fail('import.hadBuiltin', {})
+      if (mode === 'keyTaken' && body.keepKey !== true) throw fail('import.keyTaken', { prefix: 'DEMO', other: 'DEMO — Weather station', kept: 'ABC' })
       if (mode === 'busy' && !busyRefused) {
         busyRefused = true
         throw fail('import.planBusy', { tracker: 'Huly', tries: 4 })
@@ -56,7 +59,7 @@ export function fakeImportQuery(state: EvenKeelState, name: string, body: Record
       // One read for the window: an ask while it goes waits for it, an ask after it answers at once.
       planRead ??= Date.now()
       const left = planRead + readMsOf(mode) * total - Date.now()
-      const plan = () => planOf(tasks, choicesOf(body))
+      const plan = (): ImportPlan => ({ ...planOf(tasks, choicesOf(body)), ...(mode === 'return' || mode === 'keyTaken' ? { back: backOf(ids, mode === 'return' ? 'DEMO' : 'ABC') } : {}) })
       return { state, result: left <= 0 ? plan() : new Promise((resolve) => setTimeout(() => resolve(plan()), left)) }
     }
     case 'builtin/import/planStop': {
@@ -241,6 +244,13 @@ function planOf(tasks: EvenKeelState['tasks'], choices: readonly ImportAuthorCho
     ],
     authors: AUTHORS.map((each) => ({ ...each, as: choices.find((choice) => choice.kind === each.kind && choice.name === each.name)?.as ?? each.kind })),
   }
+}
+
+/** A way back: the last third of the tasks is new, their numbers after the 221 the project had. */
+function backOf(ids: readonly string[], key: string): ImportBack {
+  const returned = Math.ceil((ids.length * 2) / 3)
+  const fresh = ids.slice(returned)
+  return { key, returned, fresh: fresh.length, stay: 187, gone: [`${key}-31`, `${key}-58`], numbers: fresh.map((from, index) => ({ from, to: `${key}-${222 + index}` })) }
 }
 
 /** The authors of the fake's tracker, the most first: the agent without a name, the person of the page, two others. */

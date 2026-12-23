@@ -51,6 +51,8 @@ export interface ImportFile {
    * adapter to this.
    */
   read(): Promise<Uint8Array | ImportGone>
+  /** The built-in task has a file of this name and size already (BTN-1294): the plan does not count it. */
+  here?: true
 }
 
 /** The task's files with one of each key, the first of them: what the import moves and the plan and the check count. */
@@ -104,6 +106,37 @@ export interface ImportTask {
    * switch passes over a task whose time stayed (BTN-1432). `null` — the tracker gives none, and the pass reads it again.
    */
   modifiedAt: number | null
+  /** The task went from the built-in tracker by a copy and comes back to its old number (BTN-1294); absent — any other. */
+  returned?: ReturnedTask
+}
+
+/**
+ * What a task that comes back takes from the built-in tracker, not from its copy: the other tracker may keep no such
+ * field. Its priority, estimate, milestone, component and labels are settled in the `ImportTask` itself.
+ */
+export interface ReturnedTask {
+  /** The built-in status it gets: its own from before while the copy's stayed as the copy set it. */
+  status: string
+  /** The number of its parent from before that the copy did not take; `null` — the source's parent holds, none too. */
+  parent: number | null
+  /** The kinds of link the copy did not carry: the built-in ones stay though the source has none. */
+  keeps: { blocks: boolean; relates: boolean }
+  base: ReturnBase
+}
+
+/** A built-in task as it was before its way back began: what is counted and compared against. */
+export interface ReturnBase {
+  /** Entries of its journal. */
+  comments: number
+  /** Entries of its history but its creation. */
+  changes: number
+  status: string
+  priority: TaskPriority
+  milestone: string | null
+  component: string | null
+  labels: string[]
+  estimate: number | null
+  parent: number | null
 }
 
 export interface ImportComment {

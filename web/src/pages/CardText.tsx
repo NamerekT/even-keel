@@ -21,10 +21,11 @@ export function StatusPill({ status }: { status: TaskStatus }) {
   )
 }
 
-type PrefixSource = Pick<EvenKeelState, 'taskPrefixes'> & { config: Pick<ConfigView, 'feeds'> }
+type PrefixSource = Pick<EvenKeelState, 'taskPrefixes' | 'formerPrefixes'> & { config: Pick<ConfigView, 'feeds'> }
 
+/** The prefixes of the keys a card opens by: the projects', their feeds' and those of trackers a project left. */
 export function prefixesOf(state: PrefixSource | null): string[] {
-  const prefixes = new Set(Object.values(state?.taskPrefixes ?? {}))
+  const prefixes = new Set([...Object.values(state?.taskPrefixes ?? {}), ...(state?.formerPrefixes ?? [])])
   for (const feeds of Object.values(state?.config.feeds ?? {})) {
     for (const feed of feeds) prefixes.add(feed.prefix ?? feed.key)
   }

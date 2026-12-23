@@ -4,6 +4,8 @@ import type { CheckRow, TransferCheck, TransferDirection } from '../../../src/tr
 import type { Notice } from '../../../src/notice/notice.js'
 import { language, say, t } from '../i18n/index.js'
 import { Tile, TileGrid } from '../ui/blocks.js'
+import type { ImportBack } from '../../../src/tracker/import-plan.js'
+import { TipFacts } from '../ui/TipFacts.js'
 import { Tipped } from '../ui/Tipped.js'
 import { HelpTip } from './settingsParts.js'
 import { StatusDot } from './StatusDot.js'
@@ -74,6 +76,41 @@ export function TransferMoves({ counts, title = t.transfer.moves }: { counts: Ex
         <Tile label={words.labels} value={count(counts.labels)} />
         {counts.components !== undefined && <Tile label={t.transfer.imports.counts.components} value={count(counts.components)} />}
       </TileGrid>
+    </TransferBlock>
+  )
+}
+
+/** How many new numbers the tip lists: the rest is their count. */
+const SHOWN_NUMBERS = 20
+
+/**
+ * What a project's way back does to its old tasks here (BTN-1294): the tasks that return, the new ones with their
+ * numbers in the tip, those left alone and the key; under the tiles, the tasks the tracker has no more.
+ */
+export function TransferBack({ back, tracker }: { back: ImportBack; tracker: string }) {
+  const words = t.transfer.imports.back
+  const label = (text: string, tip: ReactNode) => (
+    <Tipped tip={tip} focusable inline align="start" className="transfer__dotted">
+      {text}
+    </Tipped>
+  )
+  const rest = back.numbers.length - SHOWN_NUMBERS
+  const numbers = (
+    <TipFacts head={words.freshTip(tracker)} rows={back.numbers.slice(0, SHOWN_NUMBERS).map((each) => [each.from, each.to] as const)} notes={[rest > 0 ? words.freshMore(rest) : null]} />
+  )
+  return (
+    <TransferBlock title={words.title}>
+      <TileGrid className="transfer__tiles">
+        <Tile label={label(words.returned, words.returnedTip(tracker))} value={count(back.returned)} />
+        <Tile label={back.fresh === 0 ? words.fresh : label(words.fresh, numbers)} value={count(back.fresh)} />
+        <Tile label={label(words.stay, words.stayTip)} value={count(back.stay)} />
+        <Tile label={words.key} value={back.key} />
+      </TileGrid>
+      {back.gone.length > 0 && (
+        <p className="transfer__state">
+          {label(words.gone(back.gone.length), t.transfer.lossTip(back.gone))} {words.goneRest(tracker)}
+        </p>
+      )}
     </TransferBlock>
   )
 }

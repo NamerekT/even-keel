@@ -15,7 +15,8 @@ import { GITHUB_PROFILE } from './fakeProfiles.js'
  * `done`: it is through and the switch waits; `held`: through, and the switch is refused while the chain runs, holds a
  * task and has two released ones, each id a link to its card (BTN-1459);
  * `mismatch`: through, its check short of two attachments until "Repeat"; `reports`: the Tracker tab lists two transfers;
- * `waiting`: it runs at the comments step and stops a task later to wait out the tracker's limit (BTN-1190).
+ * `waiting`: it runs at the comments step and stops a task later to wait out the tracker's limit (BTN-1190); `again`: the
+ * place still has the tasks of an earlier move (BTN-1294).
  */
 const STEP_MS = 300
 const STEPS = 5
@@ -251,5 +252,6 @@ function plan(tasks: EvenKeelState['tasks'], mode: string | null, closed = false
     counts: { tasks: count, comments: count * 3 + 2, files: Math.ceil(count / 3), blocks: Math.max(0, count - 2), relates: Math.floor(count / 2), subtasks: 1, milestones: 2, labels: 5 },
     statuses,
     losses,
+    ...(mode === 'again' ? { earlier: 24 } : {}),
   }
 }

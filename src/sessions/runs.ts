@@ -257,13 +257,16 @@ export class TaskRuns {
     return [...this.runs.values()].filter((run) => run.profile === profile).map(({ project, task }) => ({ project, task }))
   }
 
-  /** The project's tasks got new ids (BTN-1074, its tracker switched): each run goes to its task's new id. */
+  /**
+   * The project's tasks got new ids (BTN-1074, its tracker switched): each run goes to its task's new id. All leave
+   * their old ids first: an old id may be another task's new one (BTN-1294).
+   */
   rename(project: string, names: ReadonlyMap<string, string>): void {
-    for (const run of [...this.runs.values()]) {
+    const moved = [...this.runs.values()].flatMap((run) => {
       const to = run.project === project ? names.get(run.task) : undefined
-      if (to === undefined || to === run.task) continue
-      this.set(project, run.task, null)
-      this.set(project, to, runFields(run))
-    }
+      return to === undefined || to === run.task ? [] : [{ run, to }]
+    })
+    for (const { run } of moved) this.set(project, run.task, null)
+    for (const { run, to } of moved) this.set(project, to, runFields(run))
   }
 }

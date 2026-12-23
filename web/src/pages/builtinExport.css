@@ -45,6 +45,8 @@
 }
 
 .transfer__tiles .ui-tile {
+  /* The values of a row stand level when a label takes two lines. */
+  justify-content: space-between;
   gap: 0;
   padding: var(--space-8) var(--space-12);
   border: 0;
