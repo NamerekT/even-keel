@@ -156,8 +156,11 @@
 }
 
 .file-band {
+  /* The width of the ✕ in the corner with the gaps around it. */
+  --file-band-close: 52px;
+
   position: relative;
-  padding-right: 52px;
+  padding-right: var(--file-band-close);
   border-width: 0 0 1px;
   border-radius: 0;
   font-size: var(--text-13);
@@ -166,7 +169,7 @@
 /* In the corner at any width: beside a wrapped button it would read as that button's own. */
 .file-band .file-band__close {
   position: absolute;
-  top: 4px;
+  top: var(--space-4);
   right: var(--space-8);
 }
 

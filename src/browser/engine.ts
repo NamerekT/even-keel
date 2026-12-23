@@ -101,10 +101,10 @@ export class BrowserEngine {
     return this.failed?.notice
   }
 
-  /** A project has the package on: the engine is brought in the background, a failure is tried again every 10 minutes. */
-  want(): void {
+  /** Brings the engine in the background. A failure is tried again every 10 minutes for the packages' check, `now` — at once: a person pressed the button. */
+  want(now = false): void {
     if (this.checked || this.stopped || this.running !== undefined) return
-    if (this.failed !== undefined && this.now() - this.failed.at < RETRY_MS) return
+    if (!now && this.failed !== undefined && this.now() - this.failed.at < RETRY_MS) return
     this.start()
   }
 

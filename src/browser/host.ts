@@ -133,9 +133,9 @@ export class Browsers {
     this.timer = setInterval(() => void this.sweep(), SWEEP_MS).unref()
   }
 
-  /** A project has the package on: the engine is brought in the background. */
-  want(): void {
-    if (!this.stopped) this.engine.want()
+  /** Brings the engine in the background; `now` — a person asks, so a fresh failure is no reason to wait. */
+  want(now = false): void {
+    if (!this.stopped) this.engine.want(now)
   }
 
   problem(): Notice | undefined {

@@ -87,7 +87,7 @@ An HTML file from the chat opens in the session's browser, with what lies beside
 Where the session's machine has no browser, Even Keel shows the file closed off from everything: its scripts work, but only what is inside the file itself is drawn. A line over it says so:
 
 - **The package is off in the project**: **Turn on the browser for this project** turns it on there and nowhere else, and Chromium is downloaded to the session's machine. The file then opens in the browser by itself.
-- **The package is on, but there is no browser yet**: the line says why. It is still being downloaded, the download failed, or Linux lacks a library, with the command to run on that machine.
+- **The package is on, but there is no browser yet**: the line says why. It is still being downloaded, the download failed, or Linux lacks a library, with the command to run on that machine. **Retry** tries again at once.
 
 ✕ closes the line, and in this browser it does not come back for the project unless the reason changes.
 

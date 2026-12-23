@@ -78,16 +78,31 @@ function Hint({ tab, path, host: { session, project }, onClose }: Pick<TabViewPr
   return (
     <FoldPresence>
       {shown && (
-        <HintBand hint={hint} project={project!} onDismiss={() => closeHint(mark!)} />
+        <HintBand hint={hint} project={project!} onRetry={() => tabWays.install(session).then(ask)} onDismiss={() => closeHint(mark!)} />
       )}
     </FoldPresence>
   )
 }
 
-function HintBand({ hint, project, onDismiss }: { hint: FileHint; project: string; onDismiss: () => void }) {
+function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; project: string; onRetry: () => Promise<void>; onDismiss: () => void }) {
   const words = t.session.chat.file.hint
   const { send, failure } = useCommand()
   const landing = useLanding(hint.is, TURN_ON_MS)
+  const [trying, setTrying] = useState(false)
+  const [refused, setRefused] = useState<Notice | null>(null)
+  const retry = async () => {
+    setTrying(true)
+    setRefused(null)
+    try {
+      await onRetry()
+    } catch (error) {
+      setRefused(noticeOf(error))
+    } finally {
+      setTrying(false)
+    }
+  }
+  const stuck = hint.is === 'why' && hint.cause !== undefined && hint.cause.code !== 'browser.installing'
+  const error = failure ?? (stuck ? refused : null)
   const lacks = hint.is === 'why' && hint.cause?.code === 'browser.noLibraries' ? hint.cause.params : null
   return (
     <Band
@@ -100,6 +115,11 @@ function HintBand({ hint, project, onDismiss }: { hint: FileHint; project: strin
               {words.turnOn}
             </button>
           )}
+          {stuck && (
+            <button type="button" className="button button--small" disabled={trying} onClick={() => void retry()}>
+              {words.retry}
+            </button>
+          )}
           <Tipped inline acts tip={words.close} className="file-band__close">
             <button type="button" className="icon-button" aria-label={words.close} onClick={onDismiss}>
               <CloseIcon />
@@ -110,7 +130,7 @@ function HintBand({ hint, project, onDismiss }: { hint: FileHint; project: strin
     >
       <span>{words.notLoaded} {hint.is === 'offer' ? words.offer : whyText(hint.cause)}</span>
       {lacks !== null && <CommandBlock command={String(lacks.command)} />}
-      {failure !== null && <span className="file-band__error" role="alert">{say(failure)}</span>}
+      {error !== null && <span className="file-band__error" role="alert">{say(error)}</span>}
     </Band>
   )
 }

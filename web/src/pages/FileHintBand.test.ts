@@ -123,6 +123,31 @@ it.each([
   expect(install).not.toHaveBeenCalled()
 })
 
+it.each([
+  notice('browser.offline', {}),
+  notice('browser.installFailed', {}),
+  notice('browser.noLibraries', { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps' }),
+])('tries again at once by a press where the browser did not come: $code', async (cause) => {
+  setPackages({ ABC: true })
+  noEngine(cause)
+  const { session } = await show()
+  install.mockImplementation(async () => noEngine(notice('browser.installing', {})))
+  await press('Retry')
+  expect(install).toHaveBeenCalledExactlyOnceWith(session)
+  expect(band()?.textContent).toContain('being downloaded')
+  expect(button('Retry')).toBeUndefined()
+})
+
+it('says why a press of Retry did not reach the machine, and can be pressed again', async () => {
+  setPackages({ ABC: true })
+  noEngine(notice('browser.offline', {}))
+  await show()
+  install.mockRejectedValue(fail('browser.machineOffline', { name: 'laptop' }))
+  await press('Retry')
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('laptop')
+  expect(button('Retry')?.disabled).toBe(false)
+})
+
 it('has no line where the machine has a browser: the file moves to it', async () => {
   setPackages({ ABC: false })
   browser.mockResolvedValue('report')

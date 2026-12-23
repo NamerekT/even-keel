@@ -247,6 +247,7 @@ export const sessionEn = {
         notLoaded: 'Pictures and styles beside the file are not loaded here.',
         offer: "A browser on the session's machine shows the page whole. Turning it on downloads Chromium to that machine once, about 130 MB.",
         turnOn: 'Turn on the browser for this project',
+        retry: 'Retry',
         close: 'Close',
         installing: "Chromium is being downloaded to the session's machine; the page then opens in it by itself.",
         offline: "The session's machine has no browser yet: it cannot reach cdn.playwright.dev. Even Keel tries again every 10 minutes.",

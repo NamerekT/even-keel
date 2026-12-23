@@ -223,7 +223,7 @@ export class Packages {
   }
 
   installBrowser(): void {
-    this.deps.browser?.host.want()
+    this.deps.browser?.host.want(true)
   }
 
   /** What this machine's browsers wait for a person's yes to (BTN-2209). */

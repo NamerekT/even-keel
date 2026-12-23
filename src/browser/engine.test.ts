@@ -82,6 +82,16 @@ describe('the browser engine', () => {
     expect(runs).toBe(3)
   })
 
+  it('tries a failed download again at once for a person who pressed the button', async () => {
+    let runs = 0
+    const { made } = engine({ install: async () => { runs++; return { ok: false, output: 'ENOTFOUND' } } })
+    await made.ready(1_000).catch(() => {})
+    made.want(true)
+    expect(runs).toBe(2)
+    made.want(true)
+    expect(runs).toBe(2)
+  })
+
   it('names the libraries Linux lacks and the command that brings them', async () => {
     put()
     const missing = 'chrome-headless-shell: error while loading shared libraries: libnss3.so: cannot open shared object file'
