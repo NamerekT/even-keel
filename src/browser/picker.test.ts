@@ -1,12 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { chromium, type Browser, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUIET_MS } from './drive.js'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { PagePicker, PageState, TabChannel, TabInput } from './live.js'
+import { Picker } from './picker.js'
 import { stepsOf } from './steps.js'
+import { pause } from './wait.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -143,5 +146,53 @@ describe.skipIf(engine === undefined)('a list the browser opens outside the pict
     expect(done).toBe(false)
     channel.input([{ kind: 'pick', id: picker.id, value: '1' }])
     await step
+  })
+})
+
+/** On macOS the list is a menu of the system: a key sent to the tab goes to the page, and the list stays open. */
+describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', () => {
+  // A page that forbids inline styles takes no style attribute back as text.
+  const PAGE = `<meta http-equiv="Content-Security-Policy" content="style-src 'none'"><select id="colour" aria-label="Colour"><option>White<option>Black</select>
+<script>colour.style.margin='20px';window.said=[];for(const type of ['keydown','blur','focus','input','change'])colour.addEventListener(type,()=>said.push(type))</script>`
+  let browser: Browser
+  let page: Page
+  let picker: Picker
+  let pressed: string[]
+  const list = () => page.evaluate(`({ open: colour.matches(':open'), focused: document.activeElement === colour, style: colour.getAttribute('style'), value: colour.value, said })`)
+
+  beforeAll(async () => {
+    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+  })
+  afterAll(() => browser?.close())
+  beforeEach(async () => {
+    page = await browser.newPage()
+    await page.setContent(PAGE)
+    pressed = []
+    page.keyboard.press = async (name) => void pressed.push(name)
+    picker = new Picker(page, () => true, () => {})
+    await page.mouse.click(40, 30)
+    picker.look()
+    await vi.waitFor(() => expect(picker.now).not.toBeNull(), 5_000)
+  })
+  afterEach(() => page.close())
+
+  it.each([
+    ['with the option picked', '1', { value: 'Black', said: ['focus', 'input', 'change'] }],
+    ['with nothing picked', null, { value: 'White', said: ['focus'] }],
+  ])('closes it %s, and the page sees no more than that', async (_, value, left) => {
+    expect(await picker.pick(picker.now!.id, value)).toBe(value !== null)
+    // Longer than the next read of an open list, which would bring it back.
+    await pause(600)
+    expect(picker.now).toBeNull()
+    expect(await list()).toEqual({ open: false, focused: true, style: 'margin: 20px;', ...left })
+    expect(pressed).toEqual([])
+  })
+
+  it('opens again after that', async () => {
+    await picker.pick(picker.now!.id, null)
+    await page.mouse.click(40, 30)
+    picker.look()
+    await vi.waitFor(() => expect(picker.now).not.toBeNull(), 5_000)
+    expect(await list()).toMatchObject({ open: true })
   })
 })

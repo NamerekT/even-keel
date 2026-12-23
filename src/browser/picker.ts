@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { ElementHandle, Frame, Page } from 'playwright-core'
 import { functionOf } from './in-page.js'
 import type { PagePicker } from './live.js'
-import { OFFERS, OPEN_FIELD, PICK } from './person-page.js'
+import { CLOSE_LIST, OFFERS, OPEN_FIELD, PICK } from './person-page.js'
 import { within } from './wait.js'
 
 /** A page that does not say in this long what is open in it is asked again later. */
@@ -46,7 +46,7 @@ export class Picker {
       const field = this.field
       if (field === undefined || this.now?.id !== id) return false
       // The browser's window takes the key; with the window closed meanwhile it would be the page's.
-      if ((await this.openIn(await field.ownerFrame())) != null) await this.page.keyboard.press('Escape')
+      if ((await this.openIn(await field.ownerFrame())) != null && !(await field.evaluate(functionOf<boolean>(CLOSE_LIST)))) await this.page.keyboard.press('Escape')
       const taken = value !== null && (await field.evaluate(functionOf<boolean>(PICK), value))
       this.tell(null, undefined)
       return taken
