@@ -3,7 +3,6 @@ import type { signInRu } from './sign-in-ru.js'
 export const signInEn: typeof signInRu = {
   title: 'Sign in to Even Keel',
   passkey: 'Sign in with a passkey',
-  passkeyWaiting: 'Waiting for the passkey…',
   noPasskeyHere: 'A passkey works only in a secure context — over HTTPS or on localhost. This page is open over plain http, so only the key signs in.',
   noPasskeyOnName: 'No passkey on this address yet: sign in with the key, and the page offers to add one.',
   noPasskeyByIp: 'Passkeys work by a name: open the page by localhost or an HTTPS name.',

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { say, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
@@ -53,7 +54,7 @@ function TakeOverConfirm({ project, owner, name, machine, resume = false, onClos
       cancel={t.common.cancel}
       busy={sending}
       failure={failure !== null ? say(failure) : undefined}
-      onConfirm={() => void take()}
+      onConfirm={() => void whilePressed(take)}
       onClose={onClose}
     />
   )

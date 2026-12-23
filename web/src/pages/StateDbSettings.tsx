@@ -3,6 +3,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { BlockedStateDb, StateDbFields, StateDbForm } from '../../../src/storage/move-model.js'
 import { say, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { secretInput } from '../ui/secret.js'
 import { blockedStorage } from './blockedStorage.js'
@@ -169,7 +170,7 @@ export function BlockedStateDbForm() {
     setFailure(null)
     setSaved(false)
     try {
-      await blockedStorage.change(body)
+      await whilePressed(() => blockedStorage.change(body))
       setSaved(true)
     } catch (error) {
       setFailure(noticeOf(error))

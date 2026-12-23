@@ -6,6 +6,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { projectLabel } from '../state.js'
 import { useBackdropClose } from '../ui/backdrop.js'
@@ -113,7 +114,7 @@ function PlaceSection({ project, badge, state, disabled, onSave }: PlaceProps) {
   const url = useTextField(badge.url, (value) => ({ ...badge, url: value }), project)
   const slug = useTextField(badge.slug, (value) => ({ ...badge, slug: value }), project)
   const ready = url.value.trim() !== '' && slug.value.trim() !== ''
-  const check = async () => {
+  const check = () => whilePressed(async () => {
     setChecking(true)
     setResult(null)
     try {
@@ -123,7 +124,7 @@ function PlaceSection({ project, badge, state, disabled, onSave }: PlaceProps) {
     } finally {
       setChecking(false)
     }
-  }
+  })
   const deploy = (
     <a className="badge-dialog__deploy" href={DEPLOY_GUIDE} target="_blank" rel="noreferrer">
       {t.badge.deploy}
@@ -266,7 +267,7 @@ function Preview({ project, label, fields, slug }: { project: string; label: str
   const [theme, setTheme] = useState<'dark' | 'light'>('dark')
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-  const savePng = async () => {
+  const savePng = () => whilePressed(async () => {
     setSaving(true)
     setFailed(false)
     try {
@@ -276,7 +277,7 @@ function Preview({ project, label, fields, slug }: { project: string; label: str
     } finally {
       setSaving(false)
     }
-  }
+  })
   const [stamp, setStamp] = useState(() => Date.now())
   const last = useRef(stamp)
   useEffect(() => {

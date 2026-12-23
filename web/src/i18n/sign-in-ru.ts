@@ -1,7 +1,6 @@
 export const signInRu = {
   title: 'Вход в Even Keel',
   passkey: 'Войти с passkey',
-  passkeyWaiting: 'Ждём passkey…',
   noPasskeyHere:
     'Passkey работает только в защищённом контексте — по HTTPS или на localhost. Здесь страница открыта по голому http, так что вход только ключом.',
   noPasskeyOnName: 'На этом адресе passkey ещё нет: войдите ключом, и страница предложит его добавить.',

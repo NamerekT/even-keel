@@ -149,7 +149,7 @@ export function Losses({
       <header className="transfer__losses-head">
         <h3 className="transfer__losses-title">{title}</h3>
         {recheck !== null && (
-          <button type="button" className="button button--small" disabled={checking} onClick={recheck}>
+          <button type="button" className="button button--small" disabled={checking} aria-busy={checking || undefined} onClick={recheck}>
             {t.transfer.recheck}
           </button>
         )}

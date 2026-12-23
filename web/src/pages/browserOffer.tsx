@@ -31,7 +31,7 @@ export function useBrowserSwitch(project: string, shown: string, onTaken?: () =>
   return {
     failure,
     button: (name) => (
-      <button type="button" className="button button--small" disabled={landing.on} onClick={() => void turnOn(name)}>
+      <button type="button" className="button button--small" disabled={landing.on} aria-busy={landing.on || undefined} onClick={() => void turnOn(name)}>
         {t.session.browserOffer.turnOn}
       </button>
     ),

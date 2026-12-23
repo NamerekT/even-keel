@@ -3,6 +3,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { ConfigConflictView, EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { FoldList } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { Banner } from './Banner.js'
@@ -45,7 +46,7 @@ function ConflictLine({ conflict }: { conflict: ConfigConflictView }) {
   const [failure, setFailure] = useState<Notice | null>(null)
   const [kept, other] = differingLines(conflict.kept, conflict.other)
 
-  const choose = async (take: 'kept' | 'other') => {
+  const choose = (take: 'kept' | 'other') => whilePressed(async () => {
     setSending(take)
     setFailure(null)
     try {
@@ -55,7 +56,7 @@ function ConflictLine({ conflict }: { conflict: ConfigConflictView }) {
     } finally {
       setSending(null)
     }
-  }
+  })
 
   return (
     <div className="banner__inner config-conflict">

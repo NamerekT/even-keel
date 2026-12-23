@@ -11,6 +11,7 @@ import { localMoment } from '../moment.js'
 import { projectPath } from '../state.js'
 import { heldTasksOf, taskParts } from './heldTasks.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Loading } from '../ui/Loader.js'
@@ -127,7 +128,7 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
         ? keyRefused === null ? { tone: 'error' as const, text: say(shown.refusal) } : null
         : { tone: 'ok' as const, text: t.transfer.planOk(shown.plan!.tasks.length), short: t.transfer.planShort(shown.plan!.tasks.length) }
 
-  const run = async (name: string, body: Record<string, unknown>) => {
+  const run = (name: string, body: Record<string, unknown>) => whilePressed(async () => {
     setBusy(true)
     setRefusal(null)
     try {
@@ -138,7 +139,7 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
     } finally {
       setBusy(false)
     }
-  }
+  })
   const start = async () => {
     const answer = await run('builtin/export/start', { project, ...(fixed === null ? target : exported!.target!) })
     if (answer !== undefined) setExported(answer as ExportState)
@@ -324,10 +325,10 @@ export function Refusal({ project, refusal }: { project: string; refusal: Notice
   const { state } = useLive()
   const { send, sending } = useCommand()
   const runs = (refusal.items ?? []).some((item) => item.code === 'switch.chainRuns')
-  const stop = async () => {
+  const stop = () => whilePressed(async () => {
     if (state?.chain.queue.includes(project) === true && !(await send('chain/dequeue', { project }))) return
     await send('chain/stop', { project })
-  }
+  })
   const items = refusal.items ?? []
   return (
     <div role="alert" className="notice notice--error add-package__failure transfer__refusal">

@@ -3,6 +3,7 @@ import { NoticeError } from '../../../src/notice/notice.js'
 import { say } from '../i18n/index.js'
 import { pushTexts } from '../i18n/push-texts.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 
 /**
  * Whether this browser can take the "Browser and phone" channel's pushes (BTN-2033): `insecure` — the page is open
@@ -158,7 +159,7 @@ export function useThisBrowser() {
     setBusy(true)
     setFailure(null)
     try {
-      await work()
+      await whilePressed(work)
       return true
     } catch (reason) {
       if (reason instanceof NoticeError) setFailure(say(reason.notice))

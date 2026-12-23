@@ -3,6 +3,7 @@ import { withAdd, withPlace } from '../accountAdd.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { issueLink, projectOfPath, projectPath, taskProject } from '../state.js'
 import { launchPlace } from './launchChoice.js'
@@ -90,9 +91,9 @@ function ResumeButton({ project, className }: { project: string; className: stri
 /** A fix done by commands rather than a place: each body is sent in turn. */
 function SendButton({ command, bodies, label, className }: { command: string; bodies: Record<string, unknown>[]; label: string; className: string }) {
   const { send, sending } = useCommand()
-  const run = async () => {
+  const run = () => whilePressed(async () => {
     for (const body of bodies) if (!(await send(command, body))) return
-  }
+  })
   return (
     <button type="button" className={className} disabled={sending} onClick={() => void run()}>
       {label}

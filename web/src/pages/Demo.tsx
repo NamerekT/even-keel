@@ -137,7 +137,7 @@ function DemoEnd({ state }: { state: EvenKeelState }) {
         <button type="button" className="button" disabled={starting || removing} onClick={() => void remove()}>
           {t.demo.remove}
         </button>
-        <button type="button" className="button" disabled={starting || removing} onClick={() => void start(true)}>
+        <button type="button" className="button" disabled={starting || removing} aria-busy={starting || undefined} onClick={() => void start(true)}>
           {t.demo.again}
         </button>
         <AddProjectLink state={state} className="button button--primary">

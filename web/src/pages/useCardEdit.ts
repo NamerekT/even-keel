@@ -3,6 +3,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { BuiltinField } from '../../../src/notice/en.js'
 import type { QueryOptions } from '../live/connection.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { dropDraft, writeDraft, type DraftField } from './cardDrafts.js'
 import { conflictOf, type Conflict } from './cardEdit.js'
 import { counted, writeKey, type Writes } from './cardWrites.js'
@@ -55,7 +56,7 @@ export function useCardEdit(project: string, task: string, onChanged: () => void
   const [failure, setFailure] = useState<Notice | null>(null)
   const [conflict, setConflict] = useState<CardConflict | null>(null)
 
-  const run: CardEditor['run'] = async (kind, name, body, options) => {
+  const write: CardEditor['run'] = async (kind, name, body, options) => {
     const key = writeKey(name, body)
     setWrites((now) => counted(now, key, 1))
     try {
@@ -68,6 +69,8 @@ export function useCardEdit(project: string, task: string, onChanged: () => void
       setWrites((now) => counted(now, key, -1))
     }
   }
+  // Not in `edit`: a kept draft is sent as the card opens, within the press of the row that opened it.
+  const run: CardEditor['run'] = (...asked) => whilePressed(() => write(...asked))
 
   const call: CardEditor['call'] = async (kind, name, body) => {
     setFailure(null)
@@ -82,7 +85,7 @@ export function useCardEdit(project: string, task: string, onChanged: () => void
     const draft = options.kept === true ? (field as DraftField) : null
     if (draft !== null) writeDraft(project, of, draft, { from: from ?? '', to: to ?? '' })
     const create = options.create === true ? { create: true } : {}
-    const refused = await run('query', 'builtin/edit', { task: of, field, from, to, ...create }, { keepalive: options.keepalive })
+    const refused = await write('query', 'builtin/edit', { task: of, field, from, to, ...create }, { keepalive: options.keepalive })
     if (refused === null) {
       if (draft !== null) dropDraft(project, of, draft)
       return 'landed'
@@ -99,7 +102,7 @@ export function useCardEdit(project: string, task: string, onChanged: () => void
       kept: draft !== null,
       keep: () => {
         setConflict(null)
-        void edit(field, found.theirs, to, { kept: draft !== null, task: of, ...create })
+        void whilePressed(() => edit(field, found.theirs, to, { kept: draft !== null, task: of, ...create }))
       },
     })
     return 'conflict'

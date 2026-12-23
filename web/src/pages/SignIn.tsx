@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { chunkOf } from '../ui/chunk.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { FoldSlot } from '../ui/Fold.js'
@@ -46,7 +47,7 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
     setBusy(true)
     setFailure(null)
     try {
-      await step()
+      await whilePressed(step)
     } catch (error) {
       setFailure({ at, text: say(noticeOf(error)) })
     } finally {
@@ -89,7 +90,7 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
           {button ? (
             <button type="button" className="button button--primary sign-in__wide" disabled={busy} onClick={() => void withPasskey()}>
               <KeyIcon />
-              {busy && failure === null && key === '' ? t.signIn.passkeyWaiting : t.signIn.passkey}
+              {t.signIn.passkey}
             </button>
           ) : (
             <p className="sign-in__state">{passkeys ? t.signIn.noPasskeyOnName : openedByIp() ? t.signIn.noPasskeyByIp : t.signIn.noPasskeyHere}</p>

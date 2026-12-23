@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { Band, CommandBlock } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { CloseIcon } from '../ui/icons.js'
@@ -91,7 +92,7 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
     setTrying(true)
     setRefused(null)
     try {
-      await onRetry()
+      await whilePressed(onRetry)
     } catch (error) {
       setRefused(noticeOf(error))
     } finally {

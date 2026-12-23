@@ -5,6 +5,7 @@ import type { ImportAuthor, ImportAuthorKind } from '../../../src/tracker/import
 import type { ImportPlan, ImportState, ImportSwitching } from '../../../src/tracker/import-plan.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Loading } from '../ui/Loader.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -131,7 +132,7 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
     readPlanAgain()
   }
 
-  const run = async (name: string, body: Record<string, unknown>) => {
+  const run = (name: string, body: Record<string, unknown>) => whilePressed(async () => {
     setBusy(true)
     setRefusal(null)
     try {
@@ -142,7 +143,7 @@ function BuiltinImportDialog({ project, tracker, onClose }: { project: string; t
     } finally {
       setBusy(false)
     }
-  }
+  })
   // A pick shows at once; the plan is asked again with it, counted from the service's read, and only the answer to the
   // last pick is taken.
   const pick = (author: ImportAuthor, as: ImportAuthorKind) => {

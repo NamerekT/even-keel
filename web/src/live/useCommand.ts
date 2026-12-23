@@ -1,32 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { useLive } from './context.js'
+import { whilePressed } from './press.js'
 
-// The button of the click being handled: `send` marks it busy, so every command button shows that the press was taken.
-// Not a switch: it answers with its own value, and `useOptimistic` keeps its `aria-busy`, which this mark's removal at
-// the answer would wipe while the value is still on its way (BTN-2063).
-let pressed: HTMLButtonElement | null = null
-
-if (typeof document !== 'undefined') {
-  document.addEventListener(
-    'click',
-    (event) => {
-      const button = event.target instanceof Element ? event.target.closest('button') : null
-      pressed = button?.getAttribute('role') === 'switch' ? null : button
-      setTimeout(() => (pressed = null))
-    },
-    true,
-  )
-}
-
+/** Commands of one form. `send` marks the pressed button busy (`whilePressed`), so a command button needs nothing for its spinner. */
 export function useCommand() {
   const { command, state } = useLive()
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Notice | null>(null)
 
-  const send = async (name: string, body?: Record<string, unknown>): Promise<boolean> => {
-    const button = pressed
-    button?.setAttribute('aria-busy', 'true')
+  const send = (name: string, body?: Record<string, unknown>): Promise<boolean> => whilePressed(async () => {
     setSending(true)
     setFailure(null)
     try {
@@ -51,10 +34,9 @@ export function useCommand() {
       setFailure(noticeOf(reason))
       return false
     } finally {
-      button?.removeAttribute('aria-busy')
       setSending(false)
     }
-  }
+  })
 
   return { send, sending, failure }
 }
