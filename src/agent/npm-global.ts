@@ -13,7 +13,7 @@ export const thisMachine = (): BinaryMachine => ({ platform: process.platform, a
 
 /**
  * A CLI npm installs as a wrapper package whose `bin` is a placeholder until its postinstall puts the native binary of
- * a platform package over it (`@anthropic-ai/claude-code`, `opencode-ai`). A newer npm runs no postinstall it was not
+ * a platform package over it (`@anthropic-ai/claude-code`, `@opencode/cli`). A newer npm runs no postinstall it was not
  * allowed to, and the platform package is there all the same.
  */
 export interface NpmCli {

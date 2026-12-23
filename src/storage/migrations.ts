@@ -105,6 +105,7 @@ export function upgradeStorage(options: UpgradeOptions): void {
   // v17 → v18: restamp for optional release reasons and blockers in shelved tasks, and their handover causes.
   // v38 → v39: a package's optional `scripts` and an install's (BTN-1131); omitted means npm runs no install scripts,
   // so only the version changes.
+  // v42 → v43: the optional `major` of an OpenCode session's record (BTN-2329); only the version changes.
   if (packages !== undefined && packages.version < SCHEMA_VERSION) {
     const record = asRecord(packages)
     rewrite(packages, jsonText(stamped(packages.version < 14 ? packageOverrides(record) : record)))

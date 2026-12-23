@@ -1,6 +1,6 @@
 const NPM_INSTALL: Record<string, string> = {
   codex: 'npm install -g @openai/codex',
-  opencode: 'npm install -g opencode-ai',
+  opencode: 'npm install -g @opencode/cli',
   copilot: 'npm install -g @github/copilot',
 }
 

@@ -4,7 +4,7 @@
 
 First checked on OpenCode 1.18.25 on Windows with the free model `opencode/big-pickle`, from a script driving the adapter; since then it runs chain sessions under the service, on 1.19.5 too ([verified](../verified/opencode.md)). The research behind the adapter (BTN-212, OpenCode 1.18.25, 2026-10-19) is in the same journal; what of it is not the adapter's behaviour is at the end of this file.
 
-The binary: `EVEN_KEEL_OPENCODE_BIN`, otherwise Even Keel's own copy of the checked version while `cli.opencode` is `checked` and the copy is downloaded (`cli-versions.md`, "The checked CLI"), otherwise on Windows the native binary of the global npm package `opencode-ai` (its `opencode` on the PATH is an npm wrapper), otherwise `opencode`; self-update is off on any of them. The package's `bin/opencode.exe` is a placeholder until its postinstall puts the build for the CPU there, which a newer npm skips unless allowed: `resolveOpenCodeBinary` takes that `bin` once it is real, else the platform package's (`opencode-windows-<arch>`: plain, `-baseline`, `-musl`, in that order; `npmCliBinary`, `agents.md`).
+The binary: `EVEN_KEEL_OPENCODE_BIN`, otherwise Even Keel's own copy of the checked version while `cli.opencode` is `checked` and the copy is downloaded (`cli-versions.md`, "The checked CLI"), otherwise the native binary of the global npm package `@opencode/cli`, else of `opencode-ai`, the package of 1.x (on Windows the `opencode` on the PATH is an npm wrapper), otherwise `opencode`; self-update is off on any of them. The package's `bin/opencode.exe` is a placeholder until its postinstall puts the build for the CPU there, which a newer npm skips unless allowed: `resolveOpenCodeBinary` takes that `bin` once it is real, else the platform package's (`@opencode/cli-windows-<arch>`, of 1.x `opencode-windows-<arch>`: plain, `-baseline`, `-musl`, in that order; `npmCliBinary`, `agents.md`).
 
 ### Turns
 
@@ -68,6 +68,14 @@ The checkpoint threshold, the chat mailbox and the merge check come from the `ag
   - A subagent's calls carry its own session id, which the service does not know. Not ported: mail at a stop or before a question.
 - **The merge check** (BTN-288) is `tool.execute.before` of `bash`: `mergeRefusal` (`hooks/merges.mjs`, shared with `merge-check.mjs`) in the plugin's `directory`, the commands run asynchronously, and the refusal thrown as an `Error`, which OpenCode turns into the call's error without running it (seen live on 1.18.25).
 - **The `CHECKPOINT:` line.** The `Stop` guard cannot block: `run` ends on the session's first `session.status` idle. Instead `experimental.text.complete`, which may rewrite a text part before it is stored, adds `CHECKPOINT: .temp/handoff.md` to a text without that line when the plugin saw a `write`/`edit` of the note among the last three tool calls and `/note` says yes (seen live: the line is in the run's events and in `opencode.db`).
+
+### The move from 1.x to 2 (BTN-2329)
+
+The checked version is 2.x. An account folder moves by itself at the first command of 2.x in it, and never back: 1.x goes on with its own old rows and sees no turn made on 2.x. [Not run live](../unverified/opencode.md#the-move-to-opencode-2-btn-2329).
+
+- **The copy** (`src/opencode/move.ts`). Before that first command (a turn, a one-off write, the model list, a sign-in) `opencode.db` is copied to `opencode.db.1x` beside it, when it has the tables of 1.x and not those of 2. The copy takes in the WAL, goes through `.partial` and a rename, and is made once for turns that start together. A copy younger than five minutes is kept, since the first run may still be moving the tables; an older one is replaced. A copy that fails stops the command with `opencode.copyFailed`. Neither the feed nor Tally reads that name. Nothing deletes the copy.
+- **Sessions of 1.x finish on 1.x.** The session's record keeps the `major` its last turn ran on; none means 1.x. When the current CLI is 2.x, a resume of such a session takes Even Keel's own newest copy of 1.x (`PreviousCopy`, `src/opencode/previous.ts`), which the sweep leaves until every such session is stopped. New sessions start on the current CLI. With no copy of 1.x, or with `EVEN_KEEL_OPENCODE_BIN`, the session goes over to 2.x with its history as it was when the folder moved.
+- **What it does not cover.** On **Yours** an update of the user's own install replaces 1.x, so there is usually no copy to finish on. A key replaced after the move goes to 2.x's table, so a session still on 1.x keeps the old one. Both versions may renew the same OAuth sign-in while they run side by side.
 
 ### The plugins under OpenCode 2 (BTN-2326)
 
