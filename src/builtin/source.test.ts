@@ -259,4 +259,12 @@ describe('the built-in tracker as a task source', () => {
     expect(await withFiles.brief('ABC-1')).toEqual({ title: 'With a picture', description: '' })
     expect((await source.card!('ABC-1')).attachments).toEqual([])
   })
+
+  it('gives a picture on the card with its size, so the page holds its place (BTN-2255)', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'ek-source-')), 'files')
+    await store.create({ project: ABC, title: 'With a picture' })
+    const files = new BuiltinFiles(new BuiltinStore(db), dir, () => {})
+    await files.add({ project: ABC, number: 1 }, { name: 'a.svg', type: 'image/svg+xml', bytes: Buffer.from('<svg width="1600" height="900"/>') })
+    expect((await builtinSource(db, PLACES, dir).card!('ABC-1')).attachments).toMatchObject([{ name: 'a.svg', width: 1600, height: 900 }])
+  })
 })

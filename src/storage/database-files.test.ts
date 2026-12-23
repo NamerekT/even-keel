@@ -19,12 +19,12 @@ it('step 32 keeps a built-in task\'s attachments, and a task before it has none'
     expect(await databaseVersion(frozen)).toBe(32)
     expect(await schemaOf(made)).toEqual(await schemaOf(frozen))
     await readsWhole(frozen, 32, 32)
-    expect((await new BuiltinStore(frozen).files({ project: ABC, number: 1 })).map((each) => [each.name, each.size, each.sha256])).toEqual([
-      ['screenshot.png', 68, 'a'.repeat(64)],
-    ])
+    // Read by hand: the store's own query names the columns of later steps.
+    const kept = async (db: PGlite) => (await db.query('select name, size::float8 as size, sha256 from builtin_files')).rows
+    expect(await kept(frozen)).toEqual([{ name: 'screenshot.png', size: 68, sha256: 'a'.repeat(64) }])
     await upgraded.exec(fixture(31))
     await upgraded.exec(STEPS[29]!)
-    expect(await new BuiltinStore(upgraded).files({ project: ABC, number: 1 })).toEqual([])
+    expect(await kept(upgraded)).toEqual([])
   } finally {
     await Promise.all([frozen.close(), made.close(), upgraded.close()])
   }
@@ -47,6 +47,28 @@ it('step 98 marks the attachments sessions put into a task, none of the ones bef
     expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
     expect(await marks(frozen)).toEqual([{ name: 'result.png', by_session: true }, { name: 'screenshot.png', by_session: false }])
     expect(await marks(upgraded)).toEqual([{ name: 'screenshot.png', by_session: false }])
+  } finally {
+    await Promise.all([frozen.close(), made.close(), upgraded.close()])
+  }
+})
+
+it('step 104 keeps the size of an attached picture, not read yet on the ones before it (BTN-2255)', { timeout: 120_000 }, async () => {
+  const frozen = await PGlite.create()
+  const made = await openDatabase(undefined, STEPS.slice(0, 102))
+  const upgraded = await PGlite.create()
+  const sizes = async (db: PGlite) => (await db.query('select name, width, height from builtin_files order by name')).rows
+  try {
+    await frozen.exec(fixture(104))
+    expect(await databaseVersion(frozen)).toBe(104)
+    expect(await schemaOf(made)).toEqual(await schemaOf(frozen))
+    await readsWhole(frozen, 104, 104)
+    await insertRows(made, await rowsOf(frozen))
+    expect(await rowsOf(made)).toEqual(await rowsOf(frozen))
+    await upgraded.exec(fixture(103))
+    await upgraded.exec(STEPS[101]!)
+    expect(await schemaOf(upgraded)).toEqual(await schemaOf(made))
+    expect(await sizes(frozen)).toEqual([{ name: 'result.png', width: 1600, height: 900 }, { name: 'screenshot.png', width: null, height: null }])
+    expect(await sizes(upgraded)).toEqual([{ name: 'result.png', width: null, height: null }, { name: 'screenshot.png', width: null, height: null }])
   } finally {
     await Promise.all([frozen.close(), made.close(), upgraded.close()])
   }

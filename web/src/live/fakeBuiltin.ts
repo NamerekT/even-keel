@@ -96,16 +96,16 @@ function leftOut(tasks: ProjectTask[], purpose: { task: string; field: string } 
 const pictureUrl = (id: string) => `/api/tasks/${id}/files/picture`
 
 /**
- * `?description=html|long|empty|picture` (BTN-772): a description holding raw HTML, so the visual editor is closed to it; one long
+ * `?description=html|long|empty|picture|sized` (BTN-772): a description holding raw HTML, so the visual editor is closed to it; one long
  * enough to scroll inside the editor; none, for the placeholder. Otherwise the shared card's text without its Huly HTML
  * table: a built-in task is Markdown only. `picture` — a picture above the text; the fake has no file under its address,
- * so a check answers for it itself (Playwright's `route`).
+ * so a check answers for it itself (Playwright's `route`). `sized` — the same with its size on the card, 1600 × 900 (BTN-2255).
  */
 function fakeDescription(id: string, described: string | null, base: string): string {
   const markdown = base.replace(/\n\n[^\n]*:\n\n<table>.*<\/table>/s, '')
   if (described === 'empty') return ''
   if (described === 'html') return `${base}\n\nСохранить — <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.`
-  if (described === 'picture') return markdown.replace('\n\n', `\n\n![Экран](${pictureUrl(id)})\n\n`)
+  if (described === 'picture' || described === 'sized') return markdown.replace('\n\n', `\n\n![Экран](${pictureUrl(id)})\n\n`)
   if (described === 'long') return Array.from({ length: 12 }, (_, at) => `## Часть ${at + 1}\n\n${markdown}`).join('\n\n')
   return markdown
 }
@@ -126,6 +126,7 @@ export function fakeBuiltinCard(state: EvenKeelState, id: string, journal: strin
   }
   const { component, components } = fakeCardComponent(state, id)
   const estimate = fakeEstimate(id)
+  const pictured = { file: 'picture', name: 'picture.png', type: 'image/png', size: 48_213, url: pictureUrl(id), ...(described === 'sized' ? { width: 1600, height: 900 } : {}) }
   return {
     ...base,
     ...(estimate === undefined ? {} : { estimate }),
@@ -139,7 +140,7 @@ export function fakeBuiltinCard(state: EvenKeelState, id: string, journal: strin
     parent: ancestors.at(-1) ?? null,
     comments: fakeJournal(id, journal),
     history: fakeHistory(journal),
-    attachments: fakeAttachments(id, described === 'picture' ? [{ file: 'picture', name: 'picture.png', type: 'image/png', size: 48_213, url: pictureUrl(id) }, ...base.attachments] : base.attachments, files),
+    attachments: fakeAttachments(id, described === 'picture' || described === 'sized' ? [pictured, ...base.attachments] : base.attachments, files),
     related: tasks.filter((each) => related.has(pair(id, each.id))).map(refOf),
     subtasks: tasks.filter((each) => each.parent === id).map((each) => ({ ...refOf(each), milestone: each.milestone?.label ?? null })),
     edit: {

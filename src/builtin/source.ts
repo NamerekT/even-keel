@@ -213,7 +213,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
         history: await store.history(task),
         attachments: (await listed(task)).map((file) => ({
           file: file.sha256, id: file.id, name: file.name, type: file.type, size: file.size, url: null, path: file.path,
-          ...(file.missing ? { missing: true as const } : {}),
+          ...(file.missing ? { missing: true as const } : (file.picture ?? {})),
         })),
         subtasks: (await store.children(task)).map((child) => subtaskRef(trackerTask(child))),
         ...(descendants.length === 0 ? {} : { descendants: descendants.map((each) => ({ id: names.name(each), estimate: each.estimate })) }),

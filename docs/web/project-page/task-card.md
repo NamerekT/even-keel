@@ -129,7 +129,7 @@ BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `Des
 - **Down**: `useDescriptionSwap` owns the move between the view and the editor. Call `before()` right before the swap; it glides the text and what is under the section by margins, from where they stood. A text cut by the box's own scroll does not glide. On the way back it returns the card's scroll and the focus to "Edit".
 - **No loader on opening**: the editor's chunk loads as "Edit" is pointed at, pressed or focused, and the editor opens in a transition, so the text stays until it is ready. A loader in its place collapsed the section from 405 to 160 px and threw the page up and back.
 - Text typed while a save is under way is kept: the editor closes only if nothing changed since the press.
-- **Pictures** (`CardPicture.tsx`) remember their size by address for the page's life, and hold 320 × 180 with a shimmer when it is unknown. The first load of a picture of another size still moves the text under it.
+- **Pictures** (`CardPicture.tsx`) hold the place of their own size, with a shimmer, until they load: the size the browser found once, remembered by address for the page's life, else the `width` and `height` of the card's attachment (BTN-2255; only the built-in tracker gives them, `docs/trackers/builtin.md`, "The size of a picture"). With neither the place is 320 × 180, and the first load still moves the text under it. A picture that fails to load gives its place up.
 
 ### Files in the description
 
