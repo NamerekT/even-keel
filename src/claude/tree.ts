@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { signal, signalable } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt } from '../codex/process.js'
 
 const run = promisify(execFile)
@@ -70,8 +71,10 @@ async function processTable(root: ProcessRef): Promise<ProcessRow[]> {
  * The processes a session started; `null` — the listing failed, which is logged. On Linux and macOS it is taken while
  * the session lives: once it is gone, its orphans are reparented and no longer lead back to it. Windows keeps an
  * orphan's `ParentProcessId`, so there it may finish later, and a failed one may be taken again (`leftoversAfterStop`).
+ * A root that is not `signalable` started nothing: under init is every process of the machine.
  */
 export async function descendantsOf(root: ProcessRef, log: (line: string) => void, list: ProcessListing = processTable): Promise<ProcessRef[] | null> {
+  if (!signalable(root.pid)) return []
   const started = Date.now()
   try {
     return descendantProcesses(await list(root), root)
@@ -122,10 +125,10 @@ export async function killLeftovers(processes: ProcessRef[]): Promise<void> {
   await Promise.all(
     processes.map(async (saved) => {
       const { pid } = saved
-      if (!isAlive(pid) || !sameProcess(saved, await processStartedAt(pid))) return
+      if (!signalable(pid) || !isAlive(pid) || !sameProcess(saved, await processStartedAt(pid))) return
       try {
         if (process.platform === 'win32') await run('taskkill', ['/PID', String(pid), '/F'], { windowsHide: true })
-        else process.kill(pid, 'SIGTERM')
+        else signal(pid, 'SIGTERM')
       } catch {
         // already gone
       }

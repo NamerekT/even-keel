@@ -31,6 +31,12 @@ describe('commandProcesses', () => {
     expect(found).toEqual({ root: 300, pids: [300, 302, 301] })
   })
 
+  it('never takes init for an orphan, though it holds the output: under it is every process of the machine', () => {
+    const { processes, outputs } = cold('b1', 200, 'npm test')
+    const snapshot = { processes: [process(1, 0, 'init'), process(CLI, 1, 'claude'), process(500, 1, 'stranger'), ...processes], outputs: [{ ...outputs[0]!, holders: [200, 1] }] }
+    expect(commandProcesses(snapshot, CLI, { background: 'b1' })).toEqual({ root: 200, pids: [200] })
+  })
+
   it('says ended for a background command without a shell of this session, leftovers of it or not', () => {
     expect(commandProcesses(together(busy('b1', 200)), CLI, { background: 'b2' })).toBe('ended')
     const leftover = { processes: [process(400, 9999, 'node server')], outputs: [{ id: 'b2', size: 5, holders: [400] }] }

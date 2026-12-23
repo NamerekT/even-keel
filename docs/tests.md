@@ -75,6 +75,7 @@ npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=1 <file> 
 
 - **Wait for the fact, not for a pause.** `vi.waitFor` on the state, or the end of the process by its pid; a fixed 400 ms was enough on a quiet machine only (BTN-1592).
 - **A test that starts a process or a browser sets its own limit**, `{ timeout: 30_000 }` on the `describe`. The default 5 s does not hold under load: a hook that takes 0.5 s took over 5 (BTN-2343). In `src/e2e/` it is `scaled(…)`.
+- **A dead pid in a test is `2147483647`, never 1, 0 or -1**: on Unix pid 1 is always alive, and `kill(-1)` ends every process of the user; a test with `pid: 1` once took the whole machine down (BTN-2358). A test of the refusal replaces `process.kill` and sends no real signal (`src/agent/refused-pids.test.ts`).
 - **CPU time is `process.threadCpuUsage()`**: on threads the process is every worker at once. `scripts/vitest-scope.test.ts` fails on `process.cpuUsage()` (BTN-1856).
 - **A server a test opens closes with every socket it handed out**, late ones too, or `afterEach` waits for them (BTN-1902).
 - **A database** is `memoryDatabase()` (`src/storage/memory.ts`), a copy of one migrated once per run.

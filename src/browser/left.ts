@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { signal } from '../agent/process.js'
 import { descendantsOf, isAlive, killLeftovers, type ProcessRef } from '../claude/tree.js'
 import { processStartedAt } from '../codex/process.js'
 
@@ -14,7 +15,7 @@ export async function killBrowser(root: ProcessRef, log: (line: string) => void)
   const under = (await descendantsOf(root, log)) ?? []
   try {
     if (process.platform === 'win32') await run('taskkill', ['/PID', String(root.pid), '/T', '/F'], { windowsHide: true })
-    else process.kill(root.pid, 'SIGKILL')
+    else signal(root.pid, 'SIGKILL')
   } catch {
     // already gone
   }

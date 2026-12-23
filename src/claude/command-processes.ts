@@ -1,3 +1,5 @@
+import { signalable } from '../agent/process.js'
+
 /** A process as the listing for a stop sees it; `startedAt` only where the listing gives it (Windows). */
 export interface CommandProcess {
   pid: number
@@ -97,7 +99,7 @@ function treeOf(snapshot: CommandSnapshot, byPid: Map<number, CommandProcess>, s
   const orphans = output.holders.filter((pid) => {
     const holder = byPid.get(pid)
     // On Linux and macOS an orphan is given to init.
-    return holder !== undefined && (parentOf(holder) === undefined || holder.ppid === 1) && !elsewhere.has(pid)
+    return holder !== undefined && signalable(pid) && (parentOf(holder) === undefined || holder.ppid === 1) && !elsewhere.has(pid)
   })
   const tree = new Set([root, ...orphans])
   for (const pid of tree) {
