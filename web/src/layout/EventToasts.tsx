@@ -50,7 +50,8 @@ function EventToast({ entry, state, onClose }: { entry: EventEntry; state: EvenK
       icon="/favicon.svg"
       title={<EventTitle text={text} state={state} />}
       body={text.body}
-      actions={[...open, { label: t.events.close, onClick: onClose }]}
+      actions={open}
+      close={{ label: t.events.close, onClick: onClose }}
       timer={timer}
     />
   )
