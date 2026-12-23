@@ -17,6 +17,11 @@ const V2 = `
   create table session_part (message_id text not null, session_id text not null, ordinal integer not null, type text not null, call_id text, time_created integer not null, time_updated integer not null, data text not null, primary key (message_id, ordinal));
   create table blob (hash text primary key, data blob not null);`
 
+/** The sign-ins' tables; a database of 1.x has them too, with no credential and no row of OpenCode 2's import. */
+const CREDENTIALS = `
+  create table credential (id text primary key, integration_id text, label text not null, value text not null, connector_id text, method_id text, active integer, time_created integer not null, time_updated integer not null);
+  create table migration (id text primary key, time_completed integer not null);`
+
 type Json = Record<string, unknown>
 
 /** An account folder with an `opencode.db` of either schema or, after a move from 1.x, of both. */
@@ -25,12 +30,26 @@ export class SampleDatabase {
   readonly file = databaseFile(this.dir)
   private seq = 0
 
-  constructor(...schemas: ('v1' | 'v2')[]) {
+  constructor(...schemas: ('v1' | 'v2' | 'credentials')[]) {
     mkdirSync(join(this.dir, 'data', 'opencode'), { recursive: true })
     this.write((db) => {
       if (schemas.includes('v1')) db.exec(V1)
       if (schemas.includes('v2')) db.exec(V2)
+      if (schemas.includes('credentials')) db.exec(CREDENTIALS)
     })
+  }
+
+  /** OpenCode 2 ran in the folder for the first time: it has taken `auth.json` in. */
+  move(at: number): void {
+    this.write((db) => db.prepare('insert into migration values (?, ?)').run('20260805200742_import_legacy_credentials', at))
+  }
+
+  /** `active: null` — as the import from `auth.json` leaves it. */
+  credential(id: string, provider: string, value: Json, at: number, active: boolean | null = true): void {
+    this.write((db) =>
+      db.prepare('insert into credential (id, integration_id, label, value, active, time_created, time_updated) values (?, ?, ?, ?, ?, ?, ?)')
+        .run(id, provider, 'default', JSON.stringify(value), active === null ? null : Number(active), at, at),
+    )
   }
 
   session1(id: string, at: number, parent: string | null = null, title = 'DEMO-1'): void {

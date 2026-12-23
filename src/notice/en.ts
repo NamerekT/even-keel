@@ -479,6 +479,8 @@ export const en = {
     `opencode: ${p.task} was stopped: OpenCode did not load ${list(p.plugins)}, a part of Protection and the checks. Look for a plugin of the same name in the project's .opencode folder, then resume`,
   'opencode.pluginsOutdated': (p: { task: string; plugins: string[] }) =>
     `opencode: ${p.task} was not started: ${list(p.plugins)} has plugins only for OpenCode 1, and OpenCode 2 would run the session without them. Update the package or turn it off in the project, then resume`,
+  'opencode.keyFailed': (p: { account: string }) => `opencode: could not replace the key of ${p.account}`,
+  'opencode.signOutFailed': (p: { account: string }) => `opencode: could not sign out of ${p.account}`,
   'opencode.stillRunning': (p: { session: string }) => `opencode: the turn of ${p.session} was killed but is still running`,
   'opencode.streamError': () => 'OpenCode reported a stream error and is waiting. Send a reply to retry, or choose “New session”.',
 

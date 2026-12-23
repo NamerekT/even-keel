@@ -19,6 +19,14 @@ describe('openCodeUsage', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
+  it('says a ChatGPT sign-in the provider refused to renew has expired, asking nobody (BTN-2327)', async () => {
+    const auth = JSON.stringify({ openai: { type: 'oauth', access: '', refresh: '', expires: 0, rejected: true }, 'opencode-go': { type: 'api', key: 'sk-fake-go' } })
+    const fetchImpl = answering({})
+    expect(await openCodeUsage(auth, AT, 1000, fetchImpl)).toEqual({ kind: 'missing', reason: notice('usage.chatGptExpired', {}) })
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(openCodeLimitsHidden(auth)).toBe(false)
+  })
+
   it('asks ChatGPT with the access token of a ChatGPT sign-in', async () => {
     const auth = JSON.stringify({ openai: { type: 'oauth', access: 'acc-token', refresh: 'ref', expires: LATER, accountId: 'acc-1' } })
     const fetchImpl = answering({ rate_limit: { primary_window: { used_percent: 10, limit_window_seconds: 18000, reset_at: LATER / 1000 } } })

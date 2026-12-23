@@ -469,6 +469,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 524 | [Backlog tasks sent into the chain from a real phone](unverified/page.md#backlog-tasks-sent-into-the-chain-from-a-real-phone-btn-2257) | anyone who sends a backlog task into the chain on a phone with the search's keyboard up | the keyboard covers the toast, or "Show" stops short of the task; close the backlog and find the task in the chain | — |
 | 525 | [The database of OpenCode 2](unverified/opencode.md#the-database-of-opencode-2-btn-2325) | OpenCode accounts whose sessions run on version 2 | the feed is empty or stops at the move, or `/stats` counts the spend from before the move twice; keep the account on OpenCode 1.x | BTN-2330 |
 | 526 | [The plugins under OpenCode 2](unverified/opencode.md#the-plugins-under-opencode-2-btn-2326) | OpenCode accounts whose sessions run on version 2 | every turn stops with "did not load", a project's allow beats Protection, or a handoff waits for a reply; keep the account on OpenCode 1.x | BTN-2330 |
+| 527 | [The sign-ins of OpenCode 2](unverified/opencode.md#the-sign-ins-of-opencode-2-btn-2327) | OpenCode accounts whose sessions run on version 2 | the sign-in window shows no link, the card shows no plan or limits, or a replaced key is not used; keep the account on OpenCode 1.x | BTN-2330 |
 
 ### Waiting for the event / not checked by choice
 

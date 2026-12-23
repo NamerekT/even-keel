@@ -13,6 +13,7 @@ import { goUsage } from './go.js'
 export function openCodeUsage(auth: string | undefined, at: string, timeoutMs: number, fetchImpl: typeof fetch = fetch): Promise<UsageAnswer> {
   const source = limitsSource(auth)
   if (source?.kind === 'chatgpt') return pollChatGpt(source.signIn, at, timeoutMs, fetchImpl)
+  if (source?.kind === 'rejected') return Promise.resolve({ kind: 'missing', reason: notice('usage.chatGptExpired', {}) })
   if (source?.kind === 'copilot') return askCopilot(source.token, at, timeoutMs, fetchImpl)
   if (source?.kind === 'go') return goUsage(source.key, at, timeoutMs, fetchImpl)
   return Promise.resolve({ kind: 'missing', reason: notice('usage.openCodeNone', {}) })
@@ -29,6 +30,8 @@ export function openCodeLimitsHidden(auth: string | undefined): boolean {
 function limitsSource(auth: string | undefined) {
   const held = credentials(auth)
   const openai = held.openai
+  // OpenCode 2 empties the tokens the provider refused to renew and keeps the sign-in until a new one.
+  if (openai?.type === 'oauth' && openai.rejected === true) return { kind: 'rejected' as const }
   if (openai?.type === 'oauth' && isText(openai.access)) {
     const signIn = { token: openai.access, accountId: isText(openai.accountId) ? openai.accountId : null, expiresAt: positive(openai.expires) }
     return { kind: 'chatgpt' as const, signIn }

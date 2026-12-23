@@ -13,13 +13,27 @@ export function majorOf(printed: string): number | undefined {
 export class MajorVersions {
   private readonly known = new Map<string, number>()
 
-  constructor(private readonly print: (binary: string, env: NodeJS.ProcessEnv) => Promise<string>) {}
+  constructor(
+    private readonly print: (binary: string, env: NodeJS.ProcessEnv) => Promise<string>,
+    private readonly printNow: (binary: string, env: NodeJS.ProcessEnv) => string,
+  ) {}
 
   async of(binary: string, env: NodeJS.ProcessEnv): Promise<number> {
     const build = buildOf(binary)
-    const known = build === undefined ? undefined : this.known.get(build)
-    if (known !== undefined) return known
-    const printed = await this.print(binary, env)
+    return this.kept(build) ?? this.keep(build, await this.print(binary, env))
+  }
+
+  /** `of` for a caller that cannot wait (`Agent.login`): it blocks for the 0.6 s when the build is not known yet. */
+  now(binary: string, env: NodeJS.ProcessEnv): number {
+    const build = buildOf(binary)
+    return this.kept(build) ?? this.keep(build, this.printNow(binary, env))
+  }
+
+  private kept(build: string | undefined): number | undefined {
+    return build === undefined ? undefined : this.known.get(build)
+  }
+
+  private keep(build: string | undefined, printed: string): number {
     const major = majorOf(printed)
     if (major === undefined) throw new Error(`opencode --version gave no version: ${printed.trim().slice(0, 200)}`)
     if (build !== undefined) this.known.set(build, major)

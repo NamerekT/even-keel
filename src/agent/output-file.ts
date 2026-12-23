@@ -7,19 +7,20 @@ import { killTree } from './process.js'
 export interface FileRun {
   env: NodeJS.ProcessEnv
   timeoutMs: number
+  cwd?: string
 }
 
 /**
  * Runs a command with its stdout in a temporary file and gives what it wrote. For a CLI that exits without waiting for
  * its output: through a pipe, whatever this process was too busy to read in time is lost with exit code 0 (BTN-2107).
  */
-export async function runToFile(bin: string, args: string[], { env, timeoutMs }: FileRun): Promise<string> {
+export async function runToFile(bin: string, args: string[], options: FileRun): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), 'even-keel-output-'))
   try {
     const path = join(folder, 'stdout')
     const file = await open(path, 'w')
     try {
-      await finished(bin, args, file.fd, { env, timeoutMs })
+      await finished(bin, args, file.fd, options)
     } finally {
       await file.close()
     }
@@ -30,9 +31,9 @@ export async function runToFile(bin: string, args: string[], { env, timeoutMs }:
   }
 }
 
-function finished(bin: string, args: string[], stdout: number, { env, timeoutMs }: FileRun): Promise<void> {
+function finished(bin: string, args: string[], stdout: number, { env, timeoutMs, cwd }: FileRun): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { env, stdio: ['ignore', stdout, 'pipe'], windowsHide: true })
+    const child = spawn(bin, args, { cwd, env, stdio: ['ignore', stdout, 'pipe'], windowsHide: true })
     const err: Buffer[] = []
     let timedOut = false
     const timer = setTimeout(() => {

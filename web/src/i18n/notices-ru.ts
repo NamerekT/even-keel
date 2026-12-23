@@ -481,6 +481,8 @@ export const noticesRu: NoticeTexts = {
     `OpenCode: ${p.task} остановлена: не загрузилось ${list(p.plugins)}, без этого сессия работала бы без части «Защиты» и проверок. Поищите плагин с тем же именем в папке .opencode проекта и продолжите`,
   'opencode.pluginsOutdated': (p) =>
     `OpenCode: ${p.task} не запущена: у ${list(p.plugins)} плагины только для OpenCode 1, вторая версия вела бы сессию без них. Обновите пакет или выключите его в проекте и продолжите`,
+  'opencode.keyFailed': (p) => `OpenCode: не удалось заменить ключ ${p.account}`,
+  'opencode.signOutFailed': (p) => `OpenCode: не удалось выйти из ${p.account}`,
   'opencode.stillRunning': (p) => `OpenCode: ход ${p.session} убит, но ещё идёт`,
   'opencode.streamError': () => 'OpenCode сообщил об ошибке потока и ждёт. Отправьте ответ для повтора или нажмите «Новая сессия».',
 

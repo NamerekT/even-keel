@@ -1,4 +1,4 @@
-import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { execFile, execFileSync, spawn,type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { appendFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
@@ -21,8 +21,9 @@ import { parseJsonc } from '../jsonc.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { binaryPath, samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
+import { credentialTable } from './credentials-v2.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
-import { copilotTokenOf, keepOwnInstructions, parseAuth, readAuth } from './home.js'
+import { authFile, copilotTokenOf, databaseFile, keepOwnInstructions, parseAuth, readAuth } from './home.js'
 import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
 import { turnEnv } from '../sessions/orphans.js'
@@ -31,6 +32,7 @@ import { plainRules } from '../tools/ruleDelivery.js'
 import { clearDeadLocks } from './locks.js'
 import { OpenCodeLog } from './log.js'
 import { missingPlugins, ownPlugin, pluginFiles, pluginFolders, type PluginEntry } from './plugins.js'
+import { LOGIN_METHODS_V2, replaceTableKey, signedInSince, signOut, type AuthCommand } from './sign-ins-v2.js'
 import { foldSession } from './transcript.js'
 import { MajorVersions } from './version.js'
 import { readCatalogue, sessionWindow, windowConfig, type SessionWindow } from './window.js'
@@ -66,7 +68,13 @@ export const SESSION_MODE = 'default'
  */
 const CONTINUE_ON_DENY = { experimental: { continue_loop_on_deny: true } }
 
-/** The sign-ins the page offers, as `opencode providers login` takes them through a pipe (BTN-214). */
+/**
+ * OpenCode 2 runs `auth`, `models` and `session` through a background service on one port of the machine, and the folder
+ * of a second account gets an error there (BTN-2318); with this each call has a private server of its own.
+ */
+const STANDALONE = '--standalone'
+
+/** The sign-ins the page offers, as `opencode providers login` of 1.x takes them through a pipe (BTN-214). */
 export const LOGIN_METHODS: Readonly<Record<string, readonly string[]>> = {
   chatgpt: ['-p', 'openai', '-m', 'ChatGPT Pro/Plus (headless)'],
   copilot: ['-p', 'github-copilot', '-m', 'Login with GitHub Copilot'],
@@ -305,6 +313,8 @@ const LOCKED_RETRY_MS = 2_000
 
 export class OpenCodeCli {
   private readonly logs = new OpenCodeLog()
+  /** When the last sign-in through OpenCode 2 began, by the account folder (`undoLogin`). */
+  private readonly loginsAt = new Map<string, number>()
 
   constructor(
     private readonly bin: () => string,
@@ -314,7 +324,10 @@ export class OpenCodeCli {
     /** Who the GitHub user of a `github-copilot` sign-in is (EKR-171); none — the status names no account. */
     private readonly github?: GithubUsers,
     /** The major version of the binary turns run on, read once a build. */
-    private readonly major: Pick<MajorVersions, 'of'> = new MajorVersions((binary, env) => this.version(env, binary)),
+    private readonly major: Pick<MajorVersions, 'of' | 'now'> = new MajorVersions(
+      (binary, env) => this.version(env, binary),
+      (binary, env) => execFileSync(binary, ['--version'], { env, timeout: this.timeoutMs, windowsHide: true, encoding: 'utf8' }),
+    ),
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
@@ -385,7 +398,10 @@ export class OpenCodeCli {
     const started = Date.now()
     const stdout = await runWithInput(this.bin(), writeArgs(model), prompt, { cwd, env, timeoutMs })
     const session = sessionOf(stdout)
-    if (session !== undefined) await run(this.bin(), ['session', 'delete', session], { cwd, env, timeout: this.timeoutMs, windowsHide: true }).catch(() => {})
+    if (session !== undefined) {
+      const standalone = await this.standalone(home, cwd).catch(() => [])
+      await run(this.bin(), ['session', 'delete', session, ...standalone], { cwd, env, timeout: this.timeoutMs, windowsHide: true }).catch(() => {})
+    }
     return parseWriteAnswer(stdout, model, Date.now() - started)
   }
 
@@ -394,7 +410,15 @@ export class OpenCodeCli {
    * writes line by line and ends in `process.exit()`: a pipe not read in time gave 86 models of 364.
    */
   async models(home: AccountHome): Promise<string[]> {
-    return parseModels(await runToFile(this.bin(), ['models'], { env: this.envOf(home), timeoutMs: this.timeoutMs }))
+    const standalone = await this.standalone(home, home.dir)
+    // OpenCode 2 reads the config of the folder it runs in: the service's own is not the account's.
+    const cwd = standalone.length > 0 ? { cwd: home.dir } : {}
+    return parseModels(await runToFile(this.bin(), ['models', ...standalone], { env: this.envOf(home), timeoutMs: this.timeoutMs, ...cwd }))
+  }
+
+  /** `STANDALONE` for OpenCode 2; 1.x knows no such flag. */
+  private async standalone(home: AccountHome, cwd: string): Promise<string[]> {
+    return (await this.majorOf(home, cwd)) >= 2 ? [STANDALONE] : []
   }
 
   /** The errors the session's turns ended on, oldest first (`turnError`). */
@@ -419,19 +443,71 @@ export class OpenCodeCli {
     return account === undefined ? status : { ...status, account }
   }
 
-  /** A device sign-in (`LOGIN_METHODS`): the page shows the link and the code OpenCode prints. */
+  /** A device sign-in (`LOGIN_METHODS`, `LOGIN_METHODS_V2`): the page shows the link and the code OpenCode prints. */
   login(home: AccountHome, method: string | undefined): ChildProcessWithoutNullStreams {
     const args = method === undefined ? undefined : LOGIN_METHODS[method]
-    if (args === undefined) throw fail('login.method', { method: method ?? '', known: Object.keys(LOGIN_METHODS) })
+    if (method === undefined || args === undefined) throw fail('login.method', { method: method ?? '', known: Object.keys(LOGIN_METHODS) })
     keepOwnInstructions(home.dir)
-    const child = spawn(this.bin(), ['providers', 'login', ...args], { env: this.envOf(home), windowsHide: true, stdio: 'pipe' })
+    const env = this.envOf(home)
+    if (this.majorForLogin(home, env) >= 2) {
+      this.loginsAt.set(home.dir, Date.now())
+      return spawn(this.bin(), ['auth', 'login', ...LOGIN_METHODS_V2[method]!, STANDALONE], { cwd: home.dir, env, windowsHide: true, stdio: 'pipe' })
+    }
+    const child = spawn(this.bin(), ['providers', 'login', ...args], { env, windowsHide: true, stdio: 'pipe' })
     if (method === 'copilot') answerOnQuestion(child, COPILOT_QUESTION)
     return child
   }
 
-  /** Signing out of every provider is dropping the account's credentials. */
+  /**
+   * Signing out of every provider is dropping the account's credentials: `auth.json` and, in a folder OpenCode 2 keeps
+   * them in its table, each of them by its command. The file goes last: a failed sign-out changes nothing on 1.x's side.
+   */
   async logout(home: AccountHome): Promise<void> {
-    await rm(join(home.dir, 'data', 'opencode', 'auth.json'), { force: true })
+    try {
+      const table = credentialTable(databaseFile(home.dir))
+      if (table !== undefined && table.credentials.length > 0 && (await this.onV2(home))) await signOut(home.dir, table.credentials, this.auth(home))
+    } catch (error) {
+      throw fail('opencode.signOutFailed', { account: home.key }, { detail: (error as Error).message }, { cause: error })
+    }
+    await rm(authFile(home.dir), { force: true })
+  }
+
+  /** `Agent.undoLogin`: signs out what the last sign-in brought; the provider's credential before it becomes active again. */
+  async undoLogin(home: AccountHome): Promise<boolean> {
+    const since = this.loginsAt.get(home.dir)
+    if (since === undefined || !(await this.onV2(home))) return false
+    await signOut(home.dir, signedInSince(home.dir, since), this.auth(home))
+    return true
+  }
+
+  /** `Agent.replaceKey`: a folder OpenCode 2 has not run in yet takes the key from `auth.json` at its first run. */
+  async replaceKey(home: AccountHome, key: string): Promise<boolean> {
+    try {
+      if (!(await this.onV2(home))) return false
+      await replaceTableKey(home.dir, key, this.auth(home))
+      return true
+    } catch (error) {
+      throw fail('opencode.keyFailed', { account: home.key }, { detail: (error as Error).message }, { cause: error })
+    }
+  }
+
+  /** The folder's sign-ins are in OpenCode 2's table and its binary is 2.x: only it writes there. */
+  private async onV2(home: AccountHome): Promise<boolean> {
+    return credentialTable(databaseFile(home.dir)) !== undefined && (await this.majorOf(home, home.dir)) >= 2
+  }
+
+  private auth(home: AccountHome): AuthCommand {
+    return (args, input = '') => runWithInput(this.bin(), ['auth', ...args, STANDALONE], input, { cwd: home.dir, env: this.envOf(home), timeoutMs: this.timeoutMs })
+  }
+
+  /** A binary that is not there goes on to the spawn, whose own error the page knows how to word. */
+  private majorForLogin(home: AccountHome, env: NodeJS.ProcessEnv): number {
+    try {
+      return this.major.now(binaryPath(this.bin(), env, home.dir) ?? this.bin(), env)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 1
+      throw fail('login.startFailed', {}, { detail: (error as Error).message }, { cause: error })
+    }
   }
 
   private async turnLive(session: CodexSession): Promise<boolean> {
@@ -468,12 +544,16 @@ export class OpenCodeCli {
   }
 
   private async majorVersion(home: AccountHome, cwd: string, failure: Notice): Promise<number> {
-    const env = this.envOf(home)
     try {
-      return await this.major.of(binaryPath(this.bin(), env, cwd) ?? this.bin(), env)
+      return await this.majorOf(home, cwd)
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     }
+  }
+
+  private majorOf(home: AccountHome, cwd: string): Promise<number> {
+    const env = this.envOf(home)
+    return this.major.of(binaryPath(this.bin(), env, cwd) ?? this.bin(), env)
   }
 
   private async startTurn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined, marks: string | undefined): Promise<StartedTurn> {
