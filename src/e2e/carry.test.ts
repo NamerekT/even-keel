@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -27,6 +28,14 @@ describe('a release project carried forward end to end', { timeout: scaled(90_00
     expect(view()).toMatchObject({ into: PROJECT_ID, behind: 0, hold: null, held: false, last: { commits: 1, push: null } })
     expect(run.git('rev-parse', 'main')).toBe(run.gitIn(run.releaseRepo, 'rev-parse', RELEASE_BRANCH))
     expect(subjects(run.remote)[0]).toBe('Release fix')
+
+    // Its folder set to another repository in the project's settings: refused, there would be nothing to carry.
+    const foreign = join(run.dir, 'foreign')
+    execFileSync('git', ['init', '-q', '-b', RELEASE_BRANCH, foreign])
+    const base = run.service.configStore.view().projects[RELEASE_ID]!
+    const refused = await run.refused('project/settings', { project: RELEASE_ID, ...base, repo: foreign, base })
+    expect(refused).toMatchObject({ code: 'config.mergeIntoForeign' })
+    expect(run.service.configStore.current.projects[RELEASE_ID]).toBe(run.releaseRepo)
   })
 
   // EKR-221: a machine of the pool landed the release fix in the remote; the release project's folder never got it.

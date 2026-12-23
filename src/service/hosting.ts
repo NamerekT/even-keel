@@ -55,10 +55,9 @@ import { takeMailReceipt } from '../sessions/mailHandouts.js'
 import { mailFor } from '../sessions/mailRelay.js'
 import { pushNoteOf } from '../sessions/push.js'
 import { shareNoteOf } from '../sessions/share.js'
-import { handoffNoteOf } from '../sessions/note.js'
+import { taskNoteOf } from './task-note.js'
 import { holdsTask } from '../sessions/view-index.js'
 import type { TaskFile } from '../tracker/source.js'
-import { TASKS_SERVER } from '../taskmcp/server.js'
 import { guardsOwnAddress } from '../sessions/protection.js'
 import { root, source, stateDirOf } from '../locations.js'
 import { profileFor } from '../profiles/model.js'
@@ -717,7 +716,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const shares = settings?.checkpointShares ?? ctx.configStore.current.stats.checkpointShares
       const threshold = withinWindow({ first, source }, window, shares, view?.agent ?? null, compactAt)
       const off = !(settings?.contextHandoffs ?? ctx.configStore.current.contextHandoffs)
-      const note = handoffNoteOf(run.task, !isPlain(ctx.configStore.current, run.project), ctx.packages.bringsServer(run.project, TASKS_SERVER))
+      const note = taskNoteOf(ctx.configStore.current, ctx.packages, run.project, run.task)
       return { ...run, ...threshold, ...(off ? { source: 'off' as const } : {}), context, note }
     },
     handoffNote: async (sessionId) => (handoffsOf(ctx.launches, sessionId) === undefined ? undefined : transcripts.note(sessionId)),

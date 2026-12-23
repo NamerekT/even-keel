@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { assembleChainControl, assembleStartChain } from './hub-bootstrap.js'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { copyBeforeSteps } from '../storage/backup-schedule.js'
+import type { Database } from '../storage/database.js'
+import { assembleBackups, assembleChainControl, assembleStartChain } from './hub-bootstrap.js'
 
 /** A hub whose own machine's facts reach the mirror only when it catches up, as within the settle window (BTN-1550). */
 function hub() {
@@ -38,5 +43,32 @@ describe('the chain control of the hub', () => {
     const { order, control } = hub()
     control.stop('ABC')
     expect(order).toEqual(['stop ABC'])
+  })
+})
+
+describe('the backups of the hub', () => {
+  let stateDir: string
+
+  beforeEach(() => {
+    stateDir = mkdtempSync(join(tmpdir(), 'even-keel-backups-'))
+    vi.stubEnv('EVEN_KEEL_STATE_DIR', stateDir)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    rmSync(stateDir, { recursive: true, force: true })
+  })
+
+  const assembled = () => assembleBackups({ db: {}, attachmentsDir: join(stateDir, 'files'), configStore: { current: { backup: { dir: null, keep: 3 } } }, stateChanged: () => {} } as never)
+
+  it('show the page that the copy before the schema steps failed at the start', async () => {
+    writeFileSync(join(stateDir, 'backups'), 'a file where the folder would be')
+    await copyBeforeSteps(stateDir, () => {})({ query: async () => ({ rows: [] }) } as unknown as Database, 5)
+
+    expect(assembled().view().failure).toMatchObject({ code: 'storage.backupFailed' })
+  })
+
+  it('show no failure after a start without one', () => {
+    expect(assembled().view().failure).toBeNull()
   })
 })

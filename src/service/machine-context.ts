@@ -1,13 +1,14 @@
 import type { AccountHome } from '../account/homes.js'
 import type { SessionStart } from '../agent/contract.js'
 import type { HandoffSession } from '../chain/relay.js'
-import { DEFAULT_BRANCH, idPrefixOf, isPlain, ownerOf, readersOf, runSettings } from '../config.js'
+import { DEFAULT_BRANCH, idPrefixOf, ownerOf, readersOf, runSettings } from '../config.js'
 import { withCredentials, type GitCredential } from '../git/credentials.js'
 import { remoteCallsInTurn } from '../git/in-turn.js'
 import { runGit } from '../git/run.js'
 import type { Git } from '../git/types.js'
 import { projectOfFolder } from './git-credentials.js'
 import type { SlotUse } from '../git/slot.js'
+import { promptLanguageOf } from '../language.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { folderHere } from '../machine/account-here.js'
 import { BriefCopy } from '../machine/brief.js'
@@ -16,7 +17,6 @@ import { MachineConfig, SELECTION_EVENT, type CliChoices } from '../machine/conf
 import { setMachineValue } from '../machine/state.js'
 import type { Notice } from '../notice/notice.js'
 import type { ServiceContext } from '../service.js'
-import { handoffNoteOf } from '../sessions/note.js'
 import type { Occupant } from '../sessions/occupants.js'
 import type { SetupRun } from '../sessions/setup.js'
 import { Writes } from '../storage/database.js'
@@ -31,6 +31,7 @@ import { stopTaskSessions } from './cleanup.js'
 import { keptFoldersHere } from './folders-here.js'
 import * as chain from './machine-chain.js'
 import type { MachineHost } from './machine-host.js'
+import { taskNoteOf } from './task-note.js'
 
 export type { MachineHost }
 
@@ -159,7 +160,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     briefed: launchBriefs(),
     branchOf: (project) => config().settings[project]?.branch ?? DEFAULT_BRANCH,
     pullRequestsOn: (project) => config().settings[project]?.pullRequests ?? false,
-    promptLanguage: (project) => (project === undefined ? undefined : config().settings[project]?.promptLanguage) ?? config().promptLanguage,
+    promptLanguage: (project) => promptLanguageOf(config(), project),
     projectOf: (task) => brief.projectOf(task),
     runOfTask: (project, task) => brief.runOf(project, task),
     taskNote: (task) => {
@@ -167,8 +168,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
       const prefix = parseTaskId(task)?.project
       const reader = listed === undefined ? Object.keys(readers().projects).find((each) => idPrefixOf(readers(), each) === prefix) : undefined
       const project = listed ?? (reader === undefined ? undefined : ownerOf(readers(), reader))
-      const kept = project !== undefined && host.packages.bringsServer(project, TASKS_SERVER)
-      return handoffNoteOf(task, project === undefined || !isPlain(config(), project), kept)
+      return taskNoteOf(config(), host.packages, project, task)
     },
     slotsSeen: new Map(),
     slotSpan: (project) => chain.slotSpan(ctx, project),

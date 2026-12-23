@@ -1,5 +1,5 @@
-import { chmodSync, existsSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { chmodSync, existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commitAndMerge, Gate, lingers, parked } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
@@ -202,14 +202,21 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
   })
 
   // A copy left running past the stop had its folder removed under the thread's native copy, which aborted the process.
-  it('ends the copy of the state database under way before the service is down', async () => {
+  it('ends the copy of the state database under way before the service is down, and sweeps the attachments at the next start', async () => {
     await run.start()
     const backups = run.service.backups
     backups.copyNow()
     expect(backups.view().running).toBe(true)
 
-    await run.restart()
+    const orphan = join(run.service.attachmentsDir, 'a'.repeat(64))
+    await run.restart(() => {
+      mkdirSync(dirname(orphan), { recursive: true })
+      writeFileSync(orphan, 'orphan')
+      utimesSync(orphan, new Date('2026-09-01T00:00:00Z'), new Date('2026-09-01T00:00:00Z'))
+    })
     expect(backups.view().running).toBe(false)
+    // An attachment's bytes no task points at go with the sweep at the start, long before the hourly one.
+    await run.until(() => !existsSync(orphan), 'the orphan swept at the start', { limitMs: 60_000 })
   })
 
   describe('with "Continue a broken-off turn" on (BTN-1970)', () => {

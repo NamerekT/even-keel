@@ -5,6 +5,7 @@ import { Steps } from '../diagnostics/steps.js'
 import type { Language } from '../language.js'
 import type { MachineChat } from '../machine/services.js'
 import { fail, NoticeError } from '../notice/notice.js'
+import type { SessionView } from '../state.js'
 import type { Feed, RunningCommand } from './feed.js'
 import { stoppedNote } from './stopped-note.js'
 
@@ -26,8 +27,8 @@ export function commandTarget(feed: Pick<Feed, 'lines' | 'commands'>, tool: stri
 }
 
 export interface StopCommandDeps {
-  /** The session as the hub sees it: its task or chat; `undefined` — not known. */
-  session: (sessionId: string) => { task: string } | undefined
+  /** The sessions as the hub sees them, each with its task or chat; a finished one has no command to stop. */
+  sessions: () => readonly Pick<SessionView, 'sessionId' | 'task' | 'lamp'>[]
   handoff: (task: string) => HandoffSession | undefined
   chatOf: (sessionId: string) => MachineChat
   /** The session's hooks take what the mailbox holds (`Mailbox.listens`), so the note goes with the stopped call's result. */
@@ -48,7 +49,7 @@ const NOT_KNOWN = /knows no command/
 export function commandStops(deps: StopCommandDeps): (sessionId: string, tool: string, title: string) => Promise<void> {
   const running = new Map<string, Promise<void>>()
   const stop = async (sessionId: string, tool: string, title: string): Promise<void> => {
-    const task = deps.session(sessionId)?.task
+    const task = deps.sessions().find((view) => view.sessionId === sessionId && view.lamp !== 'finished')?.task
     if (task === undefined) throw fail('command.noSession', {})
     const chat = deps.chatOf(sessionId)
     const note = stoppedNote(tool, title, deps.language(task))
