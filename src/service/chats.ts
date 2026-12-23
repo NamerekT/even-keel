@@ -13,7 +13,7 @@ import { TASKS_SERVER } from '../taskmcp/server.js'
 import type { LinkedMachine } from './machine-link.js'
 import { chatArchived } from './secret-requests.js'
 
-type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'keptSecrets' | 'machineLink' | 'mailbox' | 'packages' | 'promptLanguage' | 'secretRequests' | 'stateChanged' | 'writes'>
+type ChatsContext = Pick<ServiceContext, 'configStore' | 'db' | 'keptSecrets' | 'machineLink' | 'mailbox' | 'packages' | 'promptLanguage' | 'raised' | 'secretRequests' | 'stateChanged' | 'writes'>
 
 /** How often the chats keep what their sessions said and the day-old ones go to the archive. */
 export const CHATS_SWEEP_MS = 60_000
@@ -71,6 +71,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
   }
   return new ProjectChats({
     store,
+    raised: ctx.raised,
     placeOf: (project, machine) => placeOf(places, project, machine),
     machines,
     services: chatServicesOf(link),

@@ -69,6 +69,7 @@ import { settleMail } from './sessions/mailRelay.js'
 import { handoffNoteOf } from './sessions/note.js'
 import { TASKS_SERVER } from './taskmcp/server.js'
 import { loadRareEvents,pruneRareEvents,rareEvents,saveRareEvent } from './sessions/rare.js'
+import { RaisedMoments } from './sessions/raised.js'
 import { type SetupRun } from './sessions/setup.js'
 import type { EvenKeelState,ProjectForm } from './state.js'
 import { tallyKey } from './stats/mode.js'
@@ -180,6 +181,7 @@ const context = {
   get dispatcher() { return dispatcher },
   get emailAt() { return emailAt },
   get eventLog() { return eventLog },
+  get raised() { return raised },
   get notify() { return notify },
   get envChanged() { return envChanged },
   get envFile() { return envFile },
@@ -374,6 +376,8 @@ const hub = new EventHub(STATE_PARTS)
 const stateBroadcast = readyBroadcast(hub, 'state')
 const stateChanged = stateBroadcast.changed
 /** What happened while nobody looked (BTN-350): the page's toasts and its /log come from it. */
+/** The moments the chats and the sessions are listed by (BTN-2271), kept by the watch of the state below. */
+const raised = await RaisedMoments.open({ db, writes, now: () => new Date() })
 const eventLog = await hubBootstrap.assembleEventLog(context)
 const configStore = await hostingService.wireConfigStore(context)
 eventLog.settingsSeen(configStore.raw())
@@ -501,6 +505,7 @@ let chatRefs: () => ChatRef[] = () => []
 // The event log looks at the state also while no page listens, at most every two seconds (BTN-350).
 hub.watch('state', (state) => {
   const chats = chatRefs()
+  raised.observe((state as EvenKeelState).sessions)
   notify.seen(state as EvenKeelState, chats)
   eventLog.observe({ ...(state as EvenKeelState), chats })
 }, 2_000)

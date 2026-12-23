@@ -43,7 +43,7 @@ vi.mock('./ProjectChatWindow.js', () => ({
 
 const chat = (id: string, patch: Partial<ChatCard> = {}): ChatCard => ({
   id, project: 'project', title: id, agent: 'claude', account: 'global', model: null, effort: null, state: 'answered', context: null,
-  last: null, lastAt: new Date().toISOString(), unread: false, sessionId: `${id}-session`, archivedAt: null, successor: null, previous: null,
+  last: null, lastAt: new Date().toISOString(), raisedAt: new Date().toISOString(), unread: false, sessionId: `${id}-session`, archivedAt: null, successor: null, previous: null,
   ...patch,
 })
 

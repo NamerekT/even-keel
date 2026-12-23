@@ -82,12 +82,15 @@ A released milestone whose newest version is written is frozen (EKR-129, `Change
 
 ## The Chats tab
 
-BTN-1231; `ChatsPanel.tsx`, `ProjectChatWindow.tsx`, `NewChatDialog.tsx`, the pure rules in `projectChats.ts`, styles in `chats.css`, words in `web/src/i18n/chats-*.ts`. How project chats work is in `docs/sessions/project-chats.md`. The fake is `?chats=none|many|long|packages|empty` (`docs/web/fake-states.md`).
+BTN-1231; `ChatsPanel.tsx`, `ProjectChatWindow.tsx`, `NewChatDialog.tsx`, the pure rules in `projectChats.ts`, styles in `chats.css`, words in `web/src/i18n/chats-*.ts`. How project chats work is in `docs/sessions/project-chats.md`. The fake is `?chats=none|many|long|packages|empty|busy` (`docs/web/fake-states.md`).
 
 ### The list and the badge
 
 - **Not in the live state.** `useProjectChats` on the project page asks `chats/list` every 4 s while the page is open, which gives both the list and the tab's badge — amber with the count of chats waiting for the user, else blue with the unread answers (`chatsBadge`).
 - **The card** opens at `#chats` and on a phone takes the whole screen as Backlog does. "Active" with its count as a `.count-badge` (`ActiveTab`, BTN-1377) and "Archive" are the settings' group tabs.
+- **The order** (BTN-2271) is the server's (`docs/sessions/project-chats.md`, "The state"): a chat goes up when the user writes or its turn ends, never on a line of its work.
+  - **Its motion** is `usePlaceGlide` with `raise`: one time for all cards by the longest way, `min(400, 180 + 0.3 px)` ms (`raiseMs`). At the home page's 150 ms a card six places down passes more than its own height a frame, which the eye takes for a jump. The cards that overtook another (`overtakers`) fly over the rest with `--shadow-raised`, of two the one that ends higher on top. Not `lifted` of `placeShifts`: of two chats that pass a third it names the third, the one that sank. A cold chat that came to life goes up opaque at once (`showWhole`), and a new order mid-glide goes on from where the card is.
+  - **It waits while a press may be coming** (`useHeldOrder`): for 600 ms after the mouse moved over the list, and while a finger or a button is down on it or it scrolls, for 300 ms after. The cards' content goes on, only the order stands. A mouse at rest holds nothing. A finger is followed by touch events: a scroll cancels its pointer events while it is still down.
 - **"New session"** sticks to the card's bottom right in the Active tab, with chats or without: the empty state is only its line, no button of its own (BTN-1349).
 - **The archive** is compact rows searched by title and messages (300 ms after typing), pages of 20 with ‹ › and no total; a chat that went on in a new session shows "→" and its successor's title instead of its message.
 

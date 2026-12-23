@@ -22,7 +22,9 @@ import { ChatContinueDialog } from './ChatContinueDialog.js'
 import { ChatMenu } from './ChatMenu.js'
 import { chatChip, chatsBadge, chatTone, contextPercent, contextWarns, lastLook, modelText, type ChatAction } from './projectChats.js'
 import { GroupTabs } from './settingsParts.js'
+import { useHeldOrder } from './heldOrder.js'
 import { moveDraft } from './useChatDraft.js'
+import { usePlaceGlide } from './usePlaceGlide.js'
 import type { ProjectChatsView } from './useProjectChats.js'
 import './chats.css'
 
@@ -237,7 +239,17 @@ interface ActiveProps {
   onAct: (chat: ChatCard, action: ChatAction) => void
 }
 
-function ActiveList({ project, chats, leaving, onOpen, onAct }: ActiveProps) {
+function ActiveList({ chats, ...rest }: ActiveProps) {
+  if (chats.chats === null) return chats.failed ? <p className="notice notice--error">{t.chats.failed}</p> : null
+  if (chats.chats.length === 0) return <EmptyState className="chats__empty">{t.chats.empty}</EmptyState>
+  return <ActiveCards chats={chats.chats} {...rest} />
+}
+
+/** The cards themselves: a new order glides (BTN-2271) and waits while the person is about to press one. */
+function ActiveCards({ project, chats, leaving, onOpen, onAct }: Omit<ActiveProps, 'chats'> & { chats: ChatCard[] }) {
+  const list = useRef<HTMLUListElement>(null)
+  const cards = useHeldOrder(list, chats)
+  usePlaceGlide(list, project, '.chat-card')
   const now = useNow(30_000)
   const narrow = useNarrow()
   const { state } = useLive()
@@ -245,13 +257,11 @@ function ActiveList({ project, chats, leaving, onOpen, onAct }: ActiveProps) {
   const several = (state?.pools?.[project]?.length ?? 0) > 1
   const machineOf = (chat: ChatCard): TaskMachine | null =>
     several && chat.machine !== undefined ? { id: chat.machine, name: state?.machineNames?.[chat.machine] ?? chat.machine, color: state?.machineColors?.[chat.machine] } : null
-  if (chats.chats === null) return chats.failed ? <p className="notice notice--error">{t.chats.failed}</p> : null
-  if (chats.chats.length === 0) return <EmptyState className="chats__empty">{t.chats.empty}</EmptyState>
   return (
-    <ul className="chats__list chats__list--cards">
-      {chats.chats.map((chat) => (
+    <ul ref={list} className="chats__list chats__list--cards">
+      {cards.map((chat) => (
         // The ⋯ stands beside the card's button, over its corner: a button holds no other button.
-        <li key={chat.id} className={itemClass(chat, leaving.has(chat.id))} inert={leaving.has(chat.id) || undefined}>
+        <li key={chat.id} data-place={chat.id} className={itemClass(chat, leaving.has(chat.id))} inert={leaving.has(chat.id) || undefined}>
           <ChatCardButton chat={chat} machine={machineOf(chat)} now={now} narrow={narrow} onOpen={() => onOpen(chat)} />
           <ChatMenu chat={chat} className="chat-card__more" onAct={onAct} />
         </li>

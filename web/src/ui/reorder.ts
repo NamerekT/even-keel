@@ -164,6 +164,36 @@ export function placeShifts(before: readonly Place[], after: readonly Place[], s
   })
 }
 
+/**
+ * The cards that went up past another one, by the orders before and after (BTN-2271). `lifted` names the fewest cards that
+ * explain the order instead: of two that pass a third it is the third, the one that sank.
+ */
+export function overtakers(before: readonly string[], after: readonly string[]): Set<string> {
+  const ranks = new Map(before.map((id, rank) => [id, rank]))
+  const found = new Set<string>()
+  let highest = Infinity
+  for (const id of [...after].reverse()) {
+    const rank = ranks.get(id)
+    if (rank === undefined) continue
+    if (rank > highest) found.add(id)
+    highest = Math.min(highest, rank)
+  }
+  return found
+}
+
+const RAISE_MS = 180
+const RAISE_MS_PER_PX = 0.3
+const RAISE_MAX_MS = 400
+
+/**
+ * How long cards glide when one may cross the whole list (BTN-2271): by the longest way of the reorder, one time for all.
+ * In 150 ms a card six places down passes more than its own height a frame, and the eye takes it for a jump.
+ */
+export function raiseMs(shifts: readonly Pick<PlaceShift, 'shift'>[]): number {
+  const far = Math.max(0, ...shifts.map(({ shift }) => Math.hypot(shift.x, shift.y)))
+  return Math.min(RAISE_MAX_MS, RAISE_MS + RAISE_MS_PER_PX * far)
+}
+
 /** The places of the longest rising run of `values`; of equal runs, the one ending lowest. */
 export function longestRising(values: readonly number[]): Set<number> {
   const tails: number[] = []

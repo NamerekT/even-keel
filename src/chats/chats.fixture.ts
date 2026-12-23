@@ -2,6 +2,7 @@ import { TRANSCRIPT_PART_BYTES, type ChatStart, type MachineServices } from '../
 import { fail } from '../notice/notice.js'
 import { openDatabase, Writes } from '../storage/database.js'
 import type { SessionView } from '../state.js'
+import { RaisedMoments } from '../sessions/raised.js'
 import { ProjectChats, type ProjectChatsDeps } from './chats.js'
 import type { ChatPast } from './prompt.js'
 import { ChatStore } from './store.js'
@@ -62,6 +63,7 @@ export async function setup(options: SetupOptions = {}) {
   const writes = new Writes((line) => { throw new Error(line) })
   const store = await ChatStore.open({ db, writes })
   let clock = new Date('2026-11-18T10:00:00.000Z')
+  const raised = await RaisedMoments.open({ db, writes, now: () => clock })
   let ids = 0
   const calls: Array<[string, ...unknown[]]> = []
   const sessions: SessionView[] = []
@@ -122,6 +124,7 @@ export async function setup(options: SetupOptions = {}) {
   })
   const deps: ProjectChatsDeps = {
     store,
+    raised,
     placeOf: async (_project, machine) => {
       if (machine === undefined || machine === OWN) return { machine: OWN, folder: 'C:\\repos\\example-project' }
       if (machine === FAR) return { machine: FAR, folder: FAR_FOLDER }
@@ -150,6 +153,7 @@ export async function setup(options: SetupOptions = {}) {
     db,
     writes,
     store,
+    raised,
     calls,
     sessions,
     titles,

@@ -76,6 +76,8 @@
      The model's name is short and never shrinks; a long machine or account gives way first. */
   grid-template-columns: calc(1px + var(--space-12) + 16px + var(--space-8)) repeat(2, minmax(0, max-content)) max-content minmax(0, 1fr) auto;
   gap: var(--space-8) 0;
+  /* A card on its way up flies over the cards, never over "New session". */
+  isolation: isolate;
 }
 
 /* A card and its ⋯, which stands over the card's top right corner, right of the time (BTN-1775). */

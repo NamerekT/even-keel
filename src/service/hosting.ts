@@ -177,6 +177,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'readerTasks'
   | 'readers'
   | 'refreshProject'
+  | 'raised'
   | 'refreshers'
   | 'releasesView'
   | 'remotes'

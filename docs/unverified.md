@@ -447,6 +447,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 501 | [The browser's consent on real sites](unverified/packages.md#the-browsers-consent-on-real-sites-btn-2209) | projects with the `browser` package on whose sessions open foreign sites | too many cards for harmless clicks, or a session that gives up while a card is open; allow the site or name it among the project's own | BTN-2213 |
 | 502 | [The built-in tracker right after a start on Postgres](unverified/platforms.md#the-built-in-tracker-right-after-a-start-on-postgres-btn-2287) | installs with `EVEN_KEEL_DB_HOST` and tasks in the built-in tracker | the chain sees no tasks for the first half minute or longer after a start; it goes on by itself | — |
 | 503 | [A kept secret typed on real sites](unverified/packages.md#a-kept-secret-typed-on-real-sites-btn-2210) | projects with the `browser` and `secrets` packages on whose sessions sign in somewhere | a site's form does not take the value, or the session types the password as text; sign in in the tab's live picture yourself | BTN-2213 |
+| 504 | [The chats' order and its glide on a real phone](unverified/page.md#the-chats-order-and-its-glide-on-a-real-phone-btn-2271) | anyone opening the Chats tab on a phone while two or more chats work | a card moves under the finger and the tap opens its neighbour; go back and open the right one | — |
 
 ### Waiting for the event / not checked by choice
 

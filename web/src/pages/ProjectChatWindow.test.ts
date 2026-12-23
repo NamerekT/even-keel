@@ -41,7 +41,7 @@ vi.mock('../live/context.js', () => ({
 let root: Root
 const card: ChatCard = {
   id: 'chat-000000000001', project: 'project', title: null, agent: 'claude', account: 'global', model: 'haiku', effort: null,
-  state: 'new', context: null, last: null, lastAt: new Date().toISOString(), unread: false, sessionId: null,
+  state: 'new', context: null, last: null, lastAt: new Date().toISOString(), raisedAt: new Date().toISOString(), unread: false, sessionId: null,
   archivedAt: null, successor: null, previous: null,
 }
 const message = 'Where are the tests?'

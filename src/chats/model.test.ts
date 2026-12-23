@@ -210,8 +210,8 @@ describe('the card', () => {
     expect(cardOf(chat({ archivedAt: '2026-11-18T10:00:00.000Z', last }), view({ feed }), false, NOW).last).toEqual(last)
   })
 
-  it('lists the chats that wait first, then the newest', () => {
-    const card = (id: string, state: ChatCard['state'], lastAt: string) => ({ ...cardOf(chat({ id }), undefined, false, NOW), state, lastAt })
+  it('lists the chats that wait first, then the last raised, whatever a working one writes (BTN-2271)', () => {
+    const card = (id: string, state: ChatCard['state'], raisedAt: string) => ({ ...cardOf(chat({ id }), undefined, false, NOW), state, raisedAt, lastAt: '2026-11-18T11:59:00.000Z' })
     const sorted = sortActive([card('a', 'answered', '2026-11-18T11:00:00.000Z'), card('b', 'cold', '2026-11-18T11:30:00.000Z'), card('c', 'waiting', '2026-11-18T10:00:00.000Z')])
     expect(sorted.map((each) => each.id)).toEqual(['c', 'b', 'a'])
   })

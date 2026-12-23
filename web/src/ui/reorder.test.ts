@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampDrop, clampShift, dragOffsets, dropBounds, edgeStep, nearestIndex, placeShifts, relatives, reorderShifts, stackedTops, type Place, type Row } from './reorder.js'
+import { clampDrop, clampShift, dragOffsets, dropBounds, edgeStep, nearestIndex, overtakers, placeShifts, raiseMs, relatives, reorderShifts, stackedTops, type Place, type Row } from './reorder.js'
 
 const blockers = new Map<string, string[]>([
   ['A', []],
@@ -214,5 +214,29 @@ describe('placeShifts', () => {
 
   it('moves nothing with reduced motion', () => {
     expect(placeShifts(grid('A', 'B'), grid('B', 'A'), true)).toEqual([])
+  })
+})
+
+describe('overtakers', () => {
+  const of = (before: string, after: string) => [...overtakers(before.split(' '), after.split(' '))].sort().join(' ')
+
+  it('are the cards now above one that was above them', () => {
+    expect(of('a b c d', 'd a b c')).toBe('d')
+    expect(of('a b c d', 'b c a d')).toBe('b c')
+    expect(of('a b c d', 'd c a b')).toBe('c d')
+    expect(of('a b c', 'a b c')).toBe('')
+  })
+
+  it('leave out a card that came and one that only took the place of a gone one', () => {
+    expect(of('a b c', 'n b c')).toBe('')
+  })
+})
+
+describe('raiseMs', () => {
+  it('grows with the longest way and stops at 0.4 s', () => {
+    const way = (y: number) => ({ shift: { x: 0, y } })
+    expect(raiseMs([way(100), way(-20)])).toBe(210)
+    expect(raiseMs([way(-600), way(100)])).toBe(360)
+    expect(raiseMs([way(2_000)])).toBe(400)
   })
 })

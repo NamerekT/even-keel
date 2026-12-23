@@ -20,6 +20,7 @@ const chat = (patch: Partial<ChatCard> = {}): ChatCard => ({
   context: { tokens: 182_000, window: 1_000_000 },
   last: null,
   lastAt: '2026-11-19T11:20:00.000Z',
+  raisedAt: '2026-11-19T11:20:00.000Z',
   unread: false,
   sessionId: 'session-1',
   archivedAt: null,

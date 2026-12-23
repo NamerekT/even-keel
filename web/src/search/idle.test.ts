@@ -80,7 +80,7 @@ describe('the groups of the empty field (BTN-2103)', () => {
 const view = (sessionId: string, task: string, change: Partial<SessionView> = {}): SessionView =>
   ({ sessionId, task, lamp: 'working', startedAt: '2026-01-01T10:00:00Z', lastActivityAt: '2026-01-01T10:00:00Z', checkpoint: false, apiErrorKind: null, ...change }) as SessionView
 
-const card = (id: string, state: ChatCard['state'], lastAt: string): ChatCard => ({ id, project: 'p-abc', title: id, state, lastAt }) as ChatCard
+const card = (id: string, state: ChatCard['state'], raisedAt: string): ChatCard => ({ id, project: 'p-abc', title: id, state, raisedAt, lastAt: '2026-01-01T12:00:00Z' }) as ChatCard
 
 const base = {
   projects: ['p-abc', 'p-xyz'],
@@ -98,7 +98,7 @@ describe('what the groups are made of (BTN-2103)', () => {
       ...base,
       tasks: [{ id: 'ABC-1', project: 'p-abc', status: { name: 'In Progress', category: 'Active' } }],
       sessions: [
-        view('s1', 'ABC-1', { lastActivityAt: '2026-01-01T10:05:00Z' }),
+        view('s1', 'ABC-1', { raisedAt: '2026-01-01T10:05:00Z', lastActivityAt: '2026-01-01T10:30:00Z' }),
         view('s2', 'ABC-1', { lamp: 'finished' }),
         view('s3', 'ABC-1', { lamp: 'waiting', waitingFor: 'answer', lastActivityAt: '2026-01-01T09:00:00Z' }),
         view('s4', 'ABC-1', { lamp: 'error', ended: true }),

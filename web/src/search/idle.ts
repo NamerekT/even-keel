@@ -62,18 +62,19 @@ export function idleGroups(input: IdleInput): IdleGroup[] {
 const ACTIVE_CHATS: readonly ChatCard['state'][] = ['waiting', 'working', 'starting']
 
 /**
- * The hits of the chats and the task sessions that work or wait for an answer: those waiting first, then the latest.
+ * The hits of the chats and the task sessions that work or wait for an answer: those waiting first, then the last
+ * whose turn was over or whom the user wrote to (`raisedAt`, BTN-2271): what a working one writes moves none.
  * Chats are only the projects whose page this tab opened, as `chatSource` has them.
  */
 export function activeIds(state: EvenKeelState, chats: ReadonlyMap<string, readonly ChatCard[]>, now = new Date()): string[] {
   const waiting = new Set(waitingSessions(state.sessions, state.tasks, new Set(), now).map((view) => view.sessionId))
   const sessions = state.sessions.flatMap((view) =>
     waiting.has(view.sessionId) || (view.lamp === 'working' && view.ended !== true)
-      ? [{ id: `session:${view.sessionId}`, waits: waiting.has(view.sessionId), at: Date.parse(view.lastActivityAt ?? view.startedAt) }]
+      ? [{ id: `session:${view.sessionId}`, waits: waiting.has(view.sessionId), at: Date.parse(view.raisedAt ?? view.startedAt) }]
       : [],
   )
   const cards = [...chats.entries()].flatMap(([project, list]) =>
-    list.flatMap((chat) => (ACTIVE_CHATS.includes(chat.state) ? [{ id: `chat:${project}:${chat.id}`, waits: chat.state === 'waiting', at: Date.parse(chat.lastAt) }] : [])),
+    list.flatMap((chat) => (ACTIVE_CHATS.includes(chat.state) ? [{ id: `chat:${project}:${chat.id}`, waits: chat.state === 'waiting', at: Date.parse(chat.raisedAt) }] : [])),
   )
   return [...sessions, ...cards].sort((a, b) => Number(b.waits) - Number(a.waits) || b.at - a.at).map((each) => each.id)
 }

@@ -5,6 +5,7 @@ import type { ChatStart, MachineServices } from '../machine/services.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { replyPrompt, type AskAnswers } from '../sessions/ask.js'
 import type { InboxFile } from '../sessions/inbox.js'
+import type { RaisedMoments } from '../sessions/raised.js'
 import type { SessionView } from '../state.js'
 import { carryTranscript } from './carry.js'
 import {
@@ -39,6 +40,8 @@ export { TRANSCRIPT_COPY_BYTES } from './carry.js'
 
 export interface ProjectChatsDeps {
   store: ChatStore
+  /** The moments the active list goes by (BTN-2271). */
+  raised: Pick<RaisedMoments, 'chat' | 'raise'>
   /**
    * The machine of a chat of the project and its folder there: `machine` when named, which must be able to take it,
    * else the own one, unless the project runs elsewhere only (`placeOf`, `src/chats/places.ts`); throws a notice.
@@ -310,6 +313,7 @@ export class ProjectChats {
       readAt: at,
     }
     this.deps.store.put(next)
+    if (unsent === null) this.deps.raised.raise(id, at)
     this.deps.changed()
     return this.cardOf(next)
   }
@@ -798,7 +802,9 @@ export class ProjectChats {
   }
 
   private cardOf(chat: ChatRecord): ChatCard {
-    return cardOf(chat, chat.archivedAt === null ? this.viewOf(chat) : undefined, this.starting.has(chat.id), this.deps.now())
+    if (chat.archivedAt !== null) return cardOf(chat, undefined, this.starting.has(chat.id), this.deps.now())
+    const view = this.viewOf(chat)
+    return cardOf(chat, view, this.starting.has(chat.id), this.deps.now(), this.deps.raised.chat(chat.id, view, chat.createdAt))
   }
 }
 

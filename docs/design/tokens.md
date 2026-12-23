@@ -23,6 +23,7 @@ The variables in `:root` of `web/src/styles.css`; never a hex or `rgb()` in a pa
 | A neutral share (models, entry points) | `--tone-1`…`--tone-6` |
 | A band | `--warn-bg`/`--warn-fg`, `--error-bg`/`--error-fg` |
 | The shadow of a menu or a tip over the page, of a dialog, of a side drawer, of a window's head with the feed scrolled under it | `--shadow-popover`, `--shadow-dialog`, `--shadow-drawer`, `--shadow-head` |
+| The shadow of a card on its way up over the others (the chats list), deeper in the dark theme | `--shadow-raised` |
 | The dimming and the blur behind every modal (Modal in [`blocks.md`](blocks.md)) | `--scrim`, `--scrim-blur` |
 | Text or a knob on a fill that keeps its depth in both themes: on a deep one (accent, red), on a bright one (amber) | `--on-fill`, `--on-bright` |
 | The media viewer, dark in both themes | `--viewer-bg`, `--viewer-fg`, `--viewer-muted`, `--viewer-link`, `--viewer-control`, `--viewer-glass` |

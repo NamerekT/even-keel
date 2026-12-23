@@ -94,6 +94,8 @@ export interface ChatCard {
   context: { tokens: number; window: number | null } | null
   last: ChatMessage | null
   lastAt: string
+  /** What the list goes by (`raisedOf`, BTN-2271): the last time its turn was over, it asked or the user wrote. */
+  raisedAt: string
   /** The last message is the agent's and the user has not opened the chat since. */
   unread: boolean
   sessionId: string | null
@@ -264,9 +266,9 @@ export function unreadOf(last: ChatMessage | null, readAt: string | null): boole
   return readAt === null || Date.parse(last.at) > Date.parse(readAt)
 }
 
-/** The page's order of the active chats: those that wait for the user first, then by their last event, newest first. */
+/** The page's order of the active chats: those that wait for the user first, then the last raised (`raisedAt`). */
 export function sortActive(cards: ChatCard[]): ChatCard[] {
-  return [...cards].sort((a, b) => Number(b.state === 'waiting') - Number(a.state === 'waiting') || Date.parse(b.lastAt) - Date.parse(a.lastAt))
+  return [...cards].sort((a, b) => Number(b.state === 'waiting') - Number(a.state === 'waiting') || Date.parse(b.raisedAt) - Date.parse(a.raisedAt))
 }
 
 /** The kept title, unless it is the chat id a session wrote as its name before BTN-1339 passed it over. */
@@ -303,7 +305,8 @@ export const chatRefOf = (chat: ChatRecord): ChatRef => {
   }
 }
 
-export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date): ChatCard {
+/** `raisedAt` — the moment the active list goes by; an archived chat is in no such list and has its last event. */
+export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date, raisedAt = chat.lastAt): ChatCard {
   const last = (chat.archivedAt === null ? lastMessageOf(view) : null) ?? chat.last
   const state = stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now)
   return {
@@ -319,6 +322,7 @@ export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting
     context: view === undefined ? null : { tokens: view.contextTokens, window: view.contextWindow },
     last,
     lastAt: lastAtOf(chat, view),
+    raisedAt,
     unread: unreadOf(last, chat.readAt),
     sessionId: chat.sessionId,
     archivedAt: chat.archivedAt,

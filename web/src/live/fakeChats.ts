@@ -2,6 +2,7 @@ import type { ChatCard, ChatChoice, ChatMachine, ChatMachines, ChatPage } from '
 import { fail } from '../../../src/notice/notice.js'
 import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import type { EvenKeelState, SessionView } from '../../../src/state.js'
+import { BUSY_MS, busyEvent } from './fakeBusyChats.js'
 import { FAKE_PERMISSION } from './fakeChat.js'
 import { session } from './fakeSessions.js'
 import { FakeTurns, TURN_MS } from './fakeTurn.js'
@@ -73,6 +74,7 @@ function card(state: EvenKeelState, project: string, patch: Partial<ChatCard> & 
     successor: null,
     previous: null,
     ...patch,
+    raisedAt: patch.raisedAt ?? patch.lastAt ?? ago(5),
   }
 }
 
@@ -232,7 +234,8 @@ function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<Ch
  * The project chats of `dev:fake` (BTN-1231): `?chats=none` — none, `?chats=many` — a dozen active ones, `?chats=long`
  * an OpenCode one with a long model name first, `?chats=packages` a last choice and the first chat with packages of their own, `?chats=empty`
  * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=packagesChanged` the answered one's
- * session on changed packages, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`); by default four active (waiting, answered unread, working, cold on
+ * session on changed packages, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`), `?chats=busy` — two sessions
+ * work, end their turns and are written to by themselves (`fakeBusyChats.ts`); by default four active (waiting, answered unread, working, cold on
  * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
  * `changed` — a chat's session changed by itself, not on a query or a command of the page.
  */
@@ -274,9 +277,20 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
       }
       // `?chats=packages`: the first chat has packages of its own too, which "Continue in new session" offers (BTN-2051).
       if (mode === 'packages' && cards[0] !== undefined) cards[0] = { ...cards[0], packages: { 'github@even-keel': true, forgejo: false } }
+      const busy = mode === 'busy' ? { first: fakeChatId(project, 3), second: fakeChatId(project, 2), cold: fakeChatId(project, 4) } : null
+      if (busy !== null) {
+        const at = cards.findIndex((each) => each.id === busy.second)
+        cards[at] = { ...cards[at]!, state: 'working', unread: false }
+        let step = 0
+        setInterval(() => {
+          const { id, patch } = busyEvent(step++, busy, new Date().toISOString())
+          replace(id, patch)
+          changed()
+        }, BUSY_MS)
+      }
       const extra =
-        mode === 'many'
-          ? Array.from({ length: 8 }, (_, index) =>
+        mode === 'many' || busy !== null
+          ? Array.from({ length: busy === null ? 8 : 4 }, (_, index) =>
               card(state, project, { id: fakeChatId(project, 0x300 + index + 1), title: `Side question ${index + 1}`, last: { from: 'agent', text: 'Answered.', at: ago(30 + index * 20) }, lastAt: ago(30 + index * 20) }),
             )
           : []
@@ -336,7 +350,7 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
   }
 
   const sorted = (cards: ChatCard[]) =>
-    [...cards].sort((a, b) => Number(b.state === 'waiting') - Number(a.state === 'waiting') || b.lastAt.localeCompare(a.lastAt))
+    [...cards].sort((a, b) => Number(b.state === 'waiting') - Number(a.state === 'waiting') || b.raisedAt.localeCompare(a.raisedAt))
 
   return {
     /** The turns of `?chats=live`; `null` in every other mode. */
@@ -521,6 +535,7 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
           state: 'working',
           last: { from: 'user', text, at },
           lastAt: at,
+          raisedAt: at,
           sessionId: hit.found.sessionId ?? `${id}-session`,
           context: hit.found.context ?? { tokens: 18_000, window: 200_000 },
         })
@@ -530,7 +545,7 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
           // A message sent during the turn starts it again: only the last one's end answers.
           if (turns !== null && find(id)?.found.lastAt !== at) return
           const now = new Date().toISOString()
-          replace(id, { state: 'answered', unread: true, last: { from: 'agent', text: 'Here is what I found: the step waits on a port another run holds.', at: now }, lastAt: now })
+          replace(id, { state: 'answered', unread: true, last: { from: 'agent', text: 'Here is what I found: the step waits on a port another run holds.', at: now }, lastAt: now, raisedAt: now })
           changed()
         }, turns === null ? ANSWER_MS : TURN_MS)
         // The send went through, but its answer was lost on the way back, as on a service restart (BTN-1847).

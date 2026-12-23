@@ -43,6 +43,7 @@ function card(state: ChatState, unread = false): ChatCard {
     context: null,
     last: null,
     lastAt: '2026-11-19T10:00:00Z',
+    raisedAt: '2026-11-19T10:00:00Z',
     unread,
     sessionId: null,
     archivedAt: null,

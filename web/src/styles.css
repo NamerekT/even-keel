@@ -187,6 +187,8 @@
 
   /* Under a menu or a tip that floats over the page; under a dialog; along the edge of a side drawer. */
   --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.25);
+  /* Under a card on its way up over the others. */
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.25);
   --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
   --shadow-drawer: -10px 0 30px rgb(0 0 0 / 0.14);
   /* Under a window's head while its feed is scrolled under it. */
@@ -222,6 +224,7 @@
   --fg-muted: var(--dark-fg-muted);
   --accent: var(--dark-accent);
   --shadow-head: 0 8px 12px -6px rgb(0 0 0 / 0.5);
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.55);
 
   --lamp-done: var(--dark-lamp-done);
   --keel: #2e9d57;

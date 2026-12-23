@@ -297,7 +297,11 @@ export function outsideArchiveOf(ctx: HostingContext, project: string, after: st
 // Every machine's sessions: a task a machine elsewhere runs leaves its start and shows its lamp as the hub's (BTN-1314).
 function pageSessions(ctx: HostingContext, reads: SessionReads = ctx.machineLink.sessions): SessionView[] {
   return reads.sessions().map((view) =>
-    view.lamp === 'finished' && !ctx.dispatcher.state.active.some((chain) => chain.current?.sessionId === view.sessionId) ? { ...view, feed: [], action: null } : view,
+    view.lamp !== 'finished'
+      ? { ...view, raisedAt: ctx.raised.of(view) }
+      : ctx.dispatcher.state.active.some((chain) => chain.current?.sessionId === view.sessionId)
+        ? view
+        : { ...view, feed: [], action: null },
   )
 }
 

@@ -94,3 +94,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### What a label means
 
 - **Step 99** (BTN-2279): `builtin_labels.meaning`, when to put the label, and `by_session`, true on a label a session made until a person saves it (`docs/trackers/builtin.md`, "Labels"); a label from before the step has no meaning and is no session's. `builtin_history.label_id` holds the label a change is of. Sample `database-v99/`: the `Bug` label without a meaning and a session's `Spike` with one and its history. Test `database-builtin-labels.test.ts`.
+
+### The order of the chats
+
+- **Step 101** (BTN-2271): the new table `raised_moments`, the moments the places in the chats' list and the search go by; a chat not archived starts with its `last_at`, so the update moves no card. Sample `database-v101/`. Test `database-raised-moments.test.ts`.

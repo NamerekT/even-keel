@@ -552,4 +552,13 @@ export const STEPS: readonly string[] = [
   `
   alter table asked_secrets add column origins text not null default '[]';
   `,
+  // The moments the chats and the working sessions are listed by (BTN-2271, `docs/sessions/project-chats.md`): by a chat's
+  // id, else a session's. The active chats start with their last event, the order they had.
+  `
+  create table raised_moments (
+    id        text primary key,
+    raised_at bigint not null
+  );
+  insert into raised_moments (id, raised_at) select id, last_at from chats where archived_at is null;
+  `,
 ]

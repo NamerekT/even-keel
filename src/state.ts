@@ -141,6 +141,8 @@ export interface SessionView {
   apiErrorAt?: string
   startedAt: string
   lastActivityAt: string | null
+  /** The moment a list of sessions goes by, the hub's (`RaisedMoments`, BTN-2271); absent — a finished session, or a machine's own view. */
+  raisedAt?: string
   contextTokens: number
   /** The model's context window, from the transcript or the agent's own answer; `null` while unknown. */
   contextWindow: number | null

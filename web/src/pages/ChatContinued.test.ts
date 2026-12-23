@@ -12,7 +12,7 @@ vi.mock('../live/context.js', () => ({ useLive: () => ({ query }) }))
 
 const earlier: ChatCard = {
   id: 'chat-000000000000', project: 'project', title: 'Earlier chat', agent: 'claude', account: 'global', model: 'haiku', effort: null,
-  state: 'answered', context: null, last: null, lastAt: new Date().toISOString(), unread: false, sessionId: null,
+  state: 'answered', context: null, last: null, lastAt: new Date().toISOString(), raisedAt: new Date().toISOString(), unread: false, sessionId: null,
   archivedAt: null, successor: null, previous: null,
 }
 

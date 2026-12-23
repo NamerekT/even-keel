@@ -306,3 +306,9 @@ In Safari on an iPhone with iOS 26 (2026-12-16, a probe's log), the keyboard clo
 A stop between the tasks of a chain and one with a resume at a time ([`docs/chain/stops.md`](../chain/stops.md)) are covered by unit tests and by two scenarios on the scripted agent, one through a restart; the page was seen on `dev:fake` in Chromium, the phone as an emulated touch screen. A chain of real sessions stood at a timed stop for minutes, sent its notification and started by itself ([verified](../verified/page.md)). Not seen yet: the same over a night, and on a real phone the drag of a stop by a long press, the day's list and the time's field over the keyboard.
 
 **What to check:** put "Stop until…" a few minutes ahead between two tasks of a bench project, see the chain stop, the notification and the start at the time; on a phone put a stop, drag it, change its time, remove it. **If it is wrong:** press Start, the chain goes past the stop; remove the stop with its ×.
+
+## The chats' order and its glide on a real phone (BTN-2271)
+
+A chat goes up in the Chats tab when its turn ends or the user writes, by a glide over the other cards, and the order waits while a finger lies on the list or it scrolls ([`docs/web/project-page/head.md`](../web/project-page/head.md), "The Chats tab"). Recorded frame by frame on the fake in three desktop engines, the finger only by Chromium's emulated touches ([verified](../verified/page.md)). Not seen on a phone: how the glide looks there, and whether the order stands through a scroll's momentum after the finger is lifted.
+
+**What to check:** with two or more chats at work open the tab on a phone, watch a turn end, then hold a finger on a card and flick the list as another one ends. **If it is wrong:** a card changes its place under the finger and a tap opens the neighbour: go back and open the right one.
