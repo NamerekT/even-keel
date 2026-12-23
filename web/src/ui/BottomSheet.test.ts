@@ -40,10 +40,10 @@ function Page() {
 const sheet = () => host.querySelector<HTMLDialogElement>('dialog')!
 const finish = () => act(async () => runs.at(-1)!.onfinish?.())
 
-/** A finger's event at a point; `at` — its time, ms. */
-async function finger(type: string, x: number, y: number, at: number) {
+/** A finger's event at a point; `at` — its time, ms; `others` — the fingers on the sheet besides it. */
+async function finger(type: string, x: number, y: number, at: number, others: { clientX: number; clientY: number }[] = []) {
   const event = new Event(type, { bubbles: true, cancelable: true })
-  const touches = type === 'touchend' ? [] : [{ clientX: x, clientY: y }]
+  const touches = type === 'touchend' ? others : [{ clientX: x, clientY: y }, ...others]
   Object.defineProperties(event, { touches: { value: touches }, timeStamp: { value: at } })
   await act(async () => void sheet().querySelector('p')!.dispatchEvent(event))
   return event
@@ -181,6 +181,24 @@ describe('a finger pulling it down', () => {
     expect(sheet().dataset.leaving).toBe('')
     expect(fades[0]!.gone).toBe(true)
     expect(fades[1]!.frames).toEqual([{ opacity: 0.5 }, { opacity: 0 }])
+  })
+
+  it('puts it back with its dimming when a second finger touches it mid-pull', async () => {
+    const second = { clientX: 200, clientY: 600 }
+    await finger('touchstart', 100, 500, 0)
+    await finger('touchmove', 100, 583, 600)
+    await finger('touchstart', 100, 583, 700, [second])
+    expect(sheet().style.transform).toBe('')
+    expect(runs.map(({ frames }) => frames)).toEqual([[{ transform: 'translateY(75px)' }, { transform: 'none' }]])
+    expect(fades[0]!.gone).toBe(true)
+    expect(fades[1]!.frames).toEqual([{ opacity: 0.75 }, { opacity: 1 }])
+
+    await finger('touchmove', 100, 640, 800, [second])
+    await finger('touchend', 100, 640, 900, [second])
+    await finger('touchend', 200, 600, 950)
+    expect(sheet().style.transform).toBe('')
+    expect(runs).toHaveLength(1)
+    expect(closed).not.toHaveBeenCalled()
   })
 
   it('leaves the finger behind when the sheet is closed mid-pull', async () => {

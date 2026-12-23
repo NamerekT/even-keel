@@ -102,7 +102,7 @@ function scrolledDown(target: EventTarget | null, sheet: HTMLElement): boolean {
  * How a `BottomSheet` goes away: the returned `leave` slides it below the screen's edge from wherever it stands and then
  * calls `onClose`, at once with reduced motion. A finger pulls the sheet down by any part of it while what is under the
  * finger is scrolled to its top: it follows the finger, closes when let go far enough or with a flick, and comes back
- * otherwise. The dimmed page behind follows too, the lighter the lower the sheet. The sheet carries `data-moved` once
+ * otherwise, or once a second finger touches it. The dimmed page behind follows too, the lighter the lower the sheet. The sheet carries `data-moved` once
  * pulled, so its opening does not play again, and `data-leaving` on the way out.
  */
 export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () => void): () => void {
@@ -125,8 +125,18 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
     if (sheet === null) return
     let pull: Pull | null = null
     const dimmed = (shade.current = backdropShade(sheet))
+    const putBack = () => {
+      const from = sheet.style.transform
+      sheet.style.transform = ''
+      dimmed.settle('whole')
+      if (!stillMotion() && typeof sheet.animate === 'function') {
+        sheet.animate([{ transform: from }, { transform: 'none' }], { duration: motionMs(sheet, '--motion-fast', 150), easing: 'ease-out' })
+      }
+    }
     const onStart = (event: TouchEvent) => {
       const finger = event.touches[0]
+      // A second finger mid-pull ends it.
+      if (!leaving.current && pull?.pulling === true) putBack()
       pull = null
       if (leaving.current || event.touches.length !== 1 || finger === undefined || scrolledDown(event.target, sheet)) return
       pull = { x: finger.clientX, y: finger.clientY, by: 0, height: 0, path: [{ place: finger.clientY, at: event.timeStamp }], pulling: false }
@@ -154,14 +164,7 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
       if (leaving.current || done === null || !done.pulling) return
       if (event.type === 'touchend' && letOut(done.by, speedOf(done.path, event.timeStamp), done.height)) {
         leave()
-        return
-      }
-      const from = sheet.style.transform
-      sheet.style.transform = ''
-      dimmed.settle('whole')
-      if (!stillMotion() && typeof sheet.animate === 'function') {
-        sheet.animate([{ transform: from }, { transform: 'none' }], { duration: motionMs(sheet, '--motion-fast', 150), easing: 'ease-out' })
-      }
+      } else putBack()
     }
     sheet.addEventListener('touchstart', onStart, { passive: true })
     // Not passive: a pull must not scroll or refresh the page under it.
