@@ -125,3 +125,45 @@ describe('a press on a backlog row (BTN-2110)', () => {
     expect(onCard.mock.calls).toEqual([['ABC-3']])
   })
 })
+
+describe('what the search found is marked in the row (BTN-2256)', () => {
+  async function search(query: string) {
+    await render()
+    const field = host.querySelector<HTMLInputElement>('.backlog__search-field')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, query)
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const marks = () => [...host.querySelectorAll('.backlog__row mark')].map((mark) => [mark.parentElement!.className, mark.textContent])
+  const wholeTag = () => host.querySelector('.run-label--found') !== null
+
+  it.each([
+    ['abc-5', [['backlog__key', 'ABC-5']]],
+    ['INBOX', [['backlog__name', 'inbox']]],
+    ['v0.2', [['backlog__milestone-name', 'v0.2']]],
+    ['claude opus', [['run-label__provider', 'Claude'], ['run-label__model', 'opus']]],
+  ])('%s', async (query, expected) => {
+    await search(query)
+    expect(marks()).toEqual(expected)
+    expect(wholeTag()).toBe(false)
+  })
+
+  it('marks the whole run tag for a word it does not spell out: the effort is a scale', async () => {
+    await search('high')
+    expect(marks()).toEqual([])
+    expect(wholeTag()).toBe(true)
+  })
+
+  it('marks nothing without a query', async () => {
+    await render()
+    expect(marks()).toEqual([])
+    expect(wholeTag()).toBe(false)
+  })
+
+  it('a press on a marked piece still opens the card, once', async () => {
+    await search('inbox')
+    await press('.backlog__name mark')
+    expect(onCard.mock.calls).toEqual([['ABC-5']])
+  })
+})

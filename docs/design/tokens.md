@@ -22,6 +22,7 @@ The variables in `:root` of `web/src/styles.css`; never a hex or `rgb()` in a pa
 | Who bills an account's connection: the stripe of its group (Nested group in [`blocks.md`](blocks.md)), aliases of series hues so both themes follow | `--owner-anthropic`, `--owner-openai`, `--owner-openrouter`, `--owner-zen`, `--owner-github`, `--owner-aws`, `--owner-google`, `--owner-microsoft` |
 | A neutral share (models, entry points) | `--tone-1`…`--tone-6` |
 | A band | `--warn-bg`/`--warn-fg`, `--error-bg`/`--error-fg` |
+| The fill under a piece of text a search found (`FoundText`, the search bar), mixed from the accent | `--found-bg` |
 | The shadow of a menu or a tip over the page, of a dialog, of a side drawer, of a window's head with the feed scrolled under it | `--shadow-popover`, `--shadow-dialog`, `--shadow-drawer`, `--shadow-head` |
 | The shadow of a card on its way up over the others (the chats list), deeper in the dark theme | `--shadow-raised` |
 | The dimming and the blur behind every modal (Modal in [`blocks.md`](blocks.md)) | `--scrim`, `--scrim-blur` |

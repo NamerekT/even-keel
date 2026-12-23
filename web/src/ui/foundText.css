@@ -1,0 +1,11 @@
+/* The text's own colour, not the place's: muted text on the fill is under the readable contrast. */
+.found-text {
+  border-radius: var(--radius-small);
+  background: var(--found-bg);
+  color: var(--fg);
+}
+
+/* A key takes the accent whole as its row is pointed at. */
+.backlog__key .found-text {
+  color: inherit;
+}
