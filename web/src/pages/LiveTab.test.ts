@@ -170,6 +170,105 @@ describe('what the browser opens outside the picture (BTN-2316)', () => {
     expect(picks()).toEqual([])
   })
 
+  it('leaves the wheel over the list to the list', async () => {
+    await show()
+    await live({ picker: LIST })
+    const wheel = (selector: string) => does(() => find(selector)!.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })))
+    const wheels = () => last().input.mock.calls.filter(([input]) => input.kind === 'wheel').length
+    await wheel('[role=option]')
+    expect(wheels()).toBe(0)
+    await wheel('canvas')
+    expect(wheels()).toBe(1)
+  })
+
+  describe('the suggestions of a field (BTN-2317)', () => {
+    const CITY: PagePicker = {
+      ...LIST,
+      id: 'p-3',
+      type: 'datalist',
+      name: 'City',
+      value: '',
+      options: [
+        { value: 'Berlin', label: 'Berlin', note: 'Germany', group: null, off: false },
+        { value: 'Bern', label: 'Bern', group: null, off: false },
+      ],
+    }
+    const field = () => find<HTMLTextAreaElement>('textarea')!
+    const type = (name: string, init: KeyboardEventInit = {}) => does(() => field().dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true, ...init })))
+    const keys = () => last().input.mock.calls.map(([input]) => input).filter((input) => input.kind === 'key').map((input) => input.key)
+    const active = () => options().find((option) => option.dataset.active === 'true')?.id
+    const opens = async () => {
+      await show()
+      await live()
+      await does(() => field().focus())
+      await does(() => last().options.onPage({ ...PAGE, picker: CITY }))
+    }
+
+    it('shows them and leaves the keyboard with the page', async () => {
+      await opens()
+      expect(find('[role=listbox]')?.getAttribute('aria-label')).toBe('City')
+      expect(options().map((option) => [...option.children].map((part) => part.textContent))).toEqual([['Berlin', 'Germany'], ['Bern']])
+      expect(find('.live-tab__over input')).toBeNull()
+      expect(document.activeElement).toBe(field())
+      for (const name of ['e', 'Enter', 'Tab', 'ArrowLeft']) await type(name)
+      expect(keys()).toEqual(['e', 'Enter', 'Tab', 'ArrowLeft'])
+      expect(picks()).toEqual([])
+    })
+
+    it('takes the arrows and Enter on an option', async () => {
+      await opens()
+      await type('ArrowDown')
+      await type('ArrowDown')
+      expect(field().getAttribute('aria-activedescendant')).toBe(options()[1]!.id)
+      await type('Enter')
+      expect(picks()).toEqual([{ kind: 'pick', id: 'p-3', value: 'Bern' }])
+      expect(keys()).toEqual([])
+      expect(find('[role=listbox]')).toBeNull()
+      expect(field().hasAttribute('aria-activedescendant')).toBe(false)
+      await type('ArrowDown')
+      expect(keys()).toEqual(['ArrowDown'])
+    })
+
+    it('stands on no option once the typing changes them, but on the same one while they stay', async () => {
+      await opens()
+      await type('ArrowDown')
+      await does(() => last().options.onPage({ ...PAGE, title: 'Two', picker: structuredClone(CITY) }))
+      expect(active()).toBe(options()[0]!.id)
+      await does(() => last().options.onPage({ ...PAGE, picker: { ...CITY, options: CITY.options.slice(1) } }))
+      expect(active()).toBeUndefined()
+      expect(options()).toHaveLength(1)
+    })
+
+    it('gives the pressed one', async () => {
+      await opens()
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      await does(() => options()[0]!.dispatchEvent(down))
+      expect(down.defaultPrevented).toBe(true)
+      await does(() => options()[0]!.click())
+      expect(picks()).toEqual([{ kind: 'pick', id: 'p-3', value: 'Berlin' }])
+      expect(document.activeElement).toBe(field())
+    })
+
+    it.each([
+      ['Escape', () => type('Escape')],
+      ['a press beside the picture', () => does(() => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))],
+      ['the keyboard gone elsewhere', () => does(() => field().blur())],
+    ])('closes with nothing picked by %s', async (_, close) => {
+      await opens()
+      await close()
+      expect(picks()).toEqual([{ kind: 'pick', id: 'p-3', value: null }])
+      expect(keys()).toEqual([])
+      expect(find('[role=listbox]')).toBeNull()
+    })
+
+    it('leaves a press on the picture to the page', async () => {
+      await opens()
+      await does(() => find('canvas')!.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+      expect(picks()).toEqual([])
+      expect(find('[role=listbox]')).not.toBeNull()
+    })
+  })
+
   it("asks for a date in a field of the person's own browser", async () => {
     await show()
     await live({ picker: DAY })

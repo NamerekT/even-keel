@@ -228,7 +228,7 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
             {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
           </FoldPresence>
           <FoldPresence>
-            {live && page?.picker != null && page.picker.type !== 'select' && (
+            {live && page?.picker != null && page.picker.type !== 'select' && page.picker.type !== 'datalist' && (
               <FieldCard key={page.picker.id} picker={page.picker} onPick={(value) => input({ kind: 'pick', id: page.picker!.id, value })} />
             )}
           </FoldPresence>

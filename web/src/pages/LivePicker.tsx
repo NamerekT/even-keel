@@ -11,6 +11,26 @@ import '../ui/select.css'
 
 const TYPING_MS = 500
 
+/** Where the page's field is on its picture. */
+export const fieldAt = (box: PagePicker['box'], fit: number): CSSProperties => ({ left: box.x * fit, top: box.y * fit, width: box.width * fit, height: box.height * fit })
+
+/** Opens a list at the page's field until the returned function is called; a press beside both the list and `own` closes it. */
+export function openAtField(popup: HTMLElement, field: HTMLElement, close: () => void, own: Element | null = null): () => void {
+  popup.showPopover()
+  const stand = () => place(popup, field.getBoundingClientRect())
+  stand()
+  const away = ({ target }: Event) => {
+    if (!(target instanceof Node && (popup.contains(target) || own?.contains(target) === true)) && !fromLayerAbove(field, target)) close()
+  }
+  document.addEventListener('pointerdown', away)
+  const leave = keepBeside(field, popup, stand, close)
+  return () => {
+    document.removeEventListener('pointerdown', away)
+    leave()
+    if (popup.matches(':popover-open')) popup.hidePopover()
+  }
+}
+
 interface ListProps {
   picker: PagePicker
   /** How much smaller the picture is than the page. */
@@ -52,20 +72,9 @@ export function PageList({ picker, fit, onPick, onClosed }: ListProps) {
     const element = popup.current
     const owner = anchor.current
     if (!open || element === null || owner === null) return
-    element.showPopover()
-    const stand = () => place(element, owner.getBoundingClientRect())
-    stand()
-    const away = (event: Event) => {
-      if (!(event.target instanceof Node && element.contains(event.target)) && !fromLayerAbove(owner, event.target)) answer(null)
-    }
-    document.addEventListener('pointerdown', away)
-    const leave = keepBeside(owner, element, stand, () => answer(null))
+    const leave = openAtField(element, owner, () => answer(null))
     list.current?.focus({ preventScroll: true })
-    return () => {
-      document.removeEventListener('pointerdown', away)
-      leave()
-      if (element.matches(':popover-open')) element.hidePopover()
-    }
+    return leave
   }, [open, box.x, box.y, box.width, box.height, fit])
   useLayoutEffect(() => giveBack, [])
 
@@ -99,10 +108,9 @@ export function PageList({ picker, fit, onPick, onClosed }: ListProps) {
   }
 
   const optionId = (index: number) => `${picker.id}-${index}`
-  const at: CSSProperties = { left: box.x * fit, top: box.y * fit, width: box.width * fit, height: box.height * fit }
   return (
     <>
-      <div ref={anchor} className="live-picture__field" style={at} />
+      <div ref={anchor} className="live-picture__field" style={fieldAt(box, fit)} />
       {open && (
         <div ref={popup} popover="manual" className="select__list">
           <ul

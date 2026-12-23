@@ -87,7 +87,7 @@ describe('inputsOf', () => {
       { kind: 'go', to: 'reload' },
       { kind: 'url', url: 'localhost:4761/cart' },
       { kind: 'name', name: 'Stand' },
-      { kind: 'pick', id: 'a', value: 'Black' },
+      { kind: 'pick', id: 'a', value: 'a'.repeat(1_000) },
       { kind: 'pick', id: 'a', value: null },
       { kind: 'look', at: { x: 1, y: 2 } },
       { kind: 'look', at: null },
@@ -104,7 +104,7 @@ describe('inputsOf', () => {
       expect(inputsOf([wrong])).toBeUndefined()
     }
     expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])
-    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }, { kind: 'pick', id: 'a' }, { kind: 'pick', value: 'a' }]) expect(inputsOf([wrong])).toBeUndefined()
+    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }, { kind: 'pick', id: 'a' }, { kind: 'pick', value: 'a' }, { kind: 'pick', id: 'a', value: 'a'.repeat(1_001) }]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])
     for (const wrong of [{}, 'x', [null], [{ kind: 'mouse', type: 'press', x: 1, y: 1 }], [{ kind: 'mouse', type: 'down', x: '1', y: 1 }], [{ kind: 'close' }], [batch[0], { kind: 'text' }]]) {
       expect(inputsOf(wrong)).toBeUndefined()

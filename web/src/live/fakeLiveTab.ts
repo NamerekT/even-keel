@@ -37,6 +37,14 @@ function pickerOf(type: 'select' | 'date'): PagePicker {
   }
 }
 
+const CITIES: [string, string][] = [['Берлин', 'Германия'], ['Берн', 'Швейцария'], ['Берген', 'Норвегия'], ['Париж', 'Франция'], ['Прага', 'Чехия']]
+
+/** The suggestions of the page's field for what is typed in it, as the machine filters them. */
+function suggestionsOf(typed: string): PagePicker | null {
+  const options = CITIES.filter((city) => city.join(' ').toLowerCase().includes(typed.toLowerCase())).map(([value, note]) => ({ value, label: value, note, group: null, off: false }))
+  return options.length === 0 || (options.length === 1 && options[0]!.value === typed) ? null : { ...pickerOf('select'), type: 'datalist', id: 'pick-suggest', name: 'Город', value: '', options }
+}
+
 /** The states of a live tab (BTN-2221) for `?panel=`: what the page tells once it is watched. */
 const PAGES: Record<string, Partial<PageState>> = {
   live: { driver: 'agent' },
@@ -50,6 +58,7 @@ const PAGES: Record<string, Partial<PageState>> = {
   badAddress: { url: `${SITE}/cart`, failed: notice('browser.addressFailed', { address: 'localhost:9999' }) },
   list: { driver: 'person', picker: pickerOf('select') },
   date: { driver: 'person', picker: pickerOf('date') },
+  suggest: { driver: 'person', picker: suggestionsOf('') },
   empty: EMPTY,
 }
 const OVER: Record<string, Notice> = {
@@ -249,12 +258,19 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
         tell({ picker: opens ? { ...pickerOf(own === 'list' ? 'select' : 'date'), id: `pick-${++picks}` } : null })
       }
       if (next.kind === 'pick') {
-        if (next.value !== null) typed = page.picker?.options[Number(next.value)]?.label ?? next.value
+        if (next.value !== null) typed = page.picker?.options.find((option) => option.value === next.value)?.label ?? next.value
         tell({ picker: null })
       }
       if (next.kind === 'wheel') scroll = Math.max(0, scroll + next.dy)
       if (next.kind === 'text') typed += next.text
       if (next.kind === 'key' && next.type === 'down') typed = next.key === 'Backspace' ? typed.slice(0, -1) : typed + (next.text ?? '')
+      if (own === 'suggest') {
+        const pressed = next.kind === 'mouse' && next.type === 'down'
+        if (pressed || next.kind === 'text' || (next.kind === 'key' && next.type === 'down')) {
+          const found = pressed && !(next.y > 374 && next.y < 412) ? null : suggestionsOf(typed)
+          tell({ picker: found && { ...found, id: page.picker?.id ?? `pick-${++picks}` } })
+        }
+      }
       if (next.kind === 'url') tell({ url: next.url.includes('://') ? next.url : `http://${next.url}`, title: '', back: true, failed: null })
     }
     place()
