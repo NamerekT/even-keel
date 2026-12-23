@@ -52,7 +52,7 @@ type Handler = (call: Call) => Promise<void>
 const OPEN: Record<string, Handler> = {
   'GET state': async ({ access, response, visitor, host }) => {
     // The page asks this before its first frame: one already in must open while the database's connection is lost (BTN-2161).
-    const passkeyHere = !visitor.signedIn && (await access.passkeys.list()).some((passkey) => passkey.host === host)
+    const passkeyHere = !visitor.signedIn && (await access.passkeys.madeOn(host))
     const keySet = access.key() !== null
     const unasked = visitor.signedIn && visitor.device === undefined && !keySet && !access.book.signInOn() && !isLoopbackHost(host)
     const state: AuthState = { signedIn: visitor.signedIn, keySet, passkeyHere, device: visitor.device?.device ?? null, takesInvite: !visitor.signedIn || unasked }
@@ -75,7 +75,7 @@ const OPEN: Record<string, Handler> = {
       call.access.keyTries.failed(peer)
       throw fail('auth.wrongKey', {})
     }
-    await signIn(call, keyMarkOf(key))
+    await signIn(call, { person: call.access.book.person, keyMark: keyMarkOf(key), passkeyHost: null })
   },
   // Each call holds a challenge for 5 minutes, and the desk holds a bounded number (BTN-1874).
   'POST passkey/options': async (call) => {
@@ -84,7 +84,7 @@ const OPEN: Record<string, Handler> = {
   'POST passkey': async (call) => {
     const response = (await body(call.request)).response as AuthenticationResponseJSON
     const passkey = await call.access.passkeys.authenticate({ host: call.host, origin: originOf(call.request), response })
-    await signIn(call, null, passkey.host)
+    await signIn(call, { person: passkey.person, keyMark: null, passkeyHost: passkey.host })
   },
   // The new device's door (BTN-1655): no sign-in, so a rate limit and one answer for a wrong or an expired link.
   'POST invite/open': async (call) => {
@@ -100,27 +100,27 @@ const OPEN: Record<string, Handler> = {
   },
 }
 
-/** Only for a browser signed in already. */
+/** Only for a browser signed in already; each acts on the devices, passkeys and invitations of its own person. */
 const SIGNED_IN: Record<string, Handler> = {
-  'POST passkey/register/options': async ({ access, response, host }) => {
-    sendJson(response, 200, await access.passkeys.registrationOptions(host))
+  'POST passkey/register/options': async ({ access, response, visitor, host }) => {
+    sendJson(response, 200, await access.passkeys.registrationOptions(access.book.people.find(personOf(visitor))!, host))
   },
-  'POST passkey/register': async ({ access, request, response, host }) => {
+  'POST passkey/register': async ({ access, request, response, visitor, host }) => {
     const answer = (await body(request)).response as RegistrationResponseJSON
-    const passkey = await access.passkeys.register({ host, origin: originOf(request), response: answer, name: deviceNameOf(request.headers['user-agent']) })
+    const passkey = await access.passkeys.register({ person: personOf(visitor), host, origin: originOf(request), response: answer, name: deviceNameOf(request.headers['user-agent']) })
     sendJson(response, 200, { id: passkey.credentialId })
   },
-  'POST passkey/remove': async ({ access, request, response }) => {
+  'POST passkey/remove': async ({ access, request, response, visitor }) => {
     const id = (await body(request)).id
-    sendJson(response, 200, { removed: typeof id === 'string' && (await access.passkeys.remove(id)) })
+    sendJson(response, 200, { removed: typeof id === 'string' && (await access.passkeys.remove(personOf(visitor), id)) })
   },
   // A POST as the page's other queries are (`LiveSource.query`).
   'POST devices': async ({ access, response, visitor }) => {
     sendJson(response, 200, await devicesOf(access, visitor))
   },
-  'POST devices/revoke': async ({ access, request, response }) => {
+  'POST devices/revoke': async ({ access, request, response, visitor }) => {
     const id = (await body(request)).id
-    if (typeof id !== 'string' || !(await access.book.revoke(id))) throw fail('auth.deviceUnknown', {})
+    if (typeof id !== 'string' || !(await access.book.revoke(id, personOf(visitor)))) throw fail('auth.deviceUnknown', {})
     sendJson(response, 200, { ok: true })
   },
   'POST devices/revoke-others': async ({ access, response, visitor }) => {
@@ -129,7 +129,7 @@ const SIGNED_IN: Record<string, Handler> = {
     sendJson(response, 200, { revoked: count })
   },
   'POST invites/create': async ({ access, response, visitor }) => {
-    const made: InviteMade = { ...(await access.invites.create(visitor.device?.id ?? null)), origins: access.origins.list() }
+    const made: InviteMade = { ...(await access.invites.create(personOf(visitor), visitor.device?.id ?? null)), origins: access.origins.list() }
     sendJson(response, 200, made)
   },
   // An address typed in the dialog of a page opened by `localhost` (BTN-1661): never checked from the hub, which in
@@ -140,7 +140,7 @@ const SIGNED_IN: Record<string, Handler> = {
     sendJson(response, 200, { origin, origins: access.origins.list() })
   },
   'POST invites/admit': async ({ access, request, response, visitor, host }) => {
-    const turned = await access.invites.admit(await idOf(request))
+    const turned = await access.invites.admit(personOf(visitor), await idOf(request))
     // A hub without the key that asked nobody asks from now: the browser that let the device in, by a proxy's name, stays in.
     if (turned && access.key() === null && visitor.device === undefined && !isLoopbackHost(host)) {
       const { secret } = await access.book.signIn({ device: deviceNameOf(request.headers['user-agent']), address: visitor.address, keyMark: null })
@@ -154,12 +154,12 @@ const SIGNED_IN: Record<string, Handler> = {
     response.setHeader('set-cookie', signedOutCookie(requestOverHttps(request)))
     sendJson(response, 200, { ok: true })
   },
-  'POST invites/decline': async ({ access, request, response }) => {
-    await access.invites.decline(await idOf(request))
+  'POST invites/decline': async ({ access, request, response, visitor }) => {
+    await access.invites.decline(personOf(visitor), await idOf(request))
     sendJson(response, 200, { ok: true })
   },
-  'POST invites/cancel': async ({ access, request, response }) => {
-    await access.invites.cancel(await idOf(request))
+  'POST invites/cancel': async ({ access, request, response, visitor }) => {
+    await access.invites.cancel(personOf(visitor), await idOf(request))
     sendJson(response, 200, { ok: true })
   },
   'POST sign-out': async ({ access, request, response, visitor }) => {
@@ -195,22 +195,29 @@ export async function accessRoute(access: AccessControl | undefined, request: In
 }
 
 /** A new token for this browser, in its cookie; a sign-in it had before goes. */
-async function signIn({ access, request, response, visitor }: Call, keyMark: string | null, passkeyHost: string | null = null): Promise<void> {
-  const { token, secret } = await access.book.signIn({ device: deviceNameOf(request.headers['user-agent']), address: visitor.address, keyMark, passkeyHost })
+async function signIn({ access, request, response, visitor }: Call, by: { person: string; keyMark: string | null; passkeyHost: string | null }): Promise<void> {
+  const { token, secret } = await access.book.signIn({ ...by, device: deviceNameOf(request.headers['user-agent']), address: visitor.address })
   if (visitor.device !== undefined) await access.book.revoke(visitor.device.id)
   response.setHeader('set-cookie', deviceCookie(secret, requestOverHttps(request)))
   sendJson(response, 200, { device: token.device })
 }
 
+/** Whom a signed-in visitor acts as: this machine and the owner key are the hub's first owner (`server-guard.ts`). */
+function personOf(visitor: Visitor): string {
+  if (visitor.rights.person === null) throw fail('auth.signInFirst', {})
+  return visitor.rights.person
+}
+
 async function devicesOf(access: AccessControl, visitor: Visitor): Promise<DevicesView> {
-  const passkeys = (await access.passkeys.list()).map((passkey) => ({
+  const person = personOf(visitor)
+  const passkeys = (await access.passkeys.list(person)).map((passkey) => ({
     id: passkey.credentialId,
     name: passkey.name,
     host: passkey.host,
     createdAt: passkey.createdAt,
     usedAt: passkey.usedAt,
   }))
-  const devices = access.book.devices().map((token) => ({
+  const devices = access.book.devices(person).map((token) => ({
     id: token.id,
     device: token.device,
     createdAt: token.createdAt,
@@ -220,7 +227,7 @@ async function devicesOf(access: AccessControl, visitor: Visitor): Promise<Devic
     passkeyHost: token.passkeyHost,
     byInvite: token.inviteId !== null,
   }))
-  return { passkeys, devices, signedOutIdle: await access.book.signedOutIdle(), invites: await access.invites.live(), current: visitor.device?.id ?? null, keySet: access.key() !== null, signInOn: access.book.signInOn() }
+  return { passkeys, devices, signedOutIdle: await access.book.signedOutIdle(person), invites: await access.invites.live(person), current: visitor.device?.id ?? null, keySet: access.key() !== null, signInOn: access.book.signInOn() }
 }
 
 /**

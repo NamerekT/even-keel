@@ -40,12 +40,12 @@ it('tells the pages on every token issued or revoked, not on a token seen nor on
 it('signs a device in with a token of its own, found by its secret and kept across a load', async () => {
   const { db, book } = await bookOf()
   const { token, secret } = await book.signIn({ device: 'Firefox on Linux', address: '192.0.2.7', keyMark: keyMarkOf(KEY) })
-  expect(token).toMatchObject({ device: 'Firefox on Linux', rights: 'owner', seenFrom: '192.0.2.7', keyMark: keyMarkOf(KEY) })
+  expect(token).toMatchObject({ device: 'Firefox on Linux', person: book.person, seenFrom: '192.0.2.7', keyMark: keyMarkOf(KEY) })
   expect(book.find(secret)).toEqual(token)
   expect(book.find(`${secret}x`)).toBeUndefined()
   const again = await AccessBook.load(db)
   expect(again.find(secret)?.id).toBe(token.id)
-  expect(again.devices().map((each) => each.id)).toEqual([token.id])
+  expect(again.devices(book.person).map((each) => each.id)).toEqual([token.id])
 })
 
 it('writes when a token was seen at most once a minute, the memory at once', async () => {
@@ -54,7 +54,7 @@ it('writes when a token was seen at most once a minute, the memory at once', asy
   later(10_000)
   book.seen(token, '192.0.2.8')
   await book.settled()
-  expect(book.devices()[0]).toMatchObject({ seenFrom: '192.0.2.8', seenAt: '2026-11-24T08:00:10.000Z' })
+  expect(book.devices(book.person)[0]).toMatchObject({ seenFrom: '192.0.2.8', seenAt: '2026-11-24T08:00:10.000Z' })
   expect((await tokensOf(db, token.person))[0]).toMatchObject({ seenFrom: '192.0.2.7', seenAt: '2026-11-24T08:00:00.000Z' })
   later(60_000)
   book.seen(token, '192.0.2.9')
@@ -71,7 +71,7 @@ it('signs a device out, or every other one, and tells whose streams to close', a
   expect(await book.revoke(second.token.id)).toBe(false)
   expect(book.find(second.secret)).toBeUndefined()
   expect(await book.revokeOthers(first.token.id)).toBe(1)
-  expect(book.devices().map((each) => each.device)).toEqual(['A'])
+  expect(book.devices(book.person).map((each) => each.device)).toEqual(['A'])
   expect(revoked).toEqual([[second.token.id], [third.token.id]])
 })
 
@@ -85,8 +85,8 @@ it('lists the devices newest sign-in first, not by the last seen, and so after a
   later(120_000)
   book.seen(first.token, '192.0.2.9')
   await book.settled()
-  expect(book.devices().map((each) => each.device)).toEqual(['C', 'B', 'A'])
-  expect((await AccessBook.load(db)).devices().map((each) => each.device)).toEqual(['C', 'B', 'A'])
+  expect(book.devices(book.person).map((each) => each.device)).toEqual(['C', 'B', 'A'])
+  expect((await AccessBook.load(db)).devices(book.person).map((each) => each.device)).toEqual(['C', 'B', 'A'])
 })
 
 it('a new owner key signs out every device signed in with the old one; passkey sign-ins stay', async () => {
@@ -125,7 +125,7 @@ it('drops a token unseen for TOKEN_IDLE_MS at once and revokes it on the sweep a
   later(1000)
   expect(book.find(idle.secret)).toBeUndefined()
   expect(book.find(busy.secret)).toBeDefined()
-  expect(book.devices().map((each) => each.id)).toEqual([busy.token.id])
+  expect(book.devices(book.person).map((each) => each.id)).toEqual([busy.token.id])
   const again = await AccessBook.load(db, { clock: () => new Date('2026-11-24T08:00:00.000Z'), log: () => {} })
   expect(again.find(idle.secret)).toBeDefined()
   expect(await book.expireIdle()).toBe(1)
@@ -140,7 +140,7 @@ it('revokes a token gone idle while the service was down when the book loads (BT
   const lines: string[] = []
   const later = new Date(Date.parse('2026-11-24T08:00:00.000Z') + TOKEN_IDLE_MS)
   const loaded = await AccessBook.load(db, { clock: () => later, log: (line) => lines.push(line) })
-  expect(loaded.devices()).toEqual([])
+  expect(loaded.devices(book.person)).toEqual([])
   expect((await tokensOf(db, idle.token.person))[0]?.revokedAt).toBe(later.toISOString())
   expect(lines).toEqual(['access: 1 device signed out after 90 days unseen'])
 })
@@ -153,12 +153,12 @@ it('keeps why a token went: the idle ones are listed for IDLE_SHOWN_MS, a sign-o
   later(TOKEN_IDLE_MS)
   await book.expireIdle()
   const signedOutAt = new Date(Date.parse('2026-11-24T08:00:00.000Z') + TOKEN_IDLE_MS).toISOString()
-  expect(await book.signedOutIdle()).toEqual([{ id: idle.token.id, device: 'Safari on iPhone', seenAt: '2026-11-24T08:00:00.000Z', seenFrom: '192.0.2.7', signedOutAt }])
-  expect(await (await AccessBook.load(db, { clock: () => new Date(signedOutAt) })).signedOutIdle()).toHaveLength(1)
+  expect(await book.signedOutIdle(book.person)).toEqual([{ id: idle.token.id, device: 'Safari on iPhone', seenAt: '2026-11-24T08:00:00.000Z', seenFrom: '192.0.2.7', signedOutAt }])
+  expect(await (await AccessBook.load(db, { clock: () => new Date(signedOutAt) })).signedOutIdle(book.person)).toHaveLength(1)
   later(IDLE_SHOWN_MS - 1000)
-  expect(await book.signedOutIdle()).toHaveLength(1)
+  expect(await book.signedOutIdle(book.person)).toHaveLength(1)
   later(1000)
-  expect(await book.signedOutIdle()).toEqual([])
+  expect(await book.signedOutIdle(book.person)).toEqual([])
 })
 
 it('turning the sign-in off signs every device out, kept across a load (BTN-1656)', async () => {
@@ -168,7 +168,7 @@ it('turning the sign-in off signs every device out, kept across a load (BTN-1656
   const laptop = await book.signIn({ device: 'Firefox on Linux', address: '192.0.2.8', keyMark: null })
   expect(await book.turnSignInOff()).toBe(2)
   expect(book.signInOn()).toBe(false)
-  expect(book.devices()).toEqual([])
+  expect(book.devices(book.person)).toEqual([])
   expect(revoked).toEqual([[phone.token.id, laptop.token.id]])
   expect((await AccessBook.load(db)).signInOn()).toBe(false)
 })

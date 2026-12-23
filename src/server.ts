@@ -9,8 +9,10 @@ import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
 import { countDownload, downloadRunning } from './downloads.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
+import { lets, needOf } from './access/needs.js'
+import { ROLES } from './access/rights.js'
 import { accessRoute } from './access/routes.js'
-import { englishOf, fail, type Notice } from './notice/notice.js'
+import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
@@ -39,8 +41,8 @@ export { answerOf } from './server-request.js'
 
 import type { ServerDeps } from './server-control.js'
 
-/** POST calls that answer with their own result rather than the state. */
-const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
+/** POST calls that answer with their own result rather than the state; each needs its action in `src/access/needs.ts`. */
+export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
   ...PROFILE_QUERIES,
   ...LAUNCH_QUERIES,
   ...BUILTIN_QUERIES,
@@ -169,10 +171,35 @@ export function createBlockedServer(deps: { guard: () => GuardSettings; publicDi
   })
 }
 
+/**
+ * The one check of rights (BTN-2299, `docs/web/rights.md`), ahead of every API route: whether the request may go on. A
+ * refused one is answered here; a route with no declared action is a 404 for the owner too.
+ */
+async function gate(deps: ServerDeps, request: IncomingMessage, response: ServerResponse, visitor: Visitor, url: URL): Promise<boolean> {
+  const path = url.pathname
+  const need = needOf(request.method ?? 'GET', path)
+  if (need === undefined) {
+    response.writeHead(404, { 'cache-control': 'no-store' }).end()
+    return false
+  }
+  try {
+    const body = () => readJsonBody(request, BODY_LIMITS[path] ?? MAX_BODY_BYTES)
+    if (await lets(visitor.rights, need, { path, query: url.searchParams, body }, deps.places)) return true
+  } catch (error) {
+    sendFailure(response, error)
+    return false
+  }
+  const notice = noticeOf(fail(ROLES.lead.has(need.action) ? 'auth.notAllowed' : 'auth.ownerOnly', {}))
+  sendJson(response, 403, { error: englishOf(notice), notice })
+  return false
+}
+
 async function route(deps: ServerDeps, request: IncomingMessage, response: ServerResponse, visitor: Visitor): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://localhost')
   const path = url.pathname
 
+  // A visitor not signed in has no rights to check: the sign-in's open routes and the 401 below take them.
+  if (visitor.signedIn && path.startsWith('/api/') && !(await gate(deps, request, response, visitor, url))) return
   if (await accessRoute(deps.access, request, response, visitor)) return
   if (visitor.probe === true && request.method === 'GET' && path === '/api/state') {
     sendJson(response, 200, updateProbeOf(deps.getState() as EvenKeelState, new Date()))

@@ -494,7 +494,7 @@ await accessBook.keyIs(token)
 setInterval(() => void accessBook.expireIdle().catch((error: unknown) => console.warn(`access: the idle sweep failed: ${String(error)}`)), 24 * 60 * 60 * 1000).unref()
 const access: AccessControl = {
   book: accessBook,
-  passkeys: new PasskeyDesk(db, accessBook.person, { changed: devicesChanged }),
+  passkeys: new PasskeyDesk(db, { changed: devicesChanged }),
   // The invitations of new devices (BTN-1655): every change makes the pages read "Sign-in and devices" anew.
   invites: new InviteDesk(db, accessBook, { changed: devicesChanged }),
   openRate: new RateLimit(OPEN_CALLS, 60_000),

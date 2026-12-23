@@ -231,6 +231,11 @@ export class ProjectChats {
     return chat === undefined || chat.successor !== null ? undefined : chat.project
   }
 
+  /** The project of a chat, active or archived. */
+  async projectOfChat(id: string): Promise<string | undefined> {
+    return (await this.deps.store.find(id))?.project
+  }
+
   /** The active chats of every project with their machines, `null` before a chat's first session: whose pins still count (EKR-215). */
   placed(): { project: string; id: string; machine: string | null }[] {
     return this.deps.store.active().map(({ project, id, machine }) => ({ project, id, machine }))

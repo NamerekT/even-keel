@@ -344,6 +344,8 @@ export interface TallyControl {
 export interface ServerDeps {
   /** The page's sign-in, `/api/auth/*` (BTN-1619); without it those routes answer 404. */
   access?: AccessControl
+  /** Which project a request is about, for the check of a person's role in it (BTN-2299); without it only an owner passes there. */
+  places?: import('./access/needs.js').Places
   cli?: { download(agent: string, source: 'checked' | 'latest'): void; system(agent: string): void; checked(agent: string): void; check(): Promise<void> }
   /** The Huly client installed on demand (BTN-666): "Retry" after a failed install. */
   hulyClient?: { install(): void }

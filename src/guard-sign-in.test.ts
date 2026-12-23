@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ADDRESS_KEY_TRIES, HUB_KEY_TRIES, KEY_TRIES_MS, KeyTries } from './access/key-tries.js'
+import { ownerRights } from './access/rights.js'
 import type { AccessToken } from './access/store.js'
 import { guard, guardHosts, hookHostOf, TOKEN_COOKIE, type DeviceBook, type GuardRequest, type GuardSettings } from './guard.js'
 
@@ -10,7 +11,6 @@ const REVOKED = 'revoked-secret-0123456789abcdefghijklmnopqrst'
 const device: AccessToken = {
   id: 't1',
   person: 'p1',
-  rights: 'owner',
   device: 'Firefox on Linux',
   createdAt: '2026-11-24T08:00:00.000Z',
   seenAt: null,
@@ -20,6 +20,8 @@ const device: AccessToken = {
 }
 
 const book: DeviceBook = {
+  person: 'p1',
+  rightsOf: (token) => ownerRights(token.person),
   find: (secret) => (secret === SECRET ? device : undefined),
   seen: () => {},
   signIn: async () => ({ token: device, secret: SECRET }),

@@ -21,6 +21,8 @@ export function optionalDeps(calls: unknown[][]): OptionalDeps {
     cli: all('cli'),
     hulyClient: all('hulyClient'),
     backup: all('backup'),
+    // Asked only for a person who does not own the hub: nothing is of any project here.
+    places: { task: async () => [], session: async () => [], chat: async () => [], secret: async () => [], consent: async () => [] },
     configConflicts: all('configConflicts'),
     machines: all('machines'),
     machineAccounts: all('machineAccounts'),

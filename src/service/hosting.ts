@@ -80,6 +80,7 @@ import { hulyClient } from '../huly/client.js'
 import { taskControl } from '../tracker/control.js'
 import { runsAsService } from '../updates/control.js'
 import type { ServiceContext } from '../service.js'
+import { placesOf, projectOfSession, type PlacesDeps } from './places.js'
 import { builtinControl, builtinPlaces } from '../builtin/control.js'
 import { BuiltinExports } from '../builtin/export.js'
 import { connectExportTarget } from '../tracker/export-target.js'
@@ -227,6 +228,16 @@ export { applyGuard, rebind, wireConfigStore } from './hosting-live.js'
 
 export function wireServer(ctx: HostingContext): import("http").Server<typeof import("http").IncomingMessage, typeof import("http").ServerResponse> {
   const transcripts = ctx.machineLink.transcripts
+  const placesDeps: PlacesDeps = {
+    readers: () => ctx.readers(),
+    configuredProject: ctx.configuredProject,
+    nowOf: (task) => ctx.formerNames.nowOf(task),
+    launches: () => ctx.launches,
+    nameOf: (sessionId) => ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.task,
+    chats: ctx.projectChats,
+    secrets: () => ctx.secretRequests.cards(),
+    consents: () => ctx.machineLink.consents.cards(),
+  }
   // A file the machine read, as the page's answer streams it: a large one by its parts, from the session's machine.
   const taskFileOf = (sessionId: string, file: CarriedFile | undefined, signal: AbortSignal | undefined): TaskFile | undefined =>
     file === undefined ? undefined : carriedTaskFile(file, (ref, offset, length) => transcripts.filePart(sessionId, ref, offset, length, signal))
@@ -763,9 +774,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       }
     },
     gates: (sessionId) => {
-      const run = handoffsOf(ctx.launches, sessionId)
-      const named = run === undefined ? ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.task : undefined
-      const project = run?.project ?? ctx.projectChats.projectOf(sessionId, isChatName(named) ? named : undefined)
+      const project = projectOfSession(placesDeps, sessionId)
       return project === undefined ? undefined : projectGates(ctx.configStore.current, project)
     },
     outsiderFiles: (sessionId, files) => {
@@ -832,6 +841,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     builtinExports,
     builtinImports,
     chats: ctx.projectChats,
+    places: placesOf(placesDeps),
     chatMenu: createMenuSource({ config: () => ctx.configStore.current, packages: ctx.packages, globalDir: ctx.homes.global.dir, trim: () => ctx.dispatcher.state.trimTools, git: runGit, branchOf: ctx.branchOf, chatPackages: (chat) => ctx.projectChats.packagesOf(chat) }),
     dictation: new Dictation(() => ctx.db),
     backup: ctx.backups,

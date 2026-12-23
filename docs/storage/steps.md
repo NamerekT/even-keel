@@ -110,3 +110,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The size of an attached picture
 
 - **Step 104** (BTN-2255): `builtin_files.width` and `height`, pixels as a browser shows the picture (`docs/trackers/builtin.md`, "The size of a picture"); null — not read yet, as on every file from before the step; 0 — read, and the file has none. Sample `database-v104/`: one picture with its size, one not read. Test `database-files.test.ts`.
+
+### Several people on one hub
+
+- **Step 105** (BTN-2299, `docs/web/rights.md`): `people.owner`, true on everybody from before the step; the new table `project_roles`, empty at the update; `access_tokens.rights` goes, since a token acts with its person's rights. Sample `database-v105/`: the owner and a member with a role in each project. Test `database-access.test.ts`.
