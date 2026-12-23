@@ -139,7 +139,7 @@ npm run storage -- backup <new folder>
 
 For a move, keep `.env`, `state/machine/` and the agent account folders as well. To restore, stop Even Keel and put the folder in place of `state/even-keel`. A copy holds the trackers' tokens and keys in plain text: keep its folder as private as `.env`.
 
-Even Keel also makes such a copy itself, once a day and at the start of a new version before it changes the database:
+Even Keel also makes such a copy itself, once a day and after an update that changes the database. For the second one it saves the old data into `state/before-steps/` before the change and makes the copy from it in the background once it is up:
 
 - Each copy is opened back in a temporary folder and compared with the database before it counts; one that does not open whole is removed, and a failure shows a banner on every page while the older copies stay.
 - The copies go into `state/backups/`, next to `state/even-keel/`, named `even-keel-auto-<date>-<time>-v<schema>`, and the newest 14 are kept. Folders of other names in it, such as your own backups, are never removed.
@@ -172,6 +172,12 @@ After an update from the page that kept the storage format, **Revert** in the up
 2. Put the previous version's code back: installed with npm, `npm install --global even-keel@<version>`; a clone, `git checkout <commit>`.
 3. Put the `.bak` copies back in place of the rewritten files.
 4. Start it again (as a service: `even-keel install`, or in a clone its install script).
+
+When the update changed the database, the old version also needs the copy made before the change: after step 1, put the newest folder of the old schema from `state/backups/` in place of `state/even-keel`. If the new version never started, that copy may not be there yet. Make it from the saved file while the new version's code is still in place, and use the new folder instead:
+
+```sh
+npm run storage -- backup-rows state/before-steps/<file>.json <new folder>
+```
 
 What the newer version wrote since the update — launches, the chain's state — goes with the `.bak`. In a clone the checkout leaves git on a detached commit, so the next update starts with `git checkout main` before `git pull`.
 

@@ -3,6 +3,7 @@
  * and the settings as a file (BTN-199):
  *
  *   npm run storage -- backup <dir>            a copy of the database and its attachments into a new folder, also while the service runs
+ *   npm run storage -- backup-rows <file> <dir>  the checked copy of the rows an update saved before its schema steps, without the service
  *   npm run storage -- export <dir>            the state as the v0.1 files: chain.json, questions.json, launches.jsonl, handoffs/
  *   npm run storage -- config-export <file>    the settings and projects as a file of the config's format
  *   npm run storage -- config-import <file>    such a file in place of the settings and projects, whole
@@ -23,20 +24,22 @@ import { backupDatabase } from '../src/storage/copy.js'
 import { databaseDirOf, filesDirOf, memoryDirOf, readStateDatabase } from '../src/storage/owner.js'
 import { serverName, stateDbSettings, type ServerSettings } from '../src/storage/postgres-client.js'
 import { transferToServer } from '../src/storage/postgres-open.js'
+import { copyOfSaved } from '../src/storage/saved-rows.js'
 import { exportState, STATE_FILES } from '../src/storage/state-files.js'
 
-const COMMANDS = ['backup', 'export', 'config-export', 'config-import', 'to-postgres'] as const
-const USAGE = `usage: npm run storage -- backup <dir> | export <dir> | config-export <file> | config-import <file> | to-postgres`
+const COMMANDS = ['backup', 'backup-rows', 'export', 'config-export', 'config-import', 'to-postgres'] as const
+const USAGE = `usage: npm run storage -- backup <dir> | backup-rows <file> <dir> | export <dir> | config-export <file> | config-import <file> | to-postgres`
 
 async function main(): Promise<void> {
-  const [command, target] = process.argv.slice(2) as [(typeof COMMANDS)[number], string | undefined]
-  if (!COMMANDS.includes(command) || (target === undefined) !== (command === 'to-postgres')) throw new Error(USAGE)
+  const [command, target, second] = process.argv.slice(2) as [(typeof COMMANDS)[number], string | undefined, string | undefined]
+  if (!COMMANDS.includes(command) || (target === undefined) !== (command === 'to-postgres') || (second === undefined) !== (command !== 'backup-rows')) throw new Error(USAGE)
   loadEnv()
+  if (command === 'backup-rows') return backupRows(given(target!), given(second!))
   const settings = stateDbSettings(process.env)
   if (target === undefined) return toPostgres(settings)
   const dir = databaseDirOf(stateDirOf())
   const source = settings === null ? dir : serverName(settings)
-  const path = resolve(process.env.INIT_CWD ?? process.cwd(), target)
+  const path = given(target)
   // Read before the database is opened: a file that does not parse changes nothing.
   const raw = command === 'config-import' ? readRawConfig(path) : undefined
   if (command === 'config-export' && existsSync(path)) throw new Error(`storage: ${path} exists; give a new file`)
@@ -64,6 +67,16 @@ async function main(): Promise<void> {
   } finally {
     await reader.close()
   }
+}
+
+/** A path of the command line, from the folder the command was typed in. */
+const given = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path)
+
+/** Opens no database: the new version may not start, or its Postgres may be away. */
+async function backupRows(file: string, dir: string): Promise<void> {
+  const check = await copyOfSaved(file, dir, stateDirOf())
+  const lost = check.removed === undefined ? '' : `; no file for the attachments ${check.removed.join(', ')}`
+  console.log(`storage: made a checked copy of ${file} in ${dir}: schema ${check.version}, ${Object.keys(check.tables).length} tables, ${check.files} files${lost}`)
 }
 
 async function toPostgres(settings: ServerSettings | null): Promise<void> {

@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { describe, expect, it } from 'vitest'
 import { BuiltinFiles } from '../builtin/files.js'
 import { BuiltinStore } from '../builtin/store.js'
-import { BackupError, CHECK_FILE, checkCopiesDir, checkCopy, lastChecked, makeCopy, ownCopies, ownName, rotate, type CopyCheck } from './backup.js'
+import { BackupError, CHECK_FILE, checkCopiesDir, checkCopy, lastChecked, makeCopy, ownCopies, ownName, rotate, savedText, type CopyCheck } from './backup.js'
 import { rowsOf, rowsTextOf } from './copy.js'
 import { ABC } from './database.fixture.js'
 import { DATABASE_VERSION, databaseVersion, openDatabase, SQLITE_VERSIONS, STEPS } from './database.js'
@@ -92,6 +92,30 @@ describe('an automatic copy', () => {
     expect((failed as BackupError).stage).toBe('check')
     expect((failed as BackupError).message).toMatch(/is missing/)
     expect(existsSync(dir)).toBe(false)
+  })
+})
+
+describe('a copy of rows saved in a file', () => {
+  it('passes without an attachment the database has deleted since, and names it; one it still has must be there', { timeout: 120_000 }, async () => {
+    const root = folder('backup-saved')
+    const files = join(root, 'files')
+    const db = await withAttachment(files)
+    const file = join(root, 'rows.json')
+    writeFileSync(file, savedText(DATABASE_VERSION, await rowsTextOf(db)))
+    const [sha256] = readdirSync(files)
+    rmSync(join(files, sha256!))
+    const job = { rows: { file }, version: DATABASE_VERSION, dir: join(root, 'copy'), files }
+    const failed = await makeCopy({ ...job, recorded: [sha256!] }).catch((error: unknown) => error)
+    expect((failed as BackupError).message).toMatch(/is missing/)
+    expect(await makeCopy({ ...job, recorded: [] })).toMatchObject({ files: 0, removed: [sha256] })
+    expect(existsSync(join(job.dir, CHECK_FILE))).toBe(true)
+  })
+
+  it('of another schema than the job names is refused', async () => {
+    const root = folder('backup-other')
+    const file = join(root, 'rows.json')
+    writeFileSync(file, savedText(DATABASE_VERSION - 1, '{}'))
+    await expect(makeCopy({ rows: { file }, version: DATABASE_VERSION, dir: join(root, 'copy') })).rejects.toThrow(/is of schema/)
   })
 })
 

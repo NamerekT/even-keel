@@ -11,6 +11,7 @@ For a move also keep `state/machine/` with the service stopped, and the agent ac
 `npm run storage -- <command>` reads the database of `EVEN_KEEL_STATE_DIR` (the checkout's `state/` by default; `.env` is loaded), or the Postgres of `EVEN_KEEL_DB_*` when they are set, through `readStateDatabase`.
 
 - `backup <dir>` — a copy into a new folder laid out like `state/even-keel` (`<dir>/pgdata`), also while the service runs: all tables are read in one statement (`rowsOf`), so the copy is consistent, and written into a fresh database (`backupDatabase`, `src/storage/copy.ts`); then `files/` and `memory/`. To restore, stop the service and put the folder in place of `state/even-keel`.
+- `backup-rows <file> <dir>` — the checked copy of the rows an update saved before its schema steps, into a new folder, without the service ("Before schema steps" below).
 - `export <dir>` — the state as the v0.1 files, into an empty folder. A v0.1 Even Keel reads them, and so does the import. To roll back: stop the service, export, put the files into `state/` of the old version and the settings as its `even-keel.config.json` (`config-export`).
 - `config-export <file>` — the settings and projects in the config's format, into a new file (`exportConfig`). No profile and no secret goes into it.
 - `config-import <file>` — such a file, of any schema version, in place of the settings and projects, whole: a key it lacks goes back to its default, a project it lacks goes with its setting rows (`importConfig`, writer `hand`); the profiles and `projects.profile_id` stay as they are. The file is read and checked before anything is written. It goes through the port of a running service, which picks it up at its next look (`ConfigStore`, every 2 s). It is the way to edit the settings by hand: export, edit, import.
@@ -29,14 +30,25 @@ A copy of a database in a Postgres is the same PGlite folder: restored in place 
 
 ## Before schema steps
 
-At the start, when an existing database is about to take new steps (an update), `openDatabase` calls `copyBeforeSteps` first. The copy is made and checked in the start's own thread on the old schema, named with the old version, and rotated with the rest (the settings read from their rows as they are). A failure is logged and does not stop the start; the service shows it until a copy succeeds.
+When an existing database is about to take new steps (an update), the start only saves its rows; their checked copy is made in the background once the service is up (`src/storage/saved-rows.ts`, BTN-2286). The same holds for the folder and for a Postgres.
+
+- **The file.** `saveRowsBeforeSteps` reads the rows on the old schema and writes them with its version into `state/before-steps/even-keel-auto-<YYYYMMDD>-<HHMMSS>-v<schema>.json`: whole, flushed to the disk and readable by the owner only, before the first step runs. It lies outside `state/even-keel/`, which a restore replaces, and outside the copies' folder, which rotates. A step that fails and a start tried again on the same rows keep the one file.
+- **Not written.** The failure is logged and the start goes on without a copy; the page shows `storage.backupFailed` until a copy succeeds.
+- **The copy.** `Backups` builds it as soon as the service starts, on the daily copy's thread, under the file's name, so its time is the time of the rows. A checked copy removes the file, then the rotation runs. No other copy runs beside it: the daily one waits, "Make a copy now" is refused, and a look or a hand copy with a saved file left builds that one first.
+- **A stop or a crash** leaves the file, and the next start builds the copy anew. When the checked copy is already there, only the file is removed.
+- **A failed copy** keeps the file and is tried again after an hour or at the next start. Its failure stays on the page until it succeeds: a daily copy does not make up for it.
+- **Attachments and `memory/`** are taken as they are when the copy is built. An attachment deleted since the rows were read has no file any more: when the database no longer names it either (`CopyJob.recorded`), the check passes and lists it in `removed` of `check.json`. A file missing for a record the database still has fails the check.
+- **Rotation** treats the copy as any other: with a small `backup.keep`, one that succeeded only after newer daily copies may be removed at once.
+- **A file of a newer schema** than the code knows is left alone, after a return to the old version.
+
+When the new version does not start at all, make the copy without the service, with the new version's code: `npm run storage -- backup-rows <file> <dir>` (`copyOfSaved`). It opens no database, so with nothing to ask it names every attachment without a file instead of failing. The saved file stays. Then restore the copy as usual and start the old version.
 
 ## What the page gets
 
 - `backup` of the state (`BackupView`): the folder, the newest checked copy's time, whether one runs, the failure as `storage.backupFailed` or `storage.backupCheckFailed`.
 - The command `storage/backup` starts one at once, refused with `storage.backupRunning` while one runs.
 - The page shows them on the "Backups" tab of Shared settings and the failure in a banner over every page (`BackupBanner`).
-- The service's stop aborts a copy under way: the worker is terminated and its half-written folder removed, with no failure shown. A crash mid-copy leaves an unchecked folder that the rotation after the next copy removes.
+- The service's stop aborts a copy under way: the worker is terminated and its half-written folder removed, with no failure shown; rows saved before schema steps stay for the next start. A crash mid-copy leaves an unchecked folder that the rotation after the next copy removes.
 
 ## The memory repositories (BTN-1646)
 

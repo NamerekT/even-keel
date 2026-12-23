@@ -15,7 +15,6 @@ import { holdGatewayPort, releaseHeldPort } from './packages/held-port.js'
 import { createBlockedServer } from './server.js'
 import { joinedHub, machineOnly, waitForJoin } from './service/machine-process.js'
 import { prepareSettings } from './settings/import.js'
-import { copyBeforeSteps } from './storage/backup-schedule.js'
 import { upgradeStorage } from './storage/migrations.js'
 import { DatabaseHeldError, keepDatabase, keptDatabase } from './storage/owner.js'
 import { noteMove, writeEnvValues } from './storage/move.js'
@@ -25,6 +24,7 @@ import { MoveFailedError } from './storage/postgres-open.js'
 import { dropStateValue } from './storage/service-state.js'
 import { startWithStorageRetry, type BlockedPage } from './storage/startup.js'
 import { IMPORTED_SUFFIX, prepareDatabase } from './storage/state-files.js'
+import { saveRowsBeforeSteps } from './storage/saved-rows.js'
 import { compactDatabase } from './storage/vacuum.js'
 
 // The storage is brought to the current schema before the service reads any of it; when it cannot be, the service
@@ -46,7 +46,7 @@ const ready = joinedHub(stateDirOf()) ? (await import('./machine-service.js'), f
     const log = (line: string) => console.log(line)
     const settings = stateDbSettings(process.env)
     const server = settings === null ? null : { settings, fenced: leaveDatabase }
-    const prepared = (to: typeof server) => prepareDatabase({ stateDir: stateDirOf(), log, beforeSteps: copyBeforeSteps(stateDirOf(), log), server: to })
+    const prepared = (to: typeof server) => prepareDatabase({ stateDir: stateDirOf(), log, beforeSteps: saveRowsBeforeSteps(stateDirOf(), log), server: to })
     const database = await prepared(server).catch(async (error: unknown) => {
       if (!(error instanceof MoveFailedError)) throw error
       // The page's move failed: the service runs on the folder as before, and the next start does not try again.
