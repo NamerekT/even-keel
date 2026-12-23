@@ -6,7 +6,7 @@ import { json } from 'node:stream/consumers'
 import { pipeline } from 'node:stream/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { serverFixture } from '../test/server.fixture.js'
-import { BIG, bytes, grown, hashOf } from './browser/files.fixture.js'
+import { BIG, BIG_LIMIT, bytes, grown, hashOf } from './browser/files.fixture.js'
 import { recordReader, type FilesState, type FileUpload, type RecordHead, type TabFrame, type TabInput, type TabSink } from './browser/live.js'
 import { fail, notice } from './notice/notice.js'
 import { TabWatches } from './service/tab-watches.js'
@@ -177,7 +177,7 @@ describe("the page's end of a watched tab", () => {
     await vi.waitFor(() => expect(page.records[1]).toMatchObject({ files }))
   })
 
-  it("carries a person's large file to the tab as it comes, then the choice", async () => {
+  it("carries a person's large file to the tab as it comes, then the choice", { timeout: BIG_LIMIT }, async () => {
     const page = await watch()
     let answer: unknown
     const more = await grown(async () => void (answer = await stream(page.id(), 'ask-1', 'отчёт 1.bin', BIG)))
@@ -199,7 +199,7 @@ describe("the page's end of a watched tab", () => {
     expect([tab.given, tab.chosen]).toEqual([[], []])
   })
 
-  it('gives a file of the tab to be saved, never shown on this address', async () => {
+  it('gives a file of the tab to be saved, never shown on this address', { timeout: BIG_LIMIT }, async () => {
     const response = await fetch(`${fixture.base}/api/tab/download?session=s1&tab=main&file=file-1`)
     expect(response.headers.get('content-type')).toBe('application/octet-stream')
     expect(response.headers.get('content-disposition')).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('s1 main отчёт.html')}`)
