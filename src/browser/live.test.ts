@@ -70,7 +70,7 @@ describe('pagePoint', () => {
 const ANCHOR: PlaceAnchor = { url: 'https://example.com/', tight: true, nodes: [{ path: ['x-card', 'p'], tag: 'p', name: '1a' }], left: [0, -4], top: [0, 0], right: [0, 4.5], bottom: [0, 0] }
 
 it('does not take the tab from the agent to point at a place, but does to go to it', () => {
-  const quiet: TabInput[] = [{ kind: 'look', at: null }, { kind: 'pick', id: 'a', x: 1, y: 2 }, { kind: 'marks', marks: [] }]
+  const quiet: TabInput[] = [{ kind: 'look', at: null }, { kind: 'point', id: 'a', x: 1, y: 2 }, { kind: 'marks', marks: [] }]
   expect(quiet.map(takesOver)).toEqual([false, false, false])
   expect(takesOver({ kind: 'show', id: 'a' })).toBe(true)
 })
@@ -87,10 +87,12 @@ describe('inputsOf', () => {
       { kind: 'go', to: 'reload' },
       { kind: 'url', url: 'localhost:4761/cart' },
       { kind: 'name', name: 'Stand' },
+      { kind: 'pick', id: 'a', value: 'Black' },
+      { kind: 'pick', id: 'a', value: null },
       { kind: 'look', at: { x: 1, y: 2 } },
       { kind: 'look', at: null },
-      { kind: 'pick', id: 'a', x: 1, y: 2 },
-      { kind: 'pick', id: 'b', x: 1, y: 2, area: { width: 30, height: 40 } },
+      { kind: 'point', id: 'a', x: 1, y: 2 },
+      { kind: 'point', id: 'b', x: 1, y: 2, area: { width: 30, height: 40 } },
       { kind: 'marks', marks: [{ id: 'a', anchor: ANCHOR }] },
       { kind: 'show', id: 'a' },
     ]
@@ -98,11 +100,11 @@ describe('inputsOf', () => {
     for (const anchor of [null, { ...ANCHOR, nodes: [] }, { ...ANCHOR, left: [1, 0] }, { ...ANCHOR, nodes: [{ path: [1], tag: 'p', name: '' }] }]) {
       expect(inputsOf([{ kind: 'marks', marks: [{ id: 'a', anchor }] }])).toBeUndefined()
     }
-    for (const wrong of [{ kind: 'look' }, { kind: 'pick', id: '', x: 1, y: 1 }, { kind: 'pick', id: 'a', x: 1, y: 1, area: { width: 0, height: 5 } }, { kind: 'marks', marks: Array(51).fill({ id: 'a', anchor: ANCHOR }) }]) {
+    for (const wrong of [{ kind: 'look' }, { kind: 'point', id: '', x: 1, y: 1 }, { kind: 'point', id: 'a', x: 1, y: 1, area: { width: 0, height: 5 } }, { kind: 'marks', marks: Array(51).fill({ id: 'a', anchor: ANCHOR }) }]) {
       expect(inputsOf([wrong])).toBeUndefined()
     }
     expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])
-    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }]) expect(inputsOf([wrong])).toBeUndefined()
+    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }, { kind: 'pick', id: 'a' }, { kind: 'pick', value: 'a' }]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])
     for (const wrong of [{}, 'x', [null], [{ kind: 'mouse', type: 'press', x: 1, y: 1 }], [{ kind: 'mouse', type: 'down', x: '1', y: 1 }], [{ kind: 'close' }], [batch[0], { kind: 'text' }]]) {
       expect(inputsOf(wrong)).toBeUndefined()

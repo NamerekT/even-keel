@@ -1,5 +1,5 @@
 /**
- * A place of a watched page that a person points at (BTN-2222, `docs/browser/live.md`): what is told of it, and what it
+ * A place of a watched page that a person points at (BTN-2222, `docs/browser/places.md`): what is told of it, and what it
  * holds on to so that its mark stays there. The page's client reads it too, so nothing of Node here.
  */
 
@@ -69,7 +69,7 @@ export interface TabPlace {
   noShot: NoShot | null
 }
 
-/** The answer to a `pick`, with the picture beside it; no `place` — there is nothing there, or the page did not answer. */
+/** The answer to a `point`, with the picture beside it; no `place` — there is nothing there, or the page did not answer. */
 export interface PickedPlace {
   id: string
   place: TabPlace | null

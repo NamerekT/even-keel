@@ -48,7 +48,7 @@ function rig(stopped: () => Promise<CommandOutcome>, over: Partial<StopCommandDe
     tell: async (_task: string, _session: HandoffSession, text: string) => (calls.push(`tell ${stoppedCall(text)}`), over.told ?? false),
   } as unknown as MachineChat
   const stop = commandStops({
-    session: () => ({ task: 'ABC-1' }),
+    sessions: () => [{ sessionId: 'another', task: 'ABC-2', lamp: 'working' }, { sessionId: SESSION, task: 'ABC-1', lamp: 'working' }],
     handoff: () => ({ sessionId: SESSION }) as HandoffSession,
     chatOf: () => chat,
     hooked: () => true,
@@ -85,10 +85,20 @@ describe('commandStops', () => {
     expect(mailbox.waiting()).toEqual([])
   })
 
-  it('says so when the session is no longer known', async () => {
-    const { stop, calls } = rig(async () => 'stopped', { session: () => undefined })
+  it.each<[string, ReturnType<StopCommandDeps['sessions']>]>([
+    ['is no longer known, another one still working', [{ sessionId: 'another', task: 'ABC-2', lamp: 'working' }]],
+    ['has finished', [{ sessionId: SESSION, task: 'ABC-1', lamp: 'finished' }]],
+  ])('says so and stops nothing when the session %s', async (_name, sessions) => {
+    const { stop, calls } = rig(async () => 'stopped', { sessions: () => sessions })
     await expect(stop()).rejects.toMatchObject({ notice: { code: 'command.noSession' } })
     expect(calls).toEqual([])
+  })
+
+  it('stops the command of the pressed session, by its task, not of the first one listed', async () => {
+    const { stop, mailbox, log } = rig(async () => 'stopped')
+    await stop()
+    expect(mailbox.waiting().map((mail) => mail.task)).toEqual(['ABC-1'])
+    expect(log[0]).toContain('sessions: ABC-1: the user pressed')
   })
 
   it('tells a session without hooks after the stop, the way its chat messages go', async () => {

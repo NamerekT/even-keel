@@ -58,6 +58,15 @@ BTN-2221: `Drive` (`src/browser/drive.ts`), `Person` (`person.ts`), `watchState`
 
 A machine of another API version never joins the link, so its tab is refused at once with `browser.machineOld`; one that is away, with `browser.machineOffline`; one that does not open the channel in 10 s, with `browser.noPicture`. A machine that cannot show the tab says why over the channel, before it closes it.
 
+## An open list, a calendar, a palette
+
+BTN-2316: `Picker` (`src/browser/picker.ts`), `OPEN_FIELD`, `OFFERS` and `PICK` (`person-page.ts`). Chromium draws the list of a `<select>` and the window of a date, time or colour field outside the page, so the screencast has none of them. The tab on the page draws its own from `PageState.picker`: the field's type, name, box, value and limits, and a list's options.
+
+- **The press is not intercepted.** Chromium says of such a field that it is `:open`, however it was opened, by a key too. After a person's input the machine looks for one in every frame, those of other sites too, 40, 120 and 300 ms later, and every 300 ms while it is open: it closes by itself, and the page may change it.
+- **The answer** is the input `{kind: 'pick', id, value}`, `null` for nothing picked. The machine first closes Chromium's window with Escape, which the page does not get, then sets the value and fires `input` and `change`. The other way round Escape would put back the option the arrows stood on.
+- **The tab stays the person's** while it is open, for `LIST_MS` (60 s) at most: they may have left it so.
+- **The agent is told** `chose in "Colour"`, never the value.
+
 ## The page's module
 
 `watchTab({session, tab, onFrame, onFiles, onPage, onState})` gives `{input, give, retry, close}`; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.

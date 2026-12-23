@@ -20,7 +20,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const TAB: ChatTab = { kind: 'page', ref: 'main', title: 'Cart', url: PLACE.url }
 const HOST: TabHostState = { session: 's-1', chat: 'ABC/ABC-5', onHub: true }
-const PAGE: PageState = { url: PLACE.url, title: 'Cart', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, under: null, spots: [] }
+const PAGE: PageState = { url: PLACE.url, title: 'Cart', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
 /** The page is 800×600 and its picture half of that, from the point 100, 50 of the screen. */
 const PICTURE = new DOMRect(100, 50, 400, 300)
 const AREA: TabPlace = { ...PLACE, of: 'area', on: null, role: '', text: '', box: { x: 0, y: 0, width: 200.4, height: 100 }, items: ['button "Pay"', 'link "a"', 'link "b"', 'link "c"', 'link "d"'], more: 2 }
@@ -53,7 +53,7 @@ const tell = (page: Partial<PageState>) => does(() => options.onPage({ ...PAGE, 
 const spot = (id: string, more: Partial<PlaceSpot> = {}): PlaceSpot => ({ id, box: { x: 100, y: 60, width: 80, height: 30 }, seen: true, ...more })
 const circles = () => [...host.querySelectorAll<HTMLElement>('.live-mark')].map((each) => [each.textContent, each.style.left, each.style.top])
 const answer = async (place: TabPlace | null, jpeg = new Uint8Array([1])) => {
-  const { id } = sent.findLast((input) => input.kind === 'pick')!
+  const { id } = sent.findLast((input) => input.kind === 'point')!
   await does(() => options.onPlace({ id, place }, jpeg))
   return id
 }
@@ -136,7 +136,7 @@ describe('the modes (BTN-2222)', () => {
       { kind: 'look', at: { x: 100, y: 60 } },
       { kind: 'look', at: { x: 100, y: 60 } },
       { kind: 'look', at: null },
-      { kind: 'pick', id: expect.any(String), x: 102, y: 62 },
+      { kind: 'point', id: expect.any(String), x: 102, y: 62 },
     ])
     const id = await answer(PLACE)
     expect(field.start).toHaveBeenCalledExactlyOnceWith({ id, kind: 'place', quote: 'Pay', reply: '', tab: { ref: 'main', title: 'Cart' }, on: PLACE, shot: expect.objectContaining({ name: shotName(id), type: 'image/jpeg' }) })
@@ -155,7 +155,7 @@ describe('the modes (BTN-2222)', () => {
     await pointer('pointermove', 150, 100)
     expect(host.querySelector<HTMLElement>('.live-marks__under')!.style).toMatchObject({ left: '50px', top: '50px', width: '50px', height: '50px' })
     await pointer('pointerup', 150, 100)
-    expect(sent).toEqual([{ kind: 'pick', id: expect.any(String), x: 100, y: 100, area: { width: 100, height: 100 } }])
+    expect(sent).toEqual([{ kind: 'point', id: expect.any(String), x: 100, y: 100, area: { width: 100, height: 100 } }])
     // It stays in view until the answer.
     expect(host.querySelector('.live-marks__under')).not.toBeNull()
     await answer(null)

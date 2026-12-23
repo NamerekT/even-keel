@@ -24,7 +24,7 @@ export interface TabWatchOptions {
   onFiles: (files: FilesState) => void
   /** The address, the title, who drives the tab: whole, as `onFiles`. */
   onPage: (page: PageState) => void
-  /** The answer to a `pick`: anybody's who looks at the tab, known by its id. The picture is empty when there is none. */
+  /** The answer to a `point`: anybody's who looks at the tab, known by its id. The picture is empty when there is none. */
   onPlace: (picked: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => void
   onState: (state: TabWatchState) => void
   send?: typeof fetch

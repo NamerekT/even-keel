@@ -28,7 +28,7 @@ interface Deps {
   shot: (clip: Box) => Promise<Buffer | NoShot>
 }
 
-/** The places of a tab that a person points at (BTN-2222, `docs/browser/live.md`): the picking, and where the marks are as the page moves. */
+/** The places of a tab that a person points at (BTN-2222, `docs/browser/places.md`): the picking, and where the marks are as the page moves. */
 export class Places {
   under: Box | null = null
   spots: PlaceSpot[] = []
@@ -62,7 +62,7 @@ export class Places {
       case 'marks':
         this.marks = input.marks
         return this.moved()
-      case 'pick':
+      case 'point':
         this.picking = this.picking.then(() => this.pick(input)).catch(() => {})
         return
       case 'show': {

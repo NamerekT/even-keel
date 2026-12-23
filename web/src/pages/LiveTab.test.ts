@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PageState } from '../../../src/browser/live.js'
+import type { PagePicker, PageState } from '../../../src/browser/live.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
 import type { LiveSource } from '../live/connection.js'
 import { LiveProvider } from '../live/context.js'
@@ -27,9 +27,26 @@ const PAGE: PageState = {
   cursor: null,
   selection: '',
   failed: null,
+  picker: null,
   under: null,
   spots: [],
 }
+const LIST: PagePicker = {
+  id: 'p-1',
+  type: 'select',
+  name: 'Colour',
+  box: { x: 20, y: 40, width: 200, height: 30 },
+  value: '0',
+  options: [
+    { value: '0', label: 'White', group: null, off: false },
+    { value: '2', label: 'Black', group: 'Dark', off: false },
+    { value: '3', label: 'Brown', group: 'Dark', off: true },
+  ],
+  min: '',
+  max: '',
+  step: '',
+}
+const DAY: PagePicker = { ...LIST, id: 'p-2', type: 'date', name: null, value: '2026-12-01', options: [], min: '2026-01-01' }
 const FRAME = { info: { width: 800, height: 600, scale: 1 }, jpeg: new Uint8Array([1]) }
 
 let host: HTMLElement
@@ -100,6 +117,71 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.restoreAllMocks()
+})
+
+describe('what the browser opens outside the picture (BTN-2316)', () => {
+  const options = () => [...host.querySelectorAll<HTMLElement>('[role=option]')]
+  const picks = () => last().input.mock.calls.map(([input]) => input).filter((input) => input.kind === 'pick')
+  const key = (name: string) => does(() => find('[role=listbox]')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
+
+  it('draws the open list of the page, and gives the option pressed', async () => {
+    await show()
+    await live({ picker: LIST })
+    expect(find('[role=listbox]')?.getAttribute('aria-label')).toBe('Colour')
+    expect(options().map((option) => [option.textContent, option.getAttribute('aria-selected'), option.getAttribute('aria-disabled')])).toEqual([
+      ['White', 'true', null],
+      ['Black', 'false', null],
+      ['Brown', 'false', 'true'],
+    ])
+    expect(find('.select__group')?.textContent).toBe('Dark')
+    await does(() => options()[2]!.click())
+    expect(picks()).toEqual([])
+    await does(() => options()[1]!.click())
+    expect(picks()).toEqual([{ kind: 'pick', id: 'p-1', value: '2' }])
+    expect(find('[role=listbox]')).toBeNull()
+  })
+
+  it('takes the keyboard for the list, and gives it back to the page', async () => {
+    await show()
+    await live({ picker: LIST })
+    expect(document.activeElement).toBe(find('[role=listbox]'))
+    await key('b')
+    await key('Enter')
+    expect(picks()).toEqual([{ kind: 'pick', id: 'p-1', value: '2' }])
+    expect(document.activeElement).toBe(find('textarea'))
+  })
+
+  it.each([
+    ['Escape', () => key('Escape')],
+    ['a press beside it', () => does(() => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))],
+  ])('closes the list with nothing picked by %s', async (_, close) => {
+    await show()
+    await live({ picker: LIST })
+    await close()
+    expect(picks()).toEqual([{ kind: 'pick', id: 'p-1', value: null }])
+    expect(find('[role=listbox]')).toBeNull()
+  })
+
+  it('goes with the list of the page', async () => {
+    await show()
+    await live({ picker: LIST })
+    await does(() => last().options.onPage(PAGE))
+    expect(find('[role=listbox]')).toBeNull()
+    expect(picks()).toEqual([])
+  })
+
+  it("asks for a date in a field of the person's own browser", async () => {
+    await show()
+    await live({ picker: DAY })
+    const field = find<HTMLInputElement>('.live-tab__over input')!
+    expect([field.type, field.value, field.min]).toEqual(['date', '2026-12-01', '2026-01-01'])
+    await does(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '2026-12-24')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await press('Choose')
+    expect(picks()).toEqual([{ kind: 'pick', id: 'p-2', value: '2026-12-24' }])
+  })
 })
 
 describe('the live tab (BTN-2221)', () => {

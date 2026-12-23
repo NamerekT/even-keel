@@ -4,16 +4,19 @@ import { BUILTIN_MOVES } from './model.js'
 
 let database: Db | undefined
 let attachments: string | undefined
-let lostAt: () => string | null = () => null
+let connection: DatabaseLink | undefined
+
+/** The connection to the database (`StateDatabase.link`): since when it is lost, `null` while it holds. */
+type DatabaseLink = { view(): { lostAt: string | null } }
 
 /**
  * The service hands the built-in tracker its state database and the folder of the attachments' bytes at start; without
- * the database the tracker is off. `lost` — since when the database's connection is lost, `null` while it holds.
+ * the database the tracker is off. `link` — absent for a database in the folder, which has no connection to lose.
  */
-export function attachBuiltin(db: Db | undefined, filesDir?: string, lost: () => string | null = () => null): void {
+export function attachBuiltin(db: Db | undefined, filesDir?: string, link?: DatabaseLink): void {
   database = db
   attachments = filesDir
-  lostAt = lost
+  connection = link
 }
 
 /**
@@ -41,7 +44,7 @@ export const builtin: TrackerAdapter = {
       connect: async () => (await import('./source.js')).builtinSource(db, places, filesDir),
       issueUrl: () => null,
       silentSince: () => {
-        const since = lostAt()
+        const since = connection?.view().lostAt ?? null
         return since === null ? null : Date.parse(since)
       },
     }

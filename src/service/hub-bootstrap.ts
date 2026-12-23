@@ -16,7 +16,7 @@ import { runOfLabel } from '../sessions/launch.js'
 import { dropRunImport, dropTaskRun, loadRunImports, loadTaskRuns, saveTaskRun } from '../sessions/runs-store.js'
 import { TaskRuns, type TaskRun } from '../sessions/runs.js'
 import { inferredTallyMode } from '../stats/mode.js'
-import { Backups, copyOnThread } from '../storage/backup-schedule.js'
+import { Backups, copyOnThread, takeStartFailure } from '../storage/backup-schedule.js'
 import { backupDirOf } from '../storage/backup.js'
 import { databaseDirOf, memoryDirOf } from '../storage/owner.js'
 import { ADAPTERS } from '../tracker/adapters.js'
@@ -38,8 +38,9 @@ export async function assembleEventLog(ctx: Pick<ServiceContext, 'db' | 'writes'
   )
 }
 
+/** The automatic backup; the page shows the failure of the copy made before this start's schema steps from the first. */
 export function assembleBackups(ctx: Pick<ServiceContext, 'db' | 'attachmentsDir' | 'configStore' | 'stateChanged'>) {
-  return new Backups({
+  const backups = new Backups({
     db: ctx.db,
     files: ctx.attachmentsDir,
     // Not `ctx.stateDir`: the backups are assembled before the service's own `stateDir` is set.
@@ -49,6 +50,9 @@ export function assembleBackups(ctx: Pick<ServiceContext, 'db' | 'attachmentsDir
     log: (line) => console.log(line),
     changed: () => ctx.stateChanged(),
   })
+  const failure = takeStartFailure()
+  if (failure !== null) backups.failedAtStart(failure)
+  return backups
 }
 
 export async function assembleTrackerProfiles(ctx: Pick<ServiceContext, 'db' | 'configStore' | 'importedAdapters'>) {

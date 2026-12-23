@@ -1,4 +1,4 @@
-import type { FilesState, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
+import type { FilesState, PagePicker, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
 import type { Box, PlaceMark, PlaceSpot, TabPlace } from '../../../src/browser/place.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
@@ -12,8 +12,30 @@ const QUIET_MS = 2_500
 const INSTALL_MS = 8_000
 const SITE = 'http://localhost:4761'
 
-const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, under: null, spots: [] }
+const DELIVERY = ['Самовывоз', 'Почта', 'Сегодня вечером', 'Завтра утром', 'Завтра днём', 'В выходные']
+
+const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
 const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
+
+/** The left edge of what `paint` draws, and the width of its field. */
+const sideOf = (width: number): number => Math.max(16, width * 0.06)
+const fieldOf = (width: number) => ({ x: sideOf(width), width: Math.min(260, width - sideOf(width) * 2) })
+
+/** The page's field with its list or calendar open; `fakeWatch` puts the box where `paint` draws the field. */
+function pickerOf(type: 'select' | 'date'): PagePicker {
+  const list = type === 'select'
+  return {
+    id: `pick-${type}`,
+    type,
+    name: list ? 'Доставка' : 'Дата доставки',
+    box: { x: 48, y: 374, width: 260, height: 38 },
+    value: list ? '1' : '2026-12-24',
+    options: list ? DELIVERY.map((label, index) => ({ value: String(index), label, group: index < 2 ? null : 'Курьер', off: index === 4 })) : [],
+    min: list ? '' : '2026-12-23',
+    max: '',
+    step: '',
+  }
+}
 
 /** The states of a live tab (BTN-2221) for `?panel=`: what the page tells once it is watched. */
 const PAGES: Record<string, Partial<PageState>> = {
@@ -26,6 +48,8 @@ const PAGES: Record<string, Partial<PageState>> = {
   saved: {},
   selected: { driver: 'person', selection: 'Лампа настольная' },
   badAddress: { url: `${SITE}/cart`, failed: notice('browser.addressFailed', { address: 'localhost:9999' }) },
+  list: { driver: 'person', picker: pickerOf('select') },
+  date: { driver: 'person', picker: pickerOf('date') },
   empty: EMPTY,
 }
 const OVER: Record<string, Notice> = {
@@ -98,7 +122,7 @@ function refusedWatch(why: Notice, { onState }: TabWatchOptions): TabWatch {
 
 /** The thing under a point of the painted page, and where it is. */
 function thingAt({ x, y }: { x: number; y: number }, { width, height }: { width: number; height: number }, scroll: number): { name: string; role: string; on: string; box: Box } {
-  const side = Math.max(16, width * 0.06)
+  const side = sideOf(width)
   const inside = (box: Box) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
   const things = [
     { name: 'Оплатить', role: 'button', on: '#pay', box: { x: width - side - 150, y: height - 70, width: 150, height: 44 } },
@@ -108,7 +132,7 @@ function thingAt({ x, y }: { x: number; y: number }, { width, height }: { width:
 }
 
 /** `anchor` holds the place's box on the painted page itself: that page never changes. */
-function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'pick' }>, size: { width: number; height: number }, scroll: number, url: string): TabPlace {
+function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: { width: number; height: number }, scroll: number, url: string): TabPlace {
   const thing = thingAt({ x, y }, size, scroll)
   const box = area === undefined ? thing.box : { x, y, ...area }
   const items = GOODS.map((name, index) => ({ name, at: 113 + index * 54 - scroll })).filter(({ at }) => at > box.y && at < box.y + box.height)
@@ -139,6 +163,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
   let scroll = 0
   let dot: { x: number; y: number } | null = null
   let step = 0
+  let picks = 0
   let quiet: ReturnType<typeof setTimeout> | undefined
   let closed = false
 
@@ -155,7 +180,11 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
       0.9,
     )
   }
-  const tell = (next: Partial<PageState>) => onPage((page = { ...page, ...next }))
+  const tell = (next: Partial<PageState>) => {
+    page = { ...page, ...next }
+    const { picker } = page
+    onPage(picker === null ? page : { ...page, picker: { ...picker, box: { ...picker.box, ...fieldOf(size.width) } } })
+  }
   const cursor = (): TabCursor => {
     const at = WAY[step % WAY.length]!
     return { ...at, x: at.x * size.width, y: at.y * size.height, n: step }
@@ -187,7 +216,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     })
     if (JSON.stringify(spots) !== JSON.stringify(page.spots)) tell({ spots })
   }
-  const pick = (ask: Extract<TabInput, { kind: 'pick' }>) => {
+  const point = (ask: Extract<TabInput, { kind: 'point' }>) => {
     const found = fakePlace(ask, size, scroll, page.url)
     const part = document.createElement('canvas')
     Object.assign(part, { width: found.box.width + 16, height: found.box.height + 16 })
@@ -196,7 +225,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
   }
   const input = (next: TabInput) => {
     if (next.kind === 'look') return tell({ under: next.at === null ? null : thingAt(next.at, size, scroll).box })
-    if (next.kind === 'pick') return pick(next)
+    if (next.kind === 'point') return point(next)
     if (next.kind === 'marks') {
       marks = next.marks
       return place()
@@ -207,12 +236,22 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
       place()
       return draw()
     }
-    if (next.kind === 'size') size = { width: next.width, height: next.height }
-    else if (next.kind === 'name') tell({ label: next.name === '' ? null : next.name })
+    if (next.kind === 'size') {
+      size = { width: next.width, height: next.height }
+      if (page.picker !== null) tell({})
+    } else if (next.kind === 'name') tell({ label: next.name === '' ? null : next.name })
     else if (next.kind === 'mouse' && next.type === 'move') return
     else {
       drives()
       if (next.kind === 'mouse') dot = { x: next.x, y: next.y }
+      if (next.kind === 'mouse' && next.type === 'down' && (own === 'list' || own === 'date')) {
+        const opens = page.picker === null && next.y > 374 && next.y < 412
+        tell({ picker: opens ? { ...pickerOf(own === 'list' ? 'select' : 'date'), id: `pick-${++picks}` } : null })
+      }
+      if (next.kind === 'pick') {
+        if (next.value !== null) typed = page.picker?.options[Number(next.value)]?.label ?? next.value
+        tell({ picker: null })
+      }
       if (next.kind === 'wheel') scroll = Math.max(0, scroll + next.dy)
       if (next.kind === 'text') typed += next.text
       if (next.kind === 'key' && next.type === 'down') typed = next.key === 'Backspace' ? typed.slice(0, -1) : typed + (next.text ?? '')
@@ -251,7 +290,7 @@ function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot 
     to.fillStyle = color
     to.fillText(value, x, y)
   }
-  const side = Math.max(16, width * 0.06)
+  const side = sideOf(width)
   text('Корзина', side, 60 - scroll, 28)
   GOODS.forEach((name, index) => {
     const y = 90 + index * 54 - scroll
@@ -262,7 +301,7 @@ function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot 
   })
   const field = 90 + GOODS.length * 54 + 14 - scroll
   to.fillStyle = '#ffffff'
-  to.fillRect(side, field, Math.min(260, width - side * 2), 38)
+  to.fillRect(side, field, fieldOf(width).width, 38)
   text(typed === '' ? 'Промокод' : typed, side + 12, field + 25, 16, typed === '' ? '#8a8a8a' : '#222222')
   to.fillStyle = '#2f6f5e'
   to.fillRect(width - side - 150, height - 70, 150, 44)

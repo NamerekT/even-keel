@@ -31,12 +31,13 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
   let states: PageState[]
   let picked: Array<PickedPlace & { bytes: number }>
   let channel: TabChannel
+  let frames: string[]
   const spot = (id: string) => states.at(-1)!.spots.find((each) => each.id === id)
   const lies = (id: string, box: object | null, seen = box !== null) => vi.waitFor(() => expect(spot(id)).toMatchObject({ box, seen }), 5_000)
   let count = 0
   const pick = async (x: number, y: number, area?: { width: number; height: number }): Promise<TabPlace & { id: string; bytes: number }> => {
     const id = `p${++count}`
-    channel.input([{ kind: 'pick', id, x, y, ...(area && { area }) }])
+    channel.input([{ kind: 'point', id, x, y, ...(area && { area }) }])
     const found = await vi.waitFor(() => picked.find((each) => each.id === id) ?? Promise.reject(new Error('not picked')), 8_000)
     expect(found.place).not.toBeNull()
     return { ...found.place!, id, bytes: found.bytes }
@@ -52,6 +53,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
     dir = mkdtempSync(join(tmpdir(), 'even-keel-pick-'))
     states = []
     picked = []
+    frames = []
     browsers = new Browsers({
       ...ALL_FREE,
       dir,
@@ -63,7 +65,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
     })
     await browsers.open(ONE, 'main', `${local.origin}/`)
     channel = await browsers.watch(ONE, 'main', {
-      frame: async () => {},
+      frame: async ({ info }) => void frames.push(`${info.width}x${info.height}`),
       files: () => {},
       page: (state) => void states.push(state),
       place: (each, jpeg) => void picked.push({ ...each, bytes: jpeg.length }),
@@ -160,6 +162,13 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
     await lies(add.id, { x: 20, y: 20 })
   })
 
+  it('leaves the person the whole page in view after the pictures of its places, a new size too', async () => {
+    for (let turn = 0; turn < 3; turn++) await pick(100, 35)
+    channel.input([{ kind: 'size', width: 700, height: 600 }])
+    await vi.waitFor(() => expect(frames.at(-1)).toBe('700x600'), 4_000)
+    expect(new Set(frames)).toEqual(new Set(['1280x800', '700x600']))
+  })
+
   it('loses a mark on another page and finds it again on its own', async () => {
     const add = await pick(100, 35)
     mark(add)
@@ -183,7 +192,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
   })
 
   it('answers with no place when there is nothing', async () => {
-    channel.input([{ kind: 'pick', id: 'far', x: 5_000, y: 5_000 }])
+    channel.input([{ kind: 'point', id: 'far', x: 5_000, y: 5_000 }])
     await vi.waitFor(() => expect(picked).toEqual([{ id: 'far', place: null, bytes: 0 }]), 5_000)
   })
 })

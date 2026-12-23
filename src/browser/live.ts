@@ -27,16 +27,18 @@ export type TabInput =
   | { kind: 'url'; url: string }
   /** The person's name for the tab; empty — none any more. */
   | { kind: 'name'; name: string }
-  /** Lights up the element under the point; no point — none any more. Neither it nor `pick` reaches the page. */
+  /** The answer to `PagePicker` `id`; `null` — it closes with nothing picked. */
+  | { kind: 'pick'; id: string; value: string | null }
+  /** Lights up the element under the point; no point — none any more. Neither it nor `point` reaches the page. */
   | { kind: 'look'; at: { x: number; y: number } | null }
   /** What is at the point, or inside the area; answered by a `place` of the same id. */
-  | { kind: 'pick'; id: string; x: number; y: number; area?: { width: number; height: number } }
+  | { kind: 'point'; id: string; x: number; y: number; area?: { width: number; height: number } }
   /** Every place this viewer keeps marked: `PageState.spots` says where each is. */
   | { kind: 'marks'; marks: PlaceMark[] }
   /** Scrolls the page to a marked place. */
   | { kind: 'show'; id: string }
 
-const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'pick', 'marks'])
+const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks'])
 
 /** Whether an input takes the tab over from the agent: a mouse that only moves, a new size, a name and pointing at a place do not. */
 export const takesOver = (input: TabInput): boolean => !QUIET.has(input.kind) && !(input.kind === 'mouse' && input.type === 'move')
@@ -109,6 +111,33 @@ export interface TabCursor {
   n: number
 }
 
+export const PICKED_FIELDS = ['date', 'datetime-local', 'month', 'week', 'time', 'color'] as const
+
+export interface PickOption {
+  /** Its index in the page's list. */
+  value: string
+  label: string
+  group: string | null
+  /** Shown, but cannot be picked. */
+  off: boolean
+}
+
+/** A list, a calendar or a palette open in the page: the browser draws it in a window of its own, which the picture does not have (BTN-2316). */
+export interface PagePicker {
+  id: string
+  type: 'select' | (typeof PICKED_FIELDS)[number]
+  name: string | null
+  /** Where the field stands, in the page's CSS pixels. */
+  box: { x: number; y: number; width: number; height: number }
+  value: string
+  /** Of a `select` alone. */
+  options: PickOption[]
+  /** The field's own limits, empty — none. */
+  min: string
+  max: string
+  step: string
+}
+
 /** What a watched tab is and who drives it: told whole at every change. */
 export interface PageState {
   url: string
@@ -126,6 +155,7 @@ export interface PageState {
   selection: string
   /** Why the address the person wrote did not open. */
   failed: Notice | null
+  picker: PagePicker | null
   /** The element lit up by `look`. */
   under: Box | null
   /** Where the marked places are, those of every viewer. */
@@ -143,7 +173,7 @@ export interface TabSink {
   files(state: FilesState): void
   /** As `files`. */
   page(state: PageState): void
-  /** The answer to a `pick`; the picture is empty when there is none. */
+  /** The answer to a `point`; the picture is empty when there is none. */
   place(picked: PickedPlace, jpeg: Uint8Array): void
   /** The tab or the way to it is gone; nothing comes after. */
   ended(notice: Notice): void
@@ -340,7 +370,7 @@ const isPoint = (value: unknown): value is TouchPoint => {
 
 function inputOf(raw: unknown): TabInput | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, at, id, area, marks } = raw as Record<string, unknown>
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks } = raw as Record<string, unknown>
   if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
   if (mods !== undefined && !isNumber(mods)) return undefined
   const held = mods === undefined ? {} : { mods }
@@ -357,9 +387,10 @@ function inputOf(raw: unknown): TabInput | undefined {
   if (kind === 'go') return GOES.includes(to as 'back') ? { kind, to: to as 'back' } : undefined
   if (kind === 'url') return typeof url === 'string' && url.length <= MAX_URL ? { kind, url } : undefined
   if (kind === 'name') return typeof name === 'string' && name.length <= MAX_LABEL ? { kind, name: name.replace(/\s+/g, ' ').trim() } : undefined
+  if (kind === 'pick') return isShort(id) && (value === null || isShort(value)) ? { kind, id, value } : undefined
   if (kind === 'look') return at === null ? { kind, at } : isSpot(at) ? { kind, at: { x: at.x, y: at.y } } : undefined
   if (kind === 'show') return isPlaceId(id) ? { kind, id } : undefined
-  if (kind === 'pick') {
+  if (kind === 'point') {
     if (!isPlaceId(id) || !isNumber(x) || !isNumber(y)) return undefined
     if (area === undefined) return { kind, id, x, y }
     const { width: wide, height: high } = (area ?? {}) as Record<string, unknown>

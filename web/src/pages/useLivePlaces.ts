@@ -118,7 +118,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     const id = newBlockId()
     ids.current.add(id)
     setAsked({ id, box: area === undefined ? page?.under ?? null : { ...at, ...area } })
-    input({ kind: 'pick', id, ...at, ...(area && { area }) })
+    input({ kind: 'point', id, ...at, ...(area && { area }) })
   }
   const onPlace = ({ id, place }: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => {
     if (!ids.current.delete(id)) return

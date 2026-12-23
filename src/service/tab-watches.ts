@@ -25,7 +25,7 @@ export interface TabViewer {
   files(state: FilesState): void
   /** What the tab is and who drives it, as `files`. */
   page(state: PageState): void
-  /** The answer to a `pick` of any page that looks at the tab: known by its id. */
+  /** The answer to a `point` of any page that looks at the tab: known by its id. */
   place(picked: PickedPlace, jpeg: Uint8Array): void
   end(why: Notice): void
 }

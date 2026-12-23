@@ -205,7 +205,7 @@ describe('a watched tab over HTTPS', () => {
     const { tabs, token, machine } = await bench()
     const [tab, page] = [machineTab(), hubSink()]
     await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
-    const states = ['One', 'Two', 'Three'].map((title): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: 'person', waits: true, cursor: null, selection: 'текст', failed: null, under: null, spots: [] }))
+    const states = ['One', 'Two', 'Three'].map((title): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: 'person', waits: true, cursor: null, selection: 'текст', failed: null, picker: null, under: null, spots: [] }))
     for (const state of states) tab.seen.sink!.page(state)
     await until(() => page.pages.at(-1)?.title === 'Three', 'the last state')
     expect(page.pages).toEqual([states[0], states[2]])

@@ -9,6 +9,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `LiveTab.tsx` | the tab: its watch, its states, the row of controls, the foot |
 | `LivePicture.tsx` | the picture on a canvas, the mouse, the fingers, the keyboard, the agent's cursor |
 | `liveInput.ts` | keys, clicks and typed text as the channel's input |
+| `LivePicker.tsx` | the page's open list (`PageList`), the card of a date, a time or a colour (`FieldCard`) |
 | `LiveFiles.tsx` | the card of a file choice, the files the page gave |
 | `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
 | `PageCards.tsx` | the browser's calls in the feed |
@@ -25,11 +26,12 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 - **The keyboard** goes to a text field out of sight, so that a paste, a copy, a composition and a phone's keyboard work as in any field. The field takes the focus with a press on the picture, and a blue frame shows it. Every key is the page's then, Escape too: Even Keel's own work again after Shift+Escape, which moves the focus to the tab's name.
 - **A copy** takes the selection the page told of (`PageState.selection`) into the person's clipboard, by Ctrl+C or Cmd+C and by the button that stands in the row while something is selected.
 - **On a phone** a finger is the page's own: it presses and scrolls there. The phone's keyboard comes by its own button in the row, since the page does not say whether the press put the focus into a field.
-- **Lists the browser draws in a window of its own** — an open `<select>`, a calendar — are not in the picture (BTN-2316). The arrows and Enter choose in them unseen.
+- **An open list of a `<select>`** is not in the picture, so `PageList` draws it at the field, with the look and the keys of `Select`, on a phone too (BTN-2316, [how the machine finds it](../../browser/live.md#an-open-list-a-calendar-a-palette)). A press outside, Escape and Tab close it with nothing picked, and the keyboard goes back to the page.
 
 ## Over the picture and under it
 
 - The consent for this tab ([`consent.md`](../../browser/consent.md)), the choice of files the page waits for and the address that did not open stand over the picture, one under another. The consent is in the chat too; an answer to either takes both away.
+- A date, time or colour field whose window opened in the page gets a card there with the same field: the calendar or the palette is the one of the person's own browser. It opens by itself where the browser allows it, otherwise by a press on the field.
 - The files the page gave stand in a row over the foot, the newest first.
 
 ## The states

@@ -5,6 +5,7 @@ import { isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { AgentPointerIcon } from '../ui/icons.js'
+import { PageList } from './LivePicker.js'
 import { buttonOf, clickCounter, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from './liveInput.js'
 import { LiveMarks, usePointing, type ShownMark } from './LiveMarks.js'
 import type { PointMode } from './useLivePlaces.js'
@@ -207,6 +208,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
   const fit = Math.min(1, room.width / (shown.width || 1), room.height / (shown.height || 1))
   const size = { width: Math.round(shown.width * fit), height: Math.round(shown.height * fit) }
   const cursor = page?.driver === 'agent' ? page.cursor : null
+  const list = live && page?.picker?.type === 'select' && shown.width > 0 ? page.picker : null
 
   const pointing = usePointing({ mode, pointOf, fit, onLook: (at) => send.current({ kind: 'look', at }), onPick: (at, area) => live && onPick(at, area) })
   useEffect(() => {
@@ -229,7 +231,10 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
           onContextMenu={(event) => event.preventDefault()}
         />
         <LiveMarks marks={marks} under={pointing.area ?? under} fit={fit} size={size} onMark={onMark} onPoint={onPoint} />
-        {cursor !== null && shown.width > 0 &&<AgentCursor cursor={cursor} fit={fit} page={shown} />}
+        {cursor !== null && shown.width > 0 && <AgentCursor cursor={cursor} fit={fit} page={shown} />}
+        {list !== null && (
+          <PageList key={list.id} picker={list} fit={fit} onPick={(value) => onInput({ kind: 'pick', id: list.id, value })} onClosed={() => !coarse && field.current?.focus({ preventScroll: true })} />
+        )}
       </div>
       <textarea
         ref={field}

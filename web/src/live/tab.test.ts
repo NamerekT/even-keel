@@ -256,7 +256,7 @@ describe('watchTab', () => {
     at.streams[0]!.record({ files })
     await settle()
     expect(told).toEqual([files])
-    const page: PageState = { url: 'https://example.com/', title: 'One', label: null, back: false, forward: false, loading: true, driver: 'agent', waits: false, cursor: null, selection: '', failed: null, under: null, spots: [] }
+    const page: PageState = { url: 'https://example.com/', title: 'One', label: null, back: false, forward: false, loading: true, driver: 'agent', waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
     at.streams[0]!.record({ page })
     at.streams[0]!.record({ place: { id: 'a', place: null } })
     await settle()

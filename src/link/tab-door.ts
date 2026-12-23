@@ -94,7 +94,7 @@ export class TabDoor {
     return this.channels.has(id)
   }
 
-  /** The answer to a `pick`, as `files`. */
+  /** The answer to a `point`, as `files`. */
   place(id: string, picked: PickedPlace, jpeg: Uint8Array): boolean {
     this.channels.get(id)?.sink.place(picked, jpeg)
     return this.channels.has(id)

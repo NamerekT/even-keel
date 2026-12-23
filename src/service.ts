@@ -25,7 +25,7 @@ import { closedTasks,loadQuestions,readLaunches,type ClosedTask } from './chain/
 import { gitlabUrls } from './ci/adapters.js'
 import { type Remote } from './ci/remote.js'
 import { CLAUDE } from './claude/name.js'
-import { DEFAULT_BRANCH,gitProjects,isPlain,listenOf,mcpPortOf,ownerOf,projectLabels,readersOf,type EvenKeelConfig } from './config.js'
+import { DEFAULT_BRANCH,gitProjects,listenOf,mcpPortOf,ownerOf,projectLabels,readersOf,type EvenKeelConfig } from './config.js'
 import { EventHub, readyBroadcast } from './events.js'
 import { runGit } from './git/run.js'
 import { gitSetup } from './git/setup.js'
@@ -34,6 +34,7 @@ import { guardToken } from './guard.js'
 import { hulyClient,installForProfiles } from './huly/client.js'
 import type { IntakeEntry } from './intake/model.js'
 import { stepJobs } from './jobs/runner.js'
+import { promptLanguageOf } from './language.js'
 import { loadEnv,root,stateDirOf } from './locations.js'
 import { englishOf,noticeOf,withLabels,type Notice } from './notice/notice.js'
 import { profileKinds } from './profiles/model.js'
@@ -61,19 +62,17 @@ import { laterTell } from './service/machine-context.js'
 import { assembleMachineHost, type MachineHost } from './service/machine-host.js'
 import { STATE_PARTS } from './service/state-tasks.js'
 import * as statsService from './service/stats.js'
+import { taskNoteOf } from './service/task-note.js'
 import * as trackersService from './service/trackers.js'
 import { type AgentEntry } from './sessions/agents.js'
 import { commandStops } from './sessions/stop-command.js'
 import { createChat } from './sessions/chat.js'
 import { settleMail } from './sessions/mailRelay.js'
-import { handoffNoteOf } from './sessions/note.js'
-import { TASKS_SERVER } from './taskmcp/server.js'
 import { loadRareEvents,pruneRareEvents,rareEvents,saveRareEvent } from './sessions/rare.js'
 import { RaisedMoments } from './sessions/raised.js'
 import { type SetupRun } from './sessions/setup.js'
 import type { EvenKeelState,ProjectForm } from './state.js'
 import { tallyKey } from './stats/mode.js'
-import { takeStartFailure } from './storage/backup-schedule.js'
 import { takeMoveOutcome } from './storage/move.js'
 import { loadBrowserHotkeys } from './storage/browser-hotkeys.js'
 import { Writes } from './storage/database.js'
@@ -359,7 +358,7 @@ export const service = context
 const stateDb = keptDatabase()
 const db = stateDb.db
 const attachmentsDir = attachmentsDirOf(stateDirOf())
-attachBuiltin(db, attachmentsDir, () => stateDb.link?.view().lostAt ?? null)
+attachBuiltin(db, attachmentsDir, stateDb.link)
 const sweepFiles = () => void sweepAttachments(new BuiltinStore(db), attachmentsDir)
 sweepFiles()
 /** The database's writes are not waited for: the dispatcher and the page go on from what they hold in memory. */
@@ -386,8 +385,6 @@ if (movedAtStart !== null) eventLog.add({ level: movedAtStart.code === 'storage.
 /** Notifications to outside channels (BTN-123): what of the event log goes to the person's channels. */
 const notify = await notifyService.wireNotify(context)
 const backups = hubBootstrap.assembleBackups(context)
-const backupAtStart = takeStartFailure()
-if (backupAtStart !== null) backups.failedAtStart(backupAtStart)
 // The service names a project by its id (BTN-271): its log shows the project's label (`projectLabel`) instead.
 for (const method of ['log', 'warn', 'error'] as const) {
   const write = console[method].bind(console)
@@ -635,8 +632,7 @@ await changelogs.load()
 /** The account holding the Even Keel role, the one the header shows: the shared provider's entry of the shared pool. */
 const activeAccount = () => configStore.current.accounts[configStore.current.provider]!
 
-/** The project's own, else the shared one. */
-const promptLanguage = (project?: string) => (project === undefined ? undefined : configStore.current.settings[project]?.promptLanguage) ?? configStore.current.promptLanguage
+const promptLanguage = (project?: string) => promptLanguageOf(configStore.current, project)
 
 /** Where in its tracker a reader's tasks are — a project's, a feed's. */
 const trackerPlace = hubBootstrap.assembleTrackerPlace(context)
@@ -736,7 +732,7 @@ const { mailRelay, answerSession, giveBack: giveBackAnswer } = createChat({
 })
 /** The chat's "Stop the command" (BTN-2129): only the page's route calls it. */
 const stopCommand = commandStops({
-  session: (sessionId) => machineLink.sessions.sessions().find((view) => view.sessionId === sessionId && view.lamp !== 'finished'),
+  sessions: () => machineLink.sessions.sessions(),
   handoff: (task) => turnPort(task).handoff(task),
   chatOf: (sessionId) => machineLink.chatOf(sessionId),
   hooked: (sessionId) => mailbox.listens(sessionId),
@@ -777,15 +773,7 @@ let server = hostingService.wireServer(context)
  */
 function configuredProject(task: string): string | undefined { return trackersService.configuredProject(context, task) }
 
-/**
- * The handoff note a session of the task writes: through the tasks server when its project has it (BTN-1046), else a
- * file, one of its own in a project without git, whose folder is shared (BTN-964).
- */
-function taskNote(task: string): string {
-  const project = configuredProject(task)
-  const kept = project !== undefined && packages.bringsServer(project, TASKS_SERVER)
-  return handoffNoteOf(task, project === undefined || !isPlain(configStore.current, project), kept)
-}
+function taskNote(task: string): string { return taskNoteOf(configStore.current, packages, configuredProject(task), task) }
 
 const postedQuestions = await loadQuestions(db)
 const questions = trackersService.wireQuestions(context)

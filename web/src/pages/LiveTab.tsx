@@ -14,6 +14,7 @@ import { ConsentBanner } from './ConsentBanner.js'
 import { ownerKey } from './ChatMini.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
+import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { forgetRefusal, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import type { TabViewProps } from './useChatPanel.js'
@@ -227,6 +228,11 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
             {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
           </FoldPresence>
           <FoldPresence>
+            {live && page?.picker != null && page.picker.type !== 'select' && (
+              <FieldCard key={page.picker.id} picker={page.picker} onPick={(value) => input({ kind: 'pick', id: page.picker!.id, value })} />
+            )}
+          </FoldPresence>
+          <FoldPresence>
             {page?.failed != null && (
               <Band tone="error" className="live-tab__failed">
                 <span role="alert">{say(page.failed)}</span>
@@ -303,7 +309,7 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard, takes, m
           const off = !on && (!live || !takes)
           return (
             <Tipped key={each} inline acts={!off} tip={takes ? words.point[`${each}Tip`] : words.point.noField}>
-              <button type="button" className="icon-button live-tools__button live-tools__mode"aria-label={words.point[each]} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : () => onMode(on ? null : each)}>
+              <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.point[each]} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : () => onMode(on ? null : each)}>
                 <Icon />
                 <span className="live-tools__word">{words.point[each]}</span>
               </button>
