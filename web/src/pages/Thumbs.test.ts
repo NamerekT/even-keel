@@ -142,7 +142,7 @@ describe('a picture the user sent', () => {
     expect(shown(host)).toEqual(['/files/order.png'])
     const records = observer.takeRecords()
     observer.disconnect()
-    expect(records.some((record) => record.oldValue?.includes('chat__file') || [...record.addedNodes].some((node) => node.textContent?.includes('📎')))).toBe(false)
+    expect(records.some((record) => record.oldValue?.includes('thumb--file') || [...record.addedNodes].some((node) => node instanceof Element && node.matches('.thumb--file, :has(.thumb--file)')))).toBe(false)
   })
 
   it('keeps the loaded picture for good when its next address fails', async () => {
@@ -161,6 +161,44 @@ describe('a picture the user sent', () => {
     expect(host.querySelector('img')).toBeNull()
     expect(host.querySelector('.thumb--gone')).not.toBeNull()
     expect(host.querySelector('.thumb-name--gone')?.textContent).toBe('order.png')
+  })
+})
+
+describe('a file the user sent that is no picture or video (BTN-2215)', () => {
+  const none: TranscriptMedia = { items: [], keys: [], byTool: new Map(), byFile: new Map(), byShare: new Map() }
+  const tiles = async (...files: string[]) => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => root.render(createElement(SentFiles, { files, media: none, onOpen: () => {} })))
+    return [...host.querySelectorAll<HTMLElement>('.bubble__files li')]
+  }
+  const face = (tile: HTMLElement) => tile.querySelector('.thumb--file')!
+  const icon = (tile: HTMLElement) => face(tile).querySelector('svg')!.innerHTML
+
+  it('is a tile with its extension and its name under it, with nothing to press', async () => {
+    const [zip] = await tiles('C:\\work\\.temp\\inbox\\logs.zip')
+    expect(face(zip!).textContent).toBe('ZIP')
+    expect(zip!.querySelector('.thumb-name')?.textContent).toBe('logs.zip')
+    expect(zip!.querySelector('a, button')).toBeNull()
+    expect(zip!.textContent).not.toContain('📎')
+  })
+
+  it('is the icon alone for a file with no extension and for a folder, each its own', async () => {
+    const [plain, folder, dotted] = await tiles('/work/.temp/inbox/Makefile', '/work/.temp/inbox/logs/', 'C:\\work\\.temp\\inbox\\logs-1.2\\')
+    expect(face(plain!).textContent).toBe('')
+    expect(face(folder!).textContent).toBe('')
+    expect(face(dotted!).textContent).toBe('')
+    expect(folder!.querySelector('.thumb-name')?.textContent).toBe('logs')
+    expect(dotted!.querySelector('.thumb-name')?.textContent).toBe('logs-1.2')
+    expect(icon(dotted!)).toBe(icon(folder!))
+    expect(icon(folder!)).not.toBe(icon(plain!))
+  })
+
+  it('has an icon of its own for an archive and a table, the document for the rest', async () => {
+    const [zip, table, text, pdf] = await tiles('a.zip', 'b.xlsx', 'c.txt', 'd.pdf')
+    expect(new Set([zip, table, text].map((tile) => icon(tile!))).size).toBe(3)
+    expect(icon(pdf!)).toBe(icon(text!))
   })
 })
 
@@ -187,8 +225,8 @@ describe('a video the user sent (BTN-1704)', () => {
     expect(video(host)?.getAttribute('src')).toBe(frame('blob:clip'))
     expect(video(host)?.muted).toBe(true)
     expect(host.querySelector('.thumb .chat__play')).not.toBeNull()
-    expect(host.querySelector('.bubble__files li:first-child')!.textContent).not.toContain('📎')
-    expect(host.querySelector('.bubble__files li:last-child')!.textContent).toBe('📎 notes.pdf')
+    expect(host.querySelector('.bubble__files li:first-child .thumb--file')).toBeNull()
+    expect(host.querySelector('.bubble__files li:last-child .thumb--file')!.textContent).toBe('PDF')
     await act(async () => host.querySelector<HTMLButtonElement>('.thumb')!.click())
     expect(onOpen).toHaveBeenCalledWith(1)
   })

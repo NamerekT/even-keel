@@ -16,7 +16,7 @@ describe('feedParts (BTN-1383)', () => {
   })
 
   it('drops empty words', () => {
-    expect(feedParts(line({ files: ['a/b.png'] }))).toEqual({ lines: [], files: ['b.png'] })
+    expect(feedParts(line({ files: ['a/b.png', 'C:\\a\\logs\\'] }))).toEqual({ lines: [], files: ['b.png', 'logs'] })
   })
 
   it('names a compaction and what it saved (BTN-1703)', () => {

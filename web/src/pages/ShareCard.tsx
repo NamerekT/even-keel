@@ -5,13 +5,12 @@ import type { Share } from '../../../src/sessions/share.js'
 import { t } from '../i18n/index.js'
 import { fetchText } from '../live/reads.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
-import { Tipped } from '../ui/Tipped.js'
 import { pageDownloads } from './downloads.js'
 import { afterLayout, growAtRest } from './feedLayout.js'
 import { fileName } from './feedLine.js'
 import type { Media } from './MediaViewer.js'
 import { ReadFailure } from './ReadFailure.js'
-import { GoneTile, Thumb, TileName, VideoThumb } from './Thumbs.js'
+import { FileLine, FileTile, GoneFile, GoneTile, Thumb, TileName, VideoThumb } from './Thumbs.js'
 import { sharedKind, type TranscriptMedia } from './transcriptMedia.js'
 import './share.css'
 
@@ -35,7 +34,7 @@ export const shareKey = (tool: string, index: number): string => `${tool}/${inde
 export const readKeys = (tool: string, share: Share): string[] =>
   share.files.flatMap((file, index) => (sharedKind(file) === 'markdown' ? [shareKey(tool, index)] : []))
 
-/** The files a session sent the user (`SendUserFile`): its caption, markdown rendered, pictures and videos as thumbnails, the rest to download. */
+/** The files a session sent the user (`SendUserFile`): its caption, markdown rendered, pictures and videos as thumbnails, the rest as file tiles to download. */
 export function ShareCard({ tool, share, url, media, onOpen, onRead }: Props) {
   return (
     <div className="share">
@@ -75,8 +74,8 @@ function SharedImage({ item, name, onOpen }: { item: Media; name: string; onOpen
 
 /**
  * A video as its first frame with ▶, its name under it the download link (BTN-2203). A failed `<video>` does not say
- * why, so the page asks for one byte: a gone file is crossed out — only a 404 says so (EKR-237) — any other keeps the
- * link alone.
+ * why, so the page asks for one byte: a gone file is crossed out — only a 404 says so (EKR-237) — any other is a file
+ * tile to download.
  */
 function SharedVideo({ item, name, url, onOpen }: { item: Media; name: string; url: string; onOpen: () => void }) {
   const [state, setState] = useState<'shown' | 'unplayable' | 'gone'>('shown')
@@ -91,14 +90,7 @@ function SharedVideo({ item, name, url, onOpen }: { item: Media; name: string; u
   }
   const { press, already } = useDownload(name, url)
   if (state === 'unplayable') return <Download name={name} url={url} />
-  if (state === 'gone') {
-    return (
-      <span className="thumb-item">
-        <GoneTile />
-        <TileName name={name} gone />
-      </span>
-    )
-  }
+  if (state === 'gone') return <GoneFile name={name} />
   const caption = (
     <span className="share__download">
       <TileName name={name} href={url} onClick={press} />
@@ -140,7 +132,7 @@ function SharedMarkdown({ name, url, id, onRead }: MarkdownProps) {
   const read = text !== undefined
   useEffect(() => (read && onRead !== undefined ? afterLayout(() => onRead(id)) : undefined), [read, id, onRead])
 
-  if (text === null) return <li ref={ref} className="share__doc"><Gone name={name} /></li>
+  if (text === null) return <li ref={ref}><GoneFile name={name} /></li>
   const long = text !== undefined && (text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS)
   return (
     <li ref={ref} className="share__doc">
@@ -203,13 +195,19 @@ function useDownload(name: string, url: string) {
   return { press, already }
 }
 
-/** A link to a file, downloaded by the browser itself. */
-export function Download({ name, url }: { name: string; url: string }) {
+/** A file's tile as a link, downloaded by the browser itself. */
+function Download({ name, url }: { name: string; url: string }) {
+  const { press, already } = useDownload(name, url)
+  return <FileTile name={name} href={url} onClick={press}>{already}</FileTile>
+}
+
+/** The same link as one line. */
+export function DownloadLine({ name, url }: { name: string; url: string }) {
   const { press, already } = useDownload(name, url)
   return (
     <span className="share__download">
-      <a className="chat__file share__file" href={url} download={name} aria-label={t.session.chat.share.download(name)} onClick={press}>
-        📎 {name}
+      <a className="share__line" href={url} download={name} aria-label={t.session.chat.share.download(name)} onClick={press}>
+        <FileLine name={name} />
       </a>
       {already}
     </span>
@@ -221,17 +219,4 @@ function startDownload(url: string, name: string) {
   link.href = url
   link.download = name
   link.click()
-}
-
-/**
- * A file the page cannot get: the worktree that held it is cleaned up, or it lies outside the session's folders.
- * A crossed-out name after ⊘; that it is gone and why is the tip.
- */
-export function Gone({ name }: { name: string }) {
-  return (
-    <Tipped inline focusable align="start" className="chat__file share__gone" tip={t.session.chat.share.goneTip}>
-      <span aria-hidden="true">⊘</span>
-      <span className="share__gone-name">{name}</span>
-    </Tipped>
-  )
 }

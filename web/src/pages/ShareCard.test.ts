@@ -46,7 +46,7 @@ const draw = (file: string, url: string) =>
       tool: 'call-1', share: { caption: '', files: [file], cwd: '/work' } as never, url: () => url,
       media: transcriptMedia([], { image: () => '', file: () => '', shared: () => '', local: () => undefined }, 'Picture'), onOpen: () => {},
     })))
-const press = () => act(async () => host.querySelector<HTMLAnchorElement>('a.share__file')!.click())
+const press = () => act(async () => host.querySelector<HTMLAnchorElement>('a[download]')!.click())
 const held = () => host.querySelector('[role=status]')!.textContent
 
 it('downloads a file once however often it is pressed, says so, and again once it is over (EKR-237)', async () => {
@@ -76,7 +76,7 @@ it('crosses out only a file that is gone; one the machine did not give in time h
   const notice = { code: 'machine.readLate', params: { seconds: 120 } }
   asked.mockImplementationOnce(async () => Response.json({ error: 'late', notice }, { status: 400 }))
   await draw('audit.md', '/api/sessions/s-1/shared/call-1/0')
-  expect(host.querySelector('.share__gone')).toBeNull()
+  expect(host.querySelector('.thumb--gone')).toBeNull()
   expect(host.querySelector('[role=alert]')!.textContent).toContain('120')
   asked.mockImplementationOnce(async () => new Response('All green.'))
   await act(async () => host.querySelector<HTMLButtonElement>('.read-failure button')!.click())
@@ -85,7 +85,30 @@ it('crosses out only a file that is gone; one the machine did not give in time h
 
   asked.mockImplementationOnce(async () => new Response(null, { status: 404 }))
   await draw('audit.md', '/api/sessions/s-1/shared/call-2/0')
-  expect(host.querySelector('.share__gone')).not.toBeNull()
+  expect(host.querySelector('.thumb--gone')).not.toBeNull()
+  expect(host.querySelector('.thumb-name--gone')?.textContent).toBe('audit.md')
+  expect(host.querySelector('a[download]')).toBeNull()
+})
+
+it('draws a file as a tile with its extension and its name, the whole of it the download link (BTN-2215)', async () => {
+  await draw('/srv/example/build.zip', '/api/sessions/s-1/shared/call-1/0')
+  const link = host.querySelector<HTMLAnchorElement>('.share__files a[download]')!
+  expect(link.getAttribute('aria-label')).toBe(t.session.chat.share.download('build.zip'))
+  expect(link.getAttribute('download')).toBe('build.zip')
+  expect(link.querySelector('.thumb--file')?.textContent).toBe('ZIP')
+  expect(link.querySelector('.thumb--file svg')).not.toBeNull()
+  expect(link.querySelector('.thumb-name')?.textContent).toBe('build.zip')
+  expect(host.textContent).not.toContain('📎')
+})
+
+it('draws a markdown as its tile with the text under it (BTN-2215)', async () => {
+  asked.mockImplementation(async () => new Response('All green.'))
+  await draw('audit.md', '/api/sessions/s-1/shared/call-1/0')
+  await vi.waitFor(() => expect(host.querySelector('.share__body')?.textContent).toContain('All green.'))
+  const doc = host.querySelector('.share__doc')!
+  expect(doc.querySelector('a[download] .thumb--file')?.textContent).toBe('MD')
+  expect(doc.lastElementChild!.classList.contains('share__body')).toBe(true)
+  expect(host.textContent).not.toContain('📎')
 })
 
 describe('a video a session sent (BTN-2203)', () => {
@@ -142,14 +165,15 @@ describe('a video a session sent (BTN-2203)', () => {
   it.each([
     ['the file is there and the browser cannot play it', async () => new Response('x', { status: 206 })],
     ['nothing answered, which does not say that the file is gone (EKR-237)', async () => Promise.reject(new TypeError('Failed to fetch'))],
-  ])('keeps only the download link when %s', async (_name, answer) => {
+  ])('is a file tile that downloads it when %s', async (_name, answer) => {
     asked.mockImplementation(answer)
     const row = await card()
     await broke(row)
     expect(asked).toHaveBeenCalledWith(shared('toolu_s', 1), expect.objectContaining({ headers: { range: 'bytes=0-0' } }))
     expect(row.querySelector('video')).toBeNull()
-    expect(row.querySelector('.thumb')).toBeNull()
-    expect(link(row)).not.toBeNull()
+    expect(row.querySelector('button.thumb')).toBeNull()
+    expect(link(row)?.querySelector('.thumb--file')?.textContent).toBe('MP4')
+    expect(link(row)?.getAttribute('href')).toBe(shared('toolu_s', 1))
   })
 
   it('crosses out the tile of a picture that will not load', async () => {

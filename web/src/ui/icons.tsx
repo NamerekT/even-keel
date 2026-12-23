@@ -1,4 +1,5 @@
 export * from './trackerIcons.js'
+export * from './fileIcons.js'
 
 export function HandoffIcon() {
   return (

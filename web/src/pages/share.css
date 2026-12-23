@@ -16,7 +16,7 @@
 .share__files {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   width: 100%;
   margin: 0;
@@ -33,8 +33,8 @@
   min-width: 0;
 }
 
-.share__file {
-  color: var(--fg);
+.share__line {
+  min-width: 0;
   text-decoration: none;
 }
 
@@ -60,16 +60,8 @@
   font-size: var(--text-11);
 }
 
-.share__file:hover {
+.share__line:hover .file-line__name {
   text-decoration: underline;
-}
-
-.share__gone {
-  color: var(--fg-muted);
-}
-
-.share__gone-name {
-  text-decoration: line-through;
 }
 
 .share__body {

@@ -6,7 +6,7 @@ import { t } from '../i18n/index.js'
 import { RenewWhy } from './ChatRenewDialog.js'
 import { ActiveTab } from './ChatsPanel.js'
 import { barTip, blockOf } from './ChatChoiceForm.js'
-import { Gone } from './ShareCard.js'
+import { GoneFile } from './Thumbs.js'
 
 const NOW = new Date('2026-10-12T12:00:00Z')
 
@@ -21,9 +21,9 @@ describe('the chats glue no facts with a dot (BTN-1377)', () => {
   })
 
   it('crosses out a file that is gone and says so in the tip', () => {
-    const markup = html(createElement(Gone, { name: 'plan.md' }))
+    const markup = html(createElement(GoneFile, { name: 'plan.md' }))
     expect(markup).not.toContain('·')
-    expect(markup).toContain('share__gone-name')
+    expect(markup).toContain('thumb-name--gone')
     expect(markup).toContain(t.session.chat.share.goneTip)
   })
 

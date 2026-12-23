@@ -96,6 +96,8 @@ export const FEED_STEPS: [FeedLine['kind'], string][] = [
 const COMPACT_AT = 26
 /** Messages between sessions (BTN-2216): one that came, then the answer. */
 const PEER_AT = 24
+/** The user's message with files (BTN-2215), for the names under a line of the activity feed. */
+const SENT_AT = 27
 
 export function fakeFeed(): FeedLine[] {
   return Array.from({ length: 30 }, (_, index): FeedLine => {
@@ -103,6 +105,7 @@ export function fakeFeed(): FeedLine[] {
     if (index === COMPACT_AT) return { at, kind: 'compact', text: '', saved: 199_318 }
     if (index === PEER_AT) return { at, kind: 'peer', text: 'The order of the chain is on dev now, take it before you go on.', peer: { way: 'from', name: 'Chain order' } }
     if (index === PEER_AT + 1) return { at, kind: 'tool', text: 'SendMessage Taken', peer: { way: 'to', name: 'Chain order', message: 'Taken, the tests pass on my branch.' } }
+    if (index === SENT_AT) return { at, kind: 'prompt', text: 'Вот логи и снимок порядка.', files: ['order.png', 'logs.zip'].map((name) => `C:\\repos\\example-project\\.temp\\inbox\\${name}`) }
     const [kind, text] = FEED_STEPS[index % FEED_STEPS.length]!
     return { at, kind, text }
   })

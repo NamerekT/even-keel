@@ -3,7 +3,7 @@ import type { FileAsk, SavedFile } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { Tipped } from '../ui/Tipped.js'
-import { Download } from './ShareCard.js'
+import { DownloadLine } from './ShareCard.js'
 
 /** The page waits for files, as after a press on its upload button: the person's own are chosen here (BTN-2211). */
 export function FileAskCard({ ask, onGive }: { ask: FileAsk; onGive: (files: File[]) => Promise<void> }) {
@@ -67,11 +67,11 @@ export function SavedFiles({ files, session, tab }: { files: readonly SavedFile[
         {files.toReversed().map(({ id, name, failed }) => (
           <li key={id}>
             {failed === undefined ? (
-              <Download name={name} url={`/api/tab/download?${new URLSearchParams({ session, tab, file: id })}`} />
+              <DownloadLine name={name} url={`/api/tab/download?${new URLSearchParams({ session, tab, file: id })}`} />
             ) : (
-              <Tipped inline focusable align="start" className="chat__file share__gone" tip={words.notSaved[failed]}>
+              <Tipped inline focusable align="start" className="file-line" tip={words.notSaved[failed]}>
                 <span aria-hidden="true">⊘</span>
-                <span className="share__gone-name">{name}</span>
+                <span className="file-line__name file-line__name--gone">{name}</span>
               </Tipped>
             )}
           </li>

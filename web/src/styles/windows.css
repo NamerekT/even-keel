@@ -312,7 +312,7 @@ dialog.settings-drawer[data-leaving]::backdrop {
 .feed__files {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-2) var(--space-12);
 }
 
 .feed__line--tool .feed__text {

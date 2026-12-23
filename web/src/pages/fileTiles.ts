@@ -9,13 +9,22 @@ export interface FileTile {
 }
 
 export function tileOf(file: File): FileTile {
-  const dot = file.name.lastIndexOf('.')
-  const split = dot > 0 && dot < file.name.length - 1
-  return {
-    kind: kindOf({ type: file.type, name: file.name }),
-    ext: split ? file.name.slice(dot + 1).toUpperCase() : '',
-    stem: split ? file.name.slice(0, dot) : file.name,
-  }
+  const { stem, ext } = splitName(file.name)
+  return { kind: kindOf({ type: file.type, name: file.name }), ext: ext.toUpperCase(), stem }
+}
+
+/** A name's stem and its extension without the dot, empty when what follows the last dot does not look like one. */
+export function splitName(name: string): { stem: string; ext: string } {
+  const [, stem, ext] = /^(.+)\.([^.\s]{1,10})$/.exec(name) ?? []
+  return stem === undefined ? { stem: name, ext: '' } : { stem, ext: ext! }
+}
+
+const ARCHIVE = /^(zip|7z|rar|tar|gz|tgz|bz2|xz|zst)$/i
+const TABLE = /^(xlsx?|xlsm|ods|csv|tsv)$/i
+
+/** Which icon stands for a file the chat has no preview of. */
+export function docKind(ext: string): 'archive' | 'table' | 'document' {
+  return ARCHIVE.test(ext) ? 'archive' : TABLE.test(ext) ? 'table' : 'document'
 }
 
 /** A name cut to `max` characters in its middle: a screenshot's start and its time at the end both stay. */

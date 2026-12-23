@@ -157,7 +157,7 @@ function fakeSentBubbles(at: (minutes: number) => string): FeedLine[] {
   const long = 'Опять пакеты не готовы, но проблема только в гите.\nНа машине не хватает имени и почты гита с хаба.\n' + 'В настройках хаба оставь возможность указать своё имя и почту: кнопка и окно с формой. '.repeat(8)
   return [
     { at: at(0.3), kind: 'prompt', text: long, files: ['settings', 'machine', 'pool', 'terminal'].map(inbox) },
-    { at: at(0.2), kind: 'prompt', text: 'Вот так выглядит сейчас.', files: [inbox('now')] },
+    { at: at(0.2), kind: 'prompt', text: 'Вот так выглядит сейчас, рядом логи и таблица.', files: [inbox('now'), ...['build.log', 'budget-2026.xlsx', 'Makefile', 'screenshots.7z', 'logs\\'].map((name) => `C:\\repos\\example-project\\.temp\\inbox\\${name}`)] },
     { at: at(0.1), kind: 'prompt', text: '', files: [inbox('after')] },
   ]
 }

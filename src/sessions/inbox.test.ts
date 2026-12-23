@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { freeName, inboxImage, inboxImageIn, inboxName, saveInbox } from './inbox.js'
 
@@ -52,7 +52,7 @@ describe('saveInbox', () => {
   it('unpacks an archive into its own folder and keeps one that fails', async () => {
     const dir = workdir()
     const unpacked = await saveInbox(dir, [{ name: 'logs.zip', data: Buffer.from('zip') }], async () => {})
-    expect(unpacked).toEqual([join(dir, '.temp', 'inbox', 'logs')])
+    expect(unpacked).toEqual([join(dir, '.temp', 'inbox', 'logs') + sep])
     expect(existsSync(join(dir, '.temp', 'inbox', 'logs.zip'))).toBe(false)
 
     const kept = await saveInbox(dir, [{ name: 'logs.zip', data: Buffer.from('zip') }], async () => {

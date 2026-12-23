@@ -9,6 +9,7 @@ it('shows a picture and a video by their type or extension, anything else as a f
   expect(tileOf(file('notes.tar.gz'))).toEqual({ kind: 'file', ext: 'GZ', stem: 'notes.tar' })
   expect(tileOf(file('Makefile'))).toEqual({ kind: 'file', ext: '', stem: 'Makefile' })
   expect(tileOf(file('.env'))).toEqual({ kind: 'file', ext: '', stem: '.env' })
+  expect(tileOf(file('Plan 1. The first draft'))).toEqual({ kind: 'file', ext: '', stem: 'Plan 1. The first draft' })
 })
 
 it('keeps a short name whole and cuts a long one in the middle, so its end stays', () => {

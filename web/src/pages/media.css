@@ -273,6 +273,69 @@
   cursor: default;
 }
 
+/* A file with no preview: an icon and the extension */
+.thumb--file {
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  box-sizing: border-box;
+  padding: 0 var(--space-6);
+  color: var(--fg-muted);
+  cursor: inherit;
+}
+
+.thumb--file .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.thumb__ext {
+  overflow: hidden;
+  font-size: var(--text-12);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border-radius: var(--radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.thumb-link:hover .thumb--file {
+  border-color: var(--fg-muted);
+}
+
+.thumb-link:hover .thumb-name {
+  text-decoration: underline;
+}
+
+.thumb-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A file where a tile is too large: a thin icon and the name */
+.file-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--fg-muted);
+}
+
+.file-line__name {
+  overflow-wrap: anywhere;
+}
+
+.file-line__name--gone {
+  text-decoration: line-through;
+}
+
 /* A tile and the file's name under it */
 .thumb-item {
   display: flex;

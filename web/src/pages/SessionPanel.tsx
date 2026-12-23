@@ -32,6 +32,7 @@ import { chatSessionOf } from './chatSession.js'
 import { COPY_POLL_MS, COPY_WAIT_MS } from './copiedFeed.js'
 import { ciHash } from './CiChip.js'
 import { feedParts } from './feedLine.js'
+import { FileLine } from './Thumbs.js'
 import { PeerHead } from './PeerHead.js'
 import { backgroundTip, sessionStatus } from './sessionStatus.js'
 import { LimitNotice } from './LimitNotice.js'
@@ -782,8 +783,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
   )
 }
 
-/** A line's time, only where the minute changed; every line keeps the full moment in a tip on its time cell. */
-/** A feed line's answers and words a line each, the files it sent as tags under them. */
+/** A feed line's answers and words a line each, the files it sent under them. */
 function FeedText({ line }: { line: FeedLine }) {
   if (line.peer !== undefined) {
     return (
@@ -803,9 +803,7 @@ function FeedText({ line }: { line: FeedLine }) {
       {files.length > 0 && (
         <span className="feed__files">
           {files.map((name, index) => (
-            <span key={index} className="tag">
-              📎 {name}
-            </span>
+            <FileLine key={index} name={name} />
           ))}
         </span>
       )}
@@ -813,6 +811,7 @@ function FeedText({ line }: { line: FeedLine }) {
   )
 }
 
+/** A line's time, only where the minute changed; every line keeps the full moment in a tip on its time cell. */
 function FeedTime({ at, shown }: { at: string; shown: boolean }) {
   if (at === '') return <span className="feed__time" />
   return (

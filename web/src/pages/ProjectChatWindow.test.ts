@@ -377,7 +377,7 @@ it('keeps a sent picture from the chosen file while the first session starts for
     await render({ ...card, sessionId: 'first-session', state: 'starting' })
     await act(async () => vi.advanceTimersByTimeAsync(3 * 60_000))
     expect(thumb()?.getAttribute('src')).toBe(chosen)
-    expect(host.querySelector('.bubble .chat__file')).toBeNull()
+    expect(host.querySelector('.bubble .thumb--file')).toBeNull()
     transcript.mockResolvedValue({ lines: [{ at: card.lastAt, kind: 'prompt', text: message, files: ['.temp/inbox/one.png'] }], turn: null })
     await act(async () => changed())
     await act(async () => vi.advanceTimersByTimeAsync(100))
@@ -413,10 +413,10 @@ it('keeps a sent picture on view through the first session’s start, the delive
   expect(viewer()?.getAttribute('src')).toBe(chosen)
 })
 
-/** Whether a sent picture's bubble ever drew a file chip in the records: added, or a class it had for a moment. */
+/** Whether a sent picture's bubble ever drew a plain file's tile in the records: added, or a class it had for a moment. */
 const drewChip = (records: MutationRecord[]): boolean => records.some((record) => {
-  if (record.type === 'attributes') return [record.oldValue ?? '', (record.target as Element).className].some((name) => name.includes('chat__file'))
-  return [...record.addedNodes].some((node) => node.textContent?.includes('📎') || (node instanceof Element && node.matches('.chat__file, :has(.chat__file)')))
+  if (record.type === 'attributes') return [record.oldValue ?? '', (record.target as Element).className].some((name) => name.includes('thumb--file'))
+  return [...record.addedNodes].some((node) => node instanceof Element && node.matches('.thumb--file, :has(.thumb--file)'))
 })
 
 it('keeps a sent picture on the chosen file in a running chat once the transcript has it (BTN-1390, BTN-1425)', async () => {
@@ -465,7 +465,7 @@ it("shows a mailed picture as the chosen file's thumbnail while it waits for the
   const waiting = host.querySelector<HTMLImageElement>('.transcript__entry:has(.delivery--delivering) .thumb img')
   const chosen = waiting?.getAttribute('src')
   expect(chosen).toMatch(/^blob:/)
-  expect(host.querySelector('.bubble .chat__file')).toBeNull()
+  expect(host.querySelector('.bubble .thumb--file')).toBeNull()
   await act(async () => host.querySelector<HTMLButtonElement>('.bubble .thumb')!.click())
   const viewer = () => host.querySelector<HTMLImageElement>('.viewer img:not(.viewer__next)')
   expect(viewer()?.getAttribute('src')).toBe(chosen)

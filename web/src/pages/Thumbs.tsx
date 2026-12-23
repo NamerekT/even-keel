@@ -1,9 +1,9 @@
 import { useState, type CSSProperties, type MouseEventHandler, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { fileName } from './feedLine.js'
-import { StartIcon } from '../ui/icons.js'
+import { ArchiveFileIcon, FileIcon, FolderIcon, StartIcon, TableFileIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
-import { shortStem } from './fileTiles.js'
+import { docKind, shortStem, splitName } from './fileTiles.js'
 import { firstFrame, InboxImage, InboxVideo } from './InboxImage.js'
 import type { Media } from './MediaViewer.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
@@ -66,12 +66,11 @@ const STEM_MIN = 5
 
 /** A file's name under its tile: one line cut in its middle, the extension whole; a link to download it with `href`. */
 export function TileName({ name, gone = false, href, onClick }: { name: string; gone?: boolean; href?: string; onClick?: MouseEventHandler<HTMLAnchorElement> }) {
-  const dot = name.lastIndexOf('.')
-  const cut = dot > 0 ? dot : name.length
-  const ext = name.slice(cut)
+  const { stem } = splitName(name)
+  const ext = name.slice(stem.length)
   const parts = (
     <>
-      <span className="thumb-name__stem">{shortStem(name.slice(0, cut), Math.max(STEM_MIN, NAME_CHARS - ext.length))}</span>
+      <span className="thumb-name__stem">{shortStem(stem, Math.max(STEM_MIN, NAME_CHARS - ext.length))}</span>
       <span className="thumb-name__ext">{ext}</span>
     </>
   )
@@ -89,6 +88,62 @@ export function GoneTile() {
     <Tipped inline focusable align="start" className="thumb thumb--gone" tip={t.session.chat.share.goneTip}>
       <span aria-hidden="true">⊘</span>
     </Tipped>
+  )
+}
+
+export function GoneFile({ name }: { name: string }) {
+  return (
+    <span className="thumb-item">
+      <GoneTile />
+      <TileName name={name} gone />
+    </span>
+  )
+}
+
+const DOC_ICONS = { archive: ArchiveFileIcon, table: TableFileIcon, document: FileIcon }
+
+interface FileTileProps {
+  name: string
+  folder?: boolean
+  href?: string
+  onClick?: MouseEventHandler<HTMLAnchorElement>
+  /** Goes under the name. */
+  children?: ReactNode
+}
+
+/**
+ * A file with no preview (BTN-2215): a tile of the preview's size with an icon and the extension, the name under it.
+ * With `href` the tile and the name are one link that downloads the file; without it nothing is pressed.
+ */
+export function FileTile({ name, folder = false, href, onClick, children }: FileTileProps) {
+  const ext = folder ? '' : splitName(name).ext
+  const Icon = folder ? FolderIcon : DOC_ICONS[docKind(ext)]
+  const tile = (
+    <>
+      <span className="thumb thumb--file" aria-hidden="true">
+        <Icon />
+        {ext !== '' && <span className="thumb__ext">{ext.toUpperCase()}</span>}
+      </span>
+      <TileName name={name} />
+    </>
+  )
+  return (
+    <span className="thumb-item">
+      {href === undefined ? tile : (
+        <a className="thumb-link" href={href} download={name} aria-label={t.session.chat.share.download(name)} onClick={onClick}>{tile}</a>
+      )}
+      {children}
+    </span>
+  )
+}
+
+/** A file as one quiet line, an icon and its name, where a tile is too large. */
+export function FileLine({ name }: { name: string }) {
+  return (
+    <span className="file-line">
+      <FileIcon />
+      <span className="file-line__name">{name}</span>
+    </span>
   )
 }
 
@@ -175,7 +230,8 @@ export function VideoThumb({ item, onOpen, onBroken, caption }: { item: Media; o
 
 /**
  * The files of a message the user sent — in the feed or still in the mailbox (BTN-1431): pictures and videos as
- * thumbnails with their names under them, the rest as names. By place alone: the sent line names a file by its name, the transcript's by its path (BTN-1390).
+ * thumbnails, the rest as file tiles, the name under each. By place alone: the sent line names a file by its name, the
+ * transcript's by its path (BTN-1390).
  */
 export function SentFiles({ files, media, onOpen }: { files: string[]; media: TranscriptMedia; onOpen: (place: number) => void }) {
   if (files.length === 0) return null
@@ -187,7 +243,7 @@ export function SentFiles({ files, media, onOpen }: { files: string[]; media: Tr
         const Shown = item?.kind === 'video' ? VideoThumb : InboxThumb
         return (
           <li key={index}>
-            {item === undefined ? <span className="chat__file">📎 {fileName(file)}</span> : <Shown item={item} onOpen={() => onOpen(place!)} />}
+            {item === undefined ? <FileTile name={fileName(file)} folder={/[\\/]$/.test(file)} /> : <Shown item={item} onOpen={() => onOpen(place!)} />}
           </li>
         )
       })}

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { extname, join, sep } from 'node:path'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
@@ -31,6 +31,7 @@ export interface InboxFile {
 /**
  * Saves the files of a reply into `.temp/inbox/` of the task's folder and returns their absolute paths.
  * A `.zip` is unpacked into a folder of its name and the archive dropped; one that will not unpack stays as it is.
+ * A folder's path ends with a separator: by the name alone the page cannot tell it from a file with no extension.
  * The folder ignores itself, so the files never make the worktree dirty.
  */
 export async function saveInbox(workdir: string, files: InboxFile[], unzip = extractZip): Promise<string[]> {
@@ -56,7 +57,7 @@ export async function saveInbox(workdir: string, files: InboxFile[], unzip = ext
       await mkdir(join(dir, folder))
       await unzip(path, join(dir, folder))
       await rm(path)
-      paths.push(join(dir, folder))
+      paths.push(join(dir, folder) + sep)
     } catch {
       await rm(join(dir, folder), { recursive: true, force: true })
       paths.push(path)
