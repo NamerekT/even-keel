@@ -28,7 +28,7 @@ describe('Dispatcher with no free slot', () => {
     expect(chain.current).toBeNull()
     expect(chain.slotWait).toEqual({ notice: notice('slot.waiting', { task: 'ABC-1' }, { items: [dirty] }), at: '2026-09-26T12:00:00.000Z' })
     expect(dispatcher.state.released).toEqual({})
-    expect(log).toEqual(['chain: ABC: no slot is free for ABC-1; it starts as soon as one is:\nthe slot D:/work/abc/.claude/worktrees/even-keel has uncommitted changes; commit or remove them: M src/app.ts'])
+    expect(log).toEqual(['chain: ABC: ABC-1 waits for a free slot and starts by itself:\nthe slot D:/work/abc/.claude/worktrees/even-keel has uncommitted changes; commit or remove them: M src/app.ts'])
   })
 
   it('tries again no sooner than half a minute later and logs the same wait once', async () => {

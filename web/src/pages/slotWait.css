@@ -1,0 +1,19 @@
+.slot-wait__head {
+  display: block;
+  font-weight: 600;
+}
+
+.slot-wait__reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  margin-top: var(--space-4);
+}
+
+.slot-wait__text {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -190,6 +190,16 @@ export const en: Messages = {
     region: 'Notifications',
   },
   events: eventsEn,
+  slotWait: {
+    dirty: (slot: string, count: number, shown: string[], more: number) =>
+      count === 0
+        ? `The slot ${slot} has uncommitted changes.`
+        : `The slot ${slot} has ${count} uncommitted ${forms('file', 'files')(count)}: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`,
+    busy: (slot: string, tasks: string[]) => `The slot ${slot} is taken by ${tasks.join(', ')}, still mid-turn.`,
+    copyPath: 'Copy the folder’s path',
+    copied: 'Copied',
+    open: (task: string) => `Open ${task}`,
+  },
   fix: {
     launch: 'Choose the launch',
     project: 'Open the project’s settings',

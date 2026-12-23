@@ -393,9 +393,12 @@ export function createFakeSource(search: string): LiveSource {
     current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
   }
   withTrustPause(current.state, params, asService)
-  if (params.get('chain') === 'slot' && active) {
-    const dirty = notice('slot.dirty', { path: '.claude/worktrees/even-keel', full: 'D:/work/abc/.claude/worktrees/even-keel' },{ detail: 'M src/app.ts\n?? src/scratch.ts' })
-    const slotWait = { notice: notice('slot.waiting', { task: 'ABC-12' }, { items: [dirty] }), at: new Date().toISOString() }
+  if ((params.get('chain') === 'slot' || params.get('chain') === 'slots') && active) {
+    const several = params.get('chain') === 'slots'
+    const detail = `M src/app.ts\n?? src/scratch.ts${several ? '\n M src/orders/checkout-form.ts\n M src/orders/totals.ts\nR  docs/old.md -> docs/new.md' : ''}`
+    const dirty = notice('slot.dirty', { path: '.claude/worktrees/even-keel', full: 'D:/work/abc/.claude/worktrees/even-keel' }, { detail })
+    const busy = notice('slot.busy', { path: '.claude/worktrees/even-keel-2', full: 'D:/work/abc/.claude/worktrees/even-keel-2', sessions: ['ABC-6 (0f1e2d3c)'] })
+    const slotWait = { notice: notice('slot.waiting', { task: 'ABC-12' }, { items: several ? [dirty, busy] : [dirty] }), at: new Date().toISOString() }
     current.state!.chain.active = [{ ...active, current: null, slotWait }]
   }
   if (params.get('chain') === 'folder' && active) {

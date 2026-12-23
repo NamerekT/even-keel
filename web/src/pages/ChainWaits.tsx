@@ -9,7 +9,9 @@ import { ciWaitText, limitsWaitText, limitWaitText } from '../state.js'
 import { problemText } from '../tools/packageView.js'
 import { ProjectLinks, Said } from '../ui/ProjectLinks.js'
 import type { ChainWait, WaitedPackage } from '../waits.js'
+import { slotReasons } from '../slotReasons.js'
 import { FixButton, NoticeFixButton } from './FixButtons.js'
+import { SlotWait } from './SlotWait.js'
 
 /**
  * What a running chain waits for before its next task, a line each, with the button that ends the wait where the page
@@ -19,7 +21,7 @@ export function ChainWaits({ project, waits, className, compact = false }: { pro
   return waits.map((wait) => (
     <Fragment key={wait.kind}>
       <p className={className}>
-        <WaitLine wait={wait} compact={compact} />
+        <WaitLine wait={wait} compact={compact} acts={!compact} />
       </p>
       {wait.kind === 'packages' && !wait.passing && <FixButton project={project} fix={{ to: 'packages' }} />}
       {/* The machine's page holds its packages of the project (BTN-1524). */}
@@ -44,7 +46,8 @@ function CloseUnpushed({ project, task }: { project: string; task: string }) {
 
 const namedPackages = (packages: WaitedPackage[]) => packages.map((each) => `${each.name} — ${each.problems.map(problemText).join(', ')}`).join('; ')
 
-export function WaitLine({ wait, compact }: { wait: ChainWait; compact: boolean }) {
+/** `acts` — with the buttons of a slot's reasons; a tip shows them as text alone. */
+export function WaitLine({ wait, compact, acts = false }: { wait: ChainWait; compact: boolean; acts?: boolean }) {
   const now = new Date()
   switch (wait.kind) {
     case 'landing':
@@ -72,6 +75,8 @@ export function WaitLine({ wait, compact }: { wait: ChainWait; compact: boolean 
       return t.banner.machinePackagesHold(wait.name, wait.packages.length === 0 ? null : namedPackages(wait.packages))
     case 'slot':
     case 'folder': {
+      const reasons = compact ? [] : slotReasons(wait.notice)
+      if (reasons.length > 0) return <SlotWait notice={wait.notice} reasons={reasons} plain={!acts} />
       // A copy, not a spread: a spread over the `Notice` union is a union too large for the compiler.
       const shown = structuredClone(wait.notice)
       if (compact) shown.items = []

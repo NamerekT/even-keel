@@ -198,6 +198,16 @@ export const ru = {
     region: 'Уведомления',
   },
   events: eventsRu,
+  slotWait: {
+    dirty: (slot: string, count: number, shown: string[], more: number): string =>
+      count === 0
+        ? `В слоте ${slot} есть незакоммиченные изменения.`
+        : `В слоте ${slot} ${count} ${forms('незакоммиченный файл', 'незакоммиченных файла', 'незакоммиченных файлов')(count)}: ${shown.join(', ')}${more > 0 ? ` и ещё ${more}` : ''}`,
+    busy: (slot: string, tasks: string[]): string => `Слот ${slot} занят: ${tasks.join(', ')} ещё посреди хода.`,
+    copyPath: 'Скопировать путь папки',
+    copied: 'Скопировано',
+    open: (task: string): string => `Открыть ${task}`,
+  },
   fix: {
     launch: 'Выбрать запуск',
     project: 'Открыть настройки проекта',
