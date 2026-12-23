@@ -70,7 +70,8 @@ const CONTINUE_ON_DENY = { experimental: { continue_loop_on_deny: true } }
 
 /**
  * OpenCode 2 runs `auth`, `models` and `session` through a background service on one port of the machine, and the folder
- * of a second account gets an error there (BTN-2318); with this each call has a private server of its own.
+ * of a second account gets an error there (BTN-2318); with this each call has a private server of its own. `run` starts
+ * no service but joins one that is already up, whose environment is not the turn's: neither its config nor Protection.
  */
 const STANDALONE = '--standalone'
 
@@ -158,21 +159,28 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
 const WRITE_DENIED = ['edit', 'bash', 'webfetch', 'websearch', 'task', 'todowrite', 'skill', 'external_directory']
 
 /**
+ * OpenCode 2's way to `--pure`, a flag it does not have, and to MCP servers turned off: it skips an `mcp` entry of
+ * `enabled` alone. A policy covers what the project's and the account's folders bring, and leaves the built-in plugins.
+ */
+const WRITE_POLICIES = ['plugin.use', 'mcp.use'].map((action) => ({ action, resource: '*', effect: 'deny' }))
+
+/**
  * `Agent.write`: one read-only turn with no one to answer it (the changelog, BTN-209), the prompt on stdin. `--pure`
  * loads no external plugin; the session it leaves in the account's database is deleted after it (`writeConfig`).
  */
-export function writeArgs(model: string | null): string[] {
-  return ['run', '--pure', '--format', 'json', '--title', 'Even Keel', ...(model === null ? [] : ['-m', model])]
+export function writeArgs(model: string | null, major = 1): string[] {
+  return ['run', major >= 2 ? STANDALONE : '--pure', '--format', 'json', '--title', 'Even Keel', ...(model === null ? [] : ['-m', model])]
 }
 
 /** The config of `Agent.write`'s turn: every tool but reading denied, and the project's own MCP servers off. */
-export function writeConfig(projectServers: string[]): string {
+export function writeConfig(projectServers: string[], major = 1): string {
   const config: Record<string, unknown> = {
     $schema: 'https://opencode.ai/config.json',
     permission: Object.fromEntries(WRITE_DENIED.map((tool) => [tool, 'deny'])),
     ...CONTINUE_ON_DENY,
   }
-  if (projectServers.length > 0) config.mcp = Object.fromEntries(projectServers.map((name) => [name, { enabled: false }]))
+  if (major >= 2) config.policies = WRITE_POLICIES
+  else if (projectServers.length > 0) config.mcp = Object.fromEntries(projectServers.map((name) => [name, { enabled: false }]))
   return JSON.stringify(config)
 }
 
@@ -394,12 +402,13 @@ export class OpenCodeCli {
   async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
-    const env = { ...this.envOf(home), PWD: cwd, OPENCODE_CONFIG_CONTENT: writeConfig(projectServers(cwd)) }
+    const major = await this.majorOf(home, cwd)
+    const env = { ...this.envOf(home), PWD: cwd, OPENCODE_CONFIG_CONTENT: writeConfig(projectServers(cwd), major) }
     const started = Date.now()
-    const stdout = await runWithInput(this.bin(), writeArgs(model), prompt, { cwd, env, timeoutMs })
+    const stdout = await runWithInput(this.bin(), writeArgs(model, major), prompt, { cwd, env, timeoutMs })
     const session = sessionOf(stdout)
     if (session !== undefined) {
-      const standalone = await this.standalone(home, cwd).catch(() => [])
+      const standalone = major >= 2 ? [STANDALONE] : []
       await run(this.bin(), ['session', 'delete', session, ...standalone], { cwd, env, timeout: this.timeoutMs, windowsHide: true }).catch(() => {})
     }
     return parseWriteAnswer(stdout, model, Date.now() - started)
@@ -530,8 +539,9 @@ export class OpenCodeCli {
    * turn is taken once every plugin of ours has left its load mark (`missingPlugins`) and killed when the model began
    * without one.
    */
-  private async turn(home: AccountHome, start: SessionStart, args: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
+  private async turn(home: AccountHome, start: SessionStart, own: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
     const marks = (await this.majorVersion(home, cwd, failure)) >= 2 ? await mkdtemp(join(tmpdir(), 'even-keel-plugins-')) : undefined
+    const args = marks === undefined ? own : [...own, STANDALONE]
     try {
       return await this.startTurn(home, start, args, cwd, failure, window, marks)
     } catch (error) {

@@ -185,6 +185,18 @@ describe('a turn of its own', () => {
     expect(config.experimental).toEqual({ continue_loop_on_deny: true })
   })
 
+  it('on OpenCode 2 has no --pure and a server of its own; policies keep external plugins and every MCP server off', () => {
+    expect(writeArgs('openai/gpt-6.1-sol', 2)).toEqual(['run', '--standalone', '--format', 'json', '--title', 'Even Keel', '-m', 'openai/gpt-6.1-sol'])
+    const config = JSON.parse(writeConfig(['local-db'], 2))
+    expect(config.policies).toEqual([
+      { action: 'plugin.use', resource: '*', effect: 'deny' },
+      { action: 'mcp.use', resource: '*', effect: 'deny' },
+    ])
+    expect(config).not.toHaveProperty('mcp')
+    expect(config.permission).toEqual(JSON.parse(writeConfig([])).permission)
+    expect(JSON.parse(writeConfig(['local-db']))).not.toHaveProperty('policies')
+  })
+
   it("answers with the last step's text and every step's tokens and cost", () => {
     const stdout = [
       event({ type: 'step_start' }),

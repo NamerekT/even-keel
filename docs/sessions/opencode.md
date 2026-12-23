@@ -86,6 +86,8 @@ OpenCode 2 loads a plugin as a folder whose `index.js` exports `{ id, setup(ctx)
 
 `Agent.write` (the changelog): `opencode run --pure` with the prompt on stdin and a config that denies every tool but Read, Grep and Glob and turns the project's own MCP servers off (`writeArgs`, `writeConfig`); the answer is the last step's text, the tokens and the cost those of every step (`parseWriteAnswer`). The session it leaves is deleted afterwards (`opencode session delete`), so the account's database holds no transcript of it.
 
+OpenCode 2 has no `--pure` and skips an MCP entry of `enabled` alone. There the config's `policies` deny `plugin.use` and `mcp.use` for `*`: no external plugin and no MCP server, the account's own included, while the built-in plugins stay. An `allow` of the same action in the account's or the project's config wins over ours, since the earliest-loaded policy decides. Every `run` on version 2, a session's too, has `--standalone`: without it `run` joins a background service that is already up, whose environment has neither the turn's config nor its plugins. From the sources of 2.6.7, [not run live](../unverified/opencode.md#the-one-off-turn-and---standalone-under-opencode-2-btn-2351).
+
 ### OpenCode on Copilot: paid plans only (BTN-574)
 
 BTN-573 blocked the pair: Copilot Free gives only the automatic model, OpenCode calls models by name, and that failed on the checked CLI. GitHub supports OpenCode on paid Copilot plans, so only Free stays blocked; a live run on Copilot Pro is BTN-1959.

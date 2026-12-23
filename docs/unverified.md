@@ -470,6 +470,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 525 | [The database of OpenCode 2](unverified/opencode.md#the-database-of-opencode-2-btn-2325) | OpenCode accounts whose sessions run on version 2 | the feed is empty or stops at the move, or `/stats` counts the spend from before the move twice; keep the account on OpenCode 1.x | BTN-2330 |
 | 526 | [The plugins under OpenCode 2](unverified/opencode.md#the-plugins-under-opencode-2-btn-2326) | OpenCode accounts whose sessions run on version 2 | every turn stops with "did not load", a project's allow beats Protection, or a handoff waits for a reply; keep the account on OpenCode 1.x | BTN-2330 |
 | 527 | [The sign-ins of OpenCode 2](unverified/opencode.md#the-sign-ins-of-opencode-2-btn-2327) | OpenCode accounts whose sessions run on version 2 | the sign-in window shows no link, the card shows no plan or limits, or a replaced key is not used; keep the account on OpenCode 1.x | BTN-2330 |
+| 528 | [The one-off turn and `--standalone` under OpenCode 2](unverified/opencode.md#the-one-off-turn-and---standalone-under-opencode-2-btn-2351) | OpenCode accounts whose sessions run on version 2 | no changelog is written, or its turn loads the project's plugins and MCP servers; keep the account on OpenCode 1.x | BTN-2330 |
 
 ### Waiting for the event / not checked by choice
 
