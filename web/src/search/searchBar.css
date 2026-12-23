@@ -335,7 +335,7 @@
 
 .search mark {
   border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--found-bg);
   color: inherit;
 }
 

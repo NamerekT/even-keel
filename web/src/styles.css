@@ -101,6 +101,9 @@
   --error-bg: var(--light-error-bg);
   --error-fg: var(--light-error-fg);
 
+  /* Under the piece of a text a search found; follows the theme through the accent. */
+  --found-bg: color-mix(in srgb, var(--accent) 28%, transparent);
+
   /* The night sky of unattended mode (BTN-1883), dark in both themes: its gradient, two nebulae, the horizon line and
      the header's line under it, the glass of the header's blocks over it and their edge. */
   --night-top: #060913;

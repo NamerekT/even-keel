@@ -12,6 +12,12 @@
   white-space: pre;
 }
 
+/* A search found the run by what its tag does not spell out (BTN-2256). */
+.tag.run-label--found {
+  background: var(--found-bg);
+  color: var(--fg);
+}
+
 /* A model the provider's account lacks (BTN-2042): an amber mark before it, the tag's edge mixed toward it. */
 .tag.run-label--missing {
   border-color: color-mix(in srgb, var(--lamp-waiting) 60%, var(--border));

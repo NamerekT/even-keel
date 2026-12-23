@@ -9,6 +9,8 @@ import { stillMotion } from '../ui/landing.js'
 import { Links } from '../ui/Links.js'
 import { OrderGlide } from '../ui/OrderGlide.js'
 import { pressBlock, pressKey } from '../ui/press.js'
+import { FoundText } from '../ui/FoundText.js'
+import { searchWords } from '../ui/foundPieces.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import type { RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
@@ -104,7 +106,8 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
   const [order, setOrder] = useBacklogOrder()
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(BACKLOG_PAGE)
-  const searching = query.trim() !== ''
+  const words = searchWords(query)
+  const searching = words.length > 0
   const found = searchBacklog(sortBacklog(tasks, order), query, runOf)
   // The row finishes sliding out even when the chain takes the task before it is gone.
   const rows =
@@ -227,21 +230,21 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
                 </span>
                 {/* A press anywhere on the row opens the card, which links to the tracker. */}
                 <button {...pressKey} type="button" className="backlog__key" title={t.chain.openCard} onClick={() => onCard(task.id)}>
-                  {task.id}
+                  <FoundText text={task.id} words={words} />
                 </button>
                 {task.parent !== null && (
                   <span className="backlog__parent" title={t.card.parent}>
                     ↳ {task.parent}
                   </span>
                 )}
-                {run !== null && <RunLabelTag run={run} />}
+                {run !== null && <RunLabelTag run={run} found={words} />}
                 {mixed && <span className="backlog__status">{task.status.name}</span>}
                 <span
                   className={task.milestone === null ? 'backlog__milestone backlog__milestone--none' : 'backlog__milestone'}
                   title={`${t.card.milestone}: ${task.milestone?.label ?? t.chain.noMilestone}`}
                 >
                   <FlagIcon />
-                  <span className="backlog__milestone-name">{task.milestone?.label ?? t.chain.noMilestone}</span>
+                  <span className="backlog__milestone-name">{task.milestone === null ? t.chain.noMilestone : <FoundText text={task.milestone.label} words={words} />}</span>
                 </span>
                 {works[task.id] !== undefined && (
                   <span className="backlog__tail">
@@ -257,7 +260,7 @@ export function BacklogPanel({ tasks, runOf, works, ready: buttonOf, links, onCa
                     <span className="chip chip--changed">{t.chain.changed}</span>
                   </Tipped>
                 )}
-                {task.title}
+                <FoundText text={task.title} words={words} />
               </p>
             </li>
           )

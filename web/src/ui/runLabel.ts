@@ -23,6 +23,9 @@ export interface RunLook extends Pick<ProfileFields, 'provider' | 'model' | 'eff
 /** The run as one line of text, under the agent its tag names. */
 export const runText = (run: RunLook): string => profileText({ provider: run.agent ?? run.provider, model: run.model, effort: run.effort })
 
+/** What a search looks for a run in: its text, and its profile and account by name. */
+export const runSearchText = (run: RunLook): string => [runText(run), run.profile ?? '', run.account ?? ''].join('\n')
+
 /** A task's own run as its tag shows it, its named profile's fields filled in; `null` — it has none, or machines alone. */
 export function runLookOf(run: TaskRun | null | undefined, state: { config: Pick<EvenKeelState['config'], 'profiles'>; account?: EvenKeelState['account'] }): RunLook | null {
   if (run == null) return null
