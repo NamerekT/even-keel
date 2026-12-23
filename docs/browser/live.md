@@ -1,6 +1,6 @@
 # A session's tab live: the picture and a person's input (BTN-2208)
 
-A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. This is the way of the frames and of the input; the panel on the page is not built yet, it takes `watchTab` of `web/src/live/tab.ts`.
+A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. This is the way of the frames and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md).
 
 ## Why a way of its own
 
@@ -16,7 +16,7 @@ The link's events and commands are numbered and kept until they are confirmed, i
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.
 - **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
-- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{files}` with what the tab asks for and gave, `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice.
 - **A person's files** go beside the frames: `POST /api/tab/file` and `/api/tab/files` to the hub, `/link/tab/file` to a machine elsewhere, which fetches the bytes over a connection of its own once the channel told it of the file ([files.md](files.md)). They are lost with the channel, never sent again.
 
 ## One frame on the way
@@ -41,6 +41,17 @@ Each leg has one unconfirmed frame at most, and keeps only the newest of those t
 - `size` sets the size of the page and stays after the person left, for the session too. `watchTab` sends the last one again after it connected anew.
 - A text longer than `MAX_TEXT` goes in pieces.
 
+## Who drives the tab
+
+BTN-2221: `Drive` (`src/browser/drive.ts`), `Person` (`person.ts`), `watchState` (`page-state.ts`).
+
+- **A press, a key, a wheel or a finger takes the tab**; a mouse that only moves, a new size and a name do not (`takesOver`). It goes back after 2.5 s of quiet (`QUIET_MS`), never while a button or a key is held.
+- **The agent's step waits** for it to come back and then goes on; it is neither refused nor pressed over the person. Its own clocks stand still meanwhile. The wait has the ceiling of a wait for a consent ([consent.md](consent.md)): past it the call answers that the person still works in the tab, and to call again.
+- **The next answer tells the agent what the person did**, once: "the person in this tab meanwhile: pressed "Name"; typed in "Name"; pasted in "Name"", an address they wrote and the page's new size too (`Did`, `did.ts`: the same thing in a row is counted, the newest 12 are named). What was typed is never told, only where; a password's value stays hidden as anywhere, one in the name of a pressed element too.
+- **The agent's cursor** is told with each step: the point, the step and the element's name. It goes there for `glideMs` before the press, only while somebody watches. The page of Even Keel draws it, so it is never in the agent's own pictures.
+- **A person needs no consent**, neither for a press nor for the address they write. An address of Even Keel itself, of a cloud's metadata and of a file is closed to them too, and a failure to open is `PageState.failed`.
+- **Their own tabs**: `POST /api/tab/open {session, tab?, url?}` opens a new tab, or one that was closed under its name; `POST /api/tab/engine {session}` has the machine download the browser.
+
 ## Who may look
 
 `tabPlace` (`src/service/tab-place.ts`) answers before the first frame, by the rule of the session's chat: the session is one Even Keel started, of a task not closed or of a project chat; otherwise `answer.closed` or `browser.noSession`. The request itself passes the page's guard. The input is taken only from the device that opened the watch. A device signed out loses its stream with its events (`EventHub.alongside`).
@@ -49,7 +60,7 @@ A machine of another API version never joins the link, so its tab is refused at 
 
 ## The page's module
 
-`watchTab({session, tab, onFrame, onFiles, onState})` gives `{input, give, retry, close}`; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+`watchTab({session, tab, onFrame, onFiles, onPage, onState})` gives `{input, give, retry, close}`; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 

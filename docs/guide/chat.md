@@ -133,7 +133,7 @@ This guards against a secret leaking by accident, not against a model that sets 
 
 ### A site the session wants to open
 
-With the [`browser` package](packages.md#the-browser-package) on, a session opens the pages it works on by itself, and asks you about the rest. Over the chat's field a card says what it wants: to open a foreign site, to press a button there, to send data there or to give it files, each named, with the address and the tab.
+With the [`browser` package](packages.md#the-browser-package) on, a session opens the pages it works on by itself, and asks you about the rest. Over the chat's field a card says what it wants: to open a foreign site, to press a button there, to send data there or to give it files, each named, with the address and the tab. You can watch the page and click in it yourself: [the browser tab beside the chat](browser-tab.md).
 
 - **Allow once** lets it open the site in this tab until the tab closes, or do this one press or give these files.
 - **Allow for the project**, only for opening a site: sessions of the project open it without asking from now on. The project's settings → **Sessions** list such sites under **Foreign sites that open**; remove one, and it asks again. Buttons that pay, send or delete there still ask every time.

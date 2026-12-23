@@ -22,6 +22,7 @@ The pages in the order a new installation meets them.
 | [The CLIs it depends on](clis.md) | what Even Keel relies on in each agent's CLI, and the checked versions |
 | [The chain](chain.md) | which tasks the chain takes, in what order and why one at a time, what happens to a task from its start to Done, unattended mode, projects without git, slots |
 | [Chat and questions](chat.md) | answering a session's question, the transcript, writing while a session works, the chat's commands, a secret a session asks for |
+| [The browser tab beside the chat](browser-tab.md) | the page a session works on, live: taking it over, typing, files, on a phone |
 | [Project chats](project-chats.md) | a project's sessions without a task: starting one, its packages, renaming, the archive, going on in a new session |
 | [The page](page.md) | the project page and its legend, task cards, notices, the event log, the status screen, hotkeys, language and theme |
 
