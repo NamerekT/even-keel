@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { connectGithub } from '../github/source.js'
 import { comment, issue as forgejoIssue, WEB } from '../forgejo/fixture.js'
 import { connectForgejo } from '../forgejo/source.js'
+import { issue as gitlabIssue } from '../gitlab/fixture.js'
+import { connectGitlab } from '../gitlab/source.js'
 import { hulyImport } from '../huly/import.js'
 import { connectLinear } from '../linear/source.js'
 import type { ImportFile } from './import.js'
@@ -79,6 +81,22 @@ async function forgejoFile(what: Answer): Promise<ImportFile> {
   return (await (await source.importSource!('app')).files('7'))[0]!
 }
 
+async function gitlabFile(what: Answer): Promise<ImportFile> {
+  const secret = 'a'.repeat(32)
+  const widgets = { data: { project: { timelogs: { nodes: [] }, workItems: { nodes: [{ iid: '7', widgets: [] }], pageInfo: { hasNextPage: false, endCursor: null } } } } }
+  const fetch = async (input: string | URL | Request): Promise<Response> => {
+    const { pathname } = new URL(String(input))
+    if (pathname.includes('/uploads/')) return answer(what)
+    if (pathname === '/api/graphql') return Response.json(widgets)
+    if (pathname.endsWith('/user')) return Response.json({ id: 9, username: 'bot' })
+    if (pathname.endsWith('/issues')) return Response.json([gitlabIssue({ iid: 7, description: `![shot](/uploads/${secret}/shot.png)` })])
+    if (pathname.endsWith('/projects/example-org%2Fapp')) return Response.json({ id: 10, path_with_namespace: 'example-org/app', namespace: { kind: 'group', path: 'example-org', full_path: 'example-org' } })
+    return Response.json([])
+  }
+  const source = await connectGitlab({ web: 'https://gitlab.example.com', token: 'example-token', projects: { app: { key: 'APP', value: 'example-org/app' } } }, 5_000, fetch as typeof globalThis.fetch, () => {})
+  return (await (await source.importSource!('app')).files('7'))[0]!
+}
+
 /** Huly's storage is no HTTP of ours: a file it has not is its `NotFoundError`, the rest its other failures. */
 async function hulyFile(what: Answer): Promise<ImportFile> {
   const source = hulyImport({
@@ -105,6 +123,7 @@ const ADAPTERS: { name: string; file(what: Answer): Promise<ImportFile> }[] = [
   { name: 'github', file: githubFile },
   { name: 'linear', file: linearFile },
   { name: 'forgejo', file: forgejoFile },
+  { name: 'gitlab', file: gitlabFile },
   { name: 'huly', file: hulyFile },
 ]
 

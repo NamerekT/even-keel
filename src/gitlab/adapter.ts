@@ -14,6 +14,7 @@ export const gitlab: TrackerAdapter = {
   editsTasks: true,
   mcpKeys: { GITLAB_PERSONAL_ACCESS_TOKEN: GITLAB_TOKEN },
   logsTime: true,
+  imports: true,
   profileName: (_values, account) => account?.name ?? 'GitLab',
   account: async (values, timeoutMs) => (await import('./profile.js')).gitlabAccount(values, timeoutMs),
   projects: async (values, query, timeoutMs) => (await import('./profile.js')).gitlabProjects(values, query, timeoutMs),

@@ -6,6 +6,13 @@ const MEDIA_TYPES: Readonly<Record<string, string>> = {
   mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', pdf: 'application/pdf',
 }
 
+/** A link to an upload in a text, as it stands there. */
+export interface GitlabUpload {
+  file: string
+  name: string
+  link: string
+}
+
 export function uploadType(file: string, type: string): string {
   return type === '' || type === 'application/octet-stream' ? MEDIA_TYPES[file.split('.').at(-1)!.toLowerCase()] ?? type : type
 }
@@ -41,6 +48,19 @@ export class GitlabUploads {
       if (file !== null) files.set(file.file, file)
     }
     return [...files.values()]
+  }
+
+  /**
+   * Each address of an upload in the text once, the longest first: a relative address is a part of the full one, and the
+   * import replaces them one after another.
+   */
+  links(text: string): GitlabUpload[] {
+    const links = new Map<string, GitlabUpload>()
+    for (const [link] of text.matchAll(LINKS)) {
+      const file = this.parse(link)
+      if (file !== null) links.set(link, { file: file.file, name: file.name, link })
+    }
+    return [...links.values()].sort((a, b) => b.link.length - a.link.length)
   }
 
   rewrite(text: string, id: string): string {

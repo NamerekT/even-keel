@@ -457,6 +457,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 511 | [A task card scrolls smoothly over a working page](unverified/page.md#a-task-card-scrolls-smoothly-over-a-working-page-ekr-254) | anyone reading a task card on a large page while sessions work | the card scrolls in jerks, as before; nothing is lost | — |
 | 512 | [A state update costs a short frame](unverified/page.md#a-state-update-costs-a-short-frame-ekr-255) | anyone with a large project page open while sessions work | the page stutters at each update, as before; or a row shows old data until a reload | — |
 | 513 | [Reading a Forgejo repository's whole history for the import](unverified/trackers.md#reading-a-forgejo-repositorys-whole-history-for-the-import-btn-1411) | anyone who moves a project from Forgejo or Gitea to the built-in tracker | the import stops with a reason, or the change log has a dependency the wrong way round; the project stays on Forgejo until the switch | BTN-2332 |
+| 514 | [Reading a GitLab project's whole history for the import](unverified/trackers.md#reading-a-gitlab-projects-whole-history-for-the-import-btn-1410) | anyone who moves a project from GitLab to the built-in tracker | the import stops with a reason, a file is passed over, or the change log lacks titles, estimates or links; the project stays on GitLab until the switch | BTN-2334 |
 
 ### Waiting for the event / not checked by choice
 

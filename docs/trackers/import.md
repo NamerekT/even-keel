@@ -1,6 +1,6 @@
 # The built-in tracker: reading a history and importing it
 
-Huly, GitHub, Linear and Forgejo have an import into the built-in tracker; Jira and GitLab have none.
+Huly, GitHub, Linear, Forgejo and GitLab have an import into the built-in tracker; Jira has none.
 
 ## Reading a project's whole history (BTN-1402)
 
@@ -77,6 +77,25 @@ Seen live on a sandbox project ([verified](../verified/trackers.md)); an integra
 
 Taken from the servers' source and never seen live: [unverified](../unverified/trackers.md#reading-a-forgejo-repositorys-whole-history-for-the-import-btn-1411).
 
+### GitLab (BTN-1410)
+
+`gitlabImport`, `src/gitlab/import.ts`.
+
+- **The read.** The project's issues of every type, closed ones too, are read once on the first call, then their hierarchy and links through `GitlabBatch`.
+- **Fields.** The status is Opened or Closed; the priority that of a priority label, which stays out of the labels; the estimate `time_estimate` in minutes. The parent comes from the work item hierarchy, `blocks`, `blockedBy` and related from the issue links (GitLab Free has only related ones). An issue of another project and an epic (`group&5`) are `foreign`. GitLab keeps no component. A weight, a due date and assignees have no place in the import and stay behind.
+- **Files** are the project's uploads its texts link to (`GitlabUploads`), keyed by `<secret>/<name>`; another project's stay links. `GitlabApi.download` takes one through the API with the token; a redirect to another origin, the object storage, is followed without it. The API gives uploads since GitLab 17.4: an older server answers 404, and every file is passed over as gone.
+- **Comments** are the notes of `/discussions`, internal ones too; a reply's `replyTo` is the first note of its thread. They are read a task at a time, the last task's kept for its files and its change log.
+- **The change log** (`gitlabChanges`, `src/gitlab/changes.ts`) is made of the resource events — state, label and milestone — and of the system notes, where alone GitLab keeps the title, the estimate, the parent and the links. All are replayed from an open issue with nothing set.
+  - A milestone put over another is one `add` with no word of the former: it comes from the replay.
+  - A title note is Markdown before GitLab 18 and HTML since. An estimate is in GitLab's units: 8 hours a day, 5 days a week, 20 a month.
+  - A taken off link's note does not say its kind: it is the kind the link was put on with, and none without that note.
+  - Changes from before GitLab kept the resource events are only in old notes and are not read.
+- **Authors.** The agent is the token's account, the user the owner of a personal project (a group's has none), anyone else a person, under their username.
+- **Milestones** are the project's own, closed ones too, and a group's only when an issue has it, a name once: `due_date`, `description`, an active one `planned` and a closed one `completed`. GitLab gives no closing time (`milestoneGaps: ['closedAt']`).
+- **Time reports** are named among what stays behind when the project has any (GraphQL `timelogs`, those of merge requests too) or the server does not tell.
+
+Taken from GitLab's source and never seen live: [unverified](../unverified/trackers.md#reading-a-gitlab-projects-whole-history-for-the-import-btn-1410).
+
 ### A file's read (BTN-1458)
 
 `ImportFile.read` is one contract for every adapter, a new tracker's import too:
@@ -96,7 +115,7 @@ Never seen live for GitHub and Linear: [unverified](../unverified/trackers.md#a-
 - `BuiltinImports` opens every source through `retryingSource`, so the plan's read, the run, its check and the switch's pass ask each such read again — `tasks`, `milestones`, `comments`, `files`, `changes` and a file's `read` — after pauses of 5, 15 and 40 s (`RETRY_PAUSES_MS`, the deps' `retryPausesMs` in tests). Each new ask is a log line `import: the tracker refused <what>, asking again in N s: <reason>`.
 - The last refusal becomes a `SourceBusy` (its `tries`, the refusal its cause). The plan's read is refused with `import.planBusy`: the tracker was overloaded, nothing is written, press "Read again"; the refusal itself is only in the log. A run's or a check's stop gets `transfer.busy` under its `transfer.stop` (`stopExtras`).
 - Huly's (`hulyTransient`, `src/huly/transient.ts`): the SQL server's shared memory pool full ("memory budget exceeded", 128 MB on the self-hosted server, seen on a plan's read and on eight parallel file reads), `platform:status:ConnectionClosed`, the network (`NetworkError`, socket codes, "fetch failed"), a storage answer of 429 or 5xx — its `StorageError` keeps only the answer's text, so it is known by its words.
-- Forgejo's (`forgejoTransient`, `src/forgejo/transient.ts`): its rate limit, a 5xx, a timeout, the network.
+- Forgejo's and GitLab's (`httpTransient`, `src/tracker/transient.ts`): the rate limit, a 5xx, a timeout, the network.
 - GitHub and Linear give none yet.
 
 ## The import into the built-in tracker (BTN-1405)
@@ -217,7 +236,7 @@ A task through is passed over (`unchanged` in `import-run.ts`) when its `ImportT
 
 - Huly's is the greatest of the issue's `modifiedOn`, its comments' and replies' times (`createdOn`, `modifiedOn`, `lastReply`), its and its comments' attachments' and its activity's `DocUpdateMessage`s, all read in bulk with the project. Huly's import keeps the last task's thread, so a task's comments and files are one read;
 - GitHub's is the issue's `updatedAt`;
-- Linear's and Forgejo's are `null` (never seen whether a comment, its edit or a file moves the issue's time), and a `null` task is read every time.
+- Linear's and Forgejo's are `null` (never seen whether a comment, its edit or a file moves the issue's time), GitLab's too (its `updated_at` moves at most once a minute and not for every change), and a `null` task is read every time.
 
 Links are written from both sides of a task (`blocks`, `blockedBy`, `relates`), so a changed task brings a link even when its partner is passed over.
 
