@@ -71,6 +71,9 @@ const NAME_OF = `
 /**
  * Starts the recorder. With `everything` the animations that run already count too: the document is a new one, or
  * nothing is going to be started.
+ *
+ * The name at the end keeps the recorder's own callbacks out of `long-animation-frame`: Chromium leaves out a script
+ * whose address is not a page's, while one with no address at all (`eval`) is reported.
  */
 export const record = (everything: boolean) => `(() => {
   if (window !== window.top) return
@@ -247,7 +250,8 @@ export const record = (everything: boolean) => `(() => {
       look()
     }),
   }
-})()`
+})()
+//# sourceURL=even-keel-motion.js`
 
 /** A function for the page, made of text for the same reason. */
 export const WATCH = new Function('element', `window[${KEY}].watch(element)`) as (element: unknown) => void

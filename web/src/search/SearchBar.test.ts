@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
 import { SHARED_SCOPE, storedTab } from '../pages/settingsStore.js'
@@ -37,9 +37,16 @@ function panelEscape(event: KeyboardEvent) {
   if (event.key === 'Escape') panelClosed()
 }
 
-async function mount(path: string) {
+let address = ''
+function Address() {
+  const { pathname, search } = useLocation()
+  address = `${pathname}${search}`
+  return null
+}
+
+async function mount(path: string, shown = state) {
   root = createRoot(document.getElementById('app')!)
-  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: [path] }, createElement(SearchBar, { state }))))
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: [path] }, createElement(SearchBar, { state: shown }), createElement(Address))))
 }
 
 const bar = () => document.querySelector<HTMLDialogElement>('dialog.search')
@@ -172,6 +179,156 @@ describe('the search bar (BTN-2084)', () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 200))))
     expect(bar()).toBeNull()
     expect(panelClosed).not.toHaveBeenCalled()
+  })
+})
+
+describe('what a press in the bar does (BTN-2296)', () => {
+  const picked = () => document.querySelector('.search__row[data-picked="true"] .search__key')?.textContent ?? null
+  const more = () => document.querySelector<HTMLButtonElement>('.search__more')
+  const nothing = () => document.querySelector('.search__empty')
+  const groups = () => [...document.querySelectorAll('.search__group')].map((group) => group.textContent)
+  const pause = (ms: number) => act(async () => void (await new Promise((done) => setTimeout(done, ms))))
+  const answered = () => pause(350)
+  const gone = () => pause(200)
+  const asked = (path: string) => live.read.mock.calls.filter(([each]) => each === path).map(([, params]) => params)
+  /** Titles no setting's label or help holds: only the tasks' group comes. */
+  const zebras = (count: number) => ({ ...state, tasks: Array.from({ length: count }, (_, at) => task(`ABC-${at + 1}`, 'p-abc', `Zebra ${at + 1}`)) }) as EvenKeelState
+
+  beforeEach(() => void live.read.mockClear())
+  afterEach(() => void vi.restoreAllMocks())
+
+  it('opens as a modal window with the cursor in its field', async () => {
+    const modal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')
+    await mount('/')
+    await searchKey(document.body)
+    expect(modal.mock.contexts).toEqual([bar()])
+    expect(bar()!.open).toBe(true)
+    expect(document.activeElement).toBe(field())
+  })
+
+  it('the arrows move the choice, and Enter opens the chosen task', async () => {
+    await mount('/')
+    await searchKey(document.body)
+    await type('chain')
+    expect(picked()).toBe('ABC-5')
+    await press(field(), { key: 'ArrowDown' })
+    expect(picked()).toBe('XYZ-7')
+    await press(field(), { key: 'ArrowUp' })
+    expect(picked()).toBe('ABC-5')
+    await press(field(), { key: 'ArrowDown' })
+    await press(field(), { key: 'Enter' })
+    expect(address).toBe('/?task=XYZ-7')
+    await gone()
+    expect(bar()).toBeNull()
+  })
+
+  it.each([['Ctrl', { ctrlKey: true }], ['Cmd', { metaKey: true }]])('%s+Enter opens the chosen task in a new tab and leaves the bar and the page as they are', async (_name, held) => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    await mount('/')
+    await searchKey(document.body)
+    await type('chain')
+    await press(field(), { key: 'Enter', ...held })
+    expect(opened.mock.calls).toEqual([['/p/p-abc?task=ABC-5', '_blank', 'noopener']])
+    await gone()
+    expect(bar()).not.toBeNull()
+    expect(address).toBe('/')
+  })
+
+  it('"2 more" under a long group shows the whole of it on its own tab', async () => {
+    await mount('/', zebras(8))
+    await searchKey(document.body)
+    await type('zebra')
+    expect(rows()).toHaveLength(6)
+    expect(more()?.textContent).toBe('2 more')
+    await act(async () => more()!.click())
+    expect(rows()).toHaveLength(8)
+    expect(document.querySelector('.search__tab--on')?.textContent).toBe('Tasks')
+    expect(more()).toBeNull()
+  })
+
+  it('a group shown whole has no "0 more"', async () => {
+    await mount('/', zebras(6))
+    await searchKey(document.body)
+    await type('zebra')
+    expect(rows()).toHaveLength(6)
+    expect(more()).toBeNull()
+  })
+
+  it('says "Nothing found" only for a query that found nothing, and its button searches everywhere', async () => {
+    const none = { tasks: [], notices: [] }
+    live.read.mockResolvedValueOnce(none).mockResolvedValueOnce(none).mockResolvedValueOnce(none)
+    await mount('/p/p-abc')
+    await searchKey(document.body)
+    expect(nothing()).toBeNull()
+    await type('chain')
+    await answered()
+    expect(rows()).toEqual(['ABC-5'])
+    expect(nothing()).toBeNull()
+
+    await type('xyz-7')
+    await answered()
+    expect(rows()).toEqual([])
+    expect(nothing()?.textContent).toContain('Nothing found')
+    await act(async () => nothing()!.querySelector('button')!.click())
+    await answered()
+    expect(asked('tasks/search')).toHaveLength(3)
+    expect(rows()).toEqual(['XYZ-7'])
+    expect(nothing()).toBeNull()
+  })
+
+  it("marks the match in a title, but not in a session's, which is found by its task's key alone", async () => {
+    await mount('/', {
+      ...state,
+      projects: ['p-ses'],
+      projectKeys: { 'p-ses': 'SES' },
+      projectLabels: { 'p-ses': 'SES' },
+      taskPrefixes: { 'p-ses': 'SES' },
+      tasks: [task('SES-1', 'p-ses', 'The session list')],
+      sessions: [{ sessionId: 'session-1', task: 'SES-1', model: 'haiku', startedAt: '2026-12-22T10:00:00.000Z', lamp: 'done', ended: true }],
+      config: { feeds: {}, projects: {} },
+    } as unknown as EvenKeelState)
+    await searchKey(document.body)
+    await type('ses')
+    const marks = [...document.querySelectorAll('.search__row')].slice(0, 2).map((row) => [row.querySelector('.search__title')!.textContent, row.querySelector('.search__title mark')?.textContent])
+    expect(marks).toEqual([['The session list', 'ses'], ['Session', undefined]])
+  })
+
+  it('a row with no facts has no empty place for them', async () => {
+    await mount('/')
+    await searchKey(document.body)
+    await type('abc')
+    expect(rows()).toEqual(['ABC-5', 'ABC-6', 'ABC'])
+    const facts = [...document.querySelectorAll('.search__row')].map((row) => row.querySelector('.search__facts')?.textContent ?? null)
+    expect(facts).toEqual(['Todo', 'Todo', null])
+  })
+
+  it('keeps an opened task of the page in "Recent" without asking the service about it', async () => {
+    await mount('/')
+    await searchKey(document.body)
+    await type('chain')
+    await act(async () => document.querySelector<HTMLAnchorElement>('.search__row')!.click())
+    expect(address).toBe('/?task=ABC-5')
+    await gone()
+    await searchKey(document.body)
+    expect(groups()).toEqual(['RecentClear'])
+    expect(rows()).toEqual(['ABC-5'])
+    expect(asked('tasks/known')).toEqual([])
+  })
+
+  it('keeps an opened task the tracker found in "Recent" while the service still knows it', async () => {
+    live.read.mockResolvedValueOnce({ tasks: [{ project: 'p-abc', id: 'ABC-44', title: 'Old release', status: { name: 'Done', category: 'Won' }, milestone: null }], notices: [] })
+    await mount('/')
+    await searchKey(document.body)
+    await type('abc-44')
+    await answered()
+    await press(field(), { key: 'Enter' })
+    expect(address).toBe('/?task=ABC-44')
+    await gone()
+    live.read.mockResolvedValueOnce({ tasks: ['ABC-44'] })
+    await searchKey(document.body)
+    expect(asked('tasks/known')).toEqual([{ tasks: ['ABC-44'] }])
+    expect(groups()).toEqual(['RecentClear'])
+    expect(rows()).toEqual(['ABC-44'])
   })
 })
 

@@ -36,7 +36,7 @@ export const STEP_SCHEMA = {
   properties: {
     do: { type: 'string', enum: [...ACTIONS] },
     on: { type: 'string', description: 'the element: a ref of the list (e12) or a CSS or text= selector' },
-    text: { type: 'string', description: 'type: replaces what the field holds; select: the option; press: the key, as Enter or Control+a; wait: the text to appear; scroll without on: down, up, top or bottom' },
+    text: { type: 'string', description: 'type: replaces what the field holds; select: the option; press: the key, as Enter or ControlOrMeta+a; wait: the text to appear; scroll without on: down, up, top or bottom' },
     secret: { type: 'string', description: 'type, instead of text: the name of a kept secret' },
     files: { type: 'array', items: { type: 'string' }, description: "attach: paths of files in this session's folder; on is the file field or the button that asks for a file" },
     gone: { type: 'string', description: 'wait: the text to disappear' },
@@ -159,7 +159,7 @@ export function reasonOf(error: unknown): string {
   if (state !== undefined) return `the element is ${state[1]}`
   if (/not an <input>|does not have a role allowing|Input of type "[a-z-]+" cannot be filled/.test(message)) return 'the element is no text field'
   if (/not a <select>/i.test(message)) return 'the element is no list of options; click it and then its option'
-  if (/Unknown key/.test(message)) return 'there is no such key; use names such as Enter, Tab, ArrowDown, Control+a'
+  if (/Unknown key/.test(message)) return 'there is no such key; use names such as Enter, Tab, ArrowDown, ControlOrMeta+a'
   if (/while parsing|is not a valid|Unknown engine/.test(message)) return 'the selector cannot be read'
   const net = /net::(ERR_[A-Z_]+)/.exec(message)
   if (net !== null) return net[1]!

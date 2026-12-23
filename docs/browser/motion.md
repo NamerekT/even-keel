@@ -18,6 +18,7 @@ A recorder in the page (`motion-page.ts`) collects them, `motion-facts.ts` puts 
 | layout shifts: who moved and by how much | `layout-shift`, without what moves itself through the layout and what only went along with its parent | each |
 | not finished | the state of each animation at the end | no end, still running, paused, cut off |
 
+- The script that held a frame is the page's, with its file when it has one; the recorder's own callbacks are never named. When nothing else ran, the line says `no script of the page held it`.
 - What is in order is one line: `no missed frames, no layout shifts, every movement finished`.
 - When only `transform`, `opacity` and `filter` are animated, a held frame is named with the remark that the compositor carries such a movement on: the person sees no jerk, but the page does not answer in that time.
 - A canvas or a video is nothing the recorder knows: the answer says that nothing moved, and the pictures still show it.
