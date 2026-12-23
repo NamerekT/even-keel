@@ -1,10 +1,13 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import { glideMs, pagePoint, type FrameInfo, type PageState, type TabCursor, type TabFrame, type TabInput, type TouchPoint } from '../../../src/browser/live.js'
+import type { Box } from '../../../src/browser/place.js'
 import { isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { AgentPointerIcon } from '../ui/icons.js'
 import { buttonOf, clickCounter, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from './liveInput.js'
+import { LiveMarks, usePointing, type ShownMark } from './LiveMarks.js'
+import type { PointMode } from './useLivePlaces.js'
 
 /** What the hidden field holds while nothing is typed: something for a phone's Backspace to erase. */
 const NOTHING_TYPED = '  '
@@ -18,6 +21,11 @@ export interface PictureHandle {
   draw(frame: TabFrame): Promise<void>
   /** Gives the page the keyboard; on a phone its keyboard comes up. */
   focus(): void
+  /** Where a part of the page is on the screen. */
+  rectOf(box: Box): DOMRect
+  /** The part of the screen the picture has. */
+  view(): DOMRect
+  element(): Element | null
 }
 
 interface Props {
@@ -28,6 +36,15 @@ interface Props {
   /** The keyboard goes to the page, or no longer. */
   onKeys: (on: boolean) => void
   handle: Ref<PictureHandle>
+  /** Pointing at a place: the presses pick it and do not reach the page. */
+  mode: PointMode | null
+  marks: readonly ShownMark[]
+  under: Box | null
+  onPick: (at: { x: number; y: number }, area?: { width: number; height: number }) => void
+  onMark: (id: string) => void
+  onPoint: (id: string | null) => void
+  /** The picture has another size or place on the screen. */
+  onMoved: () => void
 }
 
 type KeyDown = Extract<TabInput, { kind: 'key' }>
@@ -37,8 +54,9 @@ type Shown = Pick<FrameInfo, 'width' | 'height'>
  * The page's picture, and a person's mouse, fingers and keyboard on it (BTN-2221). The keys go to a field out of sight,
  * so that a paste, a copy, a composition and a phone's keyboard work as in any field.
  */
-export function LivePicture({ page, live, onInput, onKeys, handle }: Props) {
+export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved }: Props) {
   const box = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const info = useRef<FrameInfo>({ width: 0, height: 0, scale: 1 })
@@ -67,6 +85,13 @@ export function LivePicture({ page, live, onInput, onKeys, handle }: Props) {
       setShown((now) => (now.width === next.width && now.height === next.height ? now : { width: next.width, height: next.height }))
     },
     focus: () => field.current?.focus({ preventScroll: true }),
+    rectOf: ({ x, y, width, height }) => {
+      const drawn = canvas.current?.getBoundingClientRect() ?? new DOMRect()
+      const [across, down] = [drawn.width / (info.current.width || 1), drawn.height / (info.current.height || 1)]
+      return new DOMRect(drawn.left + x * across, drawn.top + y * down, width * across, height * down)
+    },
+    view: () => box.current?.getBoundingClientRect() ?? new DOMRect(),
+    element: () => box.current,
   }), [])
 
   useLayoutEffect(() => {
@@ -82,7 +107,8 @@ export function LivePicture({ page, live, onInput, onKeys, handle }: Props) {
 
   // React listens to the wheel passively, and the chat behind must not take it.
   useEffect(() => {
-    const over = canvas.current!
+    // With the marks on it, which the wheel turns the page under too.
+    const over = sheet.current!
     const onWheel = (event: WheelEvent) => {
       // The person's own zoom of the whole page.
       if (event.ctrlKey) return
@@ -181,21 +207,29 @@ export function LivePicture({ page, live, onInput, onKeys, handle }: Props) {
   const fit = Math.min(1, room.width / (shown.width || 1), room.height / (shown.height || 1))
   const size = { width: Math.round(shown.width * fit), height: Math.round(shown.height * fit) }
   const cursor = page?.driver === 'agent' ? page.cursor : null
+
+  const pointing = usePointing({ mode, pointOf, fit, onLook: (at) => send.current({ kind: 'look', at }), onPick: (at, area) => live && onPick(at, area) })
+  useEffect(() => {
+    if (mode !== null) field.current?.blur()
+  }, [mode])
+  const moved = useRef(onMoved)
+  moved.current = onMoved
+  useLayoutEffect(() => moved.current(), [size.width, size.height, room.width, room.height])
+  const handlers = mode === null ? { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } : pointing.handlers
   return (
     <div ref={box} className="live-picture">
-      <div className="live-picture__page" style={size}>
+      <div ref={sheet} className="live-picture__page" style={size}>
         <canvas
           ref={canvas}
           className="live-picture__canvas"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
+          data-pointing={mode ?? undefined}
+          {...handlers}
           // The press would take the focus off the field.
           onMouseDown={(event) => event.preventDefault()}
           onContextMenu={(event) => event.preventDefault()}
         />
-        {cursor !== null && shown.width > 0 && <AgentCursor cursor={cursor} fit={fit} page={shown} />}
+        <LiveMarks marks={marks} under={pointing.area ?? under} fit={fit} size={size} onMark={onMark} onPoint={onPoint} />
+        {cursor !== null && shown.width > 0 &&<AgentCursor cursor={cursor} fit={fit} page={shown} />}
       </div>
       <textarea
         ref={field}
@@ -207,7 +241,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle }: Props) {
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        tabIndex={live ? 0 : -1}
+        tabIndex={live && mode === null ? 0 : -1}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onFocus={(event) => {

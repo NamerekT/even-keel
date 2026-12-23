@@ -111,9 +111,9 @@ function useShown(item: Media) {
  * A picture the user sent, as a tile that is there from the first frame, empty until the picture loads (BTN-2214). One
  * the browser still holds keeps that address all the way (BTN-1425); without it the address changes — the service's
  * copy, the transcript's once the agent read it — and the picture on screen stays until the next address has loaded, or
- * for good when that one fails (BTN-1390).
+ * for good when that one fails (BTN-1390). `unnamed` — a picture Even Keel named itself.
  */
-export function InboxThumb({ item, onOpen }: { item: Media; onOpen: () => void }) {
+export function InboxThumb({ item, onOpen, unnamed = false }: { item: Media; onOpen: () => void; unnamed?: boolean }) {
   const { staleUrl, className, show } = useShown(item)
   const [broken, setBroken] = useState<string | null>(null)
   const failed = broken === item.url
@@ -131,7 +131,7 @@ export function InboxThumb({ item, onOpen }: { item: Media; onOpen: () => void }
             : <img key={item.url} className={className} src={item.url} alt="" loading="lazy" decoding="async" onLoad={show} onError={broke} />)}
         </button>
       )}
-      <TileName name={item.name} gone={gone} />
+      {!unnamed && <TileName name={item.name} gone={gone} />}
     </span>
   )
 }

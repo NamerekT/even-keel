@@ -1,4 +1,5 @@
 import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import type { PickedPlace } from '../../../src/browser/place.js'
 import { notice, NoticeError, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { answerFailure, noAnswer, reach } from './answer.js'
 
@@ -23,12 +24,14 @@ export interface TabWatchOptions {
   onFiles: (files: FilesState) => void
   /** The address, the title, who drives the tab: whole, as `onFiles`. */
   onPage: (page: PageState) => void
+  /** The answer to a `pick`: anybody's who looks at the tab, known by its id. The picture is empty when there is none. */
+  onPlace: (picked: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => void
   onState: (state: TabWatchState) => void
   send?: typeof fetch
 }
 
 export interface TabWatch {
-  /** In the page's CSS pixels (`pagePoint`). Typed into nothing while the tab is not live, but for the size, which waits. */
+  /** In the page's CSS pixels (`pagePoint`). Typed into nothing while the tab is not live, but for the size and the marks, which wait. */
   input(next: TabInput): void
   /** Gives the person's files to the page's choice `ask` of `onFiles`; none — cancels it. Throws the notice to show. */
   give(ask: string, files: readonly File[]): Promise<void>
@@ -45,10 +48,11 @@ interface Line {
 }
 
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onFiles, onPage, onState, send = fetch }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onFiles, onPage, onPlace, onState, send = fetch }: TabWatchOptions): TabWatch {
   let line: Line | undefined
   let state: TabWatchState | undefined
   let size: TabInput | undefined
+  let marks: TabInput | undefined
   let retryMs = FIRST_RETRY_MS
   let timer: ReturnType<typeof setTimeout> | undefined
   let silence: ReturnType<typeof setTimeout> | undefined
@@ -140,11 +144,13 @@ export function watchTab({ session, tab, onFrame, onFiles, onPage, onState, send
       from.id = head.watch
       retryMs = FIRST_RETRY_MS
       if (size !== undefined) from.queue.push(size)
+      if (marks !== undefined) from.queue.push(marks)
       tell({ at: 'live' })
       void pump(from)
     } else if (head.n !== undefined && head.info !== undefined) void show(from, head.n, { info: head.info, jpeg })
     else if (head.files !== undefined) onFiles(head.files)
     else if (head.page !== undefined) onPage(head.page)
+    else if (head.place !== undefined) onPlace(head.place, jpeg)
   }
   const heard = (from: Line) => {
     clearTimeout(silence)
@@ -193,6 +199,7 @@ export function watchTab({ session, tab, onFrame, onFiles, onPage, onState, send
   return {
     input: (next) => {
       if (next.kind === 'size') size = next
+      else if (next.kind === 'marks') marks = next.marks.length === 0 ? undefined : next
       const to = line
       if (to?.id === undefined) return
       for (const piece of next.kind === 'text' ? piecesOf(next.text) : [next]) queueInput(to.queue, piece)

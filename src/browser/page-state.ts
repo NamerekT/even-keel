@@ -2,12 +2,13 @@ import type { Page } from 'playwright-core'
 import type { Drive } from './drive.js'
 import type { PageState } from './live.js'
 import type { Person } from './person.js'
+import type { Places } from './pick.js'
 
 /** A title changed by a script, or an address changed without a load, is seen this late at most. */
 const POLL_MS = 1_000
 
 /** Tells what the tab is and who drives it for as long as it is watched (BTN-2221): at once and at every change. */
-export async function watchState(page: Page, { drive, person }: { drive: Drive; person: Person }, tell: (state: PageState) => void): Promise<() => void> {
+export async function watchState(page: Page, { drive, person, places }: { drive: Drive; person: Person; places: Places }, tell: (state: PageState) => void): Promise<() => void> {
   const cdp = await page.context().newCDPSession(page)
   let over = false
   let loading = false
@@ -15,7 +16,7 @@ export async function watchState(page: Page, { drive, person }: { drive: Drive; 
   let at = { url: page.url(), title: '', back: false, forward: false }
   const say = () => {
     if (over) return
-    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed }
+    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed, under: places.under, spots: places.spots }
     const now = JSON.stringify(state)
     if (now === said) return
     said = now
@@ -23,6 +24,7 @@ export async function watchState(page: Page, { drive, person }: { drive: Drive; 
   }
   /** From the browser and not from the page: a page that stands still answers nothing. */
   const read = async () => {
+    const before = at.url
     try {
       const { currentIndex, entries } = await cdp.send('Page.getNavigationHistory')
       const entry = entries[currentIndex]
@@ -32,6 +34,8 @@ export async function watchState(page: Page, { drive, person }: { drive: Drive; 
     } catch {
       // The page is going: the end of the watch tells it.
     }
+    // Another address may take a marked place away, or bring it back.
+    if (at.url !== before) places.moved()
     say()
   }
   await cdp.send('Page.enable')
@@ -45,7 +49,7 @@ export async function watchState(page: Page, { drive, person }: { drive: Drive; 
   cdp.on('Page.frameStoppedLoading', loads(false))
   cdp.on('Page.frameNavigated', () => void read())
   cdp.on('Page.navigatedWithinDocument', () => void read())
-  const ends = [drive.onChange(say), person.onChange(say)]
+  const ends = [drive.onChange(say), person.onChange(say), places.onChange(say)]
   const timer = setInterval(() => void read(), POLL_MS).unref()
   await read()
   return () => {

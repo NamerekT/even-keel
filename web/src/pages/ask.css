@@ -30,6 +30,61 @@
   color: var(--fg-muted);
 }
 
+/* A place of a page (BTN-2222): its number at the side of its picture and the words about it. */
+.bubble__place {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4) var(--space-8);
+  align-items: start;
+}
+
+.bubble__place > :not(.place-number) {
+  grid-column: 2;
+}
+
+.bubble__place-name {
+  color: var(--fg-muted);
+}
+
+.bubble__place .thumb {
+  position: relative;
+  width: 160px;
+  height: 80px;
+}
+
+/* A place may be a long line or a narrow column: all of it is shown. */
+.bubble__place .thumb img {
+  object-fit: contain;
+}
+
+.bubble__place .thumb img.thumb__next {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.place-number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--surface);
+  font-size: var(--text-11);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bubble__place > .place-number {
+  margin-top: var(--space-2);
+}
+
 .bubble__files {
   display: flex;
   flex-wrap: wrap;

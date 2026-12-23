@@ -21,6 +21,42 @@
   color: var(--fg-muted);
 }
 
+/* An icon button with its word, which a narrow panel drops: the page's address needs the room. */
+.live-tools__mode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  width: auto;
+  min-width: 28px;
+  padding: 0 var(--space-6);
+  font: var(--text-13)/1 var(--font);
+  white-space: nowrap;
+}
+
+.live-tools__mode[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+/* A finger's last tap stays a hover, and a mode put out would look as if it were on. */
+@media (hover: none) {
+  .live-tools__mode:not([aria-pressed='true']):hover {
+    background: transparent;
+    color: var(--fg-muted);
+  }
+}
+
+.tab-frame__tools:has(.live-tools__address) {
+  container: live-tools / inline-size;
+}
+
+@container live-tools (max-width: 560px) {
+  .live-tools__word {
+    display: none;
+  }
+}
+
 .live-tools__address {
   display: flex;
   flex: 1;
@@ -87,6 +123,58 @@
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+.live-picture__canvas[data-pointing] {
+  cursor: crosshair;
+}
+
+/* The marks stand on somebody else's page, light or dark: one blue with a white ring in both themes. */
+.live-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.live-marks__under,
+.live-marks__frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--light-accent);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--light-accent) 10%, transparent);
+}
+
+.live-marks__frame[data-active] {
+  background: color-mix(in srgb, var(--light-accent) 20%, transparent);
+  box-shadow: 0 0 0 1px var(--light-accent);
+}
+
+.live-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--on-fill);
+  border-radius: 50%;
+  background: var(--light-accent);
+  box-shadow: var(--shadow-popover);
+  color: var(--on-fill);
+  font: 600 var(--text-12)/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  animation: fade-in var(--motion-fast) ease-out;
+}
+
+.live-mark:focus-visible {
+  outline: 2px solid var(--light-accent);
 }
 
 /* Out of sight but on the page, or a phone would not raise its keyboard; at the bottom, so that the keyboard has no
@@ -293,9 +381,23 @@
 
 @media (max-width: 760px) {
   .live-tools__button,
-  .live-tools__out {
+  .live-tools__out,
+  .live-tools__mode {
     width: 40px;
     height: 40px;
+  }
+
+  /* Seven buttons leave the address no room. */
+  .live-tools__forward:has([aria-disabled='true']) {
+    display: none;
+  }
+
+  .live-tools__address input {
+    padding-inline: var(--space-8);
+  }
+
+  .live-tools__ways {
+    gap: 0;
   }
 
   .tab-frame__tools:has(.live-tools__address) {
@@ -315,7 +417,8 @@
   }
 
   .agent-cursor,
-  .agent-cursor__wave {
+  .agent-cursor__wave,
+  .live-mark {
     animation: none;
   }
 }

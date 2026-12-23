@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
+import { noteParts, plainNotes } from '../../../src/sessions/page-note.js'
 import { quoteParts } from './chatQuote.js'
-import { blocksOf, messageText, type ReplyBlock } from './replyBlocks.js'
+import { placeBlock } from './placeBlock.fixture.js'
+import { blocksOf, messageText, numbersOf, shotsOf, withoutShots, withShots, type ReplyBlock } from './replyBlocks.js'
 
 const block = (quote: string, reply: string, id = quote): ReplyBlock => ({ id, kind: 'text', quote, reply })
 
@@ -33,4 +35,35 @@ it('reads back only whole blocks of a stored draft', () => {
   expect(blocksOf([whole, { id: 'x' }, null, { ...block('Second', 'two'), place: 'gone' }])).toEqual([whole, block('Second', 'two')])
   expect(blocksOf(undefined)).toEqual([])
   expect(blocksOf('text')).toEqual([])
+})
+
+const heads = (blocks: ReplyBlock[]) => noteParts(messageText('', blocks)).flatMap((part) => ('note' in part ? [part.note] : []))
+
+it('numbers the places alone, in the order of the blocks, anew once one is gone', () => {
+  const blocks = [placeBlock('a', 'left'), block('First', 'one'), placeBlock('b', 'wider', false), placeBlock('c', '')]
+  expect([...numbersOf(blocks)]).toEqual([['a', 1], ['b', 2], ['c', 3]])
+  expect([...numbersOf(blocks.slice(1))]).toEqual([['b', 1], ['c', 2]])
+  expect(heads(blocks)).toMatchObject([{ n: 1, shot: 'page-a.jpg', of: 'Pay' }, { n: 2, shot: null }, { n: 3, shot: 'page-c.jpg' }])
+})
+
+it('sends the places and the replies to the text in one order', () => {
+  const text = messageText('Do it', [placeBlock('a', 'left'), block('First', 'one'), placeBlock('b', 'wider')])
+  expect(plainNotes(text)).toBe('Do it\n\n[1] left\n\n> First\n\none\n\n[2] wider')
+})
+
+it('takes the pictures out of the blocks and finds them again by name', () => {
+  const blocks = [placeBlock('a', 'left'), block('First', 'one'), placeBlock('b', 'wider')]
+  const other = new File(['x'], 'notes.txt')
+  const bare = withoutShots(blocks)
+  expect(shotsOf(bare)).toEqual([])
+  const found = withShots(bare, [shotsOf(blocks)[1]!, other, shotsOf(blocks)[0]!])
+  expect(shotsOf(found.blocks)).toEqual(shotsOf(blocks))
+  expect(found.rest).toEqual([other])
+})
+
+it('reads a place back only with its anchor whole, its picture only as a file', () => {
+  const whole = placeBlock('a', 'left')
+  expect(blocksOf([whole])).toEqual([whole])
+  expect(blocksOf([{ ...whole, shot: {} }])).toEqual([placeBlock('a', 'left', false)])
+  expect(blocksOf([{ ...whole, on: { ...whole.on, anchor: null } }, { ...whole, tab: undefined }])).toEqual([])
 })

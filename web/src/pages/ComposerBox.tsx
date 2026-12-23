@@ -62,7 +62,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
   const row = useRef<HTMLDivElement>(null)
   useFieldGlide(row, text)
   const box = useRef<HTMLDivElement>(null)
-  const replies = useReplies(gathered, box, command)
+  const replies = useReplies(gathered, box, command, attach)
   return (
     <>
     <div

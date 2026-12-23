@@ -1,0 +1,176 @@
+import type { Page } from 'playwright-core'
+import type { Hidden } from './hidden.js'
+import type { TabInput } from './live.js'
+import { IS_PICKED, pick, placed, showPlace, type PickAsk, type Placed, type RawPlace } from './pick-page.js'
+import type { Box, NoShot, PickedPlace, PlaceMark, PlaceSpot, TabPlace } from './place.js'
+import { within } from './wait.js'
+
+const PICK_MS = 3_000
+const PLACED_MS = 1_000
+/** A page on its way to another answers nothing: it is asked again after this. */
+const AGAIN_MS = 300
+/** What a place may take in a message of the person. */
+export const TEXT_CHARS = 400
+export const ITEMS = 40
+export const ITEMS_CHARS = 2_000
+const ITEM_CHARS = 80
+const SELECTOR_CHARS = 100
+const ADDRESS_CHARS = 2_000
+/** Around a small thing, so that its picture says where it is. */
+const MARGIN = 8
+
+interface Deps {
+  page: Page
+  hidden: Hidden
+  /** Reads the passwords of the page as they stand, to be hidden from now on. */
+  collect: () => Promise<void>
+  /** A picture of a part of what is seen, or why there is none. */
+  shot: (clip: Box) => Promise<Buffer | NoShot>
+}
+
+/** The places of a tab that a person points at (BTN-2222, `docs/browser/live.md`): the picking, and where the marks are as the page moves. */
+export class Places {
+  under: Box | null = null
+  spots: PlaceSpot[] = []
+  private at: { x: number; y: number } | null = null
+  private marks: readonly PlaceMark[] = []
+  private asking = false
+  private stale = false
+  private picking: Promise<void> = Promise.resolve()
+  private readonly changes = new Set<() => void>()
+  private readonly answers = new Set<(picked: PickedPlace, jpeg: Uint8Array) => void>()
+
+  constructor(private readonly deps: Deps) {}
+
+  /** Tells every change of `under` and `spots`; the returned function ends it. */
+  onChange(listener: () => void): () => void {
+    this.changes.add(listener)
+    return () => this.changes.delete(listener)
+  }
+
+  onPicked(listener: (picked: PickedPlace, jpeg: Uint8Array) => void): () => void {
+    this.answers.add(listener)
+    return () => this.answers.delete(listener)
+  }
+
+  /** The input that points at a place; the queue of the page's own input waits for none of it. */
+  take(input: TabInput): void {
+    switch (input.kind) {
+      case 'look':
+        this.at = input.at
+        return this.moved()
+      case 'marks':
+        this.marks = input.marks
+        return this.moved()
+      case 'pick':
+        this.picking = this.picking.then(() => this.pick(input)).catch(() => {})
+        return
+      case 'show': {
+        const mark = this.marks.find(({ id }) => id === input.id)
+        if (mark !== undefined) void this.ask(showPlace(mark), PLACED_MS)
+      }
+    }
+  }
+
+  /** The page may look another way now: finds the marks again, one look at a time. */
+  moved(): void {
+    this.stale = true
+    if (this.asking) return
+    this.asking = true
+    void this.follow().finally(() => (this.asking = false))
+  }
+
+  /** Nobody watches any more. */
+  left(): void {
+    this.at = null
+    this.marks = []
+    this.under = null
+    this.spots = []
+  }
+
+  private async follow(): Promise<void> {
+    while (this.stale && !this.deps.page.isClosed()) {
+      this.stale = false
+      const [at, marks] = [this.at, this.marks]
+      const idle = at === null && marks.length === 0
+      const now = idle ? { under: null, spots: [] } : ((await this.ask(placed(at, marks), PLACED_MS)) as Placed | undefined)
+      if (now === undefined) {
+        this.stale = true
+        await new Promise((resolve) => setTimeout(resolve, AGAIN_MS).unref())
+        continue
+      }
+      // Asked of the marks and the point of before.
+      if (at !== this.at || marks !== this.marks) this.stale = true
+      else if (JSON.stringify(now) !== JSON.stringify({ under: this.under, spots: this.spots })) {
+        Object.assign(this, { under: now.under, spots: now.spots })
+        for (const each of [...this.changes]) each()
+      }
+    }
+  }
+
+  private async pick(ask: PickAsk): Promise<void> {
+    await this.deps.collect()
+    const raw = (await this.ask(pick(ask, ITEMS), PICK_MS)) as RawPlace | null | undefined
+    if (raw === null || raw === undefined) return this.answer({ id: ask.id, place: null })
+    const shot = await this.deps.shot(around(raw.box, raw.page))
+    const jpeg = typeof shot === 'string' ? undefined : shot
+    this.answer({ id: ask.id, place: await this.placeOf(ask, raw, typeof shot === 'string' ? shot : null) }, jpeg)
+  }
+
+  private answer(picked: PickedPlace, jpeg: Uint8Array = new Uint8Array()): void {
+    for (const each of [...this.answers]) each(picked, jpeg)
+  }
+
+  private async placeOf(ask: PickAsk, raw: RawPlace, noShot: NoShot | null): Promise<TabPlace> {
+    const { hidden } = this.deps
+    const clean = (path: string[]) => path.every((each) => hidden.scrub(each) === each)
+    const items: string[] = []
+    let size = 0
+    for (const { role, text, on } of raw.items) {
+      const line = `${role} ${JSON.stringify(this.cut(text, ITEM_CHARS))}${on.length <= SELECTOR_CHARS && clean([on]) ? ` ${on}` : ''}`
+      size += line.length
+      if (size > ITEMS_CHARS) break
+      items.push(line)
+    }
+    return {
+      of: ask.area === undefined ? 'element' : 'area',
+      url: this.cut(raw.url, ADDRESS_CHARS),
+      title: this.cut(raw.title, TEXT_CHARS),
+      scroll: raw.scroll,
+      page: raw.page,
+      box: raw.box,
+      on: await this.reaching(ask.id, raw.on.filter((each) => clean([each]))),
+      role: raw.role,
+      text: this.cut(raw.text, TEXT_CHARS),
+      items,
+      more: raw.more + raw.items.length - items.length,
+      anchor: { ...raw.anchor, nodes: raw.anchor.nodes.map(({ path, whole, tag, name }) => ({ path: clean(path) ? path : whole, tag, name })) },
+      noShot,
+    }
+  }
+
+  /** The first selector the agent's steps find this very element by: theirs looks through shadow trees, the page's own does not. */
+  private async reaching(id: string, selectors: string[]): Promise<string | null> {
+    for (const selector of selectors) {
+      const found = this.deps.page.locator(selector)
+      const same = async () => (await found.count()) === 1 && (await found.evaluate(new Function(`return ${IS_PICKED}`)() as (element: Element, id: string) => boolean, id, { timeout: PLACED_MS }))
+      if ((await within(same().catch(() => false), PLACED_MS)) === true) return selector
+    }
+    return null
+  }
+
+  /** Cut only after the scrub: a cut through a password would leave a part of it. */
+  private cut(text: string, chars: number): string {
+    const said = this.deps.hidden.scrub(text)
+    return said.length > chars ? `${said.slice(0, chars)}…` : said
+  }
+
+  private ask(code: string, ms: number): Promise<unknown> {
+    return within(this.deps.page.evaluate(code).catch(() => undefined), ms)
+  }
+}
+
+function around(box: Box, page: { width: number; height: number }): Box {
+  const [x, y] = [Math.max(box.x - MARGIN, 0), Math.max(box.y - MARGIN, 0)]
+  return { x, y, width: Math.max(Math.min(box.x + box.width + MARGIN, page.width) - x, 1), height: Math.max(Math.min(box.y + box.height + MARGIN, page.height) - y, 1) }
+}

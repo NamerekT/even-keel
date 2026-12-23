@@ -4,9 +4,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.js'
 import { ChatFeed } from './chatFeed.js'
+import { ChatPlaces, ChatPlacesLink, type MarkSpot } from './chatPlaces.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { ComposerBox } from './ComposerBox.js'
+import { placeBlock } from './placeBlock.fixture.js'
 import type { ReplyBlock } from './replyBlocks.js'
+import { ChatPanelOpen } from './useChatPanel.js'
 import type { RepliesHandle } from './useReplies.js'
 
 vi.mock('./DictateButton.js', () => ({ DictateButton: () => null }))
@@ -37,6 +40,8 @@ let still: boolean
 const replies = createRef<RepliesHandle>()
 const reveal = vi.fn()
 const sent = vi.fn()
+const openTab = vi.fn()
+let places: ChatPlaces
 
 beforeEach(() => {
   quoted = LINE
@@ -68,6 +73,8 @@ beforeEach(() => {
   })
   reveal.mockReset()
   sent.mockReset()
+  openTab.mockReset()
+  places = new ChatPlaces()
   blocks = []
   feed = document.body.appendChild(document.createElement('div'))
   feed.innerHTML = '<ol><li data-at="10:00"><p>Run the tests first.</p></li><li data-at="10:05"><p>The counter is late.</p></li></ol>'
@@ -100,8 +107,10 @@ async function show(start: ReplyBlock[] = []) {
     redraw = () => turn((count) => count + 1)
     blocks = now
     return createElement('form', { onSubmit: (event) => { event.preventDefault(); sent(now) } },
+      createElement(ChatPanelOpen.Provider, { value: openTab },
+      createElement(ChatPlacesLink.Provider, { value: places },
       createElement(ChatFeed.Provider, { value: access },
-        createElement(ComposerBox, { command, text: '', files, sending: false, rows: 2, onText: nothing, onFiles: nothing, onAttach: nothing, sendOff: false, replies: { blocks: now, onKeep, onDrop, handle: replies } })))
+        createElement(ComposerBox, { command, text: '', files, sending: false, rows: 2, onText: nothing, onFiles: nothing, onAttach: nothing, sendOff: false, replies: { blocks: now, onKeep, onDrop, handle: replies } })))))
   }
   await act(async () => root.render(createElement(Chat)))
 }
@@ -113,8 +122,9 @@ async function select(index: number) {
   range.selectNodeContents(node)
   await act(async () => replies.current!.open({ text: node.data, range }))
 }
-const window = () => host.querySelector<HTMLElement>('.reply-editor')
-const area = () => host.querySelector<HTMLTextAreaElement>('.reply-editor__text')!
+/** In the whole page: a remark's window is not inside the chat. */
+const window = () => document.querySelector<HTMLElement>('.reply-editor')
+const area = () => document.querySelector<HTMLTextAreaElement>('.reply-editor__text')!
 const field = () => host.querySelector<HTMLTextAreaElement>('.chat__text')!
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('.chat__reply-open')]
 const place = () => {
@@ -301,5 +311,125 @@ describe('a block', () => {
     await act(async () => window()!.querySelector<HTMLButtonElement>(`[aria-label="${t.session.chat.selection.remove}"]`)!.click())
     expect(window()).toBeNull()
     expect(blocks.map((each) => each.id)).toEqual(['a'])
+  })
+})
+
+describe('a remark to a place of a page (BTN-2222)', () => {
+  const PAGE = new DOMRect(1000, 60, 800, 600)
+  const AT_PLACE = { left: '1075px', top: 'auto', bottom: `${SCREEN - 394}px`, side: 'above' }
+  let spots: Map<string, MarkSpot>
+  const asked = vi.fn()
+  const stands = (y = 400, seen = true): MarkSpot => ({ box: new DOMRect(1200, y, 80, 30), seen })
+  const tab = (ref = 'main') => act(async () => void places.setTab({ ref, over: () => false, where: (id) => spots.get(id), view: () => PAGE, show: asked }))
+  const moves = (id: string, to: MarkSpot) => act(async () => {
+    spots.set(id, to)
+    places.moved()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  })
+  const pick = (id: string) => act(async () => {
+    spots.set(id, stands())
+    places.field!.start(placeBlock(id, ''))
+  })
+  const marks = () => places.field!.marks.map(({ id, n }) => [id, n])
+
+  beforeEach(() => {
+    spots = new Map()
+    asked.mockReset()
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:shot', revokeObjectURL: () => {} }))
+  })
+
+  it('is written at its place under its number, and becomes a block among the others', async () => {
+    await show([block('q', 'The counter is late.', 'Fix it', '10:05')])
+    await tab()
+    await pick('a')
+    expect(place()).toEqual(AT_PLACE)
+    expect(area().placeholder).toBe('Your remark to this place')
+    expect(window()!.querySelector('.place-number')!.textContent).toBe('1')
+    expect(marks()).toEqual([['a', 1]])
+    await type('Move it left')
+    await press('Enter')
+    await pick('b')
+    await press('Enter')
+    expect(blocks.map(({ kind, reply }) => [kind, reply])).toEqual([['text', 'Fix it'], ['place', 'Move it left'], ['place', '']])
+    expect(buttons().map((each) => each.textContent)).toEqual(['Fix it', '1Move it left', '2Pay'])
+  })
+
+  it('leaves no mark when it is given up with no words', async () => {
+    await show()
+    await tab()
+    await pick('a')
+    await press('Escape')
+    expect([blocks, marks()]).toEqual([[], []])
+  })
+
+  it('has the numbers counted anew once one is dropped', async () => {
+    await show([placeBlock('a', 'One'), block('q', 'The counter is late.', 'Fix it'), placeBlock('b', 'Two')])
+    expect(marks()).toEqual([['a', 1], ['b', 2]])
+    await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="${t.session.chat.selection.drop('One')}"]`)!.click())
+    expect(marks()).toEqual([['b', 1]])
+    expect(buttons().map((each) => each.textContent)).toEqual(['Fix it', '1Two'])
+  })
+
+  it('goes with its place as the page moves', async () => {
+    await show()
+    await tab()
+    await pick('a')
+    await moves('a', stands(500))
+    expect(place().bottom).toBe(`${SCREEN - 494}px`)
+  })
+
+  it('opens from its block once the page has scrolled to the place, from its mark at once, and closes by a second press', async () => {
+    await show([placeBlock('a', 'One')])
+    await tab()
+    spots.set('a', stands(2_000, false))
+    await act(async () => buttons()[0]!.click())
+    expect(asked).toHaveBeenCalledExactlyOnceWith('a')
+    expect(window()).toBeNull()
+    await moves('a', stands())
+    expect(place()).toEqual(AT_PLACE)
+    expect(area().value).toBe('One')
+    await act(async () => places.field!.open('a'))
+    expect(window()).toBeNull()
+    await act(async () => places.field!.open('a'))
+    expect(area().value).toBe('One')
+    expect(asked).toHaveBeenCalledOnce()
+  })
+
+  it('opens its tab first when another one is on view', async () => {
+    await show([placeBlock('a', 'One')])
+    await tab('docs')
+    await act(async () => buttons()[0]!.click())
+    expect(openTab).toHaveBeenCalledExactlyOnceWith({ kind: 'page', ref: 'main', title: 'Cart', url: 'http://localhost:4761/cart' })
+    expect(window()).toBeNull()
+    spots.set('a', stands())
+    await tab()
+    expect(place()).toEqual(AT_PLACE)
+  })
+
+  it('opens over the field with its picture when the place is gone, and goes back to it when it returns', async () => {
+    await show([placeBlock('a', 'One')])
+    await tab()
+    spots.set('a', { box: null, seen: false })
+    await act(async () => buttons()[0]!.click())
+    expect(place()).toEqual(OVER_FIELD)
+    expect(window()!.textContent).toContain('This place is no longer on the page.')
+    expect(window()!.querySelector('img')!.getAttribute('src')).toBe('blob:shot')
+    await moves('a', stands())
+    expect(place()).toEqual(AT_PLACE)
+    expect(window()!.querySelector('img')).toBeNull()
+  })
+
+  it('is kept by a press on the page, and not closed by one on a mark', async () => {
+    await show()
+    await tab()
+    await pick('a')
+    await type('Move it left')
+    const mark = document.body.appendChild(document.createElement('button'))
+    mark.className = 'live-mark'
+    await act(async () => void mark.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
+    expect(window()).not.toBeNull()
+    await act(async () => void document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
+    expect(window()).toBeNull()
+    expect(blocks.map((each) => each.reply)).toEqual(['Move it left'])
   })
 })

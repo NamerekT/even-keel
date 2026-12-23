@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { t } from '../i18n/index.js'
 import { ChatIcon, CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
+import { isPlace, numbersOf } from './replyBlocks.js'
 import type { RepliesState } from './useReplies.js'
 import { useFieldGlide } from './useFieldGlide.js'
 import './replyBlocks.css'
@@ -13,10 +14,11 @@ interface Props {
 
 /**
  * The replies gathered for the message, over its files (BTN-2218): each block shows its reply, or the quote alone, and
- * opens it for a change; ✕ drops it. The list scrolls inside past its height, so a low window keeps its feed.
+ * opens it for a change; ✕ drops it. A remark to a place of a page has the number of its mark there. The list scrolls inside past its height, so a low window keeps its feed.
  */
 export function ReplyList({ replies, sending }: Props) {
   const { blocks, writing } = replies
+  const numbers = numbersOf(blocks)
   const list = useRef<HTMLUListElement>(null)
   useFieldGlide(list, blocks.map((each) => `${each.id} ${each.reply}`).join('\n'))
   const count = useRef(blocks.length)
@@ -64,7 +66,7 @@ export function ReplyList({ replies, sending }: Props) {
                 onBlur={() => replies.point(null)}
                 onClick={() => replies.press(block)}
               >
-                <ChatIcon />
+                {isPlace(block) ? <span className="place-number">{numbers.get(block.id)}</span> : <ChatIcon />}
                 <span className="chat__reply-words">{words}</span>
               </button>
             </Tipped>

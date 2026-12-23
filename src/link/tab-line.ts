@@ -157,6 +157,8 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
         },
         files: (files) => void tell('files', { files }),
         page: (page) => void tell('page', { page }),
+        // An answer, not a state: a newer one does not stand for it.
+        place: (place, jpeg) => void (over || record(encodeRecord({ place }, jpeg)).catch(close)),
         ended: (why) => void record(encodeRecord({ end: why })).catch(() => {}).finally(close),
       }).catch(async (error: unknown) => {
         // By the channel itself: closed without a word, it would reach the hub as a broken one before the command's answer.

@@ -1,3 +1,5 @@
+import { noteParts, type PageNote } from '../../../src/sessions/page-note.js'
+
 /**
  * "Reply" on text selected in the chat's feed (BTN-2028): the selection becomes a plain Markdown quote in the message
  * field, at its caret, with a line for the answer under it, so one message answers several points.
@@ -59,4 +61,11 @@ export function quoteParts(message: string): QuotePart[] {
   return parts
     .map((part) => (part.quote ? part : { quote: false, text: part.text.replace(/^\n+|\n+$/g, '') }))
     .filter((part) => part.quote || part.text !== '')
+}
+
+export type MessagePart = QuotePart | { note: PageNote }
+
+/** A sent message as its bubble draws it: the places of a page (BTN-2222), the quotes and the words between them. */
+export function messageParts(message: string): MessagePart[] {
+  return noteParts(message).flatMap((part): MessagePart[] => ('note' in part ? [part] : quoteParts(part.text)))
 }

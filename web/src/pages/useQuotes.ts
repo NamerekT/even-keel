@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { ChatFeed } from './chatFeed.js'
 import { findQuote } from './quotePlace.js'
-import type { ReplyBlock } from './replyBlocks.js'
+import type { TextBlock } from './replyBlocks.js'
 
 /** How often a changing feed is searched again for the quotes it did not show. */
 const LOOK_MS = 200
@@ -11,7 +11,7 @@ const ACTIVE = 'reply-quote-active'
 
 export interface Quotes {
   /** Where the block's quote stands in the feed now; `anywhere` — looked for in the whole feed, not only in its entry. */
-  rangeOf: (block: ReplyBlock, anywhere?: boolean) => Range | null
+  rangeOf: (block: TextBlock, anywhere?: boolean) => Range | null
   /** The place of a quote just selected. */
   put: (id: string, range: Range) => void
 }
@@ -21,14 +21,14 @@ export interface Quotes {
  * drew its entry anew, and marked there through the CSS highlights, which change no nodes of the feed. `active` — the
  * block being written or pointed at, marked brighter. `anchor` — an element of the window, to hear the feed from.
  */
-export function useQuotes(anchor: RefObject<HTMLElement | null>, blocks: readonly ReplyBlock[], active: ReplyBlock | null): Quotes {
+export function useQuotes(anchor: RefObject<HTMLElement | null>, blocks: readonly TextBlock[], active: TextBlock | null): Quotes {
   const list = useContext(ChatFeed)?.list
   /** A range with the text it had; `null` — looked for and not there. */
   const known = useRef(new Map<string, { range: Range; text: string } | null>())
   const marks = useRef<Highlight[]>([])
 
   const put = (id: string, range: Range) => void known.current.set(id, { range, text: range.toString() })
-  const rangeOf = (block: ReplyBlock, anywhere = false): Range | null => {
+  const rangeOf = (block: TextBlock, anywhere = false): Range | null => {
     const last = known.current.get(block.id)
     if (last != null && last.range.toString() === last.text) return last.range
     if (last === null && !anywhere) return null

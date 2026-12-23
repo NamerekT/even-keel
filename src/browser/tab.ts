@@ -9,6 +9,8 @@ import { glideMs } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
 import { Person } from './person.js'
+import { Places } from './pick.js'
+import type { Box, NoShot } from './place.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
 import { TabFiles, type FileDeps } from './tab-files.js'
@@ -103,6 +105,7 @@ export class Tab {
   /** Who drives it now, a person or the agent. */
   readonly drive: Drive
   readonly person: Person
+  readonly places: Places
   /** The secrets the steps typed and the files they attached since the last answer, in words. */
   private readonly given: string[] = []
   private blind = false
@@ -146,6 +149,7 @@ export class Tab {
     this.files = new TabFiles(page, guard, files)
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
+    this.places = new Places({ page, hidden, collect: () => this.collect(), shot: (clip) => this.part(clip) })
     page.on('close', () => this.drive.close())
     page.on('crash', () => {
       this.broken = true
@@ -357,6 +361,15 @@ export class Tab {
     return { ...shot, person: this.person.told() }
   }
 
+  /** A picture of a part of what is seen, for a place the person points at. */
+  private async part(clip: Box): Promise<Buffer | NoShot> {
+    const clear = () => this.unseen().then(() => true, () => false)
+    if (!(await clear())) return 'secret'
+    const shot = await this.picture({ clip }).catch(() => undefined)
+    if (!(await clear())) return 'secret'
+    return shot?.data ?? 'failed'
+  }
+
   /** Refuses a picture of a page that shows a kept secret: the text of an answer is scrubbed, a picture cannot be. */
   private async unseen(): Promise<void> {
     if (!this.hidden.keeps) return
@@ -364,11 +377,12 @@ export class Tab {
     if (shown.some((text) => text === undefined || this.hidden.shows(text))) throw new BrowserRefused('the page shows a kept secret, so there is no picture of it: read it with tab_look, where the secret is hidden')
   }
 
-  private async picture(options: { on?: string; full?: boolean }): Promise<Shot> {
+  private async picture(options: { on?: string; full?: boolean; clip?: Box }): Promise<Shot> {
     const frames = this.page.frames()
     await Promise.all(frames.map((frame) => within(frame.evaluate(COVER).catch(() => {}), FRAME_MS)))
     const common = { type: 'jpeg' as const, quality: 80, style: coverStyle(this.blind), timeout: this.limits.snapshotMs }
     try {
+      if (options.clip !== undefined) return { data: await this.page.screenshot({ ...common, clip: options.clip }), note: 'a part of the tab' }
       if (options.on === undefined && options.full !== true) return { data: await this.page.screenshot(common), note: 'the visible part of the tab' }
       const page = (await this.page.evaluate('({ x: scrollX, y: scrollY, width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })')) as { x: number; y: number; width: number; height: number }
       let area = { x: 0, y: 0, width: page.width, height: page.height }

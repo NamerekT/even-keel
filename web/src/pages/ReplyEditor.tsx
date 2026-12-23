@@ -1,4 +1,5 @@
-import { useContext, useEffect, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { formatCombo, isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
@@ -7,6 +8,8 @@ import { fromLayerAbove } from '../ui/layers.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatFeed } from './chatFeed.js'
 import { sendsReply } from './chatKeys.js'
+import { ChatPlacesLink } from './chatPlaces.js'
+import { isPlace } from './replyBlocks.js'
 import { useFieldGlide } from './useFieldGlide.js'
 import type { RepliesState } from './useReplies.js'
 import './replyBlocks.css'
@@ -23,7 +26,8 @@ interface Props {
 /**
  * The window a reply is written in, at its quote in the feed (BTN-2218); over the message box when the feed has no such
  * place. It does not live by the selection, which its field takes away with the focus, and stays while the feed scrolls.
- * It hangs by its edge at the quote and only the other one moves as the text grows (BTN-2277).
+ * It hangs by its edge at the quote and only the other one moves as the text grows (BTN-2277). A remark to a place of a
+ * page (BTN-2222) is written at that place, over the page beside the chat.
  * A press outside, the focus gone elsewhere and Escape close it with the text kept. Keyed by the block.
  */
 export function ReplyEditor({ replies, reason }: Props) {
@@ -35,12 +39,16 @@ export function ReplyEditor({ replies, reason }: Props) {
   const coarsePointer = useCoarsePointer()
   const repliesRef = useRef(replies)
   repliesRef.current = replies
+  const places = useContext(ChatPlacesLink)
+  const [lost, setLost] = useState(false)
+  const placed = useRef(() => {})
 
   useLayoutEffect(() => {
     const node = element.current!
     const field = area.current!
     node.showPopover()
     const place = () => {
+      setLost(repliesRef.current.lost())
       const look = getComputedStyle(field)
       const padding = (parseFloat(look.paddingTop) || 0) + (parseFloat(look.paddingBottom) || 0)
       // Not from `offsetHeight`: two heights rounded apart differ by a pixel as the field glides, and the side may turn on it.
@@ -52,6 +60,7 @@ export function ReplyEditor({ replies, reason }: Props) {
       node.style.bottom = side === 'above' ? `${document.documentElement.clientHeight - edge}px` : 'auto'
       node.style.setProperty('--reply-rows', String(rows))
     }
+    placed.current = place
     place()
     field.focus({ preventScroll: true })
     field.setSelectionRange(field.value.length, field.value.length)
@@ -65,7 +74,9 @@ export function ReplyEditor({ replies, reason }: Props) {
     // Still before the paint of the change it tells of; a frame later the window would be seen in its old place.
     const sizes = new ResizeObserver(place)
     if (list?.current) sizes.observe(list.current)
+    const off = places?.subscribe(moved)
     return () => {
+      off?.()
       cancelAnimationFrame(frame)
       sizes.disconnect()
       document.removeEventListener('scroll', moved, true)
@@ -74,11 +85,26 @@ export function ReplyEditor({ replies, reason }: Props) {
     }
   }, [])
 
+  // The picture of a lost place makes the window taller.
+  useLayoutEffect(() => placed.current(), [lost])
+
+  const shot = writing !== null && isPlace(writing.block) && lost ? writing.block.shot : undefined
+  const [shotUrl, setShotUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (shot === undefined) return
+    const url = URL.createObjectURL(shot)
+    setShotUrl(url)
+    return () => {
+      setShotUrl(null)
+      URL.revokeObjectURL(url)
+    }
+  }, [shot])
+
   const glide = useFieldGlide(slot)
 
-  /** The window itself and the blocks, whose press opens another reply or closes this one by itself. */
+  /** The window itself, and the blocks and the marks on a page, whose press opens another reply or closes this one by itself. */
   const own = (target: EventTarget | null) =>
-    target instanceof Element && (element.current?.contains(target) === true || target.closest('.chat__reply-list') !== null)
+    target instanceof Element && (element.current?.contains(target) === true || target.closest('.chat__reply-list, .live-mark') !== null)
   useEffect(() => {
     const down = (event: PointerEvent) => {
       if (!own(event.target) && !fromLayerAbove(element.current, event.target)) repliesRef.current.close()
@@ -90,6 +116,8 @@ export function ReplyEditor({ replies, reason }: Props) {
   if (writing === null) return null
   const kept = blocks.some((each) => each.id === writing.block.id)
   const words = t.session.chat.selection
+  const onPage = isPlace(writing.block)
+  const { window: label, placeholder } = onPage ? words.place : words
   const keys = (label: string, combo: string): ReactNode => (
     <>
       <span>{label}</span>
@@ -102,12 +130,12 @@ export function ReplyEditor({ replies, reason }: Props) {
     event.stopPropagation()
     replies.escape()
   }
-  return (
+  const dialog = (
     <div
       ref={element}
       popover="manual"
       role="dialog"
-      aria-label={words.window}
+      aria-label={label}
       className="reply-editor"
       onKeyDown={keyDown}
       onBlur={(event: FocusEvent) => {
@@ -115,7 +143,16 @@ export function ReplyEditor({ replies, reason }: Props) {
         if (event.relatedTarget !== null && !own(event.relatedTarget) && !fromLayerAbove(element.current, event.relatedTarget)) replies.close()
       }}
     >
-      <p className="reply-editor__quote">{writing.block.quote}</p>
+      <div className="reply-editor__head">
+        {replies.writingAt !== null && <span className="place-number">{replies.writingAt}</span>}
+        <p className="reply-editor__quote">{writing.block.quote}</p>
+      </div>
+      {onPage && lost && (
+        <div className="reply-editor__lost">
+          {shot !== undefined && <img src={shotUrl ?? undefined} alt={words.place.shot} />}
+          <p>{words.place.lost}</p>
+        </div>
+      )}
       <div ref={slot} className="reply-editor__field">
         <textarea
           ref={area}
@@ -123,8 +160,8 @@ export function ReplyEditor({ replies, reason }: Props) {
           rows={1}
           // Not `value`: a render of the feed between a letter and its `input` event would write the text without it.
           defaultValue={writing.block.reply}
-          placeholder={words.placeholder}
-          aria-label={words.placeholder}
+          placeholder={placeholder}
+          aria-label={placeholder}
           onChange={(event) => {
             replies.type(event.target.value)
             glide()
@@ -165,4 +202,6 @@ export function ReplyEditor({ replies, reason }: Props) {
       </div>
     </div>
   )
+  // A chat folded to a bubble would keep the window of a remark hidden inside itself.
+  return onPage ? createPortal(dialog, replies.root()) : dialog
 }

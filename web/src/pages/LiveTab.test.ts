@@ -27,6 +27,8 @@ const PAGE: PageState = {
   cursor: null,
   selection: '',
   failed: null,
+  under: null,
+  spots: [],
 }
 const FRAME = { info: { width: 800, height: 600, scale: 1 }, jpeg: new Uint8Array([1]) }
 

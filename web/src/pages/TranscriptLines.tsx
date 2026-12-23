@@ -1,6 +1,7 @@
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { memo, useEffect, useId, useState } from 'react'
 import type { Ask } from '../../../src/sessions/ask.js'
+import { plainNotes, type PageNote } from '../../../src/sessions/page-note.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatFullTime, formatLineTime, formatSavedTokens } from '../format.js'
 import { say, t } from '../i18n/index.js'
@@ -15,12 +16,13 @@ import { MessageMenu } from './MessageMenu.js'
 import { PeerLine } from './PeerLine.js'
 import { ShareCard } from './ShareCard.js'
 import { SignInCard, type SignInEntry } from './SignInCard.js'
-import { SentFiles, Thumbs } from './Thumbs.js'
+import { InboxThumb, SentFiles, Thumbs } from './Thumbs.js'
 import { isReply, type FeedMark } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
 import type { FeedEntry } from './toolGroups.js'
 import { isAgentText } from './turnEnds.js'
-import { quoteParts } from './chatQuote.js'
+import { messageParts, type MessagePart } from './chatQuote.js'
+import { fileName } from './feedLine.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 
 /** A user's message longer than this is folded, like the task prompt a session starts with. */
@@ -85,7 +87,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
           <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at}>
             {isReply(entry.line) ? (
               <span className="transcript__stamp">
-                <CopyMessage text={entry.line.text} fade />
+                <CopyMessage text={plainNotes(entry.line.text)} fade />
                 {mark !== undefined && <DeliveryMark delivery={mark.delivery} reason={mark.reason} at={entry.line.at} />}
                 <AgoTime at={entry.line.at} />
               </span>
@@ -233,13 +235,18 @@ interface BubbleProps {
 export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
-  const long = text.split('\n').length > FOLD_LINES || text.length > FOLD_CHARS
-  const parts = quoteParts(text)
+  const read = plainNotes(text)
+  const long = read.split('\n').length > FOLD_LINES || read.length > FOLD_CHARS
+  const parts = messageParts(text)
+  const shots = parts.flatMap((part) => ('note' in part && part.note.shot !== null ? [part.note.shot] : []))
+  const others = shots.length === 0 ? files : files.filter((file) => !shots.includes(sentName(file)))
   // A quote of the feed (BTN-2028) is drawn as a quote, not as lines of `>`.
-  const words = parts.some((part) => part.quote) ? (
+  const words = parts.some((part) => 'note' in part || part.quote) ? (
     <div className="transcript__plain bubble__text bubble__text--quoted">
       {parts.map((part, index) =>
-        part.quote ? (
+        'note' in part ? (
+          <PageNoteLine key={index} note={part.note} words={wordsAt(parts[index + 1])} files={files} media={media} onOpen={onOpen} />
+        ) : 'note' in (parts[index - 1] ?? {}) && !part.quote ? null : part.quote ? (
           <blockquote key={index} className="bubble__quote">
             <RefText text={part.text} />
           </blockquote>
@@ -256,14 +263,37 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
     </span>
   )
   return (
-    <div className={`bubble${text !== '' && files.length > 0 ? ' bubble--split' : ''}`}>
+    <div className={`bubble${text !== '' && others.length > 0 ? ' bubble--split' : ''}`}>
       {text !== '' && (long ? <FoldBody id={bodyId} open={open} preview>{words}</FoldBody> : words)}
       {long && (
         <FoldToggle className="bubble__more" aria-controls={bodyId} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? t.session.showLess : t.session.showMore}
         </FoldToggle>
       )}
-      <SentFiles files={files} media={media} onOpen={onOpen} />
+      <SentFiles files={others} media={media} onOpen={onOpen} />
+    </div>
+  )
+}
+
+/** The name a file was sent under: the inbox numbers a repeated one. */
+const sentName = (file: string): string => fileName(file).replace(/ \(\d+\)(?=\.[^.]+$)/, '')
+
+/** The person's own words right under a place. */
+const wordsAt = (part: MessagePart | undefined): string | null => (part === undefined || 'note' in part || part.quote ? null : part.text)
+
+/** A place of a page in a sent message (BTN-2222): its number, its picture or what it is, and what was said of it. What the agent alone needs is not shown. */
+function PageNoteLine({ note, words, files, media, onOpen }: { note: PageNote; words: string | null } & Pick<BubbleProps, 'files' | 'media' | 'onOpen'>) {
+  const file = note.shot === null ? undefined : files.find((each) => sentName(each) === note.shot)
+  const place = file === undefined ? undefined : media.byFile.get(file)
+  return (
+    <div className="bubble__place">
+      <span className="place-number">{note.n}</span>
+      {place === undefined ? <span className="bubble__place-name">{note.of}</span> : <InboxThumb unnamed item={media.items[place]!} onOpen={() => onOpen(place)} />}
+      {words !== null && (
+        <p className="bubble__words">
+          <RefText text={words} />
+        </p>
+      )}
     </div>
   )
 }

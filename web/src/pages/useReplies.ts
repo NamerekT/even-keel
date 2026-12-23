@@ -1,11 +1,14 @@
-import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
+import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { ChatFeed } from './chatFeed.js'
+import { ChatPlacesLink, type FieldMark } from './chatPlaces.js'
+import { quoteBlock } from './chatQuote.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { placeOf } from './quotePlace.js'
-import { newBlockId, type ReplyBlock } from './replyBlocks.js'
+import { isPlace, newBlockId, numbersOf, type PlaceBlock, type ReplyBlock, type TextBlock } from './replyBlocks.js'
 import type { Selected } from './SelectionReply.js'
-import { textRects, windowSpot } from './selectionSpot.js'
+import { EDGE, textRects, windowSpot } from './selectionSpot.js'
+import { useOpenTab } from './useChatPanel.js'
 import { useQuotes } from './useQuotes.js'
 
 /** What opens the window of a new reply: "Reply" at a selection of the feed. */
@@ -35,10 +38,13 @@ const NONE: Replies = { blocks: [], onKeep: () => {}, onDrop: () => {} }
  * The reply blocks over the field and the window one is written in (BTN-2218). Whatever closes the window keeps what was
  * typed; only the bin and the block's own ✕ drop it, and a new reply left with no words. The text goes to the draft as
  * the window closes, not at each letter, and only when it changed: a block that was sent meanwhile does not come back.
+ * A remark to a place of a page (BTN-2222) is a block like the others: its place is known through `ChatPlaces`.
  */
-export function useReplies(given: Replies | undefined, box: RefObject<HTMLElement | null>, command: RefObject<CommandTextHandle | null>) {
+export function useReplies(given: Replies | undefined, box: RefObject<HTMLElement | null>, command: RefObject<CommandTextHandle | null>, attach: (files: File[]) => void) {
   const { blocks, onKeep, onDrop, handle } = given ?? NONE
   const feed = useContext(ChatFeed)
+  const places = useContext(ChatPlacesLink)
+  const openTab = useOpenTab()
   const [writing, setWriting] = useState<Writing | null>(null)
   const [pointed, setPointed] = useState<string | null>(null)
   /** The same as `writing`, read by what runs between two renders. */
@@ -51,7 +57,10 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
   blocksRef.current = blocks
 
   const active = writing?.block ?? blocks.find((each) => each.id === pointed) ?? null
-  const { rangeOf, put } = useQuotes(box, blocks, active)
+  const quotes = useMemo(() => blocks.filter((each): each is TextBlock => !isPlace(each)), [blocks])
+  const { rangeOf, put } = useQuotes(box, quotes, active === null || isPlace(active) ? null : active)
+  /** The last way to a place: a later one, or a press elsewhere, calls it off. */
+  const going = useRef(0)
 
   /** `asked` — by Enter or a button: a quote with no words under it is kept too. */
   const save = (asked = false) => {
@@ -64,6 +73,7 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
     last.keep({ ...last.block, reply })
   }
   const close = (asked = false) => {
+    going.current += 1
     save(asked)
     set(null)
   }
@@ -71,7 +81,10 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
   useLayoutEffect(() => {
     // Another draft came under the open window: what it held went to its own.
     if (now.current !== null && now.current.keep !== onKeep) set(null)
-    return () => save()
+    return () => {
+      going.current += 1
+      save()
+    }
   }, [onKeep])
   useEffect(() => {
     const leave = () => save()
@@ -84,22 +97,92 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
       close()
       const list = feed?.list.current ?? null
       const place = list === null ? undefined : placeOf(range, list)
-      const block: ReplyBlock = { id: newBlockId(), kind: 'text', quote: text, reply: '', ...(place && { place }) }
+      const block: TextBlock = { id: newBlockId(), kind: 'text', quote: text, reply: '', ...(place && { place }) }
       put(block.id, range)
       set({ block, reply: '', saved: null, keep: onKeep })
     },
   }))
 
   const blockButton = (id: string) => box.current?.querySelector<HTMLElement>(`[data-reply="${CSS.escape(id)}"]`)
+  const openAgain = (block: ReplyBlock) => set({ block, reply: block.reply, saved: block.reply, keep: onKeep })
+  const toPlace = async (block: PlaceBlock) => {
+    const way = going.current
+    const { tab, on } = block
+    if (places !== null && places.whereIs(block)?.seen !== true) {
+      if (places.tab?.ref !== tab.ref) openTab({ kind: 'page', ref: tab.ref, title: tab.title, url: on.url })
+      await places.arrive(block)
+      if (going.current !== way) return
+    }
+    openAgain(blocksRef.current.find((each) => each.id === block.id) ?? block)
+  }
+  const press = (block: ReplyBlock) => {
+    const open = now.current?.block.id
+    close()
+    if (open === block.id) {
+      if (document.activeElement !== blockButton(block.id)) command.current?.focus()
+      return
+    }
+    if (isPlace(block)) return void toPlace(block)
+    const range = rangeOf(block, true)
+    openAgain(block)
+    if (range !== null && textRects(range).length > 0) feed?.reveal(() => range.getBoundingClientRect())
+  }
+
+  // The place written about has its number before it is in the draft.
+  const all = writing === null || blocks.some((each) => each.id === writing.block.id) ? blocks : [...blocks, writing.block]
+  const marks = useMemo(() => {
+    const numbers = numbersOf(all)
+    return all.filter(isPlace).map((each): FieldMark => ({ id: each.id, ref: each.tab.ref, anchor: each.on.anchor, n: numbers.get(each.id)!, words: each.reply === '' ? each.quote : each.reply }))
+  }, [blocks, writing?.block])
+  const latest = { press, close, quote: (text: string) => command.current?.quote(quoteBlock(text) ?? ''), attach }
+  const latestRef = useRef(latest)
+  latestRef.current = latest
+  const listed = given !== undefined
+  useLayoutEffect(() => {
+    if (places === null || !listed) return
+    return places.setField({
+      marks,
+      active: active?.id ?? null,
+      start: (block) => {
+        latestRef.current.close()
+        set({ block, reply: '', saved: null, keep: onKeep })
+      },
+      open: (id) => {
+        const block = now.current?.block.id === id ? now.current.block : blocksRef.current.find((each) => each.id === id)
+        if (block !== undefined) latestRef.current.press(block)
+      },
+      point: setPointed,
+      quote: (text) => latestRef.current.quote(text),
+      attach: (files) => latestRef.current.attach(files),
+    })
+  }, [places, listed, marks, active?.id, onKeep])
 
   return {
     blocks,
     writing,
-    /** Why the window stands where it does: the quote's lines, the feed's visible part, the message box. */
+    /** The number of the place written about. */
+    writingAt: marks.find((each) => each.id === writing?.block.id)?.n ?? null,
+    /** The window the chat is in: a chat folded away takes nothing inside itself. */
+    root: () => box.current?.closest('dialog') ?? document.body,
+    /** Why the window stands where it does: the quote's lines or the place on the page, the visible part of the feed or of the page, the message box. */
     spot: (size: Parameters<typeof windowSpot>[1]) => {
-      const range = now.current === null ? null : rangeOf(now.current.block)
+      const block = now.current?.block
       const field = box.current?.getBoundingClientRect() ?? new DOMRect()
+      if (block !== undefined && isPlace(block)) {
+        const at = places?.whereIs(block)?.box ?? null
+        const view = places?.tab?.view() ?? null
+        if (at !== null && view !== null) return windowSpot([at], size, view, field)
+        // A chat folded away has no field on view.
+        const hidden = view !== null && box.current?.closest('[inert]') != null
+        return windowSpot([], size, field, hidden ? new DOMRect(view.left + EDGE, view.bottom, 0, 0) : field)
+      }
+      const range = block === undefined ? null : rangeOf(block)
       return windowSpot(range === null ? [] : textRects(range), size, feed?.list.current?.getBoundingClientRect() ?? field, field)
+    },
+    /** The place written about is not on the page now. */
+    lost: () => {
+      const block = now.current?.block
+      return block !== undefined && isPlace(block) && (places?.whereIs(block)?.box ?? null) === null
     },
     /** No render: the window's field holds its own text. */
     type: (reply: string) => {
@@ -107,18 +190,8 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
     },
     point: setPointed,
     close,
-    /** The block's press: its reply opens at the quote's place in the feed, or closes when it is the open one. */
-    press: (block: ReplyBlock) => {
-      const open = now.current?.block.id
-      close()
-      if (open === block.id) {
-        if (document.activeElement !== blockButton(block.id)) command.current?.focus()
-        return
-      }
-      const range = rangeOf(block, true)
-      set({ block, reply: block.reply, saved: block.reply, keep: onKeep })
-      if (range !== null && textRects(range).length > 0) feed?.reveal(() => range.getBoundingClientRect())
-    },
+    /** The block's press: its reply opens at the quote's place in the feed or on the page, or closes when it is the open one. */
+    press,
     /** Drops the block; `keys` — from the keyboard, so the focus goes on to the block in its place, else to the field. */
     drop: (id: string, keys: boolean) => {
       const at = blocks.findIndex((each) => each.id === id)
