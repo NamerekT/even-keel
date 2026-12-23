@@ -106,3 +106,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The offer of the browser for a local site
 
 - **Step 103** (BTN-2225): the new table `site_offers`, empty at the update: the chat that showed a project's hint and whether it was closed for good. Sample `database-v103/`. Test `database-site-offers.test.ts`.
+
+### The size of an attached picture
+
+- **Step 104** (BTN-2255): `builtin_files.width` and `height`, pixels as a browser shows the picture (`docs/trackers/builtin.md`, "The size of a picture"); null — not read yet, as on every file from before the step; 0 — read, and the file has none. Sample `database-v104/`: one picture with its size, one not read. Test `database-files.test.ts`.

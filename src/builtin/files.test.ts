@@ -94,6 +94,36 @@ describe('attachments', { timeout: SLOW }, () => {
     expect(await files.read(task, picture.sha256)).toMatchObject({ type: 'image/png', name: undefined })
   })
 
+  describe('the size of a picture (BTN-2255)', () => {
+    const drawing = (width: number, height: number) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`)
+    const listed = async (of = task) => (await files.list(of)).map((each) => [each.name, each.picture])
+
+    it('is kept with the upload, and a file without one is known to have none', async () => {
+      await files.add(task, { name: 'a.svg', type: 'image/svg+xml', bytes: drawing(1600, 900) })
+      await files.addBySession(task, [{ name: 'b.txt', type: 'text/plain', bytes: Buffer.from('log') }])
+      expect((await store.files(task)).map((each) => [each.name, each.picture])).toEqual([['a.svg', { width: 1600, height: 900 }], ['b.txt', null]])
+    })
+
+    it('of a file from before is read at the first listing and kept for every task with it, moving no version', async () => {
+      const other = { project: ABC, number: await store.create({ project: ABC, title: 'Accept the second input format' }) }
+      const picture = await files.add(task, { name: 'a.svg', type: 'image/svg+xml', bytes: drawing(1600, 900) })
+      await files.add(other, { name: 'b.svg', type: 'image/svg+xml', bytes: drawing(1600, 900) })
+      await db.exec('update builtin_files set width = null, height = null')
+      const before = (await store.get(task))!.version
+      expect(await listed()).toEqual([['a.svg', { width: 1600, height: 900 }]])
+      expect((await store.get(task))!.version).toBe(before)
+      rmSync(join(dir, picture.sha256))
+      expect(await listed(other)).toEqual([['b.svg', { width: 1600, height: 900 }]])
+    })
+
+    it('of a file gone from the disk stays unread', async () => {
+      const picture = await files.add(task, { name: 'a.svg', type: 'image/svg+xml', bytes: drawing(1600, 900) })
+      await db.exec('update builtin_files set width = null, height = null')
+      rmSync(join(dir, picture.sha256))
+      expect(await listed()).toEqual([['a.svg', undefined]])
+    })
+  })
+
   describe('the ceiling of what sessions put into a task (BTN-2205)', () => {
     const MB = 1024 * 1024
     const near = { name: 'big.mp4', type: 'video/mp4', size: 100 * MB - 20, sha256: 'c'.repeat(64) }

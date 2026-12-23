@@ -5,6 +5,7 @@ import { taskCeiling } from '../tracker/attach-refusal.js'
 import type { LabelChange } from '../tracker/labels.js'
 import { compareBuiltinMilestones, labelColor, uniqueNames, TODO, type BuiltinMilestone, type CommentAuthor, type RelationKind } from './model.js'
 import { closesLoop, laterBlocker } from './links.js'
+import type { PictureSize } from './picture-size.js'
 import { runFields, type TaskRun } from '../sessions/runs.js'
 import type { ChangeAuthor, ChangeField, TaskChange } from '../tracker/history.js'
 import { lineDiff } from './diff.js'
@@ -22,13 +23,16 @@ import {
 
 import {
   estimateOf, FILE_COLUMNS, fileOf, normal, priorityOf, readClosed, readProjectHeads, readTaskHeads, readTasks, shown, statusOf, TASK_COLUMNS, titleOf,
-  type BuiltinComment, type ClosedRows, type BuiltinFile, type BuiltinTask, type BuiltinTaskHead, type FieldEdit, type NewBuiltinTask, type TaskKey, type TaskRow,
+  type BuiltinComment, type ClosedRows, type BuiltinFile, type BuiltinTask, type BuiltinTaskHead, type FieldEdit, type FileRow, type NewBuiltinTask, type TaskKey, type TaskRow,
 } from './task-rows.js'
 
 export type { BuiltinComment, BuiltinFile, BuiltinTask, BuiltinTaskHead, FieldEdit, NewBuiltinTask, TaskKey } from './task-rows.js'
 
-type FileRow = BuiltinFile
 type NewFileRow = Omit<BuiltinFile, 'id' | 'at'>
+
+/** `width` and `height` as `FileRow` keeps them. */
+const sidesOf = (picture: PictureSize | null | undefined): [number | null, number | null] =>
+  picture === undefined ? [null, null] : [picture?.width ?? 0, picture?.height ?? 0]
 
 /** Bytes the task has already, whoever attached them, take no more room; neither does the same file named twice. */
 async function refuseOverCeiling(db: Db | Tx, task: string | null, files: readonly NewFileRow[], ceiling: number): Promise<void> {
@@ -385,9 +389,9 @@ export class BuiltinStore {
       let fresh = false
       for (const file of files) {
         const { rows } = await tx.query<FileRow>(
-          `insert into builtin_files (id, task_id, name, type, size, sha256, at, by_session) values ($1, $2, $3, $4, $5, $6, $7, $8)
+          `insert into builtin_files (id, task_id, name, type, size, sha256, at, by_session, width, height) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             on conflict (task_id, sha256) do nothing returning ${FILE_COLUMNS}`,
-          [randomUUID(), row.id, file.name, file.type, file.size, file.sha256, this.stamp(), ceiling !== undefined],
+          [randomUUID(), row.id, file.name, file.type, file.size, file.sha256, this.stamp(), ceiling !== undefined, ...sidesOf(file.picture)],
         )
         if (rows[0] !== undefined) {
           made.push(fileOf(rows[0]))
@@ -425,6 +429,11 @@ export class BuiltinStore {
     if (row === undefined) return []
     const { rows } = await this.db.query<FileRow>(`select ${FILE_COLUMNS} from builtin_files where task_id = $1 order by at, id`, [row.id])
     return rows.map(fileOf)
+  }
+
+  /** Keeps the size read from the bytes on every record of them without one; no change of a task, so no version moves. */
+  async sizeFiles(sha256: string, picture: PictureSize | null): Promise<void> {
+    await this.db.query('update builtin_files set width = $2, height = $3 where sha256 = $1 and width is null', [sha256, ...sidesOf(picture)])
   }
 
   /** The name an attachment of these bytes has in the task, if any. */

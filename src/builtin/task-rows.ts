@@ -2,6 +2,7 @@ import { fail } from '../notice/notice.js'
 import type { Db } from '../storage/database.js'
 import { PRIORITIES, type TaskPriority, type TaskStatus } from '../tracker/model.js'
 import { BUILTIN_STATUSES, builtinStatus, type BuiltinMilestone, type CommentAuthor, type RelationKind } from './model.js'
+import type { PictureSize } from './picture-size.js'
 
 /** A task of the built-in tracker: its project's id and its number there. */
 export interface TaskKey {
@@ -57,7 +58,12 @@ export interface BuiltinFile {
   size: number
   sha256: string
   at: string
+  /** `null` — the file has no size to show it at; absent — not read yet (BTN-2255). */
+  picture?: PictureSize | null
 }
+
+/** `width` and `height` are null until read and 0 when the file has none. */
+export type FileRow = Omit<BuiltinFile, 'picture'> & { width: number | null; height: number | null }
 
 export interface NewBuiltinTask {
   project: string
@@ -113,9 +119,13 @@ export interface TaskRow {
 }
 
 export const TASK_COLUMNS = 'id, project_id, number, title, description, description_rev, status, priority, milestone_id, parent_id, version, created_at, updated_at'
-export const FILE_COLUMNS = 'id, name, type, size::float8 as size, sha256, at'
+export const FILE_COLUMNS = 'id, name, type, size::float8 as size, sha256, at, width, height'
 
-export const fileOf = (row: BuiltinFile): BuiltinFile => ({ id: row.id, name: row.name, type: row.type, size: Number(row.size), sha256: row.sha256, at: row.at })
+export const fileOf = ({ width, height, ...row }: FileRow): BuiltinFile => ({
+  ...row,
+  size: Number(row.size),
+  ...(width === null || height === null ? {} : { picture: width > 0 && height > 0 ? { width, height } : null }),
+})
 
 /** A task without its description: what a list of tasks shows. */
 export type BuiltinTaskHead = Omit<BuiltinTask, 'description'>

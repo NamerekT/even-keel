@@ -1,13 +1,13 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BuiltinFiles } from '../builtin/files.js'
 import { BuiltinStore } from '../builtin/store.js'
 import { CHECK_FILE } from './backup.js'
 import { rowsOf } from './copy.js'
 import { ABC } from './database.fixture.js'
-import { DATABASE_VERSION, databaseVersion, openDatabase, SQLITE_VERSIONS, STEPS } from './database.js'
+import { DATABASE_VERSION, databaseVersion, openDatabase, SQLITE_VERSIONS, STEPS, type Db } from './database.js'
 import { databaseDirOf, dataDirOf, filesDirOf } from './owner.js'
 import { copyOfSaved, savedRows, savedRowsDirOf, saveRowsBeforeSteps, takeStartFailure } from './saved-rows.js'
 
@@ -15,11 +15,11 @@ const OLD = DATABASE_VERSION - 2
 const oldSteps = STEPS.slice(0, OLD - SQLITE_VERSIONS)
 
 /** A state folder whose database is at `OLD`. */
-async function oldState(fill: (store: BuiltinStore, files: string) => Promise<void> = async () => {}) {
+async function oldState(fill: (store: BuiltinStore, files: string, db: Db) => Promise<void> = async () => {}) {
   const stateDir = mkdtempSync(join(tmpdir(), 'ek-saved-'))
   const dataDir = dataDirOf(databaseDirOf(stateDir))
   const db = await openDatabase(dataDir, oldSteps)
-  await fill(new BuiltinStore(db), filesDirOf(databaseDirOf(stateDir)))
+  await fill(new BuiltinStore(db), filesDirOf(databaseDirOf(stateDir)), db)
   const rows = await rowsOf(db)
   await db.close()
   return { stateDir, dataDir, rows }
@@ -87,9 +87,17 @@ describe('the rows saved before the schema steps', { timeout: 120_000 }, () => {
   })
 
   it('become a checked copy without the service, which opens at the old schema; the file stays', async () => {
-    const { stateDir, dataDir } = await oldState(async (store, files) => {
-      const number = await store.create({ project: ABC, title: 'With files' })
-      await new BuiltinFiles(store, files).add({ project: ABC, number }, { name: 'kept.txt', type: 'text/plain', bytes: Buffer.from('kept') })
+    // The attachment is written by hand: the store's own queries name the columns of later steps.
+    const { stateDir, dataDir } = await oldState(async (store, files, db) => {
+      const bytes = Buffer.from('kept')
+      const sha256 = createHash('sha256').update(bytes).digest('hex')
+      await store.create({ project: ABC, title: 'With files' })
+      mkdirSync(files, { recursive: true })
+      writeFileSync(join(files, sha256), bytes)
+      await db.query(
+        `insert into builtin_files (id, task_id, name, type, size, sha256, at) select 'f1', id, 'kept.txt', 'text/plain', $1, $2, created_at from builtin_tasks`,
+        [bytes.length, sha256],
+      )
     })
     await (await openDatabase(dataDir, STEPS, saveRowsBeforeSteps(stateDir, () => {}))).close()
     const [saved] = savedRows(stateDir)
@@ -100,7 +108,7 @@ describe('the rows saved before the schema steps', { timeout: 120_000 }, () => {
     expect(existsSync(saved!.file)).toBe(true)
     const restored = await openDatabase(dataDirOf(dir), oldSteps)
     expect(await databaseVersion(restored)).toBe(OLD)
-    expect(await new BuiltinStore(restored).files({ project: ABC, number: 1 })).toHaveLength(1)
+    expect((await restored.query('select name from builtin_files')).rows).toEqual([{ name: 'kept.txt' }])
     await restored.close()
     await expect(copyOfSaved(join(stateDir, 'missing.json'), join(stateDir, 'other'), stateDir)).rejects.toThrow(/missing\.json/)
   })

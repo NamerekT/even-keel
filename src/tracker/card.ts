@@ -66,6 +66,9 @@ export interface TaskAttachment {
   type: string
   /** bytes; 0 when the tracker does not say */
   size: number
+  /** A picture's own size, pixels: the page holds its place in a text before it loads. Only the built-in tracker gives it (BTN-2255). */
+  width?: number
+  height?: number
   /** A link the browser opens itself; `null` — the file goes through the service (`TaskSource.file`). */
   url: string | null
   /** The file's absolute path on this machine: only the built-in tracker gives it, for sessions to read (BTN-773). */

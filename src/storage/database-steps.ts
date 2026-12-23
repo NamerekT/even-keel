@@ -593,4 +593,10 @@ export const STEPS: readonly string[] = [
     closed     boolean not null
   );
   `,
+  // The size a browser shows an attached picture at (BTN-2255, `docs/trackers/builtin.md`, "The size of a picture"),
+  // pixels. Null — not read yet, as on every file from before; 0 — read, and the file has none.
+  `
+  alter table builtin_files add column width integer;
+  alter table builtin_files add column height integer;
+  `,
 ]
