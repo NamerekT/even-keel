@@ -89,8 +89,10 @@
   line-height: 1.2;
 }
 
+/* Cut with an ellipsis, the descenders still drawn under the 1.2 line box. */
 .chat-packages__label {
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 0.4em;
   font-size: var(--text-14);
   text-overflow: ellipsis;
   white-space: nowrap;
