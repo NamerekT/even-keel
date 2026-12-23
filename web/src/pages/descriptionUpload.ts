@@ -1,16 +1,11 @@
 /** What stands in the description while file `n` uploads; the number keeps two uploads of one name apart. */
 export const uploadMark = (label: string, n: number): string => `![${escaped(label)}](#upload-${n})`
 
-/** `piece` over the selection `from`…`to`; no caret (the visual editor was open) — a paragraph of its own at the end. */
-export function inserted(text: string, from: number | null, to: number | null, piece: string): { text: string; end: number } {
-  if (from === null) {
-    const head = text.trimEnd()
-    const next = head === '' ? piece : `${head}\n\n${piece}`
-    return { text: next, end: next.length }
-  }
-  const next = text.slice(0, from) + piece + text.slice(to ?? from)
-  return { text: next, end: from + piece.length }
-}
+/** `piece` over the selection `from`…`to` of the Markdown field. */
+export const inserted = (text: string, from: number, to: number, piece: string): { text: string; end: number } => ({
+  text: text.slice(0, from) + piece + text.slice(to),
+  end: from + piece.length,
+})
 
 /** The upload's mark replaced by what it came to; a mark the user already deleted leaves the text as it is. */
 export const settled = (text: string, mark: string, final: string): string => text.replace(mark, () => final)

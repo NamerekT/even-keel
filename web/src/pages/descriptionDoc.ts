@@ -2,10 +2,12 @@ import { getSchema, type AnyExtension, type JSONContent } from '@tiptap/core'
 import Code from '@tiptap/extension-code'
 import CodeBlock from '@tiptap/extension-code-block'
 import { OrderedList, TaskItem, TaskList } from '@tiptap/extension-list'
+import Paragraph from '@tiptap/extension-paragraph'
 import { renderTableToMarkdown, Table, TableKit } from '@tiptap/extension-table'
 import { MarkdownManager } from '@tiptap/markdown'
 import { DOMParser as SchemaParser } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
+import { DescriptionPicture } from './descriptionPicture.js'
 import { lossIn, readingOf, type PreviewLoss } from './descriptionLoss.js'
 
 /** A fence one backtick longer than any run inside the code, so a block holding ``` survives (CommonMark, 4.5). */
@@ -34,6 +36,14 @@ export function compactTable(markdown: string): string {
     .join('\n')
 }
 
+/** The stock paragraph gives a picture alone in it as a block of its own; here a picture always stands in a line. */
+const LineParagraph = Paragraph.extend({
+  parseMarkdown(token, helpers) {
+    if (token.tokens?.length === 1 && token.tokens[0]!.type === 'image') return helpers.createNode('paragraph', undefined, helpers.parseInline(token.tokens))
+    return this.parent!(token, helpers)
+  },
+})
+
 /** Read by marked's rule and, as a bullet list, item by item: the stock parser takes a tight item's text as letters, `**` and all. */
 const CommonOrderedList = OrderedList.extend({
   markdownTokenizer: { name: 'orderedList', level: 'block', start: () => -1, tokenize: () => undefined },
@@ -48,11 +58,12 @@ const CommonOrderedList = OrderedList.extend({
  * What the visual editor holds. Inline code may sit inside bold or a link (`**see `x`**`), which the stock mark excludes;
  * underline has no Markdown and is left out. An ordered list is read by marked's own CommonMark list rule, as a bullet list
  * is: the stock tokenizer cuts a continuation line's indent short of the marker's `.`, so every block of an item after its
- * second gained a space on each save, and code inside an item was lost.
+ * second gained a space on each save, and code inside an item was lost. `nameless` names a picture without a text.
  */
-export function descriptionExtensions(extra: AnyExtension[] = []): AnyExtension[] {
+export function descriptionExtensions(extra: AnyExtension[] = [], nameless = ''): AnyExtension[] {
   return [
-    StarterKit.configure({ code: false, codeBlock: false, underline: false, orderedList: false, link: { openOnClick: false, autolink: true, linkOnPaste: true } }),
+    StarterKit.configure({ code: false, codeBlock: false, underline: false, orderedList: false, paragraph: false, link: { openOnClick: false, autolink: true, linkOnPaste: true } }),
+    LineParagraph,
     CommonOrderedList,
     Code.extend({ excludes: '' }),
     CodeBlock.extend({
@@ -68,6 +79,7 @@ export function descriptionExtensions(extra: AnyExtension[] = []): AnyExtension[
     }),
     TaskList,
     TaskItem.configure({ nested: true }),
+    DescriptionPicture.configure({ nameless }),
     ...extra,
   ]
 }
@@ -92,6 +104,12 @@ function dropIndents(node: JSONContent): JSONContent {
     return { ...node, text: node.text.replace(/\n[ \t]+/g, '\n') }
   }
   return node.content === undefined ? node : { ...node, content: node.content.map(dropIndents) }
+}
+
+/** Marks over a picture have no place in the text: the serializer would close them after the space before it, broken. */
+function plainPictures(node: JSONContent): JSONContent {
+  if (node.type === 'picture') return { type: node.type, attrs: node.attrs }
+  return node.content === undefined ? node : { ...node, content: node.content.map(plainPictures) }
 }
 
 /** The editor's document for a Markdown text. */
@@ -119,7 +137,7 @@ function dropTableGaps(markdown: string): string {
 
 /** The Markdown for the editor's document. */
 export function toMarkdown(doc: JSONContent): string {
-  return dropTableGaps(tools().manager.serialize(doc))
+  return dropTableGaps(tools().manager.serialize(plainPictures(doc)))
 }
 
 /** What the visual editor writes: without the empty lines at the end its trailing paragraph leaves after a table or code. */
@@ -134,7 +152,7 @@ export function roundTrip(markdown: string): string {
   return toMarkdown(node.toJSON() as JSONContent)
 }
 
-/** Clipboard HTML as Markdown, read through the editor's schema: what it has no node for (a picture, styling) drops out. */
+/** Clipboard HTML as Markdown, read through the editor's schema: what it has no node for (a web page's picture, styling) drops out. */
 export function htmlToMarkdown(html: string): string {
   const body = new window.DOMParser().parseFromString(html, 'text/html').body
   const node = SchemaParser.fromSchema(tools().schema).parse(body)

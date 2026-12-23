@@ -632,9 +632,10 @@ export const cardEN: Messages['card'] = {
         blocked: {
           html: 'The description holds HTML the visual editor would drop, so it is edited as Markdown.',
           footnote: 'The description holds footnotes the visual editor would drop, so it is edited as Markdown.',
-          image: 'The description holds a picture the visual editor would drop, so it is edited as Markdown.',
+          image: 'The description holds a picture inside a link or styled text, which the visual editor would lose, so it is edited as Markdown.',
           other: 'The visual editor would change a part of the description, so it is edited as Markdown.',
         },
+        picture: 'Picture',
         placeholder: 'What the task is about. Agents read it as written',
         save: 'Save',
         saveTip: 'Ctrl+Enter saves, Esc leaves the editor',

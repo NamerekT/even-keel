@@ -3,6 +3,7 @@ import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import type { AttachedFile } from '../live/connection.js'
 import { distinctNames } from './chatFiles.js'
+import type { VisualFiles } from './descriptionFiles.js'
 import { fileMarkdown, inserted, linkedNames, settled, uploadMark } from './descriptionUpload.js'
 
 interface Deps {
@@ -10,7 +11,10 @@ interface Deps {
   limit: number
   onText: (text: string) => void
   onUpload: (file: File) => Promise<AttachedFile>
+  /** The Markdown field, null while the visual editor is open. */
   field: { current: HTMLTextAreaElement | null }
+  /** The visual editor, null while the Markdown field is open. */
+  visual: { current: VisualFiles | null }
 }
 
 /**
@@ -18,7 +22,7 @@ interface Deps {
  * Markdown; a refusal takes the mark out and is shown under the editor. `write` is every change of the text, so a mark
  * settled after the user typed on lands in what they typed.
  */
-export function useUploads({ text, limit, onText, onUpload, field }: Deps) {
+export function useUploads({ text, limit, onText, onUpload, field, visual }: Deps) {
   const [pending, setPending] = useState(0)
   const [failure, setFailure] = useState<Notice | null>(null)
   const latest = useRef(text)
@@ -31,14 +35,21 @@ export function useUploads({ text, limit, onText, onUpload, field }: Deps) {
     onText(next)
   }
 
+  // The view open when the upload answers, not the one it began in.
+  const settle = (mark: string, final: string) => {
+    if (visual.current !== null) visual.current.settle(mark, final)
+    else write(settled(latest.current, mark, final))
+  }
+
   /**
-   * `at` — the Markdown field, its selection is where the marks go; `null` — at the end. A name the page gave after a
-   * moment is made distinct from the files of the text and the uploads still under way (BTN-1909).
+   * The marks go at the caret of the open view. A name the page gave after a moment is made distinct from the files of
+   * the text and the uploads still under way (BTN-1909).
    */
-  const start = (files: File[], at: HTMLTextAreaElement | null) => {
+  const start = (files: File[]) => {
     setFailure(null)
-    let from = at?.selectionStart ?? null
-    let to = at?.selectionEnd ?? null
+    const box = field.current
+    let from = box?.selectionStart ?? latest.current.length
+    let to = box?.selectionEnd ?? from
     const distinct = distinctNames(files, [...linkedNames(latest.current), ...started.current])
     for (const file of distinct) started.current.add(file.name)
     for (const file of distinct) {
@@ -48,21 +59,24 @@ export function useUploads({ text, limit, onText, onUpload, field }: Deps) {
         continue
       }
       const mark = uploadMark(t.card.edit.describe.uploading(file.name), ++counter.current)
-      const placed = inserted(latest.current, from, to, from === null ? mark : `${mark} `)
-      write(placed.text)
-      from = to = from === null ? null : placed.end
+      if (visual.current !== null) visual.current.place(mark)
+      else {
+        const placed = inserted(latest.current, from, to, `${mark} `)
+        write(placed.text)
+        from = to = placed.end
+      }
       setPending((count) => count + 1)
       onUpload(file)
         .then(
-          (done) => write(settled(latest.current, mark, fileMarkdown(done.name, done.type, done.url))),
+          (done) => settle(mark, fileMarkdown(done.name, done.type, done.url)),
           (reason: unknown) => {
-            write(settled(latest.current, mark, ''))
+            settle(mark, '')
             setFailure(noticeOf(reason))
           },
         )
         .finally(() => setPending((count) => count - 1))
     }
-    if (from !== null) requestAnimationFrame(() => field.current?.setSelectionRange(from, from))
+    if (box !== null) requestAnimationFrame(() => field.current?.setSelectionRange(from, from))
   }
 
   return { pending, failure, write, start }

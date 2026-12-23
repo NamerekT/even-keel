@@ -11,6 +11,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { CardError } from './CardError.js'
 import { HelpTip } from './settingsParts.js'
 import { descriptionExtensions, editorMarkdown, htmlToMarkdown, previewLoss, toDoc, type PreviewLoss } from './descriptionDoc.js'
+import { visualFiles, type VisualFiles } from './descriptionFiles.js'
 import { meaningfulHtml } from './descriptionPaste.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { takenFiles } from './chatFiles.js'
@@ -58,8 +59,9 @@ export function DescriptionEditor({ start, text, revision, busy, failure, limit,
   const [asking, setAsking] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const coarse = useCoarsePointer()
-  const uploads = useUploads({ text, limit, onText, onUpload, field })
-  const drop = useFileDrop(true, (files) => attach(files))
+  const visual = useRef<VisualFiles>(null)
+  const uploads = useUploads({ text, limit, onText, onUpload, field, visual })
+  const drop = useFileDrop(true, uploads.start)
   const checked = useDeferredValue(text)
   const loss = useMemo(() => (look === 'markdown' ? previewLoss(checked) : null), [look, checked])
   const dirty = text !== start
@@ -77,12 +79,6 @@ export function DescriptionEditor({ start, text, revision, busy, failure, limit,
   const leave = () => (dirty ? setAsking(true) : onClose())
   const save = () => {
     if (!busy && uploads.pending === 0) onSave()
-  }
-  // The visual editor has no pictures: a file pasted, dropped or picked with the "+" there opens the Markdown, the mark goes at its end.
-  const attach = (files: File[]) => {
-    if (look === 'markdown') return uploads.start(files, field.current)
-    setLook('markdown')
-    uploads.start(files, null)
   }
 
   // Before the visual editor's own keys: its Mod-Enter would put a line break in first.
@@ -106,7 +102,7 @@ export function DescriptionEditor({ start, text, revision, busy, failure, limit,
     if (files.length === 0) return
     event.preventDefault()
     event.stopPropagation()
-    attach(files)
+    uploads.start(files)
   }
   const dropFiles = (event: DragEvent<HTMLElement>) => {
     drop.handlers.onDrop(event)
@@ -138,7 +134,7 @@ export function DescriptionEditor({ start, text, revision, busy, failure, limit,
           </Tipped>
         </div>
         {look === 'preview' ? (
-          <VisualEditor key={revision} start={start} text={text} onText={change} />
+          <VisualEditor key={revision} files={visual} start={start} text={text} onText={change} />
         ) : (
           <MarkdownEditor field={field} text={text} onText={change} />
         )}
@@ -146,7 +142,7 @@ export function DescriptionEditor({ start, text, revision, busy, failure, limit,
         <CardError error={failure} />
 
         <div className="description__foot">
-          <AttachButton className="description__attach" title={t.card.edit.describe.attachTitle} sending={busy} onAttach={attach} />
+          <AttachButton className="description__attach" title={t.card.edit.describe.attachTitle} sending={busy} onAttach={uploads.start} />
           <span className="description__state">{uploads.pending > 0 ? t.card.edit.describe.uploadWait : null}</span>
           <span className="description__actions">
             <button type="button" className="button" disabled={busy} onClick={leave}>
@@ -234,13 +230,13 @@ function MarkdownEditor({ field, text, onText }: { field: RefObject<HTMLTextArea
 }
 
 /** The rendered description, edited in place; the toolbar covers what Markdown has. */
-function VisualEditor({ start, text, onText }: { start: string; text: string; onText: (text: string) => void }) {
+function VisualEditor({ files, start, text, onText }: { files: RefObject<VisualFiles | null>; start: string; text: string; onText: (text: string) => void }) {
   const write = useRef(onText)
   write.current = onText
   // The start as the editor would write it: an edit undone back to it is the start again, not a change.
   const clean = useMemo(() => editorMarkdown(toDoc(start)), [start])
   const editor = useEditor({
-    extensions: descriptionExtensions([Placeholder.configure({ placeholder: t.card.edit.describe.placeholder }), StopHardBreakSave]),
+    extensions: descriptionExtensions([Placeholder.configure({ placeholder: t.card.edit.describe.placeholder }), StopHardBreakSave], t.card.edit.describe.picture),
     content: toDoc(text),
     // At the end, as the Markdown field opens (BTN-1908): a description is added to more often than edited at its top.
     autofocus: 'end',
@@ -248,8 +244,15 @@ function VisualEditor({ start, text, onText }: { start: string; text: string; on
     onUpdate: ({ editor: changed }) => {
       const markdown = editorMarkdown(changed.getJSON())
       write.current(markdown === clean ? start : markdown)
+      files.current?.recall()
     },
   })
+  useLayoutEffect(() => {
+    files.current = visualFiles(editor)
+    return () => {
+      files.current = null
+    }
+  }, [editor, files])
   return (
     <>
       <Toolbar editor={editor} />

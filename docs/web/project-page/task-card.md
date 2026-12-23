@@ -113,14 +113,14 @@ A built-in task's changes (BTN-1112, `CardChanges.tsx`, `cardChanges.css`, `jour
 
 ## The description editor
 
-BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `DescriptionEditor.tsx` in its own lazy chunk with TipTap (~519 kB, ~163 kB gzip — the reason it loads only when a description is edited); the pure Markdown side in `descriptionDoc.ts`, `descriptionLoss.ts`, `descriptionPaste.ts`; styles in `description.css`. The fake is `?card=builtin&description=html|long|empty|picture`, `?card=conflict` and `?card=refused` (`docs/web/fake-states.md`).
+BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `DescriptionEditor.tsx` in its own lazy chunk with TipTap (~519 kB, ~163 kB gzip — the reason it loads only when a description is edited); the pure Markdown side in `descriptionDoc.ts`, `descriptionLoss.ts`, `descriptionPaste.ts`; the picture's node in `descriptionPicture.ts`; files in the visual editor in `descriptionFiles.ts`; styles in `description.css`. The fake is `?card=builtin&description=html|long|empty|picture`, `?card=conflict` and `?card=refused` (`docs/web/fake-states.md`).
 
 ### The two views
 
 - "Edit" by the heading (its tip says a double click on the text opens it too) turns the description into the editor. The text is always Markdown; the Preview/Markdown switch (a `Segmented`, remembered in `even-keel.description.look`) only changes how it is edited.
 - Either view opens with the caret at the end of the text, scrolled to it (BTN-1908): a description is added to more often than edited at its top, and a file picked with the "+" before any tap lands last. The Markdown field sets its selection itself rather than through `autoFocus`, since Chrome on Android focuses a filled textarea with the caret at its start.
 - Preview is TipTap with a toolbar (bold, italic, strike, code, H2, H3, lists, a checklist, a quote, a code block, a table, a link). It writes the text only on a real edit, so opening and closing it changes nothing, and an edit undone back is no change.
-- The visual editor is off, with the reason as the switch's tip, when it would lose a part of the text: HTML, a footnote, a picture or anything it would write back otherwise (`previewLoss` compares the text with its round trip through the editor's schema). A table is written unpadded (`compactTable`).
+- The visual editor is off, with the reason as the switch's tip, when it would lose a part of the text: HTML, a footnote, a picture inside a link or styled text (the editor keeps no mark on a picture), or anything it would write back otherwise (`previewLoss` compares the text with its round trip through the editor's schema). A table is written unpadded (`compactTable`).
 - Markdown is a plain textarea; HTML pasted into it becomes Markdown (`htmlToMarkdown`).
 
 ### The text keeps its place (BTN-2233)
@@ -129,7 +129,14 @@ BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `Des
 - **Down**: `useDescriptionSwap` owns the move between the view and the editor. Call `before()` right before the swap; it glides the text and what is under the section by margins, from where they stood. A text cut by the box's own scroll does not glide. On the way back it returns the card's scroll and the focus to "Edit".
 - **No loader on opening**: the editor's chunk loads as "Edit" is pointed at, pressed or focused, and the editor opens in a transition, so the text stays until it is ready. A loader in its place collapsed the section from 405 to 160 px and threw the page up and back.
 - Text typed while a save is under way is kept: the editor closes only if nothing changed since the press.
-- **Pictures** (`CardPicture.tsx`) remember their size by address for the page's life, and hold 320 × 180 with a shimmer when it is unknown. The first load of a picture of another size still moves the text under it.
+- **Pictures** (`CardPicture.tsx`) remember their size by address for the page's life (`pictureSizes.ts`, shared with the editor), and hold 320 × 180 with a shimmer when it is unknown. The first load of a picture of another size still moves the text under it.
+
+### Pictures in the visual editor (BTN-2254)
+
+- A picture stands in its line as one piece: a click selects it (an outline in `--accent`), Backspace deletes it, a drag or a cut and paste moves it. The node keeps the picture's Markdown as typed and writes that back; a reference picture (`![alt][name]`) becomes an inline one, since the editor keeps no definitions.
+- It is at most 320 px high, lower than in the card, so that a tall screenshot does not fill the editor's box.
+- Its name with an icon stands in its place at 760 px and narrower, while the file uploads, when the file does not load, and for an address that is not a task's attachment (the page loads no other, as in the view).
+- A web page's picture pasted into the text drops out: only the editor's own clipboard HTML (`data-source`) makes a node.
 
 ### Files in the description
 
@@ -137,7 +144,9 @@ BTN-773, `useUploads.ts`, the pure side in `descriptionUpload.ts`. A file pasted
 
 - One over the "Attachment size limit, MB" setting is refused before the upload with the `builtin.fileTooLarge` band and its button to Settings → Interface.
 - Otherwise an "uploading…" mark goes in at the cursor and is replaced by `![name](../url)` for a raster picture or `[name](../url)` for anything else once the upload answers.
-- The visual editor has no picture node, so a file in Preview switches to Markdown (not remembered) and the mark goes at the end.
+- The view may be switched while a file uploads: the mark is settled in the view open when the upload answers.
+- In Preview (`visualFiles`) the mark is a picture node without its picture. It joins the line when the caret is inside one, in an empty paragraph or in a table's cell, and is a paragraph of its own after a line's end, a heading or a code block. Selected text stays, unlike in the Markdown field.
+- Settling a mark is no step of the undo history: an undo takes the file out rather than back to the mark. A mark that a redo or a paste brings back after its upload ended is settled again (`recall`). A refused upload takes away the line made for it too.
 - A drag over the editor shows the drop overlay; Save is off, with the hint saying so, while an upload pends.
 
 ### Saving and leaving

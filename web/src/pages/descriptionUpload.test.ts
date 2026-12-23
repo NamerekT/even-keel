@@ -7,12 +7,6 @@ describe('the upload of a file into the description', () => {
     expect(inserted('one two', 3, 3, 'M')).toEqual({ text: 'oneM two', end: 4 })
   })
 
-  it('puts the mark on its own paragraph at the end without a caret', () => {
-    expect(inserted('', null, null, 'M')).toEqual({ text: 'M', end: 1 })
-    expect(inserted('Text', null, null, 'M')).toEqual({ text: 'Text\n\nM', end: 7 })
-    expect(inserted('Text\n', null, null, 'M')).toEqual({ text: 'Text\n\nM', end: 7 })
-  })
-
   it('marks two uploads of one name apart and replaces only its own', () => {
     const first = uploadMark('Uploading a.png…', 1)
     const second = uploadMark('Uploading a.png…', 2)
