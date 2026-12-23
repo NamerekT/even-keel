@@ -144,6 +144,17 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
     await lies(bare.id, { x: 500, y: 50, width: 80, height: 60 })
   })
 
+  // The picture of a scrolled page comes before the page itself knows that it has scrolled.
+  it('is never left a step behind the page', async () => {
+    const bare = await pick(500, 100, { width: 80, height: 60 })
+    mark(bare)
+    await lies(bare.id, { y: 100 })
+    for (let turn = 1; turn <= 20; turn++) {
+      channel.input([{ kind: 'wheel', x: 600, y: 300, dx: 0, dy: 4 }])
+      await vi.waitFor(() => expect(spot(bare.id)).toMatchObject({ box: { y: 100 - 4 * turn } }), 1_000)
+    }
+  })
+
   it('keeps the marks at their places while the page scrolls and changes its size', async () => {
     channel.input([{ kind: 'size', width: 900, height: 1_100 }])
     await vi.waitFor(async () => expect((await pick(850, 1_010)).text).toBe('Right'), 5_000)

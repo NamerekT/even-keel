@@ -23,6 +23,7 @@ They go over the tab's channel with the rest of a person's input. None of them r
 - **Every viewer of the tab gets the answer** and knows its own by the id. The tab keeps one list of marks, so `TabWatches` puts together those of all its viewers.
 - **`marks` are sent again after a break**, as `size` is: a machine keeps them only while somebody watches.
 - **`spots` are worked out at each frame** and when the address changed, one look at a time. A page that does not answer is asked again after 300 ms.
+- **The look waits for the page's next animation frame**, 100 ms at most. Chromium draws a scrolled page before the page itself knows that it has scrolled: read at once, a mark stayed a step behind until something else was drawn.
 
 ## What is picked
 
