@@ -330,13 +330,14 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
     },
 
     // A filter, not `searchIssues`: that one matches comments too, and the bar matches the title and the description alone.
-    async search(key, text, limit, descriptions = false) {
+    async search(key, text, limit, descriptions = false, among) {
       const { team, project } = placeOf(key)
       const number = numberIn(text, team)
       const needle = text.trim()
       const filter: IssueFilter = {
         team: { key: { eq: team } },
         ...(project !== null && { project: { name: { eq: project } } }),
+        ...(among && { number: { in: among.flatMap((id) => numberIn(id, team) ?? []) } }),
         or: [
           { title: { containsIgnoreCase: needle } },
           ...(descriptions ? [{ description: { containsIgnoreCase: needle } }] : []),
@@ -345,7 +346,7 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
       }
       const { issues } = await graphql<{ issues: { nodes: (LinearIssue & { description?: string | null })[] } }>(
         `query($filter: IssueFilter!, $first: Int!) { issues(first: $first, filter: $filter, orderBy: updatedAt) { nodes { ${ISSUE}${descriptions ? ' description' : ''} } } }`,
-        { filter, first: Math.min(PAGE, Math.max(1, limit)) },
+        { filter, first: among ? PAGE : Math.min(PAGE, Math.max(1, limit)) },
       )
       return issues.nodes.map((issue) => ({ ...toTrackerTask(issue), ...(descriptions && { description: issue.description ?? '' }) }))
     },

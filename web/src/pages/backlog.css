@@ -56,7 +56,7 @@
   }
 }
 
-/* The field holds the magnifier at its left and the clearing cross at its right. */
+/* The field holds the magnifier at its left, the clearing cross at its right and, past it, the descriptions' switch. */
 .backlog__search {
   position: relative;
   display: flex;
@@ -115,6 +115,50 @@
   background: var(--surface-muted);
   color: var(--fg);
   outline: none;
+}
+
+.backlog__search-switch {
+  position: absolute;
+  right: 4px;
+  display: flex;
+}
+
+.backlog__search--describes .backlog__search-clear {
+  right: 30px;
+}
+
+.backlog__search--describes .backlog__search-field {
+  padding-right: 58px;
+}
+
+/* The wait and the tracker's words under the field; the panel's gap stands over them. */
+.glide.backlog__remote {
+  --glide-gap: var(--space-12);
+}
+
+.backlog__remote-line {
+  min-height: 20px;
+}
+
+.backlog__remote-line .search__wait,
+.backlog__remote-line .search__notice {
+  min-height: 20px;
+  padding-block: 0;
+}
+
+/* A task found by its description: the piece of it on one line under the title. */
+.backlog__snippet {
+  display: block;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backlog__where {
+  margin-right: var(--space-6);
+  font-weight: 600;
 }
 
 .backlog__nothing {

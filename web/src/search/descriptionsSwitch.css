@@ -1,0 +1,26 @@
+/* The "Search descriptions" switch at the field's right end: muted off, the accent's tint on. */
+.search__switch {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.search__switch:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.search__switch[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.search__switch svg {
+  width: 16px;
+  height: 16px;
+}

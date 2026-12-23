@@ -195,6 +195,14 @@ describe('linear source', () => {
     ])
   })
 
+  it('searches among the given tasks by their numbers, up to a whole page of them (BTN-2348)', async () => {
+    const { source, calls } = await connect([{ body: { data: { issues: { nodes: [issue('ENG-5')] } } } }], { ENG: 'ENG' })
+    const found = await source.search!('ENG', 'login', 20, true, ['ENG-3', 'ENG-5', 'OPS-9'])
+    expect(found.map((task) => task.id)).toEqual(['ENG-5'])
+    expect(calls[1]!.variables.filter).toMatchObject({ number: { in: [3, 5] } })
+    expect(calls[1]!.variables.first).toBe(50)
+  })
+
   it('asks nothing for an empty list', async () => {
     const { source, calls } = await connect([])
     expect(await source.tasks(['junk'])).toEqual([])

@@ -69,7 +69,7 @@ On GitHub and GitLab, which have no backlog status, the backlog is the open issu
 
 ### The backlog panel
 
-The backlog panel shows a task's provider and model next to its key when its card set them, and has a search field under its head: it keeps the tasks whose key, title, provider and model or milestone hold every word typed, with the found words marked in the rows, and Escape clears it before it closes the panel. A long backlog shows its first 50 tasks and a **More** button for the next 50.
+The backlog panel shows a task's provider and model next to its key when its card set them, and has a search field under its head: it keeps the tasks whose key, title, provider and model or milestone hold every word typed, with the found words marked in the rows, and Escape clears it before it closes the panel. The switch at the field's right end, the same as in the search bar, also searches the tasks' descriptions: a task found by its description shows the matched piece under its title, or **in description** where the tracker gives no text. The tracker looks for what you typed as one phrase. A long backlog shows its first 50 tasks and a **More** button for the next 50.
 
 ### Outside the chain
 

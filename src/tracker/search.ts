@@ -61,10 +61,15 @@ export interface SearchDeps {
  * With `descriptions` (BTN-2096) a tracker with `search` matches the descriptions too, and a task the poll holds found
  * by its description alone comes back as well, with its `snippet`: the page has no descriptions. A tracker without
  * `search` stays on ids and says so (`search.titleOnly`).
+ *
+ * With `among` (BTN-2348, the backlog's search) only those tasks are wanted: each tracker is told its own, so the limit
+ * cuts none of them off for the rest, and one that has none is not asked.
  */
-export async function searchTasks(deps: SearchDeps, text: string, project: string | null, descriptions = false): Promise<TaskSearch> {
+export async function searchTasks(deps: SearchDeps, text: string, project: string | null, descriptions = false, among?: readonly string[]): Promise<TaskSearch> {
   const needle = text.trim()
-  if (needle.length < SEARCH_MIN && !/^\d+$/.test(needle.replace(/^#/, ''))) return { tasks: [], notices: [] }
+  const bareNumber = /^\d+$/.test(needle.replace(/^#/, ''))
+  if (needle.length < SEARCH_MIN && !bareNumber) return { tasks: [], notices: [] }
+  const wanted = among && new Set(among)
   const projects = project === null ? deps.projects() : [project]
   const notices: Notice[] = []
   const lists = await Promise.all(
@@ -73,19 +78,22 @@ export async function searchTasks(deps: SearchDeps, text: string, project: strin
         if (deps.disabled?.(reader) !== undefined) return []
         const link = deps.linkOf(reader)
         if (link === undefined) return []
+        const mine = among?.filter((id) => parseTaskId(id)?.project === deps.prefixOf(reader))
+        if (mine?.length === 0) return []
         const held = new Set((deps.readerTasks.get(reader) ?? []).map((task) => task.id))
         const number = numberIn(needle, deps.prefixOf(reader))
         const exact = number === null ? null : `${deps.prefixOf(reader)}-${number}`
-        // The text names a task the page holds: the page shows it, the tracker is not asked.
-        if (exact !== null && held.has(exact)) return []
+        // The text names a task the page holds: the page shows it, the tracker is not asked. The backlog's search by a
+        // bare number still asks: the number may stand in a description.
+        if (exact !== null && held.has(exact) && !(mine !== undefined && bareNumber)) return []
         try {
           const found = await link.aside(async (tracker): Promise<Searched[]> => {
-            if (tracker.search !== undefined) return tracker.search(reader, needle, SEARCH_LIMIT, descriptions)
+            if (tracker.search !== undefined) return tracker.search(reader, needle, SEARCH_LIMIT, descriptions, mine)
             if (descriptions) {
               const feed = deps.feedOf?.(reader)
               notices.push(notice('search.titleOnly', { tracker: link.name, ...(feed !== undefined && { feed }) }))
             }
-            return exact === null ? [] : (await tracker.tasks([exact])).map((task) => ({ task }))
+            return exact === null || mine?.includes(exact) === false ? [] : (await tracker.tasks([exact])).map((task) => ({ task }))
           }, `search ${reader}`)
           return found.flatMap((each) => {
             const task = foundOf(owner, each, needle)
@@ -112,7 +120,8 @@ export async function searchTasks(deps: SearchDeps, text: string, project: strin
   for (const task of lists.flat()) byId.set(`${task.project} ${task.id}`, task)
   // A copy found by its old id wins over the old task the built-in tracker still answers with.
   for (const task of moved) byId.set(`${task.project} ${task.id}`, task)
-  return { tasks: [...byId.values()], notices: unique(notices) }
+  const tasks = [...byId.values()]
+  return { tasks: wanted ? tasks.filter((task) => wanted.has(task.id)) : tasks, notices: unique(notices) }
 }
 
 /** The found task; one whose title holds neither the text nor is named by it, found with a description, gets its `snippet`. */

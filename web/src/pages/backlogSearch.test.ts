@@ -47,6 +47,12 @@ describe('searchBacklog', () => {
   it('keeps the order it was given', () => {
     expect(ids(searchBacklog(tasks, 'btn', runOf))).toEqual(['BTN-12', 'BTN-7', 'BTN-120'])
   })
+
+  it('adds the tasks the tracker found by their descriptions, in place, none twice (BTN-2348)', () => {
+    const described = new Set(['BTN-12', 'BTN-120'])
+    expect(ids(searchBacklog(tasks, 'keel', runOf, described))).toEqual(['BTN-12', 'BTN-7', 'BTN-120'])
+    expect(ids(searchBacklog(tasks, 'backlog', runOf, described))).toEqual(['BTN-12', 'BTN-120'])
+  })
 })
 
 describe('nextLimit', () => {

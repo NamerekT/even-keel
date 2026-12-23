@@ -40,7 +40,7 @@ describe('the search bar\'s tasks beyond the page (BTN-2085)', () => {
     const { deps, search, feedTasks, other } = fixture()
     const found = await searchTasks(deps, 'login', 'app')
     expect(search).toHaveBeenCalledOnce()
-    expect(search).toHaveBeenCalledWith('app', 'login', 20, false)
+    expect(search).toHaveBeenCalledWith('app', 'login', 20, false, undefined)
     expect(found.tasks.map((task) => task.id)).toEqual(['APP-300'])
     expect(found.tasks[0]).toMatchObject({ project: 'app', title: 'Old login', status: { category: 'Won' } })
     // The feed has no search and the text is no id: it is not asked; the other project is out of scope.
@@ -103,7 +103,7 @@ describe('the search by descriptions (BTN-2096)', () => {
     const search = vi.fn(async () => [described('APP-7', 'Session panel', 'The panel breaks on login when the chain is long'), described('APP-8', 'Login page', 'Nothing here')])
     const { deps } = fixture({ search })
     const found = await searchTasks(deps, 'login', 'app', true)
-    expect(search).toHaveBeenCalledWith('app', 'login', 20, true)
+    expect(search).toHaveBeenCalledWith('app', 'login', 20, true, undefined)
     expect(found.tasks).toEqual([
       expect.objectContaining({ id: 'APP-7', snippet: 'The panel breaks on login when the chain is long' }),
       expect.not.objectContaining({ snippet: expect.anything() }),
@@ -140,8 +140,44 @@ describe('the search by descriptions (BTN-2096)', () => {
     deps.linkOf = (reader) => links[reader]
     deps.feedOf = (reader) => (reader === 'app-feed' ? 'APP/APPX' : undefined)
     const found = await searchTasks(deps, 'login', 'app', true)
-    expect(feedSearch).toHaveBeenCalledWith('app-feed', 'login', 20, true)
+    expect(feedSearch).toHaveBeenCalledWith('app-feed', 'login', 20, true, undefined)
     expect(found.notices).toEqual([{ code: 'search.titleOnly', params: { tracker: 'Own' } }])
     expect(found.tasks).toEqual([expect.objectContaining({ id: 'APPX-4', snippet: 'login spinner' })])
+  })
+})
+
+describe('a search among some tasks, as the backlog asks (BTN-2348)', () => {
+  const described = (id: string): SearchedTask => ({ ...raw(id, 'Spinner'), description: 'login spinner' })
+
+  it('tells each tracker its own keys and keeps only those of what it gives', async () => {
+    const search = vi.fn(async () => [described('APP-7'), described('APP-8')])
+    const { deps, other } = fixture({ search })
+    const found = await searchTasks(deps, 'login', 'app', true, ['APP-8', 'APP-9', 'OTH-5'])
+    expect(search).toHaveBeenCalledWith('app', 'login', 20, true, ['APP-8', 'APP-9'])
+    expect(found.tasks.map((task) => task.id)).toEqual(['APP-8'])
+    expect(other).not.toHaveBeenCalled()
+  })
+
+  it('does not ask a tracker none of the keys belong to, and gives no notice for it', async () => {
+    const { deps, search, feedTasks } = fixture()
+    const found = await searchTasks(deps, 'login', 'app', true, ['OTH-5'])
+    expect(found).toEqual({ tasks: [], notices: [] })
+    expect(search).not.toHaveBeenCalled()
+    expect(feedTasks).not.toHaveBeenCalled()
+  })
+
+  it('a bare number of a held task still searches the descriptions, its full key does not', async () => {
+    const search = vi.fn(async () => [described('APP-7')])
+    const { deps } = fixture({ search })
+    expect((await searchTasks(deps, '1', 'app', true, ['APP-1', 'APP-7'])).tasks.map((task) => task.id)).toEqual(['APP-7'])
+    search.mockClear()
+    await searchTasks(deps, 'APP-1', 'app', true, ['APP-1', 'APP-7'])
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('leaves out a copy that is not among them', async () => {
+    const moved = vi.fn(async () => [{ project: 'app', id: 'APP-300', title: 'Old task', status: { name: 'Done', category: 'Won' as const }, milestone: null }])
+    const { deps } = fixture({ moved })
+    expect((await searchTasks(deps, 'login', 'app', true, ['APP-9'])).tasks).toEqual([])
   })
 })

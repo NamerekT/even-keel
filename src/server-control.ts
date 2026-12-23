@@ -172,9 +172,9 @@ export interface TaskControl {
   known(tasks: string[]): Promise<string[]>
   /**
    * The search bar's tasks beyond the page (BTN-2085): one request to each tracker of `project`, or of every project for
-   * `null`; `descriptions` — the descriptions too (BTN-2096).
+   * `null`; `descriptions` — the descriptions too (BTN-2096); `among` — only these tasks (BTN-2348).
    */
-  search(text: string, project: string | null, descriptions?: boolean): Promise<TaskSearch>
+  search(text: string, project: string | null, descriptions?: boolean, among?: string[]): Promise<TaskSearch>
   /** Reads the project's tasks from its tracker now, out of turn. */
   refresh(project: string): Promise<void>
 }
