@@ -154,7 +154,8 @@ describe("a session's question end to end", { timeout: scaled(60_000) }, () => {
   it('tells of a task unattended mode skipped, not of one skipped by hand, until its session is answered (BTN-2139)', async () => {
     run.board.add('ABC-1')
     run.board.add('ABC-2')
-    run.agent.script('ABC-1', ends({ say: 'Which one do I take?' }), commitAndMerge())
+    // No merge after the answer: the clock may run far ahead before its reply is seen, and a task closed by then is no longer skipped.
+    run.agent.script('ABC-1', ends({ say: 'Which one do I take?' }), ends({ say: 'Taken' }))
     run.agent.script('ABC-2', ends({ say: 'And here?' }))
     const state = () => run.service.getState()
     const told = () => state().eventLog.filter((entry) => entry.notice.code === 'eventLog.skipped')
