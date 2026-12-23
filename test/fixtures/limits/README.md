@@ -39,6 +39,6 @@ Samples of the subscription limit answers of plans the author does not have (EKR
 - `src/limits/chatgpt-seat.test.ts` — the two Edu samples and the Business one through `chatGptLimits` and `askChatGpt`, and the Pro one as a personal plan.
 - `src/codex/rollout.test.ts` — the 429 body as the error of a failed turn.
 - `src/limits/copilot-credits.test.ts` — the spent Business sample through `copilotLimits` and `askCopilot` (EKR-133).
-- `src/limits/usage.test.ts` — the `limits[]` of the three Claude samples through `modelWeeksOf`, alone and as the `usage_report` of a `/usage` stream: Even Keel does not ask `/api/oauth/usage` itself, but the CLI's `/usage` message carries the same rows (BTN-805), the plan's windows included (EKR-131).
+- `src/limits/usage.test.ts` — the `limits[]` of the three Claude samples through `modelWeeksOf`, alone and as the `usage_report` of a `/usage` stream: Even Keel does not ask `/api/oauth/usage` itself for the windows (only for the resets, below), but the CLI's `/usage` message carries the same rows (BTN-805), the plan's windows included (EKR-131).
 - `src/claude/resets.test.ts` — the reset grants through `claudeResetsOf` and `ClaudeResets` (BTN-981).
 - `src/limits/usage-spend.test.ts` — the usage-billed Enterprise sample's `extra_usage`, cut to the five fields CLI 2.1.339 passes into its `usage_report`, as the seat's month (EKR-193).

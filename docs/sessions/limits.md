@@ -1,5 +1,7 @@
 # Sessions: limits
 
+The resets a person presses on the provider's site, their dates and reminders are in [`resets.md`](resets.md).
+
 ## Limits
 
 ### Claude's poll

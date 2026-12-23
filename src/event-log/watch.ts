@@ -9,6 +9,7 @@ import type { TrackerView } from '../tracker/health.js'
 import { consentDraft } from './consent.js'
 import type { EventDraft, EventLevel } from './model.js'
 import { pageEvents, type EventsInput, type PageEvent } from './page-events.js'
+import { resetChanges, resetConditions, resetKeyEnd, resetsNow, type ResetMark, type ResetsInput, type ResetsNow } from './resets.js'
 import { skipDraft, stopsOf, type SkippedSession, type StopsInput } from './stops.js'
 
 export type WatchInput = EventsInput &
@@ -17,7 +18,7 @@ export type WatchInput = EventsInput &
     packages: Pick<EvenKeelState['packages'], 'gateway' | 'projects'>
     account: Pick<EvenKeelState['account'], 'accounts' | 'pool'>
     trackers: Pick<TrackerView, 'title' | 'missingStatuses' | 'completionFailures'>[]
-    config: { feeds: Record<string, Pick<FeedView, 'id' | 'key'>[]> }
+    config: { feeds: Record<string, Pick<FeedView, 'id' | 'key'>[]> } & ResetsInput['config']
     /** The release newer than the installed one (BTN-123); absent — a caller with no update check. */
     updates?: Pick<EvenKeelState['updates'], 'available'>
   }
@@ -45,6 +46,8 @@ export interface Watched {
   /** Keys that stay remembered if an entry told them, though not held now: a stop of a session in a paused chain. */
   standing: string[]
   chains: Record<string, ChainMark>
+  /** The limit resets by account (BTN-981). */
+  resets: Record<string, ResetsNow>
   /** When (ms) a condition comes to hold with nothing in the state changing; `null` — none will. */
   due: number | null
 }
@@ -58,6 +61,8 @@ export interface EventMemory {
   chains: Record<string, { paused: boolean; error: string | null }>
   /** A key of `seen` not held now, by the first look without it: it is kept until `BLINK_MS` past that. */
   gone?: Record<string, string>
+  /** The limit resets last known by account (BTN-981); absent in a memory of an older version. */
+  resets?: Record<string, ResetMark[]>
 }
 
 /** The conditions remembered over a restart, held as seen until `until` (ms) though not seen: `GRACE_MS` after the start. */
@@ -138,6 +143,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
       place: { view: 'accounts' },
     })
   }
+  for (const [key, draft] of resetConditions(state, now)) conditions.set(key, draft)
   const release = state.updates?.available
   if (release != null) conditions.set(`update|${release.version}`, { level: 'info', notice: notice('eventLog.update', { version: release.version }), place: { view: 'settings', project: null } })
   for (const [key, draft] of missingStatusDrafts(state)) conditions.set(key, draft)
@@ -183,7 +189,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     if (chain.paused && chain.error !== null && toldElsewhere(chain.error)) chains[chain.project] = { paused: false, error: null }
     else chains[chain.project] = { paused: chain.paused, error: chain.paused ? chain.error : null }
   }
-  return { conditions, quiet, standing: stops.standing, chains, due: stops.due }
+  return { conditions, quiet, standing: stops.standing, chains, resets: resetsNow(state.account.accounts), due: stops.due }
 }
 
 /**
@@ -257,7 +263,8 @@ function draftOf(event: PageEvent, relative: RelativeOf, repo?: string): EventDr
 /**
  * The entries of the step from what the log remembers to what holds now. With nothing remembered yet everything is old
  * news, as a page's first state was. A condition not held now is kept a `BLINK_MS` from the first look without it, one
- * of `restored` until its end. `changed` — whether the memory is worth saving: more than when things were seen.
+ * of `restored` until its end, one of a limit reset until the reset ends: a reading that failed for a while or a week
+ * that emptied must not tell of it twice. `changed` — whether the memory is worth saving: more than when things were seen.
  */
 export function observe(
   memory: EventMemory | null,
@@ -272,11 +279,12 @@ export function observe(
   const standing = new Set(watched.standing)
   const seen: Record<string, string> = {}
   const gone: Record<string, string> = {}
-  let changed = memory === null || JSON.stringify(chains) !== JSON.stringify(memory.chains)
+  const { drafts: resetDrafts, resets } = resetChanges(memory?.resets ?? {}, watched.resets, now)
+  let changed = memory === null || JSON.stringify(chains) !== JSON.stringify(memory.chains) || JSON.stringify(resets) !== JSON.stringify(memory.resets ?? {})
   const kept = (key: string, since: string) => (restored?.keys.has(key) === true && time < restored.until) || time - Date.parse(since) < BLINK_MS
   for (const [key, last] of Object.entries(memory?.seen ?? {})) {
     if (held.has(key)) continue
-    if (standing.has(key)) {
+    if (standing.has(key) || (resetKeyEnd(key) ?? 0) > time) {
       seen[key] = last
       continue
     }
@@ -303,7 +311,8 @@ export function observe(
     if (!known(key)) changed = true
     seen[key] = stamp
   }
-  return { drafts, memory: { seen, chains, gone }, changed }
+  drafts.push(...resetDrafts)
+  return { drafts, memory: { seen, chains, gone, resets }, changed }
 }
 
 function chainDrafts(before: EventMemory['chains'], after: Record<string, ChainMark>): EventDraft[] {

@@ -455,6 +455,17 @@ export function RefreshIcon() {
   )
 }
 
+/** A limit reset a person may press (BTN-981): an arrow back round a clock's hands. */
+export function LimitResetIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 8a5 5 0 1 0 1.5-3.55" />
+      <path d="M4 1.5V5h3.5" />
+      <path d="M8 5.8V8l1.6 1.2" />
+    </svg>
+  )
+}
+
 /** Send a message: an arrow up. */
 export function SendIcon() {
   return (

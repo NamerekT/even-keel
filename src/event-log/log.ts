@@ -48,7 +48,7 @@ export class EventLog {
     const start = this.now()
     const keys = Object.keys(loaded.memory?.seen ?? {})
     this.restored = loaded.memory === null ? undefined : { keys: new Set(keys), until: start.getTime() + GRACE_MS }
-    this.memory = loaded.memory === null ? null : { chains: loaded.memory.chains, seen: Object.fromEntries(keys.map((key) => [key, start.toISOString()])), gone: {} }
+    this.memory = loaded.memory === null ? null : { ...loaded.memory, seen: Object.fromEntries(keys.map((key) => [key, start.toISOString()])), gone: {} }
   }
 
   get entries(): readonly EventEntry[] {

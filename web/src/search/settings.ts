@@ -129,6 +129,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('notify', 'quiet', () => notifyTexts().quietOn, () => notifyTexts().quietHint, { parts: () => [notifyTexts().from, notifyTexts().to, notifyTexts().zone] }),
   entry('notify', 'urgent', () => notifyTexts().urgent, () => notifyTexts().urgentHint),
   entry('notify', 'preview', () => notifyTexts().preview, () => notifyTexts().previewHint),
+  entry('notify', 'resetDays', () => notifyTexts().resetDays, () => notifyTexts().resetDaysHint),
   ...SHARED_NOTICE_KINDS.map(notice('notices' as const)),
   entry('page', 'language', () => t.shared.language),
   entry('page', 'theme', () => t.shared.theme, () => t.shared.themeHint),

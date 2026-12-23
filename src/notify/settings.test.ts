@@ -43,4 +43,9 @@ describe('notifySettingsOf', () => {
     expect(fieldOf({ quiet: { zone: 'Mars/Olympus' } })).toBe('config.notifications quiet.zone')
     expect(fieldOf({ preview: 'all' })).toBe('config.notifications preview')
   })
+
+  it('takes a whole number of days before a limit reset ends, 1 to 30 (BTN-981)', () => {
+    expect(notifySettingsOf({ resetDays: 7 }).resetDays).toBe(7)
+    for (const resetDays of [0, 31, 2.5, '3']) expect(fieldOf({ resetDays })).toBe('config.notifications resetDays')
+  })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { notice } from '../notice/notice.js'
 import type { NotifyEvent } from './classify.js'
-import { eventPath, messageText, sourceOf } from './texts.js'
+import { digestText, eventPath, messageText, sourceOf } from './texts.js'
 
 const event = (fields: Partial<NotifyEvent>): NotifyEvent => ({
   kind: 'chainHeld',
@@ -61,6 +61,32 @@ describe('messageText', () => {
     expect(messageText(asked(null), 'full', 'en', label).title).toBe('Demo · Chat')
     expect(messageText(asked(null), 'full', 'ru', label).title).toBe('Demo · Чат')
     expect(messageText(event({ kind: 'ask', project: 'p1', task: 'SHOP-1' }), 'full', 'en', label).title).toBe('Demo · SHOP-1')
+  })
+
+  describe('limit resets that end soon (BTN-981)', () => {
+    const jane = { key: 'a', name: 'jane.doe', kind: 'full' as const, used: { span: 'sevenDay' as const, percent: 64 } }
+    const john = { key: 'b', name: 'john.doe', kind: 'fable' as const, used: { span: 'model' as const, model: 'Fable', percent: 12 } }
+    const ends = (accounts: (typeof jane | typeof john)[], last = false, at = '2026-12-11T07:59:00.000Z') => event({ kind: 'resetEnds', notice: notice('eventLog.resetEnds', { at, last, accounts }) })
+
+    it('says how many burn and when, what is used of each and until when to press', () => {
+      expect(messageText(ends([jane, john]), 'full', 'en', label, 'Europe/Berlin')).toEqual({
+        title: '2 limit resets burn in 3 days',
+        body: 'jane.doe: week 64% used.\njohn.doe: Fable week 12% used.\nUse them before Dec 11, 08:59.',
+      })
+      expect(messageText(ends([jane], true, '2026-12-09T07:59:00.000Z'), 'full', 'ru', label, 'Europe/Berlin')).toEqual({
+        title: 'Сброс лимита сгорит в течение суток',
+        body: 'jane.doe: недели потрачено 64%.\nИспользуй его до 9 дек., 08:59.',
+      })
+    })
+
+    it('names UTC while no zone is kept', () => {
+      expect(messageText(ends([jane]), 'full', 'en', label).body).toContain('before Dec 11, 07:59 UTC.')
+    })
+
+    it('hides the accounts behind the preview and takes one line of a digest', () => {
+      expect(messageText(ends([jane]), 'event', 'en', label)).toEqual({ title: 'Even Keel', body: 'A limit reset burns soon' })
+      expect(digestText([ends([jane])], 'full', 'en', label, 'UTC').body).toBe('A limit reset burns in 3 days: jane.doe: week 64% used. Use it before Dec 11, 07:59.')
+    })
   })
 })
 

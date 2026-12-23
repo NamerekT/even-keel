@@ -164,6 +164,10 @@ export class Notifier {
       const entry = accounts.find((each) => (each.name ?? each.key) === params.key && each.loginExpiresAt === params.at)
       return entry === undefined ? null : { kind: 'signIn', account: entry.key, at: entry.loginExpiresAt! }
     }
+    if (event.kind === 'resetEnds') {
+      const params = event.notice.params as { at: string; accounts: { key: string }[] }
+      return { kind: 'reset', accounts: [...new Set(params.accounts.map((each) => each.key))], at: params.at }
+    }
     if (project === null) return null
     if (event.kind === 'chainHeld' || event.kind === 'chainAtStop') return { kind: 'chain', project }
     if (event.kind === 'red' || event.kind === 'fixRed') return { kind: 'red', project }
@@ -209,7 +213,7 @@ export class Notifier {
     this.prune()
     const closed: { record: PushedRecord; closing: Closing }[] = []
     this.pushed = this.pushed.filter((record) => {
-      const closing = closingOf(record, sessions, chats, this.seen, (id) => this.deps.actions.ending(id), holds)
+      const closing = closingOf(record, sessions, chats, this.seen, (id) => this.deps.actions.ending(id), holds, this.now())
       if (closing !== null) closed.push({ record, closing })
       return closing === null
     })
@@ -259,7 +263,7 @@ export class Notifier {
     for (const channel of settings.channels) {
       const events = held.filter((each) => each.channels.includes(channel.id)).map((each) => each.event)
       if (events.length === 0) continue
-      const text = digestText(events, settings.preview, this.deps.language(), this.deps.label)
+      const text = digestText(events, settings.preview, this.deps.language(), this.deps.label, settings.quiet.zone)
       void this.deliver(channel, { ...text, path: '/', action: null, urgent: false, source: DIGEST_SOURCE })
     }
   }
@@ -285,7 +289,7 @@ export class Notifier {
 
   private messageOf(event: NotifyEvent, settings: NotifySettings, urgent: boolean): NotifyMessage {
     const language = this.deps.language()
-    const text = messageText(event, settings.preview, language, this.deps.label)
+    const text = messageText(event, settings.preview, language, this.deps.label, settings.quiet.zone)
     // An answer to a question one cannot read is no answer: only "full" offers it; a switch says what it does by itself.
     const offered = event.action !== null && (event.action.kind === 'answer' ? settings.preview === 'full' : settings.preview !== 'none')
     const action = offered ? this.deps.actions.issue(event.action!, textsOf(language).switchTo) : null

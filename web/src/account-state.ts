@@ -1,5 +1,5 @@
 import type { AccountEntry, AccountLogin, AccountView } from '../../src/account/model.js'
-import { accountName } from './accountName.js'
+import { accountName, shortAccountName } from './accountName.js'
 import { formatMoment } from './format.js'
 import { t } from './i18n/index.js'
 
@@ -14,16 +14,15 @@ export function accountBadge(view: AccountView): AccountBadge {
   return active === undefined ? { kind: 'unknown', label: 'Claude' } : entryBadge(active, view.login, view.accounts)
 }
 
-/** The badge of one account: only a sign-in into this very folder shows on it; its name is `accountName`'s, an e-mail's local part only. */
+/** The badge of one account: only a sign-in into this very folder shows on it; its name is `shortAccountName`'s. */
 export function entryBadge(entry: AccountEntry, login: AccountLogin | null, accounts: AccountEntry[] = [entry]): AccountBadge {
   if (login !== null && login.target === entry.key) {
     return login.error === null ? { kind: 'login', label: t.account.loggingIn } : { kind: 'out', label: t.account.loginFailed }
   }
-  const name = accountName(entry, accounts)
-  if (entry.status == null) return { kind: 'unknown', label: name }
+  if (entry.status == null) return { kind: 'unknown', label: accountName(entry, accounts) }
   if (entry.needsLogin) return { kind: 'out', label: t.account.needsLogin }
   if (entry.planLapsed !== undefined) return { kind: 'out', label: t.account.planLapsed }
-  return { kind: 'in', label: entry.name === null && name === entry.status.email ? name.split('@')[0]! : name }
+  return { kind: 'in', label: shortAccountName(entry, accounts) }
 }
 
 /** The accounts the header shows: the one holding the Even Keel role, then every other one a project runs on. */

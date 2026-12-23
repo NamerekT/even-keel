@@ -17,6 +17,7 @@ import { BranchDriftBand } from './BranchField.js'
 import { GitFoundBand } from './GitFoundBand.js'
 import { gitFoundNotice } from './gitFound.js'
 import { NoticeFixButton } from './FixButtons.js'
+import { LimitResetBand, resetHoldShown } from './LimitResetBand.js'
 import { PullFixButton } from './PullButtons.js'
 import { TrackerFixButtons } from './TrackerFixButtons.js'
 import { UntrustedCommands } from './TrustCommands.js'
@@ -54,12 +55,14 @@ export function ProjectNotices({ state, project, rows, settingsOpen = false }: {
   const found = gitFoundNotice(state, project) !== null
   const open = openToAllSources(state, project)
   const labels = templateLabels(state, project)
-  const shown = drift !== undefined || errors.length > 0 || tone !== null || count > 0 || failure !== null || found || protectionShown(state, project) || open.length > 0 || labels.length > 0
+  const reset = resetHoldShown(state, project)
+  const shown = reset !== null || drift !== undefined || errors.length > 0 || tone !== null || count > 0 || failure !== null || found || protectionShown(state, project) || open.length > 0 || labels.length > 0
   return (
     <FoldPresence>{shown ? <div className="project-notices">
       <ProtectionWarnings state={state} project={project} />
       <TemplateLabels project={project} labels={labels} />
       <OpenToAll project={project} sources={open} />
+      <FoldPresence>{reset !== null ? <LimitResetBand state={state} project={project} hold={reset} /> : null}</FoldPresence>
       <FoldPresence>{found ? <GitFoundBand state={state} project={project} /> : null}</FoldPresence>
       <FoldPresence>{drift !== undefined ? <BranchDriftBand project={project} drift={drift} closable /> : null}</FoldPresence>
       <FoldList items={errors.map((error, index) => ({

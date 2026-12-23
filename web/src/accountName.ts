@@ -15,6 +15,12 @@ export function accountName(entry: AccountEntry, accounts: AccountEntry[] = [ent
   return accountNameOf(entry, accounts, agentLabel)
 }
 
+/** `accountName` where there is little room: of an e-mail its local part only. */
+export function shortAccountName(entry: AccountEntry, accounts: AccountEntry[] = [entry]): string {
+  const name = accountName(entry, accounts)
+  return entry.name === null && name === entry.status?.email ? name.split('@')[0]! : name
+}
+
 /** The name of the account folder `key`; a key no longer listed as it is. */
 export function folderLabel(view: AccountView | undefined, key: string): string {
   const entry = view?.accounts.find((account) => account.key === key)

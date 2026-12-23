@@ -12,6 +12,8 @@ export interface NotifyControl {
   events(channel: string, events: NotifyEventKind[]): void
   quiet(quiet: QuietHours): void
   preview(preview: NotifyPreview): void
+  /** How many days before its end a limit reset is told of. */
+  resets(days: number): void
   rename(channel: string, name: string): void
   /** The channel goes with its secrets and its lamp. */
   remove(channel: string): void
@@ -74,6 +76,10 @@ export function notifyControl(deps: NotifyControlDeps): NotifyControl {
       if (!NOTIFY_PREVIEWS.includes(preview)) throw fail('request.required', { field: 'preview' })
       deps.save({ ...deps.settings(), preview })
       deps.log(`page: notifications say ${preview}`)
+    },
+    resets(resetDays) {
+      deps.save({ ...deps.settings(), resetDays })
+      deps.log(`page: a limit reset is told of ${resetDays} days before its end`)
     },
     rename(channel, name) {
       withChannel(channel, (each) => ({ ...each, name: name.trim() }))

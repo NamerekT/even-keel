@@ -1,6 +1,17 @@
 // The server's messages of notifications to outside channels (BTN-123, `docs/notify.md`), spread into `en`.
+import type { ResetGift, ResetKind } from '../limits/resets.js'
 
 const day = (at: string) => at.slice(0, 10)
+
+/** An account whose limit reset ends (BTN-981); `used` — the window it is mostly for, `null` — a kind Even Keel does not know. */
+export interface ResetAccount {
+  key: string
+  name: string
+  kind: ResetKind
+  used: ResetGift | null
+}
+
+const RESET_KINDS: Record<ResetKind, string> = { full: 'full', week: 'week', fable: 'Fable', fiveHour: '5-hour', other: 'other' }
 
 /** What an action from a notification did: an answer by its option, a switch to an account. */
 export type NotifyActionWhat = 'answer' | 'switch'
@@ -13,6 +24,11 @@ export const NOTIFY_NOTICES = {
   'eventLog.chainEnded': (_: { project: string }) => 'the chain ran out of tasks',
   'eventLog.chainAtStop': (_: { project: string }) => 'the chain came to its stop',
   'eventLog.signInEnds': (p: { key: string; at: string }) => `the sign-in ends on ${day(p.at)}: sign in again before then`,
+  // `last` — within a day; `at` — the end to the minute.
+  'eventLog.resetEnds': (p: { at: string; last: boolean; accounts: ResetAccount[] }) =>
+    `${p.accounts.length === 1 ? 'a limit reset ends' : 'limit resets end'} on ${day(p.at)}: ${p.accounts.map((each) => `${each.name} (${RESET_KINDS[each.kind]})`).join(', ')}`,
+  'eventLog.resetUsed': (p: { key: string; kind: ResetKind }) => `a limit reset is used (${RESET_KINDS[p.kind] ?? p.kind})`,
+  'eventLog.resetExpired': (p: { key: string; kind: ResetKind }) => `a limit reset expired, not used (${RESET_KINDS[p.kind] ?? p.kind})`,
   'eventLog.update': (p: { version: string }) => `Even Keel ${p.version} is out`,
   // `via` — the channel's name; `closed` — the question was answered elsewhere or the account cannot be switched to now.
   'eventLog.notifyAction': (p: { what: NotifyActionWhat; via: string; choice: string; task?: string; key?: string; closed?: true }) =>

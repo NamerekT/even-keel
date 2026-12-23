@@ -135,6 +135,9 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
     }
     case 'eventLog.signInEnds':
       return event('signInEnds', `${String(params.key)}|${String(params.at)}`)
+    // The last day's message replaces the first one on a phone: the end alone is the key.
+    case 'eventLog.resetEnds':
+      return event('resetEnds', String(params.at))
     case 'eventLog.chainEnded':
       return event('queueEmpty', String(params.project))
     case 'eventLog.update':

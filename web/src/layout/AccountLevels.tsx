@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import type { AccountLevel } from '../../../src/account/header-levels.js'
 import { limitSpans } from '../../../src/limits/model.js'
-import { accountName } from '../accountName.js'
+import { shortAccountName } from '../accountName.js'
 import { entrySlot, tightestWindow } from '../accounts.js'
 import { InfoIcon } from '../ui/icons.js'
 import { rowSlot, type MachineRows } from './machineRows.js'
@@ -48,13 +48,11 @@ export function AccountLevels({ account, levels, now, spend, tokens, machine }: 
       if (!entry) return null
       const away = machine?.away.get(entry.key)
       const plan = planText(entry)
-      const name = accountName(entry, account.accounts)
-      const label = entry.name === null && name === entry.status?.email ? name.split('@')[0] : name
       const tightest = tightestWindow(entry.limits)
       const stale = (entry.usage.state === 'stale' || entry.limitsOutdated === true) && entry.limits !== null
       return <div key={level.account} className={`account-level account-level--${index}${index === 0 && marked ? ' account-level--changed' : ''}`} style={seriesStyle(rowSlot(account, entry, machine))}>
         <div className="account-level__head">
-          <div className="account-level__identity"><span className="account-card__name">{label}</span>
+          <div className="account-level__identity"><span className="account-card__name">{shortAccountName(entry, account.accounts)}</span>
             {plan && <span className="tag">{plan}</span>}
             <span className="chip account-level__source">{sourceText(level.source)}{level.task && <> <span className="account-level__task">{level.task}</span></>}</span></div>
           {stale && index === 0 && <span className="account-level__stale">{formatAgo(entry.limits!.updatedAt, now)}</span>}
@@ -72,11 +70,9 @@ export function AccountCard({ account, entry, now }: { account: AccountView; ent
   const spend = useSpend(account)
   const tokens = useTokens(account)
   const plan = planText(entry)
-  const name = accountName(entry, account.accounts)
-  const label = entry.name === null && name === entry.status?.email ? name.split('@')[0] : name
   return <div className="account-level account-level--0" style={seriesStyle(entrySlot(account, entry))}>
     <div className="account-level__head">
-      <div className="account-level__identity"><span className="account-card__name">{label}</span>{plan && <span className="tag">{plan}</span>}</div>
+      <div className="account-level__identity"><span className="account-card__name">{shortAccountName(entry, account.accounts)}</span>{plan && <span className="tag">{plan}</span>}</div>
     </div>
     <div className="account-level__body"><LevelWindows entry={entry} now={now} spend={spend} tokens={tokens} /></div>
   </div>

@@ -27,6 +27,7 @@ import { CLAUDE } from '../../../src/claude/name.js'
 import { CODEX } from '../../../src/codex/name.js'
 import { COPILOT } from '../../../src/copilot/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
+import { isResetMode, withFakeResets } from './fakeResets.js'
 
 function ago(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString()
@@ -347,6 +348,7 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
     ]
     return { ...signedIn, accounts, pool: [...SHARED_POOL, { project: 'OPS', provider: CODEX, account: 'codex' }] }
   }
+  if (isResetMode(mode)) return withFakeResets(fakeAccount('model-weeks', idle, limits), limits, mode)
   if (mode === 'model-weeks') {
     // BTN-805: the models' own weeks of the plans in `test/fixtures/limits/` — Max with all three, a verified Ultra
     // without five hours, a Team seat without the all-models week; the reset of a model week may be unknown.

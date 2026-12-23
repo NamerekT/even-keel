@@ -2,6 +2,7 @@
  * Notifications to outside channels (BTN-123, `docs/notify.md`): the events, the settings and what the page shows of
  * the channels. Only types and data here: the page imports it.
  */
+import { RESET_DAYS } from '../limits/resets.js'
 import type { Notice } from '../notice/notice.js'
 
 /** The groups of the "What and where" table, in its order. */
@@ -10,8 +11,7 @@ export type NotifyGroup = (typeof NOTIFY_GROUPS)[number]
 
 /**
  * The events, a row of the table each, in its order. `action` — the event has an action a channel may offer right
- * in the notification (answer the question, switch the account). An event another task adds (the limit reset
- * that burns, BTN-981) gets its row with it.
+ * in the notification (answer the question, switch the account).
  */
 export const NOTIFY_EVENTS = {
   ask: { group: 'need', action: true },
@@ -23,6 +23,7 @@ export const NOTIFY_EVENTS = {
   red: { group: 'important', action: false },
   fixRed: { group: 'important', action: false },
   signInEnds: { group: 'important', action: false },
+  resetEnds: { group: 'important', action: false },
   queueEmpty: { group: 'info', action: false },
   update: { group: 'info', action: false },
 } as const satisfies Record<string, { group: NotifyGroup; action: boolean }>
@@ -73,11 +74,13 @@ export interface NotifySettings {
   channels: NotifyChannel[]
   quiet: QuietHours
   preview: NotifyPreview
+  /** How many days before its end a limit reset is told of, 1 to `MOST_RESET_DAYS` (BTN-981); the page marks it blue by the same. */
+  resetDays: number
 }
 
 export const DEFAULT_QUIET: Readonly<QuietHours> = Object.freeze({ on: false, from: '23:00', to: '08:00', zone: null, urgent: false })
 
-export const DEFAULT_NOTIFY: Readonly<NotifySettings> = Object.freeze({ channels: [], quiet: DEFAULT_QUIET, preview: 'full' })
+export const DEFAULT_NOTIFY: Readonly<NotifySettings> = Object.freeze({ channels: [], quiet: DEFAULT_QUIET, preview: 'full', resetDays: RESET_DAYS })
 
 /** How a channel answered its last message or "Check": the card's lamp. */
 export interface ChannelHealth {

@@ -3,7 +3,7 @@ import type { AccountEntry, AccountView } from '../../src/account/model.js'
 import { AGENT_NAMES } from '../../src/account/name.js'
 import { accountEn } from './i18n/account-en.js'
 import { accountRu } from './i18n/account-ru.js'
-import { accountName, accountOf, folderLabel, sameAccountAs } from './accountName.js'
+import { accountName, accountOf, folderLabel, sameAccountAs, shortAccountName } from './accountName.js'
 
 const entry = (key: string, agent: string, email: string | null, extra: Partial<AccountEntry> = {}): AccountEntry => ({
   key,
@@ -29,6 +29,12 @@ describe('accountName', () => {
     expect(accountName(entry('work', 'claude', 'jane.roe@example.com', { name: 'Work' }))).toBe('Work')
     expect(accountName(entry('global', 'claude', 'john.doe@example.com'))).toBe('john.doe@example.com')
     expect(accountName(entry('codex', 'codex', 'john.doe@example.com'))).toBe('john.doe@example.com')
+  })
+
+  it('is cut to the local part of an e-mail where the page is short of room, a given name stays whole', () => {
+    expect(shortAccountName(entry('global', 'claude', 'john.doe@example.com'))).toBe('john.doe')
+    expect(shortAccountName(entry('work', 'claude', 'jane.roe@example.com', { name: 'me@work' }))).toBe('me@work')
+    expect(shortAccountName(entry('global', 'claude', null))).toBe('Claude Code')
   })
 
   it('names a folder without an e-mail after its provider, never by its key', () => {

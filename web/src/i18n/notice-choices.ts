@@ -22,6 +22,7 @@ export const noticeTexts = localized((language) => language === 'ru' ? {
     'cli.check': 'Автоматическая проверка CLI',
     'usage.unread': 'Лимиты подписки не прочитаны',
     'config.conflict': 'Хук или settings.json глобальной конфигурации изменили на двух машинах',
+    'limit.reset': 'Цепочка ждёт лимита, а у аккаунта есть его сброс',
   } satisfies Record<NoticeKind, string>,
 } : {
   gotIt: 'Got it',
@@ -43,5 +44,6 @@ export const noticeTexts = localized((language) => language === 'ru' ? {
     'cli.check': 'The automatic CLI check',
     'usage.unread': 'Subscription limits not read',
     'config.conflict': 'A hook or settings.json of the global configuration changed on two machines',
+    'limit.reset': 'A chain waits for a limit its account has a reset for',
   } satisfies Record<NoticeKind, string>,
 })

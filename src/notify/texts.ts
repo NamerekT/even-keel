@@ -2,6 +2,7 @@ import type { Language } from '../language.js'
 import type { NotifyEvent } from './classify.js'
 import type { Closing } from './closing.js'
 import type { NotifyEventKind, NotifyPreview } from './model.js'
+import { resetText } from './reset-text.js'
 
 /**
  * The texts of the messages a channel sends, in the language of the settings. The server cannot load the page's Russian
@@ -19,6 +20,7 @@ const TEXTS = {
       red: 'main is red',
       fixRed: 'The fix of main is red too',
       signInEnds: 'A sign-in ends soon',
+      resetEnds: 'A limit reset burns soon',
       queueEmpty: 'The queue is empty',
       update: 'A new version of Even Keel',
     },
@@ -49,6 +51,8 @@ const TEXTS = {
       resumed: 'Chain resumed',
       green: (branch: string) => `${branch} is green again`,
       signedIn: 'Signed in again',
+      resetUsed: 'Reset used',
+      resetExpired: 'Reset expired',
       stale: 'No longer current',
     },
   },
@@ -63,6 +67,7 @@ const TEXTS = {
       red: 'Красный main',
       fixRed: 'Починка main тоже красная',
       signInEnds: 'Вход в аккаунт скоро истечёт',
+      resetEnds: 'Сброс лимита скоро сгорит',
       queueEmpty: 'Очередь пуста',
       update: 'Новая версия Even Keel',
     },
@@ -87,6 +92,8 @@ const TEXTS = {
       resumed: 'Цепочка пошла',
       green: (branch: string) => `${branch} снова зелёный`,
       signedIn: 'Вход обновлён',
+      resetUsed: 'Сброс потрачен',
+      resetExpired: 'Сброс сгорел',
       stale: 'Уже не актуально',
     },
   },
@@ -157,7 +164,7 @@ export const textsOf = (language: Language) => TEXTS[language]
 
 /** Where the page shows the event, as `placePath` of the page reads an event log entry's place. */
 export function eventPath(event: NotifyEvent): string {
-  if (event.kind === 'limitSwitch' || event.kind === 'limitWait' || event.kind === 'signInEnds') return '/accounts'
+  if (event.kind === 'limitSwitch' || event.kind === 'limitWait' || event.kind === 'signInEnds' || event.kind === 'resetEnds') return '/accounts'
   if (event.project === null) return '/'
   const project = `/p/${encodeURIComponent(event.project)}`
   // The hash of a chat's id opens its window over the project (BTN-2056).
@@ -180,14 +187,16 @@ function detailOf(event: NotifyEvent): string {
 
 /**
  * The title and the text of an event's message by how much a notification says: everything, the project and the
- * event, or only that Even Keel waits — the last is what a lock screen shows of anything.
+ * event, or only that Even Keel waits — the last is what a lock screen shows of anything. `zone` — the person's
+ * (`quiet.zone`), for a time in the text; `null` — not known.
  */
-export function messageText(event: NotifyEvent, preview: NotifyPreview, language: Language, label: (project: string) => string): Pick<NotifyMessage, 'title' | 'body'> {
+export function messageText(event: NotifyEvent, preview: NotifyPreview, language: Language, label: (project: string) => string, zone: string | null = null): Pick<NotifyMessage, 'title' | 'body'> {
   const texts = textsOf(language)
   if (preview === 'none') return { title: 'Even Keel', body: texts.waiting }
   const project = event.project === null ? 'Even Keel' : label(event.project)
   const name = event.notice.code === 'eventLog.skipped' ? texts.skipped : texts.events[event.kind]
   if (preview === 'event') return { title: project, body: name }
+  if (event.kind === 'resetEnds') return resetText(event, language, zone)
   const detail = detailOf(event)
   const subject = event.chat !== null ? (event.chat.name ?? texts.chat) : event.task
   const title = subject === null ? project : `${project} · ${subject}`
@@ -197,12 +206,12 @@ export function messageText(event: NotifyEvent, preview: NotifyPreview, language
 }
 
 /** The message that sums up the events held over the quiet hours: one line each, as `preview` lets. */
-export function digestText(events: NotifyEvent[], preview: NotifyPreview, language: Language, label: (project: string) => string): Pick<NotifyMessage, 'title' | 'body'> {
+export function digestText(events: NotifyEvent[], preview: NotifyPreview, language: Language, label: (project: string) => string, zone: string | null = null): Pick<NotifyMessage, 'title' | 'body'> {
   const texts = textsOf(language)
   if (preview === 'none') return { title: 'Even Keel', body: texts.waiting }
   const lines = events.map((event) => {
-    const { title, body } = messageText(event, preview, language, label)
-    return `${title}: ${body}`
+    const { title, body } = messageText(event, preview, language, label, zone)
+    return `${title}: ${event.kind === 'resetEnds' ? body.replaceAll('\n', ' ') : body}`
   })
   return { title: texts.digest(events.length), body: lines.join('\n') }
 }

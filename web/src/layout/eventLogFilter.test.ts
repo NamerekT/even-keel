@@ -102,7 +102,7 @@ describe('event subjects', () => {
   })
 
   it('leaves the subject out of every eventLog text', () => {
-    const params = { task: 'T-9', project: 'P-9', key: 'K-9', commit: 'c1', cis: ['github'], into: 'dev', path: '/w', problem: 'noKey', detail: 'KEY', account: 'a', at: '2026-12-10T09:00:00.000Z', version: '1.2.3', via: 'ntfy', choice: 'yes', what: 'answer' }
+    const params = { task: 'T-9', project: 'P-9', key: 'K-9', commit: 'c1', cis: ['github'], into: 'dev', path: '/w', problem: 'noKey', detail: 'KEY', account: 'a', at: '2026-12-10T09:00:00.000Z', version: '1.2.3', via: 'ntfy', choice: 'yes', what: 'answer', accounts: [{ name: 'jane.doe', kind: 'full' }] }
     for (const code of Object.keys(en).filter((key) => key.startsWith('eventLog.'))) {
       const message = { code, params } as unknown as Notice
       for (const text of [englishOf(message), renderNotice(message, noticesRu)]) expect(text, code).not.toMatch(/T-9|P-9|K-9/)

@@ -16,6 +16,7 @@ import { removeQuestion, type Send } from './accountParts.js'
 import { HubLinkDialog, type HubLink } from './HubLinkDialog.js'
 import { ManagementKeyDialog } from './ManagementKeyDialog.js'
 import { keyWord, ReplaceKeyDialog } from './ReplaceKeyDialog.js'
+import { useNarrow } from './useNarrow.js'
 
 interface Props {
   entry: AccountEntry
@@ -39,12 +40,14 @@ interface Props {
   route?: (send: Send) => Send
   /** A machine elsewhere's folder: its link to a hub account by hand (EKR-170). */
   link?: HubLink
+  /** The limit resets a phone's row does not show itself (`useRowResets`). */
+  resets?: { label: string; pick: () => void }
 }
 
 const asIs = (send: Send): Send => send
 
 /** A real button covers the row; the independent details sit above it, never inside another button. */
-export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route, link }: Props) {
+export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route, link, resets }: Props) {
   const clickX = useRef<number | undefined>(undefined)
   const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(
     (element, at) => placeRowMenu(element, at, clickX.current),
@@ -82,7 +85,7 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   return (
     <div ref={root} className={`account-row${held.length === 0 ? ' account-row--unused' : ''}${fresh ? ' account-row--fresh' : ''}${className === '' ? '' : ` ${className}`}`}
       onClick={(event) => {
-        if (sending || (event.target as HTMLElement).closest('button, a, input, dialog, [role="menu"], .account-detail, .account-shared, .account-overage-warning, .account-problem')) return
+        if (sending || (event.target as HTMLElement).closest('button, a, input, dialog, [role="menu"], .account-detail, .account-shared, .account-overage-warning, .account-problem, .limit-resets__pop')) return
         toggleMenu(event)
       }}>
       <button ref={button} type="button" className="account-row__button"
@@ -112,6 +115,7 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
             onClick={() => pick(() => go(elsewhere.fix, elsewhere.project))}>{fixLabel(elsewhere.fix)}</button></li>}
           {linkBeside && linkItem}
           <li role="separator" className="account-row__separator" />
+          {resets !== undefined && <NarrowResets label={resets.label} onPick={() => pick(resets.pick)} />}
           <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={blocked}
             onClick={() => { if (!blocked) pick(() => setRenaming(true)) }}>{t.account.renameAction}</button></li>
           {!linkBeside && linkItem}
@@ -140,6 +144,12 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
       {removing && <RemoveAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRemoving(false); button.current?.focus() }} />}
     </div>
   )
+}
+
+/** A wide row has the line of its own under the name. */
+function NarrowResets({ label, onPick }: { label: string; onPick: () => void }) {
+  if (!useNarrow()) return null
+  return <li role="none"><button type="button" role="menuitem" className="roles__offer" onClick={onPick}>{label}</button></li>
 }
 
 interface WindowProps {

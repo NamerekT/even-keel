@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { DEFAULT_NOTIFY, NOTIFY_PREVIEWS, type NotifyPreview, type QuietHours } from '../../../src/notify/model.js'
 import { localTime } from '../../../src/notify/quiet.js'
+import { isResetDays } from '../../../src/notify/settings.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say } from '../i18n/index.js'
 import { notifyTexts } from '../i18n/notify-texts.js'
@@ -26,6 +27,7 @@ export function NotifySettings({ state }: { state: EvenKeelState }) {
       <NotifyChannels state={state} channels={settings.channels} />
       {settings.channels.length > 0 && <NotifyTable channels={settings.channels} />}
       <Quiet quiet={settings.quiet} preview={settings.preview} />
+      <Resets days={settings.resetDays} />
     </>
   )
 }
@@ -121,6 +123,50 @@ function Quiet({ quiet: saved, preview: savedPreview }: { quiet: QuietHours; pre
             value={preview}
             options={NOTIFY_PREVIEWS.map((each) => ({ value: each, label: text.previews[each] }))}
             onChange={(next) => heldPreview.set('preview', next as NotifyPreview)}
+          />
+        }
+      />
+      {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
+    </Section>
+  )
+}
+
+/** How many days before its end a limit reset is told of and turns blue on the accounts page (BTN-981). */
+function Resets({ days: saved }: { days: number }) {
+  const text = notifyTexts()
+  const { send, failure } = useCommand()
+  const held = useOptimistic<number>({ days: saved }, (_, next) => send('notify/resets', { days: next }))
+  const id = useId()
+  const days = held.shown('days', saved)
+  const [typed, setTyped] = useState(String(days))
+  useEffect(() => setTyped(String(days)), [days])
+  const valid = /^\d+$/.test(typed) && isResetDays(Number(typed))
+  const leave = () => {
+    if (valid && Number(typed) !== days) held.set('days', Number(typed))
+    else setTyped(String(days))
+  }
+  return (
+    <Section title={text.resets}>
+      <Field
+        className="settings__field"
+        label={text.resetDays}
+        hint={text.resetDaysHint}
+        htmlFor={id}
+        width="number"
+        control={
+          <input
+            id={id}
+            className="settings__text settings__number"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={2}
+            value={typed}
+            aria-invalid={!valid}
+            onChange={(event) => setTyped(event.target.value)}
+            onBlur={leave}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') leave()
+            }}
           />
         }
       />

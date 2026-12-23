@@ -2,6 +2,7 @@
  * Limit resets a person may press on the provider's site (BTN-1269, BTN-981): what one gives back and until when. Even
  * Keel only reads them and never spends one. No imports from node: the page uses it too.
  */
+import { spentModelWeek, type RateLimits } from './model.js'
 
 /** What a reset empties: the five hours, the all-models week, a model's own week (Fable). */
 export type ResetSpan = 'fiveHour' | 'sevenDay' | 'model'
@@ -68,6 +69,62 @@ export function dateless(count: number): LimitReset[] {
 export function resetClearing(resets: LimitResets | undefined, spans: ResetSpan[]): LimitReset | undefined {
   if (spans.length === 0) return undefined
   return resetList(resets).find((reset) => spans.every((span) => reset.clears.includes(span)))
+}
+
+/** `last` — ends within a day; `soon` — within the days of `notifications.resetDays`; one with no date is `far`. */
+export type ResetStage = 'far' | 'soon' | 'last'
+
+export const RESET_DAYS = 3
+export const MOST_RESET_DAYS = 30
+export const DAY_MS = 24 * 60 * 60_000
+
+export function resetStage(reset: LimitReset, now: Date, days: number): ResetStage {
+  const left = endOf(reset) - now.getTime()
+  if (left < DAY_MS) return 'last'
+  return left <= days * DAY_MS ? 'soon' : 'far'
+}
+
+/** The reset's end cut to the minute, as a person reads it: the resets of several accounts that end together have the same. */
+export function resetMinute(reset: LimitReset): string | null {
+  return reset.expiresAt === null ? null : `${new Date(reset.expiresAt).toISOString().slice(0, 16)}:00.000Z`
+}
+
+/** A window a reset would empty now; `model` — the name of the model whose own week it is. */
+export interface ResetGift {
+  span: ResetSpan
+  model?: string
+  percent: number
+}
+
+/** What pressing the reset now would give back: the used windows it empties, the week first. */
+export function resetGives(limits: RateLimits | null | undefined, reset: LimitReset): ResetGift[] {
+  if (limits == null) return []
+  const windows: { span: ResetSpan; model?: string; used: number }[] = [
+    { span: 'sevenDay', used: limits.sevenDay?.usedPercentage ?? 0 },
+    ...(limits.models?.weeks ?? []).map((week) => ({ span: 'model' as const, model: week.model, used: week.usedPercentage })),
+    { span: 'fiveHour', used: limits.fiveHour?.usedPercentage ?? 0 },
+  ]
+  return windows
+    .filter(({ span }) => reset.clears.includes(span))
+    .map(({ used, ...window }) => ({ ...window, percent: Math.round(used) }))
+    .filter(({ percent }) => percent > 0)
+}
+
+const UNTOUCHED = 10
+
+/** So little is used that pressing it gives almost nothing back: no reason to call a person days ahead. */
+export function isUntouched(limits: RateLimits | null | undefined, reset: LimitReset): boolean {
+  return resetGives(limits, reset).every(({ percent }) => percent < UNTOUCHED)
+}
+
+/**
+ * The windows used up, as a reset names them; the model's own week only where a session of `model` waits for it. None
+ * with the month used up: no reset is known to empty it.
+ */
+export function spentSpans(limits: RateLimits | null | undefined, model: string | null): ResetSpan[] {
+  if (limits == null || (limits.month?.usedPercentage ?? 0) >= 100) return []
+  const spans: ResetSpan[] = (['fiveHour', 'sevenDay'] as const).filter((span) => (limits[span]?.usedPercentage ?? 0) >= 100)
+  return spentModelWeek(limits, model) === null ? spans : [...spans, 'model']
 }
 
 function endOf(reset: LimitReset): number {

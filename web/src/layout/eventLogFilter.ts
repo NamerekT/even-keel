@@ -35,6 +35,9 @@ const categories = {
   // An answer or a switch done from a notification (BTN-123): what was done, by the question or account it touched.
   'eventLog.notifyAction': 'questions',
   'eventLog.signInEnds': 'limits',
+  'eventLog.resetEnds': 'limits',
+  'eventLog.resetUsed': 'limits',
+  'eventLog.resetExpired': 'limits',
   'eventLog.update': 'system',
   'eventLog.red': 'main',
   'eventLog.ciRed': 'main',
