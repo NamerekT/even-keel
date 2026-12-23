@@ -564,14 +564,19 @@
   text-align: right;
 }
 
-.queue__key {
-  color: var(--fg);
-  font-family: var(--mono);
-  font-weight: 600;
+/* The link holds the name's quiet colour, so the dots of a cut name are as quiet; the key keeps its own. */
+.queue__project {
+  color: var(--fg-muted);
   text-decoration: none;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.queue__key {
+  color: var(--fg);
+  font-family: var(--mono);
+  font-weight: 600;
 }
 
 .queue__name,
@@ -582,7 +587,7 @@
   font-weight: 400;
 }
 
-.queue__key:hover {
+.queue__project:hover {
   text-decoration: underline;
 }
 

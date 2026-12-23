@@ -101,24 +101,26 @@ function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState
 
   return (
     <div {...pressBlock} data-place={project} className={`ptable__row ptable__row--${quiet ? 'quiet' : status.kind}`} role="row" style={seriesStyle(projectSlot(state, project))}>
-      <div className="ptable__project" role="cell">
-        {tracker !== null && (
-          <Tipped className="ptable__tracker" tip={t.project.tracker(tracker.tracker)} inline focusable>
-            <TrackerIcon kind={tracker.kind} />
-          </Tipped>
-        )}
-        <Link {...pressKey} to={projectPath(project)} className="ptable__link">
-          <ProjectLabel project={project} nameClass="ptable__name" />
-        </Link>
-        {state.config.projects[project]?.testProject && (
-          <Tipped className="ptable__test" tip={t.settings.testProject} inline focusable>
-            <FlaskIcon />
-          </Tipped>
-        )}
-      </div>
+      <div className="ptable__top" role="presentation">
+        <div className="ptable__project" role="cell">
+          {tracker !== null && (
+            <Tipped className="ptable__tracker" tip={t.project.tracker(tracker.tracker)} inline focusable>
+              <TrackerIcon kind={tracker.kind} />
+            </Tipped>
+          )}
+          <Link {...pressKey} to={projectPath(project)} className="ptable__link">
+            <ProjectLabel project={project} nameClass="ptable__name" keyClass="ptable__key" />
+          </Link>
+          {state.config.projects[project]?.testProject && (
+            <Tipped className="ptable__test" tip={t.settings.testProject} inline focusable>
+              <FlaskIcon />
+            </Tipped>
+          )}
+        </div>
 
-      <div className="ptable__chain" role="cell">
-        {status.kind !== 'idle' && <StatusChip status={status} wait={waits[0]} />}
+        <div className="ptable__chain" role="cell">
+          {status.kind !== 'idle' && <StatusChip status={status} wait={waits[0]} />}
+        </div>
       </div>
 
       <div className="ptable__task" role="cell">
