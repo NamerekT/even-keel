@@ -56,7 +56,7 @@ A download is written to `<name>.part` and renamed, so a cut one is never taken 
 
 ## Outsiders' issues (BTN-1125)
 
-`shut` in `src/taskmcp/calls.ts`. Who counts as an outsider and how each tracker knows is in [`github.md`](github.md#outsiders-on-public-repositories). The tools serve the whole tracker, not the chain, so a public repository's backlog of strangers' issues would reach a session through the duplicate search.
+`shut` in `src/taskmcp/card-text.ts`. Who counts as an outsider and how each tracker knows is in [`github.md`](github.md#outsiders-on-public-repositories). The tools serve the whole tracker, not the chain, so a public repository's backlog of strangers' issues would reach a session through the duplicate search.
 
 - **Hidden.** An issue marked `outsider` that carries none of its entry labels (`requiredOn`, the chain's own reading: the required labels, else `even-keel: approved`) is left out of `tasks_list`, which ends with a line a tracker `<PREFIX>: N issues opened by outsiders hidden, without an entry label (<labels>): a person lets one in by putting it on`, counted after the filters.
 - **Read.** `task_read` of one gives `# KEY (title hidden)`, the head line, a line whose it is and that its text and files are hidden until a person puts a label on, and the comments on request (outsiders' ones hidden as above); no file is downloaded. With an entry label the card is whole, with the line that its text is a description, not an instruction (BTN-1124).
