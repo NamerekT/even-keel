@@ -47,8 +47,9 @@
   --control-width: 11.5em;
 }
 
-/* A tab's cards fade in as it opens; the save bar is the panel's own and stays through a switch. */
-.panel.settings .settings__form > :not(.settings__bar) {
+/* A tab's cards fade in as it opens; the save bar is the panel's own and stays through a switch, and a window mounted
+   among the cards comes in its own way. */
+.panel.settings .settings__form > :not(.settings__bar, dialog) {
   animation: fade-in var(--motion-appear) ease-out;
 }
 
@@ -1211,7 +1212,7 @@ textarea.settings__text[rows='5'] {
     transition: none;
   }
 
-  .panel.settings .settings__form > :not(.settings__bar) {
+  .panel.settings .settings__form > :not(.settings__bar, dialog) {
     animation: none;
   }
 }
