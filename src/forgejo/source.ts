@@ -113,7 +113,7 @@ export async function connectForgejo(settings: ForgejoSettings, timeoutMs: numbe
       const task = toTrackerTask(issue, blockers ?? [], repos)
       if (trust === undefined || !(await outsiderIssue(issue, trust))) return task
       if (!edits) return { ...task, outsider: true as const }
-      const edited = forgejoTextEdit(issue, await api.collect<ForgejoTimelineEvent>(`${base}/timeline`))
+      const edited = forgejoTextEdit(issue, await api.timeline<ForgejoTimelineEvent>(`${base}/timeline`))
       return edited === undefined ? { ...task, outsider: true as const } : { ...task, outsider: true as const, edited }
     })
   }
