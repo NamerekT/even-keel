@@ -78,6 +78,8 @@ describe('inputsOf', () => {
       { kind: 'go', to: 'reload' },
       { kind: 'url', url: 'localhost:4761/cart' },
       { kind: 'name', name: 'Stand' },
+      { kind: 'pick', id: 'a', value: 'Black' },
+      { kind: 'pick', id: 'a', value: null },
     ]
     expect(inputsOf(batch)).toEqual(batch)
     expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])

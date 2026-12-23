@@ -16,7 +16,11 @@ const DELIVERY = ['Самовывоз', 'Почта', 'Сегодня вечер
 const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null }
 const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
 
-/** The page's field with its list or calendar open, where `paint` draws it on a narrow page. */
+/** The left edge of what `paint` draws, and the width of its field. */
+const sideOf = (width: number): number => Math.max(16, width * 0.06)
+const fieldOf = (width: number) => ({ x: sideOf(width), width: Math.min(260, width - sideOf(width) * 2) })
+
+/** The page's field with its list or calendar open; `fakeWatch` puts the box where `paint` draws the field. */
 function pickerOf(type: 'select' | 'date'): PagePicker {
   const list = type === 'select'
   return {
@@ -142,7 +146,11 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: Tab
       0.9,
     )
   }
-  const tell = (next: Partial<PageState>) => onPage((page = { ...page, ...next }))
+  const tell = (next: Partial<PageState>) => {
+    page = { ...page, ...next }
+    const { picker } = page
+    onPage(picker === null ? page : { ...page, picker: { ...picker, box: { ...picker.box, ...fieldOf(size.width) } } })
+  }
   const cursor = (): TabCursor => {
     const at = WAY[step % WAY.length]!
     return { ...at, x: at.x * size.width, y: at.y * size.height, n: step }
@@ -167,8 +175,10 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: Tab
     quiet = setTimeout(() => tell({ driver: own === 'live' ? 'agent' : null, waits: false }), QUIET_MS)
   }
   const input = (next: TabInput) => {
-    if (next.kind === 'size') size = { width: next.width, height: next.height }
-    else if (next.kind === 'name') tell({ label: next.name === '' ? null : next.name })
+    if (next.kind === 'size') {
+      size = { width: next.width, height: next.height }
+      if (page.picker !== null) tell({})
+    } else if (next.kind === 'name') tell({ label: next.name === '' ? null : next.name })
     else if (next.kind === 'mouse' && next.type === 'move') return
     else {
       drives()
@@ -218,7 +228,7 @@ function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot 
     to.fillStyle = color
     to.fillText(value, x, y)
   }
-  const side = Math.max(16, width * 0.06)
+  const side = sideOf(width)
   text('Корзина', side, 60 - scroll, 28)
   GOODS.forEach((name, index) => {
     const y = 90 + index * 54 - scroll
@@ -229,7 +239,7 @@ function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot 
   })
   const field = 90 + GOODS.length * 54 + 14 - scroll
   to.fillStyle = '#ffffff'
-  to.fillRect(side, field, Math.min(260, width - side * 2), 38)
+  to.fillRect(side, field, fieldOf(width).width, 38)
   text(typed === '' ? 'Промокод' : typed, side + 12, field + 25, 16, typed === '' ? '#8a8a8a' : '#222222')
   to.fillStyle = '#2f6f5e'
   to.fillRect(width - side - 150, height - 70, 150, 44)
