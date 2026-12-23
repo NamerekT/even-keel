@@ -1,0 +1,11 @@
+{
+  "version": 43,
+  "sessionId": "ses_00000000000000000000000000",
+  "name": "XYZ-8",
+  "cwd": "C:\\repos\\other-project\\.claude\\worktrees\\xyz-8",
+  "account": "opencode",
+  "startedAt": 1790841600000,
+  "pid": 4243,
+  "out": "C:\\even-keel\\state\\opencode\\turns\\XYZ-8-1790841600000.jsonl",
+  "major": 2
+}

@@ -15,7 +15,8 @@ import type { SubagentFeed } from '../sessions/transcript.js'
 import { sessionImage, sessionList, sessionRows, subagentRows } from './db.js'
 import { commandEnv, openCodeEnv, readAuth } from './home.js'
 import { OPENCODE } from './name.js'
-import { fetchOpenCode, openCodeBinaryIn, openCodePackage } from './release.js'
+import { PreviousCopy } from './previous.js'
+import { fetchOpenCode, OPENCODE_PACKAGE, openCodeBinaryIn, openCodePackage } from './release.js'
 import { OpenCodeTail } from './tail.js'
 import { foldSession } from './transcript.js'
 import { openCodeLimitsHidden, openCodeUsage } from './usage.js'
@@ -24,22 +25,28 @@ import { filterChatGptModels } from './models.js'
 
 const HISTORY_FEED = 5_000
 /** The version the README's "Before you run it" names; raised after the live run of each release (`docs/releases.md`). */
-const CHECKED = '1.19.6'
+const CHECKED = '2.6.7'
+/** The platform's package of 2.6.7, 126–131 MB. */
+const DOWNLOAD_BYTES = 130 * 1_000_000
 
 /**
  * OpenCode through `opencode run --format json`: a turn is a detached process, as Codex's is; a session lives between
  * turns in Even Keel's registry and the account's `opencode.db` (`docs/sessions/opencode.md`). The account is a folder of the
  * four XDG folders. Its limits are its sign-in's, asked of ChatGPT or GitHub (`openCodeUsage`). Sessions run on Even
- * Keel's own copy of the checked version, the platform's npm package, as Codex's do (BTN-347).
+ * Keel's own copy of the checked version, the platform's npm package, as Codex's do (BTN-347); those begun on 1.x finish
+ * on the copy of 1.x (BTN-2329).
  */
 export const opencode: AgentAdapter = {
   title: 'OpenCode',
   checked: CHECKED,
   // The platform packages are published with the same version as the package that lists them.
-  latest: () => npmLatest('opencode-ai'),
+  latest: () => npmLatest(OPENCODE_PACKAGE),
   setup(options) {
     const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress } = options
     const supported = openCodePackage(process.platform, process.arch, isMuslLinux()) !== null
+    const registry = new TurnRegistry(join(workDir, OPENCODE))
+    const previous = new PreviousCopy([OPENCODE, `${OPENCODE}-latest`].map((folder) => join(workDir, 'cli', folder)), registry)
+    const keep = (folder: string) => previous.keeps(folder)
     const copy =
       !supported
         ? undefined
@@ -52,16 +59,16 @@ export const opencode: AgentAdapter = {
             onReady: onCliChange,
             onChange: onCliProgress ?? onCliChange,
             onFailure: onCliFailure,
+            keep,
           })
     const envOf = (home: AccountHome) => openCodeEnv(env(), home.dir)
-    const latest = supported ? latestCopyOf(options, OPENCODE, { latest: () => npmLatest('opencode-ai'), binary: (folder) => openCodeBinaryIn(folder), fetch: fetchOpenCode }) : undefined
+    const latest = supported ? latestCopyOf(options, OPENCODE, { latest: () => npmLatest(OPENCODE_PACKAGE), binary: (folder) => openCodeBinaryIn(folder), fetch: fetchOpenCode, keep }) : undefined
     const bin = () => resolveOpenCodeBinary(env(), ownCopyPath(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_OPENCODE_BIN))
     const system = () => resolveOpenCodeBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const registry = new TurnRegistry(join(workDir, OPENCODE))
-    const cli = new OpenCodeCli(bin, timeoutMs, envOf, registry, new GithubUsers({ timeoutMs }))
+    const cli = new OpenCodeCli(bin, timeoutMs, envOf, registry, new GithubUsers({ timeoutMs }), undefined, () => (env().EVEN_KEEL_OPENCODE_BIN ? undefined : previous.path()))
     return {
-      cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_OPENCODE_BIN, 80 * 1_000_000, undefined, latest),
+      cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_OPENCODE_BIN, DOWNLOAD_BYTES, undefined, latest),
       mode: SESSION_MODE,
       env: envOf,
       commandEnv: (home) => commandEnv(env(), home.dir),

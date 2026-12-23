@@ -481,6 +481,8 @@ export const noticesRu: NoticeTexts = {
     `OpenCode: ${p.task} остановлена: не загрузилось ${list(p.plugins)}, без этого сессия работала бы без части «Защиты» и проверок. Поищите плагин с тем же именем в папке .opencode проекта и продолжите`,
   'opencode.pluginsOutdated': (p) =>
     `OpenCode: ${p.task} не запущена: у ${list(p.plugins)} плагины только для OpenCode 1, вторая версия вела бы сессию без них. Обновите пакет или выключите его в проекте и продолжите`,
+  'opencode.copyFailed': (p) =>
+    `OpenCode: ${p.account} не переведён на OpenCode 2: не удалось сначала сделать копию его истории, а обратно она не переносится. Проверьте свободное место на диске и повторите`,
   'opencode.keyFailed': (p) => `OpenCode: не удалось заменить ключ ${p.account}`,
   'opencode.signOutFailed': (p) => `OpenCode: не удалось выйти из ${p.account}`,
   'opencode.stillRunning': (p) => `OpenCode: ход ${p.session} убит, но ещё идёт`,
@@ -614,7 +616,7 @@ export const noticesRu: NoticeTexts = {
   'agent.installFailed': ({ title }) => `Установщик ${title} не закончил работу. Его вывод — выше.`,
   'login.codexMissing': () => 'Codex CLI не найден. Установите его:\n\n```sh\nnpm install -g @openai/codex\n```',
   'login.claudeMissing': () => 'Claude Code CLI не найден. Установите его:\n\n```sh\ncurl -fsSL https://claude.ai/install.sh | bash\n```\n\nВ Windows, в PowerShell:\n\n```powershell\nirm https://claude.ai/install.ps1 | iex\n```',
-  'login.opencodeMissing': () => 'OpenCode CLI не найден. Установите его:\n\n```sh\nnpm install -g opencode-ai\n```',
+  'login.opencodeMissing': () => 'OpenCode CLI не найден. Установите его:\n\n```sh\nnpm install -g @opencode/cli\n```',
   'login.copilotMissing': () => 'Copilot CLI не найден. Установите его:\n\n```sh\nnpm install -g @github/copilot\n```',
   'login.method': (p) => `способа входа «${p.method}» нет, есть: ${list(p.known)}`,
   'login.exited': () => 'вход не удался',

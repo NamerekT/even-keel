@@ -77,3 +77,5 @@ A version with a state step is changed by both: the step in the database, the na
 - **v39** (BTN-1131): a package's and an install's optional `scripts` in `state/packages.json`; omitted, npm runs no install scripts.
 - **v40** (EKR-135): the optional `conflict` of a carry session (`ci[<project>].carry.conflict`: the conflicted files, each with its conflict lines or `null` for one deleted on one side), so the waiting carry's panel keeps them through a restart; omitted shows dashes. Made on `release/v0.3` while `dev` was at v39 too.
 - **v41** (BTN-1354), with state step 68: the shared `context.window` setting goes; the warning and danger thresholds stay.
+- **v42** — with step 95 ([`steps.md`](steps.md)).
+- **v43** (BTN-2329): the optional `major` of an OpenCode session record (`state/opencode/sessions/`), the major version of the CLI its last turn ran on. Only a restamp: omitted means 1.x.

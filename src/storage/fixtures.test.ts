@@ -65,6 +65,12 @@ describe(`frozen samples of schema v${SCHEMA_VERSION}`, { timeout: 60_000 }, () 
   it('reads the record of a Codex session', () => {
     const session = parseSession(readFileSync(sample('state/codex/sessions/00000000-0000-4000-8000-0000000000c1.json'), 'utf8'))
     expect(session).toMatchObject({ sessionId: '00000000-0000-4000-8000-0000000000c1', name: 'XYZ-7', account: 'codex', pid: 4242, contextWindow: 400_000 })
+    expect(session?.major).toBeUndefined()
+  })
+
+  it('reads the record of an OpenCode session with the major version of its CLI', () => {
+    const session = parseSession(readFileSync(sample('state/opencode/sessions/ses_00000000000000000000000000.json'), 'utf8'))
+    expect(session).toMatchObject({ sessionId: 'ses_00000000000000000000000000', name: 'XYZ-8', account: 'opencode', pid: 4243, major: 2 })
   })
 
   // The chain, the questions and the launches are read the way the service gets them: imported into the database.

@@ -30,11 +30,24 @@ Codex's own folder is `CODEX_HOME` or `~/.codex`, the accounts added from the pa
 
 ## OpenCode
 
-**OpenCode too**: Even Keel relies on the JSON events of `opencode run --format json`, its `-s` and `--title`, `OPENCODE_CONFIG_CONTENT`, the XDG folders, `auth.json`, the tables `session`, `message` and `part` of `opencode.db`, and the text of `opencode providers login`.
+**OpenCode too**: Even Keel relies on the JSON events of `opencode run --format json`, its `-s` and `--title`, `OPENCODE_CONFIG_CONTENT`, the XDG folders, `auth.json`, the tables of `opencode.db` (`session_v2`, `session_message`, `session_part` and `credential`; of OpenCode 1 `session`, `message` and `part`), its plugin interface, and the text of its sign-in commands.
 
-With **Checked**, its sessions run on the checked version: Even Keel unpacks the platform's npm package of its native binary (`opencode-windows-x64@<version>` and the like, MIT, checked against the registry's sha512, ~80 MB a version) into `state/cli/opencode/<version>/`, with self-update turned off. An x64 processor without AVX2 needs OpenCode's `-baseline` build, which Even Keel does not take: keep its **CLI version** on **Yours** there.
+With **Checked**, its sessions run on the checked version: Even Keel unpacks the platform's npm package of its native binary (`@opencode/cli-windows-x64@<version>` and the like, MIT, checked against the registry's sha512, ~130 MB a version) into `state/cli/opencode/<version>/`, with self-update turned off. An x64 processor without AVX2 needs OpenCode's `-baseline` build, which Even Keel does not take: keep its **CLI version** on **Yours** there.
 
-With **Yours**, sessions run on the `opencode` you installed (`npm install -g opencode-ai`; Even Keel takes the native binary inside the global npm package, also when npm skipped the package's postinstall); `EVEN_KEEL_OPENCODE_BIN` overrides both.
+With **Yours**, sessions run on the `opencode` you installed (`npm install -g @opencode/cli`; Even Keel takes the native binary inside the global npm package, also when npm skipped the package's postinstall); `EVEN_KEEL_OPENCODE_BIN` overrides both.
+
+### From OpenCode 1 to OpenCode 2
+
+OpenCode 2 comes in another npm package, `@opencode/cli`; the old `opencode-ai` stays at 1.x. The checked version is now OpenCode 2:
+
+- **On Checked or Latest** the new version downloads by itself after an update of Even Keel. New sessions start on it; a session begun on OpenCode 1 is finished on Even Keel's copy of OpenCode 1, which is removed after the last of them.
+- **On Yours** nothing changes until you install it: `npm uninstall -g opencode-ai`, then `npm install -g @opencode/cli`. Let the sessions in progress finish first: they go on under OpenCode 2 otherwise.
+
+At its first run in an account folder OpenCode 2 moves the history and the sign-ins there to its own form, **and there is no way back**: OpenCode 1 does not see what was done since. So Even Keel first copies `data/opencode/opencode.db` of the folder to `opencode.db.1x` beside it, and starts nothing if the copy fails. The copy stays, as large as the history was; delete it once you no longer need it.
+
+To return a folder to OpenCode 1, stop its sessions, delete `opencode.db`, `opencode.db-wal` and `opencode.db-shm`, rename `opencode.db.1x` to `opencode.db`, and set **CLI version** to **Yours** with `opencode-ai` installed. The sessions run on OpenCode 2 are then gone from the folder.
+
+A package of yours with plugins only for OpenCode 1 stops the start with a message: update it or turn it off in the project.
 
 Its accounts live only in `~/.opencode-accounts`: your own OpenCode's folders are not listed.
 

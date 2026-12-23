@@ -479,6 +479,8 @@ export const en = {
     `opencode: ${p.task} was stopped: OpenCode did not load ${list(p.plugins)}, a part of Protection and the checks. Look for a plugin of the same name in the project's .opencode folder, then resume`,
   'opencode.pluginsOutdated': (p: { task: string; plugins: string[] }) =>
     `opencode: ${p.task} was not started: ${list(p.plugins)} has plugins only for OpenCode 1, and OpenCode 2 would run the session without them. Update the package or turn it off in the project, then resume`,
+  'opencode.copyFailed': (p: { account: string }) =>
+    `opencode: ${p.account} was not moved to OpenCode 2: its history could not be copied first, and the move has no way back. Check the free space on the disk, then try again`,
   'opencode.keyFailed': (p: { account: string }) => `opencode: could not replace the key of ${p.account}`,
   'opencode.signOutFailed': (p: { account: string }) => `opencode: could not sign out of ${p.account}`,
   'opencode.stillRunning': (p: { session: string }) => `opencode: the turn of ${p.session} was killed but is still running`,
@@ -618,7 +620,7 @@ export const en = {
   'agent.installFailed': ({ title }: { title: string }) => `The installer of ${title} did not finish. Its output is above.`,
   'login.codexMissing': () => 'Codex CLI is not found. Install it:\n\n```sh\nnpm install -g @openai/codex\n```',
   'login.claudeMissing': () => 'Claude Code CLI is not found. Install it:\n\n```sh\ncurl -fsSL https://claude.ai/install.sh | bash\n```\n\nOn Windows, in PowerShell:\n\n```powershell\nirm https://claude.ai/install.ps1 | iex\n```',
-  'login.opencodeMissing': () => 'OpenCode CLI is not found. Install it:\n\n```sh\nnpm install -g opencode-ai\n```',
+  'login.opencodeMissing': () => 'OpenCode CLI is not found. Install it:\n\n```sh\nnpm install -g @opencode/cli\n```',
   'login.copilotMissing': () => 'Copilot CLI is not found. Install it:\n\n```sh\nnpm install -g @github/copilot\n```',
   'login.method': (p: { method: string; known: string[] }) => `there is no way to sign in "${p.method}" here; there are: ${list(p.known)}`,
   // The exit code is only in the log (`logEnd`): the person gets what the CLI said last.
