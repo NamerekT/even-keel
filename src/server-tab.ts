@@ -86,6 +86,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),
         files: (files) => send({ files }),
         page: (page) => send({ page }),
+        place: (place, jpeg) => send({ place }, jpeg),
         end: (why) => {
           send({ end: why })
           response.end()

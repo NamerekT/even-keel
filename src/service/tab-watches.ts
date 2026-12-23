@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Held, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink } from '../browser/live.js'
+import type { PickedPlace, PlaceMark } from '../browser/place.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 
 /** How long a frame waits for a viewer free to take it before the source may send a newer one in its place. */
@@ -24,6 +25,8 @@ export interface TabViewer {
   files(state: FilesState): void
   /** What the tab is and who drives it, as `files`. */
   page(state: PageState): void
+  /** The answer to a `point` of any page that looks at the tab: known by its id. */
+  place(picked: PickedPlace, jpeg: Uint8Array): void
   end(why: Notice): void
 }
 
@@ -39,6 +42,10 @@ interface Watching {
   viewer: TabViewer
   source: Source
   held: Held
+  /** The places it keeps marked. */
+  marks: readonly PlaceMark[]
+  /** An element is lit up for it. */
+  looks: boolean
   /** The frame on its way to the page, not confirmed yet. */
   sent: number | undefined
   /** The number of the last frame given to it. */
@@ -86,7 +93,7 @@ export class TabWatches {
       throw error
     }
     source.waiting--
-    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), sent: undefined, seen: 0, late: undefined }
+    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
     source.viewers.add(watching)
     this.watching.set(watching.id, watching)
     viewer.start(watching.id)
@@ -101,8 +108,12 @@ export class TabWatches {
     const watching = this.watching.get(id)
     if (watching === undefined || watching.device !== device) return false
     if (input.length > 0) {
-      for (const each of input) watching.held.note(each)
-      watching.source.open?.input(input)
+      for (const each of input) {
+        watching.held.note(each)
+        if (each.kind === 'marks') watching.marks = each.marks
+        else if (each.kind === 'look') watching.looks = each.at !== null
+      }
+      watching.source.open?.input(input.map((each) => (each.kind === 'marks' ? this.marksOf(watching.source) : each)))
     }
     if (ack !== undefined && ack === watching.sent) {
       clearTimeout(watching.late)
@@ -110,6 +121,11 @@ export class TabWatches {
       this.show(watching)
     }
     return true
+  }
+
+  /** The tab keeps one list: another page's marks are not lost to this one's. */
+  private marksOf(source: Source): TabInput {
+    return { kind: 'marks', marks: [...source.viewers].flatMap(({ marks }) => marks) }
   }
 
   /** Carries one file of the page to the tab's machine; its id for `choose`. Throws a notice, as `choose` does. */
@@ -139,7 +155,10 @@ export class TabWatches {
       source.page = state
       for (const { viewer } of source.viewers) viewer.page(state)
     }
-    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), files, page, ended: (why) => this.ended(source, why) }).then(
+    const place = (picked: PickedPlace, jpeg: Uint8Array) => {
+      for (const { viewer } of source.viewers) viewer.place(picked, jpeg)
+    }
+    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), files, page, place, ended: (why) => this.ended(source, why) }).then(
       (channel) => (source.open = channel),
       (error: unknown) => {
         this.forget(source)
@@ -195,6 +214,8 @@ export class TabWatches {
     const { source } = watching
     source.viewers.delete(watching)
     const held = watching.held.release()
+    if (watching.looks) held.push({ kind: 'look', at: null })
+    if (watching.marks.length > 0) held.push(this.marksOf(source))
     if (held.length > 0 && !source.over) source.open?.input(held)
     this.closeUnwatched(source)
   }

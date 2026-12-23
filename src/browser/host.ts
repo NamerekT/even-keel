@@ -13,7 +13,7 @@ import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
-import type { TabChannel, TabSink, TabTarget } from './live.js'
+import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { watchState } from './page-state.js'
 import { Patience } from './patience.js'
@@ -321,13 +321,25 @@ export class Browsers {
       if (left) return
       left = true
       for (const end of ends) end()
-      if (--tab.watchers === 0) tab.drive.left()
+      if (--tab.watchers === 0) {
+        tab.drive.left()
+        tab.places.left()
+      }
       tab.usedAt = this.now()
     }
+    const frame = (next: TabFrame) => {
+      tab.places.moved()
+      return sink.frame(next)
+    }
+    const before = (input: TabInput) => {
+      tab.places.take(input)
+      return tab.person.does(input)
+    }
     try {
-      const channel = await watchPage(tab.page, name, sink, leave, (input) => tab.person.does(input))
+      const channel = await watchPage(tab.page, name, { frame, ended: (why) => sink.ended(why) }, leave, before)
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
+        ends.push(tab.places.onPicked((picked, jpeg) => sink.place(picked, jpeg)))
         sink.files(tab.files.state())
         const end = await watchState(tab.page, tab, (state) => sink.page(state))
         if (left) end()

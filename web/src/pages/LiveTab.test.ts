@@ -28,6 +28,8 @@ const PAGE: PageState = {
   selection: '',
   failed: null,
   picker: null,
+  under: null,
+  spots: [],
 }
 const LIST: PagePicker = {
   id: 'p-1',

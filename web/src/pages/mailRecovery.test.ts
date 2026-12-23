@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import type { Mail } from '../../../src/sessions/mail.js'
 import { recoverMail, rememberUpload } from './mailRecovery.js'
+import { placeBlock } from './placeBlock.fixture.js'
+import { messageText, shotsOf } from './replyBlocks.js'
 
 it('restores the matching bytes when the second of two identical uploads comes back first', () => {
   const first = new File(['one'], 'notes.txt')
@@ -23,6 +25,20 @@ it("restores the bytes of a letter the session's machine returned while the hub'
   const recovery = rememberUpload({ text: 'Look', files: [file] }, 'session', [hub])
   const returned: Mail = { ...hub, id: 1201, files: ['notes.txt'], text: 'Look', postedAt: '10:00', event: null, reason: 'asked', fate: 'returned' }
   expect(recoverMail({ text: '', files: [], recovery }, 'session', [hub, returned]).files).toEqual([file])
+})
+
+it('gives a returned letter back as the blocks it was, each place with its picture (BTN-2222)', () => {
+  const notes = new File(['one'], 'notes.txt')
+  const blocks = [placeBlock('a', 'left'), { id: 'q', kind: 'text' as const, quote: 'First', reply: 'one' }, placeBlock('b', 'wider')]
+  const sent = { text: messageText('Look', blocks), files: [notes, ...shotsOf(blocks)] }
+  const recovery = rememberUpload({ text: 'Look', files: [notes], blocks }, 'session', [], sent)
+  expect(shotsOf(recovery.uploads[0]!.own!.blocks)).toEqual([])
+  const letter: Mail = { id: 1, sessionId: 'session', task: 'ABC-1', files: ['notes.txt', 'page-a.jpg', 'page-b.jpg'], text: sent.text, postedAt: '10:00',
+    settledAt: '10:01', event: null, reason: 'asked', fate: 'returned' }
+  const later = placeBlock('c', 'later')
+  const back = recoverMail({ text: 'More', files: [], blocks: [later], recovery }, 'session', [letter])
+  expect(back).toMatchObject({ text: 'Look\n\nMore', files: [notes], blocks: [...blocks, later] })
+  expect(shotsOf(back.blocks!)).toEqual(shotsOf([...blocks, later]))
 })
 
 it('restores an upload remembered before BTN-1983 by its highest letter number', () => {

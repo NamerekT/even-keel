@@ -2,7 +2,7 @@
 import { PICKED_FIELDS } from './live.js'
 
 /** The names of an element for a person and for the agent: never what a field holds. */
-const NAMED = `
+export const NAMED = `
   const MARK = Symbol.for('even-keel.password')
   const tidy = (value) => (typeof value === 'string' ? value.replace(/\\s+/g, ' ').trim() : '')
   const isField = (element) => element.isContentEditable || element.localName === 'textarea' || element.localName === 'select' || (element.localName === 'input' && !/^(submit|button|image|reset|checkbox|radio|file|color|range)$/.test(element.type))

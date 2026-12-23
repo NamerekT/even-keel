@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { draftKey } from './chatDraft.js'
 import { FakeDraftDatabase } from './draftStorage.fixture.js'
+import { placeBlock } from './placeBlock.fixture.js'
 import type { ReplyBlock } from './replyBlocks.js'
 import type { useChatDraft } from './useChatDraft.js'
 
@@ -304,5 +305,30 @@ describe('the reply blocks', () => {
     expect(field.blocks).toEqual([one])
     await refuse()
     expect(field.blocks).toEqual([one])
+  })
+
+  it('send the pictures of the places after the files, and take them back into the blocks after a refusal', async () => {
+    const [left, wider] = [placeBlock('a', 'left'), placeBlock('b', 'wider')]
+    const notes = new File(['x'], 'notes.txt')
+    await load()
+    await act(async () => field.setFiles(() => [notes]))
+    await keep(left, one, wider)
+    expect(field.outgoing.map(({ name }) => name)).toEqual(['notes.txt', 'page-a.jpg', 'page-b.jpg'])
+    const post = vi.fn(async (_message: { files: File[] }) => Promise.reject(new Error('no')))
+    await act(async () => void (await field.send(post)))
+    expect(post.mock.calls[0]![0].files).toEqual([notes, left.shot, wider.shot])
+    expect([field.files, field.blocks]).toEqual([[notes], [left, one, wider]])
+  })
+
+  it('keep a picture in the database alone and find it again after a reload', async () => {
+    await load()
+    await keep(placeBlock('a', ''))
+    await settled()
+    expect(database.drafts.get(KEY)).toMatchObject({ blocks: [{ id: 'a', shot: expect.any(File) }] })
+    expect(Object.values(localStorage).join()).not.toContain('shot":{')
+    database.cutOff = true
+    await keep(placeBlock('a', 'left', false))
+    await load()
+    expect(field.blocks).toMatchObject([{ id: 'a', reply: 'left', shot: expect.any(File) }])
   })
 })

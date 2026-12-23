@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { encodeRecord, Held, inputsOf, pagePoint, queueInput, recordReader, type RecordHead, type TabInput } from './live.js'
+import { encodeRecord, Held, inputsOf, pagePoint, queueInput, recordReader, takesOver, type RecordHead, type TabInput } from './live.js'
+import type { PlaceAnchor } from './place.js'
 
 const INFO = { width: 1280, height: 800, scale: 1 }
 
@@ -66,6 +67,14 @@ describe('pagePoint', () => {
   })
 })
 
+const ANCHOR: PlaceAnchor = { url: 'https://example.com/', tight: true, nodes: [{ path: ['x-card', 'p'], tag: 'p', name: '1a' }], left: [0, -4], top: [0, 0], right: [0, 4.5], bottom: [0, 0] }
+
+it('does not take the tab from the agent to point at a place, but does to go to it', () => {
+  const quiet: TabInput[] = [{ kind: 'look', at: null }, { kind: 'point', id: 'a', x: 1, y: 2 }, { kind: 'marks', marks: [] }]
+  expect(quiet.map(takesOver)).toEqual([false, false, false])
+  expect(takesOver({ kind: 'show', id: 'a' })).toBe(true)
+})
+
 describe('inputsOf', () => {
   it('takes what the page sends and nothing else', () => {
     const batch: TabInput[] = [
@@ -80,8 +89,20 @@ describe('inputsOf', () => {
       { kind: 'name', name: 'Stand' },
       { kind: 'pick', id: 'a', value: 'Black' },
       { kind: 'pick', id: 'a', value: null },
+      { kind: 'look', at: { x: 1, y: 2 } },
+      { kind: 'look', at: null },
+      { kind: 'point', id: 'a', x: 1, y: 2 },
+      { kind: 'point', id: 'b', x: 1, y: 2, area: { width: 30, height: 40 } },
+      { kind: 'marks', marks: [{ id: 'a', anchor: ANCHOR }] },
+      { kind: 'show', id: 'a' },
     ]
     expect(inputsOf(batch)).toEqual(batch)
+    for (const anchor of [null, { ...ANCHOR, nodes: [] }, { ...ANCHOR, left: [1, 0] }, { ...ANCHOR, nodes: [{ path: [1], tag: 'p', name: '' }] }]) {
+      expect(inputsOf([{ kind: 'marks', marks: [{ id: 'a', anchor }] }])).toBeUndefined()
+    }
+    for (const wrong of [{ kind: 'look' }, { kind: 'point', id: '', x: 1, y: 1 }, { kind: 'point', id: 'a', x: 1, y: 1, area: { width: 0, height: 5 } }, { kind: 'marks', marks: Array(51).fill({ id: 'a', anchor: ANCHOR }) }]) {
+      expect(inputsOf([wrong])).toBeUndefined()
+    }
     expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])
     for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }, { kind: 'pick', id: 'a' }, { kind: 'pick', value: 'a' }]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])

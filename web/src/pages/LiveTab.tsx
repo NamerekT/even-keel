@@ -4,10 +4,10 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
-import type { TabWatch, TabWatchState } from '../live/tab.js'
+import type { TabWatch, TabWatchOptions, TabWatchState } from '../live/tab.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, KeyboardIcon, NextIcon, OpenOutIcon, PrevIcon, RefreshIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { ConsentBanner } from './ConsentBanner.js'
@@ -18,6 +18,7 @@ import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { forgetRefusal, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import type { TabViewProps } from './useChatPanel.js'
+import { useLivePlaces, type PointMode } from './useLivePlaces.js'
 import './permission.css'
 import './liveTab.css'
 
@@ -55,6 +56,7 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   const sized = useRef<{ width: number; height: number } | null>(null)
   const told = useRef(onTell)
   told.current = onTell
+  const placed = useRef<TabWatchOptions['onPlace']>(() => {})
 
   const watching = refused === null
   useEffect(() => {
@@ -71,6 +73,7 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
       },
       onFiles: setFiles,
       onPage: setPage,
+      onPlace: (picked, jpeg) => placed.current(picked, jpeg),
       onState: setAt,
     })
     watch.current = opened
@@ -104,6 +107,8 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   }, [live])
 
   const over = refused ?? (at.at === 'over' ? at.notice : null)
+  const places = useLivePlaces({ tab: { ref: tab.ref, title: title ?? words.untitled }, page, live, over: over !== null, watch: `${watching} ${attempt}`, input, picture })
+  placed.current = places.onPlace
   const openAgain = async (url = address) => {
     setOpening(true)
     try {
@@ -183,11 +188,40 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
       status={status}
       onClose={onClose}
       onSize={onSize}
-      tools={<Tools page={page} address={address} live={live} onHub={host.onHub} onInput={input} onGo={go} onKeyboard={() => picture.current?.focus()} />}
+      tools={
+        <Tools
+          page={page}
+          address={address}
+          live={live}
+          onHub={host.onHub}
+          onInput={input}
+          onGo={go}
+          onKeyboard={() => {
+            places.setMode(null)
+            picture.current?.focus()
+          }}
+          takes={places.takes}
+          mode={places.mode}
+          onMode={places.setMode}
+        />
+      }
       foot={<Foot page={shows ? page : null} lost={shows && at.at === 'lost'} keys={keys} size={shows ? size : null} files={files} session={session} tab={tab.ref} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}`}>
-        <LivePicture page={page} live={live} onInput={input} onKeys={setKeys} handle={pictureRef} />
+        <LivePicture
+          page={page}
+          live={live}
+          onInput={input}
+          onKeys={setKeys}
+          handle={pictureRef}
+          mode={places.mode}
+          marks={places.marks}
+          under={places.under}
+          onPick={places.onPick}
+          onMark={places.onMark}
+          onPoint={places.onPoint}
+          onMoved={places.onMoved}
+        />
         <div className="live-tab__over">
           <FoldPresence>{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
           <FoldPresence>
@@ -238,9 +272,18 @@ interface ToolsProps {
   onInput: (input: TabInput) => void
   onGo: (url: string) => void
   onKeyboard: () => void
+  /** The chat has a field for a remark to a place of the page. */
+  takes: boolean
+  mode: PointMode | null
+  onMode: (mode: PointMode | null) => void
 }
 
-function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard }: ToolsProps) {
+const MODES = [
+  { mode: 'element', Icon: PointerIcon },
+  { mode: 'area', Icon: FrameIcon },
+] as const
+
+function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
@@ -252,7 +295,7 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard }: ToolsP
         <ToolButton tip={words.back} off={!live || page?.back !== true} onPress={() => onInput({ kind: 'go', to: 'back' })}>
           <PrevIcon />
         </ToolButton>
-        <ToolButton tip={words.forward} off={!live || page?.forward !== true} onPress={() => onInput({ kind: 'go', to: 'forward' })}>
+        <ToolButton tip={words.forward} className="live-tools__forward" off={!live || page?.forward !== true} onPress={() => onInput({ kind: 'go', to: 'forward' })}>
           <NextIcon />
         </ToolButton>
         <ToolButton tip={loading ? words.stop : words.reload} off={!live} onPress={() => onInput({ kind: 'go', to: loading ? 'stop' : 'reload' })}>
@@ -260,6 +303,20 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard }: ToolsP
         </ToolButton>
       </div>
       <AddressField address={address} onGo={onGo} />
+      <div className="live-tools__ways">
+        {MODES.map(({ mode: each, Icon }) => {
+          const on = mode === each
+          const off = !on && (!live || !takes)
+          return (
+            <Tipped key={each} inline acts={!off} tip={takes ? words.point[`${each}Tip`] : words.point.noField}>
+              <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.point[each]} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : () => onMode(on ? null : each)}>
+                <Icon />
+                <span className="live-tools__word">{words.point[each]}</span>
+              </button>
+            </Tipped>
+          )
+        })}
+      </div>
       <div className="live-tools__ways">
         {page !== null && page.selection !== '' && canCopy() && (
           <ToolButton tip={copied ? words.copied : words.copy} onPress={() => press(page.selection)}>
@@ -288,9 +345,9 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard }: ToolsP
 }
 
 /** Greyed, it still says what it is for: `aria-disabled` keeps its tip, a real `disabled` would not. */
-function ToolButton({ tip, label = tip, off = false, onPress, children }: { tip: string; label?: string; off?: boolean; onPress: () => void; children: ReactNode }) {
+function ToolButton({ tip, label = tip, off = false, className, onPress, children }: { tip: string; label?: string; off?: boolean; className?: string; onPress: () => void; children: ReactNode }) {
   return (
-    <Tipped inline acts={!off} tip={tip}>
+    <Tipped inline acts={!off} tip={tip} {...(className !== undefined && { className })}>
       <button type="button" className="icon-button live-tools__button" aria-label={label} aria-disabled={off || undefined} onClick={off ? undefined : onPress}>
         {children}
       </button>

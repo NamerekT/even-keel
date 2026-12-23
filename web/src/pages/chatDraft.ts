@@ -2,12 +2,12 @@ import type { MailRecovery } from './mailRecovery.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { draftCopies, draftCopyOf, dropDraftCopy, keepDraftCopy, type DraftCopy } from './draftText.js'
 import { inMemory } from './fileCopy.js'
-import { blocksOf, type ReplyBlock } from './replyBlocks.js'
+import { blocksOf, shotsOf, withShots, type ReplyBlock } from './replyBlocks.js'
 
 /** What the composer keeps of an unsent reply; the picks of an open question are not part of it. */
 export interface Draft {
   text: string
-  /** The replies to selected text gathered over the field (BTN-2218); absent — none. */
+  /** The replies to selected text and the remarks to places of a page gathered over the field (BTN-2218); absent — none. */
   blocks?: ReplyBlock[]
   files: File[]
   recovery?: MailRecovery
@@ -114,6 +114,11 @@ function detached(files: File[]): Promise<File[]> {
   return Promise.all(files.map(async (file) => (await inMemory([file])).files[0] ?? file))
 }
 
+async function detachedBlocks(stored: unknown): Promise<ReplyBlock[]> {
+  const blocks = blocksOf(stored)
+  return withShots(blocks, await detached(shotsOf(blocks))).blocks
+}
+
 async function detachedRecovery(recovery: MailRecovery): Promise<MailRecovery> {
   return { ...recovery, uploads: await Promise.all(recovery.uploads.map(async (upload) => ({ ...upload, files: await detached(upload.files) }))) }
 }
@@ -125,7 +130,7 @@ async function detachedRecovery(recovery: MailRecovery): Promise<MailRecovery> {
 export async function readDraft(key: string, task: string, sessionId: string): Promise<SavedDraft | null> {
   const found = await within<TaskDraft | undefined>(TASK_STORE, 'readonly', (store) => store.get(key) as IDBRequest<TaskDraft | undefined>)
   if (found !== undefined)
-    return { text: found.text, ...withBlocks(blocksOf(found.blocks)), files: await detached(found.files), failure: found.failure, recovery: found.recovery && (await detachedRecovery(found.recovery)), savedAt: found.savedAt }
+    return { text: found.text, ...withBlocks(await detachedBlocks(found.blocks)), files: await detached(found.files), failure: found.failure, recovery: found.recovery && (await detachedRecovery(found.recovery)), savedAt: found.savedAt }
   const old = await within<SessionDraft | undefined>(SESSION_STORE, 'readonly', (store) => store.get(sessionId) as IDBRequest<SessionDraft | undefined>)
   if (old === undefined) return null
   const draft = { text: old.text, files: await detached(old.files) }
@@ -149,7 +154,7 @@ export async function writeDraft(key: string, task: string, draft: Draft, savedA
   }
 }
 
-/** The draft of a copy newer than `saved`: all from the copy, the files it names from what was saved. */
+/** The draft of a copy newer than `saved`: all from the copy, the files it names and its places' pictures from what was saved. */
 export function draftOfCopy(copy: DraftCopy, saved: Draft | null): Draft {
   const left = [...(saved?.files ?? [])]
   const files = copy.files.flatMap((name) => {
@@ -160,7 +165,7 @@ export function draftOfCopy(copy: DraftCopy, saved: Draft | null): Draft {
   const restored = copy.restored ?? []
   return {
     text: copy.text,
-    ...withBlocks(blocksOf(copy.blocks)),
+    ...withBlocks(withShots(blocksOf(copy.blocks), shotsOf(saved?.blocks ?? [])).blocks),
     files,
     ...(copy.failure !== undefined && { failure: copy.failure }),
     ...((uploads.length > 0 || restored.length > 0) && { recovery: { uploads, restored } }),

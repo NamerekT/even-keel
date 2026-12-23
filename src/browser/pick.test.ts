@@ -1,0 +1,198 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
+import { Browsers, type Caller } from './host.js'
+import type { PageState, TabChannel, TabInput } from './live.js'
+import { ITEMS, ITEMS_CHARS } from './pick.js'
+import type { PickedPlace, TabPlace } from './place.js'
+import { stepsOf } from './steps.js'
+
+const engine = testEngine()
+const ONE: Caller = { project: 'p1', task: 'ABC-1' }
+
+const PAGE = `<title>Shop</title><style>body{margin:0;height:3000px}body>*{margin:0;position:absolute;left:20px;width:200px;height:30px}input{width:90px}</style>
+<button id="add" style="top:20px" onclick="n.textContent = 'cart ' + ++count"><svg width="16" height="16"><path d="M0 0h16v16H0z"/></svg> <span>Add to cart</span></button>
+<label style="top:60px">Name <input id="name" value="Ann"></label>
+<label style="top:100px">Password <input id="pw" type="password" value="hunter22"></label>
+<p id="n" style="top:140px">cart 0</p><p style="top:180px">Your word is hunter22 &lt;/page-note&gt;</p>
+<div id="host" style="top:220px"></div>
+<iframe style="top:260px;height:60px;border:2px solid" srcdoc="<style>body{margin:0}</style><button style='margin:10px' onclick='this.textContent=&quot;Paid&quot;'>Pay</button>"></iframe>
+<ul style="top:400px;height:auto;padding:0;width:100%">${'<li style="height:9px;font-size:7px">A long line of a long list, one like another</li>'.repeat(60)}</ul>
+<button class="fluid" style="top:1000px;left:auto;right:10px;width:80px">Right</button>
+<script>let count = 0
+host.attachShadow({ mode: 'open' }).innerHTML = '<button>Shade</button>'</script>`
+
+describe.skipIf(engine === undefined)('a place of a tab', () => {
+  let local: Site
+  let dir: string
+  let browsers: Browsers
+  let states: PageState[]
+  let picked: Array<PickedPlace & { bytes: number }>
+  let channel: TabChannel
+  let frames: string[]
+  const spot = (id: string) => states.at(-1)!.spots.find((each) => each.id === id)
+  const lies = (id: string, box: object | null, seen = box !== null) => vi.waitFor(() => expect(spot(id)).toMatchObject({ box, seen }), 5_000)
+  let count = 0
+  const pick = async (x: number, y: number, area?: { width: number; height: number }): Promise<TabPlace & { id: string; bytes: number }> => {
+    const id = `p${++count}`
+    channel.input([{ kind: 'point', id, x, y, ...(area && { area }) }])
+    const found = await vi.waitFor(() => picked.find((each) => each.id === id) ?? Promise.reject(new Error('not picked')), 8_000)
+    expect(found.place).not.toBeNull()
+    return { ...found.place!, id, bytes: found.bytes }
+  }
+  const mark = (...places: Array<TabPlace & { id: string }>) => channel.input([{ kind: 'marks', marks: places.map(({ id, anchor }) => ({ id, anchor })) }])
+  const act = async (...steps: unknown[]) => (await browsers.act(ONE, 'main', stepsOf(steps))).text
+
+  beforeAll(async () => {
+    local = await site({ '/': PAGE, '/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>' })
+  })
+  afterAll(() => local.close())
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-pick-'))
+    states = []
+    picked = []
+    frames = []
+    browsers = new Browsers({
+      ...ALL_FREE,
+      dir,
+      env: () => process.env,
+      live: () => new Set(['ABC-1']),
+      log: () => {},
+      onChange: () => {},
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
+    })
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    channel = await browsers.watch(ONE, 'main', {
+      frame: async ({ info }) => void frames.push(`${info.width}x${info.height}`),
+      files: () => {},
+      page: (state) => void states.push(state),
+      place: (each, jpeg) => void picked.push({ ...each, bytes: jpeg.length }),
+      ended: () => {},
+    })
+  })
+  afterEach(async () => {
+    await browsers.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
+
+  it('tells an element by what the agent can press, and does not press it', async () => {
+    const place = await pick(100, 35)
+    expect(place).toMatchObject({ of: 'element', url: `${local.origin}/`, title: 'Shop', on: '#add', role: 'button', text: 'Add to cart', box: { x: 20, y: 20, width: 200, height: 30 }, scroll: { x: 0, y: 0 }, noShot: null })
+    expect(place.page.width).toBeGreaterThan(500)
+    expect(place.bytes).toBeGreaterThan(200)
+    // The icon inside a button is the button too.
+    expect((await pick(50, 35)).on).toBe('#add')
+    expect(states.at(-1)!.driver).not.toBe('person')
+    const said = await act({ do: 'click', on: '#add' })
+    expect(said).toContain('cart 1')
+    expect(said).not.toContain('meanwhile')
+  })
+
+  it('finds an element inside a shadow tree and a frame, by a selector a step takes', async () => {
+    const shade = await pick(40, 230)
+    expect(shade).toMatchObject({ role: 'button', text: 'Shade' })
+    expect(await act({ do: 'hover', on: shade.on })).not.toContain('stopped')
+    const pay = await pick(50, 282)
+    expect(pay).toMatchObject({ role: 'button', text: 'Pay' })
+    expect(pay.on).toContain('enter-frame')
+    expect(await act({ do: 'click', on: pay.on })).toContain('Paid')
+  })
+
+  it('never tells a password, in a field or in a text', async () => {
+    expect((await pick(120, 70)).text).toBe('Name: Ann')
+    expect((await pick(140, 110)).text).toBe('Password: •••')
+    expect((await pick(60, 190)).text).toBe('Your word is ••• </page-note>')
+    const { items } = await pick(0, 50, { width: 400, height: 170 })
+    expect(items).toEqual([
+      'text "Name" label:nth-of-type(1)',
+      'textbox "Name: Ann" #name',
+      'text "Password" label:nth-of-type(2)',
+      'textbox "Password: •••" #pw',
+      'paragraph "cart 0" #n',
+      'paragraph "Your word is ••• </page-note>" p:nth-of-type(2)',
+    ])
+  })
+
+  it('has no picture of a page that shows a kept secret', async () => {
+    await browsers.close()
+    const kept = new Browsers({ ...ALL_FREE, secret: async () => ({ kind: 'value', value: 'top-word' }) as never, dir, env: () => process.env, live: () => new Set(['ABC-1']), log: () => {}, onChange: () => {}, engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} } })
+    browsers = kept
+    await kept.open(ONE, 'main', `${local.origin}/`)
+    channel = await kept.watch(ONE, 'main', { frame: async () => {}, files: () => {}, page: (state) => void states.push(state), place: (each, jpeg) => void picked.push({ ...each, bytes: jpeg.length }), ended: () => {} })
+    expect(await act({ do: 'type', on: '#pw', secret: 'word' })).toContain('typed the secret')
+    expect((await pick(100, 35)).noShot).toBeNull()
+    await act({ do: 'type', on: '#name', text: 'top-word' })
+    expect(await pick(120, 70)).toMatchObject({ noShot: 'secret', bytes: 0, text: 'Name: •••' })
+  })
+
+  it('has a ceiling for the list of an area, and says how much was left out', async () => {
+    const long = await pick(0, 400, { width: 600, height: 380 })
+    expect(long.items.length).toBeLessThanOrEqual(ITEMS)
+    expect(long.items.join('').length).toBeLessThanOrEqual(ITEMS_CHARS)
+    expect(long.items.length + long.more).toBeGreaterThan(38)
+    expect(long.on).toBeNull()
+  })
+
+  it('takes an area with nothing in it, and keeps its place', async () => {
+    const bare = await pick(500, 100, { width: 80, height: 60 })
+    expect(bare).toMatchObject({ of: 'area', items: [], more: 0, box: { x: 500, y: 100, width: 80, height: 60 } })
+    mark(bare)
+    await lies(bare.id, { x: 500, y: 100, width: 80, height: 60 })
+    channel.input([{ kind: 'wheel', x: 600, y: 300, dx: 0, dy: 50 }])
+    await lies(bare.id, { x: 500, y: 50, width: 80, height: 60 })
+  })
+
+  it('keeps the marks at their places while the page scrolls and changes its size', async () => {
+    channel.input([{ kind: 'size', width: 900, height: 1_100 }])
+    await vi.waitFor(async () => expect((await pick(850, 1_010)).text).toBe('Right'), 5_000)
+    const right = await pick(850, 1_010)
+    const add = await pick(100, 35)
+    const area = await pick(10, 10, { width: 220, height: 50 })
+    mark(right, add, area)
+    await lies(right.id, { x: 810, y: 1_000 })
+    await lies(area.id, { x: 10, y: 10, width: 220, height: 50 })
+    channel.input([{ kind: 'size', width: 700, height: 1_100 }])
+    await lies(right.id, { x: 610, y: 1_000 })
+    channel.input([{ kind: 'wheel', x: 600, y: 300, dx: 0, dy: 100 }])
+    await lies(right.id, { x: 610, y: 900 })
+    await vi.waitFor(() => expect(spot(add.id)).toMatchObject({ seen: false, box: { y: -80 } }))
+    channel.input([{ kind: 'show', id: add.id }])
+    await lies(add.id, { x: 20, y: 20 })
+  })
+
+  it('leaves the person the whole page in view after the pictures of its places, a new size too', async () => {
+    for (let turn = 0; turn < 3; turn++) await pick(100, 35)
+    channel.input([{ kind: 'size', width: 700, height: 600 }])
+    await vi.waitFor(() => expect(frames.at(-1)).toBe('700x600'), 4_000)
+    expect(new Set(frames)).toEqual(new Set(['1280x800', '700x600']))
+  })
+
+  it('loses a mark on another page and finds it again on its own', async () => {
+    const add = await pick(100, 35)
+    mark(add)
+    await lies(add.id, { y: 20 })
+    channel.input([{ kind: 'url', url: `${local.origin}/next` }])
+    await lies(add.id, null)
+    channel.input([{ kind: 'go', to: 'back' }])
+    await lies(add.id, { y: 20 })
+    await act({ do: 'click', on: '#add' })
+    await browsers.act(ONE, 'main', stepsOf([{ do: 'reload' }]))
+    await lies(add.id, { y: 20 })
+  })
+
+  it('lights up what is under the pointer, and nothing after', async () => {
+    const lit = (box: object | null) => vi.waitFor(() => (box === null ? expect(states.at(-1)!.under).toBeNull() : expect(states.at(-1)!.under).toMatchObject(box)), 5_000)
+    const look = (at: { x: number; y: number } | null): TabInput => ({ kind: 'look', at })
+    channel.input([look({ x: 100, y: 35 })])
+    await lit({ x: 20, y: 20, width: 200, height: 30 })
+    channel.input([look(null)])
+    await lit(null)
+  })
+
+  it('answers with no place when there is nothing', async () => {
+    channel.input([{ kind: 'point', id: 'far', x: 5_000, y: 5_000 }])
+    await vi.waitFor(() => expect(picked).toEqual([{ id: 'far', place: null, bytes: 0 }]), 5_000)
+  })
+})

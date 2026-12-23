@@ -106,6 +106,12 @@ export const composerEn = {
     save: 'Save the reply',
     remove: 'Remove the reply',
     send: 'Send the whole message',
+    place: {
+      window: 'Remark to a place on the page',
+      placeholder: 'Your remark to this place',
+      lost: 'This place is no longer on the page.',
+      shot: 'The place as it was',
+    },
   },
   toEnd: {
     label: 'To the end',

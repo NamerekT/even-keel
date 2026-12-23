@@ -38,6 +38,7 @@ import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
 import { TabHost, useHostedTabs } from './liveTabs.js'
 import './panelKinds.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
+import { ChatPlaces, ChatPlacesLink } from './chatPlaces.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
 import { answeredAsks, type Echo } from './composerHold.js'
@@ -315,6 +316,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   useChatViewport(dialogRef, narrow)
   const project = chat?.project ?? task?.project
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
+  const [places] = useState(() => new ChatPlaces())
+  places.uncover = () => narrow && side.show(false)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, task: chat?.task, machine, takes: canCheck })
   const paneled = side.shown && !narrow
   const taskPanel = useTaskPanelOpen(paneled)
@@ -590,6 +593,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     >
       <TabHost.Provider value={tabHost}>
       <ChatPanelOpen.Provider value={side.open}>
+      <ChatPlacesLink.Provider value={places}>
       <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
         {panelShown && (
           <ChatTaskPanel
@@ -796,6 +800,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           </ChatFeed.Provider>
         </div>
       </ChatFrame>
+      </ChatPlacesLink.Provider>
       </ChatPanelOpen.Provider>
       </TabHost.Provider>
       {viewed >= 0 && (

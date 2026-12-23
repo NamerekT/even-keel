@@ -16,7 +16,7 @@ The link's events and commands are numbered and kept until they are confirmed, i
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.
 - **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
-- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice.
 - **A person's files** go beside the frames: `POST /api/tab/file` and `/api/tab/files` to the hub, `/link/tab/file` to a machine elsewhere, which fetches the bytes over a connection of its own once the channel told it of the file ([files.md](files.md)). They are lost with the channel, never sent again.
 
 ## One frame on the way
@@ -38,14 +38,14 @@ Each leg has one unconfirmed frame at most, and keeps only the newest of those t
 - The points are the page's own CSS pixels. `pagePoint(info, box, clientX, clientY)` makes them of a click on the picture: every frame carries the size of the page's visible part and its zoom, so neither the panel's size nor the screen's DPI matters.
 - The order is kept: one post at a time. What waits is merged only where nothing is lost: a move replaces the move right before it, a wheel turn is added to the one before at the same place.
 - **After a break the waiting input is dropped**, and the hub, the machine and the browser each let go of the held button, key and finger on their own (`Held`), so a page does not drag for good.
-- `size` sets the size of the page and stays after the person left, for the session too. `watchTab` sends the last one again after it connected anew.
+- `size` sets the size of the page and stays after the person left, for the session too. `watchTab` sends the last one, and the last `marks`, again after it connected anew. The screencast is started anew after each: Chromium may send no frame of a new size ([places.md](places.md#the-picture-of-a-part-and-the-stream)).
 - A text longer than `MAX_TEXT` goes in pieces.
 
 ## Who drives the tab
 
 BTN-2221: `Drive` (`src/browser/drive.ts`), `Person` (`person.ts`), `watchState` (`page-state.ts`).
 
-- **A press, a key, a wheel or a finger takes the tab**; a mouse that only moves, a new size and a name do not (`takesOver`). It goes back after 2.5 s of quiet (`QUIET_MS`), never while a button or a key is held.
+- **A press, a key, a wheel or a finger takes the tab**; a mouse that only moves, a new size, a name and pointing at a place do not, but going to a marked place does (`takesOver`). It goes back after 2.5 s of quiet (`QUIET_MS`), never while a button or a key is held.
 - **The agent's step waits** for it to come back and then goes on; it is neither refused nor pressed over the person. Its own clocks stand still meanwhile. The wait has the ceiling of a wait for a consent ([consent.md](consent.md)): past it the call answers that the person still works in the tab, and to call again.
 - **The next answer tells the agent what the person did**, once: "the person in this tab meanwhile: pressed "Name"; typed in "Name"; pasted in "Name"", an address they wrote and the page's new size too (`Did`, `did.ts`: the same thing in a row is counted, the newest 12 are named). What was typed is never told, only where; a password's value stays hidden as anywhere, one in the name of a pressed element too.
 - **The agent's cursor** is told with each step: the point, the step and the element's name. It goes there for `glideMs` before the press, only while somebody watches. The page of Even Keel draws it, so it is never in the agent's own pictures.
@@ -69,7 +69,7 @@ BTN-2316: `Picker` (`src/browser/picker.ts`), `OPEN_FIELD`, `OFFERS` and `PICK` 
 
 ## The page's module
 
-`watchTab({session, tab, onFrame, onFiles, onPage, onState})` gives `{input, give, retry, close}`; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+`watchTab({session, tab, onFrame, onFiles, onPage, onPlace, onState})` gives `{input, give, retry, close}`; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 

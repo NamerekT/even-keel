@@ -800,7 +800,7 @@ function queuedOf(queue: { line: FeedLine | null }[]): Pick<Turn, 'queued'> {
 
 export function isContextBlock(text: string): boolean {
   const tag = CONTEXT_BLOCK.exec(text.trim())?.[1]
-  return tag !== undefined && tag !== 'pasted_content'
+  return tag !== undefined && tag !== 'pasted_content' && tag !== 'page-note'
 }
 
 const isIdleNotice = (text: string): boolean => text.startsWith(IDLE_NOTICE)

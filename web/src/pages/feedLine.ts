@@ -1,3 +1,4 @@
+import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { formatSavedTokens } from '../format.js'
 import { say, t } from '../i18n/index.js'
@@ -13,6 +14,6 @@ export function feedParts(line: FeedLine): { lines: string[]; files: string[] } 
   const text =
     line.kind === 'compact'
       ? t.session.compactLine(line.saved === undefined ? null : formatSavedTokens(line.saved))
-      : line.notice === undefined ? line.text : say(line.notice)
+      : line.notice === undefined ? plainNotes(line.text) : say(line.notice)
   return { lines: [...answers, text].filter((part) => part !== ''), files: (line.files ?? []).map(fileName) }
 }

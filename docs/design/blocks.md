@@ -119,6 +119,7 @@ Kept as they were by BTN-2099; the user decides for each whether it stays or mov
 | `.chain .block__ready` | `chain.css`, chain row | 22 px, its own colours |
 | `.setup-radio` | `setup.css`, the setup's accounts | a radio, not an icon button; 28 px |
 | `.ask__pencil` | `ask.css`, question's free answer | not a button, a 28 px filled mark |
+| `.live-mark` | `liveTab.css`, a remark's number on a page | a 24 px round number over somebody else's page: `--light-accent` with a white ring in both themes |
 
 ## Tips
 

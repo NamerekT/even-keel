@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { notice, type Notice } from '../../../src/notice/notice.js'
 import { CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
 import type { ChainBlock } from '../state.js'
@@ -90,7 +91,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const secret = state?.secretRequests?.find((card) => card.project === project && card.task === task)
   const consent = state?.browserConsents?.find((card) => card.project === project && card.task === task)
   const draft = useChatDraft(owner, session.sessionId, mail)
-  const { text, message, files, setText, setFiles } = draft
+  const { text, message, files, outgoing, setText, setFiles } = draft
   const sending = draft.sending || accept.sending
   // A refusal of "Accept as answer" lives in this composer only: its ✕ hides that one, a new press may bring another.
   const [hiddenFailure, setHiddenFailure] = useState<Notice | null>(null)
@@ -171,7 +172,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
         ? { retract: onRenew(words.trim()), taken: () => {} }
         : keeps
         ? { retract: () => {}, taken: () => {} }
-        : onSent(sentLine(ask?.id ?? null, answers, words, keep ? [] : files), keep ? [] : files, midTurn, decisionOf(ask, answers))
+        : onSent(sentLine(ask?.id ?? null, answers, words, keep ? [] : outgoing), keep ? [] : outgoing, midTurn, decisionOf(ask, answers))
       return {
         ...echo,
         retract: (landing?: () => void) => {
@@ -256,7 +257,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
       </FoldPresence>
       <FoldPresence className="chat__banner">
         {kept !== null && !closed && keptClosed !== kept.at && (
-          <ComposerBanner tip={<span className="chat__kept">{t.session.chat.keptTip(kept.text)}</span>} onClose={() => setKeptClosed(kept.at)}>
+          <ComposerBanner tip={<span className="chat__kept">{t.session.chat.keptTip(plainNotes(kept.text))}</span>} onClose={() => setKeptClosed(kept.at)}>
             {t.session.chat.kept}
           </ComposerBanner>
         )}

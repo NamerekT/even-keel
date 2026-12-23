@@ -85,13 +85,15 @@ function hubSink() {
   const ends: Notice[] = []
   const files: FilesState[] = []
   const pages: PageState[] = []
+  const places: string[] = []
   const sink: TabSink = {
     frame: async (shown) => void got.push(Buffer.from(shown.jpeg).toString()),
     files: (state) => void files.push(state),
     page: (state) => void pages.push(state),
+    place: ({ id }, jpeg) => void places.push(`${id}: ${Buffer.from(jpeg).toString()}`),
     ended: (why) => void ends.push(why),
   }
-  return { got, ends, files, pages, sink }
+  return { got, ends, files, pages, places, sink }
 }
 
 describe('a watched tab over HTTPS', () => {
@@ -128,7 +130,7 @@ describe('a watched tab over HTTPS', () => {
     const { tabs, token, machine } = await bench()
     const tab = machineTab()
     let take!: () => void
-    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), files: () => {}, page: () => {}, ended: () => {} }
+    const sink: TabSink = { frame: () => new Promise((resolve) => (take = resolve)), files: () => {}, page: () => {}, place: () => {}, ended: () => {} }
     await tabs.open(machine, 'main', sink, (id) => httpsTabs(token)(id, tab.watch))
     let gone = false
     void tab.seen.sink!.frame(frame('a')).then(() => (gone = true))
@@ -203,10 +205,19 @@ describe('a watched tab over HTTPS', () => {
     const { tabs, token, machine } = await bench()
     const [tab, page] = [machineTab(), hubSink()]
     await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
-    const states = ['One', 'Two', 'Three'].map((title): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: 'person', waits: true, cursor: null, selection: 'текст', failed: null, picker: null }))
+    const states = ['One', 'Two', 'Three'].map((title): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: 'person', waits: true, cursor: null, selection: 'текст', failed: null, picker: null, under: null, spots: [] }))
     for (const state of states) tab.seen.sink!.page(state)
     await until(() => page.pages.at(-1)?.title === 'Three', 'the last state')
     expect(page.pages).toEqual([states[0], states[2]])
+  })
+
+  it('carries every picked place with its picture, none in place of another', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    await tabs.open(machine, 'main', page.sink, (id) => httpsTabs(token)(id, tab.watch))
+    for (const id of ['a', 'b', 'c']) tab.seen.sink!.place({ id, place: null }, Buffer.from(`shot ${id}`))
+    await until(() => page.places.length === 3, 'the places')
+    expect(page.places).toEqual(['a: shot a', 'b: shot b', 'c: shot c'])
   })
 
   it('carries a file of 30 MB whole and holds little of it, then the choice', { timeout: BIG_LIMIT }, async () => {

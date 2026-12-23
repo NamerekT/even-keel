@@ -137,10 +137,38 @@
   animation: fade-in var(--motion-fast) ease-out;
 }
 
-.reply-editor__quote {
+.reply-editor__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
   margin-bottom: var(--space-6);
+}
+
+.reply-editor__quote {
+  min-width: 0;
   font-size: var(--text-13);
   -webkit-line-clamp: 2;
+}
+
+/* The place is gone from its page: its picture stands for it. */
+.reply-editor__lost {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.reply-editor__lost img {
+  width: 100%;
+  height: 96px;
+  border-radius: var(--radius-small);
+  background: var(--bg);
+  object-fit: contain;
+}
+
+.reply-editor__lost p {
+  margin: 0;
 }
 
 /* Gliding to its new height (`useFieldGlide`) it cuts what the window's moving edge has not reached yet. */

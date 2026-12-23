@@ -1,4 +1,5 @@
 import type { FilesState, PagePicker, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
+import type { Box, PlaceMark, PlaceSpot, TabPlace } from '../../../src/browser/place.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { shownAddress, tabWays } from '../pages/liveTabs.js'
@@ -13,7 +14,7 @@ const SITE = 'http://localhost:4761'
 
 const DELIVERY = ['Самовывоз', 'Почта', 'Сегодня вечером', 'Завтра утром', 'Завтра днём', 'В выходные']
 
-const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null }
+const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
 const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
 
 /** The left edge of what `paint` draws, and the width of its field. */
@@ -119,7 +120,40 @@ function refusedWatch(why: Notice, { onState }: TabWatchOptions): TabWatch {
   return { input: () => {}, give: async () => {}, retry: () => void (clearTimeout(timer), (timer = tell())), close: () => clearTimeout(timer) }
 }
 
-function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: TabWatchOptions): TabWatch {
+/** The thing under a point of the painted page, and where it is. */
+function thingAt({ x, y }: { x: number; y: number }, { width, height }: { width: number; height: number }, scroll: number): { name: string; role: string; on: string; box: Box } {
+  const side = sideOf(width)
+  const inside = (box: Box) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
+  const things = [
+    { name: 'Оплатить', role: 'button', on: '#pay', box: { x: width - side - 150, y: height - 70, width: 150, height: 44 } },
+    ...GOODS.map((name, index) => ({ name: `${name} ${(index + 2) * 340} ₴`, role: 'listitem', on: `li:nth-of-type(${index + 1})`, box: { x: side, y: 90 + index * 54 - scroll, width: width - side * 2, height: 46 } })),
+  ]
+  return things.find(({ box }) => inside(box)) ?? { name: 'Корзина', role: 'document', on: 'body', box: { x: 0, y: 0, width, height } }
+}
+
+/** `anchor` holds the place's box on the painted page itself: that page never changes. */
+function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: { width: number; height: number }, scroll: number, url: string): TabPlace {
+  const thing = thingAt({ x, y }, size, scroll)
+  const box = area === undefined ? thing.box : { x, y, ...area }
+  const items = GOODS.map((name, index) => ({ name, at: 113 + index * 54 - scroll })).filter(({ at }) => at > box.y && at < box.y + box.height)
+  return {
+    of: area === undefined ? 'element' : 'area',
+    url,
+    title: 'Корзина — Магазин',
+    scroll: { x: 0, y: scroll },
+    page: size,
+    box,
+    on: area === undefined ? thing.on : null,
+    role: area === undefined ? thing.role : '',
+    text: area === undefined ? thing.name : '',
+    items: area === undefined ? [] : items.map(({ name }) => `listitem "${name}"`),
+    more: 0,
+    anchor: { url, tight: false, nodes: [{ path: ['body'], tag: 'body', name: '' }], left: [0, box.x], top: [0, box.y + scroll], right: [0, box.width], bottom: [0, box.height] },
+    noShot: null,
+  }
+}
+
+function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onState }: TabWatchOptions): TabWatch {
   // A tab of the person's own is empty in any mode.
   const own = tab === 'main' ? mode : 'empty'
   let page: PageState = { ...SHOP, ...PAGES[own] }
@@ -174,7 +208,34 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: Tab
     if (page.driver !== 'person') tell({ driver: 'person', waits: own === 'live' })
     quiet = setTimeout(() => tell({ driver: own === 'live' ? 'agent' : null, waits: false }), QUIET_MS)
   }
+  let marks: readonly PlaceMark[] = []
+  const place = () => {
+    const spots = marks.map(({ id, anchor }): PlaceSpot => {
+      const box = { x: anchor.left[1], y: anchor.top[1] - scroll, width: anchor.right[1], height: anchor.bottom[1] }
+      return { id, box: anchor.url === page.url ? box : null, seen: anchor.url === page.url && box.y + box.height > 0 && box.y < size.height }
+    })
+    if (JSON.stringify(spots) !== JSON.stringify(page.spots)) tell({ spots })
+  }
+  const point = (ask: Extract<TabInput, { kind: 'point' }>) => {
+    const found = fakePlace(ask, size, scroll, page.url)
+    const part = document.createElement('canvas')
+    Object.assign(part, { width: found.box.width + 16, height: found.box.height + 16 })
+    part.getContext('2d')?.drawImage(canvas, 8 - found.box.x, 8 - found.box.y)
+    part.toBlob((blob) => void blob?.arrayBuffer().then((bytes) => !closed && onPlace({ id: ask.id, place: found }, new Uint8Array(bytes))), 'image/jpeg', 0.9)
+  }
   const input = (next: TabInput) => {
+    if (next.kind === 'look') return tell({ under: next.at === null ? null : thingAt(next.at, size, scroll).box })
+    if (next.kind === 'point') return point(next)
+    if (next.kind === 'marks') {
+      marks = next.marks
+      return place()
+    }
+    if (next.kind === 'show') {
+      const mark = marks.find(({ id }) => id === next.id)
+      if (mark !== undefined && page.spots.find(({ id }) => id === next.id)?.seen !== true) scroll = Math.max(0, mark.anchor.top[1] - size.height / 2)
+      place()
+      return draw()
+    }
     if (next.kind === 'size') {
       size = { width: next.width, height: next.height }
       if (page.picker !== null) tell({})
@@ -196,6 +257,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: Tab
       if (next.kind === 'key' && next.type === 'down') typed = next.key === 'Backspace' ? typed.slice(0, -1) : typed + (next.text ?? '')
       if (next.kind === 'url') tell({ url: next.url.includes('://') ? next.url : `http://${next.url}`, title: '', back: true, failed: null })
     }
+    place()
     draw()
   }
   return {

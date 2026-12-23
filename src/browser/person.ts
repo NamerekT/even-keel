@@ -106,6 +106,13 @@ export class Person {
         if (input.type === 'start' && input.points.length === 1) await this.pressed(input.points[0]!, 'left')
         else if (input.type === 'end') this.selected()
         return false
+      case 'show':
+        this.did.add('scrolled')
+        return true
+      case 'look':
+      case 'point':
+      case 'marks':
+        return true
     }
   }
 

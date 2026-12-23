@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilesState, FileUpload, PageState, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { PickedPlace, PlaceMark } from '../browser/place.js'
 import { notice, type Notice } from '../notice/notice.js'
 import { ACK_MS, FRAME_WAIT_MS, TabWatches, type WatchedTab } from './tab-watches.js'
 
@@ -40,7 +41,7 @@ function tab(key = 'one') {
 const body = async function* (...pieces: string[]) {
   for (const piece of pieces) yield Buffer.from(piece)
 }
-const state = (title: string): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null })
+const state = (title: string): PageState => ({ url: 'https://example.com/', title, label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, under: null, spots: [] })
 const asking = (id: string): FilesState => ({ ask: { id, multiple: false, accept: '' }, saved: [] })
 
 function viewer() {
@@ -50,7 +51,9 @@ function viewer() {
   const ids: string[] = []
   const told: FilesState[] = []
   const pages: PageState[] = []
+  const places: string[] = []
   return {
+    places,
     got,
     numbers,
     ends,
@@ -61,6 +64,7 @@ function viewer() {
       expect(ids).toHaveLength(1)
       pages.push(state)
     },
+    place: (picked: PickedPlace, jpeg: Uint8Array) => void places.push(`${picked.id}: ${jpeg.length}`),
     files: (state: FilesState) => {
       expect(ids).toHaveLength(1)
       told.push(state)
@@ -115,6 +119,22 @@ describe('TabWatches', () => {
     watches.take(watch.id, undefined, { ack: one.numbers[0]! })
     await vi.advanceTimersByTimeAsync(0)
     expect(taken).toBe(true)
+  })
+
+  it('keeps the marks of every page that looks, and takes away those of one that left', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const [first, second] = [viewer(), viewer()]
+    const one = await look(watches, watched, first)
+    const two = await look(watches, watched, second)
+    const [a, b] = ['a', 'b'].map((id): PlaceMark => ({ id, anchor: { url: 'https://example.com/', tight: false, nodes: [{ path: ['p'], tag: 'p', name: '' }], left: [0, 0], top: [0, 0], right: [0, 0], bottom: [0, 0] } }))
+    watches.take(one.id, undefined, { input: [{ kind: 'marks', marks: [a!] }, { kind: 'look', at: { x: 1, y: 1 } }] })
+    watches.take(two.id, undefined, { input: [{ kind: 'marks', marks: [b!] }] })
+    expect(seen.typed.at(-1)).toEqual({ kind: 'marks', marks: [a, b] })
+    seen.sink!.place({ id: 'a', place: null }, Buffer.from('shot'))
+    expect([first.places, second.places]).toEqual([['a: 4'], ['a: 4']])
+    one.leave()
+    expect(seen.typed.slice(-2)).toEqual([{ kind: 'look', at: null }, { kind: 'marks', marks: [b] }])
   })
 
   it('shares one source between two viewers and shows the second the last frame at once', async () => {

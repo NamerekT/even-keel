@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { FilesDone, FilesState, PageState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
+import type { PickedPlace } from '../browser/place.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { TabLine } from './protocol.js'
 
@@ -90,6 +91,12 @@ export class TabDoor {
   /** What the tab is and who drives it, as `files`. */
   page(id: string, state: PageState): boolean {
     this.channels.get(id)?.sink.page(state)
+    return this.channels.has(id)
+  }
+
+  /** The answer to a `point`, as `files`. */
+  place(id: string, picked: PickedPlace, jpeg: Uint8Array): boolean {
+    this.channels.get(id)?.sink.place(picked, jpeg)
     return this.channels.has(id)
   }
 

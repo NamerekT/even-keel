@@ -59,10 +59,25 @@ class WatchedPage implements PageChannel {
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
       if (this.closed) return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
+      // A picture taken of a part of the page is a frame too, of that part's size: left as the last one it would stay in view.
+      const view = this.page.viewportSize()
+      if (view !== null && (Math.round(width) !== view.width || Math.round(height) !== view.height)) return
       this.newest = { info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') }
       void this.send()
     })
+    await this.cast()
+  }
+
+  private async cast(): Promise<void> {
     await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: QUALITY, everyNthFrame: 1 })
+  }
+
+  /** After a picture was taken Chromium may send no frame of a new size, and the last one stays: a stream begun anew sends one at once. */
+  private async resize(size: { width: number; height: number }): Promise<void> {
+    await this.page.setViewportSize(size)
+    if (this.closed) return
+    await this.cdp.send('Page.stopScreencast')
+    if (!this.closed) await this.cast()
   }
 
   input(batch: readonly TabInput[]): void {
@@ -129,7 +144,8 @@ class WatchedPage implements PageChannel {
   private async dispatch(input: TabInput): Promise<void> {
     this.held.note(input)
     if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name' || input.kind === 'pick') return
-    if (input.kind === 'size') return this.page.setViewportSize({ width: input.width, height: input.height })
+    if (input.kind === 'look' || input.kind === 'point' || input.kind === 'marks' || input.kind === 'show') return
+    if (input.kind === 'size') return this.resize({ width: input.width, height: input.height })
     if (input.kind === 'text') return void (await this.cdp.send('Input.insertText', { text: input.text }))
     if (input.kind === 'touch') {
       // One finger of several lifted is a move without it: to CDP an end is the end of them all.

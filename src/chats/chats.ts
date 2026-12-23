@@ -6,6 +6,7 @@ import type { ChatStart, MachineServices } from '../machine/services.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { replyPrompt, type AskAnswers } from '../sessions/ask.js'
 import type { InboxFile } from '../sessions/inbox.js'
+import { plainNotes } from '../sessions/page-note.js'
 import type { RaisedMoments } from '../sessions/raised.js'
 import type { SessionView } from '../state.js'
 import { carryTranscript } from './carry.js'
@@ -298,7 +299,7 @@ export class ProjectChats {
       else this.deps.log(`chats: ${id}: the user's message went to the session ${sessionId}${files.length > 0 ? ` with ${files.length} file(s)` : ''}`)
     }
     const at = this.deps.now().toISOString()
-    const text = message.text.trim() === '' ? files.join('\n') : message.text
+    const text = message.text.trim() === '' ? files.join('\n') : plainNotes(message.text)
     const kept = this.deps.store.get(id) ?? chat
     // The words of a message sent again are in the record already.
     const words = unsent !== null ? {} : { first: chat.first ?? cut(text), said: withSaid(chat.said, text), last: { from: 'user' as const, text: cut(text), at } }
@@ -461,7 +462,7 @@ export class ProjectChats {
       const said = replyPrompt({ from: 'page', answers: message.answers ?? {}, text: message.text, files }, this.viewOf(old)?.ask ?? null, language)
       const { carried, where } = await this.release(old, target, past, choice)
       const at = this.deps.now().toISOString()
-      const text = message.text.trim() === '' ? files.join('\n') : message.text
+      const text = message.text.trim() === '' ? files.join('\n') : plainNotes(message.text)
       const record = this.newRecord(old.project, target.agent, choice, place.machine, at)
       const next: ChatRecord = {
         ...record,

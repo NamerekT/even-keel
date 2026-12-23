@@ -839,6 +839,24 @@ export function AgentPointerIcon() {
   )
 }
 
+/** Pointing at one thing: a mouse pointer. */
+export function PointerIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 2.75 13.25 6.9 8.9 8.7l-1.8 4.55Z" />
+    </svg>
+  )
+}
+
+/** Framing a part of something: the corners of a frame. */
+export function FrameIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />
+    </svg>
+  )
+}
+
 /** A phone's keyboard: its keys and the space bar. */
 export function KeyboardIcon() {
   return (

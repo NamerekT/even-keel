@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodeRecord, MAX_TEXT, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import type { PlaceAnchor } from '../../../src/browser/place.js'
 import { notice } from '../../../src/notice/notice.js'
 import { watchTab, type TabWatch, type TabWatchState } from './tab.js'
 
@@ -52,6 +53,7 @@ describe('watchTab', () => {
   let drawn: string[]
   let told: FilesState[]
   let pages: PageState[]
+  let places: string[]
   let draw: (frame: TabFrame) => void | Promise<void>
 
   beforeEach(() => {
@@ -61,6 +63,7 @@ describe('watchTab', () => {
     drawn = []
     told = []
     pages = []
+    places = []
     draw = () => {}
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (shown ? 'visible' : 'hidden'))
   })
@@ -82,6 +85,7 @@ describe('watchTab', () => {
       onState: (state) => void states.push(state),
       onFiles: (files) => void told.push(files),
       onPage: (page) => void pages.push(page),
+      onPlace: ({ id }, jpeg) => void places.push(`${id}: ${jpeg.length}`),
       onFrame: (frame) => {
         drawn.push(new TextDecoder().decode(frame.jpeg))
         return draw(frame)
@@ -129,11 +133,14 @@ describe('watchTab', () => {
     expect(at.posts[2]).toEqual({ watch: 'w1', input: [move(3)] })
   })
 
-  it('drops the input that was waiting when the way broke, connects again and sends the size anew', async () => {
+  it('drops the input that was waiting when the way broke, connects again and sends the size and the marks anew', async () => {
     const at = hub()
     const tab = await open(at)
     const size: TabInput = { kind: 'size', width: 900, height: 700 }
+    const anchor: PlaceAnchor = { url: 'https://example.com/', tight: false, nodes: [{ path: ['p'], tag: 'p', name: '' }], left: [0, 0], top: [0, 0], right: [0, 0], bottom: [0, 0] }
+    const marks: TabInput = { kind: 'marks', marks: [{ id: 'a', anchor }] }
     tab.input(size)
+    tab.input(marks)
     await settle()
     at.rules.post = async () => {
       throw new TypeError('fetch failed')
@@ -149,7 +156,7 @@ describe('watchTab', () => {
     await vi.advanceTimersByTimeAsync(500)
     at.streams[1]!.record({ watch: 'w2' })
     await settle()
-    expect(at.posts).toEqual([{ watch: 'w2', input: [size] }])
+    expect(at.posts).toEqual([{ watch: 'w2', input: [size, marks] }])
     expect(names().at(-1)).toBe('live')
   })
 
@@ -249,10 +256,12 @@ describe('watchTab', () => {
     at.streams[0]!.record({ files })
     await settle()
     expect(told).toEqual([files])
-    const page: PageState = { url: 'https://example.com/', title: 'One', label: null, back: false, forward: false, loading: true, driver: 'agent', waits: false, cursor: null, selection: '', failed: null, picker: null }
+    const page: PageState = { url: 'https://example.com/', title: 'One', label: null, back: false, forward: false, loading: true, driver: 'agent', waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
     at.streams[0]!.record({ page })
+    at.streams[0]!.record({ place: { id: 'a', place: null } })
     await settle()
     expect(pages).toEqual([page])
+    expect(places).toEqual(['a: 0'])
     await tab.give('a1', [file('one & two.txt', 'x'), file('b.txt', 'y')])
     expect(at.given).toEqual(['w1 a1 one & two.txt: x', 'w1 a1 b.txt: y'])
     expect(at.posts).toEqual([{ watch: 'w1', ask: 'a1', files: ['file-1', 'file-2'] }])

@@ -3,6 +3,7 @@ import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { SessionView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -194,7 +195,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const mail = chat.sessionId === null ? undefined : state?.mailbox[chat.sessionId]
   const secret = state?.secretRequests?.find((card) => card.chat === chat.id)
   const consent = state?.browserConsents?.find((card) => card.chat === chat.id)
-  const { text, message, blocks, files, setText, setFiles, keepBlock, dropBlock, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
+  const { text, message, blocks, files, outgoing, setText, setFiles, keepBlock, dropBlock, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const ask = shownAsk(session?.ask ?? null, pending === null ? parts.answered : new Set([...parts.answered, pending]))
@@ -226,7 +227,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const off = locked !== null || sending || !ready
   const submit = async (given?: AskAnswers) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
-    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, message, files), asking ? [] : files, midTurn, decisionOf(ask, answers))
+    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, message, outgoing), asking ? [] : outgoing, midTurn, decisionOf(ask, answers))
     if (ask !== null) setPending(ask.id)
     const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking)
     if (ok) {
@@ -278,7 +279,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           renewal={renewal}
           busy={sending}
           failure={failure}
-          message={asking ? '' : message.trim() !== '' ? message.trim() : files.map((file) => file.name).join(', ')}
+          message={asking ? '' : message.trim() !== '' ? plainNotes(message).trim() : files.map((file) => file.name).join(', ')}
           choice={renewalChoice(chat, renewal, choice, accounts)}
           onClose={() => setRenewal(null)}
           onReply={() => {
