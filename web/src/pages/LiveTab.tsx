@@ -14,6 +14,7 @@ import { ConsentBanner } from './ConsentBanner.js'
 import { ownerKey } from './ChatMini.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
+import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { forgetRefusal, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import type { TabViewProps } from './useChatPanel.js'
@@ -191,6 +192,11 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
           <FoldPresence>{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
           <FoldPresence>
             {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
+          </FoldPresence>
+          <FoldPresence>
+            {live && page?.picker != null && page.picker.type !== 'select' && (
+              <FieldCard key={page.picker.id} picker={page.picker} onPick={(value) => input({ kind: 'pick', id: page.picker!.id, value })} />
+            )}
           </FoldPresence>
           <FoldPresence>
             {page?.failed != null && (

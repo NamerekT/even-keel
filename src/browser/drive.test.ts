@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AGENT_MS, Drive, QUIET_MS } from './drive.js'
+import { AGENT_MS, Drive, LIST_MS, QUIET_MS } from './drive.js'
 import type { TabInput } from './live.js'
 
 const press = (type: 'down' | 'up' | 'move'): TabInput => ({ kind: 'mouse', type, x: 1, y: 1 })
@@ -48,6 +48,23 @@ describe('Drive', () => {
     expect(step.through()).toBe(true)
     expect(drive.waits).toBe(false)
     expect(held).toEqual(['hold', 'release'])
+  })
+
+  it('stays with the person while a list is open in the page, up to a minute', async () => {
+    drive.input([wheel])
+    drive.choosing(true)
+    const step = await waits()
+    await vi.advanceTimersByTimeAsync(QUIET_MS * 3)
+    expect(step.through()).toBe(false)
+    drive.choosing(false)
+    await vi.advanceTimersByTimeAsync(QUIET_MS)
+    expect(step.through()).toBe(true)
+
+    drive.input([wheel])
+    drive.choosing(true)
+    const left = await waits()
+    await vi.advanceTimersByTimeAsync(LIST_MS + QUIET_MS)
+    expect(left.through()).toBe(true)
   })
 
   it('waits on while the person goes on', async () => {

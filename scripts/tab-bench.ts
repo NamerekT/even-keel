@@ -27,6 +27,7 @@ label{display:block}#wide{height:1400px;background:linear-gradient(#e8f0ec,#c9db
 <h1>Shop</h1><p id="text">Lamp for the desk, 680, in stock.</p>
 <label>Name <input id="name"></label><label>Password <input id="password" type="password"></label>
 <label>Colour <select id="colour"><option>White<option>Black<option>Green</select></label>
+<label>Day <input id="day" type="date" min="2026-01-01"></label><label>Tint <input id="tint" type="color"></label>
 <label>Note <textarea id="note" rows="3"></textarea></label>
 <button id="pay">Pay</button> <a href="/second">Second page</a> <a href="/export.csv" download>Export</a> <input id="files" type="file" multiple>
 <pre id="log"></pre><div id="wide"></div>

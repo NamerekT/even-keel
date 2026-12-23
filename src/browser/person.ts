@@ -5,8 +5,9 @@ import { Did } from './did.js'
 import type { Drive } from './drive.js'
 import type { Guard } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { takesOver, type TabInput } from './live.js'
+import { takesOver, type PagePicker, type TabInput } from './live.js'
 import { FOCUSED, SELECTED, TOUCHED, type Touched } from './person-page.js'
+import { Picker } from './picker.js'
 import { reasonOf } from './steps.js'
 import { within } from './wait.js'
 
@@ -35,16 +36,28 @@ export class Person {
   label: string | null = null
   selection = ''
   failed: Notice | null = null
+  private readonly picking: Picker
   private readonly did = new Did()
   private readonly listeners = new Set<() => void>()
   private reading: NodeJS.Timeout | undefined
   private size: string | undefined
 
-  constructor(private readonly deps: Deps) {}
+  constructor(private readonly deps: Deps) {
+    this.picking = new Picker(deps.page, () => this.listeners.size > 0, (open) => {
+      deps.drive.choosing(open)
+      this.changed()
+    })
+  }
+
+  /** The list, the calendar or the palette open in the page. */
+  get picker(): PagePicker | null {
+    return this.picking.now
+  }
 
   /** Tells every change of the fields above; the returned function ends it. */
   onChange(listener: () => void): () => void {
     this.listeners.add(listener)
+    if (this.picker !== null) this.picking.look()
     return () => this.listeners.delete(listener)
   }
 
@@ -68,6 +81,9 @@ export class Person {
         return true
       case 'url':
         await this.open(input.url)
+        return true
+      case 'pick':
+        await this.pick(input)
         return true
       case 'size':
         this.size = `${input.width}×${input.height}`
@@ -98,6 +114,11 @@ export class Person {
     if (this.size !== undefined) this.did.add(`the page is now ${this.size}, as wide as their panel`)
     this.size = undefined
     return this.did.take().map((line) => this.deps.hidden.scrub(line))
+  }
+
+  private async pick({ id, value }: Extract<TabInput, { kind: 'pick' }>): Promise<void> {
+    const name = this.picker?.name ?? null
+    if (await this.picking.pick(id, value)) this.did.add(`chose in ${name === null ? 'a field' : this.named(name)}`)
   }
 
   private async pressed(at: { x: number; y: number }, button: string): Promise<void> {
@@ -151,6 +172,7 @@ export class Person {
   }
 
   private selected(): void {
+    this.picking.look()
     clearTimeout(this.reading)
     this.reading = setTimeout(() => {
       void Promise.all(this.deps.page.frames().map((frame) => this.ask<string>(frame, SELECTED))).then((found) => {
@@ -172,6 +194,10 @@ export class Person {
 
   private set(change: Partial<Pick<Person, 'label' | 'selection' | 'failed'>>): void {
     Object.assign(this, change)
+    this.changed()
+  }
+
+  private changed(): void {
     for (const each of [...this.listeners]) each()
   }
 }

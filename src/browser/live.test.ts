@@ -81,7 +81,7 @@ describe('inputsOf', () => {
     ]
     expect(inputsOf(batch)).toEqual(batch)
     expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])
-    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }]) expect(inputsOf([wrong])).toBeUndefined()
+    for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }, { kind: 'pick', id: 'a' }, { kind: 'pick', value: 'a' }]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])
     for (const wrong of [{}, 'x', [null], [{ kind: 'mouse', type: 'press', x: 1, y: 1 }], [{ kind: 'mouse', type: 'down', x: '1', y: 1 }], [{ kind: 'close' }], [batch[0], { kind: 'text' }]]) {
       expect(inputsOf(wrong)).toBeUndefined()

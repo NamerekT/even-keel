@@ -128,7 +128,7 @@ class WatchedPage implements PageChannel {
 
   private async dispatch(input: TabInput): Promise<void> {
     this.held.note(input)
-    if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name') return
+    if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name' || input.kind === 'pick') return
     if (input.kind === 'size') return this.page.setViewportSize({ width: input.width, height: input.height })
     if (input.kind === 'text') return void (await this.cdp.send('Input.insertText', { text: input.text }))
     if (input.kind === 'touch') {

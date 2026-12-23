@@ -1,0 +1,147 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QUIET_MS } from './drive.js'
+import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
+import { Browsers, type Caller } from './host.js'
+import type { PagePicker, PageState, TabChannel, TabInput } from './live.js'
+import { stepsOf } from './steps.js'
+
+const engine = testEngine()
+const ONE: Caller = { project: 'p1', task: 'ABC-1' }
+
+const FIELDS = `<style>body{margin:0;height:3000px}body>*{margin:0;position:absolute;left:20px;width:200px;height:30px;box-sizing:border-box}</style>
+<select id="colour" aria-label="Colour" style="top:20px"><option>White<optgroup label="Dark"><option>Black<option hidden>Grey<option disabled>Brown</optgroup></select>
+<input id="day" aria-label="Day" type="date" min="2026-01-01" value="2026-12-01" style="top:60px">
+<input id="tint" aria-label="Tint" type="color" value="#102030" style="top:100px">
+<p id="n" style="top:300px;width:900px"></p>
+<script>const said=[];for(const type of ['input','change','keydown'])addEventListener(type,(e)=>{said.push(type+' '+e.target.id+' '+(e.key||e.target.value));n.textContent=said.join(', ')})</script>`
+
+const press = (x: number, y: number): TabInput[] => [{ kind: 'mouse', type: 'move', x, y }, { kind: 'mouse', type: 'down', x, y, clicks: 1 }, { kind: 'mouse', type: 'up', x, y, clicks: 1 }]
+const key = (name: string, code: string, keyCode: number, text?: string): TabInput[] => [
+  { kind: 'key', type: 'down', key: name, code, keyCode, ...(text !== undefined && { text }) },
+  { kind: 'key', type: 'up', key: name, code, keyCode },
+]
+const [COLOUR, DAY, TINT, ASIDE] = [press(100, 35), press(208, 75), press(100, 115), press(600, 500)]
+
+describe.skipIf(engine === undefined)('a list the browser opens outside the picture (BTN-2316)', () => {
+  let local: Site
+  let other: Site
+  let dir: string
+  let browsers: Browsers
+  let states: PageState[]
+  let channel: TabChannel
+  const last = () => states.at(-1)!
+  const act = (...steps: unknown[]) => browsers.act(ONE, 'main', stepsOf(steps))
+  const sees = (text: string) => vi.waitFor(async () => expect(await browsers.look(ONE, 'main', {})).toContain(text), 4_000)
+  const shut = () => vi.waitFor(() => expect(last().picker).toBeNull(), 5_000)
+  const opened = async (batch: TabInput[]): Promise<PagePicker> => {
+    channel.input(batch)
+    await vi.waitFor(() => expect(last().picker).not.toBeNull(), 5_000)
+    return last().picker!
+  }
+  const watch = () => browsers.watch(ONE, 'main', { frame: async () => {}, files: () => {}, page: (state) => void states.push(state), ended: () => {} })
+
+  beforeAll(async () => {
+    other = await site({ '/': FIELDS })
+    local = await site({ '/': FIELDS, '/around': `<style>body{margin:0}</style><iframe src="${other.origin.replace('127.0.0.1', 'localhost')}/" style="position:absolute;left:50px;top:40px;width:500px;height:400px;border:0"></iframe>` })
+  })
+  afterAll(() => Promise.all([local.close(), other.close()]))
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-picker-'))
+    states = []
+    browsers = new Browsers({
+      ...ALL_FREE,
+      dir,
+      env: () => process.env,
+      live: () => new Set(['ABC-1']),
+      log: () => {},
+      onChange: () => {},
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
+    })
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    channel = await watch()
+  })
+  afterEach(async () => {
+    await browsers.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
+
+  it('tells the options of a pressed list and where it stands, and gives the page the one picked', async () => {
+    const picker = await opened(COLOUR)
+    expect(picker).toMatchObject({ type: 'select', name: 'Colour', value: '0', box: { x: 20, y: 20, width: 200, height: 30 } })
+    expect(picker.options).toEqual([
+      { value: '0', label: 'White', group: null, off: false },
+      { value: '1', label: 'Black', group: 'Dark', off: false },
+      { value: '3', label: 'Brown', group: 'Dark', off: true },
+    ])
+    channel.input([{ kind: 'pick', id: picker.id, value: '1' }])
+    await shut()
+    const { text } = await act({ do: 'scroll', text: 'top' })
+    await sees('input colour Black, change colour Black')
+    expect(text).toContain('pressed "Colour"; chose in "Colour"')
+    expect(await browsers.look(ONE, 'main', {})).not.toContain('keydown')
+  })
+
+  it('tells of a list opened by a key', async () => {
+    channel.input([...COLOUR, ...key('Escape', 'Escape', 27)])
+    await shut()
+    expect(await opened(key(' ', 'Space', 32, ' '))).toMatchObject({ type: 'select', name: 'Colour' })
+  })
+
+  it('tells of a list opened by a finger', async () => {
+    const picker = await opened([{ kind: 'touch', type: 'start', points: [{ id: 1, x: 100, y: 35 }] }, { kind: 'touch', type: 'end', points: [] }])
+    expect(picker).toMatchObject({ type: 'select' })
+  })
+
+  it('closes with nothing picked, and with a press beside it', async () => {
+    const picker = await opened(COLOUR)
+    channel.input([{ kind: 'pick', id: picker.id, value: null }])
+    await shut()
+    const again = await opened(COLOUR)
+    expect(again.id).not.toBe(picker.id)
+    channel.input(ASIDE)
+    await shut()
+    expect(await browsers.look(ONE, 'main', {})).not.toContain('change colour')
+  })
+
+  it('takes no option that is off, and nothing for a list closed before', async () => {
+    const picker = await opened(COLOUR)
+    channel.input([{ kind: 'pick', id: 'another', value: '1' }, { kind: 'pick', id: picker.id, value: '3' }])
+    await shut()
+    channel.input([{ kind: 'pick', id: picker.id, value: '1' }])
+    expect((await act({ do: 'scroll', text: 'top' })).text).not.toContain('chose')
+    expect(await browsers.look(ONE, 'main', {})).not.toContain('change colour')
+  })
+
+  it.each([
+    ['a date', DAY, { type: 'date', name: 'Day', value: '2026-12-01', min: '2026-01-01', max: '' }, '2026-12-24', 'change day 2026-12-24'],
+    ['a colour', TINT, { type: 'color', name: 'Tint', value: '#102030' }, '#aabbcc', 'change tint #aabbcc'],
+  ])('tells of the window of %s, and gives the page the value', async (_, batch, about, value, said) => {
+    const picker = await opened(batch)
+    expect(picker).toMatchObject({ ...about, options: [] })
+    channel.input([{ kind: 'pick', id: picker.id, value }])
+    await shut()
+    await sees(said)
+  })
+
+  it("finds a list in another site's frame, by its place in the whole page", async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/around`)
+    const picker = await opened(press(150, 75))
+    expect(picker).toMatchObject({ name: 'Colour', box: { x: 70, y: 60 } })
+    channel.input([{ kind: 'pick', id: picker.id, value: '1' }])
+    await shut()
+    await sees('change colour Black')
+  })
+
+  it('keeps the tab with the person while the list is open', { timeout: 15_000 }, async () => {
+    const picker = await opened(COLOUR)
+    let done = false
+    const step = act({ do: 'scroll', text: 'top' }).then(() => (done = true))
+    await new Promise((resolve) => setTimeout(resolve, QUIET_MS + 500))
+    expect(done).toBe(false)
+    channel.input([{ kind: 'pick', id: picker.id, value: '1' }])
+    await step
+  })
+})

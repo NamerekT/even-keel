@@ -5,6 +5,8 @@ import { Held, takesOver, type TabCursor, type TabInput } from './live.js'
 export const QUIET_MS = 2_500
 /** A tab is still shown as the agent's this long after its call: the next one usually follows. */
 export const AGENT_MS = 3_000
+/** A list open in the page keeps the tab with the person, but no longer than this: they may have left it so. */
+export const LIST_MS = 60_000
 
 /**
  * Who drives a tab (BTN-2221, `docs/browser/live.md`): a person takes it with a press, a key or a wheel, and the agent's
@@ -20,6 +22,7 @@ export class Drive {
   private works = 0
   private worked: NodeJS.Timeout | undefined
   private at: TabCursor | null = null
+  private listSince: number | undefined
   private closed = false
 
   constructor(private readonly guard: Pick<Guard, 'hold' | 'release'>) {}
@@ -58,9 +61,16 @@ export class Drive {
     if (!before) this.changed()
   }
 
+  /** A list of the page opened under the person's hand, or closed. */
+  choosing(open: boolean): void {
+    this.listSince = open ? (this.listSince ?? Date.now()) : undefined
+    if (this.person && !this.closed) this.wait()
+  }
+
   /** Nobody watches the tab any more: what was held down is let go. */
   left(): void {
     this.held.release()
+    this.listSince = undefined
     if (this.person) this.wait()
   }
 
@@ -108,7 +118,7 @@ export class Drive {
   private wait(): void {
     clearTimeout(this.quiet)
     this.quiet = setTimeout(() => {
-      if (this.held.any) return this.wait()
+      if (this.held.any || (this.listSince !== undefined && Date.now() - this.listSince < LIST_MS)) return this.wait()
       this.person = false
       this.wake()
       this.changed()

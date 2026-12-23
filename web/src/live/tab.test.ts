@@ -249,7 +249,7 @@ describe('watchTab', () => {
     at.streams[0]!.record({ files })
     await settle()
     expect(told).toEqual([files])
-    const page: PageState = { url: 'https://example.com/', title: 'One', label: null, back: false, forward: false, loading: true, driver: 'agent', waits: false, cursor: null, selection: '', failed: null }
+    const page: PageState = { url: 'https://example.com/', title: 'One', label: null, back: false, forward: false, loading: true, driver: 'agent', waits: false, cursor: null, selection: '', failed: null, picker: null }
     at.streams[0]!.record({ page })
     await settle()
     expect(pages).toEqual([page])

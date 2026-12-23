@@ -26,6 +26,8 @@ export type TabInput =
   | { kind: 'url'; url: string }
   /** The person's name for the tab; empty — none any more. */
   | { kind: 'name'; name: string }
+  /** The answer to `PagePicker` `id`; `null` — it closes with nothing picked. */
+  | { kind: 'pick'; id: string; value: string | null }
 
 /** Whether an input takes the tab over from the agent: a mouse that only moves, a new size and a name do not. */
 export const takesOver = (input: TabInput): boolean => input.kind !== 'size' && input.kind !== 'name' && !(input.kind === 'mouse' && input.type === 'move')
@@ -98,6 +100,33 @@ export interface TabCursor {
   n: number
 }
 
+export const PICKED_FIELDS = ['date', 'datetime-local', 'month', 'week', 'time', 'color'] as const
+
+export interface PickOption {
+  /** Its index in the page's list. */
+  value: string
+  label: string
+  group: string | null
+  /** Shown, but cannot be picked. */
+  off: boolean
+}
+
+/** A list, a calendar or a palette open in the page: the browser draws it in a window of its own, which the picture does not have (BTN-2316). */
+export interface PagePicker {
+  id: string
+  type: 'select' | (typeof PICKED_FIELDS)[number]
+  name: string | null
+  /** Where the field stands, in the page's CSS pixels. */
+  box: { x: number; y: number; width: number; height: number }
+  value: string
+  /** Of a `select` alone. */
+  options: PickOption[]
+  /** The field's own limits, empty — none. */
+  min: string
+  max: string
+  step: string
+}
+
 /** What a watched tab is and who drives it: told whole at every change. */
 export interface PageState {
   url: string
@@ -115,6 +144,7 @@ export interface PageState {
   selection: string
   /** Why the address the person wrote did not open. */
   failed: Notice | null
+  picker: PagePicker | null
 }
 
 /** How long the drawn cursor of the agent goes from one point to another, ms: the press waits for it. */
@@ -320,7 +350,7 @@ const isPoint = (value: unknown): value is TouchPoint => {
 
 function inputOf(raw: unknown): TabInput | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name } = raw as Record<string, unknown>
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value } = raw as Record<string, unknown>
   if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
   if (mods !== undefined && !isNumber(mods)) return undefined
   const held = mods === undefined ? {} : { mods }
@@ -337,6 +367,7 @@ function inputOf(raw: unknown): TabInput | undefined {
   if (kind === 'go') return GOES.includes(to as 'back') ? { kind, to: to as 'back' } : undefined
   if (kind === 'url') return typeof url === 'string' && url.length <= MAX_URL ? { kind, url } : undefined
   if (kind === 'name') return typeof name === 'string' && name.length <= MAX_LABEL ? { kind, name: name.replace(/\s+/g, ' ').trim() } : undefined
+  if (kind === 'pick') return isShort(id) && (value === null || isShort(value)) ? { kind, id, value } : undefined
   if (kind === 'touch') {
     if (!Array.isArray(points) || points.length > 10 || !points.every(isPoint)) return undefined
     return { kind, type: type as 'start', points: points.map((point) => ({ id: point.id, x: point.x, y: point.y })) }

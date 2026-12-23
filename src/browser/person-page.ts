@@ -1,4 +1,5 @@
 /** What is read in a page about a person's input and the agent's cursor, as text for the reason of `in-page.ts`. */
+import { PICKED_FIELDS } from './live.js'
 
 /** The names of an element for a person and for the agent: never what a field holds. */
 const NAMED = `
@@ -72,6 +73,51 @@ export const FOCUSED = `(() => {
   mark(element)
   return { name: nameOf(element), field: true }
 })()`
+
+/** The focused field of a frame while the browser shows its list, calendar or palette outside the page; one the page draws itself (`base-select`) is in the picture already. */
+export const OPEN_FIELD = `(() => {
+  let element = document.activeElement
+  while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement
+  if (!element || !/^(select|input)$/.test(element.localName) || !element.matches(':open')) return null
+  if (element.localName === 'input') return ${JSON.stringify(PICKED_FIELDS)}.includes(element.type) ? element : null
+  return getComputedStyle(element).appearance === 'base-select' ? null : element
+})()`
+
+const MAX_OPTIONS = 2_000
+const MAX_OPTION_CHARS = 200
+
+/** What such a field offers. */
+export const OFFERS = `(element) => {
+  ${NAMED}
+  const cut = (text) => tidy(text).slice(0, ${MAX_OPTION_CHARS})
+  const name = nameOf(element)
+  if (element.localName === 'input') return { type: element.type, name, value: element.value, options: [], min: element.min, max: element.max, step: element.step }
+  const options = [...element.options].slice(0, ${MAX_OPTIONS}).flatMap((option, index) => {
+    if (getComputedStyle(option).display === 'none') return []
+    const group = option.closest('optgroup')
+    return [{ value: String(index), label: cut(option.label), group: group && cut(group.label), off: option.disabled || (group !== null && group.disabled) }]
+  })
+  return { type: 'select', name, value: String(element.selectedIndex), options, min: '', max: '', step: '' }
+}`
+
+/** Gives such a field the person's value, told to the page as their own pick would be; whether it took it. */
+export const PICK = `(element, value) => {
+  if (!element.isConnected || element.disabled) return false
+  if (element.localName === 'select') {
+    const option = element.options[Number(value)]
+    if (!option || option.disabled || (option.closest('optgroup') || {}).disabled) return false
+    if (element.selectedIndex === option.index) return true
+    element.selectedIndex = option.index
+  } else {
+    const before = element.value
+    // Past a setter a library puts on the element itself, as React does: it would not see the change.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, value)
+    if (element.value === before) return true
+  }
+  element.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+  element.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}`
 
 /** The name of an element of the agent's step, for its cursor. */
 export const NAME_OF = `(element) => {

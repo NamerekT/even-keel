@@ -3,6 +3,9 @@
  * serialized one then dies in the page.
  */
 
+/** The code of a function that takes an element, as the library passes it one: a text it would only evaluate. */
+export const functionOf = <T>(source: string) => new Function(`return ${source}`)() as (element: unknown, arg?: unknown) => T
+
 const WALK = `
   const each = (root, take) => {
     for (const element of root.querySelectorAll('*')) {

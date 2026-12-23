@@ -4,7 +4,7 @@ import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
 import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, functionOf, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
 import { glideMs } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
@@ -61,7 +61,6 @@ export interface Shot {
 }
 
 /** The library calls only a function with the element: a text that is one it would only read. */
-const functionOf = <T>(source: string) => new Function(`return ${source}`)() as (element: unknown, arg?: unknown) => T
 const pressedOf = (element: Locator, source: string, timeout: number): Promise<Pressed> => element.evaluate(functionOf<Pressed>(source), undefined, { timeout })
 
 /** What `TYPE_SECRET` says when it typed nothing. */

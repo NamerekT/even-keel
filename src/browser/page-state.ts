@@ -15,7 +15,7 @@ export async function watchState(page: Page, { drive, person }: { drive: Drive; 
   let at = { url: page.url(), title: '', back: false, forward: false }
   const say = () => {
     if (over) return
-    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed }
+    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed, picker: person.picker }
     const now = JSON.stringify(state)
     if (now === said) return
     said = now

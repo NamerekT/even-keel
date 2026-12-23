@@ -78,6 +78,17 @@
   opacity: var(--opacity-faded);
 }
 
+/* Where the page's own field stands: its list is drawn beside it. */
+.live-picture__field {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* The option the keys stand on is marked itself. */
+.live-list:focus {
+  outline: none;
+}
+
 /* Every finger is the page's: the browser neither scrolls nor zooms by it. */
 .live-picture__canvas {
   display: block;
@@ -210,6 +221,16 @@
 .live-tab__failed {
   margin-bottom: var(--space-8);
   pointer-events: auto;
+}
+
+.live-field {
+  box-sizing: border-box;
+  height: 40px;
+  margin: var(--space-12) var(--space-12) 0;
+}
+
+.live-field[type='color'] {
+  padding: var(--space-4);
 }
 
 .live-saved {

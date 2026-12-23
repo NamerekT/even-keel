@@ -54,6 +54,10 @@ export const liveTabRu: typeof liveTabEn = {
   installing: 'Устанавливаю браузер…',
   ask: (multiple: boolean) => (multiple ? 'Страница просит файлы' : 'Страница просит файл'),
   choose: 'Выбрать…',
+  picker: {
+    pick: 'Выбрать',
+    of: { select: 'Список на странице', date: 'Дата для страницы', 'datetime-local': 'Дата и время для страницы', month: 'Месяц для страницы', week: 'Неделя для страницы', time: 'Время для страницы', color: 'Цвет для страницы' },
+  },
   saved: (count: number) => plural('ru', count, { one: 'Файл со страницы', few: 'Файлы со страницы', many: 'Файлы со страницы', other: 'Файлы со страницы' }),
   notSaved: { tooLarge: 'Файл слишком большой и не сохранён', broken: 'Скачивание оборвалось' },
   steps: {

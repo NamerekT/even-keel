@@ -1,4 +1,4 @@
-import type { FilesState, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
+import type { FilesState, PagePicker, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { shownAddress, tabWays } from '../pages/liveTabs.js'
@@ -11,8 +11,26 @@ const QUIET_MS = 2_500
 const INSTALL_MS = 8_000
 const SITE = 'http://localhost:4761'
 
-const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null }
+const DELIVERY = ['Самовывоз', 'Почта', 'Сегодня вечером', 'Завтра утром', 'Завтра днём', 'В выходные']
+
+const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null }
 const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
+
+/** The page's field with its list or calendar open, where `paint` draws it on a narrow page. */
+function pickerOf(type: 'select' | 'date'): PagePicker {
+  const list = type === 'select'
+  return {
+    id: `pick-${type}`,
+    type,
+    name: list ? 'Доставка' : 'Дата доставки',
+    box: { x: 48, y: 374, width: 260, height: 38 },
+    value: list ? '1' : '2026-12-24',
+    options: list ? DELIVERY.map((label, index) => ({ value: String(index), label, group: index < 2 ? null : 'Курьер', off: index === 4 })) : [],
+    min: list ? '' : '2026-12-23',
+    max: '',
+    step: '',
+  }
+}
 
 /** The states of a live tab (BTN-2221) for `?panel=`: what the page tells once it is watched. */
 const PAGES: Record<string, Partial<PageState>> = {
@@ -25,6 +43,8 @@ const PAGES: Record<string, Partial<PageState>> = {
   saved: {},
   selected: { driver: 'person', selection: 'Лампа настольная' },
   badAddress: { url: `${SITE}/cart`, failed: notice('browser.addressFailed', { address: 'localhost:9999' }) },
+  list: { driver: 'person', picker: pickerOf('select') },
+  date: { driver: 'person', picker: pickerOf('date') },
   empty: EMPTY,
 }
 const OVER: Record<string, Notice> = {
@@ -105,6 +125,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: Tab
   let scroll = 0
   let dot: { x: number; y: number } | null = null
   let step = 0
+  let picks = 0
   let quiet: ReturnType<typeof setTimeout> | undefined
   let closed = false
 
@@ -152,6 +173,14 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onState }: Tab
     else {
       drives()
       if (next.kind === 'mouse') dot = { x: next.x, y: next.y }
+      if (next.kind === 'mouse' && next.type === 'down' && (own === 'list' || own === 'date')) {
+        const opens = page.picker === null && next.y > 374 && next.y < 412
+        tell({ picker: opens ? { ...pickerOf(own === 'list' ? 'select' : 'date'), id: `pick-${++picks}` } : null })
+      }
+      if (next.kind === 'pick') {
+        if (next.value !== null) typed = page.picker?.options[Number(next.value)]?.label ?? next.value
+        tell({ picker: null })
+      }
       if (next.kind === 'wheel') scroll = Math.max(0, scroll + next.dy)
       if (next.kind === 'text') typed += next.text
       if (next.kind === 'key' && next.type === 'down') typed = next.key === 'Backspace' ? typed.slice(0, -1) : typed + (next.text ?? '')
