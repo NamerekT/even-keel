@@ -9,6 +9,7 @@ import {
   hungEntry,
   parseModels,
   parseWriteAnswer,
+  projectServers,
   resolveOpenCodeBinary,
   sessionConfig,
   sessionOf,
@@ -33,6 +34,58 @@ describe('turnArgs', () => {
       'run', '--format', 'json', '-m', 'openai/gpt-example', '--variant', 'high', '--title', 'DEMO-1',
     ])
     expect(turnArgs({ name: 'DEMO-1', model: null, effort: 'max' }, 'ses_abc')).toEqual(['run', '--format', 'json', '--variant', 'max', '-s', 'ses_abc'])
+  })
+
+  it('writes the effort into the model on OpenCode 2, whose run has no --variant', () => {
+    expect(turnArgs({ name: 'DEMO-1', model: 'openai/gpt-example', effort: 'high' }, undefined, { major: 2 })).toEqual([
+      'run', '--format', 'json', '-m', 'openai/gpt-example#high', '--title', 'DEMO-1', '--standalone',
+    ])
+    expect(turnArgs({ name: 'DEMO-1', model: 'openai/gpt-example' }, 'ses_abc', { major: 2, ran: 'openai/other' })).toEqual([
+      'run', '--format', 'json', '-m', 'openai/gpt-example', '-s', 'ses_abc', '--standalone',
+    ])
+  })
+
+  it('without a model on OpenCode 2 puts the effort on the one the session ran on, and drops it when there is none', () => {
+    const start = { name: 'DEMO-1', model: null, effort: 'max' }
+    expect(turnArgs(start, 'ses_abc', { major: 2, ran: 'openai/gpt-example' })).toEqual(['run', '--format', 'json', '-m', 'openai/gpt-example#max', '-s', 'ses_abc', '--standalone'])
+    expect(turnArgs(start, undefined, { major: 2 })).toEqual(['run', '--format', 'json', '--title', 'DEMO-1', '--standalone'])
+    expect(turnArgs({ name: 'DEMO-1', model: null }, 'ses_abc', { major: 2, ran: 'openai/gpt-example' })).toEqual(['run', '--format', 'json', '-s', 'ses_abc', '--standalone'])
+  })
+})
+
+describe('projectServers', () => {
+  function folders() {
+    const home = mkdtempSync(join(tmpdir(), 'ek-opencode-servers-'))
+    const cwd = join(home, 'repo', '.claude', 'worktrees', 'demo-1')
+    mkdirSync(join(cwd, '.opencode'), { recursive: true })
+    return { home, cwd, write: (file: string, mcp: unknown) => writeFileSync(join(home, file), JSON.stringify({ mcp })) }
+  }
+
+  it('reads the names of both forms: beside each other, and under servers with a timeout next to them', () => {
+    const { home, cwd, write } = folders()
+    try {
+      write('repo/.claude/worktrees/demo-1/opencode.json', { 'local-db': { type: 'local', command: ['db'] }, off: { enabled: false } })
+      write('repo/.claude/worktrees/demo-1/.opencode/opencode.jsonc', { timeout: { startup: 10 }, servers: { docs: { type: 'remote', url: 'https://example.com' } } })
+      expect(projectServers(cwd, 1, home)).toEqual(['local-db', 'off', 'docs'])
+      write('repo/.claude/worktrees/demo-1/opencode.json', { servers: { type: 'local', command: ['a'] }, timeout: { type: 'local', command: ['b'] } })
+      write('repo/.claude/worktrees/demo-1/.opencode/opencode.jsonc', { timeout: 5000 })
+      expect(projectServers(cwd, 1, home)).toEqual(['servers', 'timeout'])
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('on OpenCode 2 also reads the folders above the worktree, up to the home folder, which is not the project', () => {
+    const { home, cwd, write } = folders()
+    try {
+      write('opencode.json', { own: { type: 'local', command: ['a'] } })
+      write('repo/opencode.json', { main: { type: 'local', command: ['b'] } })
+      write('repo/.claude/worktrees/demo-1/opencode.json', { tree: { type: 'local', command: ['c'] } })
+      expect(projectServers(cwd, 1, home)).toEqual(['tree'])
+      expect(projectServers(cwd, 2, home)).toEqual(['tree', 'main'])
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 })
 
@@ -100,6 +153,15 @@ describe('sessionConfig', () => {
       plugin_huly_huly: { type: 'remote', url: server.url, enabled: true },
     })
     expect(config.skills).toBeUndefined()
+  })
+
+  it("on OpenCode 2 turns the project's own servers off by policy, all but the names the gateway took", () => {
+    const own = { ...server, plugin: null }
+    const config = JSON.parse(sessionConfig({ mcp: [own] }, ['local-db', 'huly'], [], [], undefined, [], '/marks'))
+    expect(config.policies).toEqual([{ action: 'mcp.use', resource: 'local-db', effect: 'deny' }])
+    expect(config.mcp).toEqual({ huly: { type: 'remote', url: server.url, enabled: true } })
+    expect(JSON.parse(sessionConfig({}, ['local-db'], [], [], undefined, [], '/marks'))).not.toHaveProperty('policies')
+    expect(JSON.parse(sessionConfig({ mcp: [server] }, ['local-db'], []))).not.toHaveProperty('policies')
   })
 
   it("leaves the servers alone without packages and hands the plugins' skills folders", () => {

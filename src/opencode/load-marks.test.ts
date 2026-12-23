@@ -68,14 +68,15 @@ it("takes a turn once every plugin has left its mark, a new session's and a resu
     setTimeout(() => { fs.appendFileSync('marked', 'x'); mark(owed); say({ type: 'step_start' }) }, 400)
   `)
   const marked = () => readFileSync(join(cwd, 'marked'), 'utf8').length
-  expect(await cli.launch(home, start)).toBe('ses_1')
+  const hard = { ...start, effort: 'high' as const }
+  expect(await cli.launch(home, hard)).toBe('ses_1')
   expect(marked()).toBe(1)
   expect(started()!.owed).toEqual(['user-env', 'protection'])
-  expect(started()!.args).toContain('--standalone')
+  expect(started()!.args).toEqual(expect.arrayContaining(['-m', 'example/model#high', '--standalone']))
   expect(existsSync(started()!.folder)).toBe(false)
-  expect(await cli.resume(home, 'ses_1', start)).toBe('ses_1')
+  expect(await cli.resume(home, 'ses_1', hard)).toBe('ses_1')
   expect(marked()).toBe(2)
-  expect(started()!.args).toEqual(expect.arrayContaining(['-s', 'ses_1', '--standalone']))
+  expect(started()!.args).toEqual(expect.arrayContaining(['-m', 'example/model#high', '-s', 'ses_1', '--standalone']))
 }, 40_000)
 
 it("names the worktree's rules and turns OpenCode's own search off only where it would find others", async () => {

@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn,type ChildProcessWithoutNullStreams } fro
 import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { appendFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import type { GithubUsers } from '../account/github-user.js'
@@ -114,17 +114,20 @@ export function resolveOpenCodeBinary(env: NodeJS.ProcessEnv, pinned?: string, m
  * A new session is titled with its task, so its own TUI shows it by name; a resume names the session instead. The
  * prompt goes on stdin, as `Agent.write`'s does: a Windows command line holds 32,767 characters, and a reply starting
  * with `- "question" → answer` is no option there. The run's effort is the model's `--variant`.
+ *
+ * OpenCode 2 has no such flag and takes the effort as a part of the model, `-m provider/model#effort`. With no model
+ * chosen it goes on `ran`, the one the resumed session ran on; a new session has none, and its effort is dropped, since
+ * OpenCode 2 refuses it alone.
  */
-export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort'>, resumeId?: string): string[] {
+export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort'>, resumeId?: string, { major = 1, ran = null }: { major?: number; ran?: string | null } = {}): string[] {
   const { name, model, effort } = start
-  return [
-    'run',
-    '--format',
-    'json',
-    ...(model === null ? [] : ['-m', model]),
-    ...(effort === undefined ? [] : ['--variant', effort]),
-    ...(resumeId === undefined ? ['--title', name] : ['-s', resumeId]),
-  ]
+  const target = resumeId === undefined ? ['--title', name] : ['-s', resumeId]
+  if (major >= 2) {
+    const chosen = effort === undefined ? model : (model ?? ran)
+    const ref = chosen === null || effort === undefined ? chosen : `${chosen}#${effort}`
+    return ['run', '--format', 'json', ...(ref === null ? [] : ['-m', ref]), ...target, STANDALONE]
+  }
+  return ['run', '--format', 'json', ...(model === null ? [] : ['-m', model]), ...(effort === undefined ? [] : ['--variant', effort]), ...target]
 }
 
 /**
@@ -135,7 +138,8 @@ export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort'>,
  * agent-specific permissions have been merged; the built-in `user-env` plugin gives the session's commands the user's
  * XDG folders back. `instructions` — the rules files without masks (BTN-2185): OpenCode reads none itself, adds them to
  * the account's own list and puts their text into the system prompt of every request, so a compaction loses none.
- * `marks` — the folder of the plugins' load marks, given for OpenCode 2, whose plugins are other ones (`plugins.ts`).
+ * `marks` — the folder of the plugins' load marks, given for OpenCode 2, whose plugins are other ones (`plugins.ts`) and
+ * which turns the project's servers off by policy: it skips an `mcp` entry of `enabled` alone.
  */
 export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'protection' | 'outsideRepo'>, projectServers: string[], skillDirs: string[], plugins: PluginEntry[] = [], window?: SessionWindow, instructions: string[] = [], marks?: string): string {
   const huly = start.mcp?.filter(server => server.plugin === 'huly' || server.name === 'huly').map(gatewayName)
@@ -147,9 +151,10 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
   }
   const config: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json', permission, ...(marks === undefined ? CONTINUE_ON_DENY : {}) }
   if (start.mcp !== undefined) {
-    const own = Object.fromEntries(projectServers.map((name) => [name, { enabled: false }]))
     const gateway = Object.fromEntries(start.mcp.map((server) => [gatewayName(server), { type: 'remote', url: server.url, enabled: true }]))
-    config.mcp = { ...own, ...gateway }
+    const own = projectServers.filter((name) => !Object.hasOwn(gateway, name))
+    config.mcp = marks === undefined ? { ...Object.fromEntries(own.map((name) => [name, { enabled: false }])), ...gateway } : gateway
+    if (marks !== undefined && own.length > 0) config.policies = own.map((name) => denied('mcp.use', name))
   }
   if (skillDirs.length > 0) config.skills = { paths: skillDirs }
   if (instructions.length > 0) config.instructions = instructions
@@ -171,7 +176,12 @@ const READ_ALLOWED = { '*': 'deny', read: { '*': 'allow', '*.env': 'deny', '*.en
  * OpenCode 2's way to `--pure`, a flag it does not have, and to MCP servers turned off: it skips an `mcp` entry of
  * `enabled` alone. A policy covers what the project's and the account's folders bring, and leaves the built-in plugins.
  */
-const WRITE_POLICIES = ['plugin.use', 'mcp.use'].map((action) => ({ action, resource: '*', effect: 'deny' }))
+const WRITE_POLICIES = [denied('plugin.use', '*'), denied('mcp.use', '*')]
+
+/** A statement of OpenCode 2's `policies`. */
+function denied(action: 'plugin.use' | 'mcp.use', resource: string) {
+  return { action, resource, effect: 'deny' }
+}
 
 /**
  * `Agent.write`: one read-only turn with no one to answer it (the changelog, BTN-209), the prompt on stdin. `--pure`
@@ -226,20 +236,45 @@ function errorOf(error: unknown): string {
   return typeof value.name === 'string' ? value.name : 'the turn failed'
 }
 
-/** The MCP servers a project's own `opencode.json(c)` declares, by name. */
-export function projectServers(cwd: string): string[] {
+/**
+ * The MCP servers a project's own `opencode.json(c)` declares, by name. OpenCode 2 reads the configs of every folder
+ * above too, so a worktree inside the main checkout gets the servers of both; the home folder is not the project's.
+ */
+export function projectServers(cwd: string, major = 1, home: string = homedir()): string[] {
   const names = new Set<string>()
-  for (const file of ['opencode.json', 'opencode.jsonc', join('.opencode', 'opencode.json'), join('.opencode', 'opencode.jsonc')]) {
-    let text: string
-    try {
-      text = readFileSync(join(cwd, file), 'utf8')
-    } catch {
-      continue
+  for (const folder of major >= 2 ? foldersBelow(cwd, home) : [cwd]) {
+    for (const file of ['opencode.json', 'opencode.jsonc', join('.opencode', 'opencode.json'), join('.opencode', 'opencode.jsonc')]) {
+      let text: string
+      try {
+        text = readFileSync(join(folder, file), 'utf8')
+      } catch {
+        continue
+      }
+      for (const name of serverNames(parseJsonc(text)?.mcp)) names.add(name)
     }
-    const mcp = parseJsonc(text)?.mcp
-    if (typeof mcp === 'object' && mcp !== null) for (const name of Object.keys(mcp)) names.add(name)
   }
   return [...names]
+}
+
+/** `cwd` and the folders above it, up to `home` without it or to the root. */
+function foldersBelow(cwd: string, home: string): string[] {
+  const folders = [cwd]
+  for (let next = dirname(cwd); next !== folders.at(-1) && !samePath(next, home); next = dirname(next)) folders.push(next)
+  return folders
+}
+
+/** The names in a config's `mcp`: the servers themselves in 1.x's form, `servers` beside a `timeout` in OpenCode 2's. */
+function serverNames(mcp: unknown): string[] {
+  if (!isObject(mcp)) return []
+  const isServer = (value: unknown) => isObject(value) && (value.type === 'local' || value.type === 'remote' || typeof value.enabled === 'boolean')
+  return Object.entries(mcp).flatMap(([name, value]) => {
+    if (isServer(value) || (name !== 'servers' && name !== 'timeout')) return [name]
+    return name === 'servers' && isObject(value) ? Object.keys(value) : []
+  })
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** The session id of a turn, from the first event of `opencode run --format json` that carries one. */
@@ -360,7 +395,7 @@ export class OpenCodeCli {
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
     const { name, cwd } = start
     const window = sessionWindow(await readCatalogue(home.dir), start.model, start.contextWindow)
-    const turn = await this.turn(home, start, turnArgs(start), cwd, notice('opencode.startFailed', { task: name, cwd }), window)
+    const turn = await this.turn(home, start, (major) => turnArgs(start, undefined, { major }), cwd, notice('opencode.startFailed', { task: name, cwd }), window)
     const kept = window === undefined ? {} : { contextWindow: window.window }
     this.registry.save({ sessionId: turn.session, name, cwd, account: home.key, startedAt: turn.at, pid: turn.pid, out: turn.out, ...kept })
     return turn.session
@@ -382,7 +417,7 @@ export class OpenCodeCli {
     const window = sessionWindow(await readCatalogue(home.dir), model, session.contextWindow)
     // Only a hung turn is still live here: two processes must not write one session.
     await this.endTurn(session)
-    const turn = await this.turn(home, start, turnArgs(start, sessionId), cwd, notice('opencode.resumeFailed', { task: name, cwd }), window)
+    const turn = await this.turn(home, start, (major) => turnArgs(start, sessionId, { major, ran: model }), cwd, notice('opencode.resumeFailed', { task: name, cwd }), window)
     if (turn.session !== sessionId) throw fail('opencode.otherSession', { task: name, asked: sessionId, got: turn.session })
     const { stopped: _, ...kept } = session
     this.registry.save({ ...kept, account: home.key, pid: turn.pid, out: turn.out })
@@ -560,9 +595,10 @@ export class OpenCodeCli {
    * turn is taken once every plugin of ours has left its load mark (`missingPlugins`) and killed when the model began
    * without one.
    */
-  private async turn(home: AccountHome, start: SessionStart, own: string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
-    const marks = (await this.majorVersion(home, cwd, failure)) >= 2 ? await mkdtemp(join(tmpdir(), 'even-keel-plugins-')) : undefined
-    const args = marks === undefined ? own : [...own, STANDALONE]
+  private async turn(home: AccountHome, start: SessionStart, argsOf: (major: number) => string[], cwd: string, failure: Notice, window: SessionWindow | undefined): Promise<StartedTurn> {
+    const major = await this.majorVersion(home, cwd, failure)
+    const marks = major >= 2 ? await mkdtemp(join(tmpdir(), 'even-keel-plugins-')) : undefined
+    const args = argsOf(major)
     try {
       return await this.startTurn(home, start, args, cwd, failure, window, marks)
     } catch (error) {
@@ -594,7 +630,7 @@ export class OpenCodeCli {
     if (outdated.length > 0) throw fail('opencode.pluginsOutdated', { task: start.name, plugins: outdated })
     const claude = marks === undefined ? undefined : claudeRules(cwd)
     const instructions = [...(claude ?? []), ...plainRules(start.ruleFiles, cwd).map((rule) => rule.path)]
-    const config = sessionConfig(start, projectServers(cwd), skillDirs(start, cwd), entries, window, instructions, marks)
+    const config = sessionConfig(start, projectServers(cwd, marks === undefined ? 1 : 2), skillDirs(start, cwd), entries, window, instructions, marks)
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
     const fd = openSync(out, 'a')

@@ -51,7 +51,7 @@ A task's run is Even Keel's own record, not the tracker's: a launch profile, an 
 - **The effort** needs no provider: it goes to whatever agent the task runs on, and only if that agent takes the level (`effortOf`), otherwise no flag is passed. The levels are `EFFORTS` in `src/agent/providers.ts`:
   - Claude Code `low`, `medium`, `high`, `xhigh`, `max` (`--effort`, the Agent SDK through `extraArgs`);
   - Codex `minimal`, `low`, `medium`, `high`, `xhigh` (`-c model_reasoning_effort="…"`);
-  - OpenCode and Copilot `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`MODEL_EFFORTS`; OpenCode's `--variant`, Copilot's `--reasoning-effort`, BTN-1071). Those two CLIs give each model its own levels, so their list is the whole CLI's, read from Copilot 1.0.106's help and the union of OpenCode 1.19.5's variants.
+  - OpenCode and Copilot `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`MODEL_EFFORTS`; OpenCode's `--variant`, on OpenCode 2 `#<effort>` after the model, Copilot's `--reasoning-effort`, BTN-1071). Those two CLIs give each model its own levels, so their list is the whole CLI's, read from Copilot 1.0.106's help and the union of OpenCode 1.19.5's variants.
 
   Which of them the model itself takes comes from models.dev (`reasoning_options`, BTN-2105): a profile's check refuses the rest. Where models.dev says nothing, a level the model lacks is the CLI's to handle (`docs/unverified/sessions.md`).
 - **Every launch path** passes the model as `--model` and the effort as `SessionStart.effort`, both filled by `agentExtras` from `runChoice`: the first launch, `--resume` that starts a new job, a handoff, "New session" and the keep-warm fork. A live session keeps what it started on; a changed run applies from the next launch.
