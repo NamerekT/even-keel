@@ -37,6 +37,7 @@ import { claudeRules, NO_CLAUDE_RULES } from './rules-v2.js'
 import { LOGIN_METHODS_V2, replaceTableKey, signedInSince, signOut, type AuthCommand } from './sign-ins-v2.js'
 import { foldSession } from './transcript.js'
 import { MajorVersions } from './version.js'
+import { BackgroundWaits, waitsForJobs } from './waits.js'
 import { readCatalogue, sessionWindow, windowConfig, type SessionWindow } from './window.js'
 
 const run = promisify(execFile)
@@ -257,12 +258,15 @@ export function silentTurnDetail({ exited, spawnError, waitedMs }: { exited: boo
   return exited ? 'the opencode process exited with no output' : `the opencode process was alive but wrote nothing for ${Math.round(waitedMs / 1000)} s`
 }
 
-/** The turn's last event says it is over: an error, or a step that finished for any reason but a tool call. */
-export function turnEnded(stdout: string): boolean {
+/**
+ * The turn's last event says it is over: an error, or a step that finished for any reason but a tool call. A turn that
+ * `waited` for its background jobs (`waitsForJobs`) may go on after such a step: only an error or its exit ends it.
+ */
+export function turnEnded(stdout: string, waited = false): boolean {
   const event = lastEvent(stdout)
   if (event?.type === 'error') return true
   const part = event?.part as Record<string, unknown> | undefined
-  return event?.type === 'step_finish' && part?.reason !== 'tool-calls'
+  return !waited && event?.type === 'step_finish' && part?.reason !== 'tool-calls'
 }
 
 /** Whether the model has begun a step of the turn: OpenCode 2 sets every plugin up before the first one. */
@@ -327,6 +331,7 @@ const LOCKED_RETRY_MS = 2_000
 
 export class OpenCodeCli {
   private readonly logs = new OpenCodeLog()
+  private readonly waits = new BackgroundWaits()
   /** When the last sign-in through OpenCode 2 began, by the account folder (`undoLogin`). */
   private readonly loginsAt = new Map<string, number>()
 
@@ -525,8 +530,10 @@ export class OpenCodeCli {
   }
 
   private async turnLive(session: CodexSession): Promise<boolean> {
-    return isAlive(session.pid) && !turnEnded(await outputTail(session.out))
-      && processBelongsToTurn(await polledProcessStartedAt(session.pid), turnStartedAt(session.out), APPEAR_TIMEOUT_MS)
+    if (!isAlive(session.pid)) return false
+    const tail = await outputTail(session.out)
+    if (turnEnded(tail) && turnEnded(tail, await this.waits.has(session.out))) return false
+    return processBelongsToTurn(await polledProcessStartedAt(session.pid), turnStartedAt(session.out), APPEAR_TIMEOUT_MS)
   }
 
   private async endTurn(session: CodexSession): Promise<void> {
@@ -613,7 +620,7 @@ export class OpenCodeCli {
       const session = sessionOf(text) ?? (resumed === undefined ? await this.titled(home, start.name, cwd, at) : undefined)
       // Read after the output: the plugins are set up before the first step, so a step in it settles a missing mark.
       const missing = marks === undefined ? [] : missingPlugins(config, marks)
-      const over = exited || turnEnded(text)
+      const over = exited || turnEnded(text, waitsForJobs(text))
       if (missing.length > 0 && (stepStarted(text) || (!over && Date.now() > deadline))) {
         if (!exited && child.pid !== undefined) await killTree(child.pid)
         throw new NoticeError({ ...notice('opencode.pluginsNotLoaded', { task: start.name, plugins: missing }), detail: text.trim().slice(-500) })
