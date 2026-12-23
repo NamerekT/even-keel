@@ -18,7 +18,8 @@ interface Props {
 /**
  * "Continued from …" at the start of the feed (BTN-1956, BTN-2078): one button that opens the chat this one goes on from,
  * its title read once. It stands whole while the feed is at its start; scrolled, it tucks under the feed's top edge with
- * only a tab of its fill showing, and slides out under the pointer, the keyboard's focus or a first tap.
+ * only a tab of its fill showing, on a touch screen with the icon in it (BTN-2243), and slides out under the pointer, the
+ * keyboard's focus or a first tap on the tab or in the reach around it.
  */
 export function ChatContinued({ previous, onOpen }: Props) {
   const { query } = useLive()
@@ -70,6 +71,7 @@ export function ChatContinued({ previous, onOpen }: Props) {
       className={['chat-continued', tucked && 'chat-continued--tucked', out && 'chat-continued--out'].filter(Boolean).join(' ')}
       onPointerEnter={(event) => hovers(event) && later(true, PEEK_SHOW_MS)}
       onPointerLeave={(event) => hovers(event) && later(false, PEEK_HIDE_MS)}
+      onClick={(event) => event.target === event.currentTarget && hidden && now(true)}
     >
       <button
         type="button"
@@ -85,6 +87,9 @@ export function ChatContinued({ previous, onOpen }: Props) {
         <ContinuedIcon />
         <span className="chat-continued__words">{t.chats.renew.continued}</span>
         <span className="chat-continued__title">{found?.title ?? t.chats.renew.previous}</span>
+        <span className="chat-continued__mark" aria-hidden="true">
+          <ContinuedIcon />
+        </span>
       </button>
     </div>
   )
