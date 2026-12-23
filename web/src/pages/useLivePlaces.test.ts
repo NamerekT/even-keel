@@ -245,6 +245,7 @@ describe('the marks', () => {
     const circle = host.querySelector<HTMLButtonElement>('.live-mark')!
     expect(circle.getAttribute('aria-label')).toBe('Remark 1: Remark of a')
     expect(host.querySelector<HTMLElement>('.live-marks__frame')!.dataset.active).toBe('true')
+    expect(circle.dataset.active).toBe('true')
     await does(() => circle.click())
     expect(field.open).toHaveBeenCalledExactlyOnceWith('a')
     expect(sent.filter(({ kind }) => kind === 'mouse')).toEqual([])

@@ -184,6 +184,10 @@
   animation: fade-in var(--motion-fast) ease-out;
 }
 
+.live-mark[data-active] {
+  z-index: 1;
+}
+
 .live-mark:focus-visible {
   outline: 2px solid var(--light-accent);
 }

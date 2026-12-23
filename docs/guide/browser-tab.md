@@ -5,6 +5,7 @@ With the [`browser` package](packages.md#the-browser-package) on, you see the pa
 - [Opening a tab](#opening-a-tab)
 - [Taking the page over](#taking-the-page-over)
 - [Typing, copying and pasting](#typing-copying-and-pasting)
+- [Pointing at a place](#pointing-at-a-place)
 - [Files](#files)
 - [On a phone](#on-a-phone)
 - [When there is no picture](#when-there-is-no-picture)
@@ -42,6 +43,21 @@ Paste with Ctrl+V or Cmd+V. To copy, select text on the page and press Ctrl+C or
 
 A drop-down list opens at its field, as on any page. For a date, a time or a colour a card opens over the page: pick the value there and press **Choose**. While such a list or card is open the session waits for you, up to a minute.
 
+## Pointing at a place
+
+Show the session what you mean instead of describing it. Over the page are two buttons:
+
+- **Element**: what is under the mouse lights up; click it.
+- **Area**: drag a frame around a part of the page.
+
+A small window opens at that place: write your remark and press Enter. The place gets a blue number on the page, and the remark waits over the reply box as a block with the same number. Point at as many places as you like; the button stays on, and your clicks do not reach the page, until you press **Escape**. You can still scroll.
+
+Nothing is sent until you send the message. The remarks go with it, together with your [replies to phrases of the chat](chat.md#what-the-feed-shows). The session gets a picture of each place, what it is and how to find it on the page. Passwords are hidden.
+
+Press a block, or its number on the page, to change the remark; ✕ on the block removes both, and the numbers close up. If the page has changed and the place is no more, the remark opens over the reply box with its picture.
+
+The two buttons are grey while a question of the session waits for your answer: answer it first.
+
 ## Files
 
 - **The page asks for a file**, after you or the session pressed its upload button: a card over the page says so. **Choose…** picks files on the device you are looking from.
@@ -50,6 +66,8 @@ A drop-down list opens at its field, as on any page. For a date, a time or a col
 ## On a phone
 
 The button in the chat's head changes between the chat and the panel. A tap presses and a swipe scrolls the page. The keyboard does not come up by itself when you tap a field: press the keyboard button over the page.
+
+**Element** and **Area** work with a finger too, one place at a time: the chat comes back with the place as a quote in the reply box and its picture among the files. Write your remark under it.
 
 ## When there is no picture
 

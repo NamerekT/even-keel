@@ -40,11 +40,12 @@ export function LiveMarks({ marks, under, fit, size, onMark, onPoint }: Props) {
       {marks.map(({ id, box, active }) => (
         <span key={id} className="live-marks__frame" data-active={active || undefined} style={frame(box)} />
       ))}
-      {marks.map(({ id, n, words, box }) => (
+      {marks.map(({ id, n, words, box, active }) => (
         <button
           key={id}
           type="button"
           className="live-mark"
+          data-active={active || undefined}
           aria-label={t.session.chat.live.point.mark(n, words)}
           style={{ left: held(box.x + box.width, size.width), top: held(box.y, size.height) }}
           onPointerEnter={() => onPoint(id)}

@@ -46,9 +46,13 @@
   color: var(--fg-muted);
 }
 
+.bubble__place .thumb-item {
+  width: 160px;
+}
+
 .bubble__place .thumb {
   position: relative;
-  width: 160px;
+  width: 100%;
   height: 80px;
 }
 
