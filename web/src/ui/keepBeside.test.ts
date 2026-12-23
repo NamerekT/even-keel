@@ -2,6 +2,7 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BottomSheet } from './BottomSheet.js'
 import { ButtonWithTip } from './ButtonWithTip.js'
 import { MoreMenu } from './MoreMenu.js'
 import { Select } from './Select.js'
@@ -203,6 +204,31 @@ it('leaves a tip whole when it fits on neither side: cut, it could not be scroll
   await help()
   expect(top()).toBe(300 - 8 - LIST)
   expect(popup().style.maxHeight).toBe('')
+})
+
+describe('a sheet from the bottom', () => {
+  const sheet = () => document.querySelector<HTMLElement>('dialog')!
+  const room = () => [sheet().style.bottom, sheet().style.maxHeight]
+
+  it('stands on the keyboard, cut to the room over it, and goes back down with it', async () => {
+    await render(createElement(BottomSheet, { title: 'Pick', onClose: () => {}, children: createElement('input') }))
+    expect(room()).toEqual(['', ''])
+    viewport.height = WINDOW - KEYBOARD
+    await fire(viewport, 'resize')
+    expect(room()).toEqual([`${KEYBOARD}px`, `${WINDOW - KEYBOARD - 48}px`])
+    viewport.height = WINDOW
+    await fire(viewport, 'resize')
+    expect(room()).toEqual(['', ''])
+  })
+
+  it('follows a page panned by an iPhone with no event after the field took the focus', async () => {
+    await render(createElement(BottomSheet, { title: 'Pick', onClose: () => {}, children: createElement('input') }))
+    await act(async () => sheet().querySelector('input')!.focus())
+    viewport.height = WINDOW - KEYBOARD
+    viewport.offsetTop = 100
+    await wait(1000)
+    expect(room()).toEqual([`${KEYBOARD - 100}px`, `${WINDOW - KEYBOARD - 48}px`])
+  })
 })
 
 it('shows a tip taller than the window from its top', async () => {

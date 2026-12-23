@@ -1,33 +1,19 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
-import { CheckIcon, ChevronIcon } from './icons.js'
+import { usePhone } from '../layout/usePhone.js'
+import { ChevronIcon } from './icons.js'
 import { keepBeside, standBeside } from './keepBeside.js'
 import { listLoaderOf, listLookOf, revealOption, useListGlide } from './listReading.js'
 import { fromLayerAbove } from './layers.js'
 import { Loader } from './Loader.js'
 import { useLoader } from './loaderPhase.js'
 import { matchOf, narrowed, stepOf } from './selectKeys.js'
+import { optionIdOf, SelectOptions, type SelectOption } from './SelectOptions.js'
+import { SelectSheet } from './SelectSheet.js'
 import './select.css'
 
-export interface SelectOption {
-  value: string
-  label: string
-  /** An option remains reachable with the keyboard so its reason can be read. */
-  unavailable?: string
-  /** Before the label, in the list and in the field. */
-  icon?: ReactNode
-  /** After the label, in the list and in the field: a note or a mark of the option's state. */
-  aside?: ReactNode
-  /** More text the search field finds the option by, such as what `aside` shows. */
-  keywords?: string
-  /** Under the label in the list: what picking it leads to now. The option stays pickable, unlike `unavailable`. */
-  note?: string
-  /** The options of one key stand together under its head, drawn once and no option itself. */
-  group?: { key: string; head: ReactNode }
-  /** An action rather than a value ("New…"): at the end of the list under any search, a line above the first. */
-  always?: boolean
-}
+export type { SelectOption }
 
 interface SelectProps {
   value: string
@@ -56,7 +42,8 @@ const EDGE = 8
 /**
  * A pick from a list instead of the native select: a combobox button whose options open in the top layer,
  * so a panel or a table cell does not clip them. Keys as in a native select: arrows, Home, End, Enter, Space, Escape, typing.
- * With `search`, typing goes into the field atop the list and narrows it instead.
+ * With `search`, typing goes into the field atop the list and narrows it instead. On a phone the options are a sheet
+ * from the bottom (`SelectSheet`), whatever their number.
  */
 export function Select({ value, options, onChange, id, className = '', label, invalid = false, disabled = false, search, loading = false, busy: onTheWay = false, face }: SelectProps) {
   const [open, setOpen] = useState(false)
@@ -74,7 +61,8 @@ export function Select({ value, options, onChange, id, className = '', label, in
   const listId = useId()
   const shown = useMemo(() => (search === undefined ? options : narrowed(options, query)), [options, query, search])
   const chosen = shown.findIndex((option) => option.value === value)
-  const optionId = (index: number) => `${listId}-${index}`
+  const optionId = (index: number) => optionIdOf(listId, index)
+  const phone = usePhone()
   const busy = open && loading
   const loader = listLoaderOf(useLoader(busy), busy)
   // A list with a search stays open with none fitting: it says so under the field.
@@ -106,7 +94,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
       leave()
       if (element.matches(':popover-open')) element.hidePopover()
     }
-  }, [visible])
+  }, [visible, phone])
 
   useLayoutEffect(() => {
     const owner = button.current
@@ -145,11 +133,11 @@ export function Select({ value, options, onChange, id, className = '', label, in
     setQuery('')
     if (refocus && search !== undefined) button.current?.focus()
   }
-  const pick = (index: number) => {
+  const pick = (index: number, leave: () => void) => {
     const option = shown[index]
     if (option?.unavailable !== undefined) return
     if (option !== undefined && option.value !== value) onChange(option.value)
-    close(true)
+    leave()
   }
   const typing = (event: KeyboardEvent) => event.timeStamp - typed.current.at < TYPING_MS && typed.current.text !== ''
   const type = (event: KeyboardEvent) => {
@@ -167,7 +155,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
     setActive(0)
   }
 
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+  const onKeyDown = (event: KeyboardEvent, leave = () => close(true)) => {
     const { key } = event
     const printable = key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
     if (open && key === 'Escape') {
@@ -181,10 +169,12 @@ export function Select({ value, options, onChange, id, className = '', label, in
       event.preventDefault()
       narrow(key)
       setOpen(true)
+      // Open already — a phone's sheet, whose rows have the keys: the next letters go into the field themselves.
+      field.current?.focus()
     } else if (key === 'Enter' || (key === ' ' && !typing(event)) || (!open && (key === 'ArrowDown' || key === 'ArrowUp'))) {
       event.preventDefault()
       if (!open) show(Math.max(chosen, 0))
-      else if (listed) pick(active)
+      else if (listed) pick(active, leave)
     } else if (printable) {
       event.preventDefault()
       type(event)
@@ -197,23 +187,48 @@ export function Select({ value, options, onChange, id, className = '', label, in
   }
 
   // Home and End stay with the text of the field.
-  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>, leave: () => void) => {
     const { key } = event
+    if (phone && (key === 'Escape' || key === 'Tab')) return
     if (key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      close(true)
+      leave()
     } else if (key === 'Tab') {
       // Back on the button before the browser moves on, so Tab goes to the field after it.
-      close(true)
+      leave()
     } else if (key === 'Enter') {
       event.preventDefault()
-      if (listed && active >= 0) pick(active)
+      if (listed && active >= 0) pick(active, leave)
     } else if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault()
       setActive(stepOf(key, active, shown.length) ?? -1)
     }
   }
+
+  const searchField = (leave: () => void) =>
+    visible &&
+    search !== undefined && (
+      <input
+        ref={field}
+        className="select__search"
+        type="search"
+        value={query}
+        placeholder={search.placeholder}
+        aria-label={search.placeholder}
+        aria-controls={listId}
+        aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => narrow(event.target.value)}
+        onKeyDown={(event) => onSearchKeyDown(event, leave)}
+      />
+    )
+  const reading = loader !== null && <Loader phase={loader} label={t.common.readingOptions} fit="menu" />
+  const rows = (leave: () => void, more: HTMLAttributes<HTMLUListElement>) => (
+    <SelectOptions {...more} ref={list} id={listId} options={listed ? shown : []} value={value} active={active} onPoint={point} onPick={(index) => pick(index, leave)} />
+  )
+  const none = listed && search !== undefined && !shown.some((option) => option.always !== true) && <p className="select__none">{search.none}</p>
 
   const current = face ?? options.find((option) => option.value === value)
   return (
@@ -238,7 +253,7 @@ export function Select({ value, options, onChange, id, className = '', label, in
           if (open) close(false)
           else show(Math.max(chosen, 0))
         }}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => onKeyDown(event)}
         // Space on a button clicks it on release; the press already opened or picked.
         onKeyUp={(event) => event.key === ' ' && event.preventDefault()}
       >
@@ -249,61 +264,39 @@ export function Select({ value, options, onChange, id, className = '', label, in
       </button>
       {/* Out of the field: inside a <label> a press on an option would also click the button and open the list again. */}
       {host !== null &&
+        !phone &&
         createPortal(
           <div ref={popup} popover="manual" className="select__list">
-            {visible && search !== undefined && (
-              <input
-                ref={field}
-                className="select__search"
-                type="search"
-                value={query}
-                placeholder={search.placeholder}
-                aria-label={search.placeholder}
-                aria-controls={listId}
-                aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => narrow(event.target.value)}
-                onKeyDown={onSearchKeyDown}
-              />
-            )}
-            {loader !== null && <Loader phase={loader} label={t.common.readingOptions} fit="menu" />}
-            <ul ref={list} id={listId} role="listbox" className="select__options" aria-label={label}>
-              {listed &&
-                shown.map((option, index) => {
-                  const before = shown[index - 1]
-                  const reason = option.unavailable ?? option.note
-                  return (
-                    <Fragment key={option.value}>
-                      {option.group !== undefined && option.group.key !== before?.group?.key && (
-                        <li role="presentation" className="select__group" onPointerDown={(event) => event.preventDefault()}>
-                          {option.group.head}
-                        </li>
-                      )}
-                      {option.always === true && before !== undefined && before.always !== true && <li role="presentation" className="select__line" />}
-                      <li
-                        id={optionId(index)}
-                        role="option"
-                        className="select__option"
-                        aria-selected={option.value === value}
-                        aria-disabled={option.unavailable !== undefined || undefined}
-                        data-active={index === active}
-                        // The focus stays on the button or the search field, whose keys drive the list.
-                        onPointerDown={(event) => event.preventDefault()}
-                        onPointerMove={() => point(index)}
-                        onClick={() => pick(index)}
-                      >
-                        {option.icon !== undefined && <span className="select__icon">{option.icon}</span>}
-                        <span className="select__label">{option.label}{reason !== undefined && <span className="select__reason">{reason}</span>}</span>
-                        {option.aside}
-                        {option.value === value && <CheckIcon />}
-                      </li>
-                    </Fragment>
-                  )
-                })}
-            </ul>
-            {listed && search !== undefined && !shown.some((option) => option.always !== true) && <p className="select__none">{search.none}</p>}
+            {searchField(() => close(true))}
+            {reading}
+            {rows(() => close(true), { 'aria-label': label })}
+            {none}
           </div>,
+          host,
+        )}
+      {host !== null &&
+        phone &&
+        visible &&
+        createPortal(
+          <SelectSheet
+            owner={button}
+            label={label}
+            list={list}
+            listed={listed}
+            search={searchField}
+            pinned={search !== undefined}
+            loader={reading}
+            none={none}
+            options={(leave) =>
+              rows(leave, {
+                'aria-label': label,
+                'aria-activedescendant': listed && active >= 0 ? optionId(active) : undefined,
+                tabIndex: 0,
+                onKeyDown: (event) => event.key !== 'Escape' && event.key !== 'Tab' && onKeyDown(event, leave),
+              })
+            }
+            onClose={() => close(false)}
+          />,
           host,
         )}
     </>

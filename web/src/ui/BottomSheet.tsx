@@ -2,14 +2,15 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { useBackdropClose } from './backdrop.js'
 import { CloseIcon } from './icons.js'
+import { standOnKeyboard } from './keepBeside.js'
 import { useSheetMotion } from './sheetMotion.js'
 import './bottomSheet.css'
 
 /**
  * A phone's sheet from the bottom of the screen (BTN-1948): a modal with its title and ✕, closed by a press on the
  * dimmed page above it, by Escape or by a finger pulling it down. It slides out before `onClose` (`sheetMotion.ts`); a
- * child that closes it itself takes that way out as the argument of a function child. The chat's "+" on a touch screen
- * and the phone chat's Usage open one.
+ * child that closes it itself takes that way out as the argument of a function child. A phone's keyboard lifts it. The
+ * chat's "+" on a touch screen, the phone chat's Usage and a `Select` on a phone open one.
  */
 export function BottomSheet({
   title,
@@ -27,7 +28,9 @@ export function BottomSheet({
   const leave = useSheetMotion(dialog, onClose)
   const backdrop = useBackdropClose(dialog, leave, { exit: false })
   useEffect(() => {
-    dialog.current?.showModal()
+    if (dialog.current === null) return
+    dialog.current.showModal()
+    return standOnKeyboard(dialog.current)
   }, [])
   return (
     <dialog

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const COARSE = '(pointer: coarse)'
+export const COARSE = '(pointer: coarse)'
 
 function subscribe(onChange: () => void) {
   const query = window.matchMedia(COARSE)

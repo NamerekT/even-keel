@@ -1,4 +1,4 @@
-/* A phone's sheet from the bottom (BTN-1948): the chat's "+" on a touch screen and the phone chat's Usage. */
+/* A phone's sheet from the bottom (BTN-1948): the chat's "+" on a touch screen, the phone chat's Usage, a `Select`. */
 .bottom-sheet {
   position: fixed;
   inset: auto 0 0;
@@ -27,19 +27,15 @@
   animation: fade-in var(--motion-appear) ease-out;
 }
 
-/* On the way out (`sheetMotion.ts`) the page behind comes back along with the sheet. */
+/* On the way out, where `sheetMotion.ts` moves both the sheet and the dimming of the page behind. */
 .bottom-sheet[data-leaving] {
   pointer-events: none;
-}
-
-.bottom-sheet[data-leaving]::backdrop {
-  opacity: 0;
-  transition: opacity var(--motion-fast) ease-in;
 }
 
 /* A bar a finger pulls the sheet down by; the whole sheet takes the pull. */
 @media (pointer: coarse) {
   .bottom-sheet__frame::before {
+    flex: none;
     align-self: center;
     width: 36px;
     height: 4px;

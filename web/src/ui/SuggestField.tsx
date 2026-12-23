@@ -219,8 +219,8 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
                     className="select__option"
                     aria-selected={option.value === value}
                     data-active={index === active}
-                    // The focus stays in the field, whose keys drive the list.
-                    onPointerDown={(event) => event.preventDefault()}
+                    // The focus stays in the field, whose keys drive the list; not by `pointerdown`, as in `SelectOptions`.
+                    onMouseDown={(event) => event.preventDefault()}
                     onPointerMove={() => point(index)}
                     onClick={() => pick(index)}
                   >

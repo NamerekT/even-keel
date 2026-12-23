@@ -17,6 +17,12 @@ export function letOut(by: number, speed: number, size: number): boolean {
 /** The length of the paused fade a finger moves along, ms: any would do. */
 const FADE = 1000
 
+/** How dim the page behind is now: less than whole while the sheet still opens. */
+function shadeOf(sheet: HTMLElement): number {
+  const { opacity } = getComputedStyle(sheet, '::backdrop')
+  return opacity === '' ? 1 : Number(opacity)
+}
+
 /**
  * The dimmed page behind a pulled sheet. `follow` takes the share of its height the sheet is down by, 1 being off the
  * screen; `settle` lets the dimming go from there to whole or to none along with the sheet let go.
@@ -40,11 +46,11 @@ function backdropShade(sheet: HTMLElement) {
       held.currentTime = share * FADE
     },
     settle(to: 'whole' | 'none') {
-      if (held === null) return
+      if (typeof sheet.animate !== 'function' || (held === null && to === 'whole')) return
       const duration = motionMs(sheet, '--motion-fast', 150)
-      if (to === 'none') fade(1 - share, 0, { duration, easing: 'ease-in', fill: 'forwards' })
+      if (to === 'none') fade(held === null ? shadeOf(sheet) : 1 - share, 0, { duration, easing: 'ease-in', fill: 'forwards' })
       else if (!stillMotion()) fade(1 - share, 1, { duration, easing: 'ease-out' })
-      held.cancel()
+      held?.cancel()
       held = null
     },
   }
@@ -78,18 +84,26 @@ export function slideOut(panel: HTMLElement, to: string, gone: (run?: Animation)
     gone()
     return
   }
+  // A panel still opening stands where its animation has it, not where it will end.
+  const from = panel.style.transform || getComputedStyle(panel).transform || 'none'
   panel.dataset.leaving = ''
-  const from = panel.style.transform === '' ? 'none' : panel.style.transform
   const run = panel.animate([{ transform: from }, { transform: to }], { duration: motionMs(panel, '--motion-fast', 150), easing: 'ease-in', fill: 'forwards' })
   run.onfinish = () => gone(run)
 }
 
+/** Whether the sheet, or a list inside it under the finger, is scrolled down: the finger then scrolls that back up first. */
+function scrolledDown(target: EventTarget | null, sheet: HTMLElement): boolean {
+  let each = target instanceof Element ? target : sheet
+  while (each !== sheet && each.scrollTop <= 0) each = each.parentElement ?? sheet
+  return each.scrollTop > 0
+}
+
 /**
  * How a `BottomSheet` goes away: the returned `leave` slides it below the screen's edge from wherever it stands and then
- * calls `onClose`, at once with reduced motion. A finger pulls the sheet down by any part of it while it is scrolled to
- * its top: it follows the finger, closes when let go far enough or with a flick, and comes back otherwise. The dimmed
- * page behind follows too, the lighter the lower the sheet. The sheet carries `data-moved` once pulled, so its
- * opening does not play again, and `data-leaving` on the way out.
+ * calls `onClose`, at once with reduced motion. A finger pulls the sheet down by any part of it while what is under the
+ * finger is scrolled to its top: it follows the finger, closes when let go far enough or with a flick, and comes back
+ * otherwise. The dimmed page behind follows too, the lighter the lower the sheet. The sheet carries `data-moved` once
+ * pulled, so its opening does not play again, and `data-leaving` on the way out.
  */
 export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () => void): () => void {
   const leaving = useRef(false)
@@ -114,7 +128,7 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
     const onStart = (event: TouchEvent) => {
       const finger = event.touches[0]
       pull = null
-      if (leaving.current || event.touches.length !== 1 || finger === undefined || sheet.scrollTop > 0) return
+      if (leaving.current || event.touches.length !== 1 || finger === undefined || scrolledDown(event.target, sheet)) return
       pull = { x: finger.clientX, y: finger.clientY, by: 0, height: 0, path: [{ place: finger.clientY, at: event.timeStamp }], pulling: false }
     }
     const onMove = (event: TouchEvent) => {
