@@ -1,6 +1,6 @@
 # Files of the sessions' browser: both ways, and a session's HTML (BTN-2211)
 
-A session gives files of its folder to a page and gets those a page gives; a person does the same from the page of Even Keel, whatever machine the browser is on. An HTML file of the session opens as a tab. The buttons on the page are not built yet: they take `onFiles` and `give` of `watchTab` ([live.md](live.md)) and the routes below.
+A session gives files of its folder to a page and gets those a page gives; a person does the same from the page of Even Keel, whatever machine the browser is on. An HTML file of the session opens as a tab. The buttons on the page are in [live-tab.md](../web/session-panel/live-tab.md).
 
 ## The session gives a file
 
@@ -36,7 +36,7 @@ A session gives files of its folder to a page and gets those a page gives; a per
 
 - **It is a site of its own** (`SessionFiles`, `src/browser/session-files.ts`): a server on loopback gives the file's folder at `http://` and a random token, `.localhost` and the port. `file:` stays closed. The page keeps its own storage, and the files beside it work by relative links.
 - **The way out is closed**: nothing above the file's folder, no hidden file or folder, no link that leads out, no other method than GET and HEAD. The token is in the host's name, so another page neither guesses nor reads it (`no-referrer`, `Cross-Origin-Resource-Policy: same-origin`). It is good while the session has a tab.
-- **For the person**: `POST /api/tab/open {session, file}` opens it in the tab that shows it already, or in a new one named by the file, and answers `{tab}`. It never downloads Chromium: without one the answer is `browser.noEngine` at once, and the page may show the file in its own way.
+- **For the person**: `POST /api/tab/open {session, file}` opens it in the tab that shows it already, or in a new one named by the file, and answers `{tab}`. It never downloads Chromium: without one the answer is `browser.noEngine` at once, and the page shows the file in a frame of its own ([media.md](../web/session-panel/media.md#a-files-tile-and-tab)).
 
 ## Who may
 

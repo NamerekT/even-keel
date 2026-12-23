@@ -16,11 +16,12 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `LiveFiles.tsx` | the card of a file choice, the files the page gave |
 | `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
 | `PageCards.tsx` | the browser's calls in the feed |
-| `panelKinds.ts` | registers the kind `page` |
+| `panelKinds.ts` | registers the kinds `page` and `file` |
 
 - **The chat of the tabs.** `TabHost` is `null` in a transcript that is only read: no `+`, no cards in the feed, a remembered tab says it is closed. The service refuses such a session too (`tabPlace`).
 - **Only the active tab is watched.** Another tab, a closed panel and a hidden window close the stream: the component goes, or `watchTab` sees the page hidden.
 - **The title** is the person's name for the tab, else the agent's own, else the page's title, else its host (`tabTitle`). `main`, `tab-2` and `popup-1` are no names. A name is written by a double click or F2, kept on the machine by the input `name`, and an empty one gives the tab back its title.
+- **An HTML file of the chat** (`ChatTab.file`, BTN-2217) is called by the file's name and has "Preview / Source" and the download in the row; once it goes to another address, it is a page like any other ([`media.md`](media.md#a-files-tile-and-tab)).
 - **The address** goes into `ChatTab.url`, so a tab closed on the machine opens again where it was. An address of this computer (`localhost`) opens in the person's browser only when the page itself is open by such a name and the session is on the hub's machine; otherwise the button is grey and its tip says why (`opensHere`).
 
 ## The picture

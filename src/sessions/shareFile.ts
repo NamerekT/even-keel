@@ -1,14 +1,6 @@
 import { pathsOf } from '../paths.js'
-import { SHOWN_TYPES } from './inbox.js'
+import { fileType } from './inbox.js'
 import type { Share } from './share.js'
-
-const TYPES: Record<string, string> = {
-  ...SHOWN_TYPES,
-  '.md': 'text/markdown; charset=utf-8',
-  '.markdown': 'text/markdown; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-  '.pdf': 'application/pdf',
-}
 
 /**
  * File `index` of a share with its type, the path resolved against the call's folder, wherever it lies: the session
@@ -19,5 +11,5 @@ export function sharedFile(share: Share, index: number, platform: NodeJS.Platfor
   if (named === undefined || share.folder === '') return undefined
   const paths = pathsOf(platform)
   const path = paths.resolve(share.folder, named)
-  return { path, type: TYPES[paths.extname(path).toLowerCase()] ?? 'application/octet-stream' }
+  return { path, type: fileType(paths.extname(path)) }
 }

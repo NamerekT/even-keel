@@ -1,0 +1,185 @@
+/* A file of the chat (BTN-2217): the start of its content on the tile, and its tab beside the chat. */
+
+.thumb-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.thumb-open[aria-busy] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Over the icon, which stays for a file that is empty or did not come. */
+.file-glance {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  pointer-events: none;
+  animation: file-glance-in var(--motion-appear) ease-out;
+}
+
+@keyframes file-glance-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Drawn larger and scaled down: a browser has a least size of letters. */
+.file-glance > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+}
+
+.file-glance__lines,
+.file-glance > .markdown {
+  width: 200%;
+  height: 200%;
+  overflow: hidden;
+  padding: var(--space-8);
+  font-size: var(--text-11);
+  line-height: 1.35;
+  transform: scale(0.5);
+}
+
+.file-glance__lines {
+  font-family: var(--mono);
+  white-space: pre;
+}
+
+.file-glance--text .file-glance__lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-glance > iframe {
+  width: 960px;
+  height: 640px;
+  border: 0;
+  background: Canvas;
+  color-scheme: light;
+  transform: scale(0.1);
+}
+
+.file-glance:not(.file-glance--html)::after {
+  content: '';
+  position: absolute;
+  inset: 60% 0 0;
+  background: linear-gradient(transparent, var(--surface));
+}
+
+.file-tools__room {
+  flex: 1;
+}
+
+.file-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.file-view:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.file-view--markdown {
+  padding: var(--space-16) var(--space-24);
+}
+
+.file-view--markdown > .markdown {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.file-view--text,
+.file-view--code {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+.file-view--text {
+  padding: var(--space-12) var(--space-16);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-view--code {
+  display: flex;
+  align-items: flex-start;
+}
+
+.file-view--code > pre {
+  margin: 0;
+  font: inherit;
+}
+
+.file-view__numbers {
+  position: sticky;
+  left: 0;
+  flex: none;
+  min-width: 3ch;
+  padding: var(--space-12) var(--space-12) var(--space-12) var(--space-16);
+  background: var(--surface);
+  color: var(--fg-muted);
+  text-align: right;
+  user-select: none;
+}
+
+.file-view__lines {
+  flex: none;
+  padding: var(--space-12) var(--space-16) var(--space-12) 0;
+}
+
+.file-view__page {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: Canvas;
+  color-scheme: light;
+}
+
+.file-view__empty {
+  margin: auto;
+  color: var(--fg-muted);
+}
+
+.file-view__cut {
+  flex: none;
+  padding: var(--space-6) var(--space-12);
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+/* The text of the page's file over its live picture, which goes on under it. */
+.file-view__over {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-glance {
+    animation: none;
+  }
+}

@@ -9,6 +9,8 @@ export interface ChatTab {
   title: string
   /** The last address of a page: its tab opens again with it. */
   url?: string
+  /** A page that shows an HTML file of the chat (BTN-2217): the file's own `ref`, and its path to open the page again. */
+  file?: { ref: string; path: string }
 }
 
 export interface ChatTabs {
@@ -55,12 +57,17 @@ export function closeTab(now: ChatTabs, id: string): ChatTabs {
 export function retitle(now: ChatTabs, id: string, { title, url }: Pick<ChatTab, 'title' | 'url'>): ChatTabs {
   const tab = now.tabs.find((each) => tabId(each) === id)
   if (tab === undefined || (tab.title === title && tab.url === url)) return now
-  return { ...now, tabs: now.tabs.map((each) => (each === tab ? { kind: tab.kind, ref: tab.ref, title, ...(url !== undefined && { url }) } : each)) }
+  return { ...now, tabs: now.tabs.map((each) => (each === tab ? { kind: tab.kind, ref: tab.ref, title, ...(url !== undefined && { url }), ...(tab.file !== undefined && { file: tab.file }) } : each)) }
+}
+
+const isFile = (value: unknown): boolean => {
+  const { ref, path } = (value ?? {}) as Record<string, unknown>
+  return typeof ref === 'string' && typeof path === 'string'
 }
 
 const isTab = (value: unknown): value is ChatTab => {
-  const { kind, ref, title, url } = (value ?? {}) as Partial<Record<keyof ChatTab, unknown>>
-  return (kind === 'page' || kind === 'file') && typeof ref === 'string' && typeof title === 'string' && (url === undefined || typeof url === 'string')
+  const { kind, ref, title, url, file } = (value ?? {}) as Partial<Record<keyof ChatTab, unknown>>
+  return (kind === 'page' || kind === 'file') && typeof ref === 'string' && typeof title === 'string' && (url === undefined || typeof url === 'string') && (file === undefined || isFile(file))
 }
 
 function readAll(storage: Kept): Entry[] {

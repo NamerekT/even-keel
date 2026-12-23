@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { sharedKind, transcriptMedia } from './transcriptMedia.js'
+import { transcriptMedia } from './transcriptMedia.js'
 
 const urls = {
   image: (tool: string, index: number) => `img:${tool}/${index}`,
@@ -238,23 +238,5 @@ describe('a video the user sent (BTN-1704)', () => {
       { kind: 'video', name: 'clip.MOV', url: 'file:clip.MOV', inbox: true },
     ])
     expect(media.byFile.get(`${inbox}\\clip.MOV`)).toBe(1)
-  })
-})
-
-describe('sharedKind', () => {
-  it('renders markdown, shows pictures and videos and offers the rest for download', () => {
-    expect(['a/b/audit.md', 'notes.MARKDOWN', 'shot.webp', 'C:\\x\\y.jpeg', 'a.mp4', 'a.m4v', 'a.MOV', 'a.webm', 'a.ogv', 'dump.zip', 'README'].map(sharedKind)).toEqual([
-      'markdown',
-      'markdown',
-      'image',
-      'image',
-      'video',
-      'video',
-      'video',
-      'video',
-      'video',
-      'file',
-      'file',
-    ])
   })
 })

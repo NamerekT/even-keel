@@ -9,6 +9,7 @@ import { LiveProvider } from '../live/context.js'
 import type { TabWatchOptions } from '../live/tab.js'
 import type { ChatTab } from './chatTabs.js'
 import { LiveTab } from './LiveTab.js'
+import { ChatPanelOpen } from './useChatPanel.js'
 import { newTab, TabHost, tabWays, type TabHostState } from './liveTabs.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -66,7 +67,7 @@ const find = <T extends HTMLElement>(selector: string) => host.querySelector<T>(
 const button = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent === name || each.getAttribute('aria-label') === name)
 const press = (name: string) => does(() => button(name)!.click())
 const snapshot = { state: null, link: 'live' }
-const source = { subscribe: () => () => {}, snapshot: () => snapshot } as unknown as LiveSource
+const source = { subscribe: () => () => {}, snapshot: () => snapshot, sharedUrl: (session: string, tool: string, index: number) => `/files/${session}/${tool}/${index}` } as unknown as LiveSource
 const show = (tab = TAB, at: TabHostState | null = HOST) =>
   act(async () => root.render(createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: at }, createElement(LiveTab, { tab, onClose: () => {}, onTell, onRename })) })))
 const over = (why: Notice) => does(() => last().options.onState({ at: 'over', notice: why }))
@@ -432,5 +433,91 @@ describe('the live tab (BTN-2221)', () => {
     await show(TAB, null)
     expect(watches).toHaveLength(0)
     expect(button('Open again')).toBeUndefined()
+  })
+})
+
+describe('a tab of an HTML file of the chat (BTN-2217)', () => {
+  const FILE_TAB: ChatTab = { kind: 'page', ref: 'report', title: 'report.html', file: { ref: 'shared/s-1/call-1/0/report.html', path: '/srv/repo/report.html' } }
+  const SITE = 'http://f-1.localhost:4900/report.html'
+  const asked = vi.fn<typeof fetch>()
+  const link = () => find<HTMLAnchorElement>('a[download]')
+  const settle = async () => {
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+  }
+  beforeEach(() => {
+    asked.mockReset()
+    asked.mockImplementation(async () => new Response('<h1>Report</h1>'))
+    vi.stubGlobal('fetch', asked)
+  })
+
+  it('has the switch of its look and the download in place of the address', async () => {
+    await show(FILE_TAB)
+    await live({ url: SITE })
+    expect(find('.live-tools__address')).toBeNull()
+    expect(link()?.getAttribute('href')).toBe('/files/s-1/call-1/0')
+    expect(link()?.getAttribute('download')).toBe('report.html')
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it("is called by the file's name until a person names it", async () => {
+    await show(FILE_TAB)
+    await live({ url: SITE })
+    expect(onTell).toHaveBeenLastCalledWith({ title: 'report.html', url: SITE })
+    await live({ url: SITE, label: 'Numbers' })
+    expect(onTell).toHaveBeenLastCalledWith({ title: 'Numbers', url: SITE })
+  })
+
+  it('shows the source over the same picture and leaves that picture as it was', async () => {
+    await show(FILE_TAB)
+    await live({ url: SITE })
+    const picture = find('canvas')
+    await press('Source')
+    expect(find('canvas')).toBe(picture)
+    await settle()
+    expect(find('.file-view__over .file-view__lines')?.textContent).toBe('<h1>Report</h1>')
+    // Without its foot the box would grow, and the page would take the new size.
+    expect(find('.live-foot')).not.toBeNull()
+    await press('Preview')
+    expect(find('.file-view__over')).toBeNull()
+    expect(find('canvas')).toBe(picture)
+    expect(picture).not.toBeNull()
+  })
+
+  it('has its picture when the first one came under the source', async () => {
+    await show(FILE_TAB)
+    await press('Source')
+    await live({ url: SITE })
+    await press('Preview')
+    expect(find('canvas')).not.toBeNull()
+  })
+
+  it('says over the picture that the file is gone', async () => {
+    asked.mockImplementation(async () => new Response(null, { status: 404 }))
+    await show(FILE_TAB)
+    await live({ url: SITE })
+    await press('Source')
+    await settle()
+    expect(find('.file-view__over .tab-frame__gone')).not.toBeNull()
+  })
+
+  it('is a page as any other once it went to another address', async () => {
+    await show(FILE_TAB)
+    await live({ url: 'http://localhost:4761/cart' })
+    expect(find('.live-tools__address')).not.toBeNull()
+    expect(link()).toBeNull()
+  })
+
+  it("opens again by the file's path, in the tab the browser gives it", async () => {
+    const opened = vi.fn()
+    const closed = vi.fn()
+    open.mockResolvedValue('report-2')
+    await act(async () =>
+      root.render(createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: HOST }, createElement(ChatPanelOpen.Provider, { value: opened }, createElement(LiveTab, { tab: FILE_TAB, onClose: closed, onTell, onRename }))) })),
+    )
+    await over(notice('browser.noTab', { name: 'report' }))
+    await press('Open again')
+    expect(open).toHaveBeenCalledWith('s-1', { file: '/srv/repo/report.html' })
+    expect(opened).toHaveBeenCalledWith({ ...FILE_TAB, ref: 'report-2' })
+    expect(closed).toHaveBeenCalledOnce()
   })
 })

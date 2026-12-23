@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { textNotice } from '../../../src/notice/notice.js'
+// The chat's window, loaded later, would register the real kinds over the stand-ins.
+import '../pages/panelKinds.js'
+import { fileRef } from '../pages/feedFiles.js'
+import { FileTab } from '../pages/FileTab.js'
 import { TabFrame, type TabStatus } from '../pages/ChatSidePanel.js'
 import { openTab, NO_TABS, writeTabs, type ChatTab, type ChatTabs } from '../pages/chatTabs.js'
 import { tabViews, useOpenTab } from '../pages/useChatPanel.js'
@@ -11,20 +15,20 @@ const MODE_KEY = 'even-keel.fake.panel'
 
 const SHOP: ChatTab = { kind: 'page', ref: 'http://localhost:4761/cart', title: 'Магазин' }
 const CART: ChatTab = { kind: 'page', ref: 'main', title: 'Корзина — Магазин', url: 'http://localhost:4761/cart' }
-const FILE: ChatTab ={ kind: 'file', ref: 'src/chain/order.ts', title: 'order.ts' }
+/** A tab of a file of `fakeShare`, by its place there. */
+const shared = (index: number, title: string): ChatTab => ({ kind: 'file', ref: fileRef({ session: 'fake', tool: 'toolu_fake_share', index, name: title }), title })
+const FILE = shared(7, 'order.ts')
 const LONG: ChatTab[] = [
   { kind: 'page', ref: 'http://localhost:4761/checkout', title: 'Оформление заказа: адрес доставки, способ оплаты и комментарий курьеру' },
-  { kind: 'file', ref: 'docs/report.md', title: 'quarterly-report-with-a-very-long-file-name-2026-final.md' },
-  { kind: 'file', ref: 'web/src/App.tsx', title: 'App.tsx' },
+  shared(0, 'quarterly-report-with-a-very-long-file-name-2026-final.md'),
+  shared(6, 'report.html'),
   { kind: 'page', ref: 'http://localhost:4761/lamp', title: 'Лампа' },
-  { kind: 'file', ref: 'package.json', title: 'package.json' },
+  shared(8, 'package.json'),
   { kind: 'page', ref: 'http://localhost:4761/shelf', title: 'Полка' },
 ]
 
-const SOURCE = Array.from({ length: 80 }, (_, index) => `${String(index + 1).padStart(3)}  export const step${index + 1} = (order: Order) => order.after('ABC-${index + 1}')`).join('\n')
-
 /**
- * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for each kind of tab and ABC-5's chat with some open;
+ * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for a page, the real tab of a file (a stand-in in the states that are not `ready`) and ABC-5's chat with some open;
  * `live`, `person` and the rest of `fakeLiveTab` (BTN-2221) — the real tab of the browser over a made-up page. The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
  */
 export function fillPanel(mode: string): void {
@@ -61,16 +65,14 @@ export function fillPanel(mode: string): void {
 
   function FakeFile({ onClose }: { tab: ChatTab; onClose: () => void }) {
     return (
-      <TabFrame status={status} onClose={onClose} tools={<button type="button" className="button button--small">Скачать</button>}>
-        <pre style={{ flex: 1, margin: 0, padding: 12, overflow: 'auto', fontSize: 13 }}>{SOURCE}</pre>
-      </TabFrame>
+      <TabFrame status={status} onClose={onClose} tools={<button type="button" className="button button--small">Скачать</button>} />
     )
   }
 
   const live = isLiveMode(mode)
   if (live) fakeLiveTab(mode)
   else tabViews.page = FakePage
-  tabViews.file = FakeFile
+  tabViews.file = status.is === 'ready' ? FileTab : FakeFile
   if (localStorage.getItem(MODE_KEY) === mode) return
   localStorage.setItem(MODE_KEY, mode)
   const all = live ? [FILE, CART] : mode === 'many' ? [SHOP, ...LONG, FILE] : [FILE, SHOP]

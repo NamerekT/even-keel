@@ -16,9 +16,10 @@ import { AgoTime, CopyMessage, MessageFoot } from './MessageFoot.js'
 import { MessageMenu } from './MessageMenu.js'
 import { afterLayout } from './feedLayout.js'
 import { PeerLine } from './PeerLine.js'
-import { readKeys, ShareCard } from './ShareCard.js'
+import { SentFiles } from './SentFiles.js'
+import { ShareCard } from './ShareCard.js'
 import { SignInCard, type SignInEntry } from './SignInCard.js'
-import { InboxThumb, SentFiles, Thumbs } from './Thumbs.js'
+import { InboxThumb, Thumbs } from './Thumbs.js'
 import { isReply, type FeedMark } from './sentLines.js'
 import { ToolGroup } from './ToolCalls.js'
 import type { FeedEntry } from './toolGroups.js'
@@ -62,14 +63,12 @@ interface ListProps {
  */
 export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept, signIn, onSession }: ListProps) {
   const sized = useSized(entries.length)
-  const [read, setRead] = useState<ReadonlySet<string>>(() => new Set())
-  const onRead = useCallback((key: string) => setRead((now) => (now.has(key) ? now : new Set(now).add(key))), [])
   const far = entries.length - LAID_OUT
   const card = signIn === undefined ? null : <SignInCard card={signIn.card} onOther={signIn.onOther} otherTip={signIn.otherTip} />
   return (
     <ol className="transcript__lines">
       {entries.map((entry, index) => {
-        const skip = index < far ? (index < sized && textsRead(entry, read) ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
+        const skip = index < far ? (index < sized ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
         if (index === signIn?.at) return <li key={index} className={`transcript__entry transcript__entry--sign-in${skip}`}>{card}</li>
         if (entry.kind === 'gap') {
           return (
@@ -95,7 +94,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
           )
         }
         const mark = marks.get(entry.line)
-        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} failure={entry.failure} onRead={onRead} />
+        const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} failure={entry.failure} />
         const end = ends.has(index)
         return (
           <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at}>
@@ -142,12 +141,6 @@ function useSized(count: number): number {
   return sized
 }
 
-/** Whether the shared files of an entry have their text laid out: until then its height is not the real one (EKR-250). */
-function textsRead(entry: FeedEntry, read: ReadonlySet<string>): boolean {
-  if (entry.kind !== 'line' || entry.line.share === undefined || entry.line.tool === undefined) return true
-  return readKeys(entry.line.tool, entry.line.share).every((key) => read.has(key))
-}
-
 const pictured = (media: TranscriptMedia, tool: string | undefined) => (media.byTool.get(tool ?? '')?.length ?? 0) > 0
 
 /** A group of calls draws again when its calls changed, or the pictures of a call that has some. */
@@ -171,8 +164,6 @@ interface LineProps {
   sharedUrl: (tool: string, index: number) => string
   /** Why the line's message did not reach the other session. */
   failure: string | undefined
-  /** Never changes: `sameLine` does not look at it. */
-  onRead: (key: string) => void
 }
 
 /** What a line shows besides itself: a text never looks at the pictures or the questions. */
@@ -189,7 +180,7 @@ function sameLine(a: LineProps, b: LineProps): boolean {
 }
 
 /** A line that is no call: a text of the session, a reply of the user, a question, files the session sent, a message between sessions, an error. */
-const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl, failure, onRead }: LineProps) {
+const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl, failure }: LineProps) {
   if (line.ask !== undefined) return <AskLine ask={line.ask} open={line.ask.id === pending} />
   if (isReply(line)) {
     return (
@@ -203,7 +194,7 @@ const Line = memo(function Line({ line, pending, asks, media, onOpen, sharedUrl,
   }
   if (line.share !== undefined && line.tool !== undefined) {
     const tool = line.tool
-    return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} onRead={onRead} />
+    return <ShareCard tool={tool} share={line.share} url={(index) => sharedUrl(tool, index)} media={media} onOpen={onOpen} />
   }
   if (line.secret !== undefined) {
     const { name, outcome, declined, kept } = line.secret
