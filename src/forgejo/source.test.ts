@@ -42,7 +42,7 @@ describe('connectForgejo', () => {
       [`GET ${BASE}/collaborators/jane-roe`]: { status: 404, body: {} },
       [`GET ${BASE}/collaborators/jane-roe/permission`]: { status: 403, body: {} },
       [`GET ${BASE}/issues/3/timeline`]: { body: [] },
-      [`GET ${BASE}/issues/4/timeline`]: { body: [] },
+      [`GET ${BASE}/issues/4/timeline`]: { body: null },
     })
     const { tasks } = await source.chainTasks('id-app', open)
     expect(tasks.map((task) => [task.id, task.outsider])).toEqual([['APP-1', undefined], ['APP-2', undefined], ['APP-3', true], ['APP-4', true], ['APP-5', undefined]])
@@ -77,9 +77,27 @@ describe('connectForgejo', () => {
           event('change_title', 'even-keel-bot', '2026-01-02T10:30:00Z'),
         ],
       },
+      [`GET ${BASE}/issues/1/timeline?limit=50&page=2`]: { body: [] },
     })
     const { tasks } = await source.chainTasks('id-app', open)
     expect(tasks[0]!.edited).toEqual({ at: Date.parse('2026-01-02T10:05:00Z'), labeled: [{ label: 'even-keel: approved', at: Date.parse('2026-01-02T10:01:00Z') }] })
+  })
+
+  it('sees a rename past the first page of the timeline, whose total is the page\'s own length, and skips a null event (BTN-2333)', async () => {
+    const at = (minute: number) => `2026-01-02T10:${String(minute).padStart(2, '0')}:00Z`
+    const labeled = { type: 'label', created_at: at(1), user: { login: 'even-keel-bot' }, body: '1', label: { name: 'even-keel: approved' } }
+    const comments = Array.from({ length: 48 }, () => ({ type: 'comment', created_at: at(2), user: { login: 'jane-roe' }, body: 'More' }))
+    const { source } = await connect({
+      [`GET ${BASE}/issues?type=issues&state=open`]: { body: [issue({ number: 1, milestone: null, user: { login: 'jane-roe' } })] },
+      [`GET ${BASE}/issues/1/dependencies`]: { body: [] },
+      [`GET ${BASE}/collaborators/jane-roe`]: { status: 404, body: {} },
+      [`GET ${BASE}/collaborators/jane-roe/permission`]: { status: 403, body: {} },
+      [`GET ${BASE}/issues/1/timeline`]: { body: [labeled, null, ...comments] },
+      [`GET ${BASE}/issues/1/timeline?limit=50&page=2`]: { body: [{ type: 'change_title', created_at: at(5), user: { login: 'jane-roe' } }] },
+      [`GET ${BASE}/issues/1/timeline?limit=50&page=3`]: { body: [] },
+    })
+    const { tasks } = await source.chainTasks('id-app', open)
+    expect(tasks[0]!.edited).toEqual({ at: Date.parse(at(5)), labeled: [{ label: 'even-keel: approved', at: Date.parse(at(1)) }] })
   })
 
   it('goes without blockers where the repository has dependencies turned off', async () => {
