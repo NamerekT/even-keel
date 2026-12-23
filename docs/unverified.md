@@ -467,6 +467,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 522 | [A picture put into the visual editor of a real service](unverified/page.md#a-picture-put-into-the-visual-editor-of-a-real-service-btn-2254) | anyone who puts a picture into a built-in task's description in Preview | the name stays in the picture's place, or the saved text lacks the picture: put it in through Markdown | — |
 | 523 | [The backlog's search among its own tasks, from a live tracker](unverified/trackers.md#the-backlogs-search-among-its-own-tasks-from-a-live-tracker-btn-2348) | anyone turning on "Search descriptions" in the backlog of an external tracker's project | a task with the word in its description is not listed, or the line says "did not answer the search"; the search bar still finds it | — |
 | 524 | [Backlog tasks sent into the chain from a real phone](unverified/page.md#backlog-tasks-sent-into-the-chain-from-a-real-phone-btn-2257) | anyone who sends a backlog task into the chain on a phone with the search's keyboard up | the keyboard covers the toast, or "Show" stops short of the task; close the backlog and find the task in the chain | — |
+| 525 | [The database of OpenCode 2](unverified/opencode.md#the-database-of-opencode-2-btn-2325) | OpenCode accounts whose sessions run on version 2 | the feed is empty or stops at the move, or `/stats` counts the spend from before the move twice; keep the account on OpenCode 1.x | BTN-2330 |
 
 ### Waiting for the event / not checked by choice
 

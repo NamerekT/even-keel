@@ -31,10 +31,13 @@ import type { TurnError } from './cli.js'
  * An OpenCode session's transcript: the rows of tables `message` and `part` of `opencode.db` (OpenCode 1.18.25), each
  * with its JSON `data`. A message is the user's prompt or one step of the model's answer; its parts are the texts, the
  * tool calls (`state.status` `pending`, `running`, `completed`, `error`) and the step marks. A killed turn leaves its
- * tool part `running` and its message without `time.completed` for good (`docs/sessions/opencode.md`).
+ * tool part `running` and its message without `time.completed` for good (`docs/sessions/opencode.md`). The rows of
+ * OpenCode 2 come in the same shape (`db-v2.ts`) but for its own names of tools and their inputs.
  */
 export interface MessageRow {
   id: string
+  /** The place in the session, which OpenCode 2 keeps; 1.x orders by time. */
+  seq?: number
   at: number
   data: string
 }
@@ -58,18 +61,20 @@ const CREDIT_TEXT = /insufficient_quota|exceeded your current quota|credit balan
 const MODEL_REFUSAL = /is not supported when using Codex with a ChatGPT account/i
 const STAGE_RANK: Record<Stage, number> = { task: 0, recon: 1, edit: 2, test: 3, commit: 4, merge: 5 }
 
-/** OpenCode's own tools as Claude Code names them, with the input keys the feed reads. */
+/** OpenCode's own tools as Claude Code names them, with the input keys the feed reads: those of 1.x and of version 2. */
 const TOOLS: Record<string, { name: string; keys: Record<string, string> }> = {
   bash: { name: SHELL, keys: {} },
-  read: { name: 'Read', keys: { filePath: 'file_path' } },
-  edit: { name: 'Edit', keys: { filePath: 'file_path', oldString: 'old_string', newString: 'new_string' } },
-  write: { name: 'Write', keys: { filePath: 'file_path' } },
+  shell: { name: SHELL, keys: {} },
+  read: { name: 'Read', keys: { filePath: 'file_path', path: 'file_path' } },
+  edit: { name: 'Edit', keys: { filePath: 'file_path', path: 'file_path', oldString: 'old_string', newString: 'new_string' } },
+  write: { name: 'Write', keys: { filePath: 'file_path', path: 'file_path' } },
   glob: { name: 'Glob', keys: {} },
   grep: { name: 'Grep', keys: {} },
   webfetch: { name: 'WebFetch', keys: {} },
   websearch: { name: 'WebSearch', keys: {} },
-  skill: { name: 'Skill', keys: { name: 'skill' } },
+  skill: { name: 'Skill', keys: { name: 'skill', id: 'skill' } },
   task: { name: 'Task', keys: {} },
+  subagent: { name: 'Task', keys: { agent: 'subagent_type' } },
   todowrite: { name: 'TodoWrite', keys: {} },
 }
 const EDITS = new Set(['edit', 'write', 'patch', 'multiedit'])
@@ -85,7 +90,7 @@ export function foldSession(messages: MessageRow[], parts: PartRow[], feedSize =
   const fold = new SessionFold(feedSize, whole, results)
   const byMessage = new Map<string, PartRow[]>()
   for (const part of parts) byMessage.set(part.message, [...(byMessage.get(part.message) ?? []), part])
-  const ordered = [...messages].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+  const ordered = [...messages].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || a.at - b.at || a.id.localeCompare(b.id))
   const held = new Set(
     ordered.flatMap((message) => {
       const error = record(parse(message.data)?.error)

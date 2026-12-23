@@ -42,6 +42,11 @@ export function databaseFile(dir: string): string {
   return join(dir, 'data', 'opencode', 'opencode.db')
 }
 
+/** The bytes of a picture OpenCode 2 keeps out of its database. */
+export function blobFile(dir: string, hash: string): string {
+  return join(dir, 'data', 'opencode', 'blobs', hash)
+}
+
 export function authFile(dir: string): string {
   return join(dir, 'data', 'opencode', 'auth.json')
 }
