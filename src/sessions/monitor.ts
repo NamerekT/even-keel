@@ -372,6 +372,7 @@ function toView(
     contextTokens: summary.contextTokens,
     contextWindow: summary.contextWindow ?? agent.contextWindow ?? (model === null ? null : windowOf(model)),
     cache: summary.cache,
+    ...(summary.toolsBreakCache === true && { toolsBreakCache: true as const }),
     tokens: summary.tokens,
     stage: summary.stage,
     action: summary.action,

@@ -140,6 +140,7 @@ export class CopilotFold {
   private contextTokens = 0
   private contextWindow: number | null = null
   private cache: CacheWindow | null = null
+  private toolsBreakCache = false
   private tokens: TokenTotals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
   private apiError: TranscriptSummary['apiError'] = null
   private lastMessage: string | null = null
@@ -192,6 +193,9 @@ export class CopilotFold {
       case 'session.auto_mode_resolved':
         if (typeof data.chosenModel === 'string') this.model = data.chosenModel
         return
+      case 'session.tool_baseline':
+        this.toolsBreakCache = breaksCache(data.tools)
+        return
       case 'user.message':
         this.touch(at)
         this.pushPrompt(at, typeof data.content === 'string' ? data.content : '')
@@ -242,6 +246,7 @@ export class CopilotFold {
       contextWindow: this.contextWindow,
       compactions: 0,
       cache: this.cache,
+      ...(this.toolsBreakCache && { toolsBreakCache: true as const }),
       tokens: { ...this.tokens },
       turn: this.turnStartedAt === null ? null : { startedAt: this.turnStartedAt, tool: [...this.running.values()].at(-1) ?? null },
       action: this.action,
@@ -434,6 +439,17 @@ interface Call {
   name: string
   input: Json
   size?: EditSize
+}
+
+/**
+ * Whether other MCP tools would lose the prompt cache, by a `session.tool_baseline` (CLI 1.0.119 and later): each tool of
+ * the request with `deferred`. A deferred one is found by the tool search, so the request's head stays as it was. With no
+ * MCP tool in it, the search tool itself tells that one would be deferred.
+ */
+function breaksCache(tools: unknown): boolean {
+  const known = (Array.isArray(tools) ? tools : []).map(record).filter((tool): tool is Json => tool !== undefined)
+  const mcp = known.filter((tool) => typeof tool.name === 'string' && claudeCall(tool.name, {}).name.startsWith('mcp__'))
+  return mcp.length > 0 ? mcp.some((tool) => tool.deferred !== true) : known.length > 0 && !known.some((tool) => tool.name === 'tool_search_tool')
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PackageCell, PackagesView, PackageView } from '../../../src/state.js'
-import { chatPackageGroups, goneChoices, ownCount, pickedChoice, renewedChoice, withChoice } from './chatPackages.js'
+import { chatPackageGroups, chatSwitches, fittingRows, goneChoices, heldOrder, inOrder, ownCount, pickedChoice, renewedChoice, toggled, withChoice } from './chatPackages.js'
 
 const pkg = (name: string, over: Partial<PackageView> = {}): PackageView => ({
   name,
@@ -71,6 +71,55 @@ describe('chatPackageGroups', () => {
     const off = view([offered, pkg('db')], { 'secrets@even-keel': cell(null, false), db: cell(null, false) })
     expect(chatPackageGroups(off, 'p-1', {}).map((group) => group.rows.map((each) => each.name))).toEqual([['db']])
     expect(goneChoices(off, 'p-1', { 'secrets@even-keel': true })).toEqual([{ name: 'secrets@even-keel', on: true }])
+  })
+})
+
+describe('the switches of an open chat (BTN-2320)', () => {
+  const server = (name: string, over: Partial<PackageView> = {}) => pkg(name, { servers: [name.split('@')[0]!], ...over })
+  const catalog = view(
+    [
+      server('tasks@even-keel'),
+      server('db'),
+      server('browser@even-keel'),
+      pkg('review@example'),
+      server('figma@example', { installed: false, version: null }),
+      pkg('agent-bridge@even-keel', { builtIn: true }),
+    ],
+    {
+      'tasks@even-keel': cell(null, true),
+      db: cell('on', true),
+      'browser@even-keel': cell(null, false),
+      'review@example': cell('on', true),
+      'figma@example': cell('on', true),
+      'agent-bridge@even-keel': cell(null, true),
+    },
+  )
+  const labels = (own: Record<string, boolean>) => chatSwitches(catalog, 'p-1', own).map((row) => row.label)
+
+  it('are the installed packages with an MCP server and the built-in one, what is on first, each part by name', () => {
+    expect(labels({})).toEqual(['agent-bridge', 'db', 'tasks', 'browser'])
+    expect(labels({ db: false, 'browser@even-keel': true })).toEqual(['agent-bridge', 'browser', 'tasks', 'db'])
+  })
+
+  it('stay where they were as the list opened, a package added since at the end', () => {
+    const order = heldOrder(chatSwitches(catalog, 'p-1', {})).filter((name) => name !== 'db')
+    expect(inOrder(chatSwitches(catalog, 'p-1', { 'tasks@even-keel': false, 'browser@even-keel': true }), order).map((row) => row.label)).toEqual(['agent-bridge', 'tasks', 'browser', 'db'])
+  })
+
+  it('write a value of the chat only where it differs from the project', () => {
+    const row = (own: Record<string, boolean>, label: string) => chatSwitches(catalog, 'p-1', own).find((each) => each.label === label)!
+    expect(toggled({}, row({}, 'browser'))).toEqual({ 'browser@even-keel': true })
+    expect(toggled({ lint: true }, row({}, 'db'))).toEqual({ lint: true, db: false })
+    expect(toggled({ db: false }, row({ db: false }, 'db'))).toEqual({})
+  })
+})
+
+describe('fittingRows', () => {
+  it('cuts the list at the middle of a row, at most ten and a half', () => {
+    expect(fittingRows(2000, 36)).toBe(10.5)
+    expect(fittingRows(36 * 7.4, 36)).toBe(6.5)
+    expect(fittingRows(36 * 7.6, 36)).toBe(7.5)
+    expect(fittingRows(10, 36)).toBe(1.5)
   })
 })
 

@@ -671,6 +671,15 @@ export function BracesIcon() {
   )
 }
 
+/** Files attached to a message. */
+export function PaperclipIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="m13.5 7.4-5.6 5.6a3.4 3.4 0 0 1-4.8-4.8l5.9-5.9a2.25 2.25 0 0 1 3.2 3.2l-5.9 5.9a1.1 1.1 0 0 1-1.6-1.6l5.3-5.3" />
+    </svg>
+  )
+}
+
 /** A plugin package: a plug. */
 export function PlugIcon() {
   return (

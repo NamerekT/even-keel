@@ -69,6 +69,19 @@ describe('foldEvents', () => {
     expect(foldEvents([start, prompt, cached(10, 900, at(1810)), cached(20, 900, null)].join('\n')).cache).toBeNull()
   })
 
+  it('tells from the last tool baseline whether other MCP tools lose the prompt cache', () => {
+    const baseline = (offset: number, tools: Record<string, boolean>) =>
+      event(offset, 'session.tool_baseline', { model: 'claude-sonnet-5.5', tools: Object.entries(tools).map(([name, deferred]) => ({ name, deferred })) })
+    const broken = (...lines: string[]) => foldEvents([start, prompt, ...lines].join('\n')).toolsBreakCache
+    expect(broken()).toBeUndefined()
+    expect(broken(baseline(1, { view: false, 'github-list_issues': false }))).toBe(true)
+    expect(broken(baseline(1, { view: false, 'github-list_issues': true }))).toBeUndefined()
+    expect(broken(baseline(1, { 'github-list_issues': false }), baseline(2, { 'github-list_issues': true }))).toBeUndefined()
+    // No MCP tool in the set yet: a session with the tool search would defer one.
+    expect(broken(baseline(1, { view: false, tool_search_tool: false }))).toBeUndefined()
+    expect(broken(baseline(1, { view: false, read_powershell: false }))).toBe(true)
+  })
+
   it('shows a call without its result as the running tool and moves the stage by the command', () => {
     const summary = foldEvents([start, prompt, call(2, 'call_1', 'powershell', { command: 'npm test' })].join('\n'))
     expect(summary.turn?.tool).toBe('Shell npm test')

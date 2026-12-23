@@ -31,6 +31,7 @@ export type MachineChatsContext = Pick<MachineContext,
   | 'launchIn'
   | 'liveApply'
   | 'liveView'
+  | 'machineChanged'
   | 'mailbox'
   | 'monitor'
   | 'packages'
@@ -153,6 +154,8 @@ export function wireMachineChats(ctx: MachineChatsContext): MachineChats {
     },
     choose: async (chat, packages) => {
       ctx.startedPackages.choose(chat, packages)
+      // The page shows what the session is to have at once, whenever its agent takes it.
+      ctx.machineChanged()
       await ctx.liveApply.apply(chat)
     },
     stop: async (chat) => {

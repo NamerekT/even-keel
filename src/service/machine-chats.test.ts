@@ -48,8 +48,9 @@ function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = fals
   const startedPackages = new StartedPackages()
   const restarts = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
   const liveApply = { apply: vi.fn<(holder: string) => Promise<void>>().mockResolvedValue() }
+  const machineChanged = vi.fn()
   const chats = wireMachineChats({
-    agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions, startedPackages, restarts, liveApply,
+    agents, monitor, liveView, agentStatus, stopIn, resumeIn, launchIn, toldInbox, typedIn, approved, mailbox, chatSessions, startedPackages, restarts, liveApply, machineChanged,
     homeOf: () => ({ ...home, agent }), homes: { global: { dir: '/home/john/.claude' } }, agentOf: () => ({ reply }), daemons: { prepare: vi.fn() },
     configStore: { current: { settings: {}, execution: {}, projects: {}, ...config } }, branchOf: () => 'dev',
     packages: { chatStartOf, pinnedNames, holdChat, releaseChat }, chatSettingsFor, brief: { runKey: () => undefined },
@@ -57,7 +58,7 @@ function setup(status: 'idle' | 'busy' | 'shell', question?: string, hung = fals
   return {
     send: (prompt = start.prompt) => chats.send('project', chat, { ...start, prompt }),
     launch: () => chats.launch('project', '/project', chat, { ...start, account: session.account }),
-    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, pinnedNames, holdChat, releaseChat, chatSettingsFor, chatSessions, startedPackages, restarts, liveApply,
+    chats, holds, reply, toldInbox, typedIn, approved, mailbox, stopIn, resumeIn, launchIn, chatStartOf, pinnedNames, holdChat, releaseChat, chatSettingsFor, chatSessions, startedPackages, restarts, liveApply, machineChanged,
   }
 }
 
@@ -412,8 +413,11 @@ describe("a project chat's packages that change while it lives (BTN-2319)", () =
   })
 
   it('brings the live session to the choice made in the chat, with no message', async () => {
-    const { chats, liveApply, startedPackages, stopIn, resumeIn } = setup('idle')
-    liveApply.apply.mockImplementation(async () => expect(startedPackages.ownOf(chat)).toEqual(own))
+    const { chats, liveApply, startedPackages, stopIn, resumeIn, machineChanged } = setup('idle')
+    liveApply.apply.mockImplementation(async () => {
+      expect(startedPackages.ownOf(chat)).toEqual(own)
+      expect(machineChanged).toHaveBeenCalledOnce()
+    })
     await chats.choose(chat, own)
     expect(liveApply.apply).toHaveBeenCalledWith(chat)
     expect(stopIn).not.toHaveBeenCalled()

@@ -752,10 +752,10 @@ export function createFakeSource(search: string): LiveSource {
     const state = current.state
     if (state === null) return
     const rows = chats.mailbox()
-    const { ids, views } = chats.sessions()
+    const { ids, views } = chats.sessions(state)
     const shown = state.sessions.filter((each) => ids.has(each.sessionId))
     const sameMail = Object.entries(rows).every(([id, row]) => JSON.stringify(state.mailbox[id]) === JSON.stringify(row))
-    const sameViews = shown.length === views.length && views.every((view) => shown.some((each) => each.sessionId === view.sessionId))
+    const sameViews = shown.length === views.length && views.every((view) => shown.some((each) => each.sessionId === view.sessionId && JSON.stringify(each.packages) === JSON.stringify(view.packages)))
     if (sameMail && sameViews) return
     current.state = { ...state, mailbox: { ...state.mailbox, ...rows }, sessions: [...state.sessions.filter((each) => !ids.has(each.sessionId)), ...views] }
     notify()
