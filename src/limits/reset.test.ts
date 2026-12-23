@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resetTimeOf } from './reset.js'
+import { resetTimeOf, withResetIn } from './reset.js'
 
 describe('resetTimeOf', () => {
   it('anchors an OpenCode Go relative reset to the refusal, including on reread', () => {
@@ -8,6 +8,22 @@ describe('resetTimeOf', () => {
     expect(resetTimeOf('usage limit reached. It will reset in 1 hour 2 minutes 3 seconds.', '2030-01-01T00:00:00Z')).toBe('2030-01-01T01:02:03.000Z')
     expect(resetTimeOf('usage limit reached. It will reset in soon.', '2030-01-01T00:00:00Z')).toBeNull()
     expect(resetTimeOf(text, 'bad date')).toBeNull()
+  })
+
+  it.each([
+    ['2030-01-01T05:03:00Z', 'Rate limit exceeded', 'Rate limit exceeded. The limit resets in 5 hours 3 minutes.', '2030-01-01T05:03:00.000Z'],
+    ['2030-01-03T00:00:01Z', 'Slow down!', 'Slow down! The limit resets in 2 days 1 minute.', '2030-01-03T00:01:00.000Z'],
+    ['2030-01-01T00:00:20.500Z', 'Busy.', 'Busy. The limit resets in 21 seconds.', '2030-01-01T00:00:21.000Z'],
+  ])('writes a reset at %s into a text without one, to read it back', (resetsAt, text, written, read) => {
+    const at = '2030-01-01T00:00:00Z'
+    expect(withResetIn(text, at, resetsAt)).toBe(written)
+    expect(resetTimeOf(written, at)).toBe(read)
+  })
+
+  it('leaves a text that names its reset, and a reset already gone by', () => {
+    const named = 'usage limit reached. It will reset in 1 hour.'
+    expect(withResetIn(named, '2030-01-01T00:00:00Z', '2030-01-01T05:00:00Z')).toBe(named)
+    expect(withResetIn('Busy.', '2030-01-01T00:00:00Z', '2030-01-01T00:00:00Z')).toBe('Busy.')
   })
   it('reads a clock time in the named zone on the day of the limit', () => {
     expect(resetTimeOf("You've hit your session limit · resets 7:20pm (Europe/Berlin)", '2026-09-27T14:39:02.453Z')).toBe(

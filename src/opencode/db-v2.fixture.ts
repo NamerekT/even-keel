@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { databaseFile } from './home.js'
 
 /** The tables of OpenCode 1.x Even Keel reads, with its columns only. */
@@ -15,7 +16,8 @@ const V2 = `
   create table session_v2 (id text primary key, parent_id text, title text, directory text not null, time_created integer not null, time_updated integer not null);
   create table session_message (id text primary key, session_id text not null, type text not null, seq integer not null, time_created integer not null, time_updated integer not null, data text not null);
   create table session_part (message_id text not null, session_id text not null, ordinal integer not null, type text not null, call_id text, time_created integer not null, time_updated integer not null, data text not null, primary key (message_id, ordinal));
-  create table blob (hash text primary key, data blob not null);`
+  create table blob (hash text primary key, data blob not null);
+  create table kv (key text primary key, value text not null, time_created integer not null, time_updated integer not null);`
 
 /** The sign-ins' tables; a database of 1.x has them too, with no credential and no row of OpenCode 2's import. */
 const CREDENTIALS = `
@@ -36,6 +38,16 @@ export class SampleDatabase {
       if (schemas.includes('v1')) db.exec(V1)
       if (schemas.includes('v2')) db.exec(V2)
       if (schemas.includes('credentials')) db.exec(CREDENTIALS)
+    })
+  }
+
+  /** The models.dev catalogue as OpenCode 2 packs it, with the small row of its state beside it. */
+  catalogue(providers: Json[], at: number, key = 'models-dev:v10:catalog'): void {
+    const base = gzipSync(JSON.stringify(providers)).toString('base64')
+    this.write((db) => {
+      const put = db.prepare('insert or replace into kv values (?, ?, ?, ?)')
+      put.run(key, JSON.stringify({ updatedAt: at, digest: 'd', version: '2.6.7', base, dateCosts: [] }), at, at)
+      put.run(`${key}:meta`, JSON.stringify({ updatedAt: at + 1, version: '2.6.7' }), at, at + 1)
     })
   }
 

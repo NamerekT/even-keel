@@ -3,6 +3,7 @@ import { AskCalls } from '../sessions/ask-call.js'
 import { mailIn } from '../sessions/mail.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
+import { withResetIn } from '../limits/reset.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, notice } from '../notice/notice.js'
 import {
@@ -26,6 +27,7 @@ import {
 import type { UnansweredMail } from '../state.js'
 import { opencodeTtl } from './cache.js'
 import type { TurnError } from './cli.js'
+import { refusalOf } from './errors-v2.js'
 
 /**
  * An OpenCode session's transcript: the rows of tables `message` and `part` of `opencode.db` (OpenCode 1.18.25), each
@@ -323,10 +325,11 @@ class SessionFold {
   private pushError(at: string, error: Json): void {
     const brief = flatten(errorText(error), TEXT_LIMIT)
     const full = JSON.stringify(error)
-    const kind = MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full)) ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
+    const kind = MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) || refusalOf(error) === 'credit') ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
     const refused = /The '([^']+)' model is not supported/i.exec(full)?.[1]
     const diagnostic = kind === 'model' ? notice('chain.modelUnavailable', { model: this.model ?? (refused === undefined ? 'OpenAI' : `openai/${refused}`), agent: 'OpenCode' }) : error.evenKeelStreamError === true && kind === 'error' ? notice('opencode.streamError', {}) : undefined
-    const text = diagnostic === undefined ? brief : englishOf(diagnostic)
+    const resetsAt = record(error.data)?.resetsAt
+    const text = diagnostic !== undefined ? englishOf(diagnostic) : kind === 'limit' && typeof resetsAt === 'string' ? withResetIn(brief, at, resetsAt) : brief
     this.apiError = { kind, text, at, ...(diagnostic === undefined ? {} : { notice: diagnostic }) }
     this.addAction({ at, kind: 'error', text, ...(diagnostic === undefined ? {} : { notice: diagnostic }) })
   }
@@ -381,7 +384,7 @@ function sizeOf(tool: string, input: Json): EditSize | undefined {
 /** An API error of a step: `{ name, data: { message } }`; the message is often the provider's JSON answer as a string. */
 /** A 429, or OpenCode Zen's spent free allowance (`FreeUsageLimitError`) named anywhere in the answer, worded as it may be. */
 function limitError(error: Json): boolean {
-  return record(error.data)?.statusCode === 429 || LIMIT_TYPE.test(JSON.stringify(error))
+  return record(error.data)?.statusCode === 429 || refusalOf(error) === 'limit' || LIMIT_TYPE.test(JSON.stringify(error))
 }
 
 /**
