@@ -85,6 +85,16 @@ describe('tabs kept in the browser', () => {
     expect(readTabs(storage, 'one', any).tabs[0]?.url).toBe('http://localhost:4761')
   })
 
+  it("keep the file a page shows, through a new title too (BTN-2217)", () => {
+    const storage = memory()
+    const shown = { ref: 'shared/s-1/call-1/0/report.html', path: '/srv/repo/report.html' }
+    const tabs = opened({ ...page('report'), file: shown })
+    writeTabs(storage, 'one', retitle(tabs, tabId(page('report')), { title: 'Report' }))
+    expect(readTabs(storage, 'one', any).tabs).toEqual([{ kind: 'page', ref: 'report', title: 'Report', file: shown }])
+    writeTabs(storage, 'one', opened({ ...page('report'), file: { ref: 'x' } as never }))
+    expect(readTabs(storage, 'one', any)).toEqual(NO_TABS)
+  })
+
   it('a kind this page cannot show is left out, and the active tab moves on', () => {
     const storage = memory()
     writeTabs(storage, 'one', opened(file('a'), page('b')))

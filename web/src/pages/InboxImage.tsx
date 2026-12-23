@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 
 // A newly sent file may not be in the transcript yet. A cleaned-up worktree's file is gone for good.
-const RETRY_DELAYS = [1000, 2000, 4000, 8000, 16000, 32000, 60000]
+export const RETRY_DELAYS = [1000, 2000, 4000, 8000, 16000, 32000, 60000]
 
 /**
  * The address of a file of the service that may not be there yet, asked again a few times after each failure. `onGone`

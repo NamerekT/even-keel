@@ -144,7 +144,7 @@ Traps: Safari focuses no pressed button, so the opening goes by the press, not t
 
 Such a feed is pinned again only by the reader: scrolling back to the end, sending a message, or closing a fold that leaves the end in view (within the slack, with or without a scroll event). A scroll the reader did not make (the browser clamping a shrunk body) leaves it free, until the reader's own first scroll; the press that opened the fold does not count as one.
 
-**One owner of the movement.** Every move of a transcript window's feed goes through `useFeedPin`; nothing else writes its scroll position but a fold's own scroll and the late text of a shared file (`growInPlace`, [`panel.md`](panel.md), "A shared file's text that comes late"). What moves it decides how:
+**One owner of the movement.** Every move of a transcript window's feed goes through `useFeedPin`; nothing else writes its scroll position but a fold's own scroll. What moves it decides how:
 
 - **The box changed its height** (the turn line, the field, a banner, the keyboard): the feed moves at once by the same amount, so the lines and the foot go as one.
 - **The content changed** at a pinned end (a new line, a late image, a call that grew): one glide over `--motion-appear`. A goal that moves mid-glide starts it again from where it got to. A frame after a heavy render advances it by 34 ms at most (`FRAME_MS`), its first step by half of that, so a busy page slows a glide instead of tearing it.

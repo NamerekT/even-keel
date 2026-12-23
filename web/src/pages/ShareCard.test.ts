@@ -72,24 +72,6 @@ it('downloads a file once however often it is pressed, says so, and again once i
   expect(held()).toBe('')
 })
 
-it('crosses out only a file that is gone; one the machine did not give in time has Retry (EKR-237)', async () => {
-  const notice = { code: 'machine.readLate', params: { seconds: 120 } }
-  asked.mockImplementationOnce(async () => Response.json({ error: 'late', notice }, { status: 400 }))
-  await draw('audit.md', '/api/sessions/s-1/shared/call-1/0')
-  expect(host.querySelector('.thumb--gone')).toBeNull()
-  expect(host.querySelector('[role=alert]')!.textContent).toContain('120')
-  asked.mockImplementationOnce(async () => new Response('All green.'))
-  await act(async () => host.querySelector<HTMLButtonElement>('.read-failure button')!.click())
-  expect(host.querySelector('.read-failure')).toBeNull()
-  await vi.waitFor(() => expect(host.textContent).toContain('All green.'))
-
-  asked.mockImplementationOnce(async () => new Response(null, { status: 404 }))
-  await draw('audit.md', '/api/sessions/s-1/shared/call-2/0')
-  expect(host.querySelector('.thumb--gone')).not.toBeNull()
-  expect(host.querySelector('.thumb-name--gone')?.textContent).toBe('audit.md')
-  expect(host.querySelector('a[download]')).toBeNull()
-})
-
 it('draws a file as a tile with its extension and its name, the whole of it the download link (BTN-2215)', async () => {
   await draw('/srv/example/build.zip', '/api/sessions/s-1/shared/call-1/0')
   const link = host.querySelector<HTMLAnchorElement>('.share__files a[download]')!
@@ -98,16 +80,6 @@ it('draws a file as a tile with its extension and its name, the whole of it the 
   expect(link.querySelector('.thumb--file')?.textContent).toBe('ZIP')
   expect(link.querySelector('.thumb--file svg')).not.toBeNull()
   expect(link.querySelector('.thumb-name')?.textContent).toBe('build.zip')
-  expect(host.textContent).not.toContain('📎')
-})
-
-it('draws a markdown as its tile with the text under it (BTN-2215)', async () => {
-  asked.mockImplementation(async () => new Response('All green.'))
-  await draw('audit.md', '/api/sessions/s-1/shared/call-1/0')
-  await vi.waitFor(() => expect(host.querySelector('.share__body')?.textContent).toContain('All green.'))
-  const doc = host.querySelector('.share__doc')!
-  expect(doc.querySelector('a[download] .thumb--file')?.textContent).toBe('MD')
-  expect(doc.lastElementChild!.classList.contains('share__body')).toBe(true)
   expect(host.textContent).not.toContain('📎')
 })
 

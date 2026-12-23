@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>File</title>
+<script>
+  // An empty page the chat's file tab writes a session's HTML into; the server gives it a policy of its own (`secureFrame`).
+  addEventListener('message', function (event) {
+    if (event.source !== parent || typeof event.data !== 'string') return
+    document.open()
+    document.write(event.data)
+    document.close()
+  }, { once: true })
+</script>

@@ -8,20 +8,21 @@ interface ReadOptions {
   signal?: AbortSignal | undefined
   waitMs?: number
   cache?: RequestCache
+  headers?: Record<string, string>
 }
 
 /**
  * A GET whose answer must begin within `waitMs`, if given; the body then takes as long as it takes (EKR-237). An answer
  * that never began or broke off is `request.noAnswer`; the reader's own cancel goes on as it is.
  */
-async function answered<T>(path: string, { signal, waitMs, cache = 'no-store' }: ReadOptions, read: (response: Response) => Promise<T>, send?: typeof fetch): Promise<T> {
+async function answered<T>(path: string, { signal, waitMs, cache = 'no-store', headers }: ReadOptions, read: (response: Response) => Promise<T>, send?: typeof fetch): Promise<T> {
   const stop = new AbortController()
   const cancel = () => stop.abort(signal?.reason)
   if (signal?.aborted === true) cancel()
   signal?.addEventListener('abort', cancel, { once: true })
   const timer = waitMs === undefined ? undefined : setTimeout(() => stop.abort(), waitMs)
   try {
-    const response = await reach(path, { cache, signal: stop.signal }, send)
+    const response = await reach(path, { cache, signal: stop.signal, ...(headers !== undefined && { headers }) }, send)
     clearTimeout(timer)
     return await read(response)
   } catch (error) {
@@ -45,11 +46,52 @@ export function fetchOrNull<T>(path: string, options: ReadOptions = {}, send?: t
   }, send)
 }
 
-/** A file's text; `null` — 404, the file is gone. The hub puts the deadline on it, as on every file. */
-export function fetchText(path: string, signal: AbortSignal, send?: typeof fetch): Promise<string | null> {
-  return answered(path, { signal, cache: 'default' }, async (response) => {
+export interface FileStart {
+  text: string
+  /** The file ends where the text does. */
+  whole: boolean
+  /** Bytes of the whole file; `null` — not told. */
+  size: number | null
+}
+
+/** The first `bytes` of a file as text, never more of it than that; `null` — 404, the file is gone (BTN-2217). The hub puts the deadline on it, as on every file. */
+export function fetchStart(path: string, bytes: number, { signal, cache = 'default' }: Pick<ReadOptions, 'signal' | 'cache'>, send?: typeof fetch): Promise<FileStart | null> {
+  return answered(path, { signal, cache, headers: { range: `bytes=0-${bytes - 1}` } }, async (response) => {
     if (response.status === 404) return null
+    // No byte to give: the file is empty.
+    if (response.status === 416) return { text: '', whole: true, size: 0 }
     if (!response.ok) throw await failureOf(path, response)
-    return response.text()
+    const { body, more } = await startOf(response, bytes)
+    const size = sizeOf(response)
+    const whole = !more && (size === null || size <= body.length)
+    return { text: textOf(body, whole), whole, size }
   }, send)
+}
+
+function sizeOf(response: Response): number | null {
+  const told = response.status === 206 ? /\/(\d+)$/.exec(response.headers.get('content-range') ?? '')?.[1] : response.headers.get('content-length')
+  return told == null ? null : Number(told)
+}
+
+/** An answer that ignored the range is left as soon as it has given enough. */
+async function startOf(response: Response, bytes: number): Promise<{ body: Uint8Array; more: boolean }> {
+  const reader = response.body?.getReader()
+  const body = new Uint8Array(bytes)
+  let length = 0
+  let more = false
+  while (reader !== undefined && !more) {
+    const { done, value } = await reader.read()
+    if (done) break
+    more = length + value.length > bytes
+    body.set(value.subarray(0, bytes - length), length)
+    length = Math.min(bytes, length + value.length)
+  }
+  if (more) await reader!.cancel().catch(() => {})
+  return { body: body.subarray(0, length), more }
+}
+
+/** UTF-8, or UTF-16 by its mark, as PowerShell writes a log; a character cut in two at the end is left out. */
+function textOf(body: Uint8Array, whole: boolean): string {
+  const encoding = body[0] === 0xff && body[1] === 0xfe ? 'utf-16le' : body[0] === 0xfe && body[1] === 0xff ? 'utf-16be' : 'utf-8'
+  return new TextDecoder(encoding).decode(body, { stream: !whole })
 }

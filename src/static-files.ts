@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { promisify } from 'node:util'
 import zlib from 'node:zlib'
 import { acceptsEncoding } from './server-response.js'
-import { securePage } from './server-security.js'
+import { secureFrame, securePage } from './server-security.js'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -16,6 +16,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 }
 const TEXT = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest'])
+const FILE_FRAME = '/file-frame.html'
 const MIN_BYTES = 1024
 /** On the whole build level 9 takes 0.6 s and is 9% bigger than level 11, which takes 7.6 s (BTN-2109). */
 const BROTLI_LEVEL = 9
@@ -53,7 +54,8 @@ export async function serveStatic(publicDir: string, path: string, response: Ser
     response.writeHead(404).end()
     return
   }
-  if (type === '.html') securePage(response)
+  if (path === FILE_FRAME) secureFrame(response)
+  else if (type === '.html') securePage(response)
   response.writeHead(200, {
     'content-type': CONTENT_TYPES[type] ?? 'application/octet-stream',
     'content-length': body.length,

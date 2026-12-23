@@ -20,6 +20,23 @@ export function SessionMarkdown({ text }: { text: string }) {
   return useContext(TaskRefsContext) === null ? <Plain text={text} /> : <WithRefs text={text} />
 }
 
+/** Nothing in it takes a press: it stands inside a button (`ChatFileTile`). */
+const GLANCE_PARTS: Components = {
+  a: ({ children }) => <span className="markdown__link">{children}</span>,
+  img: ({ alt }) => (alt ? <span className="markdown__image">[{alt}]</span> : null),
+}
+
+/** The start of a markdown file as its tile shows it. */
+export function MarkdownGlance({ text }: { text: string }) {
+  return (
+    <span className="markdown">
+      <Markdown remarkPlugins={[remarkGfm]} components={GLANCE_PARTS}>
+        {text}
+      </Markdown>
+    </span>
+  )
+}
+
 function Plain({ text }: { text: string }) {
   return (
     <div className="markdown">

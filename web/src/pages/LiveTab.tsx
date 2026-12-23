@@ -14,10 +14,11 @@ import { ConsentBanner } from './ConsentBanner.js'
 import { ownerKey } from './ChatMini.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
+import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile, type FileLook } from './FileTab.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
-import { forgetRefusal, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
-import type { TabViewProps } from './useChatPanel.js'
+import { forgetRefusal, isFileSite, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
+import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 import { useLivePlaces, type PointMode } from './useLivePlaces.js'
 import './permission.css'
 import './liveTab.css'
@@ -67,9 +68,9 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
       onFrame: (frame) => {
         const { width, height } = frame.info
         setSize((now) => (now?.width === width && now.height === height ? now : { width, height }))
+        setSeen(true)
         if (picture.current !== null) return picture.current.draw(frame)
         first.current = frame
-        setSeen(true)
       },
       onFiles: setFiles,
       onPage: setPage,
@@ -96,7 +97,14 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   }, [])
 
   const live = watching && at.at === 'live'
-  const title = tabTitle(tab.ref, page)
+  /** Where the page is, before the browser has told: the file, when the tab was opened with one. */
+  const onFile = tab.file !== undefined && (page === null || isFileSite(page.url))
+  const [look, setLook] = useState<FileLook>('preview')
+  const source = onFile && look === 'source'
+  const file = useTabFile(tab.file?.ref, source)
+  const openTab = useOpenTab()
+  // The tab is named after the file, without its extension; the person's own name still wins.
+  const title = onFile && file.source !== null && !page?.label ? file.source.name : tabTitle(tab.ref, page)
   const address = page === null ? tab.url ?? '' : shownAddress(page.url)
   useEffect(() => {
     if (page !== null) told.current?.({ title: title ?? words.untitled, ...(address !== '' && { url: address }) })
@@ -112,7 +120,14 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   const openAgain = async (url = address) => {
     setOpening(true)
     try {
-      await tabWays.open(session, { tab: tab.ref, ...(url !== '' && { url }) })
+      // The address of a session's file lives no longer than its tab.
+      const byFile = tab.file !== undefined && (url === '' || isFileSite(url))
+      const opened = await tabWays.open(session, byFile ? { file: tab.file!.path } : { tab: tab.ref, ...(url !== '' && { url }) })
+      if (byFile && opened !== tab.ref) {
+        openTab({ ...tab, ref: opened })
+        onClose()
+        return
+      }
       forgetRefusal(session, tab.ref)
       setInstalling(false)
       setSeen(false)
@@ -185,14 +200,23 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   const consent = shows ? state?.browserConsents?.find((card) => card.tab === tab.ref && ownerKey(card) === host.chat) : undefined
   return (
     <TabFrame
-      status={status}
+      // The source has a frame of its own over the picture, which must stay as it is: a new one is blank until the page changes.
+      status={source ? { is: 'ready' } : status}
       onClose={onClose}
       onSize={onSize}
       tools={
         <Tools
           page={page}
           address={address}
-          live={live}
+          live={live && !source}
+          file={onFile && file.source !== null && file.url !== null && (
+            <>
+              <LookSwitch look={look} onLook={setLook} />
+              <span className="file-tools__room" />
+              {source && file.read.is === 'read' && file.read.start.text !== '' && <CopyText text={file.read.start.text} whole={file.read.start.whole} />}
+            </>
+          )}
+          download={onFile && file.source !== null && file.url !== null && <DownloadButton name={file.source.name} url={file.url} />}
           onHub={host.onHub}
           onInput={input}
           onGo={go}
@@ -205,7 +229,8 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
           onMode={places.setMode}
         />
       }
-      foot={<Foot page={shows ? page : null} lost={shows && at.at === 'lost'} keys={keys} size={shows ? size : null} files={files} session={session} tab={tab.ref} />}
+      // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} keys={keys && !source} size={shows && !source ? size : null} files={files} session={session} tab={tab.ref} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}`}>
         <LivePicture
@@ -240,6 +265,13 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
             )}
           </FoldPresence>
         </div>
+        {source && (
+          <div className="file-view__over">
+            <TabFrame status={fileStatus(file.read, file.again)} onClose={onClose} foot={file.read.is === 'read' && <CutLine start={file.read.start} raw />}>
+              {file.read.is === 'read' && <SourceView text={file.read.start.text} kind={file.kind} />}
+            </TabFrame>
+          </div>
+        )}
       </div>
     </TabFrame>
   )
@@ -268,6 +300,9 @@ interface ToolsProps {
   page: PageState | null
   address: string
   live: boolean
+  /** A page of a file of the chat: the switch of its look in place of an address nobody reads, and its download. */
+  file: ReactNode
+  download: ReactNode
   onHub: boolean
   onInput: (input: TabInput) => void
   onGo: (url: string) => void
@@ -283,7 +318,7 @@ const MODES = [
   { mode: 'area', Icon: FrameIcon },
 ] as const
 
-function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
+function Tools({ page, address, live, file, download, onHub, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
@@ -302,7 +337,7 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard, takes, m
           {loading ? <CloseIcon /> : <RefreshIcon />}
         </ToolButton>
       </div>
-      <AddressField address={address} onGo={onGo} />
+      {file || <AddressField address={address} onGo={onGo} />}
       <div className="live-tools__ways">
         {MODES.map(({ mode: each, Icon }) => {
           const on = mode === each
@@ -328,7 +363,7 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard, takes, m
             <KeyboardIcon />
           </ToolButton>
         )}
-        {here === 'yes' ? (
+        {download || (here === 'yes' ? (
           <Tipped inline acts tip={words.open}>
             <a className="icon-button live-tools__out" href={address} target="_blank" rel="noreferrer" aria-label={words.open}>
               <OpenOutIcon />
@@ -338,7 +373,7 @@ function Tools({ page, address, live, onHub, onInput, onGo, onKeyboard, takes, m
           <ToolButton tip={here === 'elsewhere' ? words.openElsewhere : words.openNothing} label={words.open} off onPress={() => {}}>
             <OpenOutIcon />
           </ToolButton>
-        )}
+        ))}
       </div>
     </>
   )

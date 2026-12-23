@@ -4,7 +4,7 @@ What broke the chat before, or would break it next. Read it whole before a chang
 
 ## The feed
 
-- **One owner of the scroll.** Only `useFeedPin` (`feedPin.ts`) writes the feed's `scrollTop`; six places once did, and that was the jerking. New content, another height or width of the box are already followed. A new reason to move is a new rule inside it with a test in `feedFollow.test.ts`, never a `scrollTop` or a `scrollIntoView` from outside. The one exception is a shared file's late text (`growInPlace`, `feedLayout.ts`, [`panel.md`](panel.md)).
+- **One owner of the scroll.** Only `useFeedPin` (`feedPin.ts`) writes the feed's `scrollTop`; six places once did, and that was the jerking. New content, another height or width of the box are already followed. A new reason to move is a new rule inside it with a test in `feedFollow.test.ts`, never a `scrollTop` or a `scrollIntoView` from outside. What loads late in an entry keeps its size from the first frame, as a file's tile does.
 - **Heights away from the end are estimates.** Entries there skip layout (`content-visibility: auto`), and after a change of width they keep the height of the old one. Do not work out a place in the middle of the feed from `scrollHeight`; measure the entry itself.
 - **A feed scrolled up is held by the browser**, not by our code, but for a change of width: then `useFeedPin` puts the first entry on view back (BTN-2219). A change above the view needs a look in Safari too.
 

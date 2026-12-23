@@ -233,6 +233,17 @@ export const sessionEn = {
     picture: 'Picture',
     openPicture: (name: string) => `Open ${name}`,
     openPictures: (name: string, count: number) => `Open ${name}, the first of ${count} pictures`,
+    file: {
+      open: (name: string) => `Open ${name} beside the chat`,
+      look: 'How the file is shown',
+      preview: 'Preview',
+      source: 'Source',
+      copy: 'Copy the text',
+      copyStart: 'Copy the text shown',
+      copied: 'Copied',
+      empty: 'The file is empty',
+      cut: (size: string | null) => `Only the start of the file is shown${size === null ? '' : `, its size is ${size}`}. Download it to see the whole.`,
+    },
     share: {
       title: 'Files from the session',
       download: (name: string) => `Download ${name}`,

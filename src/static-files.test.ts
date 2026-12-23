@@ -91,6 +91,21 @@ describe('the built page over the network', () => {
     expect(compress).toHaveBeenCalledTimes(2)
   })
 
+  it("gives the frame of a session's HTML a policy of its own, and every other page the closed one (BTN-2217)", async () => {
+    put('file-frame.html', '<title>File</title>')
+    put('index.html', '<title>Even Keel</title>')
+    const frame = (await get('/file-frame.html', undefined)).headers
+    const policy = String(frame['content-security-policy']).split('; ')
+    expect(policy).toEqual(expect.arrayContaining(["default-src 'none'", "frame-ancestors 'self'", 'sandbox allow-scripts']))
+    expect(policy.filter((directive) => directive.startsWith('connect-src'))).toEqual([])
+    expect(frame['x-frame-options']).toBe('SAMEORIGIN')
+    for (const path of ['/', '/index.html']) {
+      const { headers } = await get(path, undefined)
+      expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+      expect(headers['x-frame-options']).toBe('DENY')
+    }
+  })
+
   function put(name: string, text: string): void {
     writeFileSync(join(fixture.publicDir, name), text)
   }

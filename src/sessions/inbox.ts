@@ -23,6 +23,17 @@ export const SHOWN_TYPES: Record<string, string> = {
   '.ogv': 'video/ogg',
 }
 
+const FILE_TYPES: Record<string, string> = {
+  ...SHOWN_TYPES,
+  '.md': 'text/markdown; charset=utf-8',
+  '.markdown': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.pdf': 'application/pdf',
+}
+
+/** The type a file of the chat is served with, by its extension: HTML and all it does not know are bytes to download, never a page. */
+export const fileType = (extension: string): string => FILE_TYPES[extension.toLowerCase()] ?? 'application/octet-stream'
+
 export interface InboxFile {
   name: string
   data: Uint8Array
@@ -67,28 +78,26 @@ export async function saveInbox(workdir: string, files: InboxFile[], unzip = ext
 }
 
 /**
- * The picture or video `name` among the files a session was sent (paths from its transcript), with its type; only one that
- * lies in an inbox folder, so the page reaches no other file of the machine. A video is never read by the agent, so this
- * inbox file is its only copy (BTN-1704).
+ * The file `name` among those a session was sent (paths from its transcript), with its type; only one that lies in an
+ * inbox folder, so the page reaches no other file of the machine. The agent reads neither a video nor an archive, so
+ * this inbox file is its only copy (BTN-1704).
  */
-export function inboxImage(sent: string[], name: string): { path: string; type: string } | undefined {
-  const type = SHOWN_TYPES[extname(name).toLowerCase()]
-  if (type === undefined) return undefined
+export function inboxFile(sent: string[], name: string): { path: string; type: string } | undefined {
+  if (name === '') return undefined
   const path = sent.find((file) => {
     const parts = file.split(/[\\/]/)
     return parts.at(-1) === name && parts.at(-2) === 'inbox' && parts.at(-3) === '.temp'
   })
-  return path === undefined ? undefined : { path, type }
+  return path === undefined ? undefined : { path, type: fileType(extname(name)) }
 }
 
 /**
- * The picture or video `name` in the inbox of a session's folder, before its transcript names it: a reply is saved there
- * while the session is still starting up (BTN-1360). Only a bare name `saveInbox` could have given, so no other file is reached.
+ * The file `name` in the inbox of a session's folder, before its transcript names it: a reply is saved there while the
+ * session is still starting up (BTN-1360). Only a bare name `saveInbox` could have given, so no other file is reached.
  */
-export function inboxImageIn(workdir: string | null, name: string): { path: string; type: string } | undefined {
-  const type = SHOWN_TYPES[extname(name).toLowerCase()]
-  if (workdir === null || type === undefined || inboxName(name) !== name) return undefined
-  return { path: join(workdir, INBOX, name), type }
+export function inboxFileIn(workdir: string | null, name: string): { path: string; type: string } | undefined {
+  if (workdir === null || inboxName(name) !== name) return undefined
+  return { path: join(workdir, INBOX, name), type: fileType(extname(name)) }
 }
 
 /** A file name safe on every system: no folders, no reserved characters, not empty. */

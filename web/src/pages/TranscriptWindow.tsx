@@ -40,6 +40,9 @@ import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
 import { TabHost, useHostedTabs } from './liveTabs.js'
 import './panelKinds.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
+import { fileName } from './feedLine.js'
+import { ChatFiles, sentFile, sharedFile, type ChatFilesState } from './feedFiles.js'
+import { useOpenFile } from './useOpenFile.js'
 import { ChatPlaces, ChatPlacesLink } from './chatPlaces.js'
 import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
@@ -255,6 +258,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const holderOf = useCallback((key: string) => source.earlier.get(key) ?? source.session, [source])
   const calls = useMemo<CallSource>(() => ({ load: (tool, query) => urls.current.call(holderOf(tool), tool, query), workdir, live }), [holderOf, workdir, live])
   const shared = useCallback((tool: string, index: number) => urls.current.sharedUrl(holderOf(tool), tool, index), [holderOf])
+  const files = useMemo<Omit<ChatFilesState, 'open'>>(() => {
+    const addresses = { sharedUrl: urls.current.sharedUrl, sentFileUrl: urls.current.sentFileUrl }
+    return {
+      shared: (share, tool, index) => sharedFile(share, tool, index, holderOf(tool), addresses),
+      sent: (path) => sentFile(path, holderOf(fileName(path)), addresses),
+    }
+  }, [holderOf])
   const media = useMemo(
     () =>
       transcriptMedia(
@@ -334,6 +344,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, task: chat?.task, machine, takes: canCheck })
+  const openFile = useOpenFile(side, tabHost)
+  const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])
   const paneled = side.shown && !narrow
   const taskPanel = useTaskPanelOpen(paneled)
   const cardTask = chat !== undefined && onCard !== undefined && task !== undefined && !isOwnName(task.key) ? task.key : null
@@ -607,6 +619,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       {...backdrop}
     >
       <TabHost.Provider value={tabHost}>
+      <ChatFiles.Provider value={chatFiles}>
       <ChatPanelOpen.Provider value={side.open}>
       <ChatPlacesLink.Provider value={places}>
       <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
@@ -821,6 +834,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       </ChatFrame>
       </ChatPlacesLink.Provider>
       </ChatPanelOpen.Provider>
+      </ChatFiles.Provider>
       </TabHost.Provider>
       {viewed >= 0 && (
         <MediaViewer items={media.items} index={viewed} onIndex={view} onClose={() => setViewing(null)} />
