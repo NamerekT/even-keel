@@ -1,0 +1,127 @@
+/* The switches of an open chat's packages (BTN-2320): beside the menu of the "+", or under the tiles of a phone's sheet. */
+.chat-packages {
+  --packages-row: 36px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-packages__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: 28px;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.chat-packages__reset {
+  flex: none;
+  padding: var(--space-4) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .chat-packages__reset:hover {
+    color: var(--fg);
+  }
+}
+
+.chat-packages__reset:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--accent);
+}
+
+.chat-packages__price {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 24px;
+  margin: 0;
+  color: var(--warn-fg);
+  font-size: var(--text-13);
+}
+
+.chat-packages__price .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.chat-packages__failure {
+  flex: none;
+  margin: var(--space-4) 0;
+  font-size: var(--text-13);
+}
+
+.chat-packages__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One height with and without the second line: a switch pressed moves no other row. */
+.chat-packages__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  height: var(--packages-row);
+}
+
+.chat-packages__row--switch {
+  cursor: pointer;
+}
+
+.chat-packages__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.chat-packages__label {
+  overflow: hidden;
+  font-size: var(--text-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-packages__state {
+  display: flex;
+  gap: var(--space-8);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+.chat-packages__own {
+  color: var(--accent);
+}
+
+.chat-packages__failed {
+  color: var(--error-fg);
+}
+
+.chat-packages__always {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* In the sheet the whole sheet scrolls; the browser's own hold of the rows would add to the list's. */
+.attach-sheet .chat-packages {
+  --packages-row: 44px;
+}
+
+.attach-sheet:has(.chat-packages) {
+  overflow-anchor: none;
+}

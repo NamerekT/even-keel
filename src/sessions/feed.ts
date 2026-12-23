@@ -210,6 +210,11 @@ export interface TranscriptSummary {
   /** How many times the session's context was compacted: Claude's `compact_boundary`, Codex's `compacted` line. */
   compactions: number
   cache: CacheWindow | null
+  /**
+   * A change of the session's MCP tools loses its prompt cache (BTN-2320): the next request rereads the whole context.
+   * Absent — the cache outlives the change, or the transcript does not tell.
+   */
+  toolsBreakCache?: true
   tokens: TokenTotals
   turn: Turn | null
   action: FeedLine | null

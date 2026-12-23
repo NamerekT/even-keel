@@ -157,6 +157,8 @@ class SessionFold {
       contextWindow: null,
       compactions: 0,
       cache: this.cacheWindow(),
+      // Its requests name every tool in full, ahead of the messages.
+      toolsBreakCache: true,
       tokens: { ...this.tokens },
       turn: this.turnStartedAt === null ? null : { startedAt: this.turnStartedAt, tool: this.turnTool },
       action: this.action,

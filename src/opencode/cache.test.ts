@@ -33,6 +33,10 @@ describe('opencodeTtl', () => {
 })
 
 describe('the cache of an OpenCode session', () => {
+  it('is always lost with other MCP tools', () => {
+    expect(foldSession([prompt], []).toolsBreakCache).toBe(true)
+  })
+
   it('lives the lifetime of the last call\'s model, counted from that call', () => {
     const summary = foldSession([prompt, step('msg_01', 2, 'github-copilot', 'claude-haiku-4.5'), step('msg_02', 5, 'github-copilot', 'claude-haiku-4.5')], [])
     expect(summary.cache).toEqual({ ttl: '5m', until: '2026-12-01T13:05:05.000Z' })
