@@ -39,6 +39,8 @@ describe('the visual editor keeps what it shows', () => {
     ['links, autolinks and references', '[site](https://example.com "Title"), <https://example.com/x> and [ref][1]\n\n[1]: https://example.com/ref'],
     ['a quote and a rule', '> quoted\n> text\n\n---\n\nafter'],
     ['a hard break', 'line one  \nline two'],
+    ['formatting in a numbered list', '1. **bold** and `code`\n2. [link](https://example.com)'],
+    ['a numbered list that starts later', '3. three\n4. four'],
     ['characters Markdown would read', 'a\\*b, 2 \\* 3, snake\\_case, 1\\. not a list, AT&T, x < y'],
   ]
   it.each(kept)('%s', (_, text) => {

@@ -34,6 +34,16 @@ export function compactTable(markdown: string): string {
     .join('\n')
 }
 
+/** Read by marked's rule and, as a bullet list, item by item: the stock parser takes a tight item's text as letters, `**` and all. */
+const CommonOrderedList = OrderedList.extend({
+  markdownTokenizer: { name: 'orderedList', level: 'block', start: () => -1, tokenize: () => undefined },
+  parseMarkdown: (token, helpers) => {
+    if (token.type !== 'list' || !token.ordered) return []
+    const start = Number(token.start ?? 1)
+    return helpers.createNode('orderedList', start === 1 ? undefined : { start }, helpers.parseChildren(token.items ?? []))
+  },
+})
+
 /**
  * What the visual editor holds. Inline code may sit inside bold or a link (`**see `x`**`), which the stock mark excludes;
  * underline has no Markdown and is left out. An ordered list is read by marked's own CommonMark list rule, as a bullet list
@@ -43,7 +53,7 @@ export function compactTable(markdown: string): string {
 export function descriptionExtensions(extra: AnyExtension[] = []): AnyExtension[] {
   return [
     StarterKit.configure({ code: false, codeBlock: false, underline: false, orderedList: false, link: { openOnClick: false, autolink: true, linkOnPaste: true } }),
-    OrderedList.extend({ markdownTokenizer: { name: 'orderedList', level: 'block', start: () => -1, tokenize: () => undefined } }),
+    CommonOrderedList,
     Code.extend({ excludes: '' }),
     CodeBlock.extend({
       renderMarkdown: (node: JSONContent, helpers: { renderChildren: (content: JSONContent[]) => string }) => {
