@@ -109,6 +109,8 @@ What waits for you also gets a notification in the corner while the page is open
 - a carry that hit a conflict. It goes away once an agent is assigned to resolve it, and a conflict assigned automatically gets none; if you **Skip** that session while the conflict remains, the notification returns;
 - a task that left the chain with its work not committed or not merged.
 
+**Close** takes a notification away. On a phone or a tablet you can also swipe it to the left or to the right; start a little away from the edge of the screen, where a swipe means "Back".
+
 An error on a card says what to do, and where a setting, an access profile or an account fixes it, a button under it opens that place.
 
 ## The event log

@@ -1,17 +1,17 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { motionMs, stillMotion } from './landing.js'
 
-/** How far a finger goes before it pulls the sheet, px: less is a tap, and more is already the browser's own scroll. */
-const SLOP = 8
-/** The share of its height a sheet is pulled down by to close when let go. */
+/** How far a finger goes before it pulls a sheet or a toast, px: less is a tap, and more is already the browser's own scroll. */
+export const SLOP = 8
+/** The share of its size along the pull a panel is pulled by to close when let go. */
 const FAR = 1 / 3
 /** The speed of a flick that closes it from anywhere, px a ms, over the last moments of the pull: a lifting finger slows down. */
 const FLICK = 0.35
 const FLICK_MS = 100
 
-/** Whether a sheet pulled down `by` px, let go at `speed` px a ms, closes rather than comes back. */
-export function letOut(by: number, speed: number, height: number): boolean {
-  return by > height * FAR || (by > 0 && speed > FLICK)
+/** Whether a panel pulled `by` px out of its `size`, let go at `speed` px a ms the same way, closes rather than comes back. */
+export function letOut(by: number, speed: number, size: number): boolean {
+  return by > size * FAR || (by > 0 && speed > FLICK)
 }
 
 /** The length of the paused fade a finger moves along, ms: any would do. */
@@ -56,21 +56,23 @@ function backdropShade(sheet: HTMLElement) {
   }
 }
 
+/** Where the finger was along the pull, px, and when, ms. */
+export type FingerPath = { place: number; at: number }[]
+
 interface Pull {
   x: number
   y: number
   by: number
   /** The sheet's height as the pull began, px. */
   height: number
-  /** Where the finger was and when. */
-  path: { y: number; at: number }[]
+  path: FingerPath
   pulling: boolean
 }
 
-/** The finger's speed down over the last `FLICK_MS` before `now`, 0 when it stood still by then. */
-function speedOf(path: Pull['path'], now: number): number {
+/** The finger's speed along the pull over the last `FLICK_MS` before `now`, 0 when it stood still by then. */
+export function speedOf(path: FingerPath, now: number): number {
   const late = path.filter(({ at }) => now - at <= FLICK_MS)
-  return late.length < 2 ? 0 : (late.at(-1)!.y - late[0]!.y) / Math.max(1, now - late[0]!.at)
+  return late.length < 2 ? 0 : (late.at(-1)!.place - late[0]!.place) / Math.max(1, now - late[0]!.at)
 }
 
 /**
@@ -137,13 +139,13 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
       if (!leaving.current && pull?.pulling === true) putBack()
       pull = null
       if (leaving.current || event.touches.length !== 1 || finger === undefined || scrolledDown(event.target, sheet)) return
-      pull = { x: finger.clientX, y: finger.clientY, by: 0, height: 0, path: [{ y: finger.clientY, at: event.timeStamp }], pulling: false }
+      pull = { x: finger.clientX, y: finger.clientY, by: 0, height: 0, path: [{ place: finger.clientY, at: event.timeStamp }], pulling: false }
     }
     const onMove = (event: TouchEvent) => {
       const finger = event.touches[0]
       if (leaving.current || pull === null || finger === undefined) return
       const down = finger.clientY - pull.y
-      pull.path.push({ y: finger.clientY, at: event.timeStamp })
+      pull.path.push({ place: finger.clientY, at: event.timeStamp })
       if (!pull.pulling) {
         if (Math.abs(finger.clientX - pull.x) > SLOP || down < -SLOP) pull = null
         if (pull === null || down < SLOP || !event.cancelable) return

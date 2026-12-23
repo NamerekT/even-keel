@@ -21,7 +21,7 @@ function RefusalToast({ refusal }: { refusal: ChainRefusal }) {
       icon="/favicon.svg"
       title={t.chain.dropRefused(refusal.task)}
       body={say(refusal.notice)}
-      actions={[{ label: t.chain.dropRefusedClose, onClick: close }]}
+      close={{ label: t.chain.dropRefusedClose, onClick: close }}
       timer={timer}
     />
   )

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Focu
 import { t } from '../i18n/index.js'
 import { FoldList, type FoldItem } from './Fold.js'
 import { ToastClock, type ToastClockView, type ToastHold } from './toastClock.js'
+import { useToastSwipe } from './toastSwipe.js'
 import './toast.css'
 
 export interface ToastAction {
@@ -64,9 +65,13 @@ export function useToastTimer(ms: number, onTimeout: () => void): ToastTimer {
 /**
  * A notification in the manner of Windows: who it is from, a title and a line under it, buttons below. With `href`
  * the body is a link that opens in a new tab, so the title must hold no link then. With `timer` a bar at the bottom
- * shows the time left, and a pointer over the toast or the focus inside it stops the count.
+ * shows the time left, and a pointer over the toast or the focus inside it stops the count. `close` is the last button,
+ * and a finger that swipes the toast sideways does the same (`useToastSwipe`); without it the toast stays put.
  */
-export function Toast({ source, icon, title, body, href, actions, timer }: { source: string; icon?: string; title: ReactNode; body?: string; href?: string; actions: ToastAction[]; timer?: ToastTimer }) {
+export function Toast({ source, icon, title, body, href, actions = [], close, timer }: { source: string; icon?: string; title: ReactNode; body?: string; href?: string; actions?: ToastAction[]; close?: ToastAction; timer?: ToastTimer }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useToastSwipe(ref, close?.onClick)
+  const buttons = close === undefined ? actions : [...actions, close]
   const content = (
     <>
       <span className="toast__source">
@@ -89,7 +94,7 @@ export function Toast({ source, icon, title, body, href, actions, timer }: { sou
           },
         }
   return (
-    <div className="toast" role="status" {...holds}>
+    <div ref={ref} className={`toast${close === undefined ? '' : ' toast--swiped'}`} role="status" {...holds}>
       {href === undefined ? (
         <div className="toast__main">{content}</div>
       ) : (
@@ -97,9 +102,9 @@ export function Toast({ source, icon, title, body, href, actions, timer }: { sou
           {content}
         </a>
       )}
-      {actions.length > 0 && (
+      {buttons.length > 0 && (
         <div className="toast__actions">
-          {actions.map((action) => (
+          {buttons.map((action) => (
             <button key={action.label} type="button" className="button button--small toast__action" onClick={action.onClick}>
               {action.label}
             </button>

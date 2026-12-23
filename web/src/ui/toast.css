@@ -35,6 +35,11 @@
   transform: none;
 }
 
+/* A swiped toast goes past the slot's sides; its height is still cut by the slot as that shuts. */
+.toast-slot > .ui-fold__clip {
+  overflow: visible clip;
+}
+
 .toast-slot .ui-fold-list__item {
   padding: 0 var(--toast-shade-side) var(--toast-shade-below);
 }
@@ -58,6 +63,11 @@
   color: var(--fg);
   box-shadow: var(--shadow-popover);
   pointer-events: auto;
+}
+
+/* Sideways the finger swipes the toast away (`toastSwipe.ts`); up and down it still scrolls the page. */
+.toast--swiped {
+  touch-action: pan-y pinch-zoom;
 }
 
 /* The time left of a toast that goes by itself: full at the start, empty at the timeout, standing while held. */

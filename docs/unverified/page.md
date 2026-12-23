@@ -357,6 +357,12 @@ A chat whose session named an address of `localhost`, in its words or in a comma
 
 **What to check:** in a project with the package off, let a session start a dev server and give its address. The offer comes over the field, in no other chat of the project and on the second device in the same chat; ✕ takes it off both and a restart does not bring it back. In another project press the button and ask the session to open the site: its tab shows beside the chat. Do the same with a session on another machine. **If it is wrong:** no offer shows, or one names an address that is no site of the session: turn `browser` on in the project's packages, or close the offer with ✕.
 
+## A toast swiped away on a real phone (BTN-2248)
+
+A finger takes a toast to either side and it closes as by "Close" ([`docs/design/blocks.md`](../design/blocks.md), "Toast"). Unit tests cover the distance, the flick, the edge and a second finger; headless Chromium, WebKit and Firefox showed the movement ([verified](../verified/page.md)). Not seen: a thumb on a phone, whose flick is shorter and less level than a script's; the phone's own "Back" from the edge beside a toast that is almost as wide as the screen.
+
+**What to check:** in Chrome on Android and Safari on an iPhone, with a toast on the page: flick it off to each side, take it a little and let go, scroll the page by a finger that starts on it, press its buttons, and swipe "Back" from the screen's edge over it. **If it is wrong:** the toast comes back after a flick, leaves while the page is scrolled, or the page goes back instead: press "Close".
+
 ## A list of choices as a sheet on a phone (BTN-2247)
 
 On a phone a `Select` opens as a sheet from the bottom ([`docs/design/fields.md`](../design/fields.md)). Its look and motion were seen in emulated phones only, which have no keyboard of their own. Not seen: the sheet over a real keyboard, a tap by a real finger, a finger pulling the sheet or scrolling a long list in it in Safari.

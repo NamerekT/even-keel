@@ -57,8 +57,8 @@ export function MachineArrivalToast() {
                 openAdd(arrived.id)
               },
             },
-            { label: t.machines.close, onClick: () => setArrived(null) },
           ]}
+          close={{ label: t.machines.close, onClick: () => setArrived(null) }}
         />
       )}
     </ToastPresence>
