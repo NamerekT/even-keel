@@ -10,6 +10,7 @@ import { formatElapsed, formatMoment, formatTokens } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { accountName } from '../accountName.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { Segmented } from '../stats/common.js'
 import { formatUsd } from '../stats/format.js'
 import { shortModel } from '../ui/modelLabel.js'
@@ -114,6 +115,8 @@ function ChangelogDialog({ project, milestone, onClose }: DialogProps) {
       if (alive.current) setBusy(null)
     }
   }
+  // Not in `run`: "open" runs as the dialog opens, within the press of the button that opened it.
+  const press = (op: Op) => whilePressed(() => run(op))
 
   useEffect(() => {
     alive.current = true
@@ -267,7 +270,7 @@ function ChangelogDialog({ project, milestone, onClose }: DialogProps) {
                 aria-disabled={nothingDone || undefined}
                 aria-busy={busy === 'draft'}
                 onClick={() => {
-                  if (!nothingDone) void run('draft')
+                  if (!nothingDone) void press('draft')
                 }}
               >
                 {t.changelog.draft}
@@ -281,13 +284,13 @@ function ChangelogDialog({ project, milestone, onClose }: DialogProps) {
               <span className="add-package__spacer" />
               {missing > 0 && (
                 <Tipped tip={frozen !== null ? t.changelog.addFrozenTip : t.changelog.addTip} inline>
-                  <button type="button" className="button" disabled={!idle} onClick={() => void run('add')}>
+                  <button type="button" className="button" disabled={!idle} onClick={() => void press('add')}>
                     {t.changelog.add(missing)}
                   </button>
                 </Tipped>
               )}
               {frozen === null && (
-                <button type="button" className="button" disabled={!idle} onClick={() => void run('again')}>
+                <button type="button" className="button" disabled={!idle} onClick={() => void press('again')}>
                   {t.changelog.again}
                 </button>
               )}
@@ -303,7 +306,7 @@ function ChangelogDialog({ project, milestone, onClose }: DialogProps) {
                     className="button button--primary"
                     disabled={version.written !== null || !idle}
                     aria-busy={busy === 'write'}
-                    onClick={() => void run('write')}
+                    onClick={() => void press('write')}
                   >
                     {t.changelog.write}
                   </button>

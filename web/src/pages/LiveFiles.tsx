@@ -9,18 +9,20 @@ import { DownloadLine } from './Download.js'
 export function FileAskCard({ ask, onGive }: { ask: FileAsk; onGive: (files: File[]) => Promise<void> }) {
   const words = t.session.chat.live
   const picker = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
+  // The choice comes from the browser's window, not from a press, so which button spins is kept here.
+  const [sending, setSending] = useState<'files' | 'none' | null>(null)
+  const busy = sending !== null
   const [failure, setFailure] = useState<Notice | null>(null)
   const title = words.ask(ask.multiple)
   const give = async (files: File[]) => {
-    setBusy(true)
+    setSending(files.length > 0 ? 'files' : 'none')
     setFailure(null)
     try {
       await onGive(files)
     } catch (error) {
       setFailure(noticeOf(error))
     } finally {
-      setBusy(false)
+      setSending(null)
     }
   }
   return (
@@ -32,10 +34,10 @@ export function FileAskCard({ ask, onGive }: { ask: FileAsk; onGive: (files: Fil
         </div>
       )}
       <div className="permission__actions">
-        <button type="button" className="button" disabled={busy} onClick={() => void give([])}>
+        <button type="button" className="button" disabled={busy} aria-busy={sending === 'none' || undefined} onClick={() => void give([])}>
           {t.common.cancel}
         </button>
-        <button type="button" className="button button--primary" disabled={busy} aria-busy={busy || undefined} onClick={() => picker.current?.click()}>
+        <button type="button" className="button button--primary" disabled={busy} aria-busy={sending === 'files' || undefined} onClick={() => picker.current?.click()}>
           {words.choose}
         </button>
       </div>

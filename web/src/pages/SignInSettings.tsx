@@ -6,6 +6,7 @@ import { formatAgo, formatClock, formatFullTime, formatStamp } from '../format.j
 import { say, t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { Band } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { FoldRows, FoldSlot } from '../ui/Fold.js'
@@ -64,7 +65,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
     setBusy(true)
     setFailure(null)
     try {
-      await step()
+      await whilePressed(step)
       after()
     } catch (error) {
       const refusal = noticeOf(error)

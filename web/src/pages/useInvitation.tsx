@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { InviteMade, InviteView } from '../../../src/access/view.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { InviteDialog, type TypedOrigin } from './InviteDialog.js'
 import type { AuthPost } from './passkey.js'
 
@@ -33,7 +34,7 @@ export function useInvitation(post: AuthPost, changed: () => void): Invitation {
     if (made === null) return
     setFailure(null)
     try {
-      await post(`auth/invites/${name}`, { id: made.id })
+      await whilePressed(() => post(`auth/invites/${name}`, { id: made.id }))
       setMade(null)
       changed()
     } catch (error) {
@@ -48,7 +49,7 @@ export function useInvitation(post: AuthPost, changed: () => void): Invitation {
   const again = async () => {
     setFailure(null)
     try {
-      await create()
+      await whilePressed(create)
     } catch (error) {
       setFailure(noticeOf(error))
     }

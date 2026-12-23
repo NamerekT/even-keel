@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { language, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import type { ChainBlock } from '../state.js'
 import { ClockIcon, CloseIcon, PlusIcon, StopIcon } from '../ui/icons.js'
 import type { Rail } from '../ui/look.js'
@@ -136,7 +137,7 @@ export function StopChooser({ row, rails, until, onPut, onCancel }: ChooserProps
   const put = async (moment: Date | null) => {
     if (busy) return
     setBusy(true)
-    const refused = await onPut(moment === null ? null : moment.toISOString())
+    const refused = await whilePressed(() => onPut(moment === null ? null : moment.toISOString()))
     setBusy(false)
     setError(refused)
   }

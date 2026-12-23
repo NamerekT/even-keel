@@ -2,6 +2,7 @@ import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import { recoverMail, rememberUpload } from './mailRecovery.js'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
+import { whilePressed } from '../live/press.js'
 import { draftKey, draftOfCopy, isBlank, readDraft, withBlocks, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
 import { draftCopyOf, keepDraftCopy } from './draftText.js'
 import { inMemory, unreadable } from './fileCopy.js'
@@ -297,5 +298,5 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   const message = useMemo(() => messageText(draft.text, blocks), [draft.text, blocks])
   const outgoing = useMemo(() => outgoingOf(draft.files, blocks), [draft.files, blocks])
   return { ...draft, blocks, message, outgoing, sending, setText: entry.setText, keepBlock: entry.keepBlock, dropBlock: entry.dropBlock, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false, keep = false) =>
-    entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep) }
+    whilePressed(() => entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep)) }
 }

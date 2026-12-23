@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { CheckIcon, CloseIcon } from '../ui/icons.js'
@@ -80,7 +81,7 @@ export function useWrite(onDone: () => void) {
   const { query } = useLive()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Notice | null>(null)
-  const run = async (name: string, body: Record<string, unknown>) => {
+  const run = (name: string, body: Record<string, unknown>) => whilePressed(async () => {
     setBusy(true)
     setFailure(null)
     try {
@@ -90,7 +91,7 @@ export function useWrite(onDone: () => void) {
       setFailure(noticeOf(reason))
       setBusy(false)
     }
-  }
+  })
   return { busy, failure, run }
 }
 

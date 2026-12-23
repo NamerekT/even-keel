@@ -3,6 +3,7 @@ import type { Notice } from '../../../src/notice/notice.js'
 import type { TaskCard as Card, SubtaskRef } from '../../../src/tracker/card.js'
 import { PRIORITIES, type TaskPriority, type TaskStatus } from '../../../src/tracker/model.js'
 import { localized, say, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import { Select } from '../ui/Select.js'
@@ -205,7 +206,7 @@ export function MilestoneField({ card, editor }: { card: Editable; editor: CardE
           cancel={t.card.edit.carryNo}
           busy={editor.busy}
           safe
-          onConfirm={() => void carryOn()}
+          onConfirm={() => void whilePressed(carryOn)}
           onClose={() => setCarry(null)}
         />
       )}

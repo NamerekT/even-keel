@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { JoinView } from '../../../src/access/view.js'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { FoldSlot } from '../ui/Fold.js'
 import { KeyIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
@@ -82,7 +83,7 @@ export function InviteJoin({
     if (!signedIn) void follow()
   }, [])
 
-  const add = async () => {
+  const add = () => whilePressed(async () => {
     setBusy(true)
     setRefusal(null)
     try {
@@ -94,7 +95,7 @@ export function InviteJoin({
     } finally {
       setBusy(false)
     }
-  }
+  })
 
   return (
     <main className="sign-in">

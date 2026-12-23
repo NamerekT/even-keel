@@ -357,6 +357,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
                 type="button"
                 className="button button--primary"
                 disabled={moving || refused !== null}
+                aria-busy={move.on || undefined}
                 onClick={() => void move.land(() => send('task/ready', { task: card.id })).then((ok) => ok && onChanged())}
               >
                 {t.card.ready}
@@ -369,6 +370,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
                 type="button"
                 className="button"
                 disabled={moving}
+                aria-busy={move.on || undefined}
                 onClick={() => void move.land(() => send('task/unready', { task: card.id })).then((ok) => ok && onChanged())}
               >
                 {t.card.unready}

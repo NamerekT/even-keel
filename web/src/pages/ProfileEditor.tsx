@@ -5,6 +5,7 @@ import { freeName, MAX_PROFILE_NAME, sameProfile, type ProfileFields, type RunPr
 import { offeredProviders } from '../accounts.js'
 import { sayAtField, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
 import { Select } from '../ui/Select.js'
@@ -124,7 +125,7 @@ export function ProfileEditor({ target, onSaved, onOwn, onClose }: Props) {
       title={own ? text.ownTitle : target.kind === 'edit' ? text.title(target.profile.name) : text.newTitle}
       className="profile-dialog"
       onClose={onClose}
-      onSubmit={() => void save()}
+      onSubmit={() => void whilePressed(save)}
       failure={problem !== null && placed === null ? problem : null}
       busy={busy}
       foot={

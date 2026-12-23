@@ -5,6 +5,7 @@ import type { EvenKeelState, SharedForm } from '../../../src/state.js'
 import { readinessOf } from '../accounts.js'
 import { accountName } from '../accountName.js'
 import { language, say, t } from '../i18n/index.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { ownProjects } from '../state.js'
 import { Card } from '../ui/blocks.js'
@@ -119,13 +120,13 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
   const gitHeld = step === 'git' && !gitStepReady(shared.defaultGit, state.git)
   // Quick's Git step has its No instead: a skip would drop the step from Quick's line.
   const skippable = OPTIONAL_STEPS.includes(step) && (ahead === null || gitHeld) && !(step === 'stats' && own > 0) && !(step === 'git' && quickLine)
-  const skip = !skippable ? undefined : () => void skipped()
+  const skip = !skippable ? undefined : () => void whilePressed(skipped)
   const held = gitHeld || (step === 'agent' && !facts.agentReady)
   // The Git and agent steps are parts of their own, each in its card with a dot, as in the project wizard (BTN-603).
   const parts = step === 'agent' || step === 'git'
   const body =
     step === 'start' ? (
-      <StartStep state={state} mode={mode} asks={line.slice(1)} agentPick={facts.agentPick} save={save} sending={sending} onMode={setPicked} onChangeAgent={() => void changeAgent()} />
+      <StartStep state={state} mode={mode} asks={line.slice(1)} agentPick={facts.agentPick} save={save} sending={sending} onMode={setPicked} onChangeAgent={() => void whilePressed(changeAgent)} />
     ) : (
       <StepBody step={step} state={state} save={save} sending={sending} onDone={done} onPicked={() => void onward(true)} />
     )
@@ -135,7 +136,7 @@ export function SetupPage({ state }: { state: EvenKeelState }) {
       <WizardFoot
         back={previous === null ? undefined : { to: stepPath(previous), label: t.setup.back }}
         skip={skip === undefined ? undefined : { label: t.setup.skip, onSkip: skip }}
-        next={ahead === null ? undefined : { label: t.setup.nextTo(t.setup.steps[ahead]), onNext: () => void onward(), disabled: sending || held }}
+        next={ahead === null ? undefined : { label: t.setup.nextTo(t.setup.steps[ahead]), onNext: () => void whilePressed(onward), disabled: sending || held }}
       />
     </>
   )

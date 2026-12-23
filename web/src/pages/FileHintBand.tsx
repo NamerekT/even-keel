@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 import { Band, CommandBlock } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
@@ -94,7 +95,7 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
     setTrying(true)
     setRefused(null)
     try {
-      await onRetry()
+      await whilePressed(onRetry)
     } catch (error) {
       setRefused(noticeOf(error))
     } finally {
@@ -111,7 +112,7 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
       action={
         <>
           {hint.is === 'offer' && (
-            <button type="button" className="button button--small" disabled={landing.on} onClick={() => void landing.land(() => send('packages/project', { project, name: hint.name, choice: 'on' }))}>
+            <button type="button" className="button button--small" disabled={landing.on} aria-busy={landing.on || undefined} onClick={() => void landing.land(() => send('packages/project', { project, name: hint.name, choice: 'on' }))}>
               {words.turnOn}
             </button>
           )}

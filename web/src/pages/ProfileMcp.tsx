@@ -3,6 +3,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { ProfileKindView, ProfileView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { Band, SectionLabel } from '../ui/blocks.js'
 import { HelpTip } from './settingsParts.js'
 
@@ -131,7 +132,7 @@ export function ProfileMcp({ kind, profile, body, values, blank, grant, onGrant,
         <p className="profile-mcp__state">{t.profiles.mcp.dropped}</p>
       ) : null}
       {waiting === null && warning !== undefined && (
-        <Band tone="warn" action={<button type="button" className="button button--small" onClick={() => void connect()}>{t.profiles.mcp.again}</button>}>
+        <Band tone="warn" action={<button type="button" className="button button--small" onClick={() => void whilePressed(connect)}>{t.profiles.mcp.again}</button>}>
           {say(warning)}
         </Band>
       )}
@@ -145,7 +146,7 @@ export function ProfileMcp({ kind, profile, body, values, blank, grant, onGrant,
             {t.profiles.mcp.cancel}
           </button>
         ) : warning === undefined && (
-          <button type="button" className="button button--small" onClick={() => void connect()}>
+          <button type="button" className="button button--small" onClick={() => void whilePressed(connect)}>
             {fresh || stored !== undefined ? t.profiles.mcp.again : t.profiles.mcp.connect}
           </button>
         )}

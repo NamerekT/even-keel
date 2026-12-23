@@ -4,6 +4,7 @@ import type { CheckResult, ProfileKindView, ProfileView } from '../../../src/sta
 import { say, t } from '../i18n/index.js'
 import type { RightsUse } from '../i18n/ru.js'
 import { useLive } from '../live/context.js'
+import { whilePressed } from '../live/press.js'
 import { Field } from '../tools/AddPackage.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { SectionLabel } from '../ui/blocks.js'
@@ -217,7 +218,7 @@ function FieldsStep({ kind, profile, stress, host, onBack, onGitlab, onClose, on
     setBusy(true)
     setFailure(null)
     try {
-      return await action()
+      return await whilePressed(action)
     } catch (error) {
       setFailure(noticeOf(error))
       return null
@@ -334,7 +335,7 @@ function FieldsStep({ kind, profile, stress, host, onBack, onGitlab, onClose, on
         <button type="button" className="button" disabled={busy} onClick={() => void run(check)}>
           {t.profiles.check}
         </button>
-        <button type="submit" className="button button--primary" disabled={busy} aria-busy={busy || undefined}>
+        <button type="submit" className="button button--primary" disabled={busy}>
           {t.profiles.save}
         </button>
       </footer>
