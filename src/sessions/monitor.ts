@@ -114,7 +114,10 @@ export class SessionMonitor {
       const shown = approval === null || waiting ? tracked : { ...tracked, agent: { ...tracked.agent, status: 'waiting' as const, waitingFor: 'permission prompt' } }
       const email = this.options.emailOf(account)
       const copyOf = this.holds.copyOf(tracked.agent.sessionId)
-      const told = { ...toView(task, shown, remote, email, now, windowOf, approval), ...(copyOf !== undefined && { copyOf }) }
+      const asked = tracked.transcript.summary().ask
+      // Until the resume returns, the agent's list still has the stopped turn while the new one writes the transcript (BTN-2355).
+      const anew = asked !== null && tracked.agent.state === 'stopped' && this.holds.asksAnew(tracked.agent.sessionId, asked.id)
+      const told = { ...toView(task, shown, remote, email, now, windowOf, approval, anew), ...(copyOf !== undefined && { copyOf }) }
       const refused = tracked.transcript.summary().apiError
       // The chat's sign-in card starts a sign-in into this folder and tells a later refusal by its time (BTN-2024).
       // With no e-mail to tell, the folder is what still names the session's account (BTN-2116).
@@ -328,6 +331,7 @@ function toView(
   now: number,
   windowOf: (model: string) => number | null,
   approval: Ask | null,
+  anew: boolean,
 ): SessionView {
   const summary = transcript.summary()
   const model = agent.model ?? summary.model
@@ -340,7 +344,7 @@ function toView(
     now,
   })
   // `ask_user` does not wait for its answer: the question is the user's once the turn that asked it is over (BTN-2138).
-  const early = agent.status === 'busy' && asksThroughTasks(runsOn)
+  const early = (agent.status === 'busy' || anew) && asksThroughTasks(runsOn)
   const ask = present ? (approval ?? (early ? null : summary.ask) ?? agent.ask ?? null) : null
   const lamp = lampOf(present ? agent : undefined, summary.apiError?.kind ?? null, now)
   return {

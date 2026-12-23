@@ -88,6 +88,11 @@ export class ResumeHolds {
     return ask === null || ask === turn.ask
   }
 
+  /** Whether `ask` came from the turn a resume is bringing up: a held session showed another question, or none, when it began. */
+  asksAnew(sessionId: string, ask: string): boolean {
+    return this.held(sessionId) && ask !== (this.turns.get(sessionId)?.ask ?? null)
+  }
+
   /** Drops the holds of sessions live again after their resume, the turns the daemon shows working, and the expired ones. */
   sweep(live: (sessionId: string) => boolean, working: (sessionId: string) => boolean = () => false): void {
     for (const [sessionId, hold] of this.holds) {

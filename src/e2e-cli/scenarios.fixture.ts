@@ -233,6 +233,7 @@ export function chainOnRealCli(kit: CliKit): void {
       await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: TURN_LIMIT_MS })
       expect(notes.calls).toEqual([expect.objectContaining({ args: { text: 'from ABC-1' }, headers: expect.objectContaining({ authorization: 'Bearer token-1' }) })])
       expect(asked('ABC-1').find((request) => request.tools.some((tool) => tool.endsWith('_note')))?.tools.filter((tool) => tool.endsWith('_note'))).toHaveLength(1)
+      await playedOut('ABC-1')
     })
 
     it("holds the merge until the project's check passes, by the agent-bridge plugin's hook", async () => {
