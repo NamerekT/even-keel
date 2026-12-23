@@ -35,7 +35,12 @@ export interface PackageGroup {
   packages: PackageView[]
 }
 
-/** By source: Even Keel's own plugins, then the other marketplaces by name, MCP servers last; no empty group. */
+/** What a group's head calls the source of its packages. */
+export function groupTitle(group: Pick<PackageGroup, 'kind' | 'marketplace'>): string | null {
+  return group.kind === 'marketplace' ? group.marketplace : t.packages.group[group.kind]
+}
+
+/** By source:Even Keel's own plugins, then the other marketplaces by name, MCP servers last; no empty group. */
 export function packageGroups(packages: PackageView[], own: string | null): PackageGroup[] {
   const sorted = shownPackages({ packages } as PackagesView)
   const by = new Map<string, PackageView[]>()

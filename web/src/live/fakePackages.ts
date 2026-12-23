@@ -94,6 +94,10 @@ export function fakePackages(projects: string[], mode: string | null): PackagesV
     const servers = ['tasks', 'logbook', 'secrets', 'context7', 'figma', 'browser', 'cloudflare', 'gitlab', 'grafana', 'jira', 'linear', 'notion', 'paperless', 'postgres', 'redis', 'sentry', 'slack', 'stripe', 'supabase', 'vercel']
     catalog.packages.push(
       ...servers.map((name, index) => ({ ...base, name: `${name}@example`, kind: 'plugin' as const, version: '1.0.0', default: index < 5, settings: {}, servers: [name], extras: false, keys: [] })),
+      // Names met twice, which the menu tells apart by their source (BTN-2350): in two marketplaces, one of a long name, and as an MCP server.
+      { ...base, name: 'github@example', kind: 'plugin', version: '1.0.0', default: false, settings: {}, servers: ['github'], extras: false, keys: [] },
+      { ...base, name: 'browser@example-company-internal-developer-tools', kind: 'plugin', version: '1.0.0', default: false, settings: {}, servers: ['browser'], extras: false, keys: [] },
+      { ...base, name: 'gitlab', kind: 'mcp', version: '1.0.0', default: false, settings: {}, servers: ['gitlab'], extras: false, keys: [] },
     )
   }
   if (mode === 'empty') {

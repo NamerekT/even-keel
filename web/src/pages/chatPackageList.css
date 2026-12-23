@@ -89,13 +89,33 @@
   line-height: 1.2;
 }
 
+.chat-packages__title {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
 /* Cut with an ellipsis, the descenders still drawn under the 1.2 line box. */
-.chat-packages__label {
+.chat-packages__label,
+.chat-packages__origin {
   overflow: clip;
   overflow-clip-margin: 0.4em;
-  font-size: var(--text-14);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The source gives up its width first: the name is cut only where it does not fit alone. */
+.chat-packages__label {
+  flex: none;
+  max-width: 100%;
+  font-size: var(--text-14);
+}
+
+.chat-packages__origin {
+  min-width: 0;
+  margin-left: var(--space-6);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
 }
 
 .chat-packages__state {
