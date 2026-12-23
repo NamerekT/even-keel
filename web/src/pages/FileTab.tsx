@@ -9,6 +9,7 @@ import { canCopy, useCopied } from '../ui/useCopied.js'
 import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind } from './feedFiles.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { useDownload } from './Download.js'
+import { FileHintBand } from './FileHintBand.js'
 import type { TabViewProps } from './useChatPanel.js'
 import { useFileStart, type FileRead } from './useFileStart.js'
 import './liveTab.css'
@@ -71,7 +72,10 @@ export function FileTab({ tab, onClose }: TabViewProps) {
           <SessionMarkdown text={start.text} />
         </div>
       ) : (
-        <PageView html={start.text} name={source.name} />
+        <>
+          <FileHintBand tab={tab} onClose={onClose} />
+          <PageView html={start.text} name={source.name} />
+        </>
       )}
     </TabFrame>
   )

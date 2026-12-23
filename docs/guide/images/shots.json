@@ -74,6 +74,12 @@
       "selector": "dialog[open]"
     },
     {
+      "id": "browser-tab",
+      "route": "/p/ABC?panel=live&content=en#ABC-5",
+      "steps": [{ "click": ".panel__actions .button" }, { "wait": "1500" }],
+      "selector": "dialog[open]"
+    },
+    {
       "id": "accounts-panel",
       "route": "/p/ABC?account=rows&content=en",
       "steps": [{ "click": ".account-block__toggle" }, { "wait": "#account-panel" }],

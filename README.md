@@ -63,6 +63,7 @@ It runs next to your repositories, on your own subscription, through the unmodif
 - **A session per task**, in its own git worktree or, without git, in the project's folder. It does the task and merges; Even Keel closes it and starts the next.
 - **Several machines** can take a project's tasks at once; the agents settle the merge conflicts between them. [A machine of a hub](docs/guide/hub-machine.md).
 - **Questions reach you**: a session stops only for a question or a decision, which reaches you on the page, in the tracker or on your phone. In **unattended mode** for nights, a task that needs your answer is left with the question and the chain moves on.
+- **A browser beside the chat:** watch the site a session works on, live, and step in yourself, from a phone too. [The browser tab](docs/guide/browser-tab.md).
 - **Usage limits.** A spent 5-hour or weekly limit is waited out: the session resumes after the reset while its prompt cache is warm, or a fresh one takes over.
 - **A full context.** A session past its threshold writes a handoff note for a fresh one — or leaves it to the agent's own auto-compaction, for a project in its settings or for one task by the label `Break | compaction`; the statistics compare what each cost.
 - **Agents:** Claude Code, Codex, OpenCode or GitHub Copilot. One `CLAUDE.md` or `AGENTS.md` reaches every one of them.

@@ -155,6 +155,25 @@
   color-scheme: light;
 }
 
+.file-band {
+  position: relative;
+  padding-right: 52px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  font-size: var(--text-13);
+}
+
+/* In the corner at any width: beside a wrapped button it would read as that button's own. */
+.file-band .file-band__close {
+  position: absolute;
+  top: 4px;
+  right: var(--space-8);
+}
+
+.file-band__error {
+  color: var(--error-fg);
+}
+
 .file-view__empty {
   margin: auto;
   color: var(--fg-muted);

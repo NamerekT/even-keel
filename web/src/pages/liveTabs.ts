@@ -14,6 +14,8 @@ export interface TabHostState {
   session: string
   /** `ChatPanelState.chat`. */
   chat: string
+  /** The project whose packages the session gets; absent — not known. */
+  project?: string
   /** The session works on the machine of the hub, which may be the person's own. */
   onHub: boolean
 }
@@ -23,11 +25,11 @@ export const TabHost = createContext<TabHostState | null>(null)
 export const useTabHost = () => useContext(TabHost)
 
 /** The host of a chat's tabs. `machine` — where a project chat works; a task's session is looked up by its `task`. */
-export function useHostedTabs(state: EvenKeelState | null, { session, chat, task, machine, takes }: { session: string; chat: string; task?: string; machine?: string; takes: boolean }): TabHostState | null {
+export function useHostedTabs(state: EvenKeelState | null, { session, chat, project, task, machine, takes }: { session: string; chat: string; project?: string; task?: string; machine?: string; takes: boolean }): TabHostState | null {
   const place = machine ?? (task === undefined ? undefined : state?.taskSessions?.[task]?.find((run) => run.sessionId === session)?.machine)
   const onHub = place === undefined || place === state?.ownMachine
   // Only a chat that takes a message shows the tabs of its session (`tabPlace` of the service).
-  return useMemo(() => (takes ? { session, chat, onHub } : null), [takes, session, chat, onHub])
+  return useMemo(() => (takes ? { session, chat, onHub, ...(project !== undefined && { project }) } : null), [takes, session, chat, onHub, project])
 }
 
 /** The names a tab has by itself, not given by the agent for what is in it. */
@@ -95,7 +97,7 @@ export const tabWays = {
   install: (session: string): Promise<unknown> => ask('/api/tab/engine', { session }),
 }
 
-/** Why a tab did not open, by its name, until the tab on the page shows it. */
+/** Why a tab did not open, by its name, until the tab on the page shows it; of a file's tab, by its `ref`. */
 const refusals = new Map<string, Notice>()
 
 const refusalKey = (session: string, name: string) => `${session} ${name}`
@@ -103,6 +105,8 @@ const refusalKey = (session: string, name: string) => `${session} ${name}`
 export function takeRefusal(session: string, name: string): Notice | null {
   return refusals.get(refusalKey(session, name)) ?? null
 }
+
+export const keepRefusal = (session: string, name: string, why: Notice): void => void refusals.set(refusalKey(session, name), why)
 
 export const forgetRefusal = (session: string, name: string): void => void refusals.delete(refusalKey(session, name))
 
@@ -114,7 +118,7 @@ export async function newTab(session: string, there: readonly ChatTab[], title: 
     const taken = new Set(there.map(({ ref }) => ref))
     let name = 'tab'
     for (let n = 2; taken.has(name); n++) name = `tab-${n}`
-    refusals.set(refusalKey(session, name), noticeOf(error))
+    keepRefusal(session, name, noticeOf(error))
     return { kind: 'page', ref: name, title }
   }
 }

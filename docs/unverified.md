@@ -459,6 +459,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 514 | [Reading a GitLab project's whole history for the import](unverified/trackers.md#reading-a-gitlab-projects-whole-history-for-the-import-btn-1410) | anyone who moves a project from GitLab to the built-in tracker | the import stops with a reason, a file is passed over, or the change log lacks titles, estimates or links; the project stays on GitLab until the switch | BTN-2334 |
 | 515 | [Reading a Jira project's whole history for the import](unverified/trackers.md#reading-a-jira-projects-whole-history-for-the-import-btn-1409) | anyone who moves a project from Jira to the built-in tracker | the import stops with a reason, a file is passed over, or the change log lacks links, parents, versions or estimates; the project stays on Jira until the switch | BTN-2336 |
 | 516 | [The chat's files in the side panel on real devices and machines](unverified/page.md#the-chats-files-in-the-side-panel-on-real-devices-and-machines-btn-2217) | anyone who opens a text, code, markdown or HTML file of a chat | the tile keeps its icon or the tab stays blank; the file can still be downloaded | — |
+| 517 | [The offer of the browser over an HTML file](unverified/page.md#the-offer-of-the-browser-over-an-html-file-btn-2224) | anyone who opens an HTML file where the session's machine has no browser | the line stays on the download or the offer comes back; the package is turned on in the project's packages | — |
 
 ### Waiting for the event / not checked by choice
 

@@ -186,12 +186,14 @@ interface Props {
   oneTalk?: boolean
   /** Whose tabs the side panel holds (BTN-2219); absent — the task's, or the session's without one. */
   panelKey?: string
+  /** The project whose packages a project chat's session gets; a task's is its own. */
+  packagesOf?: string
   /** The machine of a project chat's session; a task's is known by its runs. */
   machine?: string
 }
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, machine }: Props) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, packagesOf, machine }: Props) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -343,7 +345,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
-  const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, task: chat?.task, machine, takes: canCheck })
+  const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
   const openFile = useOpenFile(side, tabHost)
   const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])
   const paneled = side.shown && !narrow

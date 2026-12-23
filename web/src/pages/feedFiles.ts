@@ -82,7 +82,8 @@ export function sharedFile(share: Share, tool: string, index: number, session: s
   return { ref: fileRef(source), name: source.name, url: fileUrl(source, urls), path, sent: false }
 }
 
-export const fileTab = ({ ref, name }: ChatFile): ChatTab => ({ kind: 'file', ref, title: name })
+/** The tab of an HTML knows its path too: it goes to the session's browser once there is one. */
+export const fileTab = ({ ref, name, path }: ChatFile): ChatTab => ({ kind: 'file', ref, title: name, ...(fileKind(name) === 'html' && { file: { ref, path } }) })
 
 /** The chat the files belong to; `null` — a feed with no window around it: its files are only named or downloaded. */
 export interface ChatFilesState {

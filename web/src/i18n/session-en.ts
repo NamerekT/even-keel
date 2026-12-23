@@ -243,6 +243,16 @@ export const sessionEn = {
       copied: 'Copied',
       empty: 'The file is empty',
       cut: (size: string | null) => `Only the start of the file is shown${size === null ? '' : `, its size is ${size}`}. Download it to see the whole.`,
+      hint: {
+        notLoaded: 'Pictures and styles beside the file are not loaded here.',
+        offer: "A browser on the session's machine shows the page whole. Turning it on downloads Chromium to that machine once, about 130 MB.",
+        turnOn: 'Turn on the browser for this project',
+        close: 'Close',
+        installing: "Chromium is being downloaded to the session's machine; the page then opens in it by itself.",
+        offline: "The session's machine has no browser yet: it cannot reach cdn.playwright.dev. Even Keel tries again every 10 minutes.",
+        failed: "The session's machine has no browser yet: the download failed, the reason is in that machine's log. Even Keel tries again every 10 minutes.",
+        libraries: (library: string) => `The browser on the session's machine cannot start: Linux lacks ${library}. Run on that machine:`,
+      },
     },
     share: {
       title: 'Files from the session',

@@ -142,7 +142,7 @@ export function createFakeSource(search: string): LiveSource {
   // Stats turned off or never chosen answer as the service does, whatever `stats=` asks for.
   const statsMode = () => (current.state?.tally === 'off' ? TALLY_DISABLED : current.state?.tally === null ? TALLY_UNCHOSEN : params.get('stats'))
   const lateReads = fakeLateReads(params.get('read'))
-  if (params.has('panel')) fillPanel(params.get('panel')!)
+  if (params.has('panel')) fillPanel(params.get('panel')!, params.get('content') === 'en')
   let current: LiveSnapshot = {
     state: link === 'connecting' ? null : fakeState(huly, idle, contextTokens, launches, params.get('account'), params.get('limit'), params.get('usage')),
     link,

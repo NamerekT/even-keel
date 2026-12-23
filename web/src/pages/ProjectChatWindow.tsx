@@ -91,6 +91,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
     <TranscriptWindow
       oneTalk
       panelKey={`chat:${chat.id}`}
+      packagesOf={chat.project}
       machine={chat.machine}
       sessionId={chat.sessionId}
       account={chat.account}

@@ -9,7 +9,7 @@ export interface ChatTab {
   title: string
   /** The last address of a page: its tab opens again with it. */
   url?: string
-  /** A page that shows an HTML file of the chat (BTN-2217): the file's own `ref`, and its path to open the page again. */
+  /** An HTML file of the chat, in a page of the browser or in the page's own frame (BTN-2217): the file's own `ref`, and its path to open it in the browser. */
   file?: { ref: string; path: string }
 }
 

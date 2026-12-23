@@ -2,13 +2,30 @@
 
 With the [`browser` package](packages.md#the-browser-package) on, you see the pages a session works on, live, in a panel beside its chat, and can click and type in them yourself: sign in, get past a step the session is stuck on, show it what you mean.
 
+![A task's chat with the panel open beside it: in the chat a line about the session's steps in the browser and a card per page it opened; in the panel a tab "Cart" with its address, the page itself, the session's pointer labelled "Typing into Promo code", and a foot saying the agent drives the tab](images/browser-tab.webp)
+
+There are two uses for it:
+
+- **The site a session works on.** It walks through the site it builds or checks, and you watch it do so and can step in at any moment.
+- **HTML files of a session**, a report or a mock: they open whole, with the pictures and styles beside them ([below](#html-files)).
+
+- [Turning it on](#turning-it-on)
 - [Opening a tab](#opening-a-tab)
 - [Taking the page over](#taking-the-page-over)
 - [Typing, copying and pasting](#typing-copying-and-pasting)
 - [Pointing at a place](#pointing-at-a-place)
 - [Files](#files)
+- [HTML files](#html-files)
 - [On a phone](#on-a-phone)
 - [When there is no picture](#when-there-is-no-picture)
+
+## Turning it on
+
+The browser is off until you turn it on, for each project by itself: the project's settings → **Sessions** → **Project packages**, the switch of `browser`. For one chat alone it is among [the chat's packages](project-chats.md).
+
+Even Keel then downloads Chromium, about 130 MB, to the machine the session runs on. With [several machines](hub-machine.md) each one gets its own, once. The computer or phone you look from needs nothing.
+
+A session already running gets the browser at once or with your next message ([the chat window](chat.md#the-chat-window)).
 
 ## Opening a tab
 
@@ -63,7 +80,20 @@ The two buttons are grey while a question of the session waits for your answer: 
 - **The page asks for a file**, after you or the session pressed its upload button: a card over the page says so. **Choose…** picks files on the device you are looking from.
 - **The page gave a file**: it shows in a row under the page; press it to download it.
 
+## HTML files
+
+An HTML file from the chat opens in the session's browser, with what lies beside it; **Source** over it shows its code.
+
+Where the session's machine has no browser, Even Keel shows the file closed off from everything: its scripts work, but only what is inside the file itself is drawn. A line over it says so:
+
+- **The package is off in the project**: **Turn on the browser for this project** turns it on there and nowhere else, and Chromium is downloaded to the session's machine. The file then opens in the browser by itself.
+- **The package is on, but there is no browser yet**: the line says why. It is still being downloaded, the download failed, or Linux lacks a library, with the command to run on that machine.
+
+✕ closes the line, and in this browser it does not come back for the project unless the reason changes.
+
 ## On a phone
+
+There is nothing to install on the phone: the browser runs on the session's machine, and the phone gets its picture.
 
 The button in the chat's head changes between the chat and the panel. A tap presses and a swipe scrolls the page. The keyboard does not come up by itself when you tap a field: press the keyboard button over the page.
 

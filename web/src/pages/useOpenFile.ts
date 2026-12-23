@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react'
+import { noticeOf } from '../../../src/notice/notice.js'
 import { fileKind, fileTab, type ChatFile } from './feedFiles.js'
-import { tabWays, type TabHostState } from './liveTabs.js'
+import { keepRefusal, tabWays, type TabHostState } from './liveTabs.js'
 import type { ChatPanelState } from './useChatPanel.js'
 
 /**
@@ -17,7 +18,10 @@ export function useOpenFile(panel: Pick<ChatPanelState, 'chat' | 'tabs' | 'open'
     if (there !== undefined) return panel.open(there)
     let tab = fileTab(file)
     if (fileKind(file.name) === 'html' && host !== null && host.session !== '') {
-      const page = await tabWays.open(host.session, { file: file.path }).catch(() => null)
+      const page = await tabWays.open(host.session, { file: file.path }).catch((error) => {
+        keepRefusal(host.session, file.ref, noticeOf(error))
+        return null
+      })
       if (page !== null) tab = { kind: 'page', ref: page, title: file.name, file: { ref: file.ref, path: file.path } }
     }
     // The window may show another chat by now, whose panel it is not for.

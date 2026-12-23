@@ -1,8 +1,9 @@
 import type { FilesState, PagePicker, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
 import type { Box, PlaceMark, PlaceSpot, TabPlace } from '../../../src/browser/place.js'
-import { fail, notice, type Notice } from '../../../src/notice/notice.js'
+import { NoticeError, notice, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { shownAddress, tabWays } from '../pages/liveTabs.js'
+import { withEnglishContent } from './fakeEnglish.js'
 import type { TabWatch, TabWatchOptions } from './tab.js'
 
 const OPEN_MS = 400
@@ -16,6 +17,9 @@ const DELIVERY = ['Самовывоз', 'Почта', 'Сегодня вечер
 
 const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
 const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
+/** The tab the HTML file of `fakeShare` opens in. */
+const REPORT = 'report'
+const REPORT_PAGE: PageState = { ...EMPTY, url: 'http://0f3a9c.localhost:4790/report.html', title: 'Отчёт' }
 
 /** The left edge of what `paint` draws, and the width of its field. */
 const sideOf = (width: number): number => Math.max(16, width * 0.06)
@@ -66,6 +70,9 @@ const OVER: Record<string, Notice> = {
   crashed: notice('browser.tabCrashed', { name: 'main' }),
   noEngine: notice('browser.noEngine', {}),
   engineOffline: notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }),
+  html: notice('browser.noEngine', {}),
+  htmlOffline: notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }),
+  htmlLibraries: notice('browser.noEngine', {}, { cause: notice('browser.noLibraries', { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps chromium-headless-shell' }) }),
   offline: notice('browser.machineOffline', { name: 'laptop' }),
   old: notice('browser.machineOld', { name: 'laptop' }),
 }
@@ -84,7 +91,7 @@ const NO_FILES: FilesState = { ask: null, saved: [] }
 
 /** Where the agent goes, in shares of the page. */
 const WAY: Omit<TabCursor, 'n'>[] = [
-  { x: 0.3, y: 0.32, act: 'click', name: 'Лампа настольная' },
+  { x: 0.3, y: 0.16, act: 'click', name: 'Лампа настольная' },
   { x: 0.4, y: 0.62, act: 'type', name: 'Промокод' },
   { x: 0.82, y: 0.88, act: 'click', name: 'Оплатить' },
   { x: 0.7, y: 0.18, act: 'hover', name: null },
@@ -95,24 +102,43 @@ const REAL = 'real'
 
 export const isLiveMode = (mode: string): boolean => mode === REAL || Object.hasOwn(PAGES, mode) || Object.hasOwn(OVER, mode)
 
+/** The states of the line over an HTML in the isolated frame (BTN-2224): the chat opens on that file. */
+export const isHtmlMode = (mode: string): boolean => mode.startsWith('html')
+
+/** What is painted and told, in English under `?content=en`. */
+let word = <T>(value: T): T => value
+
 /** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
-export function fakeLiveTab(mode: string): void {
+export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
-  let ready = !Object.hasOwn(OVER, mode)
+  if (english) word = withEnglishContent
+  const over = OVER[mode]
+  const lacksEngine = over?.code === 'browser.noEngine'
+  // The other reasons are of the tab `main` alone.
+  let ready = over === undefined
+  let downloading = false
   let opened = 0
-  tabWays.watch = (options) => (ready ? fakeWatch(mode, options) : refusedWatch(OVER[mode]!, options))
-  tabWays.open = async (_session, { tab } = {}) => {
+  const installing = () => new NoticeError(notice('browser.noEngine', {}, { cause: notice('browser.installing', {}) }))
+  tabWays.watch = (options) => (ready || options.tab === REPORT ? fakeWatch(mode, options) : refusedWatch(over!, options))
+  tabWays.open = async (_session, { tab, file } = {}) => {
     await wait(OPEN_MS)
+    if (file !== undefined) {
+      if (!ready && lacksEngine) throw downloading ? installing() : new NoticeError(over)
+      return REPORT
+    }
     if (tab === undefined) {
-      if (mode === 'old') throw fail('browser.machineOld', { name: 'laptop' })
+      if (mode === 'old') throw new NoticeError(over!)
       return `tab-${++opened + 1}`
     }
-    if (!ready && mode.toLowerCase().includes('engine')) throw fail('browser.noEngine', {}, { cause: notice('browser.installing', {}) })
+    if (!ready && lacksEngine) throw installing()
     ready = true
     return tab
   }
   tabWays.install = async () => {
     await wait(OPEN_MS)
+    // The reasons of the line stay: nothing a press does brings a library or the network.
+    if (isHtmlMode(mode) && over?.cause !== undefined) return {}
+    downloading = true
     setTimeout(() => (ready = true), INSTALL_MS)
     return {}
   }
@@ -134,21 +160,21 @@ function thingAt({ x, y }: { x: number; y: number }, { width, height }: { width:
   const side = sideOf(width)
   const inside = (box: Box) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
   const things = [
-    { name: 'Оплатить', role: 'button', on: '#pay', box: { x: width - side - 150, y: height - 70, width: 150, height: 44 } },
-    ...GOODS.map((name, index) => ({ name: `${name} ${(index + 2) * 340} ₴`, role: 'listitem', on: `li:nth-of-type(${index + 1})`, box: { x: side, y: 90 + index * 54 - scroll, width: width - side * 2, height: 46 } })),
+    { name: word('Оплатить'), role: 'button', on: '#pay', box: { x: width - side - 150, y: height - 70, width: 150, height: 44 } },
+    ...GOODS.map((name, index) => ({ name: `${word(name)} ${(index + 2) * 340} ₴`, role: 'listitem', on: `li:nth-of-type(${index + 1})`, box: { x: side, y: 90 + index * 54 - scroll, width: width - side * 2, height: 46 } })),
   ]
-  return things.find(({ box }) => inside(box)) ?? { name: 'Корзина', role: 'document', on: 'body', box: { x: 0, y: 0, width, height } }
+  return things.find(({ box }) => inside(box)) ?? { name: word('Корзина'), role: 'document', on: 'body', box: { x: 0, y: 0, width, height } }
 }
 
 /** `anchor` holds the place's box on the painted page itself: that page never changes. */
 function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: { width: number; height: number }, scroll: number, url: string): TabPlace {
   const thing = thingAt({ x, y }, size, scroll)
   const box = area === undefined ? thing.box : { x, y, ...area }
-  const items = GOODS.map((name, index) => ({ name, at: 113 + index * 54 - scroll })).filter(({ at }) => at > box.y && at < box.y + box.height)
+  const items = GOODS.map((name, index) => ({ name: word(name), at: 113 + index * 54 - scroll })).filter(({ at }) => at > box.y && at < box.y + box.height)
   return {
     of: area === undefined ? 'element' : 'area',
     url,
-    title: 'Корзина — Магазин',
+    title: word('Корзина — Магазин'),
     scroll: { x: 0, y: scroll },
     page: size,
     box,
@@ -164,8 +190,8 @@ function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: {
 
 function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onState }: TabWatchOptions): TabWatch {
   // A tab of the person's own is empty in any mode.
-  const own = tab === 'main' ? mode : 'empty'
-  let page: PageState = { ...SHOP, ...PAGES[own] }
+  const own = tab === 'main' ? mode : tab === REPORT ? REPORT : 'empty'
+  let page: PageState = own === REPORT ? REPORT_PAGE : { ...SHOP, ...PAGES[own] }
   let files = FILES[own] ?? NO_FILES
   let size = { width: 800, height: 600 }
   let typed = ''
@@ -192,7 +218,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
   const tell = (next: Partial<PageState>) => {
     page = { ...page, ...next }
     const { picker } = page
-    onPage(picker === null ? page : { ...page, picker: { ...picker, box: { ...picker.box, ...fieldOf(size.width) } } })
+    onPage(word(picker === null ? page : { ...page, picker: { ...picker, box: { ...picker.box, ...fieldOf(size.width) } } }))
   }
   const cursor = (): TabCursor => {
     const at = WAY[step % WAY.length]!
@@ -304,9 +330,21 @@ function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot 
   const text = (value: string, x: number, y: number, px: number, color = '#222222') => {
     to.font = `${px}px system-ui, sans-serif`
     to.fillStyle = color
-    to.fillText(value, x, y)
+    to.fillText(word(value), x, y)
   }
   const side = sideOf(width)
+  if (address.endsWith('/report.html')) {
+    to.fillStyle = '#2a78d6'
+    to.fillRect(0, -scroll, width, 150)
+    text('Отчёт о прогоне', side, 90 - scroll, 34, '#ffffff')
+    // The picture beside the file, which the isolated frame does not load.
+    ;[90, 140, 110, 180, 60, 150].forEach((tall, index) => {
+      to.fillStyle = index === 4 ? '#d2443a' : '#1baf7a'
+      to.fillRect(side + index * 44, 400 - tall - scroll, 32, tall)
+    })
+    text('128 сценариев, 3 упали', side, 440 - scroll, 18)
+    return
+  }
   text('Корзина', side, 60 - scroll, 28)
   GOODS.forEach((name, index) => {
     const y = 90 + index * 54 - scroll
@@ -321,7 +359,9 @@ function paint(canvas: HTMLCanvasElement, address: string, { typed, scroll, dot 
   text(typed === '' ? 'Промокод' : typed, side + 12, field + 25, 16, typed === '' ? '#8a8a8a' : '#222222')
   to.fillStyle = '#2f6f5e'
   to.fillRect(width - side - 150, height - 70, 150, 44)
-  text('Оплатить', width - side - 112, height - 42, 17, '#ffffff')
+  to.textAlign = 'center'
+  text('Оплатить', width - side - 75, height - 42, 17, '#ffffff')
+  to.textAlign = 'start'
   if (dot !== null) {
     to.fillStyle = '#c0392b'
     to.beginPath()
