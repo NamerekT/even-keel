@@ -39,7 +39,7 @@ let live: unknown = null
 vi.mock('../live/context.js', () => ({
   // Every call gives new functions, as the real hook does on each state event.
   useLive: () => ({
-    state: live, transcript, command: async () => {}, deliver: async () => {}, session: async () => null, read: async () => [],
+    state: live, transcript, command: async () => {}, deliver: async () => {}, session: async () => null, read: async () => [], card: async () => null,
     sentFileUrl: () => '/file.png', imageUrl: () => '/image.png', sharedUrl: () => '/shared.png',
     onTranscript: (_id: string, listener: () => void) => { changed = listener; return () => {} },
   }),
@@ -371,6 +371,82 @@ it('a short message of the user has no fold, which would grow from nothing as it
   expect(bubbles[0]!.querySelector('.ui-fold__body')).toBeNull()
   expect(bubbles[0]!.textContent).toBe('Run the tests')
   expect(bubbles[1]!.querySelector('.ui-fold__body--preview')).not.toBeNull()
+})
+
+describe('what the window does with a press, a timer and a title (BTN-2296)', () => {
+  const PANEL_KEY = 'even-keel.chat.taskPanel'
+  const onClose = vi.fn()
+  const onCard = vi.fn()
+  const dialog = () => host.querySelector('dialog.transcript')!
+  const chat: ChatTarget = {
+    project: 'project-1', task: 'BTN-1', session: session(), aside: false, renews: false,
+    scale: { warn: 50, danger: 90 }, answeredAt: null, delivering: false, handover: null,
+  }
+  const drawChat = () => {
+    live = { sessions: [], tasks: [], config: { feeds: {} }, mailbox: {}, diffs: {}, context: { warn: 50, danger: 90 } }
+    return draw(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, chat, task: { key: 'BTN-1', title: 'Tests', project: 'project-1' }, onCard, onClose }))
+  }
+  beforeEach(() => {
+    localStorage.removeItem(PANEL_KEY)
+    onClose.mockReset()
+    onCard.mockReset()
+  })
+  afterEach(() => {
+    localStorage.removeItem(PANEL_KEY)
+    vi.useRealTimers()
+  })
+
+  it("the head's button opens the task panel and closes it", async () => {
+    await drawChat()
+    const toggle = () => host.querySelector<HTMLButtonElement>('.chat__task-toggle')!
+    const panel = () => host.querySelector('.chat-task:not(.chat-task--leaving)')
+    expect(panel()).toBeNull()
+    await act(async () => toggle().click())
+    expect(panel()).not.toBeNull()
+    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+    await act(async () => toggle().click())
+    expect(panel()).toBeNull()
+    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it("the panel's button closes the chat and opens the task's card", async () => {
+    await drawChat()
+    await act(async () => host.querySelector<HTMLButtonElement>('.chat__task-toggle')!.click())
+    await act(async () => host.querySelector<HTMLButtonElement>('.chat-task__foot button')!.click())
+    expect(onCard.mock.calls).toEqual([['BTN-1']])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([['a live session is read again every 5 seconds', true, 3], ['a finished session is read once', false, 1]])('%s', async (_name, runs, reads) => {
+    vi.useFakeTimers()
+    tick(50)
+    transcript.mockClear()
+    await draw(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: runs, onClose }))
+    expect(transcript).toHaveBeenCalledTimes(1)
+    for (let turn = 0; turn < 2; turn++) await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    expect(transcript).toHaveBeenCalledTimes(reads)
+  })
+
+  it('only a chat that takes an answer is laid out as a chat', async () => {
+    await drawChat()
+    expect(dialog().classList.contains('transcript--chat')).toBe(true)
+    await draw(createElement(TranscriptWindow, { key: 'read', sessionId: 'session-1', account: null, live: true, onClose }))
+    expect(dialog().classList.contains('transcript--chat')).toBe(false)
+  })
+
+  it.each([['a title to rename', { rename: async (name: string) => name }], ['a title to read', {}]])('a starting chat keeps the title it opened with until its first message is in the transcript: %s', async (_name, head) => {
+    tick(50)
+    transcript.mockResolvedValue({ lines: [], turn: null })
+    const first: FeedLine = { kind: 'prompt', at, text: 'Sort the shelves' }
+    const named = (title: string) => draw(createElement(TranscriptWindow, { sessionId: 'session-1', account: null, live: true, task: { key: 'chat-1', title }, initialPrompt: first, foot: () => null, onClose, ...head }))
+    const title = () => host.querySelector('.transcript__title')!.textContent
+    await named('New chat')
+    await named('Shelves')
+    expect(title()).toBe('New chat')
+    transcript.mockResolvedValue({ lines: [first], turn: null })
+    await act(async () => changed())
+    expect(title()).toBe('Shelves')
+  })
 })
 
 const late = () => fail('machine.readLate', { seconds: 60 })
