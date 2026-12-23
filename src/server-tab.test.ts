@@ -1,5 +1,9 @@
+import { once } from 'node:events'
 import { rmSync } from 'node:fs'
+import { request, type IncomingMessage } from 'node:http'
 import { Readable } from 'node:stream'
+import { json } from 'node:stream/consumers'
+import { pipeline } from 'node:stream/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { serverFixture } from '../test/server.fixture.js'
 import { BIG, bytes, grown, hashOf } from './browser/files.fixture.js'
@@ -155,13 +159,16 @@ describe("the page's end of a watched tab", () => {
     const response = await fetch(`${fixture.base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     return { status: response.status, body: (await response.json()) as { tab?: string; notice?: { code: string } } }
   }
-  const upload = (watch: string, ask: string, name: string, body: BodyInit, size?: number) =>
-    fetch(`${fixture.base}/api/tab/file?${new URLSearchParams({ watch, ask, name })}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/octet-stream', ...(size !== undefined && { 'content-length': String(size) }) },
-      body,
-      duplex: 'half',
-    } as RequestInit)
+  const fileUrl = (watch: string, ask: string, name: string) => `${fixture.base}/api/tab/file?${new URLSearchParams({ watch, ask, name })}`
+  const upload = (watch: string, ask: string, name: string, body: BodyInit) =>
+    fetch(fileUrl(watch, ask, name), { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body })
+  /** Sends a file as it is made. Not by `fetch`: on Node 24 the first streamed body of a process stays in memory whole until it is sent. */
+  const stream = async (watch: string, ask: string, name: string, size: number): Promise<[number | undefined, unknown]> => {
+    const sent = request(fileUrl(watch, ask, name), { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'content-length': size } })
+    const answered = once(sent, 'response') as Promise<[IncomingMessage]>
+    const [[response]] = await Promise.all([answered, pipeline(Readable.from(bytes(size)), sent)])
+    return [response.statusCode, await json(response)]
+  }
 
   it('tells the page what the tab asks for and what it gave', async () => {
     const page = await watch()
@@ -172,11 +179,9 @@ describe("the page's end of a watched tab", () => {
 
   it("carries a person's large file to the tab as it comes, then the choice", async () => {
     const page = await watch()
-    let response!: Response
-    const more = await grown(async () => {
-      response = await upload(page.id(), 'ask-1', 'отчёт 1.bin', Readable.toWeb(Readable.from(bytes(BIG))) as ReadableStream, BIG)
-    })
-    expect([response.status, await response.json()]).toEqual([200, { file: 'file-1' }])
+    let answer: unknown
+    const more = await grown(async () => void (answer = await stream(page.id(), 'ask-1', 'отчёт 1.bin', BIG)))
+    expect(answer).toEqual([200, { file: 'file-1' }])
     expect(tab.given).toEqual([{ ask: 'ask-1', name: 'отчёт 1.bin', size: BIG, hash: await hashOf(bytes(BIG)) }])
     expect(more).toBeLessThan(BIG / 2)
     expect(await post('/api/tab/files', { watch: page.id(), ask: 'ask-1', files: ['file-1'] })).toEqual({ status: 200, body: {} })

@@ -22,18 +22,27 @@ export async function hashOf(body: AsyncIterable<Uint8Array> | Iterable<Uint8Arr
 }
 
 setFlagsFromString('--expose-gc')
-const collect = runInNewContext('gc') as () => void
+const gc = runInNewContext('gc') as () => void
+/** Twice: V8 frees the buffers of one collection in the background, and the next one waits for that. */
+const collect = () => (gc(), gc())
+/** Growth below this is taken as read, garbage and all: a collection on every look slows the work several times. */
+const SMALL = BIG / 4
 
-/** What `work` adds at its peak to what this process holds outside the heap, where the bytes of a file lie; garbage does not count. */
+/** What `work` adds at its peak to what this process holds outside the heap, where the bytes of a file lie; garbage past `SMALL` does not count. */
 export async function grown(work: () => Promise<void>): Promise<number> {
-  const held = () => (collect(), process.memoryUsage().arrayBuffers)
-  const before = held()
-  let peak = before
-  const timer = setInterval(() => (peak = Math.max(peak, held())), 20)
+  const outside = () => process.memoryUsage().arrayBuffers
+  collect()
+  const before = outside()
+  let peak = 0
+  const look = () => {
+    if (outside() - before > SMALL) collect()
+    peak = Math.max(peak, outside() - before)
+  }
+  const timer = setInterval(look, 5)
   try {
     await work()
   } finally {
     clearInterval(timer)
   }
-  return peak - before
+  return peak
 }
