@@ -79,17 +79,17 @@
 }
 
 .forge--working .forge__hammer {
-  animation: forge-strike var(--motion-blink) ease-in-out infinite;
+  animation: forge-strike var(--motion-blink) ease-in-out infinite var(--endless);
 }
 
 .forge--working .forge__spark {
-  animation: forge-spark var(--motion-blink) linear infinite;
+  animation: forge-spark var(--motion-blink) linear infinite var(--endless);
 }
 
 /* Flares on every blow: the left smith's at 42% of the cycle, the right one's half a cycle later. */
 .forge--working .forge__ingot {
   filter: drop-shadow(0 0 1.2px var(--lamp-error));
-  animation: forge-glow calc(var(--motion-blink) / 2) linear infinite;
+  animation: forge-glow calc(var(--motion-blink) / 2) linear infinite var(--endless);
 }
 
 .forge--working .forge__smith--right * {

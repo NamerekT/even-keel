@@ -21,6 +21,16 @@ The header, the banners and `/status` are in [`header.md`](header.md); the home 
 - **A poll of the page** goes through `later` or `every` of `web/src/live/background.ts`, never a bare `setTimeout` or `setInterval`: on a phone in the background it waits, and runs at once on the return if it was due.
 - **The blocked service.** When `src/start.ts` could not migrate the storage, the service serves only the page: `/api/events` sends one `blocked` event with the reason (`LiveSnapshot.blocked`) and the page shows only the banner `app.blocked` (`docs/chain/state.md`, "State files and the schema version").
 
+## What one update costs
+
+`useLive()` gives the whole snapshot, so every component that calls it renders on every patch, its children with it, several times a second while sessions work. Most of the page may do so; what is long or drawn many times over may not (EKR-255):
+
+- **A row of a long list** goes through `still(Component, moving?)` (`web/src/ui/still.tsx`): it is drawn again only when its plain data changed by value. Handlers (`on…`) are always called as last given. `moving` names the rows drawn every time because they show how long something lasts, such as a chain row with a session. A row whose text depends on today's date takes the day as a prop (`CardJournal`). So wrapped are the rows of the chain, of the archive and of the card's journal.
+- **Inside such a row** read the state with `useLivePart(select)` (`web/src/live/context.tsx`), never `useLive`. `select` returns a part as it stands in the state, not a new object: a part no patch names keeps its identity.
+- **Markdown** is parsed once per text (`markdownOf` in `CardText.tsx`).
+- **The keys of a moving window** of lines must not hold the line's place in it, or every new line builds the whole feed anew (`feedKeys.ts`).
+- **An attribute of `<html>`** is written only when it changes: the browser restyles every element even for the same value (`setLanguage`).
+
 ## What the state holds
 
 - **A finished session.** One the chain does not wait on goes with an empty `feed` and `action` (`wireGetState`), and the page shows neither (`showsAction`). The rest stays: the card of a closed task shows its last session.

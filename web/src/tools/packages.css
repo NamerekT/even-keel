@@ -80,7 +80,7 @@
   border-color: var(--lamp-working);
   border-right-color: transparent;
   opacity: 1;
-  animation: spin var(--motion-spin) linear infinite;
+  animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -330,7 +330,7 @@
   border: 2px solid var(--lamp-working);
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin var(--motion-spin) linear infinite;
+  animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
 @media (prefers-reduced-motion: reduce) {

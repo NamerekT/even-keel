@@ -69,7 +69,7 @@
 .ci--running .ci-dot,
 .ci-status-dot--running {
   background: var(--lamp-working);
-  animation: blink var(--motion-blink) ease-in-out infinite;
+  animation: blink var(--motion-blink) ease-in-out infinite var(--endless);
 }
 
 /* A run that failed without a runner ever taking it: grey as a run that never started. */

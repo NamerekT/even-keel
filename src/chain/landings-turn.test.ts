@@ -157,6 +157,35 @@ describe('The landing turn of a project across machines (BTN-1583)', () => {
     expect(context.log.filter((line) => line.includes('ABC-2 waits to land'))).toEqual([])
   })
 
+  it('lands nothing of a carry whose release commit is not in main yet, and lands it once merged, by hand too (EKR-248)', async () => {
+    const release = 'd'.repeat(40)
+    const main = new Set<string>()
+    // The carry's branch has own commits in main, which say nothing of the release commit.
+    const context = pool(undefined, async (_project, _id, _local, commit) => (commit === undefined ? [COMMIT] : main.has(commit) ? [commit] : []))
+    context.dispatcher.state.active[0]!.current!.task = 'XYZ-CARRY'
+    context.dispatcher.state.ci.XYZ = { carry: { task: 'XYZ-CARRY', into: 'ABC', at: '2026-09-26T11:00:00.000Z', commit: release, commits: 2, report: 'a.ts conflicts' } }
+    context.live['XYZ-CARRY'] = 's1'
+    context.shell.add('XYZ-CARRY')
+    context.handoffs['XYZ-CARRY'] = { ...handoff('XYZ-CARRY', 's1'), lastMessage: 'The tests run in the background.' }
+    await step(context)
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.calls).toEqual(['ABC-2'])
+    expect(context.log.filter((line) => line.includes('waits to land'))).toEqual([])
+    expect(context.dispatcher.state.active[0]?.current).toMatchObject({ task: 'XYZ-CARRY', merge: { state: 'unmerged' } })
+
+    context.settle('ABC-2', { state: 'landed', commit: COMMIT })
+    await settled(context)
+    expect(context.calls).toEqual(['ABC-2'])
+
+    main.add(release)
+    context.clock.now = new Date(context.clock.now.getTime() + RECHECK_MS)
+    context.dispatcher.check()
+    await context.dispatcher.idle()
+    expect(context.calls).toEqual(['ABC-2', 'XYZ-CARRY'])
+    expect(context.dispatcher.state.active[0]?.current?.merge?.state).toBe('merged')
+  })
+
   it('asks the checkout again a minute after a turn found unmerged: a merge made by hand lands', async () => {
     let commits: string[] = []
     const context = pool(undefined, async (_project, id) => (id === 'ABC-1' ? commits : []))

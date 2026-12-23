@@ -115,7 +115,7 @@
   border-radius: var(--radius-control);
   background: linear-gradient(100deg, var(--surface-muted) 35%, var(--surface) 50%, var(--surface-muted) 65%);
   background-size: 300% 100%;
-  animation: shimmer var(--motion-skeleton) linear infinite;
+  animation: shimmer var(--motion-skeleton) linear infinite var(--endless);
 }
 
 .markdown__picture--loading:not([width]) {

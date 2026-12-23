@@ -1,7 +1,7 @@
 import { isCarryName, isFixName } from '../chain/fix.js'
 import { isLaunch } from '../chain/launches.js'
 import type { LaunchEntry } from '../chain/model.js'
-import type { ContinuedWhy, LoggedPackageProblem } from '../notice/en.js'
+import type { ContinuedWhy, LoggedPackageProblem, SessionAbout } from '../notice/en.js'
 import { secretNames } from '../secret-requests/outcome.js'
 import { notice, withoutDetails, type Notice } from '../notice/notice.js'
 import type { EvenKeelState, FeedView, PackageProblem, ProjectPackages } from '../state.js'
@@ -232,6 +232,7 @@ function missingStatusDrafts(state: WatchInput): [string, EventDraft][] {
 
 function draftOf(event: PageEvent, relative: RelativeOf, repo?: string): EventDraft {
   if (event.kind === 'limit') return { level: 'warning', notice: notice('eventLog.limit', { project: event.project }), place: { view: 'project', project: event.project } }
+  if (event.kind === 'hold') return aboutSession(event.project, event.task, (about) => notice(event.credit ? 'eventLog.creditHeld' : 'eventLog.limitHeld', about))
   if (event.kind === 'red' || event.kind === 'ciRed') {
     const params = { project: event.project, commit: event.commit, cis: event.cis }
     return event.kind === 'red'
@@ -252,6 +253,13 @@ function draftOf(event: PageEvent, relative: RelativeOf, repo?: string): EventDr
     notice: event.files > 0 ? notice('eventLog.uncommitted', params) : notice('eventLog.unmerged', params),
     place: event.backlog ? { view: 'backlog', project: event.project } : { view: 'task', project: event.project, task: event.task },
   }
+}
+
+/** A warning about a running task's session; a fix of main or a carry has no task, so it names the project (BTN-781). */
+function aboutSession(project: string, task: string, said: (about: SessionAbout) => Notice): EventDraft {
+  if (isFixName(task)) return { level: 'warning', notice: said({ project, own: 'fix' }), place: { view: 'project', project } }
+  if (isCarryName(task)) return { level: 'warning', notice: said({ project, own: 'carry' }), place: { view: 'project', project } }
+  return { level: 'warning', notice: said({ task }), place: { view: 'task', project, task } }
 }
 
 /**
@@ -355,14 +363,15 @@ function projectsOf(raw: RawSettings): Map<string, Record<string, unknown>> {
  * The entry of a session launched, from the launch log; its releases and outcomes are no launch. A fix of main or a
  * carry has no task: its entry names the project (BTN-781). A task's entry with a `previous` session is the same
  * session going on, or a new one in its place by a handoff (BTN-853). A pull request opened on the session's mark is
- * no launch: the task is out for review (BTN-863). Of the releases only unattended mode's own skip has an entry, with
- * how the last message of `session` begins.
+ * no launch: the task is out for review (BTN-863); nor is a stop Even Keel made on a spent allowance (EKR-246). Of the
+ * releases only unattended mode's own skip has an entry, with how the last message of `session` begins.
  */
 export function launchDraft(entry: LaunchEntry, session?: SkippedSession): EventDraft | null {
   const { project, task, sessionId, previous, reason, cause } = entry
   const place = { view: 'task', project, task } as const
   if (reason === 'skip' && entry.unanswered === true) return skipDraft(entry, session)
   if (reason === 'opened') return { level: 'info', notice: notice('eventLog.reviewOpened', { task }), place }
+  if (reason === 'limitStop') return aboutSession(project, task, (about) => notice('eventLog.limitStopped', about))
   if (!isLaunch(entry)) return null
   if (isFixName(task)) return { level: 'info', notice: notice('eventLog.fixLaunch', { project }), place: { view: 'project', project } }
   if (isCarryName(task)) return { level: 'info', notice: notice('eventLog.carryLaunch', { project }), place: { view: 'project', project } }

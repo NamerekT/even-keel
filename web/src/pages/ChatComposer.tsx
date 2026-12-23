@@ -56,6 +56,8 @@ interface Props {
   aside: boolean
   /** The chain runs another task: the answer is kept for this one's turn (BTN-2187); `answer` — what is kept already. */
   held?: ChainBlock['held']
+  /** Even Keel stopped the session on a spent allowance and goes on with it by itself (EKR-246). */
+  limited: boolean
   /** The chain runs the task, so a reply may go to a new session instead (BTN-757); `false` — a session left after its chain stopped. */
   renews: boolean
   /** "Accept as answer" is offered (BTN-885): the session's last message may close the task. */
@@ -82,7 +84,7 @@ interface Props {
  * card hides the field until it is answered or skipped, and the draft outlives it unsent. A reply is sent while the
  * session waits, or mid-turn straight in when it steers and into its mailbox when its hooks listen.
  */
-export function ChatComposer({ project, task, owner, closed, session, aside, held, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
+export function ChatComposer({ project, task, owner, closed, session, aside, held, limited, renews, accepts, mail, answered, onSent, handing, onRenew, restore, handle, status }: Props) {
   const command = useRef<CommandTextHandle>(null)
   const replies = useRef<RepliesHandle>(null)
   const menu = useChatMenu(project, task, session.agent)
@@ -142,7 +144,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
   const keeps = held !== undefined && !midTurn
-  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside)
+  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside, limited)
   const disabled = locked !== null || sending || sent.on
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)

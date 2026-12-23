@@ -201,7 +201,7 @@
 .basement__sway {
   display: block;
   transform-origin: inherit;
-  animation: basement-sway 5s ease-in-out infinite alternate;
+  animation: basement-sway 5s ease-in-out infinite alternate var(--endless);
 }
 
 .basement__piece--right .basement__sway {

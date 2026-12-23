@@ -173,6 +173,8 @@
   --motion-night: 0.8s;
   /* The chat window going along with the iPhone's keyboard, by a film of its own movement. */
   --motion-keyboard: 0.36s;
+  /* The play state of every endless animation: paused under a modal window (`data-endless` below, ui/windowStack.ts). */
+  --endless: running;
 
   /* Something gone quiet as a whole, still there to open: a chat card whose cache went cold (BTN-2069). */
   --opacity-faded: 0.5;
@@ -211,6 +213,15 @@
   /* A QR code stays black on white in both themes: a phone's camera reads an inverted one badly. */
   --qr-bg: #ffffff;
   --qr-fg: #000000;
+}
+
+[data-endless='paused'] {
+  --endless: paused;
+}
+
+/* The window on top, inside a lower one too. */
+[data-endless='running'] {
+  --endless: running;
 }
 
 :root[data-theme='dark'] {

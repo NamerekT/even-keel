@@ -167,4 +167,17 @@ describe('a red main of several CIs', () => {
     expect(pageEvents(input)[0]).toMatchObject({ cis: ['forgejo'] })
     expect(failures(true, true, 'def5678')).toHaveLength(2)
   })
+
+  it('sees a running task its agent refused on the limit once a refusal, not a temporary error or a stop told by the journal (EKR-246)', () => {
+    const hold = { at: '2026-12-22T15:48:00Z', account: 'main', resetsAt: '2026-12-22T17:00:00Z', lastReplyAt: null, then: 'relay', acted: null }
+    const held = (limit: object, task = 'ABC-1') => pageEvents({ ...none, chain: { ...none.chain, active: [chain({ current: { task, sessionId: 's1', since: hold.at, limit: { ...hold, ...limit } } })] } })
+    const event = { key: 'hold|p1|ABC-1|2026-12-22T15:48:00Z', kind: 'hold', project: 'p1', task: 'ABC-1', credit: false }
+    expect(held({})).toEqual([event])
+    expect(held({ resetsAt: null })).toEqual([event])
+    expect(held({ credit: true })).toEqual([{ ...event, credit: true }])
+    expect(held({ transient: true })).toEqual([])
+    expect(held({ acted: 'relay' })).toEqual([])
+    expect(held({ overage: { session: {}, stopped: false } })).toEqual([])
+    expect(held({ overage: { session: {}, stopped: true } })).toEqual([])
+  })
 })

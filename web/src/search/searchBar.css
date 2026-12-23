@@ -374,7 +374,7 @@
   border: 2px solid var(--fg-muted);
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin var(--motion-spin) linear infinite;
+  animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
 .search__empty {
@@ -513,7 +513,7 @@
 }
 
 .search-target {
-  animation: search-wink var(--motion-blink) ease-in-out infinite;
+  animation: search-wink var(--motion-blink) ease-in-out infinite var(--endless);
 }
 
 .search-target-out {

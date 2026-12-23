@@ -21,7 +21,8 @@ export const overageTexts = localized((each) => each === 'ru' ? overageRu : over
 export function setLanguage(next: Language): void {
   language = next
   t = MESSAGES[next]
-  if (typeof document !== 'undefined') document.documentElement.lang = next
+  // Every render of the page comes here, and a write of the same value restyles every element all the same (EKR-255).
+  if (typeof document !== 'undefined' && document.documentElement.lang !== next) document.documentElement.lang = next
 }
 
 let labels: Readonly<Record<string, string>> = {}

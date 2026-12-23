@@ -7,6 +7,7 @@ import type { ArchiveView } from '../ui/archive.js'
 import { ResetsBadge } from '../ui/BlockMetrics.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { Lamp } from '../ui/Lamp.js'
+import { still } from '../ui/still.js'
 import { ArchiveCounts, Divider, SubtasksChip } from './ChainDivider.js'
 import { Forge } from './Forge.js'
 import type { ArchiveBusy } from '../ui/archiveFeed.js'
@@ -84,7 +85,7 @@ export function ChainArchive({ archive, switcher, bump, focus, rowSearch, busy, 
 }
 
 /** A row of the unfolded archive: one quiet line, its context resets and its milestone, named only where the milestone changes. */
-function ArchivedRow({ block, search, milestone, focused }: { block: ChainBlock; search: string | undefined; milestone: string | null; focused: boolean }) {
+const ArchivedRow = still(function ArchivedRow({ block, search, milestone, focused }: { block: ChainBlock; search: string | undefined; milestone: string | null; focused: boolean }) {
   return (
     <li {...pressBlock} id={block.id} className={`archived archived--${block.lamp}${focused ? ' archived--focus' : ''}`} data-block={block.id}>
       <span className="archived__head">
@@ -104,7 +105,7 @@ function ArchivedRow({ block, search, milestone, focused }: { block: ChainBlock;
       </span>
     </li>
   )
-}
+})
 
 /** The feed's first row: the archive line, the view switch at its right. */
 function TopRow({ switcher, children }: { switcher: ReactNode; children: ReactNode }) {

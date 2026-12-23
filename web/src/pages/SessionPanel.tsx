@@ -41,6 +41,7 @@ import { spentHeld, type LimitRefusal } from './limitMessages.js'
 import { CacheFact, ContextFact, ModelFact, TipValue, TokensFact } from './SessionFacts.js'
 import { useTaskHistory } from './taskHistory.js'
 import { CarryWait } from './CarryWait.js'
+import { feedKeys } from './feedKeys.js'
 import { useFeedPin } from './feedPin.js'
 import './facts.css'
 
@@ -98,6 +99,13 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
     project: taskProject(state, block.id),
     closed: !block.open,
     ...(block.subtasks !== undefined && { parent: true }),
+    runs: block.sessions,
+    hold: block.limit,
+    onSession: (id) => {
+      const current = chat && id === sessionId
+      setOpened(current ? null : (block.sessions.find((run) => run.sessionId === id) ?? null))
+      setChatting(current)
+    },
   }
 
   const waitingCarry = waitsToCarry(block)
@@ -728,6 +736,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
   const [whole, setWhole] = useState(false)
   const open = onChat ?? (() => setWhole(true))
   const marks = minuteMarks(lines.map((line) => line.at))
+  const keys = feedKeys(lines)
 
   useLayoutEffect(pin, [lines])
 
@@ -762,7 +771,7 @@ function Feed({ lines, sessionId, account, live, task, onChat }: FeedProps) {
           }}
         >
           {lines.map((line, index) => (
-            <li key={`${line.at}-${index}`} className={`feed__line feed__line--${line.peer === undefined ? line.kind : 'peer'}`}>
+            <li key={keys[index]} className={`feed__line feed__line--${line.peer === undefined ? line.kind : 'peer'}`}>
               <FeedTime at={line.at} shown={marks[index]!} />
               <FeedText line={line} />
             </li>

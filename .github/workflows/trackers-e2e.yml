@@ -4,9 +4,9 @@ name: Tracker contract
 # BTN-470): one set of cases over each stand of the secret TRACKER_STANDS, each in a test project of its own. A schedule
 # fires only on the default branch, so the night checks out `dev`, the next version; a run by hand takes the branch it is
 # started on. The stands up only on demand (ON_DEMAND below: self-hosted Huly, BTN-1489) are skipped by the night and run
-# alone by hand with `on_demand`, before a release (scripts/huly-contract.sh brings Huly up and down around it). A red
-# night and a red last on-demand run on `dev` each hold every release (scripts/nights-green.sh, checked by publish.yml),
-# told apart by the run's title.
+# alone by hand with `on_demand`, before a release (scripts/huly-contract.sh brings Huly up and down around it). A release
+# needs both runs green on its own commit (scripts/release-checks.ts, asked by publish.yml), told apart by the run's
+# title; a red night on `dev` holds none.
 on:
   schedule:
     - cron: '0 3 * * *'

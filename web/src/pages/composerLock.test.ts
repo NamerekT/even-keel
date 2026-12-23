@@ -43,4 +43,9 @@ describe('lockReason', () => {
   it.each(['finished', 'limit'] as const)('keeps a %s session locked', (lamp) => {
     expect(lockReason({ ...stopped, lamp }, false)).toBe(t.session.chat[lamp])
   })
+
+  it('says of a session Even Keel stopped on the limit that it goes on, not that it is over (EKR-246)', () => {
+    expect(lockReason({ ...stopped, lamp: 'finished' }, false, true)).toBe(t.session.chat.limit)
+    expect(lockReason({ ...stopped, lamp: 'working' }, false, true)).toBe(t.session.chat.working)
+  })
 })

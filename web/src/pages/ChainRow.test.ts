@@ -14,7 +14,7 @@ Object.defineProperties(HTMLElement.prototype, {
   showPopover: { configurable: true, value() {} },
   hidePopover: { configurable: true, value() {} },
 })
-vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }) }))
+vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }), useLivePart: (select: (state: null) => unknown) => select(null) }))
 vi.mock('./sessionStatus.js', () => ({ rowAction: () => ({ text: 'Read src/index.ts' }), lampLabel: () => 'working' }))
 vi.mock('./ActionScreen.js', () => ({ ActionScreen: () => createElement('div', { className: 'block__action' }, 'Read src/index.ts') }))
 // The meter as the row lays it out: the field with the action, the percent at the end under its tip.

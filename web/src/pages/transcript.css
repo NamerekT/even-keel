@@ -400,7 +400,7 @@ button.transcript__chat-key:focus-visible {
 .delivery--delivering .clock__hour {
   transform-box: view-box;
   transform-origin: center;
-  animation: spin var(--motion-tick) linear infinite;
+  animation: spin var(--motion-tick) linear infinite var(--endless);
 }
 
 .delivery--delivering .clock__hour {
@@ -499,6 +499,28 @@ button.transcript__chat-key:focus-visible {
   content: '';
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3q3-3 6 0t6 0' fill='none' stroke='black'/%3E%3C/svg%3E") left center / 12px 6px repeat-x;
   opacity: 0.6;
+}
+
+/* Even Keel stopped the session on a spent allowance (EKR-246): a sentence or two, so it wraps. */
+.transcript__stop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.transcript__stop .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.transcript__stop-text {
+  min-width: 0;
+}
+
+.transcript__stop-link {
+  font-size: inherit;
 }
 
 .transcript__lines .markdown {

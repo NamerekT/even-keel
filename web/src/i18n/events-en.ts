@@ -2,6 +2,9 @@ export const eventsEn = {
   /** The line under a toast's title, by the entry's code; a code without one shows the title alone. */
   hints: {
     'eventLog.limit': 'Switch the account or wait for the reset.',
+    'eventLog.limitHeld': 'The task goes on by itself after the reset or on another account.',
+    'eventLog.creditHeld': 'Top up the key or switch the account: the task then goes on by itself.',
+    'eventLog.limitStopped': 'The task goes on by itself after the reset or on another account.',
     'eventLog.red': 'The next task waits until main is green again.',
     'eventLog.ciRed': 'This CI does not decide whether the chain continues.',
     'eventLog.ask': 'Answer it in the session’s chat window.',

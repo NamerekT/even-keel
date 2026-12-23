@@ -1,6 +1,6 @@
 # The chat: calls, pictures and files
 
-How the feed draws a session's calls, a context compaction, the pictures and videos of the transcript and the files a session sends. The field under the feed is in `composer.md`.
+How the feed draws a session's calls, a context compaction, a stop on a spent allowance, the pictures and videos of the transcript and the files a session sends. The field under the feed is in `composer.md`.
 
 ## Calls in the chat
 
@@ -43,6 +43,15 @@ BTN-1703: a divider across the column, not the user's message — a wave at each
 - **Claude**: `compact_boundary` gives a `compact` feed line with `saved` = `preTokens − postTokens` from its `compactMetadata`, no number without both; the summary the CLI writes next as a `user` row with `isCompactSummary` stays out of the feed, readable only in the transcript file. `/compact` looks the same.
 - **Codex**: its `compacted` line gives the divider without a number.
 - The panel's activity feed shows the same caption, muted. The session's compaction count and its badge are unchanged.
+
+## A stop on a spent allowance
+
+EKR-246: a session Even Keel stopped on a used-up subscription limit (`docs/sessions/limits.md`, "Stopping paid subscription usage") breaks off mid-turn with no word from the agent, so the feed says why in a muted line with `StopIcon` (`LimitStopLine.tsx`, `t.session.chat.limitStop`).
+
+- **Where from.** The `limitStop` entries of the launch log, as `TaskSession.limitStops` (`taskSessions`): the line stays after a restart and after the hold is gone. `withLimitStops` (`web/src/pages/limitStops.ts`) puts each before the first feed entry later than it, else at the end. A resume that made a copy of the session carries its stops along, as its feed has the lines before them.
+- **What it says.** While the task waits after the last stop, the reset from the live hold, or that its time is not known. Once another session took the work over (`LimitStop.next`), its short id as a link that opens that session's chat. After a resume in place, only that the session was stopped.
+- **The field below** says the session hit a limit and Even Keel resumes it, not that it has finished, while the task waits after a stop (`lockReason`, `limited` of `ChatComposer`).
+- **dev:fake**: `?limit=stopped`, both sessions of ABC-5.
 
 ## Messages between sessions
 

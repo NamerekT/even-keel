@@ -165,7 +165,7 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin var(--motion-spin) linear infinite;
+  animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
 .chain__more[aria-busy='true'] {
