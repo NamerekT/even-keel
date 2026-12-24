@@ -172,6 +172,7 @@ export class MachineMoves {
       save,
       blocked: () => context.blocked ?? undefined,
       report: () => context.report ?? undefined,
+      reran: () => context.reran === true,
       promptLanguage: () => context.language,
       mainBranch: () => context.mainBranch,
       pullRequests: () => context.pullRequests,

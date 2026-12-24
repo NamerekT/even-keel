@@ -14,6 +14,8 @@ export interface MoveDeps extends Pick<DispatcherDeps, 'machine' | 'journal' | '
   blocked: (project: string, task: string) => Notice | undefined
   /** The report of the red main or the carry a fix or carry session works on, for its handoff. */
   report: (task: string) => string | undefined
+  /** The task is a fix whose failed jobs were already rerun once (`SessionFix.reran`), for its handoff. */
+  reran: (task: string) => boolean
   /** The task's newest handoff note the hub keeps (BTN-1046); absent or `undefined` — none. */
   note?: (task: string) => NoteText | undefined
 }

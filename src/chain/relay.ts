@@ -6,6 +6,7 @@ import { WARM_CACHE_MS } from '../sessions/cache.js'
 import { fill } from '../sessions/prompt.js'
 import { messageNoteOf, type FeedLine } from '../sessions/transcript.js'
 import type { TaskBrief } from '../tracker/source.js'
+import { isCarryName, isFixName } from './fix.js'
 import { PROMPTS, type HandoffReason, type UnattendedGit } from './prompts.js'
 
 export type { HandoffReason } from './prompts.js'
@@ -288,6 +289,7 @@ export function failedOf(session: HandoffSession): FailedSession {
  * stands alone, otherwise the session's last steps follow it. Without one a note file the checkpoint names is pointed at.
  * `logbook` — the session to read and its machine, when the project brings the logbook package (BTN-1781): the prompt
  * names it for `session_find`/`session_read` instead of the transcripts' paths, which hold only on that machine.
+ * `reran` — for a fix, as in `fixPrompt`.
  */
 export function handoffPrompt(
   task: string,
@@ -300,11 +302,12 @@ export function handoffPrompt(
   git = true,
   kept: string | null = null,
   logbook: { sessionId: string; machine: string } | null = null,
+  reran = false,
 ): string {
   const text = PROMPTS[language]
   const lines = [fill`${task}`, '', text.why[reason], git ? text.workdir(session.workdir) : text.plain.folder(session.workdir)]
   if (git && session.branch !== null) lines.push(text.branch(session.branch))
-  lines.push(!git ? text.plain.answer : pullRequests ? text.pullRequest(main) : text.cleanup(main))
+  lines.push(git ? endRules(task, language, main, pullRequests, reran) : text.plain.answer)
   if (logbook !== null) lines.push(text.logbook(logbook.sessionId, logbook.machine))
   else if (session.transcript !== null) lines.push(text.transcript(session.transcript))
   for (const empty of failed) lines.push(text.failed(empty.error, logbook === null ? empty.transcript : null))
@@ -318,6 +321,14 @@ export function handoffPrompt(
   const repeated = kept !== null && session.lastMessage !== null && messageNoteOf(session.lastMessage) === kept.trim()
   if (session.lastMessage !== null && !repeated) lines.push('', text.lastMessage, '', fill`${session.lastMessage.slice(0, HANDOFF_MESSAGE)}`)
   return lines.join('\n') + '\n'
+}
+
+/** How the work ends, by the session's name: a fix and a carry have no task and merge by themselves in PR mode too (BTN-2407). */
+function endRules(task: string, language: Language, main: string, pullRequests: boolean, reran: boolean): string {
+  const text = PROMPTS[language]
+  if (isFixName(task)) return text.fixRules(main, reran)
+  if (isCarryName(task)) return text.carryRules(main)
+  return pullRequests ? text.pullRequest(main) : text.cleanup(main)
 }
 
 /**

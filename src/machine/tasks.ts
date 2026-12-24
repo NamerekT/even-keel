@@ -37,11 +37,18 @@ export function taskMoves(state: ChainState, deps: DispatcherDeps, halt: Halt): 
     const gates = Object.values(state.ci)
     return gates.find((gate) => gate.fix?.task === task)?.fix?.report ?? gates.find((gate) => gate.carry?.task === task)?.carry?.report
   }
-  return deps.machine.moves === undefined ? localMoves(state, deps, halt, reportOf) : new HubMoves(state, deps, deps.machine.moves, halt, reportOf)
+  const own: OwnWork = {
+    report: reportOf,
+    reran: (task) => Object.values(state.ci).some((gate) => gate.fix?.task === task && gate.fix.reran === true),
+  }
+  return deps.machine.moves === undefined ? localMoves(state, deps, halt, own) : new HubMoves(state, deps, deps.machine.moves, halt, own)
 }
 
-function localMoves(state: ChainState, deps: DispatcherDeps, halt: Halt, report: (task: string) => string | undefined): TaskMoves {
-  const moveDeps: MoveDeps = { ...deps, save: () => deps.save(state), blocked: (project, task) => deps.blocked(project, task), report }
+/** What the handoff of a fix or a carry needs of the chain's state. */
+type OwnWork = Pick<MoveDeps, 'report' | 'reran'>
+
+function localMoves(state: ChainState, deps: DispatcherDeps, halt: Halt, own: OwnWork): TaskMoves {
+  const moveDeps: MoveDeps = { ...deps, save: () => deps.save(state), blocked: (project, task) => deps.blocked(project, task), ...own }
   const handovers = new Handovers(state, moveDeps, (chain, error) => halt(chain, error, error.code === 'chain.modelUnavailable'))
   const overage = new OverageStops(moveDeps, (chain, error) => halt(chain, error))
   return {
@@ -71,7 +78,7 @@ class HubMoves implements TaskMoves {
     private readonly deps: DispatcherDeps,
     private readonly port: MovesPort,
     private readonly halt: Halt,
-    private readonly report: (task: string) => string | undefined,
+    private readonly own: OwnWork,
   ) {
     port.onSaved((saved) => this.saved(saved))
   }
@@ -154,7 +161,8 @@ class HubMoves implements TaskMoves {
         ...(logbook === undefined ? {} : { logbook }),
         plain: this.deps.plain?.(task) ?? false,
         ...(this.deps.continueCutOff?.(task) === true && { continueCutOff: true as const }),
-        report: this.report(task) ?? null,
+        report: this.own.report(task) ?? null,
+        ...(this.own.reran(task) && { reran: true as const }),
       },
       args,
     }

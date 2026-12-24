@@ -425,7 +425,7 @@ export class Handovers {
     const kept = note ?? noteFrom(this.deps.note?.(task), source.sessionId)
     const machine = this.deps.logbook?.(task, source.sessionId)
     const logbook = machine === undefined ? null : { sessionId: source.sessionId, machine }
-    const prompt = handoffPrompt(task, from, reason, this.deps.promptLanguage(task), this.deps.mainBranch(task), this.deps.pullRequests?.(task) ?? false, failed, this.deps.plain?.(task) !== true, kept, logbook)
+    const prompt = handoffPrompt(task, from, reason, this.deps.promptLanguage(task), this.deps.mainBranch(task), this.deps.pullRequests?.(task) ?? false, failed, this.deps.plain?.(task) !== true, kept, logbook, this.deps.reran(task))
     // The extra goes last: the page splits a user's message off the end of the prompt (BTN-1281).
     const told = extra === undefined ? prompt + report : `${prompt + report}\n${extra}\n`
     const sessionId = await this.deps.machine.relay(task, from, told, reason)

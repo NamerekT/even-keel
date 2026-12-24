@@ -681,6 +681,21 @@ describe('prompts in English', () => {
     expect(fixPrompt('Broken.', place, 'en', 'main')).not.toContain('already reran')
   })
 
+  it.each(['en', 'ru'] as const)('hands a fix and a carry over with their own rules, PR mode or not: nobody reads a pull request mark of theirs (BTN-2407, %s)', (language) => {
+    const text = PROMPTS[language]
+    for (const pullRequests of [false, true]) {
+      const told = (task: string, reran = false) => handoffPrompt(task, session(), 'limit', language, 'dev', pullRequests, [], true, null, null, reran)
+      for (const task of ['ABC-FIX', 'ABC-FIX.3']) expect(told(task)).toContain(text.fixRules('dev', false))
+      expect(told('ABC-FIX', true)).toContain(text.fixRules('dev', true))
+      for (const task of ['XYZ-CARRY', 'XYZ-CARRY.2']) expect(told(task)).toContain(text.carryRules('dev'))
+      for (const task of ['ABC-FIX', 'XYZ-CARRY']) {
+        expect(told(task)).not.toContain('PULL REQUEST:')
+        expect(told(task)).not.toContain(text.cleanup('dev'))
+      }
+      expect(told('ABC-1')).toContain(pullRequests ? text.pullRequest('dev') : text.cleanup('dev'))
+    }
+  })
+
   it('tells the carry session what to merge, what conflicted, which side wins and how it ends (BTN-369)', () => {
     const facts = { release: 'EKR', branch: 'release/v0.1', into: 'BTN', main: 'dev', ref: 'refs/even-keel/forward/f00d', commit: 'r1r1r1r1r1', commits: 2, files: ['a.ts', 'b.md'] }
     for (const language of ['en', 'ru'] as const) {

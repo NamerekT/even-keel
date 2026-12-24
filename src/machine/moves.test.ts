@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps } from '../chain/model.js'
 import type { HandoffSession, LimitedSession } from '../chain/relay.js'
+import { PROMPTS } from '../chain/prompts.js'
 import { notice, type Notice } from '../notice/notice.js'
 import { bench, PROJECT, REPO, tick } from './remote.fixture.js'
 import { taskMoves } from './tasks.js'
@@ -52,7 +53,7 @@ async function linked(project = PROJECT, brief?: Parameters<typeof bench>[0], no
     machine.end.stop()
     made.hub.stop()
   }
-  return { ...made, ...machine, chain, current, moves, halts, saves: () => saves, stop }
+  return { ...made, ...machine, chainState: state, chain, current, moves, halts, saves: () => saves, stop }
 }
 
 describe('the moves of a task session over the link', () => {
@@ -106,6 +107,18 @@ describe('the moves of a task session over the link', () => {
     expect(named).toEqual([['ABC-1', 'session-1']])
     expect(prompt).toContain('`session-1` on the machine "Laptop"')
     expect(prompt).not.toContain(transcript)
+  })
+
+  it.each([true, undefined])('carries to a fix handed over in PR mode its own rules, a rerun already made: %s (BTN-2407)', async (reran) => {
+    const made = await linked(PROJECT, undefined, undefined, { pullRequests: () => true })
+    stop.push(made.stop)
+    made.chainState.ci = { [PROJECT]: { fix: { task: 'ABC-FIX', at: NOW, commit: 'b1b1b1b', report: 'CI failed.', ...(reran && { reran }) } } } as unknown as ChainState['ci']
+    const relay = vi.fn(async (_task: string, _session: HandoffSession, _prompt: string) => 'session-2')
+    Object.assign(made.local, { relay, locate: async () => session })
+    const handed = made.moves.handOver(PROJECT, 'ABC-FIX', session, 'restart')
+    await tick()
+    expect(await handed).toBe('session-2')
+    expect(relay.mock.calls[0]?.[2]).toContain(PROMPTS.en.fixRules('main', reran === true))
   })
 
   it('puts the note the hub keeps into the handoff prompt only when the handed-over session wrote it (BTN-1046)', async () => {

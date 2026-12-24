@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { notice } from '../notice/notice.js'
 import { done, setup, task, type SetupOptions } from './dispatcher.fixture.js'
 import { afterDone, failedRun, fakeMain } from './maincheck.fixture.js'
+import { PROMPTS } from './prompts.js'
 import type { HandoffSession, LimitedSession } from './relay.js'
 
 const red = { state: 'red', failed: [{ kind: 'forgejo', run: failedRun }] } as const
@@ -639,6 +640,15 @@ describe('Dispatcher and the handover of a fix session', () => {
     expect(relays).toMatchObject([{ kind: 'relay', task: 'ABC-FIX', sessionId: 'session-2', reason: 'checkpoint' }])
     expect(relays[0]?.prompt).toContain('fix main: log')
     expect(dispatcher.state.active[0]?.current).toMatchObject({ task: 'ABC-FIX', sessionId: 'session-3' })
+  })
+
+  it('hands a fix session over with the rule of a rerun already made (BTN-2407)', async () => {
+    const { dispatcher, handoffs, relays } = await fixing()
+    dispatcher.state.ci.ABC!.fix!.reran = true
+    handoffs['ABC-FIX'] = { ...sessionOf('session-2', '2026-09-26T11:50:00.000Z'), checkpoint: '.temp/handoff.md' }
+    dispatcher.check()
+    await dispatcher.idle()
+    expect(relays[0]?.prompt).toContain(PROMPTS.ru.fixRules('main', true))
   })
 
   it('refuses to hand a fix session over without its report, so no session starts', async () => {
