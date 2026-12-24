@@ -2,13 +2,14 @@ import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isMainThread } from 'node:worker_threads'
 import { describe, expect, it } from 'vitest'
-import { excludedEndToEnd, isolatedFiles, needsIsolation, poolOf } from './vitest-scope.js'
+import { excludedEndToEnd, isolatedFiles, needsIsolation } from './vitest-scope.js'
 
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
 
 describe('the test files', () => {
-  it("measure their own thread's CPU time, not that of the process, which on threads is every worker at once", () => {
+  it("measure their own thread's CPU time, not that of the process, which counts the threads beside it", () => {
     const root = fileURLToPath(new URL('..', import.meta.url))
     const files = globSync(['{src,web/src,tally/src,plugins,scripts,deploy,test}/**/*.{test,fixture}.{ts,mjs}'], { cwd: root, exclude: ['**/node_modules/**'] })
     expect(files.length).toBeGreaterThan(1000)
@@ -41,22 +42,9 @@ describe('excludedEndToEnd', () => {
   })
 })
 
-describe('poolOf', () => {
-  it('runs the unit suite on threads on Windows outside CI', () => {
-    expect(poolOf(['run'], 'test', 'win32', undefined)).toBe('threads')
-    expect(poolOf(['run', 'src/chain/'], 'test', 'win32', '')).toBe('threads')
-  })
-
-  it('keeps the default forks for a run that reaches an end-to-end folder', () => {
-    expect(poolOf(['run', 'src/e2e/'], 'test', 'win32', undefined)).toBeUndefined()
-    expect(poolOf(['run', 'src/e2e-cli/opencode.test.ts'], 'test', 'win32', undefined)).toBeUndefined()
-    expect(poolOf(['run'], 'all', 'win32', undefined)).toBeUndefined()
-  })
-
-  it('keeps the default forks on CI and on other systems', () => {
-    expect(poolOf(['run'], 'test', 'win32', 'true')).toBeUndefined()
-    expect(poolOf(['run'], 'test', 'linux', undefined)).toBeUndefined()
-    expect(poolOf(['run'], 'test', 'darwin', undefined)).toBeUndefined()
+describe('the pool', () => {
+  it('runs each worker as a process: on Windows threads leak the pipes of their children to one another (BTN-2425)', () => {
+    expect(isMainThread, 'Keep the forks pool (docs/tests.md, "The unit suite\'s speed").').toBe(true)
   })
 })
 
