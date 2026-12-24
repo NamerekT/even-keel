@@ -1,0 +1,210 @@
+import { randomUUID } from 'node:crypto'
+import { callerKey, callerOfScope, notInApp, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppPresence, type AppRules, type AppUp } from '../browser/app-call.js'
+import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
+import type { SecretAnswer } from '../browser/secret-answer.js'
+
+/** An app that comes back sooner has only lost its line: its tabs and the calls in them go on. */
+const BACK_MS = 15_000
+/** Above the longest call of the browser: one waits up to 10 minutes for a person. */
+const CALL_MS = 11 * 60_000
+
+export interface AppLine {
+  send(down: AppDown): void
+  close(): void
+}
+
+export interface AppsDeps {
+  /** What the app's browser needs of a project. */
+  rulesOf(project: string): AppRules
+  /** Whether the person of the app's device may work in the project. */
+  may(device: string | undefined, project: string): Promise<boolean>
+  /** A kept secret for a tab of a session (`docs/browser/secrets.md`). */
+  secret(ask: Extract<AppUp, { kind: 'secret' }>): Promise<SecretAnswer>
+  /** `cards()` changed. */
+  changed(): void
+  log(line: string): void
+  now?(): number
+  /** Tests. */
+  backMs?: number
+}
+
+type Told = Extract<AppUp, { kind: 'answer' }>
+
+interface App {
+  id: string
+  device: string | undefined
+  line: AppLine | undefined
+  presence: AppPresence | undefined
+  /** When its person last touched the computer. */
+  touched: number
+  /** What is said to it while its line is broken. */
+  waiting: AppDown[]
+  calls: Map<string, { machine: string; done: (answer: Told | undefined) => void }>
+  /** The machines and callers of the secrets it may ask for: those of its calls. */
+  callers: Set<string>
+  cards: ConsentCard[]
+  gone: NodeJS.Timeout | undefined
+}
+
+/** The desktop apps connected to this hub and the tabs of the sessions in them (BTN-2365, `docs/browser/app.md`). */
+export class Apps {
+  private readonly apps = new Map<string, App>()
+  /** The app of each tab, by the machine and the caller, then by the tab's name. */
+  private readonly tabs = new Map<string, Map<string, string>>()
+
+  constructor(private readonly deps: AppsDeps) {}
+
+  /** The app's line is up; what its end calls. */
+  join(id: string, device: string | undefined, line: AppLine): () => void {
+    let app = this.apps.get(id)
+    // An id is the app's own word, and another device with it is another app.
+    if (app !== undefined && app.device !== device) {
+      this.leave(app)
+      app = undefined
+    }
+    const fresh = app === undefined
+    if (app === undefined) {
+      app = { id, device, line: undefined, presence: undefined, touched: 0, waiting: [], calls: new Map(), callers: new Set(), cards: [], gone: undefined }
+      this.apps.set(id, app)
+      this.deps.log('browser: a desktop app is connected')
+    }
+    clearTimeout(app.gone)
+    app.line?.close()
+    app.line = line
+    line.send({ kind: 'hello', fresh })
+    for (const each of app.waiting.splice(0)) line.send(each)
+    const joined = app
+    return () => {
+      if (joined.line !== line) return
+      joined.line = undefined
+      joined.gone = setTimeout(() => this.leave(joined), this.deps.backMs ?? BACK_MS)
+      joined.gone.unref()
+    }
+  }
+
+  /** What the app sent; `false` — no such app of this device, and it is to connect anew. */
+  take(id: string, device: string | undefined, up: AppUp): boolean {
+    const app = this.apps.get(id)
+    if (app === undefined || app.device !== device) return false
+    switch (up.kind) {
+      case 'presence': {
+        const { locked, front, idleMs, chats } = up
+        app.presence = { locked, front, idleMs, chats }
+        app.touched = this.now() - idleMs
+        return true
+      }
+      case 'answer':
+        app.calls.get(up.id)?.done(up)
+        return true
+      case 'cards':
+        app.cards = up.cards.filter((card) => [...app.callers].some((each) => each.endsWith(`\0${card.project}/${card.task ?? card.chat ?? ''}`)))
+        this.deps.changed()
+        return true
+      case 'secret':
+        void this.secret(app, up)
+        return true
+    }
+  }
+
+  /** A session's call as its machine sent it. */
+  async call(machine: string, ask: AppAsk): Promise<AppAnswer> {
+    const caller = callerOfScope(ask.scope)
+    const key = `${machine}\0${callerKey(caller)}`
+    const params = ask.message.params as { name?: string; arguments?: { tab?: unknown } }
+    const tabs = this.tabs.get(key)
+    if (params.name === 'tab_list') return this.list(key, machine, ask, [...new Set(tabs?.values())])
+    const named = params.arguments?.tab
+    const id = tabs?.get(typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main') ?? (ask.want === 'known' ? tabs?.values().next().value : undefined)
+    const app = id === undefined && ask.want !== 'known' ? await this.nearest(caller.project) : id === undefined ? undefined : this.apps.get(id)
+    const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }))
+    if (why !== undefined) return { at: 'machine', why, tabs: this.namesOf(key) }
+    return this.run(app!, key, machine, ask)
+  }
+
+  private namesOf(key: string): string[] {
+    return [...(this.tabs.get(key)?.keys() ?? [])]
+  }
+
+  /** What waits for a person's yes in the apps' tabs, each app's by its id. */
+  cards(): Array<[app: string, cards: ConsentCard[]]> {
+    return [...this.apps.values()].map(({ id, cards }) => [id, cards])
+  }
+
+  answer(app: string, id: string, answer: ConsentAnswer): void {
+    this.say(this.apps.get(app), { kind: 'consent', id, answer })
+  }
+
+  close(): void {
+    for (const app of [...this.apps.values()]) this.leave(app)
+  }
+
+  /** Of several apps the one where the person was last. */
+  private async nearest(project: string): Promise<App | undefined> {
+    for (const app of [...this.apps.values()].filter((each) => each.line !== undefined).sort((a, b) => Number(a.presence?.locked ?? false) - Number(b.presence?.locked ?? false) || b.touched - a.touched)) {
+      if (await this.deps.may(app.device, project)) return app
+    }
+    return undefined
+  }
+
+  private async run(app: App, key: string, machine: string, { scope, message, files }: AppAsk): Promise<AppAnswer> {
+    const id = randomUUID()
+    app.callers.add(key)
+    let timer: NodeJS.Timeout | undefined
+    const told = await new Promise<Told | undefined>((done) => {
+      app.calls.set(id, { machine, done })
+      timer = setTimeout(() => done(undefined), CALL_MS).unref()
+      this.say(app, { kind: 'call', id, machine, scope, message, files, ...this.deps.rulesOf(scope.project ?? '') })
+    })
+    clearTimeout(timer)
+    app.calls.delete(id)
+    if (told === undefined) return { at: 'lost', tabs: this.namesOf(key) }
+    const tabs = new Map([...(this.tabs.get(key) ?? [])].filter(([, each]) => each !== app.id))
+    for (const name of told.tabs) tabs.set(name, app.id)
+    if (tabs.size === 0) this.tabs.delete(key)
+    else this.tabs.set(key, tabs)
+    return { at: 'app', reply: told.reply, tabs: [...tabs.keys()], files: told.files }
+  }
+
+  private async list(key: string, machine: string, ask: AppAsk, ids: string[]): Promise<AppAnswer> {
+    let whole: Extract<AppAnswer, { at: 'app' }> | undefined
+    for (const id of ids) {
+      const app = this.apps.get(id)
+      const answer = app === undefined ? undefined : await this.run(app, key, machine, ask)
+      if (answer?.at !== 'app') continue
+      const more = whole === undefined ? [] : textOfReply(answer.reply).split('\n').slice(1)
+      whole = whole === undefined ? answer : { ...answer, reply: withTexts(whole.reply, (text) => [text, ...more].join('\n')) }
+    }
+    return whole ?? { at: 'machine', why: 'away', tabs: this.namesOf(key) }
+  }
+
+  private async secret(app: App, ask: Extract<AppUp, { kind: 'secret' }>): Promise<void> {
+    const known = app.callers.has(`${ask.machine}\0${ask.project}/${ask.task ?? ask.chat ?? ''}`)
+    const answer: SecretAnswer = known ? await this.deps.secret(ask).catch(() => ({ kind: 'away', why: 'Even Keel did not answer, so nothing was typed: try again in a minute' })) : { kind: 'missing' }
+    this.say(app, { kind: 'secret', id: ask.id, answer })
+  }
+
+  private say(app: App | undefined, down: AppDown): void {
+    if (app === undefined) return
+    if (app.line === undefined) app.waiting.push(down)
+    else app.line.send(down)
+  }
+
+  private leave(app: App): void {
+    clearTimeout(app.gone)
+    if (this.apps.get(app.id) !== app) return
+    this.apps.delete(app.id)
+    app.line?.close()
+    app.line = undefined
+    for (const [key, tabs] of [...this.tabs]) {
+      for (const [name, id] of [...tabs]) if (id === app.id) tabs.delete(name)
+      if (tabs.size === 0) this.tabs.delete(key)
+    }
+    for (const { done } of [...app.calls.values()]) done(undefined)
+    if (app.cards.length > 0) this.deps.changed()
+    this.deps.log('browser: a desktop app is gone')
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now()
+  }
+}

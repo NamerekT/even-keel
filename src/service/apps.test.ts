@@ -1,0 +1,178 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chatKey, HERE_MS, textOfReply, toolReply, type AppAsk, type AppDown, type AppPresence, type AppUp } from '../browser/app-call.js'
+import type { ConsentCard } from '../browser/consents.js'
+import { Apps } from './apps.js'
+
+const HERE: AppPresence = { locked: false, front: true, idleMs: 1_000, chats: [chatKey('p1', 'ABC-1')] }
+const askOf = (name: string, args: object = {}, more: Partial<AppAsk> = {}): AppAsk => ({
+  scope: { project: 'p1', task: 'ABC-1' },
+  message: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+  want: 'any',
+  files: [],
+  ...more,
+})
+
+describe('Apps', () => {
+  let apps: Apps
+  let changed: ReturnType<typeof vi.fn>
+  let secret: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    changed = vi.fn()
+    secret = vi.fn(async () => ({ kind: 'value', value: 'hunter2' }))
+    apps = new Apps({
+      rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, risky: ['Pay'], unattended: true }),
+      may: async (device, project) => device !== 'guest' || project === 'p2',
+      secret: secret as never,
+      changed,
+      log: () => {},
+    })
+  })
+  afterEach(() => {
+    apps.close()
+    vi.useRealTimers()
+  })
+
+  /** An app whose tabs are those opened in it; `answers: false` — it takes the calls and says nothing. */
+  function appOf(id: string, { device = id, presence = HERE, answers = true }: { device?: string; presence?: AppPresence; answers?: boolean } = {}) {
+    const said: AppDown[] = []
+    const open = new Set<string>()
+    const line = {
+      send: (down: AppDown) => {
+        said.push(down)
+        if (down.kind !== 'call' || !answers) return
+        const { name, arguments: args } = down.message.params as { name: string; arguments: { tab?: string } }
+        if (name === 'tab_open') open.add(args.tab ?? 'main')
+        if (name === 'tab_close') open.delete(args.tab ?? 'main')
+        const text = name === 'tab_list' ? ['data', ...open].join('\n') : `${id} did ${name}`
+        queueMicrotask(() => apps.take(id, device, { kind: 'answer', id: down.id, reply: toolReply(1, text), tabs: [...open], files: [] }))
+      },
+      close: vi.fn(),
+    }
+    const leave = apps.join(id, device, line)
+    apps.take(id, device, { kind: 'presence', ...presence })
+    return { said, leave, line, calls: () => said.filter((each) => each.kind === 'call') }
+  }
+  const placeOf = async (ask: AppAsk) => {
+    const answer = await apps.call('m1', ask)
+    return answer.at === 'machine' ? answer.why : answer.at
+  }
+
+  it.each([
+    ['the person is at the chat', HERE, 'any', 'app'],
+    ['another window is in front', { ...HERE, front: false }, 'any', 'elsewhere'],
+    ['nobody has touched the computer', { ...HERE, idleMs: HERE_MS }, 'any', 'elsewhere'],
+    ['another chat is open', { ...HERE, chats: [chatKey('p1', 'ABC-2')] }, 'any', 'elsewhere'],
+    ['the chat of another project with the same key is open', { ...HERE, chats: [chatKey('p2', 'ABC-1')] }, 'any', 'elsewhere'],
+    ['the agent wants the app, the person is elsewhere', { ...HERE, front: false, chats: [] }, 'app', 'app'],
+    ['the agent wants the app, the computer is locked', { ...HERE, locked: true }, 'app', 'locked'],
+    ['the computer is locked at the open chat', { ...HERE, locked: true }, 'any', 'locked'],
+  ] as const)('opens a new tab by where the person is: %s', async (_, presence, want, place) => {
+    appOf('a', { presence: { ...presence, chats: [...presence.chats] } })
+    expect(await placeOf(askOf('tab_open', { url: 'http://localhost' }, { want }))).toBe(place)
+  })
+
+  it('has no place in an app before one is connected, or in one whose person may not work in the project', async () => {
+    expect(await placeOf(askOf('tab_open', {}, { want: 'app' }))).toBe('away')
+    appOf('a', { device: 'guest' })
+    expect(await placeOf(askOf('tab_open', {}, { want: 'app' }))).toBe('away')
+  })
+
+  it('gives the app the call whole, with what its browser needs of the project', async () => {
+    const { calls } = appOf('a')
+    await apps.call('m1', askOf('tab_open', { url: 'http://localhost' }))
+    expect(calls()).toMatchObject([{ machine: 'm1', scope: { project: 'p1', task: 'ABC-1' }, rules: { allowed: ['example.com'] }, risky: ['Pay'], unattended: true }])
+  })
+
+  it('opens it where the person was last, and goes on with it there after they left', async () => {
+    const first = appOf('a', { presence: { ...HERE, idleMs: 5_000 } })
+    const second = appOf('b')
+    expect(await apps.call('m1', askOf('tab_open'))).toMatchObject({ at: 'app', tabs: ['main'] })
+    expect([first.calls().length, second.calls().length]).toEqual([0, 1])
+
+    apps.take('b', 'b', { kind: 'presence', ...HERE, front: false, idleMs: HERE_MS * 5 })
+    await apps.call('m1', askOf('tab_open', { tab: 'other' }))
+    const { at, tabs } = await apps.call('m1', askOf('tab_act', {}, { want: 'known' }))
+    expect([at, ...tabs.sort()]).toEqual(['app', 'main', 'other'])
+    expect([first.calls().length, second.calls().length]).toEqual([1, 2])
+
+    const list = await apps.call('m1', askOf('tab_list', {}, { want: 'known' }))
+    expect(list.at === 'app' && textOfReply(list.reply).split('\n').sort()).toEqual(['data', 'main', 'other'])
+  })
+
+  it.each([
+    ['of another task', 'm1', { project: 'p1', task: 'ABC-2' }],
+    ['of another project', 'm1', { project: 'p2', task: 'ABC-1' }],
+    ['of a chat', 'm1', { project: 'p1', task: null, chat: 'ABC-9' }],
+    ['of the same task on another machine', 'm2', { project: 'p1', task: 'ABC-1' }],
+  ])('gives no tab to a session %s', async (_, machine, scope) => {
+    const { calls } = appOf('a')
+    await apps.call('m1', askOf('tab_open'))
+    expect(await apps.call(machine, askOf('tab_act', {}, { want: 'known', scope }))).toEqual({ at: 'machine', why: 'away', tabs: [] })
+    expect(calls()).toHaveLength(1)
+  })
+
+  it('says that a call is lost when its app does not come back, and never repeats it', async () => {
+    const lost = appOf('a', { answers: false })
+    const call = apps.call('m1', askOf('tab_act', {}, { want: 'app' }))
+    await vi.advanceTimersByTimeAsync(0)
+    lost.leave()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(await call).toEqual({ at: 'lost', tabs: [] })
+
+    const back = appOf('a')
+    expect(back.said).toEqual([{ kind: 'hello', fresh: true }])
+    expect(await placeOf(askOf('tab_act', {}, { want: 'known' }))).toBe('away')
+  })
+
+  it('goes on with a call when only the line of its app broke for a moment', async () => {
+    const before = appOf('a', { answers: false })
+    const call = apps.call('m1', askOf('tab_open'))
+    await vi.advanceTimersByTimeAsync(0)
+    const { id } = before.calls()[0] as Extract<AppDown, { kind: 'call' }>
+    before.leave()
+    await vi.advanceTimersByTimeAsync(5_000)
+    const after = appOf('a')
+    // The end of the first line comes late, after the second is up.
+    before.leave()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(after.said).toEqual([{ kind: 'hello', fresh: false }])
+    apps.take('a', 'a', { kind: 'answer', id, reply: toolReply(1, 'opened'), tabs: ['main'], files: [] })
+    expect(await call).toMatchObject({ at: 'app', tabs: ['main'] })
+  })
+
+  it('takes nothing for an app from another device', () => {
+    appOf('a')
+    expect(apps.take('a', 'thief', { kind: 'presence', ...HERE })).toBe(false)
+    expect(apps.take('b', 'a', { kind: 'presence', ...HERE })).toBe(false)
+  })
+
+  it('shows the cards of the sessions whose tabs it has, and carries the answer', async () => {
+    const { said, leave } = appOf('a')
+    await apps.call('m1', askOf('tab_open'))
+    const card = { id: 'c1', project: 'p1', task: 'ABC-1', chat: null } as ConsentCard
+    apps.take('a', 'a', { kind: 'cards', cards: [card, { ...card, id: 'c2', task: 'ABC-7' }] })
+    expect(apps.cards()).toEqual([['a', [card]]])
+    apps.answer('a', 'c1', 'once')
+    expect(said.at(-1)).toEqual({ kind: 'consent', id: 'c1', answer: 'once' })
+    leave()
+    changed.mockClear()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(apps.cards()).toEqual([])
+    expect(changed).toHaveBeenCalled()
+  })
+
+  it('gives a secret only for a session that has called it', async () => {
+    const { said } = appOf('a')
+    const ask: Extract<AppUp, { kind: 'secret' }> = { kind: 'secret', id: 's1', machine: 'm1', project: 'p1', task: 'ABC-1', chat: null, name: 'password', origin: 'https://example.com' }
+    apps.take('a', 'a', ask)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(said.at(-1)).toEqual({ kind: 'secret', id: 's1', answer: { kind: 'missing' } })
+    expect(secret).not.toHaveBeenCalled()
+    await apps.call('m1', askOf('tab_open'))
+    apps.take('a', 'a', { ...ask, id: 's2' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(said.at(-1)).toEqual({ kind: 'secret', id: 's2', answer: { kind: 'value', value: 'hunter2' } })
+  })
+})

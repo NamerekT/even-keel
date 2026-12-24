@@ -1,0 +1,175 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { textOfReply, toolReply, type AppAnswer, type AppAsk, type Message } from './app-call.js'
+import { BrowserRoad } from './road.js'
+
+const SCOPE = { project: 'p1', task: 'ABC-1' }
+const call = (name: string, args: object = {}): Message => ({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name, arguments: args } })
+
+describe('BrowserRoad', () => {
+  let folder: string
+  let road: BrowserRoad
+  /** The tabs of this machine's browser, and what it was called with. */
+  let here: Set<string>
+  let local: Array<{ name: string; arguments: Message }>
+  let asked: AppAsk[]
+  let answers: Array<AppAnswer | undefined>
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'even-keel-road-'))
+    here = new Set()
+    local = []
+    asked = []
+    answers = []
+    road = new BrowserRoad({
+      local: {
+        handle: async (message) => {
+          const { name, arguments: args } = message.params as { name: string; arguments: Message }
+          local.push({ name, arguments: args })
+          const tab = (args.tab as string | undefined) ?? 'main'
+          if (name === 'tab_open') here.add(tab)
+          if (name === 'tab_close') here.delete(tab)
+          return toolReply(message.id, name === 'tab_list' ? (here.size === 0 ? 'no tab is open' : ['data', ...here].join('\n')) : `here: ${name} ${tab}`)
+        },
+      },
+      app: async (ask) => {
+        asked.push(ask)
+        return answers.shift()
+      },
+      folder: () => folder,
+      fileAddress: async (_, file) => `http://127.0.0.1:4000/x/${file}`,
+      has: async (_, name) => here.has(name),
+      log: () => {},
+    })
+  })
+  afterEach(() => rmSync(folder, { recursive: true, force: true }))
+
+  const inApp = (text: string, tabs: string[] = ['main'], files: { path: string; data: string }[] = []): AppAnswer => ({ at: 'app', reply: toolReply(7, text), tabs, files })
+  const said = async (message: Message) => textOfReply((await road.handle(message, SCOPE))!)
+  const openInApp = async (tab = 'main') => {
+    answers.push(inApp('the page', [tab]))
+    await road.handle(call('tab_open', { url: 'http://a.test', tab }), SCOPE)
+    asked.length = 0
+  }
+
+  it('opens a new tab where the hub says and names the place', async () => {
+    answers.push(inApp('the page'))
+    expect(await said(call('tab_open', { url: 'http://a.test' }))).toBe("The tab is open in the user's desktop app, on their computer.\nthe page")
+    expect(asked[0]).toMatchObject({ want: 'any', scope: SCOPE })
+    expect(local).toEqual([])
+
+    answers.push({ at: 'machine', why: 'elsewhere', tabs: ['main'] })
+    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two' }))).toBe('The tab is open in the browser of this machine.\nhere: tab_open two')
+    // The first tab is still known to be in the app.
+    answers.push(inApp('changed'))
+    expect(await said(call('tab_act', { steps: [{ do: 'back' }] }))).toBe('changed')
+  })
+
+  it('opens it on this machine without asking when the agent wants it so, or the hub is away', async () => {
+    expect(await said(call('tab_open', { url: 'http://a.test', where: 'machine' }))).toContain('here: tab_open main')
+    expect(asked).toEqual([])
+    expect(local[0]!.arguments).toEqual({ url: 'http://a.test' })
+    answers.push(undefined)
+    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two', where: 'app' }))).toMatch(/^The tab is open in the browser of this machine: the user's desktop app is not connected/)
+    expect(await said(call('tab_open', { url: 'http://a.test', where: 'moon' }))).toBe('where is app or machine')
+  })
+
+  it('says why the app the agent wanted has no tab', async () => {
+    answers.push({ at: 'machine', why: 'locked', tabs: [] })
+    expect(await said(call('tab_open', { url: 'http://a.test', where: 'app' }))).toMatch(/locked or asleep\.\nhere: tab_open main$/)
+  })
+
+  it('moves a tab of one name to the other place', async () => {
+    await road.handle(call('tab_open', { url: 'http://a.test', where: 'machine' }), SCOPE)
+    answers.push(inApp('the page'))
+    await road.handle(call('tab_open', { url: 'http://a.test', where: 'app' }), SCOPE)
+    expect(here).toEqual(new Set())
+
+    answers.push(inApp('closed', []))
+    await road.handle(call('tab_open', { url: 'http://a.test', where: 'machine' }), SCOPE)
+    expect(asked.at(-1)!.message.params).toEqual({ name: 'tab_close', arguments: { tab: 'main' } })
+    expect(await said(call('tab_look'))).toBe('here: tab_look main')
+  })
+
+  it('keeps a tab of this machine on it', async () => {
+    await road.handle(call('tab_open', { url: 'http://a.test', where: 'machine' }), SCOPE)
+    await openInApp('two')
+    expect(await said(call('tab_open', { url: 'http://b.test' }))).toBe('here: tab_open main')
+    expect(await said(call('tab_look'))).toBe('here: tab_look main')
+    expect(asked).toEqual([])
+  })
+
+  it('sends the calls of a tab in the app there, a window its page has just opened too', async () => {
+    await openInApp()
+    answers.push(inApp('changed', ['main', 'popup-1']), inApp('the window', ['main', 'popup-1']))
+    expect(await said(call('tab_act', { steps: [{ do: 'back' }] }))).toBe('changed')
+    expect(await said(call('tab_look', { tab: 'popup-1' }))).toBe('the window')
+    expect(asked.map(({ want }) => want)).toEqual(['known', 'known'])
+    await road.handle(call('tab_grid', { url: 'http://a.test' }), SCOPE)
+    expect(local.map(({ name }) => name)).toEqual(['tab_grid'])
+  })
+
+  it.each([
+    ['the app went in the middle', { at: 'lost', tabs: [] } as AppAnswer, 'was not repeated. The tab is gone'],
+    ['the app was gone before', { at: 'machine', why: 'away', tabs: [] } as AppAnswer, 'nothing was done, and the tab is gone'],
+  ])('tells the agent, does nothing twice and opens the next address here: %s', async (_, answer, text) => {
+    await openInApp()
+    answers.push(answer)
+    const reply = (await road.handle(call('tab_act', { steps: [{ do: 'click', on: 'e1' }] }), SCOPE))!
+    expect(textOfReply(reply)).toContain(text)
+    expect((reply.result as { isError?: boolean }).isError).toBe(true)
+    expect([asked.length, local.length]).toEqual([1, 0])
+    answers.push({ at: 'machine', why: 'away', tabs: [] })
+    expect(await said(call('tab_open', { url: 'http://a.test' }))).toContain('here: tab_open main')
+  })
+
+  it('knows its tabs in the app after the hub was away for a moment', async () => {
+    await openInApp()
+    answers.push(undefined, inApp('changed'))
+    expect(await said(call('tab_look'))).toContain('does not answer')
+    expect(await said(call('tab_look'))).toBe('changed')
+  })
+
+  it('lists the tabs of both places', async () => {
+    expect(await said(call('tab_list'))).toBe('no tab is open')
+    await openInApp('two')
+    answers.push(inApp('data\ntwo — A', ['two']))
+    expect(await said(call('tab_list'))).toBe("data\ntwo — A (in the user's desktop app)")
+    here.add('main')
+    answers.push(inApp('data\ntwo — A', ['two']))
+    expect(await said(call('tab_list'))).toBe("data\nmain\ntwo — A (in the user's desktop app)")
+  })
+
+  it('sends the files of a step with the call, and none from outside the folder', async () => {
+    await openInApp()
+    mkdirSync(join(folder, 'pictures'))
+    writeFileSync(join(folder, 'pictures', 'cat.txt'), 'meow')
+    answers.push(inApp('attached'))
+    const steps = [{ do: 'click', on: 'e1' }, { do: 'attach', on: 'e2', files: [join(folder, 'pictures', 'cat.txt')] }]
+    await road.handle(call('tab_act', { steps }), SCOPE)
+    expect(asked[0]!.files).toEqual([{ path: 'pictures/cat.txt', data: Buffer.from('meow').toString('base64') }])
+    expect((asked[0]!.message.params as { arguments: unknown }).arguments).toEqual({ steps: [steps[0], { do: 'attach', on: 'e2', files: ['pictures/cat.txt'] }] })
+    expect(await said(call('tab_act', { steps: [{ do: 'attach', on: 'e2', files: ['../other.txt'] }] }))).toContain("outside this session's folder")
+    expect(asked).toHaveLength(1)
+  })
+
+  it('puts the files of the pages into the folder and names them as they are called there', async () => {
+    await openInApp()
+    mkdirSync(join(folder, '.temp', 'downloads'), { recursive: true })
+    writeFileSync(join(folder, '.temp', 'downloads', 'bill.pdf'), 'mine')
+    answers.push(inApp("downloaded .temp/downloads/bill.pdf in the session's folder, 3 bytes", ['main'], [{ path: '.temp/downloads/bill.pdf', data: Buffer.from('new').toString('base64') }]))
+    const text = await said(call('tab_look'))
+    const name = /downloaded \.temp\/downloads\/(.+) in the session's folder/.exec(text)![1]!
+    expect(name).not.toBe('bill.pdf')
+    expect(readFileSync(join(folder, '.temp', 'downloads', name), 'utf8')).toBe('new')
+    expect(readFileSync(join(folder, '.temp', 'downloads', 'bill.pdf'), 'utf8')).toBe('mine')
+  })
+
+  it('opens a page file in the app by the address this machine serves it at', async () => {
+    answers.push(inApp('the page'))
+    await road.handle(call('tab_open', { file: 'index.html' }), SCOPE)
+    expect((asked[0]!.message.params as { arguments: unknown }).arguments).toEqual({ url: 'http://127.0.0.1:4000/x/index.html' })
+  })
+})

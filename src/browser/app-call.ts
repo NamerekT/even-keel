@@ -1,0 +1,113 @@
+import type { TasksScope } from '../taskmcp/calls.js'
+import type { ConsentAnswer, ConsentCard } from './consents.js'
+import type { Caller } from './host.js'
+import type { SecretAnswer } from './secret-answer.js'
+import type { SiteRules } from './sites.js'
+
+/**
+ * What goes between a session's machine, the hub and the desktop app when a tab of a session lives in the app
+ * (BTN-2365, `docs/browser/app.md`): one whole call of a tool, never a single touch of the page.
+ */
+
+export type Message = Record<string, unknown>
+
+/** The files beside one call, either way, all together: they go as text inside it. */
+export const CARRIED_LIMIT = 64 * 1024 * 1024
+/** Without the mouse and the keyboard for longer the person is not at the app. */
+export const HERE_MS = 2 * 60_000
+
+/** A file beside a call: its path from the session's folder with forward slashes, and its bytes in base64. */
+export interface CallFile {
+  path: string
+  data: string
+}
+
+/** Where the agent wants a new tab: `any` — Even Keel decides; `known` — the tab lives in the app already. */
+export type AppWant = 'app' | 'any' | 'known'
+
+/** A machine's request to the hub. */
+export interface AppAsk {
+  scope: TasksScope
+  message: Message
+  want: AppWant
+  files: CallFile[]
+}
+
+/** Why the tab is not in the app: none is connected, its computer is locked or asleep, or the person is elsewhere. */
+export type NotInApp = 'away' | 'locked' | 'elsewhere'
+
+/** `tabs` — the names of the caller's tabs that live in an app after the call. */
+export type AppAnswer = { tabs: string[] } & (
+  | { at: 'app'; reply: Message; files: CallFile[] }
+  /** The call was not begun. */
+  | { at: 'machine'; why: NotInApp }
+  /** The app went away in the middle: what the call did is not known, and it is never repeated. */
+  | { at: 'lost' }
+)
+
+/** What the app tells of the person at it. */
+export interface AppPresence {
+  /** The computer is locked or asleep. */
+  locked: boolean
+  /** The app's window is the one in front. */
+  front: boolean
+  /** Since the last touch of the computer's mouse or keyboard. */
+  idleMs: number
+  /** The open chats, as `chatKey`. */
+  chats: string[]
+}
+
+/** What the hub knows of a call's project that the app's browser needs. */
+export interface AppRules {
+  rules: SiteRules
+  risky: readonly string[]
+  unattended: boolean
+}
+
+/** The hub to the app. */
+export type AppDown =
+  /** `fresh` — the hub knows nothing of this app's tabs of sessions: they are over. */
+  | { kind: 'hello'; fresh: boolean }
+  | { kind: 'ping' }
+  | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[] } & AppRules)
+  | { kind: 'consent'; id: string; answer: ConsentAnswer }
+  | { kind: 'secret'; id: string; answer: SecretAnswer }
+
+/** The app to the hub. */
+export type AppUp =
+  | ({ kind: 'presence' } & AppPresence)
+  | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
+  | { kind: 'cards'; cards: ConsentCard[] }
+  | { kind: 'secret'; id: string; machine: string; project: string; task: string | null; chat: string | null; name: string; origin: string }
+
+/** A session's chat as the app's page names it: a task's key is not unique among the projects. */
+export const chatKey = (project: string, chat: string): string => `${project}/${chat}`
+
+export const callerKey = ({ project, task, chat }: Caller): string => chatKey(project, task ?? chat ?? '')
+
+export const callerOfScope = ({ project, task, chat }: TasksScope): Caller => ({ project: project ?? '', ...(task !== null && { task }), ...(chat !== undefined && { chat }) })
+
+/** Where a new tab opens (`docs/browser/app.md`, "Where a tab opens"); `undefined` — in the app. */
+export function notInApp(want: AppWant, caller: Caller, app: AppPresence | undefined): NotInApp | undefined {
+  if (app === undefined) return 'away'
+  if (want === 'known') return undefined
+  if (app.locked) return 'locked'
+  if (want === 'app') return undefined
+  return app.front && app.idleMs < HERE_MS && app.chats.includes(callerKey(caller)) ? undefined : 'elsewhere'
+}
+
+/** The text of a tool's answer, all its parts together. */
+export function textOfReply(reply: Message): string {
+  const content = (reply.result as { content?: { type: string; text?: string }[] } | undefined)?.content ?? []
+  return content.flatMap(({ text }) => text ?? []).join('\n')
+}
+
+export const toolReply = (id: unknown, text: string, failed = false): Message => ({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], ...(failed && { isError: true }) } })
+
+/** The answer with `change` over each of its texts. */
+export function withTexts(reply: Message, change: (text: string, index: number) => string): Message {
+  const result = reply.result as { content?: { type: string; text?: string }[] } | undefined
+  if (result?.content === undefined) return reply
+  let index = 0
+  return { ...reply, result: { ...result, content: result.content.map((each) => (each.text === undefined ? each : { ...each, text: change(each.text, index++) })) } }
+}

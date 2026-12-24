@@ -1,0 +1,225 @@
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join, relative, sep } from 'node:path'
+import type { TasksScope } from '../taskmcp/calls.js'
+import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppAnswer, type AppAsk, type CallFile, type Message, type NotInApp } from './app-call.js'
+import { DOWNLOADS, saveDownload } from './downloads.js'
+import { BrowserRefused } from './engine.js'
+import { withFiles } from './folder.js'
+import type { Caller } from './host.js'
+import { stepsOf } from './steps.js'
+
+const MAIN = 'main'
+const NONE_OPEN = 'no tab is open'
+
+const LOST =
+  "this tab was in the user's desktop app, and the app went away in the middle of the call: what the call did is not known, and it was not repeated. The tab is gone. Open its address again with tab_open, which opens it on this machine, and look at the page before you repeat a step"
+const GONE = "this tab was in the user's desktop app, and the app is not connected any more: nothing was done, and the tab is gone. Open its address again with tab_open: it opens on this machine"
+const HUB_AWAY = "this tab is in the user's desktop app, and Even Keel's hub, which leads there, does not answer: what the call did is not known, and it was not repeated. Look at the page in a minute, or open its address on this machine: tab_open with where machine"
+const IN_APP = "The tab is open in the user's desktop app, on their computer."
+const HERE = 'The tab is open in the browser of this machine.'
+const WHY: Record<NotInApp, string> = {
+  away: "The tab is open in the browser of this machine: the user's desktop app is not connected.",
+  locked: "The tab is open in the browser of this machine: the user's computer is locked or asleep.",
+  elsewhere: HERE,
+}
+
+export interface BrowserRoadDeps {
+  /** The browser of this machine. */
+  local: { handle(message: Message, scope: TasksScope): Promise<Message | null> }
+  /** Asks the hub's app; `undefined` — the hub is unreachable. */
+  app(ask: AppAsk): Promise<AppAnswer | undefined>
+  /** The session's folder. */
+  folder(caller: Caller): string | undefined
+  /** The address of a page file of the session's folder, served by this machine. */
+  fileAddress(caller: Caller, file: string): Promise<string>
+  /** Whether this machine's browser has the tab. */
+  has(caller: Caller, name: string): Promise<boolean>
+  log(line: string): void
+}
+
+/**
+ * The browser server as a session's machine answers it (BTN-2365, `docs/browser/app.md`): each call goes whole to where
+ * its tab lives, in this machine's browser or in the person's desktop app.
+ */
+export class BrowserRoad {
+  /** The names of the tabs in the app, by their caller. */
+  private readonly there = new Map<string, Set<string>>()
+
+  constructor(private readonly deps: BrowserRoadDeps) {}
+
+  /** The callers with tabs in the app. */
+  callers(): ReadonlySet<string> {
+    return new Set(this.there.keys())
+  }
+
+  /** The person took the tab into the app. */
+  moved(caller: Caller, name: string): void {
+    const key = callerKey(caller)
+    this.there.set(key, new Set([...(this.there.get(key) ?? []), name]))
+  }
+
+  async handle(message: Message, scope: TasksScope): Promise<Message | null> {
+    const params = message.params as { name?: unknown; arguments?: unknown } | undefined
+    const tool = message.method === 'tools/call' ? params?.name : undefined
+    const { id } = message
+    if (id === undefined || id === null || typeof tool !== 'string' || tool === 'tab_grid') return this.deps.local.handle(message, scope)
+    const args = typeof params?.arguments === 'object' && params.arguments !== null ? (params.arguments as Message) : {}
+    const caller = callerOfScope(scope)
+    const named = args.tab
+    const tab = typeof named === 'string' && named.trim() !== '' ? named.trim() : MAIN
+    const there = this.there.get(callerKey(caller))
+    try {
+      if (tool === 'tab_list') return there === undefined ? await this.deps.local.handle(message, scope) : await this.list(message, scope)
+      if (tool === 'tab_open') return await this.open(message, scope, caller, tab, args)
+      // A window a page opened in the app since its last answer is not known here yet.
+      if (there?.has(tab) !== true && (there === undefined || (await this.deps.has(caller, tab)))) return await this.deps.local.handle(message, scope)
+      return await this.known(message, scope, caller, args)
+    } catch (error) {
+      if (error instanceof BrowserRefused) return toolReply(id, error.message, true)
+      throw error
+    }
+  }
+
+  private async open(message: Message, scope: TasksScope, caller: Caller, tab: string, { where, ...args }: Message): Promise<Message | null> {
+    if (where !== undefined && where !== '' && where !== 'app' && where !== 'machine') throw new BrowserRefused('where is app or machine')
+    const plain = withArguments(message, args)
+    const there = this.there.get(callerKey(caller))?.has(tab) === true
+    const here = !there && (await this.deps.has(caller, tab))
+    if (where === 'machine') {
+      if (there) {
+        await this.known({ ...message, params: { name: 'tab_close', arguments: { tab } } }, scope, caller, { tab })
+        // Closed or not, the name is this machine's from here on.
+        this.keep(caller, [...(this.there.get(callerKey(caller)) ?? [])].filter((name) => name !== tab))
+      }
+      return noted(await this.deps.local.handle(plain, scope), here ? undefined : HERE)
+    }
+    if (here && where !== 'app') return this.deps.local.handle(plain, scope)
+    const file = typeof args.file === 'string' && args.file.trim() !== '' ? args.file.trim() : undefined
+    // The app has no such file: it opens the address this machine gives it at.
+    const { file: _, ...rest } = args
+    const wanted = file === undefined || args.url !== undefined ? plain : withArguments(message, { ...rest, url: await this.deps.fileAddress(caller, file) })
+    const answer = await this.ask(caller, { scope, message: wanted, want: there ? 'known' : where === 'app' ? 'app' : 'any', files: [] })
+    if (answer?.at === 'lost') return toolReply(message.id, LOST, true)
+    if (answer?.at === 'app') {
+      const opened = answer.tabs.includes(tab)
+      // One name is one tab: the one here gave its place up.
+      if (here && opened) await this.deps.local.handle({ jsonrpc: '2.0', id: message.id, method: 'tools/call', params: { name: 'tab_close', arguments: { tab } } }, scope)
+      return noted(await this.taken(caller, answer), there || !opened ? undefined : IN_APP)
+    }
+    return noted(await this.deps.local.handle(plain, scope), here ? undefined : where === 'app' || there ? WHY[answer?.why ?? 'away'] : HERE)
+  }
+
+  /** A call to a tab that lives in the app. */
+  private async known(message: Message, scope: TasksScope, caller: Caller, args: Message): Promise<Message> {
+    const { args: carried, files } = await this.attached(caller, args)
+    const answer = await this.ask(caller, { scope, message: withArguments(message, carried), want: 'known', files })
+    if (answer?.at === 'app') return this.taken(caller, answer)
+    return toolReply(message.id, answer === undefined ? HUB_AWAY : answer.at === 'lost' ? LOST : GONE, true)
+  }
+
+  private async list(message: Message, scope: TasksScope): Promise<Message | null> {
+    const caller = callerOfScope(scope)
+    const [here, answer] = [await this.deps.local.handle(message, scope), await this.ask(caller, { scope, message, want: 'known', files: [] })]
+    if (here === null || answer?.at !== 'app') return here
+    const app = await this.taken(caller, answer)
+    if (textOfReply(app) === NONE_OPEN) return here
+    const marked = withTexts(app, (text) => text.split('\n').map((line, index) => (index === 0 ? line : `${line} (in the user's desktop app)`)).join('\n'))
+    if (textOfReply(here) === NONE_OPEN) return marked
+    const [, ...lines] = textOfReply(marked).split('\n')
+    return withTexts(here, (text) => [text, ...lines].join('\n'))
+  }
+
+  private async ask(caller: Caller, ask: AppAsk): Promise<AppAnswer | undefined> {
+    const answer = await this.deps.app(ask)
+    // A hub that is away for a moment says nothing of the app: its tabs stay known.
+    if (answer !== undefined) this.keep(caller, answer.tabs)
+    return answer
+  }
+
+  private keep(caller: Caller, tabs: readonly string[]): void {
+    if (tabs.length === 0) this.there.delete(callerKey(caller))
+    else this.there.set(callerKey(caller), new Set(tabs))
+  }
+
+  /** The arguments with the files of `attach` by their paths from the session's folder, and those files. */
+  private async attached(caller: Caller, args: Message): Promise<{ args: Message; files: CallFile[] }> {
+    const files = new Map<string, CallFile>()
+    const folder = this.deps.folder(caller)
+    let size = 0
+    const changed: Message = {}
+    for (const name of ['steps', 'start', 'again']) {
+      const steps = parsed(args[name])
+      if (steps === undefined) continue
+      const real = await withFiles(stepsOf(steps), folder)
+      if (!real.some((step) => step.do === 'attach')) continue
+      const root = await realpath(folder!)
+      const carried: unknown[] = []
+      for (const [index, step] of real.entries()) {
+        if (step.do !== 'attach') {
+          carried.push(steps[index])
+          continue
+        }
+        const paths = step.files.map((path) => relative(root, path).split(sep).join('/'))
+        for (const [at, path] of paths.entries()) {
+          if (files.has(path)) continue
+          const data = await readFile(step.files[at]!)
+          if ((size += data.length) > CARRIED_LIMIT) throw new BrowserRefused(`the files are over ${CARRIED_LIMIT / 1024 / 1024} MB together, more than goes to the user's desktop app at once; nothing was done. Open the tab on this machine for them: tab_open with where machine`)
+          files.set(path, { path, data: data.toString('base64') })
+        }
+        carried.push({ ...(steps[index] as Message), files: paths })
+      }
+      changed[name] = carried
+    }
+    return { args: { ...args, ...changed }, files: [...files.values()] }
+  }
+
+  /** The app's answer, with the files its pages gave put into the session's folder under free names. */
+  private async taken(caller: Caller, { reply, files }: Extract<AppAnswer, { at: 'app' }>): Promise<Message> {
+    if (files.length === 0) return reply
+    const folder = this.deps.folder(caller)
+    const names = new Map<string, string>()
+    const staging = await mkdtemp(join(tmpdir(), 'even-keel-app-'))
+    try {
+      for (const { path, data } of files) {
+        const from = join(staging, randomUUID())
+        try {
+          await writeFile(from, Buffer.from(data, 'base64'), { mode: 0o600 })
+          if (folder === undefined) throw new Error('the session has no folder')
+          names.set(path, [...DOWNLOADS, (await saveDownload(folder, from, basename(path))).name].join('/'))
+        } catch (error) {
+          this.deps.log(`browser: a file from the desktop app was not saved: ${(error as Error).message}`)
+          names.set(path, `(not saved into the session's folder) ${path}`)
+        }
+      }
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => {})
+    }
+    return withTexts(reply, (text) => [...names].filter(([from, to]) => from !== to).reduce((said, [from, to]) => said.replaceAll(`downloaded ${from} `, `downloaded ${to} `), text))
+  }
+}
+
+function withArguments(message: Message, args: Message): Message {
+  return { ...message, params: { ...(message.params as Message), arguments: args } }
+}
+
+/** The answer of `tab_open` with the place under it; a refusal says enough by itself. */
+function noted(reply: Message | null, place: string | undefined): Message | null {
+  if (reply === null || place === undefined || (reply.result as { isError?: boolean } | undefined)?.isError === true) return reply
+  return withTexts(reply, (text, index) => (index === 0 ? `${place}\n${text}` : text))
+}
+
+/** The steps as they came; `undefined` — none. A list that cannot be read is refused by whoever has the tab. */
+function parsed(raw: unknown): unknown[] | undefined {
+  let list = raw
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    try {
+      list = JSON.parse(raw)
+    } catch {
+      return undefined
+    }
+  }
+  if (Array.isArray(list)) return list.length === 0 ? undefined : list
+  return typeof list === 'object' && list !== null ? [list] : undefined
+}
