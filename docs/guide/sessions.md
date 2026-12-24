@@ -103,7 +103,7 @@ A session gets the document the first time it reads a guarded file. If it goes t
 **Shots and answers before the merge** holds the merge of a task branch that changed the standard's files (in pull request mode, the handover to its pull request) until both are there:
 
 1. screenshots in `.temp/shot/`, taken after the last change;
-2. answers written after them in `.temp/<name>-check.md`, where the name is the document's file name without `.md` (`design-check.md` for `docs/design.md`), to each question of the document's section "The check" — a list of questions under a heading of that name.
+2. answers written after them in `.temp/<name>-check.md`, where the name is the document's file name without `.md` (`design-check.md` for `docs/design.md`), to each question of the document's section "The check" — a list of questions under a heading of that name. A document without such questions needs the screenshots only.
 
 The session is told what is missing and goes on.
 

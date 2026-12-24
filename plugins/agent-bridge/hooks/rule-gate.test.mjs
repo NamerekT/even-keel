@@ -83,6 +83,14 @@ describe("rulesHad", () => {
 });
 
 describe("shots of a rule", () => {
+  it("names the answers file only when the rule has questions (BTN-2396)", () => {
+    expect(edit("src/a.ts", [style({ shots: true })])).toContain(".temp/style-check.md");
+    const plain = edit("src/a.ts", [shared({ shots: true })]);
+    expect(plain).toContain(".temp/shot/");
+    expect(plain).not.toContain("shared-check.md");
+    expect(plain).not.toContain("The check");
+  });
+
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 
   it("holds the merge until the shots and the answers are there", async () => {
