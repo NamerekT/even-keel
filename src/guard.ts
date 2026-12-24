@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http'
 import type { KeyTries } from './access/key-tries.js'
 import type { Rights } from './access/rights.js'
 import type { AccessToken } from './access/store.js'
+import { TAB_ASSET } from './browser/mirror-shape.js'
 import { hookRouteOf } from './link/hooks.js'
 import { fail } from './notice/notice.js'
 
@@ -197,6 +198,8 @@ export function guard(settings: GuardSettings, request: GuardRequest): GuardVerd
   if (host === undefined || !settings.hosts.has(host)) {
     return { kind: 'refuse', status: 403, reason: hostRefusal(request.host, host) }
   }
+  // What a mirrored tab shows (BTN-2369): asked for by a frame with no origin, let in by the key in the address alone.
+  if (request.method === 'GET' && request.url.startsWith(`${TAB_ASSET}?`)) return { kind: 'pass' }
   // The whole origin, port included: another app on an allowed name is another site (BTN-1080).
   if (request.origin !== undefined && !sameOrigin(request.origin, request.host!)) {
     return { kind: 'refuse', status: 403, reason: `origin ${request.origin} is not the page's own (${request.host})` }

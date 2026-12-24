@@ -1,4 +1,5 @@
 import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import type { MirrorHead } from '../../../src/browser/mirror-shape.js'
 import type { PickedPlace } from '../../../src/browser/place.js'
 import { notice, NoticeError, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { answerFailure, noAnswer, reach } from './answer.js'
@@ -15,11 +16,24 @@ const LIVE_POLL_MS = 100
 /** `lost` — it broke off and connects again by itself; `hidden` — nobody looks, the stream is closed; `over` — only `retry` goes on. */
 export type TabWatchState = { at: 'opening' | 'live' | 'lost' | 'hidden' } | { at: 'over'; notice: Notice }
 
+/** The next part of the page's mirror (BTN-2369, `docs/browser/mirror.md`). */
+export interface TabMirror {
+  head: MirrorHead
+  body: Uint8Array<ArrayBuffer>
+  /** The key the page's pictures, styles and fonts are asked for by; another one with every connection. */
+  assets: string
+}
+
 export interface TabWatchOptions {
   session: string
   tab: string
   /** Draws the frame; the next one is sent once it has: only the newest, never a queue. */
   onFrame: (frame: TabFrame) => void | Promise<void>
+  /**
+   * Asks for the page's mirror in the stead of its pictures; `onFrame` then gets only those with a part of the page that
+   * its markup does not hold. The next one is sent once this is drawn. `null` — the page cannot be mirrored.
+   */
+  onMirror?: (mirror: TabMirror | null) => void | Promise<void>
   /** The choice of files the page waits for and the files it gave: whole, once the tab is live and at every change. */
   onFiles: (files: FilesState) => void
   /** The address, the title, who drives the tab: whole, as `onFiles`. */
@@ -43,12 +57,13 @@ export interface TabWatch {
 interface Line {
   stop: AbortController
   id: string | undefined
+  assets: string
   queue: TabInput[]
   posting: boolean
 }
 
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onFiles, onPage, onPlace, onState, send = fetch }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState, send = fetch }: TabWatchOptions): TabWatch {
   let line: Line | undefined
   let state: TabWatchState | undefined
   let size: TabInput | undefined
@@ -127,14 +142,15 @@ export function watchTab({ session, tab, onFrame, onFiles, onPage, onPlace, onSt
     return answer
   }
 
-  const show = async (from: Line, n: number, frame: TabFrame) => {
+  /** `confirm` — tells the hub that it is drawn, and the next one may come. */
+  const show = async (from: Line, draw: () => void | Promise<void>, confirm: { ack: number } | { drawn: number }) => {
     try {
-      await onFrame(frame)
+      await draw()
     } catch {
       // One frame not drawn is no reason to stop the next ones.
     }
     if (from !== line) return
-    await post(from, { ack: n }).catch(() => lose(from))
+    await post(from, confirm).catch(() => lose(from))
   }
   const take = (from: Line, head: RecordHead, jpeg: Uint8Array<ArrayBuffer>) => {
     if (from !== line) return
@@ -142,12 +158,20 @@ export function watchTab({ session, tab, onFrame, onFiles, onPage, onPlace, onSt
     if (head.end !== undefined) fail(from, head.end)
     else if (head.watch !== undefined) {
       from.id = head.watch
+      from.assets = head.assets ?? ''
       retryMs = FIRST_RETRY_MS
       if (size !== undefined) from.queue.push(size)
       if (marks !== undefined) from.queue.push(marks)
       tell({ at: 'live' })
       void pump(from)
-    } else if (head.n !== undefined && head.info !== undefined) void show(from, head.n, { info: head.info, jpeg })
+    } else if (head.n !== undefined && head.info !== undefined) {
+      const { n, info } = head
+      void show(from, () => onFrame({ info, jpeg }), { ack: n })
+    } else if (head.mirror === null) void onMirror?.(null)
+    else if (head.n !== undefined && head.mirror !== undefined) {
+      const { n, mirror } = head
+      void show(from, () => onMirror?.({ head: mirror, body: jpeg, assets: from.assets }), { drawn: n })
+    }
     else if (head.files !== undefined) onFiles(head.files)
     else if (head.page !== undefined) onPage(head.page)
     else if (head.place !== undefined) onPlace(head.place, jpeg)
@@ -159,7 +183,7 @@ export function watchTab({ session, tab, onFrame, onFiles, onPage, onPlace, onSt
 
   const run = async (from: Line) => {
     try {
-      const response = await send(`/api/tab/watch?${new URLSearchParams({ session, tab })}`, { cache: 'no-store', signal: from.stop.signal })
+      const response = await send(`/api/tab/watch?${new URLSearchParams({ session, tab, ...(onMirror !== undefined && { as: 'mirror' }) })}`, { cache: 'no-store', signal: from.stop.signal })
       if (!response.ok) {
         throw answerFailure('/api/tab/watch', response.status, (await response.json().catch(() => null)) as { notice?: unknown } | null)
       }
@@ -179,7 +203,7 @@ export function watchTab({ session, tab, onFrame, onFiles, onPage, onPlace, onSt
     drop()
     if (closed) return
     if (document.visibilityState === 'hidden') return tell({ at: 'hidden' })
-    line = { stop: new AbortController(), id: undefined, queue: [], posting: false }
+    line = { stop: new AbortController(), id: undefined, assets: '', queue: [], posting: false }
     if (state?.at !== 'lost') tell({ at: 'opening' })
     heard(line)
     void run(line)

@@ -6,6 +6,7 @@ import { API_VERSION } from '../link/protocol.js'
 import type { MachineAbout } from '../link/view.js'
 import { fail } from '../notice/notice.js'
 import type { SessionView } from '../state.js'
+import type { Cast } from '../browser/mirror-shape.js'
 import type { WatchedTab } from './tab-watches.js'
 
 export interface TabPlaceDeps {
@@ -18,11 +19,11 @@ export interface TabPlaceDeps {
   own: () => string
   /** The machine the session is or was on; `undefined` — none known. */
   machineOf: (sessionId: string) => Promise<string | undefined>
-  watchOwn: (tab: TabTarget, sink: TabSink) => Promise<TabChannel>
+  watchOwn: (tab: TabTarget, sink: TabSink, cast?: Cast) => Promise<TabChannel>
   elsewhere: {
     connected(machine: string): boolean
     record(machine: string): Promise<{ name: string; about: MachineAbout | null } | undefined>
-    watchTab(machine: string, tab: TabTarget, sink: TabSink): Promise<TabChannel>
+    watchTab(machine: string, tab: TabTarget, sink: TabSink, cast?: Cast): Promise<TabChannel>
   }
 }
 
@@ -33,7 +34,7 @@ export interface TabPlaceDeps {
 export async function tabPlace(deps: TabPlaceDeps, sessionId: string, name: string): Promise<WatchedTab> {
   const { machine, tab } = await sessionPlace(deps, sessionId, name)
   const key = JSON.stringify([machine, tab.project, tab.task ?? null, tab.chat ?? null, name])
-  return { key, name, open: (sink) => (machine === deps.own() ? deps.watchOwn(tab, sink) : deps.elsewhere.watchTab(machine, tab, sink)) }
+  return { key, name, open: (sink, cast) => (machine === deps.own() ? deps.watchOwn(tab, sink, cast) : deps.elsewhere.watchTab(machine, tab, sink, cast)) }
 }
 
 /** The machine of the session's browser, reachable now, and the tab as that machine names it. Throws why not, as `tabPlace`. */

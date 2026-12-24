@@ -1,4 +1,5 @@
 import type { ConsentAnswer } from '../browser/consents.js'
+import type { Cast } from '../browser/mirror-shape.js'
 import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { HandoffSession } from '../chain/relay.js'
@@ -328,7 +329,7 @@ export interface MachineBrowser {
   /** Closes the project's browser and deletes its profile: every sign-in goes. */
   signOut(project: string): Promise<void>
   /** Shows the session's tab to the hub over the `channel` it waits for (BTN-2208): done once the picture is on its way. */
-  watch(tab: TabTarget, channel: string): Promise<void>
+  watch(tab: TabTarget, channel: string, cast?: Cast): Promise<void>
   /** The person's answer to a card of `MachineFacts.consents` (BTN-2209); throws when nobody waits for it any more. */
   consent(id: string, answer: ConsentAnswer): Promise<void>
   /** File `id` that the tab's pages gave (BTN-2211), whole or as a handle for `filePart`; throws when it is gone. */

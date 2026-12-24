@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { Held, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink } from '../browser/live.js'
+import type { Cast, MirrorBatch, PageAsset } from '../browser/mirror-shape.js'
 import type { PickedPlace, PlaceMark } from '../browser/place.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 
@@ -7,20 +8,25 @@ import { fail, notice, type Notice } from '../notice/notice.js'
 export const FRAME_WAIT_MS = 100
 /** A viewer that does not confirm a frame for this long is gone, whatever its socket says. */
 export const ACK_MS = 20_000
+/** More of the mirror than this waiting for one viewer is dropped, and the viewer is told the page whole again. */
+const MAX_WAITING_BYTES = 16 * 1024 * 1024
 
 /** A tab to watch: viewers of one `key` share its source. */
 export interface WatchedTab {
   key: string
   name: string
-  open(sink: TabSink): Promise<TabChannel>
+  /** `cast` — what is wanted of it from the start; none — its pictures. */
+  open(sink: TabSink, cast?: Cast): Promise<TabChannel>
 }
 
 /** One page looking at a tab. */
 export interface TabViewer {
-  /** The tab is open; `id` — what the page's input and confirmations name. */
-  start(id: string): void
+  /** The tab is open; `id` — what the page's input and confirmations name, `assets` — the key `asset` takes. */
+  start(id: string, assets: string): void
   /** Not called again until the page confirmed frame `n`. */
   frame(n: number, frame: TabFrame): void
+  /** As `frame`, with numbers of its own (`drawn`); `null` — the page cannot be mirrored. Only to one who asked for the mirror. */
+  mirror?(n: number, batch: MirrorBatch | null): void
   /** What the page asks for and what it gave: told after `start` and at every change, whatever the frames wait for. */
   files(state: FilesState): void
   /** What the tab is and who drives it, as `files`. */
@@ -33,6 +39,8 @@ export interface TabViewer {
 export interface ViewerInput {
   /** The number of the frame the page has drawn. */
   ack?: number
+  /** The number of the mirror's batch the page has drawn. */
+  drawn?: number
   input?: readonly TabInput[]
 }
 
@@ -42,6 +50,8 @@ interface Watching {
   viewer: TabViewer
   source: Source
   held: Held
+  /** It looks at the mirror: of the frames it gets only those with a part of the page on them. */
+  mirrored: Mirrored | undefined
   /** The places it keeps marked. */
   marks: readonly PlaceMark[]
   /** An element is lit up for it. */
@@ -53,8 +63,22 @@ interface Watching {
   late: NodeJS.Timeout | undefined
 }
 
+interface Mirrored {
+  /** The document it follows; another one starts whole. */
+  doc: string | undefined
+  waiting: MirrorBatch[]
+  bytes: number
+  n: number
+  sent: number | undefined
+  late: NodeJS.Timeout | undefined
+}
+
 interface Source {
+  /** Names the source to the mirror's requests, which come with no sign-in: nobody guesses it. */
+  assets: string
   tab: WatchedTab
+  /** What the tab was last asked for. */
+  wants: Cast
   channel: Promise<TabChannel>
   open: TabChannel | undefined
   viewers: Set<Watching>
@@ -81,8 +105,8 @@ export class TabWatches {
    * Throws why the tab cannot be shown, before a word to the viewer; returns what its leaving calls. `gone` — the page
    * left, or its device was signed out, while the tab was opening.
    */
-  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal } = {}): Promise<() => void> {
-    const source = this.sources.get(tab.key) ?? this.source(tab)
+  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal; mirror?: boolean } = {}): Promise<() => void> {
+    const source = this.sources.get(tab.key) ?? this.source(tab, who.mirror === true)
     source.waiting++
     try {
       await source.channel
@@ -93,10 +117,11 @@ export class TabWatches {
       throw error
     }
     source.waiting--
-    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
+    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), mirrored: who.mirror === true ? { doc: undefined, waiting: [], bytes: 0, n: 0, sent: undefined, late: undefined } : undefined, marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
     source.viewers.add(watching)
     this.watching.set(watching.id, watching)
-    viewer.start(watching.id)
+    viewer.start(watching.id, source.assets)
+    this.cast(source, who.mirror === true)
     if (source.files !== undefined) viewer.files(source.files)
     if (source.page !== undefined) viewer.page(source.page)
     this.show(watching)
@@ -104,7 +129,7 @@ export class TabWatches {
   }
 
   /** What a page sent: `false` — no such watch, or another device's. */
-  take(id: string, device: string | undefined, { ack, input = [] }: ViewerInput): boolean {
+  take(id: string, device: string | undefined, { ack, drawn, input = [] }: ViewerInput): boolean {
     const watching = this.watching.get(id)
     if (watching === undefined || watching.device !== device) return false
     if (input.length > 0) {
@@ -120,7 +145,66 @@ export class TabWatches {
       watching.sent = undefined
       this.show(watching)
     }
+    const { mirrored } = watching
+    if (drawn !== undefined && mirrored !== undefined && drawn === mirrored.sent) {
+      clearTimeout(mirrored.late)
+      mirrored.sent = undefined
+      this.mirror(watching)
+    }
     return true
+  }
+
+  /** What the page of the tab shows by this address, for the mirror that holds the source's key. */
+  async asset(key: string, url: string): Promise<PageAsset | undefined> {
+    const source = [...this.sources.values()].find(({ assets }) => assets === key)
+    return source?.open?.asset?.(url)
+  }
+
+  /** Tells the source what its viewers want; `full` — one of them follows no document yet. */
+  private cast(source: Source, full = false): void {
+    const viewers = [...source.viewers]
+    const [picture, mirror] = [viewers.some(({ mirrored }) => mirrored === undefined), viewers.some(({ mirrored }) => mirrored !== undefined)]
+    if (source.over || viewers.length === 0 || (!full && picture === source.wants.picture && mirror === source.wants.mirror)) return
+    source.wants = { picture, mirror }
+    source.open?.cast?.({ picture, mirror, ...(full && { full }) })
+  }
+
+  private batch(source: Source, batch: MirrorBatch | null): void {
+    for (const watching of [...source.viewers]) {
+      const { mirrored } = watching
+      if (mirrored === undefined) continue
+      if (batch === null) {
+        watching.viewer.mirror?.(0, null)
+        continue
+      }
+      // One in step skips the document told whole for another viewer: the ids of its nodes are the same.
+      if (batch.full === (mirrored.doc === batch.doc)) continue
+      if (batch.full) {
+        mirrored.waiting = []
+        mirrored.bytes = 0
+      }
+      mirrored.doc = batch.doc
+      mirrored.waiting.push(batch)
+      mirrored.bytes += batch.body.length
+      if (mirrored.waiting.length > 1 && mirrored.bytes > MAX_WAITING_BYTES) {
+        Object.assign(mirrored, { waiting: [], bytes: 0, doc: undefined })
+        this.cast(source, true)
+      } else this.mirror(watching)
+    }
+  }
+
+  /** Gives the viewer the mirror's next batch if it has drawn the last one. */
+  private mirror({ viewer, source, mirrored, ...watching }: Watching): void {
+    if (mirrored === undefined || mirrored.sent !== undefined) return
+    const next = mirrored.waiting.shift()
+    if (next === undefined) return
+    mirrored.bytes -= next.body.length
+    mirrored.sent = ++mirrored.n
+    mirrored.late = setTimeout(() => {
+      const late = this.watching.get(watching.id)
+      if (late !== undefined) this.end(late, notice('browser.channelLost', { name: source.tab.name }))
+    }, ACK_MS)
+    viewer.mirror?.(mirrored.sent, next)
   }
 
   /** The tab keeps one list: another page's marks are not lost to this one's. */
@@ -144,8 +228,10 @@ export class TabWatches {
     return watching.source.open
   }
 
-  private source(tab: WatchedTab): Source {
-    const source: Source = { tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, page: undefined, taken: undefined }
+  private source(tab: WatchedTab, mirror: boolean): Source {
+    // The mirror starts once its viewer is here to take the page whole.
+    const wants = { picture: !mirror, mirror: false }
+    const source: Source = { assets: randomBytes(24).toString('base64url'), wants, tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, page: undefined, taken: undefined }
     this.sources.set(tab.key, source)
     const files = (state: FilesState) => {
       source.files = state
@@ -158,7 +244,7 @@ export class TabWatches {
     const place = (picked: PickedPlace, jpeg: Uint8Array) => {
       for (const { viewer } of source.viewers) viewer.place(picked, jpeg)
     }
-    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), files, page, place, ended: (why) => this.ended(source, why) }).then(
+    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), mirror: async (batch) => this.batch(source, batch), files, page, place, ended: (why) => this.ended(source, why) }, wants).then(
       (channel) => (source.open = channel),
       (error: unknown) => {
         this.forget(source)
@@ -190,6 +276,7 @@ export class TabWatches {
   private show(watching: Watching): boolean {
     const { source } = watching
     if (watching.sent !== undefined || source.newest === undefined || watching.seen === source.n) return false
+    if (watching.mirrored !== undefined && !source.newest.info.boxes?.length) return false
     watching.sent = watching.seen = source.n
     watching.late = setTimeout(() => this.end(watching, notice('browser.channelLost', { name: source.tab.name })), ACK_MS)
     watching.viewer.frame(source.n, source.newest)
@@ -211,12 +298,14 @@ export class TabWatches {
   private leave(watching: Watching): void {
     if (!this.watching.delete(watching.id)) return
     clearTimeout(watching.late)
+    clearTimeout(watching.mirrored?.late)
     const { source } = watching
     source.viewers.delete(watching)
     const held = watching.held.release()
     if (watching.looks) held.push({ kind: 'look', at: null })
     if (watching.marks.length > 0) held.push(this.marksOf(source))
     if (held.length > 0 && !source.over) source.open?.input(held)
+    this.cast(source)
     this.closeUnwatched(source)
   }
 

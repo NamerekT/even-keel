@@ -1,15 +1,25 @@
 import type { ServerResponse } from 'node:http'
+import { TAB_ASSET } from './browser/mirror-shape.js'
 
-const PAGE_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self' data: blob:",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'none'",
-].join('; ')
+/**
+ * The frame of a live tab's mirror (`web/src/mirror/page.ts`, BTN-2369) is a `data:` page, which takes this policy over
+ * besides its own. There `'self'` matches nothing in Safari and Firefox, so what the mirror shows is named by the host.
+ */
+const pagePolicy = (host: string | undefined): string => {
+  const own = host !== undefined && /^[\w.:[\]-]+$/.test(host) ? ` http://${host}${TAB_ASSET} https://${host}${TAB_ASSET}` : ''
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    `style-src 'self' 'unsafe-inline' data:${own}`,
+    `img-src 'self' data: blob:${own}`,
+    `font-src 'self' data:${own}`,
+    "media-src 'self' data: blob:",
+    "frame-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ')
+}
 
 /**
  * The empty page a session's HTML is written into (`web/public/file-frame.html`, BTN-2217): its scripts run with no
@@ -36,7 +46,7 @@ export function secureFrame(response: ServerResponse): void {
 
 /** OAuth replaces the CSP with its hashed return script; attachments keep their own policy. */
 export function securePage(response: ServerResponse): void {
-  response.setHeader('content-security-policy', PAGE_POLICY)
+  response.setHeader('content-security-policy', pagePolicy(response.req?.headers.host))
   response.setHeader('x-frame-options', 'DENY')
   response.setHeader('referrer-policy', 'no-referrer')
 }

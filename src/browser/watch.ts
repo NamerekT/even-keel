@@ -1,5 +1,8 @@
 import type { CDPSession, Page } from 'playwright-core'
 import { notice, type Notice } from '../notice/notice.js'
+import type { Hidden } from './hidden.js'
+import { Mirror } from './mirror.js'
+import { PICTURE, type Cast, type PageAsset } from './mirror-shape.js'
 import { Held, queueInput, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
 import { shortcutOf } from './shortcut.js'
 
@@ -9,9 +12,17 @@ const INPUT_MS = 1_000
 /** More input than this waiting is a page that stands still: the channel ends rather than grow. */
 const MAX_QUEUE = 2_000
 
-/** The picture and the input alone; the tab's files are `TabFiles`. */
-type PageSink = Pick<TabSink, 'frame' | 'ended'>
-type PageChannel = Pick<TabChannel, 'input' | 'close'>
+/**
+ * The parts of a mirror that only a picture shows: while they move fast, every fourth frame of the page is enough. Not
+ * always, for of a page that stands still Chromium then sends none, and of one that stopped not its last.
+ */
+const PARTS_EACH = 4
+const BUSY_FRAMES = 10
+const BUSY_MS = 500
+
+/** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
+type PageSink = Pick<TabSink, 'frame' | 'mirror' | 'ended'>
+type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset'>>
 /** Told of each input in its turn, right before the page gets it; `true` — the page does not get it. */
 type Before = (input: TabInput) => Promise<boolean>
 
@@ -19,11 +30,11 @@ type Before = (input: TabInput) => Promise<boolean>
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden }: { cast?: Cast; hidden?: Hidden } = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden)
   try {
-    await watched.start()
+    await watched.start(cast)
   } catch (error) {
     watched.close()
     throw error
@@ -38,6 +49,17 @@ class WatchedPage implements PageChannel {
   private readonly queue: TabInput[] = []
   private typing: Promise<void> | undefined
   private readonly held = new Held()
+  private want: Cast = { picture: false, mirror: false }
+  /** Every which frame is cast now; 0 — none. */
+  private each = 0
+  private mirror: Mirror | undefined
+  /** The parts move fast. */
+  private busy = false
+  private counted: number[] = []
+  private calms: NodeJS.Timeout | undefined
+  private casting: Promise<void> = Promise.resolve()
+  /** How far the page moved what is pressed from where the mirror shows it; `null` — the press went to nothing. */
+  private aside: { x: number; y: number } | null = { x: 0, y: 0 }
   private readonly onClose = () => this.end(notice('browser.tabClosed', { name: this.name }))
   private readonly onCrash = () => this.end(notice('browser.tabCrashed', { name: this.name }))
 
@@ -48,12 +70,13 @@ class WatchedPage implements PageChannel {
     private readonly sink: PageSink,
     private readonly onClosed: () => void,
     private readonly before: Before,
+    private readonly hidden: Hidden | undefined,
   ) {
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
   }
 
-  async start(): Promise<void> {
+  async start(cast: Cast): Promise<void> {
     this.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
@@ -62,22 +85,82 @@ class WatchedPage implements PageChannel {
       // A picture taken of a part of the page is a frame too, of that part's size: left as the last one it would stay in view.
       const view = this.page.viewportSize()
       if (view !== null && (Math.round(width) !== view.width || Math.round(height) !== view.height)) return
-      this.newest = { info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') }
-      void this.send()
+      this.pace()
+      void this.framed({ info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') })
     })
-    await this.cast()
+    await this.recast(cast)
   }
 
-  private async cast(): Promise<void> {
-    await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: QUALITY, everyNthFrame: 1 })
+  private pace(): void {
+    clearTimeout(this.calms)
+    if (this.want.picture || this.closed) return
+    const turn = (busy: boolean) => {
+      this.busy = busy
+      this.counted = []
+      void this.recast(this.want).catch(() => {})
+    }
+    if (this.busy) this.calms = setTimeout(() => turn(false), BUSY_MS)
+    else {
+      const now = Date.now()
+      this.counted = [...this.counted.filter((at) => at > now - BUSY_MS), now]
+      if (this.counted.length >= BUSY_FRAMES) turn(true)
+    }
+  }
+
+  /** With the mirror on, a frame says where in it the parts are that only a picture shows. */
+  private async framed(frame: TabFrame): Promise<void> {
+    const boxes = this.mirror === undefined ? undefined : await this.mirror.boxes()
+    if (this.closed || (!this.want.picture && !boxes?.length)) return
+    this.newest = boxes === undefined ? frame : { ...frame, info: { ...frame.info, boxes } }
+    void this.send()
+  }
+
+  cast(next: Cast): void {
+    void this.recast(next).catch(() => {})
+  }
+
+  asset(url: string): Promise<PageAsset | undefined> {
+    return this.mirror?.asset(url) ?? Promise.resolve(undefined)
+  }
+
+  private recast(next: Cast): Promise<void> {
+    const done = this.casting.then(async () => {
+      if (this.closed) return
+      const { full, ...want } = next
+      this.want = want
+      if (want.mirror && this.mirror === undefined) {
+        const mirror = new Mirror(this.page, this.cdp, this.hidden, {
+          batch: (batch) => this.sink.mirror?.(batch) ?? Promise.resolve(),
+          changed: () => void this.recast(this.want).catch(() => {}),
+        })
+        this.mirror = mirror
+        await mirror.start()
+      } else if (want.mirror && full === true) await this.mirror!.full()
+      else if (!want.mirror && this.mirror !== undefined) {
+        const { mirror } = this
+        this.mirror = undefined
+        await mirror.stop()
+      }
+      await this.frames()
+    })
+    this.casting = done.catch(() => {})
+    return done
+  }
+
+  private async frames(again = false): Promise<void> {
+    const each = this.want.picture ? 1 : this.mirror?.pictures !== true ? 0 : this.busy ? PARTS_EACH : 1
+    if (each === this.each && !again) return
+    if (this.each > 0) await this.cdp.send('Page.stopScreencast')
+    this.each = each
+    if (each > 0 && !this.closed) await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: QUALITY, everyNthFrame: each })
   }
 
   /** After a picture was taken Chromium may send no frame of a new size, and the last one stays: a stream begun anew sends one at once. */
   private async resize(size: { width: number; height: number }): Promise<void> {
     await this.page.setViewportSize(size)
     if (this.closed) return
-    await this.cdp.send('Page.stopScreencast')
-    if (!this.closed) await this.cast()
+    this.casting = this.casting.then(() => this.frames(true)).catch(() => {})
+    await this.casting
   }
 
   input(batch: readonly TabInput[]): void {
@@ -90,6 +173,7 @@ class WatchedPage implements PageChannel {
   close(): void {
     if (this.closed) return
     this.closed = true
+    clearTimeout(this.calms)
     this.newest = undefined
     this.queue.length = 0
     this.page.off('close', this.onClose)
@@ -106,7 +190,9 @@ class WatchedPage implements PageChannel {
 
   private async letGo(): Promise<void> {
     try {
-      await this.cdp.send('Page.stopScreencast')
+      await this.casting
+      if (this.each > 0) await this.cdp.send('Page.stopScreencast')
+      await this.mirror?.stop()
       await this.typing
       for (const input of this.held.release()) await this.dispatch(input)
     } catch {
@@ -135,10 +221,30 @@ class WatchedPage implements PageChannel {
     for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
       let timer: NodeJS.Timeout | undefined
       const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, INPUT_MS)))
-      const input = next
-      await Promise.race([this.before(input).catch(() => false).then((done) => (done ? undefined : this.dispatch(input))).catch(() => {}), late])
+      const work = async () => {
+        const input = await this.placed(next)
+        if (input !== undefined && !(await this.before(input).catch(() => false))) await this.dispatch(input)
+      }
+      await Promise.race([work().catch(() => {}), late])
       clearTimeout(timer)
     }
+  }
+
+  /** A press in the mirror, at the place of its element in the page as it stands; `undefined` — the element is gone. */
+  private async placed(input: TabInput): Promise<TabInput | undefined> {
+    if (input.kind !== 'mouse' && input.kind !== 'touch') return input
+    const at = input.kind === 'mouse' ? input : input.points[0]
+    if (input.on !== undefined && at !== undefined) {
+      const now = await this.mirror?.placeOf(input.on)
+      this.aside = now === undefined ? { x: 0, y: 0 } : now === null ? null : { x: now.x - at.x, y: now.y - at.y }
+    }
+    const { aside } = this
+    const ends = input.type === 'up' || input.type === 'cancel' || (input.kind === 'touch' && input.points.length === 0)
+    if (ends) this.aside = { x: 0, y: 0 }
+    if (aside === null) return undefined
+    if (aside.x === 0 && aside.y === 0) return input
+    const moved = <T extends { x: number; y: number }>(point: T): T => ({ ...point, x: point.x + aside.x, y: point.y + aside.y })
+    return input.kind === 'mouse' ? moved(input) : { ...input, points: input.points.map(moved) }
   }
 
   private async dispatch(input: TabInput): Promise<void> {
@@ -146,6 +252,8 @@ class WatchedPage implements PageChannel {
     if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name' || input.kind === 'pick') return
     if (input.kind === 'look' || input.kind === 'point' || input.kind === 'marks' || input.kind === 'show') return
     if (input.kind === 'size') return this.resize({ width: input.width, height: input.height })
+    if (input.kind === 'scroll') return this.mirror?.scroll(input)
+    if (input.kind === 'caret') return this.mirror?.caret(input)
     if (input.kind === 'text') return void (await this.cdp.send('Input.insertText', { text: input.text }))
     if (input.kind === 'touch') {
       // One finger of several lifted is a move without it: to CDP an end is the end of them all.

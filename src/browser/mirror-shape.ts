@@ -1,0 +1,111 @@
+/**
+ * The mirror of a live tab (BTN-2369, `docs/browser/mirror.md`): the page's markup and its changes in the stead of
+ * pictures, on every leg the same. The page's client reads it too, so nothing of Node here.
+ */
+import type { Box } from './place.js'
+
+/** What the viewers of a tab want of it: `full` — the mirror whole once more, for one who joins or fell behind. */
+export interface Cast {
+  picture: boolean
+  mirror: boolean
+  full?: boolean
+}
+
+export const PICTURE: Cast = { picture: true, mirror: false }
+
+/** A part of the page the markup does not hold: a canvas, a video, a frame of another site. `box` is what is seen of it. */
+export interface PicturedBox {
+  /** The element's id in the mirror. */
+  id: number
+  box: Box
+  /** Where `box` starts inside the element. */
+  dx: number
+  dy: number
+}
+
+export interface MirrorHead {
+  /** The document it is of: another one starts from its `full` batch. */
+  doc: string
+  /** The whole document, alone in its batch; a viewer that already follows the document skips it. */
+  full: boolean
+  /** The page's visible part, its CSS pixels. */
+  width: number
+  height: number
+  /** The page sees a dark system: the person's own browser may be of the other scheme. */
+  dark: boolean
+}
+
+export interface MirrorBatch extends MirrorHead {
+  /** The recorder's events, a JSON array, as `deflate` of the zlib format. */
+  body: Uint8Array
+}
+
+/** A picture, a style sheet or a font of the page, as its browser has it. */
+export interface PageAsset {
+  type: string
+  body: Uint8Array
+}
+
+/** The tags of the events Even Keel adds to the recorder's own. */
+export const CARET = 'even-keel.caret'
+export const FOCUS = 'even-keel.focus'
+export const POPOVER = 'even-keel.popover'
+
+/** A popover opened or closed: its markup is the same either way. */
+export interface Popover {
+  id: number
+  open: boolean
+}
+
+/** Where the caret of a text field stands. */
+export interface Caret {
+  id: number
+  start: number
+  end: number
+}
+
+/** Where the mirror asks for the page's pictures, styles and fonts. */
+export const TAB_ASSET = '/api/tab/asset'
+
+/** The types an asset is given out as: it is answered from the address of Even Keel, so never a page or a script. */
+export const isAssetType = (type: string): boolean => /^(image\/[\w.+-]+|font\/[\w.+-]+|text\/css|application\/(x-)?font-[\w.+-]+|application\/vnd\.ms-fontobject)$/.test(type)
+
+const LINK = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)|@import\s+(?:"([^"]+)"|'([^']+)')/gi
+
+/** What a page's browser answers of itself: a mouse that hovers, no wish for less motion. The person's own may be a phone. */
+const DEVICE = /\(\s*(?:any-)?(hover|pointer|prefers-reduced-motion)\s*(?::\s*([\w-]+)\s*)?\)/gi
+const HAS: Record<string, string> = { hover: 'hover', pointer: 'fine', 'prefers-reduced-motion': 'no-preference' }
+const YES = '(min-width:0px)'
+const NO = '(max-width:0px)'
+
+/**
+ * The page's style for the mirror: its links lead to `assetOf`, a relative one read from `base`, and the scheme and the
+ * device it asks for are those of its own browser, whatever the person's.
+ */
+export function mirrorCss(css: string, { base, dark, assetOf }: { base?: string; dark: boolean; assetOf: (url: string) => string }): string {
+  const scheme = dark ? 'dark' : 'light'
+  return css
+    .replace(LINK, (whole: string, a?: string, b?: string, c?: string, d?: string, e?: string) => {
+      const link = a ?? b ?? c ?? d ?? e ?? ''
+      const to = absolute(link, base)
+      if (to === undefined) return whole
+      return `${/^@import/i.test(whole) ? '@import ' : ''}url("${assetOf(to)}")`
+    })
+    .replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/gi, (_, asked: string) => (asked.toLowerCase() === scheme ? YES : NO))
+    .replace(DEVICE, (_, what: string, asked?: string) => {
+      const has = HAS[what.toLowerCase()]
+      return asked === undefined ? (has === 'no-preference' ? NO : YES) : asked.toLowerCase() === has ? YES : NO
+    })
+    .replace(/(color-scheme\s*:\s*)((?:only\s+)?(?:light\s+dark|dark\s+light))/gi, `$1${scheme}`)
+}
+
+/** `undefined` — it is no address the machine would be asked for: one of the page itself, or its own data. */
+export function absolute(link: string, base?: string): string | undefined {
+  if (link === '' || link.startsWith('#') || /^data:/i.test(link)) return undefined
+  try {
+    const { protocol, href } = new URL(link, base)
+    return protocol === 'http:' || protocol === 'https:' || protocol === 'blob:' || protocol === 'file:' ? href : undefined
+  } catch {
+    return undefined
+  }
+}

@@ -3,12 +3,13 @@
  * machine, machine to hub, hub to page. The page's client reads it too, so nothing of Node here.
  */
 import type { Notice } from '../notice/notice.js'
+import type { Cast, MirrorBatch, MirrorHead, PageAsset, PicturedBox } from './mirror-shape.js'
 import type { PageOf } from './page-shape.js'
 import type { PickedPlace } from './place.js'
 import { BUTTON_BITS, type MouseButton, type TabInput } from './tab-input.js'
 
 export { PICKED_FIELDS, type OpenTab, type PagePicker, type PickOption, type TabCursor } from './page-shape.js'
-export { GOES, inputsOf, MAX_BATCH, MAX_LABEL, MAX_PICK, MAX_TEXT, type MouseButton, type TabInput, type TouchPoint } from './tab-input.js'
+export { GOES, inputsOf, MAX_BATCH, MAX_LABEL, MAX_PICK, MAX_TEXT, type MouseButton, type OnElement, type TabInput, type TouchPoint } from './tab-input.js'
 
 const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks'])
 
@@ -23,6 +24,8 @@ export interface FrameInfo {
   width: number
   height: number
   scale: number
+  /** What of this picture a mirror takes, while one is watched. */
+  boxes?: PicturedBox[]
 }
 
 export interface TabFrame {
@@ -77,6 +80,8 @@ export const glideMs = (from: { x: number; y: number } | null, to: { x: number; 
 /** Where a watched tab's frames go. `frame` resolves when the next one may come: until then only the newest is kept. */
 export interface TabSink {
   frame(frame: TabFrame): Promise<void>
+  /** The mirror's next batch, every one in its order; `null` — the page cannot be mirrored. Resolves as `frame` does. */
+  mirror?(batch: MirrorBatch | null): Promise<void>
   /** Told once the tab is watched and at every change. */
   files(state: FilesState): void
   /** As `files`. */
@@ -89,6 +94,10 @@ export interface TabSink {
 
 export interface TabChannel {
   input(batch: readonly TabInput[]): void
+  /** What the viewers want now: pictures, the mirror, or both. */
+  cast?(next: Cast): void
+  /** What the page shows by this address; `undefined` — its browser has none to give. */
+  asset?(url: string): Promise<PageAsset | undefined>
   /** Carries one file to the tab's machine as it comes; its id for `choose`. Throws a notice, as `choose` does. */
   upload(file: FileUpload, body: AsyncIterable<Uint8Array>): Promise<string>
   /** Answers the page's choice `ask` with the files of these ids; none — the choice is cancelled. */
@@ -104,11 +113,23 @@ export interface FilesDone {
   failed?: Notice
 }
 
+/** An asset a machine was asked for by its hub: its bytes are the record's; no `type` — there is none. */
+export interface AssetDone {
+  id: string
+  type?: string
+}
+
 /** The head of a record: `watch` — the watch's id, the page's first record; `end` — why it is over; none of them — a pulse. */
 export interface RecordHead {
   watch?: string
+  /** With `watch`: the key the mirror asks for its assets by. */
+  assets?: string
   n?: number
   info?: FrameInfo
+  /** The record's bytes are a batch of the mirror, numbered by `n` as well; `null` — the page cannot be mirrored. */
+  mirror?: MirrorHead | null
+  /** Only from a machine to its hub. */
+  asset?: AssetDone
   files?: FilesState
   page?: PageState
   /** Its picture is the record's. */
@@ -188,6 +209,10 @@ export function queueInput(queue: TabInput[], next: TabInput): void {
   if (last !== undefined && last.kind === next.kind) {
     if (last.kind === 'wheel' && next.kind === 'wheel' && last.x === next.x && last.y === next.y && last.mods === next.mods) {
       queue[queue.length - 1] = { ...next, dx: last.dx + next.dx, dy: last.dy + next.dy }
+      return
+    }
+    if (last.kind === 'scroll' && next.kind === 'scroll' && last.id === next.id) {
+      queue[queue.length - 1] = next
       return
     }
     const moves = (last.kind === 'mouse' && next.kind === 'mouse') || (last.kind === 'touch' && next.kind === 'touch')

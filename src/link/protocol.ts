@@ -3,12 +3,13 @@
  * opens the connection: the hub's commands come down one stream as frames, the machine's events go up as posts.
  */
 import type { FileUpload, TabInput } from '../browser/live.js'
+import type { Cast } from '../browser/mirror-shape.js'
 import type { GitCredential } from '../git/credentials.js'
 import { isRoots } from './roots.js'
 import type { MachineAbout } from './view.js'
 
 /** The version both ends name in the handshake; another one is refused before anything else is said. */
-export const API_VERSION = 38
+export const API_VERSION = 39
 
 /** The pulse of both directions; two missed ones break the connection. */
 export const HEARTBEAT_MS = 20_000
@@ -199,6 +200,10 @@ export type Frame = { kind: 'hello'; hello: HubHello } | { kind: 'ping' } | { ki
 export type TabLine =
   | { kind: 'ping' }
   | { kind: 'input'; input: readonly TabInput[] }
+  /** What the viewers of the tab want now (BTN-2369). */
+  | { kind: 'cast'; cast: Cast }
+  /** What the page shows by this address, answered by a record's `asset` of this id. */
+  | { kind: 'asset'; id: string; url: string }
   | ({ kind: 'upload'; id: string } & FileUpload)
   | { kind: 'choose'; id: string; ask: string; files: readonly string[] }
 
