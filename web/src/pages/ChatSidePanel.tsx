@@ -9,7 +9,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
 import { tabId, type ChatTab } from './chatTabs.js'
 import { useCornerDrag } from './cornerDrag.js'
-import { newTab, useTabHost } from './liveTabs.js'
+import { forgetRefusal, newTab, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
@@ -163,8 +163,18 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
   const id = tabId(active)
   const [rename, setRename] = useState<((name: string) => void) | null>(null)
   const takeRename = useCallback((next: ((name: string) => void) | null) => setRename(() => next), [])
+  const host = useTabHost()
+  const close = (closed: string) => {
+    const tab = panel.tabs.find((each) => tabId(each) === closed)
+    panel.close(closed)
+    if (tab?.kind !== 'page' || host === null || host.session === '') return
+    // It never opened, and the browser may have the agent's own tab of that name.
+    if (takeRefusal(host.session, tab.ref) !== null) forgetRefusal(host.session, tab.ref)
+    else void tabWays.close(host.session, tab.ref).catch(() => {})
+  }
+  const strip = { has: (each: string) => panel.tabs.some((tab) => tabId(tab) === each), add: panel.add }
   const { side } = panel.place
-  const size = panel.full ? text.shrink : text.expand
+  const size =panel.full ? text.shrink : text.expand
   return (
     <aside className="side-panel" aria-label={text.panel} inert={panel.leaving}>
       <header className="side-panel__head">
@@ -174,7 +184,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
           </button>
         )}
         <div className="side-panel__strip">
-          <TabStrip panel={panel} active={id} rename={rename} carry={carry} />
+          <TabStrip panel={panel} active={id} rename={rename} carry={carry} onClose={close} />
           <NewTabButton panel={panel} />
         </div>
         {!narrow && (
@@ -202,7 +212,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
         )}
       </header>
       <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
-        {View !== undefined && <View key={id} tab={active} onClose={() => panel.close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} />}
+        {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
       </div>
       {carry !== null && <DropZone at="panel" over={carry.target !== null} label={carry.there === null ? text.drop.panel : text.drop.there} />}
     </aside>
@@ -286,9 +296,10 @@ interface StripProps {
   rename: ((name: string) => void) | null
   /** A tile carried over the page: the strip shows its place, or the tab that has it already. */
   carry: Carry | null
+  onClose: (id: string) => void
 }
 
-function TabStrip({ panel, active, rename, carry }: StripProps) {
+function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
   const [naming, setNaming] = useState<string | null>(null)
   const strip = useRef<HTMLDivElement>(null)
   /** The focus stood in the strip as a tab was closed: it goes to the tab that took its place. */
@@ -314,7 +325,7 @@ function TabStrip({ panel, active, rename, carry }: StripProps) {
 
   const close = (id: string) => {
     refocus.current = strip.current?.contains(document.activeElement) ?? false
-    panel.close(id)
+    onClose(id)
   }
   const onKeyDown = (event: KeyboardEvent) => {
     const now = tabs.findIndex((each) => tabId(each) === active)

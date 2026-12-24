@@ -61,6 +61,7 @@ export const liveTabRu: typeof liveTabEn = {
   closed: 'Эта вкладка закрыта.',
   crashed: 'Страница в этой вкладке упала.',
   openAgain: 'Открыть снова',
+  showTabs: 'Показать открытые вкладки',
   noEngine: 'На машине этой сессии ещё нет браузера.',
   engine: {
     offline: 'Последнее скачивание не удалось: с машины недоступен cdn.playwright.dev. Even Keel пробует снова каждые 10 минут.',

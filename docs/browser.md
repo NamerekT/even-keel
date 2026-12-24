@@ -82,7 +82,7 @@ Playwright has no public way to its pipe, so `guardPipe` reaches it through the 
 - **When it is read.** After the steps `Tab.settle` waits until the requests they started are over and the document has not changed for 150 ms, 3 s at most, 10 s while a new page loads. A page that changes later is what the step `wait` is for.
 - **What is cut is named**: the count of lines left out and how to see them.
 - Every answer with a page's text opens with a line that marks it as data, not instructions.
-- **A popup** becomes a tab of the same caller, `popup-1` and on. A download is saved into the session's folder ([browser/files.md](browser/files.md)). Only http and https addresses open; which of them without a person's yes: [browser/consent.md](browser/consent.md).
+- **A popup** becomes a tab of the same caller, `popup-1` and on; one past the limit is closed, and both the agent and the person are told ([browser/live.md](browser/live.md#the-tabs-a-page-opens)). A download is saved into the session's folder ([browser/files.md](browser/files.md)). Only http and https addresses open; which of them without a person's yes: [browser/consent.md](browser/consent.md).
 
 ## Passwords
 

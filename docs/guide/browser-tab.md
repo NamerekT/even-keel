@@ -32,9 +32,13 @@ A session already running gets the browser at once or with your next message ([t
 - **A page the session opened** stands in the chat as a card under the session's steps. Press the card, and its tab opens in the panel.
 - **A tab of your own**: `+` in the panel's strip of tabs. Type an address and press Enter; `localhost:3000` works as it is, without `http://`. The session sees your tab too and can work in it.
 
+- **A tab the page opens**, by a link or a button: if you pressed it, the panel goes to the new tab, as in any browser. If the session pressed it, the tab joins the strip and you stay where you are.
+
+A session can have 8 tabs open. When a page wants one more, a note over it says so: close a tab you do not need and press again. **Show the open tabs** in the note adds to the strip those the session opened by itself. Closing a tab in the strip closes it in the session's browser too.
+
 The page runs in the browser on the session's machine, not in yours. So `localhost` there is that machine, and the page has the sign-ins kept for the project, not your own.
 
-Over the page are its address, back, forward, reload and **Open in your browser**. That last button is grey for a `localhost` address your own browser cannot reach: point at it to read why.
+Over the page are its address, back, forward, reload and **Open in your browser**. That last button is grey for a `localhost` address your own browser cannot reach: point at it to read why. Use the button for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
 
 The page is as wide as the panel. Drag the panel's edge, and the page takes the new size once you let go, so a narrow panel shows how it looks on a phone.
 

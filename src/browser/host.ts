@@ -15,6 +15,7 @@ import { Hidden } from './hidden.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
+import { OwnerTabs } from './owner-tabs.js'
 import { watchState } from './page-state.js'
 import { Patience } from './patience.js'
 import { guardPipe, LIMITS } from './pipe.js'
@@ -95,7 +96,7 @@ interface Running {
   gate: Gate
   downloads: DownloadWatch
   /** By owner, then by the tab's name. */
-  tabs: Map<string, Map<string, Tab>>
+  tabs: Map<string, OwnerTabs>
   pid: number | undefined
   /** Its file is written, or cannot be. */
   recorded: Promise<void>
@@ -307,13 +308,24 @@ export class Browsers {
     })
   }
 
+  /** Closes a tab for the person (BTN-2390); one that is gone already is no failure. */
+  async closeFor({ name, ...caller }: TabTarget): Promise<void> {
+    const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
+    if (tabs?.has(name) !== true) return
+    tabs.closedByPerson(name)
+    await this.closeTab(caller, name).catch((error: unknown) => {
+      if (tabs.has(name)) throw error
+    })
+  }
+
   /**
    * The tab's picture and a person's input into it (BTN-2208), beside the agent's calls: a call may take half a minute.
    * A watched tab is not idle. Throws a notice for the person, not a word for the agent.
    */
   async watch(caller: Caller, name: string, sink: TabSink): Promise<TabChannel> {
-    const tab = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)
-    if (tab === undefined || tab.closed) throw fail('browser.noTab', { name })
+    const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
+    const tab = tabs?.get(name)
+    if (tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
     tab.watchers++
     let left = false
     const ends: Array<() => void> = []
@@ -341,7 +353,7 @@ export class Browsers {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.places.onPicked((picked, jpeg) => sink.place(picked, jpeg)))
         sink.files(tab.files.state())
-        const end = await watchState(tab.page, tab, (state) => sink.page(state))
+        const end = await watchState(tab.page, tab, tabs, (state) => sink.page(state))
         if (left) end()
         else ends.push(end)
       }
@@ -596,6 +608,7 @@ export class Browsers {
       limit: this.fileLimit,
     })
     tab.usedAt = this.now()
+    if (opener !== undefined) tab.openedBy = opener.persons ? 'person' : 'agent'
     const tabs = tabsOf(browser, owner)
     tabs.set(name, tab)
     page.on('close', () => {
@@ -604,6 +617,7 @@ export class Browsers {
     page.on('popup', (popup) => {
       if (tabs.size >= TABS_EACH) {
         tab.note(`the page opened one more tab, which was closed: at most ${TABS_EACH} are open at once`)
+        tab.person.noRoom(TABS_EACH)
         return void popup.close().catch(() => {})
       }
       let number = 1
@@ -679,9 +693,9 @@ function gateOwner(caller: Caller, owner: string, name: string): TabOwner {
   return { project: caller.project, ...(owner.startsWith('task:') ? { task: caller.task!, chat: null } : { task: null, chat: caller.chat! }), name }
 }
 
-function tabsOf(browser: Running, owner: string): Map<string, Tab> {
+function tabsOf(browser: Running, owner: string): OwnerTabs {
   let tabs = browser.tabs.get(owner)
-  if (tabs === undefined) browser.tabs.set(owner, (tabs = new Map()))
+  if (tabs === undefined) browser.tabs.set(owner, (tabs = new OwnerTabs()))
   return tabs
 }
 
@@ -696,8 +710,9 @@ function freeName(name: string, tabs: Map<string, Tab>): string {
   return free
 }
 
-function missing(name: string, tabs: Map<string, Tab> | undefined): BrowserRefused {
+function missing(name: string, tabs: OwnerTabs | undefined): BrowserRefused {
   const others = tabs === undefined || tabs.size === 0 ? 'none is open' : `open: ${[...tabs.keys()].join(', ')}`
+  if (tabs?.wasClosedByPerson(name) === true) return new BrowserRefused(`the person closed tab ${name} (${others}): go on without it, or open its address again with tab_open if the work needs it`)
   return new BrowserRefused(`there is no tab ${name} (${others}): open an address in it with tab_open. A tab closes after ${IDLE_MS / 60_000} minutes without a call; sign-ins are kept`)
 }
 

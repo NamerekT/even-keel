@@ -5,7 +5,7 @@ import { Did } from './did.js'
 import type { Drive } from './drive.js'
 import type { Guard } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { takesOver, type PagePicker, type TabInput } from './live.js'
+import { letsGo, takesOver, type PagePicker, type TabInput } from './live.js'
 import { FOCUSED, SELECTED, TOUCHED, type Touched } from './person-page.js'
 import { Picker } from './picker.js'
 import { reasonOf } from './steps.js'
@@ -65,9 +65,20 @@ export class Person {
   came(batch: readonly TabInput[]): void {
     if (batch.some(takesOver)) {
       this.deps.guard.person()
-      if (this.failed !== null) this.set({ failed: null })
+      // The key that opened a tab too many is let go after the word of it.
+      if (this.failed !== null && !batch.every((input) => letsGo(input) || !takesOver(input))) this.set({ failed: null })
     }
     this.deps.drive.input(batch)
+  }
+
+  /** The page opened a tab past the limit, and it was closed. */
+  noRoom(limit: number): void {
+    this.set({ failed: notice('browser.popupFull', { limit }) })
+  }
+
+  /** A tab of the session was closed. */
+  roomAgain(): void {
+    if (this.failed?.code === 'browser.popupFull') this.set({ failed: null })
   }
 
   /** In the input's turn, right before the page gets it; `true` — it was done here and is nothing for the page. */

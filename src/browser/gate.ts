@@ -185,6 +185,11 @@ export class GateTab implements Guard {
     this.actor = { who: 'person', until: this.gate.deps.now() + PERSON_MS }
   }
 
+  /** What the tab starts now is the person's doing. */
+  get persons(): boolean {
+    return this.actor?.who === 'person' && this.actor.until >= this.gate.deps.now()
+  }
+
   press(pressed: Pressed): Promise<void> {
     return this.gate.press(this, pressed)
   }
@@ -405,7 +410,7 @@ export class Gate {
   /** Whether the site opens in the tab without a question: the person took it there, allowed it or let the project have it. */
   private opened(tab: GateTab, url: string): boolean {
     if (covers(this.deps.rules().allowed, url) || covers([...tab.once], url)) return true
-    if (tab.actor?.who !== 'person' || tab.actor.until < this.deps.now()) return false
+    if (!tab.persons) return false
     tab.once.add(siteOf(url))
     return true
   }

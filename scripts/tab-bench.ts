@@ -30,7 +30,7 @@ label{display:block}#wide{height:1400px;background:linear-gradient(#e8f0ec,#c9db
 <label>City <input id="city" list="cities"></label><datalist id="cities"><option value="Berlin" label="Germany"><option value="Bern" label="Switzerland"><option value="Bergen" label="Norway"><option value="Paris" label="France"></datalist>
 <label>Day <input id="day" type="date" min="2026-01-01"></label><label>Tint <input id="tint" type="color"></label>
 <label>Note <textarea id="note" rows="3"></textarea></label>
-<button id="pay">Pay</button> <a href="/second">Second page</a> <a href="/export.csv" download>Export</a> <input id="files" type="file" multiple>
+<button id="pay">Pay</button> <a href="/second">Second page</a> <a id="blank" href="/second" target="_blank">New tab</a> <button id="window" onclick="window.open('/second')">New window</button> <a href="/export.csv" download>Export</a> <input id="files" type="file" multiple>
 <pre id="log"></pre><div id="wide"></div>
 <script>const log=document.getElementById('log');window.events=[];for(const type of ['pointerdown','click','dblclick','contextmenu','input','keydown','paste','change','touchstart'])
 addEventListener(type,(e)=>{const at=e.target.id||e.target.tagName;const what=type+' '+at+(e.key?' '+e.key:'');window.events.push(what);log.textContent=window.events.slice(-12).join('\\n')},true)
@@ -66,6 +66,7 @@ const tabs = {
   },
   show: async () => 'main',
   open: (_session: string, name: string, url: string | null) => browsers.openFor({ ...caller, name }, url),
+  close: (_session: string, name: string) => browsers.closeFor({ ...caller, name }),
   install: async () => {},
 }
 

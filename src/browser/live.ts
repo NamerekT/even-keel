@@ -43,6 +43,9 @@ const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'p
 /** Whether an input takes the tab over from the agent: a mouse that only moves, a new size, a name and pointing at a place do not. */
 export const takesOver = (input: TabInput): boolean => !QUIET.has(input.kind) && !(input.kind === 'mouse' && input.type === 'move')
 
+/** Whether an input only lets go of what an earlier one pressed: it starts nothing new. */
+export const letsGo = (input: TabInput): boolean => (input.kind === 'key' || input.kind === 'mouse') ? input.type === 'up' : input.kind === 'touch' && (input.type === 'end' || input.type === 'cancel')
+
 export interface TouchPoint {
   id: number
   x: number
@@ -145,6 +148,18 @@ export interface PagePicker {
   step: string
 }
 
+/** An open tab of the session, whichever of them is watched (BTN-2390). */
+export interface OpenTab {
+  /** Its own for as long as it is open: a name is given again once its tab is closed. */
+  id: string
+  name: string
+  /** Whose doing made a page open it: a page that did it by itself counts as the agent's; `null` — no page opened it. */
+  opener: 'agent' | 'person' | null
+  /** The person's name for it. */
+  label: string | null
+  url: string
+}
+
 /** What a watched tab is and who drives it: told whole at every change. */
 export interface PageState {
   url: string
@@ -160,13 +175,15 @@ export interface PageState {
   cursor: TabCursor | null
   /** The text selected in the page: the person's browser takes it for "copy" without asking anybody. */
   selection: string
-  /** Why the address the person wrote did not open. */
+  /** Why the address the person wrote did not open, or a tab the page opened was closed (`browser.popupFull`). */
   failed: Notice | null
   picker: PagePicker | null
   /** The element lit up by `look`. */
   under: Box | null
   /** Where the marked places are, those of every viewer. */
   spots: PlaceSpot[]
+  /** Every open tab of the session, this one too, the oldest first. */
+  tabs: OpenTab[]
 }
 
 /** How long the drawn cursor of the agent goes from one point to another, ms: the press waits for it. */

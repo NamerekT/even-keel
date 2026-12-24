@@ -55,6 +55,13 @@ export function openTab(now: ChatTabs, tab: ChatTab, at: number = now.tabs.lengt
   }
 }
 
+/** A tab nobody asked to see: it goes last, and the view and the panel stay as they are; one already there does too. */
+export function addTab(now: ChatTabs, tab: ChatTab): ChatTabs {
+  const id = tabId(tab)
+  if (now.tabs.some((each) => tabId(each) === id)) return now
+  return { ...now, tabs: [...now.tabs, tab], active: now.active ?? id }
+}
+
 export function closeTab(now: ChatTabs, id: string): ChatTabs {
   const place = now.tabs.findIndex((each) => tabId(each) === id)
   if (place < 0) return now

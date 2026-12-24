@@ -337,6 +337,8 @@ export interface MachineBrowser {
   show(tab: TabTarget, file: string): Promise<string>
   /** Opens a tab for the person (BTN-2221), an empty one without `url`; an empty `tab.name` — a new one. The tab's name. */
   openTab(tab: TabTarget, url: string | null): Promise<string>
+  /** Closes a tab for the person (BTN-2390); one that is gone already is no failure. */
+  closeTab(tab: TabTarget): Promise<void>
   /** Brings the browser itself to the machine, in the background: `openTab` says how it goes. */
   install(): Promise<void>
 }
@@ -378,7 +380,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
-  browser: ['signOut', 'watch', 'consent', 'download', 'show', 'openTab', 'install'],
+  browser: ['signOut', 'watch', 'consent', 'download', 'show', 'openTab', 'closeTab', 'install'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices
