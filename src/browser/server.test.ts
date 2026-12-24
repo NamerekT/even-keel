@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { INSTRUCTIONS_MAX } from '../secret-requests/kept.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 import { BrowserRefused } from './engine.js'
 import { CONSENT_WAIT_MS, EarlierAnswer, StillWaiting } from './patience.js'
@@ -45,6 +46,25 @@ describe('BrowserMcp', () => {
     const { result } = (await mcp.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, nobody)) as { result: { tools: { name: string }[] } }
     expect(result.tools.map((each) => each.name)).toEqual(['tab_open', 'tab_act', 'tab_look', 'tab_shot', 'tab_motion', 'tab_grid', 'tab_list', 'tab_close'])
     expect(await mcp.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }, nobody)).toBeNull()
+  })
+
+  it('tells the session to open pages here, in its instructions and in tab_open (BTN-2398)', async () => {
+    const reply = (await server().mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, SCOPE)) as { result: { instructions: string } }
+    const { instructions } = reply.result
+    expect(instructions.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX)
+    // Codex shows the model the first line alone, Copilot only the tool's description.
+    const first = instructions.split('\n')[0]!
+    const open = BROWSER_TOOLS.find((each) => each.name === 'tab_open')!.description
+    for (const text of [first, open]) {
+      expect(text).toMatch(/open, show or check a (web )?page/)
+      expect(text).toMatch(/the user sees .*beside the chat/)
+      expect(text).toContain('system browser')
+      expect(text).toMatch(/another plugin/)
+      expect(text).toMatch(/unless the user or the project's instructions name another tool/)
+    }
+    expect(first).toContain('tab_open')
+    expect(open).not.toContain('headless')
+    for (const command of ['Start-Process', 'start', 'open', 'xdg-open']) expect(instructions).toContain(command)
   })
 
   it('opens an address or a file of the session, one of them', async () => {

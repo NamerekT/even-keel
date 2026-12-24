@@ -12,6 +12,7 @@ A headless browser for Even Keel's sessions: a session opens the page it works o
 | `tab_grid` | one address in up to 12 cases (size, theme, language, reduced motion, signed in or not) as captioned pictures on a sheet or a few, with a line for each case that has errors, failed requests or a sideways scroll |
 | `tab_list`, `tab_close` | the session's open tabs; closing one |
 
+- The user sees the tabs live beside the session's chat on Even Keel's page and can drive them. The server tells the session to open, show and check pages here, not in the system browser or another plugin's; name another tool in the chat or in the project's instructions, and the session uses that one.
 - A session sees only the tabs of its own task or chat. The sign-ins are the project's: one profile a project on each machine, kept between sessions.
 - The value of a password field is never in the list, and what was typed into one is hidden in later answers. A picture cannot hide a password that the page itself prints.
 - The machine's own addresses and the project's sites from its settings are free. Any other site, and a press there that sends, pays, deletes, publishes or signs, waits for the user's yes on Even Keel's page: a call waits up to 10 minutes, then says "Still waiting" and is made again. Even Keel's own addresses, files and a cloud's metadata never open ([`docs/browser/consent.md`](../../docs/browser/consent.md)).
