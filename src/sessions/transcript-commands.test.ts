@@ -29,6 +29,12 @@ function whole(...lines: string[]): TranscriptFold {
 }
 const commandsOf = (...lines: string[]) => whole(...lines).summary().commands
 
+it('keeps the folder a command was called in, in the background too (BTN-2423)', () => {
+  const placed = JSON.stringify({ ...JSON.parse(call('toolu_1', { command: 'npm test' })), cwd: '/abc/web' })
+  expect(commandsOf(placed)).toEqual([{ tool: 'toolu_1', cwd: '/abc/web' }])
+  expect(commandsOf(placed, result('toolu_1', { backgroundTaskId: 'b1' }))).toEqual([{ tool: 'toolu_1', background: 'b1', cwd: '/abc/web' }])
+})
+
 describe('the running commands of a whole transcript (BTN-2129)', () => {
   it('holds a shell call until its result, and no call of another tool', () => {
     const open = [user('ABC-1'), call('toolu_1', { command: 'npm test' }), call('toolu_2', { command: 'dir' }, 'PowerShell'), call('toolu_3', { file_path: 'a.ts' }, 'Read')]

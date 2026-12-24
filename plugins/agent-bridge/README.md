@@ -46,6 +46,10 @@ A project added to Even Keel "Without git" works in a folder that may still be a
 
 Even Keel lets a request from its own machine through without the page's token, so a chain session could change Protection or answer for the user with a plain `curl`. While the project's Protection group "Requests to Even Keel's address" is on, the same `git-ban.mjs` (and OpenCode's plugin) refuses a shell command that names the service's address — `localhost`, `127.x.x.x`, `[::1]`, `0.0.0.0` or the host of `EVEN_KEEL_URL` with its port, or `EVEN_KEEL_URL` itself — together with a network tool (`curl`, `wget`, `Invoke-WebRequest`, `irm`, `node`, `python` and the like, `fetch(`, `WebClient`). `grep 127.0.0.1:4747` alone goes through. The hook asks Even Keel (`/check`, `ownAddress: true`) only for such a command. A script the session wrote or an address built in a string gets past it: a guardrail, not a sandbox.
 
+## A second full test run
+
+A Claude Code session that starts a full test run (`npm test`, `npx vitest run`) while its first one still runs in the background in the same folder is refused: two at once only slow each other down. The reason names the first run's command id, to wait for or to stop with `TaskStop`. A run of some files, the types, the lint and the build go through, and so does everything Even Keel is not sure of: it answers after looking at the processes of the first run ([how it decides](../../docs/sessions/protection.md#one-full-test-run-at-a-time-btn-2423)). Without Even Keel nothing is refused.
+
 ## Messages from the chat
 
 A message the user writes from Even Keel's chat window to a session in the middle of a turn waits in Even Keel's mailbox; the fourth hook, `mailbox.mjs`, takes it (`POST /api/sessions/<id>/mail` with the event) and hands it to the session without stopping it:

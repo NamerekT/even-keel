@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Steps } from '../diagnostics/steps.js'
-import { stopCommand } from './command-stop.js'
+import { backgroundLines, stopCommand } from './command-stop.js'
 import { isAlive } from './tree.js'
 
 // Real processes: this test stands for the CLI, whose children write straight into the output files.
@@ -52,6 +52,14 @@ it('kills the command and what it started, and leaves the other command alone', 
   const again = await stopCommand({ sessionId: SESSION, pid: process.pid }, { background: 'b1' }, () => {}, new Steps(), base)
   expect(again.outcome).toBe('ended')
   process.kill(other.child, 'SIGKILL')
+})
+
+it('names the processes of a background command that runs, and none of one that ended (BTN-2423)', { timeout: 60_000 }, async () => {
+  await command('b1', 'setInterval(() => {}, 1234)')
+  const lines = await backgroundLines({ sessionId: SESSION, pid: process.pid }, ['b1', 'b2'], base)
+  expect([...lines.keys()]).toEqual(['b1'])
+  expect(lines.get('b1')!.length).toBeGreaterThanOrEqual(2)
+  expect(lines.get('b1')!.some((line) => line.includes('1234') && !line.includes('spawn'))).toBe(true)
 })
 
 // Windows has no signal to ignore.

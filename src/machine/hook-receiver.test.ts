@@ -1,6 +1,6 @@
 import { createServer, request as httpRequest, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HookAnswer, HookRequest } from '../link/protocol.js'
 import { HookReceiver } from './hook-receiver.js'
 
@@ -179,6 +179,23 @@ describe('HookReceiver', () => {
     expect((await poll('chat', '{"tool":"Bash","input":[],"since":5}')).status).toBe(400)
     expect(polled[0]).toEqual(['chat', 'Bash', { command: 'rm a' }, 5])
     expect(forwarded).toEqual([])
+  })
+
+  it('answers the shell hook on a second full test run here, and with a 404 on a machine that cannot (BTN-2423)', async () => {
+    const asked: unknown[][] = []
+    const forward = vi.fn(async () => undefined)
+    const running = { id: 'b1', since: '2026-01-01T12:00:00.000Z', others: false }
+    const receiver = new HookReceiver({ forward, account: () => ({}), testRun: async (...args) => (asked.push(args), args[0] === 'task' ? running : null), log: () => {} })
+    const older = new HookReceiver({ forward, account: () => ({}), log: () => {} })
+    receivers.push(receiver, older)
+    const { port } = await receiver.start(0)
+    const tests = (id: string, body = '{"command":"npm test","cwd":"/abc"}', at = port) => ask(at, 'POST', `/api/sessions/${id}/tests`, { body })
+    expect(JSON.parse((await tests('task')).body)).toEqual({ running })
+    expect(JSON.parse((await tests('other')).body)).toEqual({ running: null })
+    expect((await tests('task', '{"command":"npm test"}')).status).toBe(400)
+    expect(asked[0]).toEqual(['task', 'npm test', '/abc'])
+    expect((await tests('task', undefined, (await older.start(0)).port)).status).toBe(404)
+    expect(forward).not.toHaveBeenCalled()
   })
 
   // BTN-1888: the machine's update process asks its keep-warm ahead of the stop here, never the hub.

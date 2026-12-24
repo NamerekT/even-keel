@@ -37,6 +37,7 @@ import { CONTACT_EVERY_MS, contactKeeper, holdInstallation, warmAheadOfStop } fr
 import { wireMachineSide } from './service/machine-side.js'
 import type { Inboxes } from './sessions/inboxes.js'
 import { machinePermission } from './sessions/served.js'
+import { machineTestRunGuard } from './sessions/test-run-guard.js'
 
 // A machine of a hub elsewhere (`docs/machines/elsewhere.md`, "Machines elsewhere", BTN-1247): the machine's assembly and its end
 // of the link over HTTPS, nothing of the hub — no state database, no page, no trackers, no Tally database: its Tally
@@ -92,6 +93,7 @@ const receiver = new HookReceiver({
   inbox: (sessionId, socket, token) => inboxes?.remember(sessionId, socket, token) ?? false,
   inboxWanted: (sessionId) => inboxes !== undefined && !inboxes.knows(sessionId),
   permission: machinePermission(() => served),
+  testRun: machineTestRunGuard(() => served),
   // The update process asks it ahead of the stop, as the hub's asks the hub's page (BTN-1888).
   warmAhead: warmAheadOfStop({
     keepWarm: () => served?.keepWarm,

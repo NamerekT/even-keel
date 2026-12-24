@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { hookRouteOf, mailRouteOf } from '../link/hooks.js'
 import type { HookAnswer, HookRequest } from '../link/protocol.js'
 import type { ApprovalDecision } from '../sessions/approvals.js'
+import type { TestRunGuard } from '../sessions/test-run-guard.js'
 import { CONTROL_HEADER, FOLDERS_ROUTE } from './control.js'
 import { MailReceipts } from './mail-receipts.js'
 import type { RootAdded } from './roots.js'
@@ -33,6 +34,11 @@ export interface HookReceiverOptions {
    */
   permission?(sessionId: string, tool: string, input: Record<string, unknown>, since: number): ApprovalDecision | null | undefined
   /**
+   * The shell hook's question on a second full test run (BTN-2423), answered here, where the session's processes and
+   * transcript are; absent — 404, and the command runs.
+   */
+  testRun?: TestRunGuard
+  /**
    * The machine's update process ahead of its stop (BTN-1888, `/api/updates/warm` {ms}, as the hub's page has it):
    * resolves once keep-warm pinged the caches that would go cold within `ms` and their records went to the hub.
    */
@@ -49,6 +55,7 @@ export interface HookReceiverOptions {
 
 const INBOX_ROUTE = /^\/api\/sessions\/([^/]+)\/inbox$/
 const PERMISSION_ROUTE = /^\/api\/sessions\/([^/]+)\/permission$/
+const TESTS_ROUTE = /^\/api\/sessions\/([^/]+)\/tests$/
 const WARM_ROUTE = '/api/updates/warm'
 
 /**
@@ -120,6 +127,8 @@ export class HookReceiver {
     if (inbox !== null) return this.inbox(request, response, inbox[1]!)
     const permission = method === 'POST' && this.options.permission !== undefined ? PERMISSION_ROUTE.exec(path.split('?')[0]!) : null
     if (permission !== null) return this.permission(request, response, permission[1]!)
+    const tests = method === 'POST' && this.options.testRun !== undefined ? TESTS_ROUTE.exec(path.split('?')[0]!) : null
+    if (tests !== null) return this.tests(request, response, tests[1]!)
     if (method === 'POST' && path.split('?')[0] === WARM_ROUTE) return this.warm(request, response)
     if (method === 'POST' && path.split('?')[0] === FOLDERS_ROUTE) return this.addFolder(request, response)
     const route = hookRouteOf(method, path)
@@ -202,6 +211,22 @@ export class HookReceiver {
     }
     if (typeof folder !== 'string' || folder === '') return void response.writeHead(400).end()
     json(response, 200, JSON.stringify(await folders.add(folder)))
+  }
+
+  private async tests(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {
+    const body = await bodyOf(request)
+    if (body === null) return void response.writeHead(413).end()
+    let fields: { command?: unknown; cwd?: unknown }
+    let sessionId: string
+    try {
+      fields = (JSON.parse(body) as typeof fields) ?? {}
+      sessionId = decodeURIComponent(encoded)
+    } catch {
+      return void response.writeHead(400).end()
+    }
+    const { command, cwd } = fields
+    if (typeof command !== 'string' || typeof cwd !== 'string') return void response.writeHead(400).end()
+    json(response, 200, JSON.stringify({ running: await this.options.testRun!(sessionId, command, cwd) }))
   }
 
   private async permission(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {

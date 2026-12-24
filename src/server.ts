@@ -28,6 +28,7 @@ import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
 import { mailAskOf, mailReceiptOf } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import type { EvenKeelState, ProjectCheck } from './state.js'
+import type { RunningTests } from './sessions/test-run-guard.js'
 import { serveStatic } from './static-files.js'
 import { blockedChangeOf } from './storage/move.js'
 import type { BlockedStateDb, BlockedStateDbChange } from './storage/move-model.js'
@@ -318,6 +319,20 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     }
     if (held === undefined) response.writeHead(404).end()
     else sendJson(response, 200, { held })
+    return
+  }
+
+  const testRun = /^\/api\/sessions\/([^/]+)\/tests$/.exec(path)
+  if (request.method === 'POST' && testRun !== null) {
+    let running: RunningTests | null
+    try {
+      const body = await readJsonBody(request, MAX_BODY_BYTES)
+      running = (await deps.testRun?.(decodeURIComponent(testRun[1]!), textOf(body.command, 'command'), textOf(body.cwd, 'cwd'))) ?? null
+    } catch (error) {
+      sendFailure(response, error)
+      return
+    }
+    sendJson(response, 200, { running })
     return
   }
 

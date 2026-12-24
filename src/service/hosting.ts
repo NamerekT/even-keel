@@ -93,6 +93,7 @@ import { attachmentsDirOf } from '../builtin/files.js'
 import { BUILTIN } from '../builtin/model.js'
 import { servedSession } from '../sessions/served.js'
 import { commandChecks } from '../sessions/check-scripts.js'
+import { machineTestRunGuard } from '../sessions/test-run-guard.js'
 import { runOf } from './demo.js'
 import { hubRunSettings, saveRunLevel } from './run-levels.js'
 import { checkWidth } from './width-cap.js'
@@ -107,6 +108,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'account'
   | 'activeAccount'
   | 'agentOf'
+  | 'agents'
   | 'answerSession'
   | 'badges'
   | 'logbookWatch'
@@ -764,6 +766,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     inbox: (sessionId, socket, token) => ctx.inboxes.remember(sessionId, socket, token),
     // The hub's own machine's sessions: a machine elsewhere answers for its own (`HookReceiver`, BTN-1769).
     permission: (sessionId, tool, input, since) => (servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId) ? ctx.approvals.poll(sessionId, tool, input, since) : undefined),
+    // The hub's own machine's sessions, as `permission`: a machine elsewhere lists its own processes (BTN-2423).
+    testRun: machineTestRunGuard(() => ctx),
     mergeCheck: (sessionId) => {
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return undefined

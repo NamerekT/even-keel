@@ -317,6 +317,16 @@ describe('Even Keel HTTP server', () => {
     expect((await post('chain-session', {})).status).toBe(400)
   })
 
+  it('answers the shell hook on the full test run already under way, 400 without the folder (BTN-2423)', async () => {
+    const post = (id: string, body: unknown) => fetch(base + `/api/sessions/${id}/tests`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const asked = await post('chain-session', { command: 'npm test', cwd: '/abc' })
+    expect(asked.status).toBe(200)
+    expect(await asked.json()).toEqual({ running: { id: 'b1', since: '', others: false } })
+    expect(calls).toContainEqual(['testRun', 'chain-session', 'npm test', '/abc'])
+    expect(await (await post('other', { command: 'npm test', cwd: '/abc' })).json()).toEqual({ running: null })
+    expect((await post('chain-session', { command: 'npm test' })).status).toBe(400)
+  })
+
   it("gives the standards hook the standards of a chain session, a project chat's rules alone and 404 for any other", async () => {
     const found = await fetch(base + '/api/sessions/chain-session/standards')
     expect(found.status).toBe(200)

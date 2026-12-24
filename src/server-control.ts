@@ -31,6 +31,7 @@ import type { HeldRule, RuleFile, RuleFilePatch, RuleRef } from './projects/rule
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo, CallIoQuery } from './sessions/callIo.js'
 import type { Check } from './sessions/checks.js'
+import type { TestRunGuard } from './sessions/test-run-guard.js'
 import type { MailEvent } from './sessions/mail.js'
 import type { MailReceipt } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
@@ -508,6 +509,11 @@ export interface ServerDeps {
   checkpoint: (sessionId: string) => Promise<SessionCheckpoint | undefined>
   /** For the checkpoint mark hook: the note the turn wrote near its end (`noteWritten`), `null` — none; `undefined` as above. */
   handoffNote: (sessionId: string) => Promise<string | null | undefined>
+  /**
+   * For the shell hook (BTN-2423): the full test run the session already has in the background, when `command` in `cwd`
+   * would begin the same one beside it; `null` — none, not known for sure, or a session of another machine.
+   */
+  testRun?: TestRunGuard
   /**
    * For the merge hook: the project's check commands to run before the merge, empty — none, its main branch and its
    * standards (BTN-359); `undefined` for a session the chain did not start.

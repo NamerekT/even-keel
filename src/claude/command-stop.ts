@@ -48,6 +48,21 @@ export async function stopCommand(
   return { outcome: 'stopped', swept: killing.then(() => sweep(session, base, output.id, found.pids, log, after)) }
 }
 
+/**
+ * The command lines of what runs of the session's background commands `ids`, by id; one that ended, or whose processes
+ * cannot be told apart, is left out. Kills nothing. Throws when the processes cannot be listed.
+ */
+export async function backgroundLines(session: { sessionId: string; pid: number }, ids: readonly string[], base = tmpdir()): Promise<Map<string, string[]>> {
+  const snapshot = await snapshotOf(await outputsOf(session.sessionId, base))
+  const commands = new Map(snapshot.processes.map(({ pid, command }) => [pid, command]))
+  const lines = new Map<string, string[]>()
+  for (const id of ids) {
+    const found = commandProcesses(snapshot, session.pid, { background: id })
+    if (typeof found === 'object') lines.set(id, found.pids.flatMap((pid) => commands.get(pid) ?? []))
+  }
+  return lines
+}
+
 /** What the command started between the listing and the kill, and what ignored SIGTERM. */
 async function sweep(session: { sessionId: string; pid: number }, base: string, id: string, killed: number[], log: (line: string) => void, steps: Steps): Promise<void> {
   try {

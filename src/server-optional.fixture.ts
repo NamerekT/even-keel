@@ -51,6 +51,7 @@ export function optionalDeps(calls: unknown[][]): OptionalDeps {
     mailContext: () => null,
     inboxWanted: () => false,
     inbox: call('inbox', false),
+    testRun: call('testRun', Promise.resolve(null)),
     usual: call('usual'),
     checks: call('checks'),
     leaks: all('leaks'),

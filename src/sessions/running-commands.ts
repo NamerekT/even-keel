@@ -30,11 +30,16 @@ export class RunningCommands {
   ) {}
 
   list(): RunningCommand[] {
-    return [...this.open.values()].map(({ tool, background, sites }) => ({ tool, ...(background !== undefined && { background }), ...(sites !== undefined && { sites }) }))
+    return [...this.open.values()].map(({ tool, background, sites, cwd }) => ({
+      tool,
+      ...(background !== undefined && { background }),
+      ...(sites !== undefined && { sites }),
+      ...(cwd !== undefined && { cwd }),
+    }))
   }
 
-  start(tool: string, line: FeedLine): void {
-    this.open.set(tool, { tool, line })
+  start(tool: string, line: FeedLine, cwd?: string): void {
+    this.open.set(tool, { tool, line, ...(cwd !== undefined && { cwd }) })
   }
 
   /** The first result of a call; whether it goes on in the background, so that the result is not its end. */
@@ -48,7 +53,7 @@ export class RunningCommands {
     }
     const file = [path, WRITTEN_TO.exec(text)?.[1]].find((each) => isOutputOf(each, id))
     const sites = localSites(text)
-    this.open.set(tool, { tool, background: id, line: command.line, ...(file !== undefined && { file: file as string }), ...(sites.length > 0 && { sites }) })
+    this.open.set(tool, { ...command, background: id, ...(file !== undefined && { file: file as string }), ...(sites.length > 0 && { sites }) })
     return true
   }
 

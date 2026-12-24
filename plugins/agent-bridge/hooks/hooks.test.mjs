@@ -470,6 +470,23 @@ describe.each(Object.entries(agents))("the git ban on %s input", (_agent, input)
     expect(await run("git-ban.mjs", shell(session, `grep -rn "${url}" docs`))).toEqual({ code: 0, stdout: "" });
   });
 
+  it("denies a second full test run while Even Keel names the first one, and only then (BTN-2423)", async () => {
+    const session = sessionOf();
+    const event = (command) => ({ ...shell(session, command), cwd: "/abc" });
+    expect(await run("git-ban.mjs", event("npm test"))).toEqual({ code: 0, stdout: "" });
+    answers.set(`/api/sessions/${session}/tests`, { running: null });
+    expect(await run("git-ban.mjs", event("npm test"))).toEqual({ code: 0, stdout: "" });
+    answers.set(`/api/sessions/${session}/tests`, { running: { id: "b1", since: "2026-01-01T12:00:00.000Z", others: false } });
+    const denied = await run("git-ban.mjs", event("npm test"));
+    expect(JSON.parse(denied.stdout).hookSpecificOutput).toEqual({
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: expect.stringMatching(/background command b1/),
+    });
+    expect(await run("git-ban.mjs", event("git status"))).toEqual({ code: 0, stdout: "" });
+    expect(await run("git-ban.mjs", event("npm test"), "http://127.0.0.1:9")).toEqual({ code: 0, stdout: "" });
+  });
+
   it("takes both bans of a project chat from its standards, as its check is a 404 (BTN-2202)", async () => {
     const session = sessionOf();
     answers.set(`/api/sessions/${session}/standards`, { standards: [], rules: [], git: false, ownAddress: true });

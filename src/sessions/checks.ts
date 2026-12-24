@@ -103,14 +103,16 @@ const SCRIPT_DEPTH = 3
 const TAIL_LINES = 40
 const TAIL_CHARS = 4000
 
-/** One command without what stands before the program; `limited` — under a time limit. */
-function bare(text: string): { text: string; limited: boolean } {
+/** One command without what stands before the program; `limited` — under a time limit, `env` — with variables of its own. */
+export function bare(text: string): { text: string; limited: boolean; env: boolean } {
   let rest = text.trim()
   let limited = false
+  let env = false
   for (;;) {
+    if (ENV_ASSIGNMENT.test(rest)) env = true
     if (TIME_LIMIT.test(rest)) limited = true
     const next = rest.replace(ENV_ASSIGNMENT, '').replace(TIME_LIMIT, '').replace(LAUNCHER, '').replace(BIN_FOLDER, '')
-    if (next === rest) return { text: rest, limited }
+    if (next === rest) return { text: rest, limited, env }
     rest = next
   }
 }
@@ -119,7 +121,7 @@ function bare(text: string): { text: string; limited: boolean } {
 interface Wrapper { name: string; script: boolean; folder?: string | null }
 
 /** The script, target or recipe one command runs; `null` — it runs none. */
-function wrapperOf(text: string): Wrapper | null {
+export function wrapperOf(text: string): Wrapper | null {
   const make = /^(?:make|just)\s+(?:-\S+\s+)*([^\s-=][^\s=]*)(\s|$)/.exec(text)
   if (make !== null) return { name: make[1]!, script: false }
   const [manager, ...args] = text.split(/\s+/)
@@ -150,11 +152,11 @@ function folderOf(value: string): string | null {
   return folder === '' || /[$`*?]/.test(folder) ? null : folder
 }
 
-function runnerOf(text: string): Runner | undefined {
+export function runnerOf(text: string): Runner | undefined {
   return RUNNERS.find((runner) => runner.command.test(text))
 }
 
-function kindOfRunner(runner: Runner, text: string): CheckKind {
+export function kindOfRunner(runner: Runner, text: string): CheckKind {
   return runner.kind === 'test' && E2E.test(text) ? 'e2e' : runner.kind
 }
 

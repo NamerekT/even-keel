@@ -173,6 +173,8 @@ export interface RunningCommand {
   background?: string
   /** The local sites a command had printed before the CLI moved it to the background (`CallEnd.sites`); absent — none. */
   sites?: string[]
+  /** The folder the session's shell stood in at the call; absent — the transcript does not tell. */
+  cwd?: string
   /** Even Keel cannot stop a command of this agent (Copilot, BTN-2417): the page shows it running and offers no stop. */
   noStop?: true
 }

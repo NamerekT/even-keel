@@ -354,7 +354,7 @@ export class TranscriptFold {
         if (this.whole && typeof block.id === 'string') {
           line.tool = block.id
           this.callLines.set(block.id, line)
-          if (SHELLS.has(block.name)) this.commands.start(block.id, line)
+          if (SHELLS.has(block.name)) this.commands.start(block.id, line, entry.cwd)
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')

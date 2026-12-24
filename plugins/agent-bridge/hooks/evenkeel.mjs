@@ -169,6 +169,22 @@ export async function guardsOf(sessionId) {
 }
 
 /**
+ * The full test run the session already has in the background, `{ id, since, others }`, when `command` in the folder
+ * `cwd` would begin the same one; null — none, or not known for sure. The wait covers the machine's list of processes
+ * (up to 2 s on Windows) and leaves the hook's 10 s time for its other questions.
+ */
+export async function runningTestsOf(sessionId, command, cwd) {
+  if (typeof cwd !== "string" || cwd === "") return null;
+  const response = await fetch(`${base()}/api/sessions/${encodeURIComponent(sessionId)}/tests`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ command, cwd }),
+    signal: AbortSignal.timeout(5000),
+  });
+  return response.ok ? ((await response.json())?.running ?? null) : null;
+}
+
+/**
  * The note the session's turn wrote among its last tool calls, as `.temp/handoff….md`, or null: none, or no Even Keel.
  * Even Keel reads the transcript of any agent; one before BTN-964 names no path, and its note is the shared one.
  */

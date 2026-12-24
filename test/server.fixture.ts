@@ -189,6 +189,11 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       calls.push(['outsiderFiles', id, files])
       return files.filter((file) => file.startsWith('.github/'))
     },
+    testRun: async (id, ...asked) => {
+      if (id !== 'chain-session') return null
+      calls.push(['testRun', id, ...asked])
+      return { id: 'b1', since: '', others: false }
+    },
     mail: (id, event) => (id !== 'chain-session' ? undefined : Promise.resolve(event === 'PostToolUse' ? { message: `mail on ${event}`, ids: [2], finish: () => {} } : null)),
     tools: async (project) => (project === 'ABC' ? { project } : undefined),
     sharedRules: () => [{ file: 'comments.md', paths: ['**/*.ts'] }, { file: 'language.md', paths: [] }],
