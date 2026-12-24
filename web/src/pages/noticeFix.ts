@@ -54,6 +54,8 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'storage.backupCheckFailed': { to: 'shared', tab: 'backup' },
   'memory.mirrorPrivate': { to: 'shared', tab: 'backup' },
   'memory.mirrorBehind': { to: 'shared', tab: 'backup' },
+  'dictation.liveKey': { to: 'shared', tab: 'stats' },
+  'dictation.off': { to: 'shared', tab: 'stats' },
   'agent.copyMissing': { to: 'shared', tab: 'models' },
   'agent.copyFailed': { to: 'shared', tab: 'models' },
   'machines.copyMissing': { to: 'shared', tab: 'models' },

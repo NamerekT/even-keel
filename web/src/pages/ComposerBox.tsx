@@ -1,5 +1,5 @@
 import type { SessionMail } from '../../../src/sessions/mail.js'
-import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -15,6 +15,7 @@ import { takenFiles } from './chatFiles.js'
 import { sendsReply } from './chatKeys.js'
 import { CommandText, type CommandTextHandle } from './CommandText.js'
 import { DictateButton } from './DictateButton.js'
+import { DictationBanner, type DictationTrouble } from './DictationBanner.js'
 import { ReplyEditor } from './ReplyEditor.js'
 import { ReplyList } from './ReplyList.js'
 import { evenKeelMenu, type ChatMenu } from './useChatMenu.js'
@@ -71,8 +72,10 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
   useFieldGlide(row, text)
   const box = useRef<HTMLDivElement>(null)
   const replies = useReplies(gathered, box, command, attach)
+  const [trouble, setTrouble] = useState<DictationTrouble | null>(null)
   return (
     <>
+    <DictationBanner trouble={trouble} project={project} />
     <div
       ref={box}
       className="chat__box"
@@ -127,7 +130,7 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
             event.currentTarget.form?.requestSubmit()
           }}
         />
-        <DictateButton project={project} text={text} onText={onText} sending={sending} />
+        <DictateButton project={project} text={text} onText={onText} sending={sending} onTrouble={setTrouble} />
         <Tipped inline tip={tip ?? ''} off={!tip} acts={!sendOff}>
           <button
             type="submit"

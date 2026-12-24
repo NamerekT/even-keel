@@ -19,8 +19,8 @@ const REFUSED_MS = 2_000
 /**
  * `?dictation=`: `on` — the service transcribes recordings (`quota` and `failed` refuse them, `slow` answers after
  * 8 s), `off` — it does not; `live` — live dictation (BTN-1532) without a real sound, its words on a timer, with
- * `liveSlow` — the last words after 8 s, `liveQuota` — Google refuses in the middle, `liveRecorded` — it does and the
- * words come after the stop, `liveLimit` — the ten minutes are over.
+ * `liveSlow` — the last words after 8 s, `liveQuota` — Google refuses in the middle, `liveKey` — it does not take
+ * the key, `liveRecorded` — it refuses and the words come after the stop, `liveLimit` — the ten minutes are over.
  */
 export function withFakeDictation(state: EvenKeelState, mode: string): void {
   if (!mode.startsWith('live')) {
@@ -57,6 +57,7 @@ function fakeTalk(mode: string, { onEvent }: LiveTalkOptions): LiveTalk {
       }, REFUSED_MS),
     )
   if (mode === 'liveQuota') refuse({ type: 'end', notice: notice('dictation.liveQuota', {}) })
+  if (mode === 'liveKey') refuse({ type: 'end', notice: notice('dictation.liveKey', {}) })
   if (mode === 'liveRecorded') refuse({ type: 'recorded', notice: notice('dictation.liveQuota', {}) })
   if (mode === 'liveLimit') later(REFUSED_MS, { type: 'stopped' }, { type: 'end', notice: notice('dictation.limit', {}) })
 

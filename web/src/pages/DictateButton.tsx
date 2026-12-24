@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Notice } from '../../../src/notice/notice.js'
 import { language, say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
@@ -13,6 +14,7 @@ import {
   type SpeechRecognitionLike,
 } from './dictation.js'
 import { projectName } from '../projectLookup.js'
+import { troubleText, type DictationTrouble } from './DictationBanner.js'
 import { clockOf } from './recording.js'
 import { useDictationField } from './useDictationField.js'
 import { canDictateLive, dictatesLiveNow, useLiveDictation } from './useLiveDictation.js'
@@ -24,6 +26,8 @@ interface Props {
   text: string
   onText: (text: string) => void
   sending: boolean
+  /** On a touch screen, where the button has no tip: why it does not write, `null` once that is over. The same function on every render. */
+  onTrouble?: (trouble: DictationTrouble | null) => void
 }
 
 const RECOGNIZER = typeof window === 'undefined' ? null : speechRecognitionOf(window)
@@ -35,9 +39,9 @@ const RECOGNIZER = typeof window === 'undefined' ? null : speechRecognitionOf(wi
  * transcribes the sound in whatever language it was spoken; the text comes after the stop. Otherwise, and for a
  * while after the model refused, it is the browser's recognition (BTN-1343): what is heard goes into the field as it comes,
  * in the browser's first language, and a second press, a pause, typing or sending stops it. No button where the page
- * can do neither, or is not on HTTPS; no tip on a touch screen.
+ * can do neither, or is not on HTTPS; no tip on a touch screen, where a refusal goes to `onTrouble` (BTN-2372).
  */
-export function DictateButton({ project, text, onText, sending }: Props) {
+export function DictateButton({ project, text, onText, sending, onTrouble }: Props) {
   const coarse = useCoarsePointer()
   const { state } = useLive()
   const [listening, setListening] = useState(false)
@@ -61,6 +65,32 @@ export function DictateButton({ project, text, onText, sending }: Props) {
   }, [sending])
 
   useEffect(() => () => recognizer.current?.abort(), [])
+
+  const { phase, refusal } = recording
+  const liveNow = live.phase === 'recording'
+  const recordingNow = phase === 'recording' || liveNow
+  const waiting = phase === 'transcribing' || live.phase === 'finishing'
+  const active = listening || recordingNow || live.phase === 'opening'
+  const shown = active || waiting ? null : (problem ?? refusal ?? live.refusal)
+  // Google refused while the person speaks: why the words stopped coming.
+  const instead = recordingNow || waiting ? live.recorded : null
+
+  const forget = () => {
+    setProblem(null)
+    recording.forget()
+    live.forget()
+  }
+
+  // Another draft came under the button: the refusal was of the last one.
+  useEffect(() => forget, [onText])
+
+  // A refusal read while the recording goes on: forgotten, it would have the button promise live words again.
+  const [read, setRead] = useState<Notice | null>(null)
+  const why = shown ?? (instead === read ? null : instead)
+  useEffect(() => {
+    if (coarse) onTrouble?.(why === null ? null : { why, dismiss: () => (why === instead ? setRead(instead) : forget()) })
+    return () => onTrouble?.(null)
+  }, [coarse, why, onTrouble])
 
   const records = canRecord && state?.dictation === true
   if (!hasLive && !records && RECOGNIZER === null) return null
@@ -92,9 +122,7 @@ export function DictateButton({ project, text, onText, sending }: Props) {
   }
 
   const start = () => {
-    setProblem(null)
-    recording.forget()
-    live.forget()
+    forget()
     if (hasLive && (dictatesLiveNow() || (!records && RECOGNIZER === null))) live.start()
     else if (recordsNow(state?.dictation === true) || RECOGNIZER === null) {
       field.begin()
@@ -102,15 +130,8 @@ export function DictateButton({ project, text, onText, sending }: Props) {
     } else listen()
   }
 
-  const { phase, refusal } = recording
-  const liveNow = live.phase === 'recording'
-  const recordingNow = phase === 'recording' || liveNow
-  const waiting = phase === 'transcribing' || live.phase === 'finishing'
-  const active = listening || recordingNow || live.phase === 'opening'
   const clock = clockOf(liveNow ? live.elapsed : recording.elapsed)
   const texts = t.session.chat.dictate
-  const shown = problem ?? refusal ?? live.refusal
-  const failure = shown === null ? null : typeof shown === 'string' ? texts[shown] : say(shown)
   const label =
     live.phase === 'opening' ? texts.opening
     : liveNow && live.recorded === null ? texts.live(clock)
@@ -119,12 +140,10 @@ export function DictateButton({ project, text, onText, sending }: Props) {
     : live.phase === 'finishing' && live.recorded === null ? texts.finishing
     : waiting ? texts.transcribing
     : texts.start
-  // Google refused while the person speaks: why the words stopped coming.
-  const instead = (recordingNow || waiting) && live.recorded !== null ? say(live.recorded) : null
-  const tip = instead !== null ? `${label}. ${instead}` : active || waiting || failure === null ? label : failure
-  const modifiers = [failure !== null && !active && !waiting && 'chat__dictate--problem', recordingNow && 'chat__dictate--recording', waiting && 'chat__dictate--waiting']
+  const tip = instead !== null ? `${label}. ${say(instead)}` : shown === null ? label : troubleText(shown)
+  const modifiers = [shown !== null && 'chat__dictate--problem', recordingNow && 'chat__dictate--recording', waiting && 'chat__dictate--waiting']
   return (
-    // On a touch screen a press opened the tip far from the button under an open keyboard (BTN-1898): the button's own look says it listens.
+    // On a touch screen a press opened the tip far from the button under an open keyboard (BTN-1898): the button's own look says it listens, `DictationBanner` why it does not.
     <Tipped inline tip={tip} off={coarse}>
       <button
         ref={button}
