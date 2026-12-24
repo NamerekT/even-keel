@@ -53,17 +53,17 @@ describe('openPull', () => {
   }
 
   it('holds the push of an outsider’s branch that changes a workflow or the agent’s rules, and lets every other through (BTN-1207)', async () => {
-    const changed = { code: 0, out: 'src/parser.ts\n.github/workflows/ci.yml\nweb/CLAUDE.md\n.claude/settings.json\npackage.json\n' }
+    const changed = { code: 0, out: 'src/parser.ts\0.github/workflows/ci.yml\0web/CLAUDE.md\0.claude/settings.json\0package.json\0' }
     const held = await opening({ code: 0, out: '1\n' }, '', true, undefined, undefined, { outsider: 'ABC-7', diff: changed })
     await expect(held.result).rejects.toMatchObject({
       notice: { code: 'review.outsiderFiles', params: { task: 'ABC-7', files: ['.github/workflows/ci.yml', 'web/CLAUDE.md', '.claude/settings.json'], more: 1, pull: true } },
     })
-    expect(held.asked).toContain('diff --name-only refs/remotes/origin/trunk...HEAD')
+    expect(held.asked).toContain('diff --name-only --no-renames -z refs/remotes/origin/trunk...HEAD')
     expect(held.asked.some((each) => each.startsWith('push'))).toBe(false)
     expect(held.created).toEqual([])
     const unread = await opening({ code: 0, out: '1\n' }, '', true, undefined, undefined, { outsider: 'ABC-7', diff: { code: 128, out: 'fatal' } })
     await expect(unread.result).rejects.toMatchObject({ notice: { code: 'review.outsiderFiles', params: { files: [], more: 0 } } })
-    const plain = await opening({ code: 0, out: '1\n' }, '', true, undefined, undefined, { outsider: 'ABC-7', diff: { code: 0, out: 'src/parser.ts\ndocs/ci.md\n' } })
+    const plain = await opening({ code: 0, out: '1\n' }, '', true, undefined, undefined, { outsider: 'ABC-7', diff: { code: 0, out: 'src/parser.ts\0docs/ci.md\0' } })
     await expect(plain.result).resolves.toMatchObject({ number: 3 })
     const member = await opening({ code: 0, out: '1\n' }, '', true, undefined, undefined, { diff: changed })
     await expect(member.result).resolves.toMatchObject({ number: 3 })

@@ -57,7 +57,7 @@ describe('pushTaskBranch with onlyNew (BTN-1274)', () => {
   const push = 'push origin abc-1/task:refs/heads/abc-1/task'
   const inRemote = 'merge-base --is-ancestor HEAD refs/remotes/origin/abc-1/task'
   const inMain = 'merge-base --is-ancestor HEAD refs/heads/main'
-  const diff = 'diff --name-only -z refs/heads/main...HEAD'
+  const diff = 'diff --name-only --no-renames -z refs/heads/main...HEAD'
   const options = { main: 'main', onlyNew: true, held: (files: readonly string[]) => files.filter((file) => file.startsWith('.github/')) }
   const answers = (remote: number, main: number, changed: Partial<GitResult> = { out: 'work.txt\0' }) =>
     ({ ...onBranch, remote: { out: 'origin\n' }, [inRemote]: { code: remote }, [inMain]: { code: main }, [diff]: changed })
@@ -95,7 +95,7 @@ describe('pushTaskBranch with onlyNew (BTN-1274)', () => {
 
 describe('pushTaskBranch with held alone (BTN-1418: a handoff, a checkpoint, a stop)', () => {
   const push = 'push origin abc-1/task:refs/heads/abc-1/task'
-  const diff = 'diff --name-only -z refs/heads/main...HEAD'
+  const diff = 'diff --name-only --no-renames -z refs/heads/main...HEAD'
   const options = { main: 'main', held: (files: readonly string[]) => files.filter((file) => file.startsWith('.github/')) }
   const answers = (changed: Partial<GitResult>) => ({ ...onBranch, remote: { out: 'origin\n' }, [diff]: changed })
 

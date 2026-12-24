@@ -17,7 +17,7 @@ export interface PushOptions {
   main: string
   /** Push only a branch with something new (BTN-1274, the end of a turn). */
   onlyNew?: boolean
-  /** Names the branch's changed files (against `main`) that keep it off the remote (BTN-1274, BTN-1418). */
+  /** Names the branch's changed files (against `main`, a moved one under both names) that keep it off the remote (BTN-1274, BTN-1418). */
   held?: (files: readonly string[]) => string[]
 }
 
@@ -34,7 +34,7 @@ export async function pushTaskBranch(git: Git, folder: string, task: string, opt
   if (remote === null) return { skipped: 'noRemote' }
   if (options?.onlyNew === true && !(await somethingNew(git, folder, remote, branch, options.main))) return { skipped: 'nothingNew' }
   if (options?.held !== undefined) {
-    const changed = await git(folder, ['diff', '--name-only', '-z', `refs/heads/${options.main}...HEAD`])
+    const changed = await git(folder, ['diff', '--name-only', '--no-renames', '-z',`refs/heads/${options.main}...HEAD`])
     if (changed.code !== 0) return { skipped: 'held', files: [], failure: changed.out.trim() || `git exited with ${changed.code}` }
     const held = options.held(changed.out.split('\0').filter(Boolean))
     if (held.length > 0) return { skipped: 'held', files: held }
