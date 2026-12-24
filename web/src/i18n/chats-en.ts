@@ -71,6 +71,7 @@ export const chatsEn: typeof chatsRu = {
     none: 'No account is ready: sign in to one or wait for a limit to reset.',
     machine: 'Machine',
     offline: 'Not connected',
+    away: 'The machine is not connected: start the chat once it is back, or pick another one.',
     noFolder: 'No project folder',
     unread: 'The machine has not told its accounts since Even Keel started: wait a moment or pick another one.',
     more: 'More',

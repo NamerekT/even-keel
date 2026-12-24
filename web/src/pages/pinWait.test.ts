@@ -31,7 +31,7 @@ const laptop = [{ id: 'machine-1', name: 'Laptop' }]
 const wait = (why: NonNullable<ChainBlock['pinWait']>['why']) => ({ why, machines: ['Laptop'] })
 
 describe('a pinned task waiting for its machines (BTN-1807)', () => {
-  it.each(['busy', 'offline'] as const)('draws no chip for %s: the reason is in the tag', async (why) => {
+  it.each(['busy', 'offline', 'off'] as const)('draws no chip for %s: the reason is in the tag', async (why) => {
     const host = await draw(createElement(PinWaitChip, { wait: wait(why), onOpen: () => {} }))
     expect(host.innerHTML).toBe('')
   })
@@ -44,10 +44,10 @@ describe('a pinned task waiting for its machines (BTN-1807)', () => {
     expect(tag.classList.contains('machine-tag--offline')).toBe(false)
   })
 
-  it('dims the tag of a machine off the link, the reason in its tip', async () => {
-    const host = await draw(createElement(MachineTag, { machines: laptop, pinned: true, wait: 'offline' }))
+  it.each(['offline', 'off'] as const)('dims the tag of a machine that waits "%s", the reason in its tip', async (why) => {
+    const host = await draw(createElement(MachineTag, { machines: laptop, pinned: true, wait: why }))
     const tag = host.querySelector<HTMLElement>('.machine-tag')!
-    expect(tag.title).toContain(t.chain.pinWait.offline)
+    expect(tag.title).toContain(t.chain.pinWait[why])
     expect(tag.classList.contains('machine-tag--offline')).toBe(true)
   })
 

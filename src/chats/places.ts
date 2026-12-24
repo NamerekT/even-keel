@@ -20,6 +20,8 @@ export interface ChatPlaceDeps {
   own: () => string
   /** The machines of the project's pool, turned on. */
   pool: (project: string) => readonly string[]
+  /** Every machine of the project's list, turned on or off, not revoked. */
+  listed: (project: string) => readonly string[]
   /** The machines the hub has now, the own one first. */
   live: () => readonly string[]
   connected: (machine: string) => boolean
@@ -28,26 +30,34 @@ export interface ChatPlaceDeps {
 }
 
 /**
- * The machines a chat of the project may run on (BTN-1614, `docs/sessions/project-chats.md`, "The machine"): the pool's,
- * the own one first; with no pool, the own one and the machines elsewhere that have a folder of the project.
+ * The machines a chat of the project may run on (BTN-1614, `docs/sessions/project-chats.md`, "The machine"): its
+ * list's, those turned on before the ones turned off (BTN-2424), the own one first in each; with no list, the own one and
+ * the machines elsewhere that have a folder of the project. With none turned on the own one counts as on, as for the chain.
  */
 export async function placesOf(deps: ChatPlaceDeps, project: string): Promise<ChatPlaceOption[]> {
   const repo = deps.repo(project)
   if (repo === undefined) throw fail('chain.unknownProject', { project })
   const own = deps.own()
   const pool = deps.pool(project)
-  const elsewhere = (pool.length === 0 ? deps.live() : pool).filter((machine) => machine !== own)
-  const options: ChatPlaceOption[] = pool.length === 0 || pool.includes(own) ? [{ machine: own, folder: repo, block: null }] : []
-  for (const machine of elsewhere) {
+  const on = pool.length === 0 ? [own] : pool
+  const listed = deps.listed(project)
+  const others = listed.length === 0 ? deps.live() : listed
+  const ownFirst = (machines: readonly string[]) => [...machines.filter((machine) => machine === own), ...machines.filter((machine) => machine !== own)]
+  const options: ChatPlaceOption[] = []
+  for (const machine of [...ownFirst(on), ...ownFirst(others.filter((each) => !on.includes(each)))]) {
+    if (machine === own) {
+      options.push({ machine, folder: repo, block: null })
+      continue
+    }
     const folder = (await deps.folderOf(machine, project)) ?? null
-    if (folder === null && pool.length === 0) continue
+    if (folder === null && listed.length === 0) continue
     const block = !deps.connected(machine) ? 'offline' : folder === null ? 'noFolder' : null
     options.push({ machine, folder, block })
   }
   return options
 }
 
-/** The machine a new chat goes to when the page names none: the own one when it may, else the first one that can. */
+/** The machine a new chat goes to when the page names none: the first that can take it, in the order of `placesOf`. */
 export const pickedOf = (options: readonly ChatPlaceOption[]): string | null => options.find((option) => option.block === null)?.machine ?? null
 
 /**

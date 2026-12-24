@@ -5,17 +5,18 @@ import type { TagWait } from '../ui/MachineTag.js'
 
 type Wait = NonNullable<ChainBlock['pinWait']>
 
-/** What the pinned machines' tag says of the wait (BTN-1807): its machines busy or away; absent — the chip says it. */
+/** What the pinned machines' tag says of the wait (BTN-1807): its machines busy, away or turned off; absent — the chip says it. */
 export function tagWait(wait: Wait | undefined): TagWait | undefined {
-  return wait?.why === 'busy' || wait?.why === 'offline' ? wait.why : undefined
+  return wait === undefined || wait.why === 'gone' || wait.why === 'elsewhere' ? undefined : wait.why
 }
 
 /**
  * A pin no machine can serve (BTN-1623, `ChainBlock.pinWait`) — its machines gone, or another machine holding the task —
- * is a press that opens the card, where the run's machines change. Busy or away machines are no chip: the tag says it.
+ * is a press that opens the card, where the run's machines change. Machines busy, away
+ * or turned off in the project (BTN-2424) are no chip: the tag says it.
  */
 export function PinWaitChip({ wait, onOpen }: { wait: Wait; onOpen: () => void }) {
-  if (wait.why === 'busy' || wait.why === 'offline') return null
+  if (tagWait(wait) !== undefined) return null
   const words = t.chain.pinWait
   const names = wait.machines.join(', ')
   const label = wait.why === 'gone' ? words.gone(names) : words.elsewhere

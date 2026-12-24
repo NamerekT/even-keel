@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActiveChain, ChainMachines, ChainState } from '../chain/model.js'
-import { pinnable, pinWaits } from './pins.js'
+import { pinnable, pinWaits, projectMachines } from './pins.js'
 
 const P = 'proj-1'
 
@@ -30,6 +30,22 @@ describe('pinnable', () => {
   })
 })
 
+describe('projectMachines (BTN-2424)', () => {
+  it("is the project's whole list, turned on or off, without the revoked", () => {
+    expect(projectMachines(['pc', 'old', 'srv'], ['srv'], ['own', 'pc', 'srv'], 'own')).toEqual(['pc', 'srv'])
+  })
+
+  it('is the own machine of a project with no list', () => {
+    expect(projectMachines([], [], ['own', 'pc'], 'own')).toEqual(['own'])
+    expect(projectMachines(['old'], [], ['own'], 'own')).toEqual(['own'])
+  })
+
+  it('has the own machine while it runs the tasks because every listed one is turned off', () => {
+    expect(projectMachines(['pc'], [], ['own', 'pc'], 'own')).toEqual(['own', 'pc'])
+    expect(projectMachines(['own', 'pc'], [], ['own', 'pc'], 'own')).toEqual(['own', 'pc'])
+  })
+})
+
 describe('pinWaits (BTN-1623)', () => {
   it('a pinned task whose machine is online and free waits for nothing', () => {
     expect(pinWaits(P, { 'A-1': ['pc'] }, state(), machines())).toEqual({})
@@ -49,6 +65,28 @@ describe('pinWaits (BTN-1623)', () => {
   it('is "gone" when every machine of its list is revoked or out of the pool', () => {
     expect(pinWaits(P, { 'A-1': ['old'] }, state(), machines())).toEqual({ 'A-1': 'gone' })
     expect(pinWaits(P, { 'A-1': ['far'] }, state(), machines())).toEqual({ 'A-1': 'gone' })
+  })
+
+  it('is "off" while the machines of its list left in the project are turned off, on the link or not (BTN-2424)', () => {
+    const off = machines({ online: ['own', 'srv'], listed: (_project, machine) => (machine === 'srv' || machine === 'pc' ? 'off' : machine === 'own' ? 'on' : undefined) })
+    expect(pinWaits(P, { 'A-1': ['srv'], 'A-2': ['pc'], 'A-3': ['srv', 'old', 'far'] }, state(), off)).toEqual({ 'A-1': 'off', 'A-2': 'off', 'A-3': 'off' })
+    expect(pinWaits(P, { 'A-1': ['old', 'far'] }, state(), off)).toEqual({ 'A-1': 'gone' })
+  })
+
+  it('counts the reason by the machines turned on once the list has one (BTN-2424)', () => {
+    const mixed = (online: string[]) => machines({ online, listed: (_project, machine) => (machine === 'pc' ? 'off' : 'on') })
+    expect(pinWaits(P, { 'A-1': ['pc', 'srv'] }, state(), mixed(['own', 'pc']))).toEqual({ 'A-1': 'offline' })
+    expect(pinWaits(P, { 'A-1': ['pc', 'srv'] }, state(lane('A-2', 'srv')), mixed(['own', 'pc', 'srv']))).toEqual({ 'A-1': 'busy' })
+    expect(pinWaits(P, { 'A-1': ['pc', 'srv'] }, state(), mixed(['own', 'pc', 'srv']))).toEqual({})
+  })
+
+  it('a task held by its own pinned machine, turned off since, waits "off" (BTN-2424)', () => {
+    const off = machines({ holders: { 'A-1': 'pc' }, listed: (_project, machine) => (machine === 'pc' ? 'off' : 'on') })
+    expect(pinWaits(P, { 'A-1': ['pc', 'srv'] }, state(), off)).toEqual({ 'A-1': 'off' })
+  })
+
+  it('a machine turned on whose folder stands off the main branch is not "gone" (BTN-2424)', () => {
+    expect(pinWaits(P, { 'A-1': ['pc'] }, state(), machines({ serves: (_project, machine) => machine !== 'pc', listed: () => 'on' }))).toEqual({})
   })
 
   it('is "elsewhere" when a machine off its list holds it, in a lane or not', () => {

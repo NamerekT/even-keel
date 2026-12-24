@@ -516,6 +516,11 @@ export interface ChainMachines {
   list: () => Array<{ id: string; capacity: number }>
   /** The project's pool has the machine, turned on. */
   serves: (project: string, machine: string) => boolean
+  /**
+   * How the project's list has the machine (BTN-2424): turned on, whether or not it serves now, or turned off;
+   * `undefined` — not there or revoked. Absent — on where it serves.
+   */
+  listed?: (project: string, machine: string) => 'on' | 'off' | undefined
   /** How many of the project's tasks run at once (`width`, 1 by default). */
   width: (project: string) => number
   /**

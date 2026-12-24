@@ -8,6 +8,7 @@ import { BuiltinFiles } from '../builtin/files.js'
 import { builtinSource } from '../builtin/source.js'
 import { BuiltinStore } from '../builtin/store.js'
 import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
+import { projectMachines } from '../machine/pins.js'
 import { plainRun } from '../sessions/launch.js'
 import type { RunProfile } from '../sessions/profiles.js'
 import { taskRun, TaskRuns, type TaskRun } from '../sessions/runs.js'
@@ -723,6 +724,15 @@ describe('a run pinned to machines (BTN-1623)', () => {
     expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: 'Desk-PC, home-server' } }))).toMatch(/is no machine/)
     expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: [1] } }))).toBe('"machines" must be a list of strings')
     expect(runs.ofProject(ABC)).toEqual({})
+  })
+
+  it('takes a machine turned off in the project and refuses a revoked one (BTN-2424)', async () => {
+    const names: Record<string, string> = { 'pc-0001': 'Desk-PC', 'srv-0002': 'home-server', 'old-0003': 'Old-Box' }
+    const listed = projectMachines(['srv-0002', 'pc-0001', 'old-0003'], ['srv-0002'], ['srv-0002', 'pc-0001'], 'srv-0002')
+    tools = new TasksTools({ ...deps(), poolMachines: () => listed.map((id) => ({ id, name: names[id]! })), machineNames: () => names })
+    expect(await call('task_update', { key: 'ABC-1', run: { machines: ['Desk-PC'] } })).toBe('ABC-1: run → machines Desk-PC')
+    expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: ['Old-Box'] } }))).toMatch(/^"Old-Box" is no machine/)
+    expect(runs.of(ABC, 'ABC-1')?.machines).toEqual(['pc-0001'])
   })
 
   it('a pinned machine gone from the hub shows by its id', async () => {

@@ -160,7 +160,7 @@ export class MachineNetwork {
 
   /**
    * The machines of the project's pool, turned on, as `refresh` last read them; a revoked one is left out, its row in
-   * `project_machines` kept (BTN-1848): chats, branches and the gateway's keys read this pool.
+   * `project_machines` kept (BTN-1848): the chain, branches and the gateway's keys read this pool.
    */
   poolOf(project: string): readonly string[] {
     return (this.pools.get(project) ?? []).filter((machine) => !this.revokedIds.has(machine))
@@ -271,7 +271,7 @@ export class MachineNetwork {
     return this.options.levels.keep(Object.fromEntries(this.live().map((machine) => [machine, [...(this.listed ?? [])].flatMap(([project, machines]) => (machines.includes(machine) ? [project] : []))])))
   }
 
-  /** Every machine of the project's list, turned on or off, not revoked: a level there may come between a task and the project (`varies`). */
+  /** Every machine of the project's list, turned on or off, not revoked: what a task may be pinned to and a chat started on (BTN-2424). */
   listedOf(project: string): string[] {
     return (this.listed?.get(project) ?? []).filter((machine) => !this.revokedIds.has(machine))
   }

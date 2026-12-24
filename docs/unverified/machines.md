@@ -576,3 +576,11 @@ Assumed: the command the machine's page shows runs as written on a machine from 
 
 To check: on a machine installed from npm, its service under another user, copy the page's command, put a folder of a removable disk into it, run it and see the folder on the open page; unplug the disk and see the folder marked within a minute, the machine still on the link. A row in `docs/verified/machines.md`.
 
+## A pin and a chat on a machine turned off in the project (BTN-2424)
+
+`docs/machines/pool.md`, "A task pinned to machines", and `docs/sessions/project-chats.md`, "The machine". Covered on the fake clock and the fake page by `src/machine/pins.test.ts`, `src/chain/pinned.test.ts`, `src/chats/places.test.ts` and `web/src/pages/turnedOffMachine.test.ts`. Not seen with a real machine elsewhere.
+
+Assumed: a machine turned off in the project keeps its briefing, packages and way to the hub's servers, so a chat starts and goes on there as on one turned on; turning it on makes it take the task pinned to it within a pull, with no restart; and an open "New session" window sees the machine come back to the link by itself. If not: the chat is refused or its session has no tools, the task keeps waiting, or "Start chat" stays grey until the window is opened anew.
+
+To check, on the machines bench: turn the machine elsewhere off on the project's "Machines" tab. Start a chat on it, use a tool of one of the project's packages there, restart the hub and write to the chat again. Pin a ready task to it from the card: the row's tag dims and says it is turned off, the chain goes on with another task; turn the machine on and see the task start there. Then stop its service with it as the last chat's machine, open "New session", start the service and see "Start chat" come alive in the open window. A row in `docs/verified/machines.md`.
+

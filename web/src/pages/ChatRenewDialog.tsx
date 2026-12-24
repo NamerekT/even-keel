@@ -164,7 +164,7 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
                 type="submit"
                 ref={primary}
                 className="button button--primary"
-                disabled={pick.account === undefined || busy}
+                disabled={renewedChoice(pick, packages) === undefined || busy}
                 aria-busy={busy ? true : undefined}
               >
                 {renewal === undefined ? text.earlyGo : text.go}

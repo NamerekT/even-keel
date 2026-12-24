@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import { EFFORTS } from '../../../src/agent/providers.js'
-import type { ChatChoice, ChatMachine, ChatMachines } from '../../../src/chats/model.js'
+import type { ChatChoice, ChatMachine, ChatMachineBlock, ChatMachines } from '../../../src/chats/model.js'
 import { limitSpans, type LimitSpan } from '../../../src/limits/model.js'
 import { accountName, agentLabel } from '../accountName.js'
 import { accountGroups, tightestWindow, type AccountGroup } from '../accounts.js'
@@ -17,7 +17,7 @@ import { MachineMark } from '../ui/MachineIcon.js'
 import { Select } from '../ui/Select.js'
 import { TipFacts } from '../ui/TipFacts.js'
 import { Tipped } from '../ui/Tipped.js'
-import { accountAfter, agentsOpen, agentToggled, chatOptions, machineChoices, machineFirst, machinePanel } from './chatMachines.js'
+import { accountAfter, agentsOpen, agentToggled, chatOptions, machineBlock, machineChoices, machineFirst, machinePanel, machinesKey } from './chatMachines.js'
 import { HelpTip } from './settingsParts.js'
 import { modelsReading, offersOf, useModelCatalog, type ModelAnswer } from './useModels.js'
 import './chats.css'
@@ -32,6 +32,8 @@ export function blockOf(entry: AccountEntry, now: Date): string | null {
 /** What a chat starts with: the machine (`null` — the hub's pick), the account, the model and the effort (`''` — the CLI's). */
 export interface ChatPick {
   machine: string | null
+  /** Why no chat can start on the machine now (BTN-2424): the window waits for it or for another pick. */
+  block: ChatMachineBlock | null
   account: AccountEntry | undefined
   model: string
   effort: string
@@ -60,8 +62,8 @@ export interface ChatChoiceState {
 }
 
 /**
- * The choice of a new chat (BTN-1710), offered from the project's last one: its machine while it can take a chat, its
- * account where it is open there, its model and effort. The agent of the account offered first is unfolded; a fold by
+ * The choice of a new chat (BTN-1710), offered from the project's last one: its machine (`machineFirst`), its account
+ * where it is open there, its model and effort. The agent of the account offered first is unfolded; a fold by
  * hand stays over a change of the machine. `agent` — that of the choice's account where the page's own accounts may not
  * have it, a chat's on a machine elsewhere (BTN-1711), so its model stays.
  */
@@ -69,8 +71,9 @@ export function useChatChoice(project: string, choice: ChatChoice | null, agent?
   const { state, query } = useLive()
   const now = useNow(30_000)
   const [answer, setAnswer] = useState<ChatMachines | null>(null)
-  const [machine, setMachine] = useState<string | null>(null)
-  const shownMachine = machine ?? machineFirst(answer, choice?.machine)
+  const [byUser, setMachine] = useState<string | null>(null)
+  // One picked by hand and gone from the project since gives way to the offer.
+  const shownMachine = answer?.machines.some((each) => each.id === byUser) === true ? byUser : machineFirst(answer, choice?.machine)
   const view = machinePanel(answer, shownMachine, state?.account)
   const groups = view === undefined ? [] : accountGroups(chatOptions(view), now)
   const open = groups.flatMap((group) => group.entries).filter((entry) => blockOf(entry, now) === null)
@@ -93,6 +96,7 @@ export function useChatChoice(project: string, choice: ChatChoice | null, agent?
     if (answer !== null && firstAgent === undefined && entry !== undefined) setFirstAgent(entry.agent)
   }, [answer, firstAgent, entry])
 
+  const asked = machinesKey(state, project)
   useEffect(() => {
     let live = true
     query<ChatMachines>('chats/machines', { project }).then(
@@ -104,10 +108,10 @@ export function useChatChoice(project: string, choice: ChatChoice | null, agent?
     return () => {
       live = false
     }
-  }, [project])
+  }, [project, asked])
 
   return {
-    pick: { machine: shownMachine, account: entry, model: shownModel, effort: shownEffort },
+    pick: { machine: shownMachine, block: machineBlock(answer, shownMachine), account: entry, model: shownModel, effort: shownEffort },
     now,
     machines: machineChoices(answer),
     setMachine,
@@ -140,7 +144,9 @@ export function ChatChoiceForm({ project, state, lead }: { project: string; stat
       {lead !== undefined && <div className="new-chat__lead">{lead}</div>}
       {state.machines.length > 0 && <MachineSelect machines={state.machines} picked={pick.machine} onPick={state.setMachine} />}
       <div className="add-package__body new-chat__body">
-        {state.unread ? (
+        {pick.block === 'offline' ? (
+          <p className="notice notice--warn">{t.chats.dialog.away}</p>
+        ) : state.unread ? (
           <p className="notice notice--warn">{t.chats.dialog.unread}</p>
         ) : groups.length === 0 || open.length === 0 ? (
           <p className="notice notice--warn">{t.chats.dialog.none}</p>
@@ -210,7 +216,8 @@ function AccountPick({ entry, project, picked, name, now, onPick }: { entry: Acc
 
 /**
  * The machines of a project with more than one (BTN-1614) as one pick with each machine's mark (BTN-1710): one off the
- * link or without the project's folder stays in the list, unavailable, with its reason.
+ * link or without the project's folder stays in the list, unavailable, with its reason; the field shows the reason of the
+ * one picked too (BTN-2424).
  */
 function MachineSelect({ machines, picked, onPick }: { machines: ChatMachine[]; picked: string | null; onPick: (machine: string) => void }) {
   const text = t.chats.dialog
@@ -220,10 +227,12 @@ function MachineSelect({ machines, picked, onPick }: { machines: ChatMachine[]; 
     icon: <MachineMark id={each.id} />,
     ...(each.block !== null && { unavailable: each.block === 'offline' ? text.offline : text.noFolder }),
   }))
+  const shown = options.find((each) => each.value === picked)
+  const face = shown?.unavailable === undefined ? undefined : { icon: shown.icon, label: shown.label, aside: <span className="new-chat__blocked">{shown.unavailable}</span> }
   return (
     <div className="new-chat__field new-chat__machines">
       <span className="new-chat__label">{text.machine}</span>
-      <Select className="add-package__input" value={picked ?? ''} options={options} onChange={onPick} label={text.machine} />
+      <Select className="add-package__input" value={picked ?? ''} options={options} onChange={onPick} label={text.machine} {...(face !== undefined && { face })} />
     </div>
   )
 }

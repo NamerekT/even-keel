@@ -1,4 +1,4 @@
-import type { ChatChoice } from '../../../src/chats/model.js'
+import type { ChatChoice, ChatMachineBlock } from '../../../src/chats/model.js'
 import type { PackagesView } from '../../../src/state.js'
 import { groupTitle, projectGroups, shortName, type PackageGroup } from '../tools/packageGroups.js'
 
@@ -121,13 +121,14 @@ export const ownCount = (own: OwnPackages): number => Object.keys(own).length
 
 /**
  * What the "New session" window sends for its pick — to make a chat or, on every change, to keep it (BTN-2045): `''` of
- * the model and the effort is the CLI's, a `null` machine the hub's pick, no own packages none sent. No account — none.
+ * the model and the effort is the CLI's, a `null` machine the hub's pick, no own packages none sent. No account
+ * or a machine that takes no chat now (BTN-2424) — none.
  */
 export function pickedChoice(
-  pick: { machine: string | null; account: { key: string } | undefined; model: string; effort: string },
+  pick: { machine: string | null; block?: ChatMachineBlock | null; account: { key: string } | undefined; model: string; effort: string },
   own: OwnPackages,
 ): ChatChoice | undefined {
-  if (pick.account === undefined) return undefined
+  if (pick.account === undefined || (pick.block ?? null) !== null) return undefined
   return {
     account: pick.account.key,
     model: pick.model === '' ? null : pick.model,

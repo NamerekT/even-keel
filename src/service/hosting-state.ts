@@ -23,7 +23,7 @@ import { isOpen, type Task } from '../tracker/model.js'
 import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
 import type { SessionReads } from '../machine/page.js'
-import { pinnable, pinWaits } from '../machine/pins.js'
+import { pinnable, pinWaits, projectMachines } from '../machine/pins.js'
 import { queueWaits } from '../machine/queue-wait.js'
 import type { HostingContext } from './hosting.js'
 import { inContainer } from '../locations.js'
@@ -209,6 +209,10 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       project,
       pinnable(ctx.machineLink.network.poolOf(project), ctx.machineLink.network.live(), ctx.machineLink.own()),
     ])),
+    projectMachines: Object.fromEntries(Object.keys(ctx.configStore.current.projects).map((project) => {
+      const { network, own } = ctx.machineLink
+      return [project, projectMachines(network.listedOf(project), network.poolOf(project), network.live(), own())]
+    })),
     pinWaits: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
       const runs = ctx.runsOfProject(project)
       const open = (ctx.tasksByProject.get(project) ?? []).filter((task) => (runs[task.id]?.machines?.length ?? 0) > 0)

@@ -32,11 +32,13 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
   useEffect(() => setDraft(runDraftOf(run)), [JSON.stringify(run)])
   if (state === null) return null
 
-  // The machines it may be pinned to (BTN-1623): the project's pool, and a pinned one gone from it so it can be unticked.
+  // The machines it may be pinned to (BTN-1623): the project's, turned on or off (BTN-2424), and a pinned one gone from
+  // it so it can be unticked.
   const pinned = run?.machines ?? []
   const picked = draft.machines ?? []
   const pool = state.pools?.[project] ?? []
-  const choices = [...pool, ...pinned.filter((id) => !pool.includes(id))]
+  const listed = state.projectMachines?.[project] ?? pool
+  const choices = [...listed, ...pinned.filter((id) => !listed.includes(id))]
   const names = state.machineNames ?? {}
 
   const { profiles } = state.config
@@ -85,8 +87,8 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
                 {id !== '' && <MachineMark id={id} />}
                 <span className="task-card__machine-name">{id === '' ? t.card.run.anyMachine : (names[id] ?? id)}</span>
                 {id !== '' && !pool.includes(id) && (
-                  <Tipped tip={t.card.run.offPoolTip} inline>
-                    <span className="tag">{t.card.run.offPool}</span>
+                  <Tipped tip={listed.includes(id) ? t.card.run.turnedOffTip : t.card.run.offPoolTip} inline>
+                    <span className="tag">{listed.includes(id) ? t.card.run.turnedOff : t.card.run.offPool}</span>
                   </Tipped>
                 )}
               </label>

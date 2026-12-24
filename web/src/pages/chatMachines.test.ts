@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import type { ChatMachines } from '../../../src/chats/model.js'
-import { accountAfter, agentsOpen, agentToggled, chatAccounts, chatOptions, machineChoices, machineFirst, machinePanel } from './chatMachines.js'
+import type { MachineSignIn } from '../../../src/link/view.js'
+import { accountAfter, agentsOpen, agentToggled, chatAccounts, chatOptions, machineChoices, machineBlock, machineFirst, machinePanel, machinesKey } from './chatMachines.js'
+import { pickedChoice, renewedChoice } from './chatPackages.js'
 
 const entry = (key: string): AccountEntry => ({ key, agent: 'claude' }) as AccountEntry
 const panel = (...keys: string[]): AccountView => ({ active: keys[0] ?? '', accounts: keys.map(entry) }) as AccountView
@@ -38,12 +40,34 @@ describe('the machine of a new chat (BTN-1614)', () => {
     expect(accountAfter([], 'work', 'global')).toBeUndefined()
   })
 
-  it("offers the last choice's machine first while it can take a chat, else the one the hub picked (BTN-1710)", () => {
+  it("offers the last choice's machine first, off the link too; one without the folder or gone — the one the hub picked (BTN-1710, BTN-2424)", () => {
     expect(machineFirst(answer, 'machine-far')).toBe('machine-far')
-    expect(machineFirst(answer, 'machine-away')).toBe('machine-own')
+    expect(machineFirst(answer, 'machine-away')).toBe('machine-away')
+    const bare: ChatMachines = { ...answer, machines: [...answer.machines, { id: 'machine-bare', name: 'Mini', own: false, block: 'noFolder', accounts: null }] }
+    expect(machineFirst(bare, 'machine-bare')).toBe('machine-own')
     expect(machineFirst(answer, 'machine-gone')).toBe('machine-own')
     expect(machineFirst(answer, undefined)).toBe('machine-own')
     expect(machineFirst(null, 'machine-far')).toBeNull()
+  })
+})
+
+describe('a machine picked that is off the link (BTN-2424)', () => {
+  it('blocks the start until it is back', () => {
+    expect(machineBlock(answer, 'machine-away')).toBe('offline')
+    expect(machineBlock(answer, 'machine-far')).toBeNull()
+    expect(machineBlock(null, null)).toBeNull()
+    const pick = { machine: 'machine-away', block: machineBlock(answer, 'machine-away'), account: entry('work'), model: '', effort: '' }
+    expect(pickedChoice(pick, {})).toBeUndefined()
+    expect(renewedChoice(pick, {})).toBeUndefined()
+    expect(pickedChoice({ ...pick, block: null }, {})).toEqual({ account: 'work', model: null, effort: null, machine: 'machine-away' })
+  })
+
+  it('changes the key of the answer as a machine goes off the link, comes back or tells its accounts', () => {
+    const at = (online: boolean, accounts: unknown[] = []) => machinesKey({ machineSignIns: [{ machine: 'machine-far', online, accounts }] as unknown as MachineSignIn[], projectMachines: { ABC: ['machine-far'] } }, 'ABC')
+    expect(at(true)).not.toBe(at(false))
+    expect(at(true)).toBe(at(true))
+    expect(at(true, [{ key: 'work' }])).not.toBe(at(true))
+    expect(machinesKey(null, 'ABC')).toBe(machinesKey(null, 'ABC'))
   })
 })
 

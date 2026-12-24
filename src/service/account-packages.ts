@@ -34,7 +34,7 @@ import { EditRefused } from '../tracker/editor.js'
 import { runLabelText } from '../tracker/model.js'
 import { installed } from '../updates/watcher.js'
 import type { AccountsContext } from './accounts.js'
-import { pinnable } from '../machine/pins.js'
+import { projectMachines } from '../machine/pins.js'
 import { missingModelOf } from './missing-models.js'
 import { hubRunSettings } from './run-levels.js'
 import { unattendedGitOf } from './unattended-git.js'
@@ -216,7 +216,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         poolMachines: (project) => {
           const network = ctx.machineLink.network
           const names = network.names()
-          return pinnable(network.poolOf(project), network.live(), ctx.machineLink.own()).map((id) => ({ id, name: names[id] ?? id }))
+          return projectMachines(network.listedOf(project), network.poolOf(project), network.live(), ctx.machineLink.own()).map((id) => ({ id, name: names[id] ?? id }))
         },
         machineNames: () => ctx.machineLink.network.names(),
         refresh: (project) => ctx.refreshProject(project),

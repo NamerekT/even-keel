@@ -22,17 +22,17 @@ function accountOf(state: EvenKeelState, agent: string, fallback: string): strin
   return state.account.accounts.find((entry) => entry.agent === agent)?.key ?? fallback
 }
 
-/** The machines a project's chat may run on (BTN-1614): its pool, the own machine first; none — the own one alone. */
+/** The machines a project's chat may run on (BTN-1614), turned off ones too, the own machine first; none — the own one alone. */
 function poolOf(state: EvenKeelState, project: string): string[] {
   const own = state.ownMachine ?? 'pc'
-  const pool = state.pools?.[project] ?? []
+  const pool = (state.projectMachines ?? state.pools)?.[project] ?? []
   return [own, ...pool.filter((id) => id !== own)]
 }
 
 /**
  * `chats/machines` of the fake: the own machine, the first one elsewhere with all but the first of the own accounts,
  * as its mirror would have them — without the hub's names, which the window puts back by e-mail (BTN-1670), and with
- * a folder signed out there, which it leaves out — and any further one off the link.
+ * a folder signed out there, which it leaves out — the second one off the link, and any further one as the first.
  */
 function machinesOf(state: EvenKeelState, project: string): ChatMachines {
   const ids = poolOf(state, project)
@@ -42,8 +42,8 @@ function machinesOf(state: EvenKeelState, project: string): ChatMachines {
     id,
     name: state.machineNames?.[id] ?? id,
     own: index === 0,
-    block: index > 1 ? 'offline' : null,
-    accounts: index === 1 ? { ...state.account, accounts: [...far, ...out] } : null,
+    block: index === 2 ? 'offline' : null,
+    accounts: index === 1 || index > 2 ? { ...state.account, accounts: [...far, ...out] } : null,
   }))
   return { machines, picked: ids[0] ?? null }
 }
@@ -246,7 +246,7 @@ function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<Ch
  * whose session works with packages of its own (with `?packages=chat`), `?chats=empty`
  * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`), `?chats=busy` — two sessions
  * work, end their turns and are written to by themselves (`fakeBusyChats.ts`); by default four active (waiting, answered unread, working, cold on
- * Codex) and 25 archived. Kept per page load, so a new chat, a message and a read stay until a reload.
+ * Codex) and 25 archived; `?chats=away` with `?chain=pins` — the last choice's machine is off the link. Kept per page load, so a new chat, a message and a read stay until a reload.
  * `changed` — a chat's session changed by itself, not on a query or a command of the page.
  */
 export function fakeChats(mode: string | null, changed: () => void = () => {}) {
@@ -318,8 +318,9 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
                 effort: 'medium',
                 // The "More" window with the chat's own values, one of a package out of the catalog (BTN-1696).
                 ...(mode === 'packages' && { packages: { 'github@even-keel': true, forgejo: false, 'old-review@example': true } }),
-                // The last chat went to the first machine elsewhere of a pool with several: the window offers it (BTN-1710).
-                ...(poolOf(state, project)[1] !== undefined && { machine: poolOf(state, project)[1] }),
+                // The last chat went to the first machine elsewhere of a pool with several: the window offers it (BTN-1710);
+                // `?chats=away` — to the second, off the link, which stays picked (BTN-2424).
+                ...(poolOf(state, project)[1] !== undefined && { machine: poolOf(state, project)[mode === 'away' ? 2 : 1] }),
               },
       }
       lists.set(project, list)

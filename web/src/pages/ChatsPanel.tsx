@@ -253,8 +253,8 @@ function ActiveCards({ project, chats, leaving, onOpen, onAct }: Omit<ActiveProp
   const now = useNow(30_000)
   const narrow = useNarrow()
   const { state } = useLive()
-  // The machine shows only when the project has a choice of them (BTN-1614): one machine says nothing.
-  const several = (state?.pools?.[project]?.length ?? 0) > 1
+  // The machine shows only when the project has a choice of them (BTN-1614), turned off ones too: one machine says nothing.
+  const several = ((state?.projectMachines ?? state?.pools)?.[project]?.length ?? 0) > 1
   const machineOf = (chat: ChatCard): TaskMachine | null =>
     several && chat.machine !== undefined ? { id: chat.machine, name: state?.machineNames?.[chat.machine] ?? chat.machine, color: state?.machineColors?.[chat.machine] } : null
   return (

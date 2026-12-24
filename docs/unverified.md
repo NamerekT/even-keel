@@ -484,6 +484,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 542 | [A real camera, microphone and location in the app's tabs](unverified/platforms.md#a-real-camera-microphone-and-location-in-the-apps-tabs-btn-2416) | anyone whose site beside the chat in the desktop app wants a camera, a microphone or a location | the site says it is blocked without a question, or the location never comes; open the site in a browser | BTN-2366 |
 | 543 | [A background check on the page of a live service](unverified/sessions.md#a-background-check-on-the-page-of-a-live-service-btn-2417) | anyone whose Claude session runs its checks in the background (the reader alone checked on Linux) | the check stays "running" until the session ends, or ends as "unknown"; open the call in the chat | — |
 | 544 | [A Copilot command in the background](unverified/copilot.md#a-copilot-command-in-the-background-btn-2417) | Copilot sessions that leave a check running in the background | the check shows as ended within seconds, or "running" until the turn's process ends; open the call in the chat | — |
+| 545 | [A pin and a chat on a machine turned off in the project](unverified/machines.md#a-pin-and-a-chat-on-a-machine-turned-off-in-the-project-btn-2424) | projects with a machine elsewhere turned off on the "Machines" tab | the chat is refused or starts without its packages, or the pinned task does not start once the machine is turned on; turn the machine on | — |
 
 ### Waiting for the event / not checked by choice
 

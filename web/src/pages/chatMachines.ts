@@ -1,6 +1,7 @@
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { hubFolderOf } from '../../../src/account/same-account.js'
-import type { ChatMachine, ChatMachines } from '../../../src/chats/model.js'
+import type { ChatMachine, ChatMachineBlock, ChatMachines } from '../../../src/chats/model.js'
+import type { EvenKeelState } from '../../../src/state.js'
 
 /** The machines the "New session" window lets the user pick from (BTN-1614): none while there is only one. */
 export const machineChoices = (answer: ChatMachines | null): ChatMachine[] => (answer !== null && answer.machines.length > 1 ? answer.machines : [])
@@ -38,11 +39,29 @@ export const chatOptions = (view: AccountView): AccountView => ({
 export const accountAfter = (open: readonly AccountEntry[], current: string, preferred: string | undefined): AccountEntry | undefined =>
   open.find((entry) => entry.key === current) ?? open.find((entry) => entry.key === preferred) ?? open[0]
 
-/** The machine offered first (BTN-1710): the last choice's while it can take a chat, else the one the hub picked. */
+/**
+ * The machine offered first (BTN-1710): the last choice's, one off the link too — it waits there rather than move the
+ * chat elsewhere unsaid (BTN-2424). Gone from the project or without its folder — the one the hub picked.
+ */
 export function machineFirst(answer: ChatMachines | null, preferred: string | undefined): string | null {
   if (answer === null) return null
-  return answer.machines.some((each) => each.id === preferred && each.block === null) ? preferred! : answer.picked
+  return answer.machines.some((each) => each.id === preferred && each.block !== 'noFolder') ? preferred! : answer.picked
 }
+
+/** Why no chat can start on the machine picked now; `null` — it can, or nothing is known of it yet. */
+export const machineBlock = (answer: ChatMachines | null, machine: string | null): ChatMachineBlock | null =>
+  answer?.machines.find((each) => each.id === machine)?.block ?? null
+
+/**
+ * What `chats/machines` of the project answers by, as the page's state shows it: a change asks again, so an open window
+ * sees a machine leave the link, come back or tell its accounts (BTN-2424).
+ */
+export const machinesKey = (state: Pick<EvenKeelState, 'machineSignIns' | 'pools' | 'projectMachines'> | null, project: string): string =>
+  JSON.stringify([
+    state?.projectMachines?.[project],
+    state?.pools?.[project],
+    state?.machineSignIns?.map((each) => [each.machine, each.online, each.accounts.map((entry) => [entry.key, entry.signedIn])]),
+  ])
 
 /**
  * The agents whose accounts are unfolded (BTN-1710): as set by hand once one was folded or unfolded, before that the

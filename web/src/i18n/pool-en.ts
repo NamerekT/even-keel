@@ -3,7 +3,7 @@ import type { Messages } from './ru.js'
 export const poolEn: Messages['pool'] = {
   group: 'Machines',
   title: "The project's machines",
-  hint: "The machines the project's tasks run on. A machine turned off takes no new tasks of the project; a task already there is finished there.",
+  hint: "The machines the project's tasks run on. A machine turned off takes no new tasks of the project; a task already there is finished there. You can still pin a task to it and start a chat on it.",
   own: 'this machine',
   offline: 'off the link',
   folder: 'Folder',

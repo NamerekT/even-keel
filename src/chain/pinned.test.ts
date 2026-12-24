@@ -5,7 +5,7 @@ import { done, setup, task } from './dispatcher.fixture.js'
 import { newChain } from './model.js'
 
 /** The hub's machines through the real `chainMachines`, the own `pc` and `server` elsewhere, with pins by task (BTN-1623). */
-function pinnedMachines(pins: Record<string, string[]>, width = 1, lacking: string[] = []) {
+function pinnedMachines(pins: Record<string, string[]>, width = 1, lacking: string[] = [], off = new Set<string>()) {
   const launched = new Set<string>()
   const online = new Set(['server'])
   const bound: Record<string, string> = {}
@@ -13,7 +13,8 @@ function pinnedMachines(pins: Record<string, string[]>, width = 1, lacking: stri
     own: () => 'pc',
     parallel: () => 1,
     peers: () => (online.has('server') ? [{ id: 'server', capacity: 1 }] : []),
-    pool: () => ['pc', 'server'],
+    pool: () => ['pc', 'server'].filter((id) => !off.has(id)),
+    listed: () => ['pc', 'server'],
     width: () => width,
     machineOf: (_project, id) => bound[id],
     revoked: () => false,
@@ -77,6 +78,22 @@ describe('a task pinned to machines (BTN-1623)', () => {
     run.dispatcher.check()
     await run.dispatcher.idle()
     expect(lanesOf(run)).toEqual([['server', 'ABC-1']])
+  })
+
+  it('waits while its machine is turned off in the project; the chain goes on and the machine takes it once turned on (BTN-2424)', async () => {
+    const off = new Set(['server'])
+    const { machines } = pinnedMachines({ 'ABC-1': ['server'] }, 2, [], off)
+    const run = setup({ machines })
+    run.dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+    await run.dispatcher.start('ABC')
+    await run.dispatcher.idle()
+    expect(lanesOf(run)).toEqual([['pc', 'ABC-2']])
+    expect([machines.listed!('ABC', 'server'), machines.listed!('ABC', 'pc'), machines.listed!('ABC', 'other')]).toEqual(['off', 'on', undefined])
+
+    off.clear()
+    run.dispatcher.check()
+    await run.dispatcher.idle()
+    expect(lanesOf(run)).toEqual([['pc', 'ABC-2'], ['server', 'ABC-1']])
   })
 
   it('stays with the machine it launched on when the pin names another: only Reassign moves it', async () => {

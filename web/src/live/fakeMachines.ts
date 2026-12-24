@@ -581,17 +581,19 @@ export function fakeMachineLaneWait(state: EvenKeelState, mode: string): void {
 }
 
 /**
- * `?chain=pins` (BTN-1623): the first project's pool is the three machines, and four of its queued tasks are pinned —
- * ABC-6 to the laptop, free, ABC-7 to the laptop, busy, ABC-8 to the desktop, off the link, ABC-9 to a machine revoked.
+ * `?chain=pins` (BTN-1623): the first project's pool is the three machines and a mini turned off (BTN-2424), and five of its
+ * queued tasks are pinned — ABC-6 to the laptop, free, ABC-7 to the laptop, busy, ABC-8 to the desktop, off the link,
+ * ABC-9 to a machine revoked, ABC-11 to the mini.
  */
 function fakePins(state: EvenKeelState): void {
-  state.machineNames = { ...FAKE_MACHINE_NAMES, 'machine-9': 'Old tower', ...state.machineNames }
+  state.machineNames = { ...FAKE_MACHINE_NAMES, 'machine-3': 'Example mini', 'machine-9': 'Old tower', ...state.machineNames }
   Object.assign(state, fakeMachineColors(state.machineNames))
-  state.liveMachines = Object.keys(FAKE_MACHINE_NAMES)
+  state.liveMachines = [...Object.keys(FAKE_MACHINE_NAMES), 'machine-3']
   state.pools = { ABC: Object.keys(FAKE_MACHINE_NAMES) }
+  state.projectMachines = { ABC: [...state.pools['ABC']!, 'machine-3'] }
   const pin = (machine: string) => taskRun({ machines: [machine] })
-  state.runs = { ...state.runs, ABC: { ...state.runs['ABC'], 'ABC-6': pin('machine-1'), 'ABC-7': pin('machine-1'), 'ABC-8': pin('machine-2'), 'ABC-9': pin('machine-9') } }
-  state.pinWaits = { ABC: { 'ABC-7': 'busy', 'ABC-8': 'offline', 'ABC-9': 'gone' } }
+  state.runs = { ...state.runs, ABC: { ...state.runs['ABC'], 'ABC-6': pin('machine-1'), 'ABC-7': pin('machine-1'), 'ABC-8': pin('machine-2'), 'ABC-9': pin('machine-9'), 'ABC-11': pin('machine-3') } }
+  state.pinWaits = { ABC: { 'ABC-7': 'busy', 'ABC-8': 'offline', 'ABC-9': 'gone', 'ABC-11': 'off' } }
 }
 
 const folderName = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? 'project'

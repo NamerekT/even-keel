@@ -43,8 +43,8 @@ export const cardAsked =
 
 /**
  * The project chats on the hub (BTN-1230, `docs/sessions/project-chats.md`): their store and the machine of each chat —
- * the one the "New session" window named (BTN-1614), else the own one when the project's pool has it or is empty, else
- * the first connected machine of it.
+ * the one the "New session" window named (BTN-1614), else the first that can take it (`placesOf`), those turned on in the
+ * project before the ones turned off.
  */
 export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats> {
   const link = ctx.machineLink
@@ -53,6 +53,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     repo: (project) => ctx.configStore.current.projects[project],
     own: () => link.own(),
     pool: (project) => link.network.poolOf(project),
+    listed: (project) => link.network.listedOf(project),
     live: () => link.network.live(),
     connected: (machine) => link.network.connected(machine),
     folderOf: async (machine, project) => (await link.network.foldersOf(machine)).find((entry) => entry.project === project)?.folder,

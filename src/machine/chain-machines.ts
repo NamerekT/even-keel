@@ -8,6 +8,8 @@ export interface ChainMachineDeps {
   peers: () => Array<{ id: string; capacity: number }>
   /** The machines of the project's pool, turned on; empty — the project has none named, so the own one runs it. */
   pool: (project: string) => readonly string[]
+  /** Every machine of the project's list, turned on or off, not revoked (`MachineNetwork.listedOf`). */
+  listed?: (project: string) => readonly string[]
   /** The project's `width`. */
   width: (project: string) => number
   componentLanes?: ChainMachines['componentLanes']
@@ -52,15 +54,18 @@ export interface ChainMachineDeps {
  * A machine whose folder of the project stands off the project's main branch does not serve it until it is back (BTN-1567).
  */
 export function chainMachines(deps: ChainMachineDeps): ChainMachines {
-  const serves = (project: string, machine: string): boolean => {
+  const turnedOn = (project: string, machine: string): boolean => {
     const pool = deps.pool(project)
-    return pool.length === 0 ? machine === deps.own() : pool.includes(machine) && deps.held?.(project, machine) !== true
+    return pool.length === 0 ? machine === deps.own() : pool.includes(machine)
   }
+  const serves = (project: string, machine: string): boolean =>
+    turnedOn(project, machine) && (deps.pool(project).length === 0 || deps.held?.(project, machine) !== true)
   const list = () => [{ id: deps.own(), capacity: deps.parallel() }, ...deps.peers()]
   return {
     own: deps.own,
     list,
     serves,
+    ...(deps.listed === undefined ? {} : { listed: (project: string, machine: string) => (turnedOn(project, machine) ? 'on' : deps.listed!(project).includes(machine) ? 'off' : undefined) }),
     width: (project) => Math.max(1, deps.width(project)),
     holder: deps.machineOf,
     gone: deps.revoked,
