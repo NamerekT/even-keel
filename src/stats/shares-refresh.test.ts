@@ -79,7 +79,7 @@ it('refreshes the stored shares of the hub’s database and logs what it did', a
   const local = await openLocalTally(join(dir, 'db'), () => {})
   const lines: string[] = []
   let links: Record<string, string> = {}
-  const refresh = new SharesRefresh({ writer: async () => local.settings, log: (line) => lines.push(line), pauseMs: 0, accounts: () => ({ links, apart: [], hub: ['a'] }) })
+  const refresh = new SharesRefresh({ writer: async () => local.settings, log: (line) => lines.push(line), pauseMs: 0, accounts: () => ({ links, apart: [], hub: ['a'], groups: [] }) })
   const client = new pg.Client(local.settings)
   try {
     const db = await TallyDb.connect(local.settings)

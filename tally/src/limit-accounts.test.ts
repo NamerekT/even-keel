@@ -8,7 +8,7 @@ import { refreshStored } from './stored.js'
 // responses of every account linked to the hub's one, in the view and in the stored rows alike.
 
 const at = (time: string) => `2026-12-10T${time}:00Z`
-const links = (patch: Partial<LimitAccounts>): LimitAccounts => ({ links: {}, apart: [], hub: ['global'], ...patch })
+const links = (patch: Partial<LimitAccounts>): LimitAccounts => ({ links: {}, apart: [], hub: ['global'], groups: [], ...patch })
 
 let db: PGlite
 
@@ -102,6 +102,72 @@ describe('the shares of a limit spent on several machines', () => {
     await syncLimitAccounts(db, links({ links: { 'global@laptop': 'global' } }))
     await shares()
     await syncLimitAccounts(db, links({ links: { 'global@laptop': 'global' }, apart: ['global@desk'] }))
+    expect(await refreshStored(db)).toEqual({ prices: { full: false, changed: 0 }, intervals: 0 })
+  })
+})
+
+describe('the shares of a limit two folders of the hub show', () => {
+  const snapshot = (account: string, time: string, used: number) =>
+    db.query(`insert into limit_snapshots (account, span, observed_at, used_percentage, resets_at, source) values ($1, '7d', $2, $3, '2026-12-15T10:00:00Z', 'usage')`, [account, at(time), used])
+  const linked = async () =>
+    Object.fromEntries((await db.query<{ account: string; limit_account: string }>('select account, limit_account from limit_accounts')).rows.map((row) => [row.account, row.limit_account]))
+  const sum = (found: Record<string, number>) => Object.values(found).reduce((total, share) => total + share, 0)
+
+  // `token` shows global's limit: the same snapshots under its key, from an hour after global's first.
+  beforeEach(async () => {
+    await snapshot('token', '11:00', 14)
+    await snapshot('token', '12:00', 17)
+    await message('hub2', 'global', '11:20', 1)
+    await message('token', 'token', '11:40', 2)
+  })
+
+  it('divides the growth once between both, though each has the snapshots', async () => {
+    expect(await shares()).toEqual({ hub: 4, hub2: 3, token: 3 })
+    await syncLimitAccounts(db, links({ groups: [['global', 'token']] }))
+    const found = await shares()
+    expect(found).toEqual({ hub: 4, hub2: 1, token: 2 })
+    expect(sum(found)).toBe(7)
+    // Later snapshots come under both keys too.
+    await snapshot('global', '13:00', 20)
+    await snapshot('token', '13:00', 20)
+    await message('late', 'token', '12:30', 1)
+    expect(await shares()).toEqual({ hub: 4, hub2: 1, token: 2, late: 3 })
+  })
+
+  it('counts by the folder whose snapshots began first, whatever the order told', async () => {
+    await syncLimitAccounts(db, links({ groups: [['empty', 'token', 'global']] }))
+    expect(await linked()).toEqual({ empty: 'global', token: 'global' })
+    expect(await shares()).toEqual({ hub: 4, hub2: 1, token: 2 })
+    // Two that began together: the first told.
+    await snapshot('token', '10:00', 10)
+    await syncLimitAccounts(db, links({ groups: [['token', 'global']] }))
+    expect(await linked()).toMatchObject({ global: 'token' })
+  })
+
+  it('leaves folders of different subscriptions apart, and parts the ones that shared a limit', async () => {
+    await syncLimitAccounts(db, links({ groups: [['global'], ['token']] }))
+    expect(await shares()).toEqual({ hub: 4, hub2: 3, token: 3 })
+    await syncLimitAccounts(db, links({ groups: [['global', 'token']] }))
+    await shares()
+    await syncLimitAccounts(db, links({ groups: [['global'], ['token']] }))
+    expect(await linked()).toEqual({})
+    expect(await shares()).toEqual({ hub: 4, hub2: 3, token: 3 })
+  })
+
+  it('keeps the link of a folder nothing is told of', async () => {
+    await syncLimitAccounts(db, links({ groups: [['global', 'token']] }))
+    await syncLimitAccounts(db, links({ groups: [['global']] }))
+    expect(await linked()).toEqual({ token: 'global' })
+  })
+
+  it('takes a machine linked to the second folder to the first one, a machine that is away too', async () => {
+    await syncLimitAccounts(db, links({ links: { 'global@laptop': 'token', 'global@desk': 'token' }, hub: ['global', 'token'] }))
+    await syncLimitAccounts(db, links({ links: { 'global@laptop': 'token' }, hub: ['global', 'token'], groups: [['global', 'token']] }))
+    expect(await linked()).toEqual({ token: 'global', 'global@laptop': 'global', 'global@desk': 'global' })
+    const found = await shares()
+    expect(found).toEqual({ hub: 4 / 11, there: 12 / 11, other: 28 / 11, hub2: 3 / 8, token: 6 / 8, alone: 15 / 8 })
+    expect(sum(found)).toBeCloseTo(7)
+    await syncLimitAccounts(db, links({ links: { 'global@laptop': 'token' }, hub: ['global', 'token'], groups: [['global', 'token']] }))
     expect(await refreshStored(db)).toEqual({ prices: { full: false, changed: 0 }, intervals: 0 })
   })
 })

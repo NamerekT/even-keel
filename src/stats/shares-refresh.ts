@@ -8,7 +8,7 @@ export interface SharesRefreshOptions {
   /** The hub's writer; `null` — the hub collects nothing. */
   writer: () => Promise<ReaderSettings | null>
   log: (line: string) => void
-  /** Whose limit the machines' accounts spend, as the hub knows it now (BTN-2415); absent — the links kept stay. */
+  /** Whose limit the accounts that share one spend, as the hub knows it now (BTN-2415, BTN-2419); absent — the links kept stay. */
   accounts?: () => LimitAccounts
   /** From the end of one refresh to the start of the next. */
   pauseMs?: number

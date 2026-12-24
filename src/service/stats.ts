@@ -10,7 +10,7 @@ import { TallyService } from '../stats/tally.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { timeTrackers } from '../tracker/trackers.js'
 import type { ServiceContext } from '../service.js'
-import { limitAccounts } from './limit-accounts.js'
+import { hubFolders, limitAccounts, limitGroups } from './limit-accounts.js'
 
 type StatsContext = Pick<ServiceContext,
   | 'TALLY_FIRST_DELAY_MS'
@@ -33,6 +33,7 @@ type StatsContext = Pick<ServiceContext,
   | 'profiles'
   | 'readers'
   | 'rebind'
+  | 'spendsByKey'
   | 'stateDir'
   | 'stats'
   | 'tally'
@@ -63,6 +64,18 @@ export function wireNewTally(ctx: StatsContext): () => TallyService {
     })
 }
 
+/** Which of the hub's folders spend one limit; none are told before the accounts are read: a key looks like a sign-in till then. */
+function hubGroups(ctx: StatsContext, hub: ReturnType<StatsContext['machineLink']['hubAccounts']>): string[][] {
+  if (!ctx.account.ready) return []
+  return limitGroups(hubFolders(ctx.homes.list(), hub, {
+    sameAs: (key) => ctx.limits.sameAs(key),
+    pool: (key) => ctx.limits.limits(key)?.pool,
+    byKey: ctx.spendsByKey,
+    longToken: (key) => ctx.account.longToken(key) !== undefined,
+    needsLogin: (key) => ctx.account.needsLogin(key),
+  }))
+}
+
 export function wireStats(ctx: StatsContext): StatsReader {
   return new StatsReader(
     ctx.tally.reader,
@@ -83,7 +96,10 @@ export function wireStats(ctx: StatsContext): StatsReader {
       writer: () => ctx.tally.writer(),
       log: (line) => console.log(line),
       // Asked only once a run ended or a machine posted: the link is wired by then.
-      accounts: () => limitAccounts(ctx.machineLink.hubAccounts(), ctx.machineLink.network.mirrors().map(([machine, mirror]) => [machine, mirror.facts()] as const)),
+      accounts: () => {
+        const hub = ctx.machineLink.hubAccounts()
+        return limitAccounts(hub, ctx.machineLink.network.mirrors().map(([machine, mirror]) => [machine, mirror.facts()] as const), hubGroups(ctx, hub))
+      },
     },
   )
 }

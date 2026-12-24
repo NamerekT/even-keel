@@ -101,7 +101,7 @@ export class LimitsWatcher {
   }
 
   /** A long-token folder's account with a full sign-in elsewhere: its limits live under that folder. */
-  private sameAs(account: string): string | undefined {
+  sameAs(account: string): string | undefined {
     return this.options.longToken?.(account)?.sameAs
   }
 

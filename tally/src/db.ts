@@ -518,7 +518,7 @@ export class TallyDb extends RuleStore implements Store {
     return syncPrices(this.client)
   }
 
-  /** Whose limit the machines' accounts spend (BTN-2415): a changed link queues the shares of its accounts for `refreshStored`. */
+  /** Whose limit the accounts spend that share one (BTN-2415, BTN-2419): a changed link queues the shares of its accounts for `refreshStored`. */
   syncLimitAccounts(accounts: LimitAccounts): Promise<void> {
     return this.transaction(() => syncLimitAccounts(this.client, accounts))
   }
