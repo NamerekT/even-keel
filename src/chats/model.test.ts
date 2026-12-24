@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionView } from '../state.js'
-import { archiveDue, cardOf, isChatName, isChatSession, lastAtOf, lastMessageOf, SAID_CHARS, sortActive, stateOf, unreadOf, withSaid, type ChatCard, type ChatRecord } from './model.js'
+import { archiveDue, cardOf, isChatName, isChatSession, lastAtOf, lastMessageOf, SAID_CHARS, sortActive, stateOf, unansweredOf, unreadOf, withSaid, type ChatCard, type ChatRecord } from './model.js'
 
 const NOW = new Date('2026-11-18T12:00:00.000Z')
 
@@ -109,6 +109,54 @@ describe('the state of a chat', () => {
     expect(stateOf(chat({ last }), view({ lamp: 'working' }), false, NOW)).toBe('working')
     expect(stateOf(chat({ last }), undefined, false, new Date(NOW.getTime() + 300_000))).toBe('cold')
     expect(stateOf(chat({ last: { ...last, from: 'agent' } }), undefined, false, NOW)).toBe('cold')
+  })
+
+  describe('with a message the session has not answered (EKR-257)', () => {
+    const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000)
+    const last = { from: 'user' as const, text: 'And the tests?', at: at(-3).toISOString() }
+    const prompt = (seconds: number) => ({ at: at(seconds).toISOString(), kind: 'prompt' as const, text: 'And the tests?' })
+    const reply = (seconds: number) => ({ at: at(seconds).toISOString(), kind: 'text' as const, text: 'They run twice.' })
+    const warm = { cache: { ttl: '5m' as const, until: at(200).toISOString() } }
+
+    it('is starting while the idle session has nothing of the first one, for the boot wait and no longer', () => {
+      const booting = view({ startedAt: at(-8).toISOString(), lastActivityAt: null, contextTokens: 0 })
+      expect(stateOf(chat({ last }), booting, false, NOW)).toBe('starting')
+      expect(unansweredOf(chat({ last }), booting, NOW)).toBe(true)
+      expect(stateOf(chat({ last }), booting, false, at(300))).toBe('cold')
+      expect(unansweredOf(chat({ last }), booting, at(300))).toBe(false)
+    })
+
+    it('counts the wait from the start of a session launched long after its message', () => {
+      const old = { ...last, at: at(-3600).toISOString() }
+      expect(unansweredOf(chat({ last: old }), view({ startedAt: at(-8).toISOString() }), NOW)).toBe(true)
+      expect(unansweredOf(chat({ last: old }), view({ startedAt: at(-3600).toISOString() }), NOW)).toBe(false)
+    })
+
+    it('is working between a later one and its turn, and shows that message, not the answer before it', () => {
+      const idle = view({ feed: [prompt(-60), reply(-50)], turnEnded: true, ...warm })
+      expect(cardOf(chat({ last }), idle, false, NOW)).toMatchObject({ state: 'working', last, unread: false })
+      expect(unansweredOf(chat({ last }), idle, NOW)).toBe(true)
+      expect(cardOf(chat({ last }), idle, false, at(300)).last?.from).toBe('agent')
+    })
+
+    it('is unanswered once the transcript holds the message though the lamp is still idle, until its turn ends', () => {
+      const taken = view({ feed: [reply(-50), prompt(-2)], ...warm })
+      expect(unansweredOf(chat({ last }), taken, NOW)).toBe(true)
+      expect(unansweredOf(chat({ last }), { ...taken, turnEnded: true }, NOW)).toBe(false)
+    })
+
+    it('is answered as before once the answer came', () => {
+      const answered = view({ feed: [prompt(-2), reply(-1)], ...warm })
+      expect(stateOf(chat({ last }), answered, false, NOW)).toBe('answered')
+      expect(unansweredOf(chat({ last }), answered, NOW)).toBe(false)
+    })
+
+    it('still shows an error and a question over it', () => {
+      const feed = [reply(-50)]
+      expect(stateOf(chat({ last }), view({ feed, lamp: 'error' }), false, NOW)).toBe('error')
+      const ask = { id: 'call-1', questions: [{ question: 'Which branch?', header: 'Branch', options: [], multiSelect: false }] }
+      expect(cardOf(chat({ last }), view({ feed, asking: true, ask }), false, NOW)).toMatchObject({ state: 'waiting', last: { from: 'ask' } })
+    })
   })
 
   it('tells a warm cache from a cold one, and an error', () => {

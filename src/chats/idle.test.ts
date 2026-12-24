@@ -6,6 +6,7 @@ import { roomFor } from './model.js'
 
 const at = (minute: number) => new Date(Date.parse('2026-11-18T10:00:00.000Z') + minute * 60_000).toISOString()
 const warm = (minutes: number): SessionView['cache'] => ({ ttl: '1h', until: at(minutes) })
+const answered = (minute: number): SessionView['feed'] => [{ at: at(minute), kind: 'text', text: 'Done.' }]
 const stops = (calls: Array<[string, ...unknown[]]>) => calls.filter(([name]) => name === 'stop').map(([, chat]) => chat)
 
 describe('roomFor (BTN-1653)', () => {
@@ -20,6 +21,15 @@ describe('roomFor (BTN-1653)', () => {
     expect(roomFor(live, 2)).toEqual(['c', 'a'])
     expect(roomFor(live, 1)).toEqual(['c', 'a'])
     expect(roomFor([{ id: 'w', state: 'waiting', lastAt: at(0) }, { id: 's', state: 'starting', lastAt: at(0) }], 1)).toEqual([])
+  })
+
+  it('never names a chat whose message has no answer yet, whatever its state (EKR-257)', () => {
+    const live = [
+      { id: 'a', state: 'answered' as const, lastAt: at(1), unanswered: true },
+      { id: 'e', state: 'error' as const, lastAt: at(2), unanswered: true },
+      { id: 'b', state: 'answered' as const, lastAt: at(3), unanswered: false },
+    ]
+    expect(roomFor(live, 1)).toEqual(['b'])
   })
 })
 
@@ -118,8 +128,8 @@ describe('ProjectChats: idle sessions (BTN-1653)', { timeout: 120_000 }, () => {
       const far = await chats.create(ABC, { account: 'global', model: null, effort: null }, FAR)
       await chats.send(far.id, { text: 'Elsewhere', files: [] })
       sessions.push(view(ids[0]!, `session-${ids[0]}`, { lamp: 'working', lastActivityAt: at(0), cache: warm(60) }))
-      sessions.push(view(ids[1]!, `session-${ids[1]}`, { lastActivityAt: at(1), cache: warm(60) }))
-      sessions.push(view(ids[2]!, `session-${ids[2]}`, { lastActivityAt: at(2), cache: warm(60) }))
+      sessions.push(view(ids[1]!, `session-${ids[1]}`, { feed: answered(1), lastActivityAt: at(1), cache: warm(60) }))
+      sessions.push(view(ids[2]!, `session-${ids[2]}`, { feed: answered(2), lastActivityAt: at(2), cache: warm(60) }))
       sessions.push(view(far.id, `session-${far.id}`, { lastActivityAt: at(0), cache: warm(60) }))
       expect(stops(calls)).toEqual([])
       const fourth = await chats.create(ABC, { account: 'global', model: null, effort: null })
@@ -141,16 +151,67 @@ describe('ProjectChats: idle sessions (BTN-1653)', { timeout: 120_000 }, () => {
       await chats.send(first.id, { text: 'Hello', files: [] })
       tick(60_000)
       const second = await chats.create(ABC, { account: 'global', model: null, effort: null })
-      sessions.push(view(first.id, `session-${first.id}`, { lastActivityAt: at(0), cache: warm(60) }))
+      sessions.push(view(first.id, `session-${first.id}`, { feed: answered(0), lastActivityAt: at(0), cache: warm(60) }))
       await chats.send(second.id, { text: 'Hello', files: [] })
       expect(stops(calls)).toEqual([first.id])
-      sessions.push(view(second.id, `session-${second.id}`, { lastActivityAt: at(1), cache: warm(60) }))
+      sessions.push(view(second.id, `session-${second.id}`, { feed: answered(1), lastActivityAt: at(1), cache: warm(60) }))
       await chats.send(second.id, { text: 'Again', files: [] })
       expect(stops(calls)).toEqual([first.id])
       sessions[0] = { ...sessions[0]!, lamp: 'finished' }
       tick(5 * 60_000)
       await chats.send(first.id, { text: 'Back', files: [] })
       expect(stops(calls)).toEqual([first.id, second.id])
+    } finally {
+      await close()
+    }
+  })
+
+  it('leaves a chat whose session is up but has not begun its first turn, and stops it once answered (EKR-257)', async () => {
+    const { chats, calls, sessions, switches, close, tick } = await setup()
+    try {
+      switches.ceiling = 1
+      const first = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(first.id, { text: 'Hello', files: [] })
+      sessions.push(view(first.id, `session-${first.id}`, { lastActivityAt: null, contextTokens: 0 }))
+      tick(12_000)
+      const second = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(second.id, { text: 'Hello', files: [] })
+      expect(stops(calls)).toEqual([])
+      sessions[0] = { ...sessions[0]!, feed: answered(1), lastActivityAt: at(1), cache: warm(60) }
+      const third = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(third.id, { text: 'Hello', files: [] })
+      expect(stops(calls)).toEqual([first.id])
+    } finally {
+      await close()
+    }
+  })
+
+  it('leaves a cold chat while a message is on its way into it and until its turn begins (EKR-257)', async () => {
+    const { chats, deps, calls, sessions, switches, close, tick } = await setup()
+    try {
+      switches.ceiling = 1
+      const { id } = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(id, { text: 'Hello', files: [] })
+      sessions.push(view(id, `session-${id}`, { feed: answered(1), lastActivityAt: at(1), cache: warm(5) }))
+      tick(60 * 60_000)
+      const services = deps.services
+      let deliver = () => {}
+      const held = new Promise<void>((resolve) => (deliver = resolve))
+      deps.services = (machine) => {
+        const real = services(machine)
+        return real && { ...real, chats: { ...real.chats, send: async (...args) => held.then(() => real.chats.send(...args)) } }
+      }
+      const sent = chats.send(id, { text: 'And the tests?', files: [] })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await chats.sweep()
+      const other = await chats.create(ABC, { account: 'global', model: null, effort: null })
+      await chats.send(other.id, { text: 'Hello', files: [] })
+      expect(stops(calls)).toEqual([])
+      deliver()
+      expect(await sent).toMatchObject({ state: 'working', last: { from: 'user', text: 'And the tests?' } })
+      await chats.sweep()
+      expect(stops(calls)).toEqual([])
+      expect(chats.list(ABC).find((card) => card.id === id)?.last?.text).toBe('And the tests?')
     } finally {
       await close()
     }
@@ -166,8 +227,8 @@ describe('ProjectChats: idle sessions (BTN-1653)', { timeout: 120_000 }, () => {
       const next = await chats.create(ABC, { account: 'global', model: null, effort: null })
       await chats.send(next.id, { text: 'Hello', files: [] })
       expect(stops(calls)).toEqual([])
-      sessions[0] = { ...sessions[0]!, lamp: 'waiting', cache: warm(60) }
-      sessions.push(view(next.id, `session-${next.id}`, { lastActivityAt: at(1), cache: warm(60) }))
+      sessions[0] = { ...sessions[0]!, lamp: 'waiting', feed: answered(0), cache: warm(60) }
+      sessions.push(view(next.id, `session-${next.id}`, { feed: answered(1), lastActivityAt: at(1), cache: warm(60) }))
       switches.stopFails = true
       const third = await chats.create(ABC, { account: 'global', model: null, effort: null })
       await chats.send(third.id, { text: 'Hello', files: [] })
