@@ -163,7 +163,7 @@ export function fakeCalls(at: (minutes: number) => string): FeedLine[] {
 }
 
 /** The usual seconds of the fake feed's commands, `/api/project/usual` (BTN-1303). */
-export const FAKE_USUAL: Record<string, number> = { 'npx vitest run src/chain': 40, 'npx vitest run src/chain && npx tsc --noEmit': 40, 'npx tsc --noEmit': 20, 'npm run build': 30 }
+export const FAKE_USUAL: Record<string, number> = { 'npx vitest run src/chain': 40, 'npx vitest run src/chain && npx tsc --noEmit': 40, 'npx tsc --noEmit': 20, 'npm run build': 30, 'npm run test:e2e -- --reporter=dot': 340 }
 
 /** The fake project's `package.json` scripts the checks of its feed are told by (BTN-1304). */
 const FAKE_SCRIPTS: Record<string, string> = { lint: 'eslint .', build: 'tsc -p . && vite build', test: 'vitest run' }

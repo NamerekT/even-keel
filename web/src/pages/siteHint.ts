@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { localSites } from '../../../src/sessions/local-sites.js'
-import type { FeedLine } from '../../../src/sessions/transcript.js'
+import type { FeedLine, RunningCommand } from '../../../src/sessions/feed.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { useLive } from '../live/context.js'
 import { browserPackage } from './browserOffer.js'
@@ -22,12 +22,14 @@ const portOf = (address: string): number => Number(address.slice(address.lastInd
 
 /**
  * The last local site the agent named or a command it ran printed. `own` — the ports of Even Keel itself; what the person
- * wrote, or another session, does not count.
+ * wrote, or another session, does not count. A command still running (`commands`) names what it printed before it went to
+ * the background.
  */
-export function lastSite(lines: readonly FeedLine[], own: readonly number[]): string | null {
+export function lastSite(lines: readonly FeedLine[], own: readonly number[], commands: readonly RunningCommand[] = []): string | null {
+  const running = new Map(commands.map((each) => [each.tool, each.sites ?? []]))
   for (let at = lines.length - 1; at >= 0; at--) {
     const line = lines[at]!
-    const named = line.kind === 'text' ? localSites(line.text) : line.kind === 'tool' ? (line.ended?.sites ?? []) : []
+    const named = line.kind === 'text' ? localSites(line.text) : line.kind === 'tool' ? (line.ended?.sites ?? running.get(line.tool ?? '') ?? []) : []
     const site = named.findLast((address) => !own.includes(portOf(address)))
     if (site !== undefined) return site
   }
@@ -44,11 +46,11 @@ export function offeredHere(state: Pick<EvenKeelState, 'packages' | 'siteHint'> 
 }
 
 /** The feed is searched only while the hint may show, and again only when it changes. */
-export function useSiteHint(project: string | undefined, place: string, lines: readonly FeedLine[] | null | undefined, folded: boolean): SiteHint | null {
+export function useSiteHint(project: string | undefined, place: string, lines: readonly FeedLine[] | null | undefined, folded: boolean, commands?: readonly RunningCommand[]): SiteHint | null {
   const { state } = useLive()
   const name = offeredHere(state, project, place)
   const ports = (state?.siteHint?.ports ?? []).join()
-  const address = useMemo(() => (name === null || lines == null ? null : lastSite(lines, ports.split(',').map(Number))), [name !== null, lines, ports])
+  const address = useMemo(() => (name === null || lines == null ? null : lastSite(lines, ports.split(',').map(Number), commands)), [name !== null, lines, ports, commands])
   return name === null || address === null ? null : { project: project!, name, address, place, folded }
 }
 

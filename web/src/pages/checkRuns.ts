@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { checkOutcome, type CallEnd, type Check, type CheckKind, type CheckOutcome } from '../../../src/sessions/checks.js'
-import type { FeedLine } from '../../../src/sessions/transcript.js'
+import type { FeedLine, RunningCommand } from '../../../src/sessions/feed.js'
 import { useLive } from '../live/context.js'
+import { runningNow } from './commandStops.js'
 
 /** What each shell command of a feed checks, by command, as the service read it (`/api/project/checks`, BTN-1304). */
 export type FeedChecks = Readonly<Record<string, Check>>
@@ -39,13 +40,31 @@ export function isCheckCall(checks: FeedChecks, line: FeedLine): boolean {
   return line.detail !== undefined && checks[line.detail] !== undefined
 }
 
+/** What tells a call with no end yet from one whose end never came. */
+export interface RunsNow {
+  live: boolean
+  /** The turn goes on: the commands it waits for run. */
+  turning: boolean
+  /** The text of the turn's call, `null` — none. */
+  call: string | null
+  /** The commands that run (`Feed.commands`); absent — the agent's transcript does not tell them. */
+  commands?: readonly RunningCommand[] | undefined
+}
+
+/** The feed's calls that run now, by call id (BTN-2417). Where the transcript tells no commands, only the turn's last call. */
+function runningCalls(lines: readonly FeedLine[], { live, turning, call, commands }: RunsNow): ReadonlySet<string> {
+  if (commands !== undefined) return new Set(runningNow(commands, { live, turning }).map((each) => each.tool))
+  const last = lines.findLast((line) => line.kind === 'tool')
+  return new Set(live && last?.tool !== undefined && last.text === call ? [last.tool] : [])
+}
+
 /**
- * The check runs of a feed's shell calls. A call with no end yet runs while it is the turn's call (`running`, its line's
- * text); otherwise its end never came and its outcome is unknown. A call read before calls kept their end takes it from
- * its failed line, or from its time alone. A run the user stopped (BTN-2129) told nothing of what it checks.
+ * The check runs of a feed's shell calls. A call with no end that does not run (`runningCalls`) never got one: its outcome
+ * is unknown. A call read before calls kept their end takes it from its failed line, or from its time alone. A run the
+ * user stopped (BTN-2129) told nothing of what it checks.
  */
-export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, running: string | null): CheckRun[] {
-  const lastCall = lines.findLast((line) => line.kind === 'tool')
+export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, now: RunsNow): CheckRun[] {
+  const running = runningCalls(lines, now)
   const failures = new Map(lines.flatMap((line) => (line.kind === 'failed' && line.tool !== undefined ? [[line.tool, line.text] as const] : [])))
   const stopped = new Set(lines.flatMap((line) => (line.kind === 'stopped' ? [line.tool] : [])))
   return lines.flatMap((line) => {
@@ -55,7 +74,8 @@ export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, runnin
     const failure = failures.get(line.tool)
     const ended: CallEnd | undefined = line.ended ?? (failure !== undefined ? { failed: true, tail: failure } : line.took === undefined ? undefined : { failed: false })
     let outcome = checkOutcome(line.detail, check, ended)
-    if (stopped.has(line.tool) || (outcome === 'running' && (line !== lastCall || running !== line.text))) outcome = 'unknown'
+    if (stopped.has(line.tool)) outcome = 'stopped'
+    else if (outcome === 'running' && !running.has(line.tool)) outcome = 'unknown'
     return check.kinds.map((kind): CheckRun => ({
       tool: line.tool!,
       at: line.at,
@@ -98,13 +118,16 @@ export function useFeedChecks(project: string | undefined, lines: readonly FeedL
   return checks
 }
 
-/** `lines` with the ends a later read gave for calls they hold (`Feed.ended`, by call id); the same array when none is new. */
+/**
+ * `lines` with the ends a later read gave for calls they hold (`Feed.ended`, by call id); the same array when none is new.
+ * An end may come twice: Copilot tells of it first, and its output comes with a later read.
+ */
 export function withEnded(lines: FeedLine[], ended: Readonly<Record<string, CallEnd>> | undefined): FeedLine[] {
   if (ended === undefined) return lines
   let changed = false
   const next = lines.map((line) => {
     const end = line.kind === 'tool' && line.tool !== undefined ? ended[line.tool] : undefined
-    if (end === undefined || line.ended !== undefined) return line
+    if (end === undefined || (line.ended !== undefined && (line.ended.tail !== undefined || end.tail === undefined))) return line
     changed = true
     return { ...line, ended: end }
   })

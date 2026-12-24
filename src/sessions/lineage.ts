@@ -1,3 +1,4 @@
+import { readCommandOutput } from './command-output.js'
 import { parseEntry, type Entry } from './entry.js'
 import type { Fold } from './fold-cache.js'
 import { expandPromptFile } from './prompt-file.js'
@@ -28,7 +29,7 @@ export class LinkedFold implements Fold<LinkedTranscript> {
   private readonly kept: LinkedTranscript['kept'] = {}
 
   constructor(results: boolean) {
-    this.transcript = new TranscriptFold(Infinity, true, expandPromptFile, { results })
+    this.transcript = new TranscriptFold(Infinity, true, expandPromptFile, { results, output: readCommandOutput })
   }
 
   push(line: string): void {

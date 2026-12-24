@@ -27,6 +27,12 @@ export interface FakeStop {
 export function fakeStop(mode: string | null, waits: boolean): FakeStop | null {
   if (mode === null) return null
   const ended: FeedLine[] = []
+  /** When the stopped background commands ended, by call id. */
+  const ends = new Map<string, number>()
+  const background = (line: FeedLine): FeedLine => {
+    const end = ends.get(line.tool!)
+    return end === undefined ? line : { ...line, took: Math.max(0, end - Date.parse(line.at)), ended: { failed: true } }
+  }
   const running = new Map<string, RunningCommand>([
     [E2E, { tool: E2E, background: 'b1e2e' }],
     [SERVER, { tool: SERVER, background: 'b2web' }],
@@ -35,9 +41,9 @@ export function fakeStop(mode: string | null, waits: boolean): FakeStop | null {
   return {
     lines: (at) => [
       { at: at(1), kind: 'text', text: 'Поднимаю страницу и гоняю e2e в фоне, тесты цепочки — сразу.' },
-      { at: at(0.9), kind: 'tool', text: 'Bash Start the page server', tool: SERVER, name: 'Bash', subject: 'Start the page server', detail: 'npm run dev:fake', took: 200 },
+      background({ at: at(0.9), kind: 'tool', text: 'Bash Start the page server', tool: SERVER, name: 'Bash', subject: 'Start the page server', detail: 'npm run dev:fake' }),
       { at: at(0.9), kind: 'tool', text: 'Read src/chain/order.ts', tool: 'toolu_fake_bg_read', name: 'Read', subject: 'C:\\repos\\example-project\\src\\chain\\order.ts' },
-      { at: at(0.8), kind: 'tool', text: 'Bash Run the e2e tests in the background', tool: E2E, name: 'Bash', subject: 'Run the e2e tests in the background', detail: 'npm run test:e2e -- --reporter=dot', took: 200 },
+      background({ at: at(0.8), kind: 'tool', text: 'Bash Run the e2e tests in the background', tool: E2E, name: 'Bash', subject: 'Run the e2e tests in the background', detail: 'npm run test:e2e -- --reporter=dot' }),
       ...(waits ? [] : [{ at: at(0.3), kind: 'text', text: 'Пока они идут, проверяю порядок цепочки.' } as FeedLine, ...fakeRunningCall(at)]),
       ...ended,
     ],
@@ -51,6 +57,7 @@ export function fakeStop(mode: string | null, waits: boolean): FakeStop | null {
         setTimeout(() => {
           if (!running.delete(tool)) return
           const at = new Date().toISOString()
+          ends.set(tool, Date.parse(at))
           if (tool === TESTS) ended.push({ at, kind: 'failed', text: 'Exit code 1\n ✓ src/chain/order.test.ts (12 tests) 340ms', tool })
           ended.push({ at, kind: 'stopped', text: '', tool })
         }, END_MS)

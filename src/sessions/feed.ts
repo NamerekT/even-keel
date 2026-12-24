@@ -171,6 +171,10 @@ export interface RunningCommand {
   tool: string
   /** The CLI's id of a command in the background; absent — the turn waits for it. */
   background?: string
+  /** The local sites a command had printed before the CLI moved it to the background (`CallEnd.sites`); absent — none. */
+  sites?: string[]
+  /** Even Keel cannot stop a command of this agent (Copilot, BTN-2417): the page shows it running and offers no stop. */
+  noStop?: true
 }
 
 /** The lines of a whole transcript from some line on, and its last turn for the chat's turn line. */
@@ -194,8 +198,8 @@ export interface Feed {
   /** `peer` of the same calls (`lateTook`), by call id: a message sent by a plain name is a session's only by its answer (BTN-2400). Absent — none. */
   peers?: Record<string, PeerNote>
   /**
-   * The shell commands that run, in the order of their calls, whatever line the read starts from: the ones the page can
-   * stop. Absent — the agent's transcript is not read for them, so the page offers no stop.
+   * The shell commands that run, in the order of their calls, whatever line the read starts from: the page offers to stop
+   * them (but for `noStop`) and shows their checks as running. Absent — the agent's transcript is not read for them.
    */
   commands?: RunningCommand[]
 }

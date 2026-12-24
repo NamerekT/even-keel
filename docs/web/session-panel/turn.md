@@ -26,7 +26,7 @@ BTN-2129. A running Bash or PowerShell command of a live Claude session has the 
 - **Under a folded group** stand the rows of its running background commands, so the button is in sight. The row stays when the turn begins to wait for its command and the button goes to the turn line: the feed does not move. A row is as high with the button as without it.
 - **When** (`stoppableCalls`). The window has a reply box, the session is live and no handover is on view; a foreground command only while the turn goes, since a turn that was cut off leaves its call without an end.
 - **After the press**, with no confirmation, the command is being stopped until it leaves `Feed.commands`, a refusal comes, or 30 s pass after the answer. The turn line says so in its text, "Stopping: " in place of "Running: ", and its button only dims, keeping its words and width; a row of the feed says "Stopping…" in the button. A refusal stands in a red banner over the turn line.
-- **Stopped** reads "stopped by the user" in the command's row, in the grey of the row: the group does not count it as failed, and the **Checks** tab takes its outcome as unknown.
+- **Stopped** reads "stopped by the user" in the command's row, in the grey of the row: the group does not count it as failed, and the **Checks** tab calls its run "stopped".
 - **On a phone** (760 px and below) the button is its icon alone, with the words in `aria-label`: with them the turn line had 5 px left for the command. A pressed one in the feed shows the word "Stopping…".
 - **dev:fake**: `?stop=on|stuck|refused` ([chain states](../fake-states/chain-states.md)).
 

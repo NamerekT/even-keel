@@ -336,7 +336,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The checks the session ran (BTN-1304), in the side panel's tab and as a chip of the last one under the field.
   const canCheck = chat !== undefined || foot !== undefined
   const feedChecks = useFeedChecks(canCheck ? (task?.project ?? chat?.project) : undefined, lines)
-  const runs = useMemo(() => (lines == null ? [] : checkRuns(lines, feedChecks, turn?.tool ?? null)), [lines, feedChecks, turn?.tool])
+  const working = (chat?.session ?? ownSession) === undefined ? turn?.tool != null : turnSession(chat?.session, ownSession, false) !== null
+  const runs = useMemo(
+    () => (lines == null ? [] : checkRuns(lines, feedChecks, { live, turning: working, call: turn?.tool ?? null, commands })),
+    [lines, feedChecks, live, working, turn?.tool, commands],
+  )
   const blocks = useMemo(() => checkBlocks(runs), [runs])
   const checkFailed = blocks.some((block) => block.last.outcome === 'failed')
   const [panelTab, setPanelTab] = useState<PanelTab>('task')
@@ -361,7 +365,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
-  const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded)
+  const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded, commands)
   const openFile = useOpenFile(side, tabHost)
   const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])
   const paneled = side.shown && !narrow

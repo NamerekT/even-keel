@@ -11,11 +11,11 @@ import type { CheckBlock, CheckRun } from './checkRuns.js'
 import type { UsualTimes } from './usualTimes.js'
 import './chatChecks.css'
 
-const LAMP: Record<CheckOutcome, string> = { passed: 'lamp lamp--done', failed: 'lamp lamp--error', running: 'lamp lamp--working', unknown: 'lamp' }
+const LAMP: Record<CheckOutcome, string> = { passed: 'lamp lamp--done', failed: 'lamp lamp--error', running: 'lamp lamp--working', stopped: 'lamp', unknown: 'lamp' }
 
-/** How long a run went: its own time once over, the time since its start while it runs. */
-function lengthOf(run: CheckRun, now: Date): number {
-  return run.took ?? (run.outcome === 'running' ? Math.max(0, now.getTime() - Date.parse(run.at)) : 0)
+/** How long a run went: its own time once over, the time since its start while it runs; `null` — its end never came. */
+function lengthOf(run: CheckRun, now: Date): number | null {
+  return run.took ?? (run.outcome === 'running' ? Math.max(0, now.getTime() - Date.parse(run.at)) : null)
 }
 
 /** A short length the way the feed writes it, "0 с" under a second too. */
@@ -55,7 +55,7 @@ function CheckCard({ block, usual, now, onCall }: { block: CheckBlock; usual: Us
   const running = last.outcome === 'running'
   const before = running ? block.runs.at(-2) : undefined
   const length = lengthOf(last, now)
-  const when = running ? text.since(formatLineTime(last.at)) : formatAgoLong(new Date(Date.parse(last.at) + length).toISOString(), now)
+  const when = running ? text.since(formatLineTime(last.at)) : formatAgoLong(new Date(Date.parse(last.at) + (length ?? 0)).toISOString(), now)
   const output = last.tail !== undefined && last.tail !== ''
   // On the output's line, centred on it; a run with no output keeps it on the runs' line, not on a line of its own.
   const toCall = (
@@ -74,7 +74,7 @@ function CheckCard({ block, usual, now, onCall }: { block: CheckBlock; usual: Us
         <span className="chat-check__when">{when}</span>
       </header>
       <code className="chat-check__command">{last.command}</code>
-      <Meter run={last} length={length} usual={usual[last.command]} />
+      {length !== null && <Meter run={last} length={length} usual={usual[last.command]} />}
       {before !== undefined && (
         <p className="chat-check__before">{text.previous(formatLineTime(before.at), text.outcome[before.outcome], before.took === undefined ? null : formatClock(before.took))}</p>
       )}
@@ -127,13 +127,13 @@ function Meter({ run, length, usual }: { run: CheckRun; length: number; usual: n
 function RunDot({ run, usual, now, onCall }: { run: CheckRun; usual: number | undefined; now: Date; onCall: (tool: string) => void }) {
   const text = t.session.chat.checks
   const length = lengthOf(run, now)
-  const took = run.outcome === 'running' ? formatClock(length) : lengthText(length)
+  const took = length === null ? null : run.outcome === 'running' ? formatClock(length) : lengthText(length)
   const tip = (
     <TipFacts
       head={<code className="chat-check__tip-command">{run.command}</code>}
       rows={[
         [text.when, formatLineTime(run.at)],
-        [text.took, usual === undefined ? took : text.tookUsual(took, length >= 60_000 ? formatClock(usual * 1000) : lengthText(usual * 1000))],
+        length === null || took === null ? null : [text.took, usual === undefined ? took : text.tookUsual(took, length >= 60_000 ? formatClock(usual * 1000) : lengthText(usual * 1000))],
         [text.result, text.outcome[run.outcome]],
       ]}
       notes={[text.runTip]}
@@ -146,10 +146,11 @@ function RunDot({ run, usual, now, onCall }: { run: CheckRun; usual: number | un
   )
 }
 
-/** How long the chip's run went, ticking while it runs. */
-function useRunLength(run: CheckRun): string {
+/** How long the chip's run went, ticking while it runs; `null` — nobody knows. */
+function useRunLength(run: CheckRun): string | null {
   const now = useNow(run.outcome === 'running' ? 1000 : 60_000)
   const length = lengthOf(run, now)
+  if (length === null) return null
   return run.outcome === 'running' ? formatClock(length) : lengthText(length)
 }
 
@@ -163,7 +164,7 @@ export function CheckChip({ run, onOpen }: { run: CheckRun; onOpen: () => void }
       <button type="button" className={`chat-check-chip chat-check-chip--${run.outcome}`} aria-label={label} onClick={onOpen}>
         <span className={LAMP[run.outcome]} aria-hidden="true" />
         <span className="chat-check-chip__kind">{text.kinds[run.kind]}</span>
-        <span className="chat-check-chip__time">{length}</span>
+        {length !== null && <span className="chat-check-chip__time">{length}</span>}
       </button>
     </Tipped>
   )
@@ -181,7 +182,7 @@ export function CheckSheetRow({ run, onOpen }: { run: CheckRun; onOpen: () => vo
       <span className={LAMP[run.outcome]} aria-hidden="true" />
       <span className="chat-check-row__kind">{text.kinds[run.kind]}</span>
       <span className="chat-check-row__outcome">{text.outcome[run.outcome]}</span>
-      <span className="chat-check-row__time">{length}</span>
+      {length !== null && <span className="chat-check-row__time">{length}</span>}
       <NextIcon />
     </button>
   )

@@ -40,3 +40,9 @@ To check: a project on Copilot with Haiku and a low `stats.checkpointTokens`, a 
 A model the account lists before the `github-copilot` section of models.dev has it is matched by its name with the same model at another provider, and becomes the latest of its family ([One model in every agent](../sessions/models.md#one-model-in-every-agent-btn-2105)). Unit tests cover it on a made-up catalogue; on a kept copy of the real one (2026-12-21) each of its 30 Copilot models, hidden in turn, was matched with itself (28) or with nothing (2). That Sonnet 5.6 runs on Copilot is a user's word: no list of a live account was read. Assumed: `copilot --acp` lists it as `claude-sonnet-5.6`, and the model takes the efforts its maker names. If not, "Latest" stays on the version before, or the launch is refused: choose the version by hand.
 
 To check, on a paid Copilot plan or OpenCode signed in to one, while a new model is missing from that section: the model field shows it in one row with the other agents, and a session on "Latest" of its family starts on it.
+
+## A Copilot command in the background (BTN-2417)
+
+A shell command Copilot leaves running is told by the words that end the tool's result, and its end by the event `system.notification` or a later `read_bash` or `stop_bash` ([the words](../sessions/copilot.md)). They were read from the bundle of CLI 1.0.73 and are covered by unit tests on made-up events: no live transcript had such a command. Even Keel runs a process a turn, so an attached background command should die with it, and its check then turns "unknown"; this was not seen either.
+
+To check: a Copilot chat told to run the tests with `mode: "async"`, once read by `read_bash` to its end, once left to the notice, once stopped, once with the turn ended before the run. **If it is wrong:** the check shows as ended within seconds with an unknown outcome, as before the task, or stays "running" until the turn's process ends.

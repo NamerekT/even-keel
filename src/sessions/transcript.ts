@@ -6,7 +6,7 @@ import { isSpendingLimit } from '../limits/spending.js'
 import { notice } from '../notice/notice.js'
 import { isTransientError } from './transient.js'
 import { questionsOf, replyParts, toolAnswers, type Ask } from './ask.js'
-import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, RunningCommand, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
+import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 import { cliPrompt, isLocalOutput, typedCommand } from './cliCommand.js'
 import { typedText } from './commandPrompt.js'
 import { mailIn } from './mail.js'
@@ -31,6 +31,7 @@ import { pageCallOf } from './page-call.js'
 import { idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
+import { RunningCommands } from './running-commands.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
 import { stoppedCall } from './stopped-note.js'
@@ -78,8 +79,6 @@ const SHELLS =new Set(['Bash', 'PowerShell'])
 export const TTL_MS:Record<CacheTtl, number> ={ '5m': 5 * 60_000, '30m': 30 * 60_000, '1h': 60 * 60_000 }
 /** The tools that stop a background command at the model's own word. */
 const STOP_TOOLS = new Set(['TaskStop', 'KillShell'])
-/** A notice on a background command that ended; one on a command that waits for input has no status. */
-const ENDED_NOTICE = /<task-notification>(?:(?!<\/task-notification>)[\s\S])*?<tool-use-id>([^<]+)<\/tool-use-id>(?:(?!<\/task-notification>)[\s\S])*?<status>(?!running)/g
 const STAGE_RANK: Record<Stage, number> = { task: 0, recon: 1, edit: 2, test: 3, commit: 4, merge: 5 }
 
 export class TranscriptFold {
@@ -146,20 +145,23 @@ export class TranscriptFold {
   /** The tool lines of a whole transcript waiting for their call's result, by call id: its time, and its output with `results`. */
   private readonly callLines = new Map<string, FeedLine>()
   /** The shell commands of a whole transcript that run, by call id (`Feed.commands`). */
-  private readonly commands = new Map<string, RunningCommand>()
+  private readonly commands: RunningCommands
 
   /**
    * `whole` keeps texts and prompts as written and adds shell commands to tool lines. `expand` gives the prompt a
    * `promptPointer` stands for: the server passes `expandPromptFile`, kept out of this module because the page imports it.
    * `extras.results` (with `whole`) puts each call's output on its tool line; `sidechain` reads a subagent's own file,
-   * whose every entry is marked a sidechain.
+   * whose every entry is marked a sidechain; `output` reads the end of a background command's output file
+   * (`readCommandOutput`, passed in for the same reason as `expand`).
    */
   constructor(
     private readonly feedSize = FEED_SIZE,
     private readonly whole = false,
     private readonly expand: (text: string, cwd: string | undefined) => string = (text) => text,
-    private readonly extras: { results?: boolean; sidechain?: boolean } = {},
-  ) {}
+    private readonly extras: { results?: boolean; sidechain?: boolean; output?: (path: string) => string | undefined } = {},
+  ) {
+    this.commands = new RunningCommands(extras.output, extras.results)
+  }
 
   push(line: string): void {
     const entry = parseEntry(line)
@@ -287,7 +289,7 @@ export class TranscriptFold {
       push: this.lastPush,
       backgroundCommand: this.backgroundCommand,
       expiredApprovals: [...this.expiredApprovals],
-      ...(this.whole && { commands: [...this.commands.values()] }),
+      ...(this.whole && { commands: this.commands.list() }),
     }
   }
 
@@ -352,7 +354,7 @@ export class TranscriptFold {
         if (this.whole && typeof block.id === 'string') {
           line.tool = block.id
           this.callLines.set(block.id, line)
-          if (SHELLS.has(block.name)) this.commands.set(block.id, { tool: block.id })
+          if (SHELLS.has(block.name)) this.commands.start(block.id, line)
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
@@ -368,7 +370,7 @@ export class TranscriptFold {
           this.strayAsk = null
           if (this.whole) line.ask = this.openAsk
         }
-        if (STOP_TOOLS.has(block.name)) this.endBackground(String(input.task_id ?? input.shell_id ?? ''))
+        if (STOP_TOOLS.has(block.name)) this.commands.stopped(String(input.task_id ?? input.shell_id ?? ''), at)
         const background = backgroundCommandOf(block.name, input)
         if (background !== null) this.backgroundCommand = background
         this.lastPush = pushOf(block.name, input, block.id, at) ?? this.lastPush
@@ -388,11 +390,12 @@ export class TranscriptFold {
     for (const block of blocksOf(entry.message?.content)) {
       if (block.type !== 'tool_result' || typeof block.tool_use_id !== 'string') continue
       const call = this.callLines.get(block.tool_use_id)
+      const goesOn = this.commands.answered(block.tool_use_id, entry.toolUseResult, resultText(block.content))
       if (call !== undefined) {
         this.callLines.delete(block.tool_use_id)
-        const took = tookOf(call.at, entry.timestamp ?? '')
+        const took = goesOn ? undefined : tookOf(call.at, entry.timestamp ?? '')
         if (took !== undefined) call.took = took
-        if (call.detail !== undefined) call.ended = callEnd(call.detail, block.is_error === true, resultText(block.content))
+        if (call.detail !== undefined && !goesOn) call.ended = callEnd(call.detail, block.is_error === true, resultText(block.content))
         if (this.extras.results === true) call.result = resultText(block.content)
         if (call.secret !== undefined) {
           const secret = secretLineOf(call.name ?? '', { name: call.secret.name }, resultText(block.content))
@@ -402,7 +405,6 @@ export class TranscriptFold {
         const hits = call.name === 'Grep' && block.is_error !== true ? hitsOf(resultText(block.content)) : undefined
         if (hits !== undefined) call.hits = hits
       }
-      if (this.commands.has(block.tool_use_id)) this.moveCommand(block.tool_use_id, entry.toolUseResult)
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)
       this.callTools.delete(block.tool_use_id)
@@ -431,7 +433,7 @@ export class TranscriptFold {
       else if (!declined) this.strayAsk = ask
     }
     const content = entry.message?.content
-    if (isPrompt(content)) this.endCommands(promptOf(content))
+    if (isPrompt(content)) this.commands.noticed(promptOf(content), entry.timestamp ?? '')
     if (typeof content === 'string' && isLocalOutput(content)) {
       this.endCommandTurn()
       return
@@ -473,8 +475,7 @@ export class TranscriptFold {
     this.runningTools.clear()
     this.callTools.clear()
     this.unsureSends.clear()
-    // A turn that was cut off leaves its calls without a result.
-    for (const [tool, command] of this.commands) if (command.background === undefined) this.commands.delete(tool)
+    this.commands.cutOff()
   }
 
   // A line of its own after the tool line, not a mark on it: the page reads lines only once, and the result comes later.
@@ -523,29 +524,13 @@ export class TranscriptFold {
     return true
   }
 
-  /** The result of a running command's call: it has ended, or goes on in the background under the CLI's id. */
-  private moveCommand(tool: string, result: unknown): void {
-    const id = (result as { backgroundTaskId?: unknown } | null | undefined)?.backgroundTaskId
-    if (typeof id === 'string') this.commands.set(tool, { tool, background: id })
-    else this.commands.delete(tool)
-  }
-
-  /** The commands the CLI's notices in `text` say have ended. */
-  private endCommands(text: string): void {
-    for (const [, tool] of text.matchAll(ENDED_NOTICE)) this.commands.delete(tool!.trim())
-  }
-
-  private endBackground(id: string): void {
-    for (const [tool, command] of this.commands) if (command.background === id) this.commands.delete(tool)
-  }
-
   /**
    * A message from Remote Control or the terminal that came mid-turn: no `user` line, only this attachment. One Even
    * Keel wrote into the inbox socket comes from a peer, and only its mark tells it (BTN-1322).
    */
   private pushQueued(at: string, attachment: NonNullable<Entry['attachment']>): void {
     const prompt = cliPrompt(promptOf(attachment.prompt))
-    this.endCommands(prompt)
+    this.commands.noticed(prompt, at)
     if (this.pushMail(at, prompt, this.running()) || this.pushStopped(at, prompt)) return
     if (this.pushPeer(at, attachment.origin, resultText(attachment.prompt), this.running())) return
     const kind = attachment.origin?.kind
@@ -575,7 +560,7 @@ export class TranscriptFold {
   private pushQueueOperation(entry: Entry): void {
     const content = typeof entry.content === 'string' ? entry.content : undefined
     if (entry.operation === 'enqueue') {
-      if (content !== undefined) this.endCommands(content)
+      if (content !== undefined) this.commands.noticed(content, entry.timestamp ?? '')
       // A message through the inbox is the chat's, already shown there as delivered.
       const user = content !== undefined && !isContextBlock(content) && !isIdleNotice(content) && mailIn(content).length === 0 && stoppedCall(content) === null
       this.queue.push({ content, line: user ? userLine(entry.timestamp ?? '', cliPrompt(content), null, this.whole) : null })

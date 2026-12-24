@@ -212,7 +212,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - The usual time of a command (BTN-1303): `POST /api/project/usual` with `{project: <id>, session, commands}` gives
   `{<command>: <seconds>}` for the session chat's calls ([how long a call ran](web/session-panel/media.md#how-long-a-call-ran-btn-1303)).
   It is the median `seconds` of `step_runs_x` by the command's first 300 characters (as Tally keeps it), only
-  `foreground` runs, none `killed`, the asking session's own left out, the project by the same attribution as `/stats`
+  `foreground` runs and background ones the CLI's notice ended (`end_by = 'notification'`, BTN-2417), none `killed`, the asking session's own left out, the project by the same attribution as `/stats`
   (`BASE`, the project's key, test projects included), at least 3 runs (`src/stats/usual-reader.ts`). One read per
   session serves every command (`StatsReader.usual`, cached by project and session); stats off, an unknown project or a
   failed read give `{}`. Only Claude's transcripts write `step_runs`, so the usual time comes from Claude sessions and

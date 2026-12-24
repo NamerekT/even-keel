@@ -419,7 +419,7 @@ export const sessionEn = {
       hide: 'Hide the checks',
       back: 'Back to the chat',
       kinds: { test: 'Tests', types: 'Types', lint: 'Lint', build: 'Build', e2e: 'e2e', check: 'Check' },
-      outcome: { passed: 'passed', failed: 'failed', running: 'running', unknown: 'unknown' },
+      outcome: { passed: 'passed', failed: 'failed', running: 'running', stopped: 'stopped', unknown: 'unknown' },
       since: (time: string) => `since ${time}`,
       usual: (took: string, usual: string) => `${took} / usually ${usual}`,
       previous: (time: string, outcome: string, took: string | null) => `The run before at ${time}: ${outcome}${took === null ? '' : ` in ${took}`}`,

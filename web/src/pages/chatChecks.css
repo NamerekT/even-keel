@@ -53,6 +53,7 @@
   font-size: var(--text-12);
 }
 
+.chat-check--stopped .chat-check__outcome,
 .chat-check--unknown .chat-check__outcome {
   color: var(--fg-muted);
 }
@@ -303,6 +304,7 @@
 }
 
 .chat-check-row__outcome {
+  margin-right: auto;
   color: var(--fg-muted);
 }
 
@@ -311,7 +313,6 @@
 }
 
 .chat-check-row__time {
-  margin-left: auto;
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
 }

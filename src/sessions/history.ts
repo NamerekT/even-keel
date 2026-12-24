@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { SessionRecord } from '../state.js'
+import { readCommandOutput } from './command-output.js'
 import { blocksOf, imagesOf, parseEntry, type TranscriptImage } from './entry.js'
 import { transcriptFolds as folds } from './fold-cache.js'
 import { LinkedFold, withEarlier, type LinkedTranscript } from './lineage.js'
@@ -72,7 +73,7 @@ async function readSubagents(dir: string, results: boolean): Promise<SubagentFee
   for (const name of await readdir(dir).catch(() => [])) {
     const id = SUBAGENT_FILE.exec(name)?.[1]
     if (id === undefined) continue
-    const fold = () => new TranscriptFold(Infinity, true, expandPromptFile, { results, sidechain: true })
+    const fold = () => new TranscriptFold(Infinity, true, expandPromptFile, { results, sidechain: true, output: readCommandOutput })
     const summary = await folds.summary(join(dir, name), results ? 'sidechain+results' : 'sidechain', fold).catch(() => undefined)
     if (summary === undefined) continue
     const meta = await readFile(join(dir, `agent-${id}.meta.json`), 'utf8').then((raw) => JSON.parse(raw) as Record<string, unknown>, () => ({}) as Record<string, unknown>)

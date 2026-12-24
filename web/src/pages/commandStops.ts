@@ -5,12 +5,16 @@ import type { TurnPhase } from './turnPhase.js'
 export type StoppableCalls = ReadonlyMap<string, RunningCommand>
 
 /**
- * A command the turn waits for can be stopped while the turn goes: a turn that was cut off leaves its call without an
- * end. One in the background runs on between turns, so it can be stopped while the session lives.
+ * A command the turn waits for runs while the turn goes: a turn that was cut off leaves its call without an end. One in
+ * the background runs on between turns, while the session lives.
  */
+export function runningNow(commands: readonly RunningCommand[] | undefined, session: { live: boolean; turning: boolean }): RunningCommand[] {
+  if (!session.live) return []
+  return (commands ?? []).filter((each) => each.background !== undefined || session.turning)
+}
+
 export function stoppableCalls(commands: readonly RunningCommand[] | undefined, session: { live: boolean; turning: boolean }): StoppableCalls {
-  if (!session.live) return new Map()
-  return new Map((commands ?? []).filter((each) => each.background !== undefined || session.turning).map((each) => [each.tool, each]))
+  return new Map(runningNow(commands, session).filter((each) => each.noStop !== true).map((each) => [each.tool, each]))
 }
 
 type Doing = { kind: 'running'; tool: string } | { kind: 'background'; command: string | null } | { kind: Exclude<TurnPhase['kind'], 'running' | 'background'> }

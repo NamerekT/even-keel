@@ -16,15 +16,16 @@ const MIN_RUNS = 3
 const FILTER: StatsFilter = { scope: 'all', account: null, tz: 'UTC', includeTests: true }
 
 // $8 the project key, $9 the session left out. A run belongs to the project of the message that launched it, as on
-// /stats; a killed run and one in the background say nothing of how long the command takes. The time zone ($3) is
-// named only so that every parameter has a type.
+// /stats. A killed run says nothing of how long the command takes; one in the background does only when the CLI's notice
+// ended it, else its end is a poll or a guess (BTN-2417). The time zone ($3) is named only so that every parameter has a
+// type.
 const USUAL = `${BASE}
 select r.command, percentile_cont(0.5) within group (order by r.seconds) as seconds
 from step_runs_x r
 join tool_calls tc on tc.tool_use_id = r.tool_use_id
 join base b on b.message_id = tc.message_id
 where b.project = $8::text and r.session_id <> $9::text and $3::text is not null
-  and r.mode = 'foreground' and r.outcome is distinct from 'killed'
+  and (r.mode = 'foreground' or r.end_by = 'notification') and r.outcome is distinct from 'killed'
 group by r.command
 having count(*) >= ${MIN_RUNS}`
 

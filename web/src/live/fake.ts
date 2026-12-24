@@ -5,6 +5,7 @@ import type { MergeFact } from '../../../src/chain/model.js'
 import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { feedFrom } from '../../../src/sessions/took.js'
 import { withRunLevels } from './fakeRunLevels.js'
 import { fakeLaunchCheck, fakeLaunchSave, fakeModelLacks, fakeModelNames, fakeModelRows, withOtherAgent, withUnknownModel } from './fakeLaunch.js'
 import { isLanguage } from '../../../src/language.js'
@@ -982,7 +983,7 @@ export function createFakeSource(search: string): LiveSource {
       if (after === 0 && params.get('feed') === 'long') return { lines: fakeLongTranscript(), turn }
       if (stops !== null && view?.lamp === 'working' && (view.task === 'ABC-5' || sessionId.includes('-chat-'))) {
         const all = content([...fakeTranscript(null, params.get('shots')), ...stops.lines(ago)])
-        return { lines: all.slice(after), turn: { startedAt: turnStartedAt, tool: stops.tool() }, workdir: FAKE_WORKDIR, commands: stops.commands() }
+        return { ...feedFrom(all, after), turn: { startedAt: turnStartedAt, tool: stops.tool() }, workdir: FAKE_WORKDIR, commands: stops.commands() }
       }
       // A chat made on the page has no history before its first message.
       const fresh = /^chat-.+-session$/.test(sessionId)

@@ -25,6 +25,7 @@ import {
   type TokenTotals,
   type TranscriptSummary,
 } from '../sessions/transcript.js'
+import { RunningShells } from './running-shells.js'
 
 /**
  * A Copilot session's transcript: `session-state/<id>/events.jsonl` of the account folder (Copilot CLI 1.0.98), a line
@@ -168,6 +169,8 @@ export class CopilotFold {
   private readonly callLines = new Map<string, FeedLine>()
   /** When the runs of a whole feed's calls began, by call id: a line's own time is the model's request. */
   private readonly runStarts = new Map<string, string>()
+  /** The shell commands of a whole feed that run. */
+  private readonly shells = new RunningShells()
 
   constructor(
     private readonly feedSize = FEED_SIZE,
@@ -189,7 +192,14 @@ export class CopilotFold {
     switch (event.type) {
       case 'session.start':
       case 'session.resume':
+        this.shells.lost()
         this.pushContext(record(data.context))
+        return
+      case 'session.shutdown':
+        this.shells.lost()
+        return
+      case 'system.notification':
+        this.shells.noticed(record(data.kind), at)
         return
       case 'session.auto_mode_resolved':
         if (typeof data.chosenModel === 'string') this.model = data.chosenModel
@@ -270,6 +280,7 @@ export class CopilotFold {
       gitBranch: this.branch,
       workdir: this.workdir,
       model: this.model,
+      ...(this.whole && { commands: this.shells.list() }),
     }
   }
 
@@ -319,6 +330,7 @@ export class CopilotFold {
   /** The turn is over for the calls not completed: none is open, no secret request of theirs awaits an answer. */
   private endCalls(): void {
     this.running.clear()
+    this.shells.cutOff()
     for (const line of this.callLines.values()) delete line.secret
   }
 
@@ -371,6 +383,8 @@ export class CopilotFold {
       if (id !== undefined && isAskCall(name)) this.askCalls.set(id, { name, input, line })
       // An `apply_patch` call is a line a file: its time and output go on the first.
       if (this.whole && id !== undefined && !this.callLines.has(id)) this.callLines.set(id, line)
+      if (line.detail !== undefined && id !== undefined) this.shells.start(id, line)
+      else if (this.whole && id !== undefined) this.shells.ask(id, tool, input.shellId)
     }
   }
 
@@ -385,9 +399,11 @@ export class CopilotFold {
     const call = id === undefined ? undefined : this.callLines.get(id)
     if (call !== undefined) {
       this.callLines.delete(id!)
-      const took = tookOf(this.runStarts.get(id!) ?? call.at, at)
+      const from = this.runStarts.get(id!) ?? call.at
+      const goesOn = this.shells.answered(id!, from, at, resultOf(data))
+      const took = goesOn ? undefined : tookOf(from, at)
       if (took !== undefined) call.took = took
-      if (call.detail !== undefined) {
+      if (call.detail !== undefined && !goesOn) {
         const exit = record(data.shellExecution)?.exitCode
         call.ended = callEnd(call.detail, data.success === false || (typeof exit === 'number' && exit !== 0), resultOf(data))
       }

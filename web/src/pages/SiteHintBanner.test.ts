@@ -93,6 +93,10 @@ it('finds the last site the agent named or its command printed, not the person\'
   expect(lastSite([said('http://localhost:3000'), ran(['http://127.0.0.1:8080', 'http://localhost:4748'])], own)).toBe('http://127.0.0.1:8080')
   expect(lastSite([said('http://localhost:3000 and http://localhost:4747/p/ABC')], own)).toBe('http://localhost:3000')
   expect(lastSite([said('http://localhost:4747/p/ABC'), said('https://example.com:3000'), { ...said('http://localhost:3000'), kind: 'prompt' }, { ...said('http://localhost:3000'), kind: 'peer' }], own)).toBeNull()
+  // A server the CLI moved to the background has no end yet (BTN-2417).
+  const { ended: _, ...server } = ran([])
+  expect(lastSite([server], own, [{ tool: 't1', background: 'b1', sites: ['http://localhost:5173'] }])).toBe('http://localhost:5173')
+  expect(lastSite([server], own)).toBeNull()
 })
 
 it('offers the browser for a site of the session, telling of the download, and says it was seen once', async () => {

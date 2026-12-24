@@ -416,7 +416,7 @@ export const sessionRu = {
       hide: 'Скрыть проверки',
       back: 'Назад к чату',
       kinds: { test: 'Тесты', types: 'Типы', lint: 'Линт', build: 'Сборка', e2e: 'e2e', check: 'Проверка' },
-      outcome: { passed: 'прошли', failed: 'упали', running: 'идут', unknown: 'неизвестно' },
+      outcome: { passed: 'прошли', failed: 'упали', running: 'идут', stopped: 'остановлены', unknown: 'неизвестно' },
       since: (time: string) => `с ${time}`,
       usual: (took: string, usual: string) => `${took} / обычно ${usual}`,
       previous: (time: string, outcome: string, took: string | null) => `Прошлый прогон в ${time}: ${outcome}${took === null ? '' : ` за ${took}`}`,

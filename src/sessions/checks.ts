@@ -23,9 +23,14 @@ export interface CallEnd {
   tail?: string
   /** The sites on the session's computer its output names (`localSites`, BTN-2225); absent — none. */
   sites?: string[]
+  /** The model stopped the command, or somebody killed it: it told nothing of what it checks (BTN-2417). */
+  stopped?: true
+  /** The exit code is not known: only the output tells the outcome. */
+  unsure?: true
 }
 
-export type CheckOutcome = 'passed' | 'failed' | 'unknown' | 'running'
+/** `stopped` — by the user or the model, before its end. */
+export type CheckOutcome = 'passed' | 'failed' | 'stopped' | 'unknown' | 'running'
 
 /** What a command is read against: the project's check commands and the package scripts of its working copy. */
 export interface CheckContext {
@@ -219,7 +224,8 @@ function exitIsCheck(command: string): boolean {
  */
 export function checkOutcome(command: string, check: Check, ended: CallEnd | undefined): CheckOutcome {
   if (ended === undefined) return 'running'
-  if (exitIsCheck(command)) return ended.failed ? 'failed' : 'passed'
+  if (ended.stopped === true) return 'stopped'
+  if (exitIsCheck(command) && ended.unsure !== true) return ended.failed ? 'failed' : 'passed'
   if (ended.failed) return 'failed'
   const runners = check.runners.flatMap((id) => RUNNER_BY_ID.get(id) ?? [])
   const tail = ended.tail ?? ''
