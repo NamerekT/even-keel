@@ -55,8 +55,8 @@ export interface ProjectChatsDeps {
   services: (machine: string) => Pick<MachineServices, 'chat' | 'chats'> | undefined
   /** The machine's sessions as the hub's mirror has them. */
   sessions: (machine: string) => SessionView[]
-  /** Whether a secret request of the chat is open on the page (BTN-2397). */
-  secretAsked: (chat: string) => boolean
+  /** Whether a card of the chat is open on the page: a secret request (BTN-2397) or its browser's consent (BTN-2399). */
+  cardAsked:(chat: string) => boolean
   /** The machine's name as the page shows it, for a prompt that says where a transcript stayed. */
   machineName: (machine: string) => string
   /**
@@ -624,7 +624,7 @@ export class ProjectChats {
         await this.archive(chat.id, { anyway: true }).catch((error: unknown) => this.deps.log(`chats: ${chat.id} did not go to the archive: ${messageOf(error)}`))
         continue
       }
-      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now, this.deps.secretAsked(chat.id)) === 'cold') await this.stopIdle(chat, 'its cache went cold')
+      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now, this.deps.cardAsked(chat.id)) === 'cold') await this.stopIdle(chat, 'its cache went cold')
       const title = await this.titleOf(chat)
       const last = lastMessageOf(view) ?? chat.last
       const pending = view !== undefined && view.feed.length > 0 ? null : chat.pending
@@ -825,7 +825,7 @@ export class ProjectChats {
   private cardOf(chat: ChatRecord): ChatCard {
     if (chat.archivedAt !== null) return cardOf(chat, undefined, this.starting.has(chat.id), this.deps.now())
     const view = this.viewOf(chat)
-    return cardOf(chat, view, this.starting.has(chat.id), this.deps.now(), this.deps.raised.chat(chat.id, view, chat.createdAt), this.deps.secretAsked(chat.id))
+    return cardOf(chat, view, this.starting.has(chat.id), this.deps.now(), this.deps.raised.chat(chat.id, view, chat.createdAt), this.deps.cardAsked(chat.id))
   }
 }
 
