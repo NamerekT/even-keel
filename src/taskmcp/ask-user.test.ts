@@ -124,6 +124,12 @@ describe('a question refused in unattended mode is kept on its task (BTN-2408)',
     expect(text).toContain(STEPS)
   })
 
+  it('ends on what is left to the session: its task by key moved to Backlog, since "already on the task" alone reads as done', async () => {
+    const text = await keeping(['Question']).refused({ questions: [question()] })
+    const last = text.slice(text.indexOf(STEPS) + STEPS.length)
+    expect(last).toMatch(/already on the task[^]*not put off yet[^]*`task_update` with `key: "ABC-1"` and `status: "Backlog"`/)
+  })
+
   it('comments a repeated question once, a new one beside it alone', async () => {
     const { writes, refused } = keeping([])
     await refused({ questions: [question()] })
