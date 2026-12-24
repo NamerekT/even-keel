@@ -45,8 +45,9 @@ function pictureIcon(): SVGElement {
 }
 
 /**
- * What stands in the text for a picture: the picture itself and its name, one of which the style sheet shows. The name
- * alone — on a phone, for a file still uploading, one that did not load, and an address the page does not load.
+ * What stands in the text for a picture: the picture itself and its name. The style sheet shows the picture alone, and
+ * on a phone its thumbnail beside the name; the name alone is for a file still uploading, one that did not load, and
+ * an address the page does not load.
  */
 function drawPicture(dom: HTMLElement, { src, alt }: PictureAttrs, nameless: string): void {
   const name = document.createElement('span')
