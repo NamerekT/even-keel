@@ -37,7 +37,7 @@ The feed follows by `feedPin.ts` alone: at its end it stays there, scrolled up i
 - **A tab** is `{ kind: 'page' | 'file' | 'media', ref, title, url?, file?, media? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
 - **Kept in this browser**: the tabs, the active one and whether the panel is open by chat (`even-keel.chat.tabs`, the last 50 chats; the key is `<project>/<task>`, or `chat:<id>` for a project chat), the side and the share for all chats (`even-keel.chat.panelPlace`).
 - **A closed active tab** gives its place to the next one, the last in the strip to the one before it; the last tab closed takes the panel with it. The middle button and Delete close too. A closed `page` tab is closed in the session's browser as well ([`live-tab.md`](live-tab.md#the-parts)).
-- **Many tabs**: the strip scrolls sideways, by the wheel too, and brings the active tab into view; a name is cut at 200 px and whole in the tip.
+- **Many tabs**: the strip scrolls sideways, by the wheel too, and brings the active tab into view, again when a title grows (BTN-2394), unless the person has scrolled the strip off that tab; a name is cut at 200 px and whole in the tip.
 
 ## A new kind of content
 

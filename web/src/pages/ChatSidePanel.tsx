@@ -279,14 +279,30 @@ function iconOf({ kind, media }: ChatTab) {
   return media?.[0]?.kind === 'video' ? StartIcon : PhotoIcon
 }
 
+const ACTIVE_TAB = '.panel-tab--on'
+
+/** The strip's scroll nearest to the present one that shows the whole tab. */
+function scrollFor(box: HTMLElement, item: HTMLElement): number {
+  const left = item.offsetLeft
+  if (left < box.scrollLeft) return left
+  return Math.max(box.scrollLeft, left + item.offsetWidth - box.clientWidth)
+}
+
 /** Scrolls the strip as little as shows the whole tab. */
 function bringTab(box: HTMLElement | null, selector: string): HTMLElement | null {
   const item = box?.querySelector<HTMLElement>(selector) ?? null
   if (box === null || item === null) return null
-  const left = item.offsetLeft
-  if (left < box.scrollLeft) box.scrollLeft = left
-  else if (left + item.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left + item.offsetWidth - box.clientWidth
+  const to = scrollFor(box, item)
+  if (to !== box.scrollLeft) box.scrollLeft = to
   return item
+}
+
+/** More than the browser's rounding of a scroll, px. */
+const CUT_PX = 1
+
+function isCut(box: HTMLElement, selector: string): boolean {
+  const item = box.querySelector<HTMLElement>(selector)
+  return item !== null && Math.abs(scrollFor(box, item) - box.scrollLeft) > CUT_PX
 }
 
 interface StripProps {
@@ -304,16 +320,24 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
   const strip = useRef<HTMLDivElement>(null)
   /** The focus stood in the strip as a tab was closed: it goes to the tab that took its place. */
   const refocus = useRef(false)
+  /** The strip was scrolled off the active tab: a title that changes does not bring it back. */
+  const away = useRef(false)
   const { tabs } = panel
 
   useEffect(() => (strip.current === null ? undefined : sidewaysWheel(strip.current)), [])
 
   useLayoutEffect(() => {
-    const item = bringTab(strip.current, '.panel-tab--on')
+    away.current = false
+    const item = bringTab(strip.current, ACTIVE_TAB)
     if (item === null) return
     if (refocus.current) item.querySelector<HTMLElement>('[role=tab]')?.focus({ preventScroll: true })
     refocus.current = false
   }, [active, tabs.length])
+
+  const titles = tabs.map((tab) => tab.title).join('\n')
+  useLayoutEffect(() => {
+    if (!away.current) bringTab(strip.current, ACTIVE_TAB)
+  }, [titles])
 
   const found = carry?.there ?? null
   useLayoutEffect(() => {
@@ -341,7 +365,16 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
   }
 
   return (
-    <div ref={strip} className="side-panel__tabs" role="tablist" aria-label={t.session.chat.beside.panel} onKeyDown={onKeyDown}>
+    <div
+      ref={strip}
+      className="side-panel__tabs"
+      role="tablist"
+      aria-label={t.session.chat.beside.panel}
+      onKeyDown={onKeyDown}
+      onScroll={(event) => {
+        away.current = isCut(event.currentTarget, ACTIVE_TAB)
+      }}
+    >
       {tabs.map((tab, index) => {
         const id = tabId(tab)
         const on = id === active

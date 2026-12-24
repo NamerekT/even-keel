@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ask } from '../../../src/sessions/ask.js'
 import { escapeFull, FoldChat, waitsIn, type ChatNews, type ChatWaits } from './ChatMini.js'
 import { ChatFrame, PanelToggle, TabFrame, watchSize, type TabStatus } from './ChatSidePanel.js'
-import type { ChatTab } from './chatTabs.js'
+import { tabId, type ChatTab } from './chatTabs.js'
 import { TabHost, tabWays, takeRefusal, type TabHostState } from './liveTabs.js'
 import { useTaskPanelOpen, type TaskPanelOpen } from './ChatTaskPanel.js'
 import { tabViews, useChatPanel, type ChatPanelState } from './useChatPanel.js'
@@ -177,6 +177,56 @@ describe('the side panel of a chat (BTN-2219)', () => {
     expect(find('.transcript__chat')?.inert).toBe(false)
     expect(find('textarea')).toBe(field)
     expect(document.activeElement).toBe(find('.chat__panel-toggle'))
+  })
+})
+
+describe('the strip as a title grows (BTN-2394)', () => {
+  const CHAR = 10
+  const STRIP = 190
+  const LONG = 'Cart of the shop'
+  const SHOP = tabId(PAGE)
+  const widthOf = (tab: Element) => (tab.querySelector('[role=tab]')?.textContent?.length ?? 0) * CHAR
+  const strip = () => find('.side-panel__tabs')!
+  const scrollTo = (left: number) =>
+    does(() => {
+      strip().scrollLeft = left
+      strip().dispatchEvent(new Event('scroll'))
+    })
+
+  beforeEach(async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(STRIP)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return widthOf(this)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      const all = [...(this.parentElement?.children ?? [])]
+      return all.slice(0, all.indexOf(this)).reduce((sum, each) => sum + widthOf(each), 0)
+    })
+    await show()
+    await does(() => panel.open(FILE))
+    await does(() => panel.open(PAGE))
+  })
+
+  it('has the active tab whole again', async () => {
+    expect(strip().scrollLeft).toBe(0)
+    await does(() => panel.tell(SHOP, { title: LONG }))
+    expect(strip().scrollLeft).toBe((FILE.title.length + LONG.length) * CHAR - STRIP)
+  })
+
+  it('has it whole when the title before it grows', async () => {
+    await does(() => panel.tell(tabId(FILE), { title: LONG }))
+    expect(strip().scrollLeft).toBe((LONG.length + PAGE.title.length) * CHAR - STRIP)
+  })
+
+  it('stays where the person scrolled it, until the active tab is in view again', async () => {
+    await does(() => panel.tell(SHOP, { title: LONG }))
+    const whole = strip().scrollLeft
+    await scrollTo(0)
+    await does(() => panel.tell(SHOP, { title: `${LONG} 1` }))
+    expect(strip().scrollLeft).toBe(0)
+    await scrollTo(whole + CHAR * 2)
+    await does(() => panel.tell(SHOP, { title: `${LONG} 12` }))
+    expect(strip().scrollLeft).toBe(whole + CHAR * 3)
   })
 })
 
