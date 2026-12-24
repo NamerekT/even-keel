@@ -486,6 +486,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 544 | [A Copilot command in the background](unverified/copilot.md#a-copilot-command-in-the-background-btn-2417) | Copilot sessions that leave a check running in the background | the check shows as ended within seconds, or "running" until the turn's process ends; open the call in the chat | — |
 | 545 | [A pin and a chat on a machine turned off in the project](unverified/machines.md#a-pin-and-a-chat-on-a-machine-turned-off-in-the-project-btn-2424) | projects with a machine elsewhere turned off on the "Machines" tab | the chat is refused or starts without its packages, or the pinned task does not start once the machine is turned on; turn the machine on | — |
 | 546 | [A second full test run refused](unverified/sessions.md#a-second-full-test-run-refused-btn-2423) | anyone whose Claude session starts a full test run while its first one runs in the background | the second run starts beside the first, or a needed run is refused; wait for the first or stop it | — |
+| 547 | [The two places of a project chat's `+` sheet on a real phone](unverified/page.md#the-two-places-of-a-project-chats--sheet-on-a-real-phone-btn-2413) | anyone who opens `+` in a project chat with several packages on a phone | the list scrolls inside the half-way sheet, the sheet jerks where the pull becomes a scroll, or sticks between its places; close it and press `+` again | BTN-2414 |
 
 ### Waiting for the event / not checked by choice
 

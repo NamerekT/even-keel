@@ -4,7 +4,7 @@ import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { ChevronIcon, PaperclipIcon, PlugIcon, PlusIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { menuStep, usePopoverMenu } from '../ui/usePopoverMenu.js'
-import { ChatPackageList, useChatPackages, type ChatPackages, type PackagesOwner } from './ChatPackageList.js'
+import { ChatPackageList, thirdRowCut, useChatPackages, type ChatPackages, type PackagesOwner } from './ChatPackageList.js'
 import { AttachSheet, FileInput, FILES } from './ComposerFiles.js'
 import { fittingRows } from './chatPackages.js'
 import '../ui/moreMenu.css'
@@ -60,7 +60,7 @@ export function ChatAttach({ owner, sending, onAttach }: { owner: PackagesOwner;
       </Tipped>
       {coarse ? (
         sheet && (
-          <AttachSheet title={text.title} onClose={() => setSheet(false)} onPick={onAttach}>
+          <AttachSheet title={text.title} onClose={() => setSheet(false)} onPick={onAttach} peek={thirdRowCut}>
             <ChatPackageList packages={packages} />
           </AttachSheet>
         )
