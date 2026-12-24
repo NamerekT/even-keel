@@ -478,6 +478,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 534 | [The Dictation settings against real providers](unverified/page.md#the-dictation-settings-against-real-providers-btn-2379) | anyone setting Google, the classifier or a cloud provider in Settings → Dictation (a real Whisper server checked) | a right key or model is refused by the check, or the reason stands under the wrong field; **Save anyway** where it shows, else the variables in `.env` | — |
 | 535 | [The back gesture over a task card's fields on a real phone](unverified/page.md#the-back-gesture-over-a-task-cards-fields-on-a-real-phone-btn-2253) | anyone who opens **Fields** on a task's card on a phone | the gesture closes the card with the panel, or the panel stays when it should go; press ✕ of the panel, or open the task again | — |
 | 536 | [The desktop app from a GitHub release](unverified/platforms.md#the-desktop-app-from-a-github-release-btn-2363) | anyone who installs the desktop app on Windows | the release has no installer, or the installed app does not find updates; run the newer installer over the old one | — |
+| 537 | [The hint about `ask_user` read as a condition](unverified/sessions.md#the-hint-about-ask_user-read-as-a-condition-btn-2392) | chats and chain sessions of Codex, OpenCode and Copilot, small models above all | the session answers a plain request with a question card; answer the card, or repeat the request | — |
 
 ### Waiting for the event / not checked by choice
 

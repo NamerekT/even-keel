@@ -293,7 +293,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
         : fill`Заголовка и описания задачи в этом промпте нет: сначала прочитай ${task} с комментариями инструментами трекера.`,
     noEstimate: (task) => fill`У задачи нет оценки: первым делом поставь её через \`task_update("${task}", estimate: <минуты>)\`.`,
     askUser:
-      'Вопрос пользователю задавай инструментом `ask_user` MCP-сервера задач (`tasks`), а не текстом ответа: пользователь увидит карточку с готовыми вариантами. Инструмент у тебя есть, даже если его не видно сразу: найди его среди отложенных по имени `ask_user`. Сразу после вызова заверши ход: ответ придёт следующим сообщением. Спрашивай только то, что решает сам пользователь и чего не взять из задачи, кода или разумного умолчания.',
+      'Делай то, что просят, сразу, а вопрос пользователю задавай, только когда без его решения нельзя продолжить и его не взять из просьбы, кода или разумного умолчания. На ясную просьбу не переспрашивай и подтверждения не жди. Если такой вопрос всё же есть, задай его инструментом `ask_user` MCP-сервера задач (`tasks`), а не текстом ответа: пользователь увидит карточку с готовыми вариантами. Не видно инструмента — найди его среди отложенных по имени `ask_user`. Сразу после вызова заверши ход: ответ придёт следующим сообщением.',
     vocabulary: (lines) =>
       ['Словарь трекеров для инструментов задач: статус, с которым задача попадает в цепочку, метки с их смыслом, вехи — бери отсюда, не из навыка.', ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>
@@ -489,7 +489,7 @@ export const PROMPTS: Record<Language, PromptTexts> = {
         : fill`The task's title and description are not in this prompt: read ${task} with its comments first through the tracker's tools.`,
     noEstimate: (task) => fill`The task has no estimate: set one first with \`task_update("${task}", estimate: <minutes>)\`.`,
     askUser:
-      'Put a question to the user through the `ask_user` tool of the tasks MCP server (`tasks`), not in the text of your answer: the user sees a card with ready options. You have the tool even if you do not see it at once: look it up among the deferred ones by the name `ask_user`. End your turn right after the call: the answer comes as the next message. Ask only what is the user\'s to decide and cannot be taken from the task, the code or a sensible default.',
+      'Do what is asked right away, and put a question to the user only when you cannot go on without a decision of theirs that the request, the code or a sensible default does not give. A clear request needs no question and no confirmation. If there is such a question after all, ask it through the `ask_user` tool of the tasks MCP server (`tasks`), not in the text of your answer: the user sees a card with ready options. If you do not see the tool, look it up among the deferred ones by the name `ask_user`. End your turn right after the call: the answer comes as the next message.',
     vocabulary: (lines) =>
       ["The trackers' terms for the task tools: the status that puts a task into the chain, the labels with their meanings, the milestones — take them from here, not from a skill.", ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>

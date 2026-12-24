@@ -580,6 +580,18 @@ describe('withUnattended', () => {
   })
 })
 
+describe('the line about ask_user (BTN-2392)', () => {
+  it.each([
+    ['ru', /^Делай то, что просят, сразу.*только когда без (его )?решения/, /ask_user|инструмент|карточк/i],
+    ['en', /^Do what is asked right away.*only when you cannot go on without/, /ask_user|tool|card/i],
+  ] as const)('opens with the work and the condition of a question, the tool only after them, in %s', (language, condition, tool) => {
+    const [first, ...rest] = PROMPTS[language].askUser.split(/(?<=[.:]) /)
+    expect(first).toMatch(condition)
+    expect(first).not.toMatch(tool)
+    expect(rest.join(' ')).toContain('`ask_user`')
+  })
+})
+
 describe('a question to the user in git mode (EKR-105)', () => {
   it('lets a PR-mode session end its turn with a question and without the closing line', () => {
     expect(PROMPTS.ru.pullRequest('main')).toContain(
