@@ -102,18 +102,18 @@ export function usePointing({ mode, pointOf, fit, onLook, onPick }: PointingOpti
   return {
     area,
     handlers: {
-      onPointerDown: (event: PointerEvent<HTMLCanvasElement>) => {
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || pressed.current !== null) return
         event.currentTarget.setPointerCapture(event.pointerId)
         const at = pointOf(event)
         pressed.current = { pointer: event.pointerId, ...at }
         if (mode === 'element') look(at)
       },
-      onPointerMove: (event: PointerEvent<HTMLCanvasElement>) => {
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
         if (mode === 'element') look(pointOf(event))
         else if (holds(event)) setArea(drawn(event))
       },
-      onPointerUp: (event: PointerEvent<HTMLCanvasElement>) => {
+      onPointerUp: (event: PointerEvent<HTMLElement>) => {
         if (!holds(event)) return
         const box = drawn(event)
         drop()

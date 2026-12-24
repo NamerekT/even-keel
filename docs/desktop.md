@@ -2,6 +2,8 @@
 
 `desktop/` (BTN-2363, the frame is BTN-2362) is an Electron app around the hub's page: a window with its own strip, the hub's address, a tray icon, notifications without a push service, an installer and updates. What a person sees is in [the guide](guide/desktop.md). Only Windows is built for now; the paths, menus and keys are written for macOS and Linux as well.
 
+The person's own tabs in the chat's side panel, sites in views of the app, are in [`desktop/tabs.md`](desktop/tabs.md).
+
 - [The parts](#the-parts)
 - [The page and the app](#the-page-and-the-app)
 - [Notifications](#notifications)
@@ -26,6 +28,9 @@ The folder has a `package.json` and a lock file of its own: Electron gets neithe
 | `src/menu.ts`, `src/context-menu.ts`, `src/texts.ts` | the menus and the app's own words, English and Russian |
 | `src/shell.cts`, `assets/shell.html` | the window's own page: the strip and the screens shown while the hub's page is not there |
 | `src/page.cts` | the preload of the hub's page: the bridge |
+| `src/site-tabs.ts`, `site-tab.ts`, `stage.ts`, `mark-layer.ts`, `tab-rules.ts` | [the app's own tabs](desktop/tabs.md#the-parts) |
+
+The build puts the folder's layout from the repository's root into `dist/` (`dist/desktop/src/main.js`, `dist/src/browser/…`): the app takes part of `src/browser/`.
 
 The unit tests run in the root `npm test` without the folder's packages: a tested file imports nothing from `electron`. `npm --prefix desktop run typecheck` needs them; the job `test` of `.github/workflows/test.yml` runs it.
 
@@ -94,4 +99,4 @@ To try an update without a release: build a second installer with `-c.extraMetad
 - **The toast activator's CLSID is fixed** in `main.ts`, one for the installed app and one for the sources. Electron otherwise makes a new one for every run, and a press on a toast of an earlier run starts nothing. Its registry key under `HKCU\Software\Classes\CLSID` stays after an uninstall.
 - **`Notification.remove` works on macOS only**; elsewhere a notification is taken off by the object that showed it.
 - **A terminal of an Electron editor** hands down `ELECTRON_RUN_AS_NODE`, and Electron then starts as plain Node.js: the script drops it.
-- **Never use the `webview` tag**: text typed by an agent went into the chat's field where the person's cursor stood. `WebContentsView` does not do this, but it covers the page's own menus and dialogs.
+- **Never use the `webview` tag**: text typed by an agent went into the chat's field where the person's cursor stood. `WebContentsView` does not do this, but it covers the page's own menus and dialogs: [how the two take turns](desktop/tabs.md#over-the-tab-and-under-it).

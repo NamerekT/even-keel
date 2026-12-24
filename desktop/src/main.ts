@@ -1,11 +1,12 @@
 import { join } from 'node:path'
-import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, session, Tray, type IpcMainEvent } from 'electron'
+import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, session, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { AppNotification } from '../../web/src/desktop/bridge.js'
-import type { ShellAsk } from './channels.js'
+import type { ShellAsk, TabsAsk } from './channels.js'
 import { setApplicationMenu, showAppMenu, trayMenu, type MenuActions } from './menu.js'
 import { AppNotifications } from './notifications.js'
 import { mayUse, siteOf } from './rules.js'
 import { SettingsFile } from './settings.js'
+import { SiteTabs } from './site-tabs.js'
 import { languageOf, textsOf } from './texts.js'
 import { Updates } from './updates.js'
 import { AppWindow, ASSETS, type AppContext } from './window.js'
@@ -45,7 +46,7 @@ function start(): void {
   const context: AppContext = {
     settings,
     version: app.getVersion(),
-    icon: dev ? join(import.meta.dirname, '..', '..', 'web', 'public', 'icon-512.png') : undefined,
+    icon: dev ? join(import.meta.dirname, '..', '..', '..', '..', '..', 'web', 'public', 'icon-512.png') : undefined,
     get: (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) }),
     language,
     update: () => updates.ready,
@@ -54,6 +55,7 @@ function start(): void {
     hubChanged: (by) => {
       for (const each of AppWindow.all) if (each !== by && !each.main) each.window.close()
       if (!by.main) main?.open()
+      siteTabs.closeAll()
       refresh()
     },
   }
@@ -97,6 +99,16 @@ function start(): void {
     return main
   }
 
+  const siteTabs = new SiteTabs({
+    hub: () => settings.current.hub,
+    texts,
+    agent: () => app.userAgentFallback,
+    stageOf: (contents) => {
+      const window = AppWindow.of(contents)
+      return window !== null && window.page === contents ? window.stage : null
+    },
+  })
+
   const { defaultSession } = session
   // The page's hub names the device by the mark (`deviceNameOf`); a site behind a sign-in sees a plain Chromium.
   app.userAgentFallback = `${app.userAgentFallback.replace(/ Electron\/\S+/, '').replace(new RegExp(` ${app.getName().replaceAll(' ', '')}\\S*/\\S+`), '')} EvenKeel/${app.getVersion()}`
@@ -131,9 +143,11 @@ function start(): void {
   if (process.platform === 'win32') Notification.handleActivation(({ type, arguments: told, actionIndex }) => notifications.activated(new URLSearchParams(told).get('tag'), type === 'action' ? (actionIndex ?? null) : null))
 
   /** Only the hub's own page, in its main frame, is listened to. */
-  const fromHub = (event: IpcMainEvent): boolean => event.senderFrame !== null && event.senderFrame.parent === null && siteOf(event.senderFrame.url) === settings.current.hub
+  const fromHub = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => event.senderFrame !== null && event.senderFrame.parent === null && siteOf(event.senderFrame.url) === settings.current.hub
   ipcMain.on('page:notify', (event, notification: AppNotification) => fromHub(event) && notifications.notify(event.sender, notification))
   ipcMain.on('page:clear', (event, tags: unknown) => fromHub(event) && Array.isArray(tags) && notifications.clear(tags.filter((tag) => typeof tag === 'string')))
+  ipcMain.on('page:tabs', (event, ask: TabsAsk) => fromHub(event) && siteTabs.handle(event.sender, ask))
+  ipcMain.handle('page:tabs-sign-out', (event, project: unknown) => fromHub(event) && siteTabs.signOut(project))
   ipcMain.on('page:language', (event, lang: unknown) => {
     if (!fromHub(event) || (lang !== 'en' && lang !== 'ru') || lang === settings.current.language) return
     settings.save({ language: lang })

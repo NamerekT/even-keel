@@ -1,5 +1,6 @@
 /** What is read in a page about a person's input and the agent's cursor, as text for the reason of `in-page.ts`. */
-import { MAX_PICK, PICKED_FIELDS } from './live.js'
+import { PICKED_FIELDS } from './page-shape.js'
+import { MAX_PICK } from './tab-input.js'
 
 /** The names of an element for a person and for the agent: never what a field holds. */
 export const NAMED = `

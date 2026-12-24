@@ -7,7 +7,7 @@ import type { TabPlace } from '../browser/place.js'
  */
 
 export interface PageNoteSource {
-  /** The tab's name for the browser tools. */
+  /** The tab's name for the browser tools, or `PERSONS_TAB`. */
   tab: string
   place: TabPlace
   /** The picture's name among the files of the message; `null` — there is none. */
@@ -21,6 +21,9 @@ export interface PageNote {
   /** The place in the page's own words; an area by its size. */
   of: string
 }
+
+/** The tab of a note on a site in the person's desktop app: no name to give the browser tools. */
+export const PERSONS_TAB = "the person's own, out of reach of your browser tools"
 
 export type NotePart = { note: PageNote } | { text: string }
 

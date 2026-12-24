@@ -48,6 +48,10 @@ export const liveTabEn = {
     lost: 'The connection broke off, connecting again…',
   },
   driverTip: 'A click, a key or a scroll takes the tab over. The agent goes on once you have been quiet for a few seconds.',
+  /** A tab of the desktop app itself (BTN-2364). */
+  own: 'Your own tab',
+  ownTip: 'A site in the app itself, with your sign-ins for this project. The agent neither sees nor drives it.',
+  signOut: 'Sign out of every site',
   leaveTip: 'Shift+Escape takes the keyboard back from the page.',
   acts: {
     click: named('Pressing'),

@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '../../../src/notice/notice.js'
 import { forgetRefusal, newTab, opensHere, shownAddress, tabTitle, tabWays, takeRefusal } from './liveTabs.js'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('tabTitle', () => {
   const page = { label: null, title: 'Shop', url: 'http://localhost:4761/cart' }
@@ -17,6 +20,11 @@ describe('tabTitle', () => {
     expect(tabTitle('main', { ...page, title: ' ' })).toBe('localhost:4761')
     expect(tabTitle('tab', { ...page, title: '', url: 'about:blank' })).toBeNull()
     expect(tabTitle('main', null)).toBeNull()
+  })
+
+  it("never shows the name of the desktop app's own tab", () => {
+    expect(tabTitle('app:0f3a', page)).toBe('Shop')
+    expect(tabTitle('app:0f3a', null)).toBeNull()
   })
 })
 
@@ -55,5 +63,15 @@ describe('newTab', () => {
   it('takes the name the machine gave', async () => {
     vi.spyOn(tabWays, 'open').mockResolvedValue('tab-4')
     expect(await newTab('s-1', [], 'New tab')).toMatchObject({ ref: 'tab-4' })
+  })
+
+  it('makes one of the desktop app where the app can and the project is known', async () => {
+    const open = vi.spyOn(tabWays, 'open').mockResolvedValue('tab-5')
+    vi.stubGlobal('window', { evenKeelApp: { can: ['notify', 'tabs'], tabs: {} } })
+    expect((await newTab('s-1', [], 'New tab', 'p-1')).ref).toMatch(/^app:/)
+    expect(open).not.toHaveBeenCalled()
+    expect(await newTab('s-1', [], 'New tab')).toMatchObject({ ref: 'tab-5' })
+    vi.stubGlobal('window', { evenKeelApp: { can: ['notify'] } })
+    expect(await newTab('s-1', [], 'New tab', 'p-1')).toMatchObject({ ref: 'tab-5' })
   })
 })

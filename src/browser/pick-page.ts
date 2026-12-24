@@ -11,7 +11,7 @@ const MAX_WALK = 30_000
 const MAX_KEPT = 200
 
 /** All in the coordinates of the main frame, through shadow trees and frames of the same site. */
-const FOUND = `
+export const FOUND = `
   ${NAMED}
   const KEPT = Symbol.for('even-keel.places')
   const cross = (a, b) => {
@@ -290,7 +290,7 @@ export const IS_PICKED = `(element, id) => {
   return kept !== undefined && kept.has(id) && kept.get(id)[0] === element
 }`
 
-const PLACED = `
+export const PLACED = `
   const again = ({ path, tag, name }) => {
     let root = document
     for (const [index, selector] of path.entries()) {

@@ -1,0 +1,85 @@
+# The app's own tabs
+
+In the desktop app a person's tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars, downloads and file choices are the system's. The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
+
+- [Whose tab it is](#whose-tab-it-is)
+- [The parts](#the-parts)
+- [Over the tab and under it](#over-the-tab-and-under-it)
+- [The mouse and the keyboard](#the-mouse-and-the-keyboard)
+- [The marks](#the-marks)
+- [What a site may do](#what-a-site-may-do)
+- [Traps](#traps)
+- [Seeing it](#seeing-it)
+
+## Whose tab it is
+
+- **The `+` of the panel** makes a tab of the app when the page finds the ability `tabs` (`appTabs`). The tabs of the agent and the files of the chat stay pictures from the session's machine, and an app without `tabs` shows everything as a browser does.
+- **The tab belongs to the app**, not to the page: it lives by its id, `app:` and random letters (`newAppTab`), which the strip keeps as its `ref`. A page loaded anew, by a new build of the hub too, asks to `open` the id it knows, and the app tells the state of the tab it has: the site is not loaded again and keeps its scroll.
+- **After a restart of the app** there is no such tab, and it opens at the address the page remembers (`ChatTab.url`).
+- **Out of sight it lives on**: another tab, a closed panel, a closed chat. Past 20 tabs the longest hidden one is closed (`toForget`), and its next showing opens it by its last address.
+- **The agent does not reach it.** A remark to a place of such a tab says so in its note (`PERSONS_TAB`) in place of a tab's name.
+- **Another hub** in the app's settings closes them all.
+
+## The parts
+
+| File (`desktop/src/`) | What |
+| --- | --- |
+| `site-tabs.ts` | `SiteTabs`: every tab, the sessions of the projects, the closed addresses, popups, signing out |
+| `site-tab.ts` | `SiteTab`: one site in a view, its state told as a watched tab of a session is, its places and pictures |
+| `stage.ts` | `Stage`: the hub's page and the tab on view in one window, which of them is on top, the mouse and the focus between them |
+| `mark-layer.ts` | what draws the marks inside the site |
+| `tab-rules.ts` | the rules that need no Electron, with their tests |
+
+| File (`web/src/`) | What |
+| --- | --- |
+| `desktop/tabs.ts` | whether the app has tabs, `watchAppTab` in the place of `watchTab` |
+| `desktop/usePlacedTab.ts` | tells the app where the tab stands and what covers it, cuts the hole |
+| `desktop/cover.ts` | what of the page stands over the tab |
+| `pages/NativePicture.tsx` | the tab's place, in the stead of `LivePicture` |
+
+The app takes `src/browser/` for the inputs, the closed addresses, the hidden passwords and the places, so that a tab behaves the same on both sides. It is built without the service's packages: neither it nor `bridge.d.ts` may import `live.ts` or `src/notice/`, which is why `tab-input.ts` and `page-shape.ts` are apart from `live.ts`.
+
+## Over the tab and under it
+
+A view of Electron lies over the whole page or under the whole page, never between its layers. So there are two orders, and the page says which one it needs:
+
+1. **Nothing of ours over the tab** (`cover: null`): the site is on top and has the mouse and the keyboard itself.
+2. **Something of ours over it**: the page goes on top, and the site is seen through a hole in the page. The page's background and every layer between are transparent or cut there (`--app-tab-hole`, a `clip-path`).
+
+- **Nobody announces a menu.** `usePlacedTab` finds what stands over the tab by what it is to the browser: an open popover, an open dialog, the few parts of the chat's window with no layer of their own (`PARTS`). A new menu needs nothing for it; a new thing that is neither a popover nor a dialog goes into `PARTS`.
+- **When it looks.** At a change of the page's tree, at the start of a transition, an animation or a scroll, at a new size, and then at every frame for 400 ms after the last thing that moved. In a page at rest it does nothing.
+- **The place** goes to the app in the page's CSS pixels; the app adds its strip and the zoom and rounds each edge by itself (`scaled`). While the panel opens or closes, the part of the tab outside it is cut off.
+
+## The mouse and the keyboard
+
+- **With the page on top** a tip and the small chat keep only their own boxes, and the rest of the hole is the site's: the app passes the events there (`MouseRoute`). Under a menu or a dialog all of it is the page's, so a press beside a menu closes it and does not reach the site. A press keeps who got it until the last button is let go.
+- **The wheel** over the hole is caught by the page and sent as an input: Electron gives no wheel to intercept.
+- **Keys** are all the site's but the ones of `siteKeys`: Shift+Escape back to the panel, reload, back and forward, the developer tools. The app's menu shortcuts are off in a site, except on a Mac, where copy and paste are among them.
+- **The focus** goes to the site with a press and after a typed address, and comes back to who had it with the window.
+
+## The marks
+
+"Element" and "Area" work as in a browser: while a mode is on, the page is on top and takes every press. The frames and the numbers are drawn by the app inside the site (`drawLayer`), so they move with its scroll without a delay, and lie in a closed shadow tree of a popover, which stands over the site's own dialogs. Our code runs in a world of its own (77): the site finds nothing but an empty `div`, and only while there is a mark. A press on a number is taken before the site hears of it. For the picture of a place the layer is hidden and the passwords become dots.
+
+## What a site may do
+
+- **Sign-ins** are kept on the disk, a store for each project (`persist:site-<GUID>`), apart from the hub's page and from the person's browser. "Sign out of every site" forgets those of one project: its tabs are taken to an empty page first, or they would write their data back, and then opened anew without a way back.
+- **Closed addresses** are the ones of a session's browser (`Addresses`): Even Keel itself, a cloud's metadata, files. They are refused for every request of a site, not only for the address typed.
+- **Permissions**: full screen, the pointer lock and writing to the clipboard. Camera, microphone, location and notifications are refused without a question (BTN-2416).
+- **A popup** is a tab beside its site, at most 8 from one, and keeps `window.opener`: sign-ins in a window need it. One that closes itself leaves the strip.
+- **Links of other programs**: only `mailto:` and `tel:` are handed to the system.
+- **`beforeunload`** asks in a dialog of the app.
+- **The user agent** is a plain Chromium's (`siteAgent`): some sign-ins refuse Electron's.
+
+## Traps
+
+- **An effect that returns a value breaks the page.** What `look` answers must not become an effect's cleanup: the page went blank after a remark, with the site still in its place.
+- **Chromium cuts no hole in a `::backdrop` with a `backdrop-filter`**, so the blur behind the chat's window is off while such a tab is on view.
+- **Adding a view again draws it anew** for a frame, so `Stage` touches only the view that changes its place.
+- **`focusOnNavigation` must be off**, or every navigation of a site takes the keyboard out of the chat.
+- **The view's background is white**, not transparent: a site with no colour of its own expects it.
+- **Docked developer tools would take the view's room**, so they open in a window.
+
+## Seeing it
+
+`npm run dev:fake`, then `npm run desktop -- http://localhost:5173` and a chat with its side panel, such as `/p/ABC?panel=live#ABC-5`: `+` makes a real tab over the fake data. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).

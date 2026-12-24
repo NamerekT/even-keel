@@ -1,8 +1,7 @@
-import type { Page } from 'playwright-core'
 import type { Hidden } from './hidden.js'
-import type { TabInput } from './live.js'
-import { IS_PICKED, pick, placed, showPlace, type PickAsk, type Placed, type RawPlace } from './pick-page.js'
+import { pick, placed, showPlace, type PickAsk, type Placed, type RawPlace } from './pick-page.js'
 import type { Box, NoShot, PickedPlace, PlaceMark, PlaceSpot, TabPlace } from './place.js'
+import type { TabInput } from './tab-input.js'
 import { within } from './wait.js'
 
 const PICK_MS = 3_000
@@ -19,8 +18,16 @@ const ADDRESS_CHARS = 2_000
 /** Around a small thing, so that its picture says where it is. */
 const MARGIN = 8
 
+/** The page as the picking needs it: a tab of a session's browser, or one of the desktop app. */
+export interface PlacePage {
+  isClosed(): boolean
+  evaluate(code: string): Promise<unknown>
+  /** Whether the agent's steps find by the selector the element picked under `id`, and no other. */
+  reaches(selector: string, id: string): Promise<boolean>
+}
+
 interface Deps {
-  page: Page
+  page: PlacePage
   hidden: Hidden
   /** Reads the passwords of the page as they stand, to be hidden from now on. */
   collect: () => Promise<void>
@@ -149,12 +156,10 @@ export class Places {
     }
   }
 
-  /** The first selector the agent's steps find this very element by: theirs looks through shadow trees, the page's own does not. */
+  /** The first selector the agent's steps find this very element by. */
   private async reaching(id: string, selectors: string[]): Promise<string | null> {
     for (const selector of selectors) {
-      const found = this.deps.page.locator(selector)
-      const same = async () => (await found.count()) === 1 && (await found.evaluate(new Function(`return ${IS_PICKED}`)() as (element: Element, id: string) => boolean, id, { timeout: PLACED_MS }))
-      if ((await within(same().catch(() => false), PLACED_MS)) === true) return selector
+      if ((await within(this.deps.page.reaches(selector, id).catch(() => false), PLACED_MS)) === true) return selector
     }
     return null
   }

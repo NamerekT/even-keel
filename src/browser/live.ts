@@ -3,40 +3,12 @@
  * machine, machine to hub, hub to page. The page's client reads it too, so nothing of Node here.
  */
 import type { Notice } from '../notice/notice.js'
-import { isPlaceId, marksOf, type Box, type PickedPlace, type PlaceMark, type PlaceSpot } from './place.js'
+import type { PageOf } from './page-shape.js'
+import type { PickedPlace } from './place.js'
+import { BUTTON_BITS, type MouseButton, type TabInput } from './tab-input.js'
 
-export type MouseButton = 'left' | 'middle' | 'right' | 'back' | 'forward'
-
-export const GOES = ['back', 'forward', 'reload', 'stop'] as const
-
-/** A person's input, in the page's own CSS pixels. `mods` — Alt 1, Ctrl 2, Meta 4, Shift 8. */
-export type TabInput =
-  | { kind: 'mouse'; type: 'move' | 'down' | 'up'; x: number; y: number; button?: MouseButton; clicks?: number; mods?: number }
-  | { kind: 'wheel'; x: number; y: number; dx: number; dy: number; mods?: number }
-  /**
-   * `text` — what the key types; none for a key that types nothing. `primary` — held with the person's own main
-   * modifier, Cmd on a Mac and Ctrl elsewhere, not named in `mods`: the browser's machine may be of another system.
-   */
-  | { kind: 'key'; type: 'down' | 'up'; key: string; code: string; keyCode: number; text?: string; location?: number; repeat?: boolean; mods?: number; primary?: boolean }
-  | { kind: 'text'; text: string }
-  /** `points` — every finger still on the page. */
-  | { kind: 'touch'; type: 'start' | 'move' | 'end' | 'cancel'; points: TouchPoint[] }
-  | { kind: 'size'; width: number; height: number }
-  | { kind: 'go'; to: (typeof GOES)[number] }
-  /** The address as the person wrote it. */
-  | { kind: 'url'; url: string }
-  /** The person's name for the tab; empty — none any more. */
-  | { kind: 'name'; name: string }
-  /** The answer to `PagePicker` `id`; `null` — it closes with nothing picked. */
-  | { kind: 'pick'; id: string; value: string | null }
-  /** Lights up the element under the point; no point — none any more. Neither it nor `point` reaches the page. */
-  | { kind: 'look'; at: { x: number; y: number } | null }
-  /** What is at the point, or inside the area; answered by a `place` of the same id. */
-  | { kind: 'point'; id: string; x: number; y: number; area?: { width: number; height: number } }
-  /** Every place this viewer keeps marked: `PageState.spots` says where each is. */
-  | { kind: 'marks'; marks: PlaceMark[] }
-  /** Scrolls the page to a marked place. */
-  | { kind: 'show'; id: string }
+export { PICKED_FIELDS, type OpenTab, type PagePicker, type PickOption, type TabCursor } from './page-shape.js'
+export { GOES, inputsOf, MAX_BATCH, MAX_LABEL, MAX_PICK, MAX_TEXT, type MouseButton, type TabInput, type TouchPoint } from './tab-input.js'
 
 const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks'])
 
@@ -45,12 +17,6 @@ export const takesOver = (input: TabInput): boolean => !QUIET.has(input.kind) &&
 
 /** Whether an input only lets go of what an earlier one pressed: it starts nothing new. */
 export const letsGo = (input: TabInput): boolean => (input.kind === 'key' || input.kind === 'mouse') ? input.type === 'up' : input.kind === 'touch' && (input.type === 'end' || input.type === 'cancel')
-
-export interface TouchPoint {
-  id: number
-  x: number
-  y: number
-}
 
 /** The page's visible part in its CSS pixels and its own zoom (a pinch), told with every frame. */
 export interface FrameInfo {
@@ -102,89 +68,7 @@ export interface FileUpload {
   size: number
 }
 
-/** Where the agent's step is about to act, in the page's CSS pixels. */
-export interface TabCursor {
-  x: number
-  y: number
-  /** The step of `tab_act`: `click`, `type`… */
-  act: string
-  /** The element's own name, never what it holds; a key for `press`. */
-  name: string | null
-  /** Grows with every press: the page draws a wave for each. */
-  n: number
-}
-
-export const PICKED_FIELDS = ['date', 'datetime-local', 'month', 'week', 'time', 'color'] as const
-
-/** The longest value a `pick` gives back. */
-export const MAX_PICK = 1_000
-
-export interface PickOption {
-  /** Its index in the page's list; of a suggestion — what it puts into the field. */
-  value: string
-  label: string
-  /** What the page says of a suggestion beside its value. */
-  note?: string
-  group: string | null
-  /** Shown, but cannot be picked. */
-  off: boolean
-}
-
-/** A list, a calendar or a palette open in the page: the browser draws it in a window of its own, which the picture does not have (BTN-2316). */
-export interface PagePicker {
-  id: string
-  /** `datalist` — the suggestions of a field the person types in: the keyboard stays with the page (BTN-2317). */
-  type: 'select' | 'datalist' | (typeof PICKED_FIELDS)[number]
-  name: string | null
-  /** Where the field stands, in the page's CSS pixels. */
-  box: { x: number; y: number; width: number; height: number }
-  /** Empty for `datalist`: what is typed is in the picture. */
-  value: string
-  /** Of a `select` and a `datalist`. */
-  options: PickOption[]
-  /** The field's own limits, empty — none. */
-  min: string
-  max: string
-  step: string
-}
-
-/** An open tab of the session, whichever of them is watched (BTN-2390). */
-export interface OpenTab {
-  /** Its own for as long as it is open: a name is given again once its tab is closed. */
-  id: string
-  name: string
-  /** Whose doing made a page open it: a page that did it by itself counts as the agent's; `null` — no page opened it. */
-  opener: 'agent' | 'person' | null
-  /** The person's name for it. */
-  label: string | null
-  url: string
-}
-
-/** What a watched tab is and who drives it: told whole at every change. */
-export interface PageState {
-  url: string
-  title: string
-  /** The person's name for the tab. */
-  label: string | null
-  back: boolean
-  forward: boolean
-  loading: boolean
-  driver: 'agent' | 'person' | null
-  /** The agent's step waits for the person to be done. */
-  waits: boolean
-  cursor: TabCursor | null
-  /** The text selected in the page: the person's browser takes it for "copy" without asking anybody. */
-  selection: string
-  /** Why the address the person wrote did not open, or a tab the page opened was closed (`browser.popupFull`). */
-  failed: Notice | null
-  picker: PagePicker | null
-  /** The element lit up by `look`. */
-  under: Box | null
-  /** Where the marked places are, those of every viewer. */
-  spots: PlaceSpot[]
-  /** Every open tab of the session, this one too, the oldest first. */
-  tabs: OpenTab[]
-}
+export type PageState = PageOf<Notice>
 
 /** How long the drawn cursor of the agent goes from one point to another, ms: the press waits for it. */
 export const glideMs = (from: { x: number; y: number } | null, to: { x: number; y: number }): number =>
@@ -361,77 +245,8 @@ export class Held {
   }
 }
 
-const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2, middle: 4, back: 8, forward: 16 }
-
 /** A click of the picture as a point of the page: `box` — where the picture is drawn, whatever its size and the screen's DPI. */
 export function pagePoint(info: FrameInfo, box: { left: number; top: number; width: number; height: number }, clientX: number, clientY: number): { x: number; y: number } {
   const along = (at: number, start: number, shown: number, whole: number) => Math.min(Math.max(((at - start) * whole) / (shown || 1), 0), Math.max(whole - 1, 0))
   return { x: along(clientX, box.left, box.width, info.width), y: along(clientY, box.top, box.height, info.height) }
-}
-
-export const MAX_BATCH = 500
-export const MAX_TEXT = 200_000
-export const MAX_LABEL = 60
-const MAX_URL = 4_096
-const MIN_SIDE = 200
-const MAX_SIDE = 4_096
-const TYPES: Record<string, readonly string[]> = { mouse: ['move', 'down', 'up'], key: ['down', 'up'], touch: ['start', 'move', 'end', 'cancel'] }
-
-/** A batch of input as the page sent it; `undefined` — it is not one, and none of it is taken. */
-export function inputsOf(raw: unknown): TabInput[] | undefined {
-  if (!Array.isArray(raw) || raw.length > MAX_BATCH) return undefined
-  const inputs = raw.map(inputOf)
-  return inputs.includes(undefined) ? undefined : (inputs as TabInput[])
-}
-
-const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-const isShort = (value: unknown): value is string => typeof value === 'string' && value.length <= 40
-const isSpot = (value: unknown): value is { x: number; y: number } => typeof value === 'object' && value !== null && isNumber((value as { x?: unknown }).x) && isNumber((value as { y?: unknown }).y)
-const isPoint = (value: unknown): value is TouchPoint => {
-  const point = value as Partial<TouchPoint> | null
-  return typeof point === 'object' && point !== null && isNumber(point.id) && isNumber(point.x) && isNumber(point.y)
-}
-
-function inputOf(raw: unknown): TabInput | undefined {
-  if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks } = raw as Record<string, unknown>
-  if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
-  if (mods !== undefined && !isNumber(mods)) return undefined
-  const held = mods === undefined ? {} : { mods }
-  if (kind === 'mouse') {
-    if (!isNumber(x) || !isNumber(y) || (button !== undefined && !Object.hasOwn(BUTTON_BITS, button as string)) || (clicks !== undefined && !isNumber(clicks))) return undefined
-    return { kind, type: type as 'move', x, y, ...(button !== undefined && { button: button as MouseButton }), ...(clicks !== undefined && { clicks }), ...held }
-  }
-  if (kind === 'wheel') return isNumber(x) && isNumber(y) && isNumber(dx) && isNumber(dy) ? { kind, x, y, dx, dy, ...held } : undefined
-  if (kind === 'key') {
-    if (!isShort(key) || !isShort(code) || !isNumber(keyCode) || (text !== undefined && !isShort(text)) || (location !== undefined && !isNumber(location))) return undefined
-    return { kind, type: type as 'down', key, code, keyCode, ...(text !== undefined && { text }), ...(location !== undefined && { location }), ...(repeat === true && { repeat }), ...(primary === true && { primary }), ...held }
-  }
-  if (kind === 'text') return typeof text === 'string' && text.length <= MAX_TEXT ? { kind, text } : undefined
-  if (kind === 'go') return GOES.includes(to as 'back') ? { kind, to: to as 'back' } : undefined
-  if (kind === 'url') return typeof url === 'string' && url.length <= MAX_URL ? { kind, url } : undefined
-  if (kind === 'name') return typeof name === 'string' && name.length <= MAX_LABEL ? { kind, name: name.replace(/\s+/g, ' ').trim() } : undefined
-  if (kind === 'pick') return isShort(id) && (value === null || (typeof value === 'string' && value.length <= MAX_PICK)) ? { kind, id, value } : undefined
-  if (kind === 'look') return at === null ? { kind, at } : isSpot(at) ? { kind, at: { x: at.x, y: at.y } } : undefined
-  if (kind === 'show') return isPlaceId(id) ? { kind, id } : undefined
-  if (kind === 'point') {
-    if (!isPlaceId(id) || !isNumber(x) || !isNumber(y)) return undefined
-    if (area === undefined) return { kind, id, x, y }
-    const { width: wide, height: high } = (area ?? {}) as Record<string, unknown>
-    return isNumber(wide) && isNumber(high) && wide > 0 && high > 0 ? { kind, id, x, y, area: { width: wide, height: high } } : undefined
-  }
-  if (kind === 'marks') {
-    const read = marksOf(marks)
-    return read && { kind, marks: read }
-  }
-  if (kind === 'touch') {
-    if (!Array.isArray(points) || points.length > 10 || !points.every(isPoint)) return undefined
-    return { kind, type: type as 'start', points: points.map((point) => ({ id: point.id, x: point.x, y: point.y })) }
-  }
-  if (kind === 'size') {
-    if (!isNumber(width) || !isNumber(height)) return undefined
-    const side = (value: number) => Math.round(Math.min(Math.max(value, MIN_SIDE), MAX_SIDE))
-    return { kind, width: side(width), height: side(height) }
-  }
-  return undefined
 }

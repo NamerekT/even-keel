@@ -1,0 +1,172 @@
+import type { BaseWindow, WebContentsView } from 'electron'
+import type { Box } from '../../src/browser/place.js'
+import type { AppTabCover } from '../../web/src/desktop/bridge.js'
+import type { SiteTab } from './site-tab.js'
+import { MouseRoute, scaled } from './tab-rules.js'
+
+const CLEAR = '#00000000'
+const TYPES = { mouseDown: 'down', mouseUp: 'up', mouseMove: 'move' } as const
+
+/**
+ * The hub's page of a window and the tab on view there (docs/desktop/tabs.md). The tab lies on top and has the mouse
+ * itself; while something of the page stands over it the page is on top, and the tab is seen through a hole in it.
+ */
+export class Stage {
+  private hub: WebContentsView | null = null
+  private tab: SiteTab | null = null
+  /** Of the tab, in the CSS pixels of the hub's page. */
+  private box: Box | null = null
+  private covered: AppTabCover = null
+  private readonly mouse = new MouseRoute()
+  private overTab = false
+  private order = ''
+  private full = false
+  private color = '#141413'
+  /** Who had the keyboard last: it comes back there with the window. */
+  private tabHasKeys = false
+
+  constructor(
+    private readonly window: BaseWindow,
+    /** The strip's height now. */
+    private readonly top: () => number,
+    private readonly setFullScreen: (on: boolean) => void,
+  ) {
+    window.on('focus', () => this.focus())
+  }
+
+  /** The tab that has the keyboard: "back" and "reload" are its. */
+  get keyed(): SiteTab | null {
+    return this.tabHasKeys && this.tab !== null && !this.tab.isClosed ? this.tab : null
+  }
+
+  /** The hub's page in the window; `null` — the app's own screens are. */
+  setHub(view: WebContentsView | null): void {
+    if (this.hub !== null && this.hub !== view) this.window.contentView.removeChildView(this.hub)
+    this.hub = view
+    this.order = ''
+    if (view === null) this.clear()
+    this.lay()
+  }
+
+  /** The hub's page began anew: it says again where the tab stands. */
+  clear(): void {
+    this.covered = null
+    if (this.tab !== null) this.take(this.tab)
+  }
+
+  listen(view: WebContentsView): void {
+    view.webContents.on('before-mouse-event', (event, mouse) => {
+      if (view === this.hub && this.route(mouse)) event.preventDefault()
+    })
+  }
+
+  put(tab: SiteTab, box: Box): void {
+    if (this.tab !== tab) {
+      if (this.tab !== null) this.take(this.tab)
+      this.tab = tab
+    }
+    this.box = box
+    if (tab.window !== this.window) tab.show(this.window)
+    this.lay()
+  }
+
+  /** The tab goes off view, if it is the one here. */
+  take(tab: SiteTab): void {
+    if (this.tab !== tab) return
+    const had = this.tabHasKeys
+    this.tab = null
+    this.box = null
+    this.tabHasKeys = false
+    this.overTab = false
+    this.mouse.clear()
+    if (this.full) this.tabFullScreen(tab, false)
+    if (!tab.isClosed) tab.show(null)
+    this.window.contentView.removeChildView(tab.view)
+    this.lay()
+    if (had && this.window.isFocused()) this.hub?.webContents.focus()
+  }
+
+  cover(cover: AppTabCover): void {
+    this.covered = cover
+    if (cover === null) this.leaveTab()
+    this.lay()
+  }
+
+  keys(tab: SiteTab, on: boolean): void {
+    // A window that loses the focus keeps who had it.
+    if (tab === this.tab && (on || this.window.isFocused())) this.tabHasKeys = on
+  }
+
+  leave(tab: SiteTab): void {
+    if (tab !== this.tab) return
+    this.tabHasKeys = false
+    this.hub?.webContents.focus()
+  }
+
+  focus(): void {
+    ;(this.keyed?.contents ?? this.hub?.webContents)?.focus()
+  }
+
+  tabFullScreen(tab: SiteTab, on: boolean): void {
+    if (on && tab !== this.tab) return
+    this.full = on
+    this.setFullScreen(on)
+    this.lay()
+  }
+
+  paint(color: string): void {
+    this.color = color
+    this.hub?.setBackgroundColor(this.tab === null ? color : CLEAR)
+  }
+
+  lay(): void {
+    const { hub, tab, box, window } = this
+    if (hub === null) return
+    const [width = 0, height = 0] = window.getContentSize()
+    const top = this.top()
+    hub.setBounds({ x: 0, y: top, width, height: height - top })
+    if (tab !== null && box !== null) {
+      const place = scaled(box, hub.webContents.getZoomFactor())
+      tab.bounds(this.full ? { x: 0, y: 0, width, height } : { ...place, y: place.y + top })
+    }
+    const order = tab === null ? 'hub' : this.covered === null || this.full ? `hub ${tab.id}` : `${tab.id} hub`
+    if (order === this.order) return
+    this.order = order
+    hub.setBackgroundColor(tab === null ? this.color : CLEAR)
+    // Added again a view goes on top, and only what changes its place is moved: the other one is not drawn anew.
+    if (tab === null || order.endsWith(' hub')) {
+      if (tab !== null && !window.contentView.children.includes(tab.view)) window.contentView.addChildView(tab.view)
+      window.contentView.addChildView(hub)
+    } else {
+      if (!window.contentView.children.includes(hub)) window.contentView.addChildView(hub)
+      window.contentView.addChildView(tab.view)
+    }
+  }
+
+  /** Whether a mouse event of the hub's page is the tab's instead. */
+  private route(mouse: Electron.MouseInputEvent): boolean {
+    const { hub, tab, box, covered } = this
+    if (hub === null || tab === null || box === null || covered === null || tab.isClosed) return false
+    if (mouse.type === 'mouseLeave') this.leaveTab()
+    const type = mouse.type === 'mouseDown' || mouse.type === 'mouseUp' || mouse.type === 'mouseMove' ? TYPES[mouse.type] : null
+    if (type === null) return false
+    const zoom = hub.webContents.getZoomFactor()
+    const place = scaled(box, zoom)
+    const cover = covered.boxes === null ? covered : { boxes: covered.boxes.map((each) => scaled(each, zoom)) }
+    if (this.mouse.take(type, mouse, place, cover) === 'page') {
+      this.leaveTab()
+      return false
+    }
+    this.overTab = true
+    tab.contents.sendInputEvent({ ...mouse, x: mouse.x - place.x, y: mouse.y - place.y })
+    if (type === 'down') tab.contents.focus()
+    // The page hears of the moves too: its own cursor and tips go by them.
+    return type !== 'move'
+  }
+
+  private leaveTab(): void {
+    if (!this.overTab) return
+    this.overTab = false
+    if (this.tab !== null && !this.tab.isClosed) this.tab.contents.sendInputEvent({ type: 'mouseLeave', x: -1, y: -1 })
+  }
+}
