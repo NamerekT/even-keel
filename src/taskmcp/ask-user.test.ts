@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_RULES } from '../chain/rules.js'
 import { unattendedSteps } from '../chain/relay.js'
-import { AWAY_ASK,QUESTION_ASKED } from './ask-user.js'
+import type { Tracker } from '../tracker/source.js'
+import { AWAY_ASK, QUESTION_ASKED } from './ask-user.js'
 import type { TasksDeps, TasksScope } from './calls.js'
 import { MachineTasks, tasksPathOf, type MachineTasksDeps } from './machine.js'
 import { TasksMcp } from './server.js'
@@ -12,7 +14,7 @@ const STEPS = unattendedSteps('en', { main: 'dev', pullRequests: false })
 const stepsOf = (project: string | null, task: string | null) => (project === CHAIN.project && task === CHAIN.task ? STEPS : `no steps for ${project} ${task}`)
 
 const server = (unattended = false) =>
-  new TasksMcp({ db: undefined as never, readers: () => [], run: async () => undefined as never, modelOf: () => null, unattendedSteps: (...of: Parameters<typeof stepsOf>) => (unattended ? stepsOf(...of) : null) } as unknown as TasksDeps, '1')
+  new TasksMcp({ db: undefined as never, readers: () => [], run: async () => undefined as never, modelOf: () => null, unattended: (...of: Parameters<typeof stepsOf>) => (unattended ? { steps: stepsOf(...of), language: 'en' } : null) } as unknown as TasksDeps, '1')
 
 const option = (label: string) => ({ label, description: `About ${label}` })
 const question = (extra: Record<string, unknown> = {}) => ({ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [option('Red'), option('Blue')], ...extra })
@@ -73,6 +75,89 @@ describe('ask_user (BTN-2138)', () => {
     expect(await names({ project: null, task: null })).not.toContain('ask_user')
     const other = (await server().handle(call({ questions: [question()] }), { project: 'p1', task: 'ABC-1' }))!.result as { isError?: boolean }
     expect(other.isError).toBe(true)
+  })
+})
+
+describe('a question refused in unattended mode is kept on its task (BTN-2408)', () => {
+  /** A tracker that records the writes; `fail` — the write that throws. */
+  const keeping = (labels: string[], fail?: 'comment' | 'relabel') => {
+    const writes: string[] = []
+    const log: string[] = []
+    const failing = { on: fail }
+    const write = async (kind: 'comment' | 'relabel', line: string) => {
+      if (failing.on === kind) throw new Error(`${kind} failed`)
+      writes.push(line)
+    }
+    const tracker = {
+      vocabulary: async () => ({ statuses: [], labels, milestones: [] }),
+      editor: {
+        comment: async (id: string, body: string) => (await write('comment', `comment ${id}: ${body}`), 'c1'),
+        relabel: async (id: string, change: { add: string[] }) => (await write('relabel', `label ${id}: ${change.add.join(', ')}`), change.add),
+        set: async () => (writes.push('set'), true),
+      },
+    } as unknown as Tracker
+    const tasks = new TasksMcp({
+      db: undefined as never,
+      readers: () => [{ id: 'p1', project: 'p1', prefix: 'ABC' }],
+      run: async <T>(_reader: string, work: (each: Tracker) => Promise<T>) => work(tracker),
+      rulesOf: () => DEFAULT_RULES,
+      modelOf: () => null,
+      refresh: async () => undefined,
+      log: (line: string) => log.push(line),
+      unattended: () => ({ steps: STEPS, language: 'en' }),
+    } as unknown as TasksDeps, '1')
+    const refused = async (args: Record<string, unknown>, scope = CHAIN) => {
+      const reply = (await tasks.handle(call(args), scope))!.result as { content: { text: string }[]; isError?: boolean }
+      expect(reply.isError).toBe(true)
+      return reply.content[0]!.text
+    }
+    return { writes, log, failing, refused }
+  }
+
+  it('comments the question with its options and puts the question label, and never moves the status', async () => {
+    const { writes, refused } = keeping(['Bug', 'question'])
+    const text = await refused({ questions: [question()] })
+    expect(writes).toHaveLength(2)
+    expect(writes[0]).toMatch(/^comment ABC-1: [^]*Which colour\?[^]*1\. Red — About Red\n2\. Blue/)
+    expect(writes[1]).toBe('label ABC-1: question')
+    expect(text).toMatch(/already on the task as a comment, and so is the label "question"/)
+    expect(text).toContain(STEPS)
+  })
+
+  it('comments a repeated question once, a new one beside it alone', async () => {
+    const { writes, refused } = keeping([])
+    await refused({ questions: [question()] })
+    expect(await refused({ questions: [question()] })).toMatch(/already on the task/)
+    expect(writes).toHaveLength(1)
+    await refused({ questions: [question(), question({ question: 'Which size?' })] })
+    expect(writes).toHaveLength(2)
+    expect(writes[1]).toContain('Which size?')
+    expect(writes[1]).not.toContain('Which colour?')
+  })
+
+  it('names no label where the tracker has no question label or refuses it', async () => {
+    expect(await keeping(['Bug']).refused({ questions: [question()] })).toMatch(/already on the task as a comment(?!, and so is the label)/)
+    const broken = keeping(['Question'], 'relabel')
+    expect(await broken.refused({ questions: [question()] })).toMatch(/already on the task as a comment(?!, and so is the label)/)
+    expect(broken.log.join()).toMatch(/ABC-1.*label.*relabel failed/)
+  })
+
+  it('leaves the whole job to the session when the comment did not go, and tries again on a repeat', async () => {
+    const { writes, log, failing, refused } = keeping([], 'comment')
+    const text = await refused({ questions: [question()] })
+    expect(text).not.toMatch(/already on the task/)
+    expect(text).toContain(STEPS)
+    expect(log.join()).toMatch(/ABC-1.*comment failed/)
+    failing.on = undefined
+    expect(await refused({ questions: [question()] })).toMatch(/already on the task/)
+    expect(writes).toHaveLength(1)
+  })
+
+  it('writes nothing for a session without a task in the tracker, or a question the card refuses', async () => {
+    const { writes, refused } = keeping(['Question'])
+    expect(await refused({ questions: [question()] }, { ...CHAIN, task: 'ABC-FIX' })).toMatch(/unattended/i)
+    await refused({ questions: [] })
+    expect(writes).toEqual([])
   })
 })
 

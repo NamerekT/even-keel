@@ -223,9 +223,11 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         attachmentLimit: () => ctx.configStore.current.attachmentLimit * 1024 * 1024,
         editedOf: (reader, task) => ctx.readerTasks.get(reader)?.find((each) => each.id === task)?.edited,
         writeNote: (note) => writeHandoffNote(ctx.db, note),
-        unattendedSteps: (project, task) => {
+        unattended: (project, task) => {
           const config = ctx.configStore.current
-          return config.unattended ? unattendedSteps(ctx.promptLanguage(project ?? undefined), unattendedGitOf(config, project ?? undefined, task)) : null
+          if (!config.unattended) return null
+          const language = ctx.promptLanguage(project ?? undefined)
+          return { steps: unattendedSteps(language, unattendedGitOf(config, project ?? undefined, task)), language }
         },
         log: (line) => console.log(line),
         // The machine link is wired after the packages; a machine's call comes only over it.

@@ -58,6 +58,9 @@ interface AskTexts {
   chat: string
   answer: string
   expired: string
+  /** A question refused in unattended mode (BTN-2408): the session went on, no comment reaches it by itself. */
+  refused: string
+  later: string
 }
 
 const TEXTS: Record<Language, AskTexts> = {
@@ -71,6 +74,8 @@ const TEXTS: Record<Language, AskTexts> = {
         : 'Ответьте комментарием: номер варианта (`2`), несколько через запятую (`1, 3`) или свой текст.',
     chat: 'Ответ — в чате сессии на странице: заметка здесь сессии не дойдёт.',
     answer: '**Ответ сессии**',
+    refused: '**Вопрос сессии без ответа**: включён режим без присмотра, поэтому сессия продолжила без него.',
+    later: 'Комментарий здесь сам до сессии не дойдёт. Ответьте в чате сессии на странице. Если задача отложена, можно ответить комментарием и вернуть её в работу.',
     expired: '**Вопрос истёк**: CLI перестал ждать ответа и сам отказал, вызов не выполнен. Сессия продолжает без него; ответ на вопрос выше ей уже не дойдёт.',
   },
   en: {
@@ -83,6 +88,8 @@ const TEXTS: Record<Language, AskTexts> = {
         : 'Reply with a comment: the option number (`2`), several separated by commas (`1, 3`), or your own text.',
     chat: 'Answer in the session’s chat on the page: a note here does not reach the session.',
     answer: '**Answer to the session**',
+    refused: '**A question of the session, unanswered**: unattended mode is on, so the session went on without the answer.',
+    later: 'A comment here does not reach the session by itself. Answer in the session’s chat on the page. If the task was put off, you can answer with a comment and move it back into work.',
     expired: '**The question expired**: the CLI stopped waiting for an answer and refused the call itself, it did not run. The session goes on without it; an answer to the question above no longer reaches it.',
   },
 }
@@ -298,8 +305,20 @@ export function answerComment(answers: AskAnswers, text: string, language: Langu
 export function questionComment(ask: Ask, language: Language, journal = false): string {
   const text = TEXTS[language]
   const several = ask.questions.length > 1
-  const blocks = [text.question(ask.questions.length)]
-  ask.questions.forEach((question, index) => {
+  return [text.question(ask.questions.length), ...questionBlocks(ask.questions), journal ? text.chat : text.how(several)].join('\n\n')
+}
+
+/** The tracker comment that keeps a question refused in unattended mode (BTN-2408): nobody waits on it. */
+export function refusedComment(questions: readonly AskQuestion[], language: Language): string {
+  const text = TEXTS[language]
+  return [text.refused, ...questionBlocks(questions), text.later].join('\n\n')
+}
+
+/** Each question with its numbered options and their previews. */
+function questionBlocks(questions: readonly AskQuestion[]): string[] {
+  const several = questions.length > 1
+  const blocks: string[] = []
+  questions.forEach((question, index) => {
     const title = several ? `${index + 1}. ${question.question}` : question.question
     blocks.push(question.header === '' ? title : `${title} _(${question.header})_`)
     if (question.options.length > 0) {
@@ -308,8 +327,7 @@ export function questionComment(ask: Ask, language: Language, journal = false): 
     // A permission's call is its preview: the tracker shows it as the page does (BTN-1128).
     for (const option of question.options) if (option.preview !== undefined) blocks.push(`**${option.label}**`, fenced(option.preview))
   })
-  blocks.push(journal ? text.chat : text.how(several))
-  return blocks.join('\n\n')
+  return blocks
 }
 
 /** The tracker comment after a question the CLI stopped waiting on (EKR-140): it is closed, no reply reaches the session. */

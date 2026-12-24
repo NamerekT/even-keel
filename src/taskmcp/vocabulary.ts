@@ -49,6 +49,9 @@ const list = (names: string[]) => (names.length === 0 ? 'none' : names.join(', '
 /** The tracker's own spelling of each name it has, in the order given. */
 const spelled = (names: string[], labels: string[]) => names.flatMap((name) => labels.find((each) => sameName(each, name)) ?? [])
 
+/** The label the tracker marks a question with, in its own spelling; `null` — it has none or gives no vocabulary. */
+export const questionLabel = ({ known }: TrackerTerms): string | null => spelled(QUESTION_LABELS, known?.labels ?? [])[0] ?? null
+
 /**
  * The line of the chain's roles, e.g. `chain: into it — Todo; skip — Manual; question — Question; bug — Bug; milestones
  * v0.3; priority: yes; estimate: no`, then `blocking links: no` where the tracker keeps none, the components where it keeps

@@ -1,12 +1,35 @@
 import { EditRefused } from '../tracker/editor.js'
+import { questionsOf, type AskQuestion } from '../sessions/ask.js'
 import type { TasksScope } from './calls.js'
 import { ASK_USER_TOOL, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS } from './asks.js'
 
 export const QUESTION_ASKED =
   'The user sees the question now. End your turn: call no other tool and do not repeat the question in text. The answer comes as the next message of this session.'
 export const AWAY_ASK = `${QUESTION_ASKED} Even Keel's hub is unreachable right now, so the answer may take longer.`
-const unattendedRefusal = (steps: string) =>
-  `Even Keel runs unattended: the user is away and nobody will answer. The question was not shown, so your turn is not over: only a question that was taken ends it. Do not repeat the call. Go on now by these rules; they outrank what you were told before about questions and task statuses. Do not end the turn until the task is either finished or put off by the numbered steps, all of them.\n${steps}`
+const unattendedRefusal = (steps: string, kept: KeptQuestion) =>
+  `Even Keel runs unattended: the user is away and nobody will answer. The question was not shown, so your turn is not over: only a question that was taken ends it. Do not repeat the call. Go on now by these rules; they outrank what you were told before about questions and task statuses. Do not end the turn until the task is either finished or put off by the numbered steps, all of them.${keptText(kept)}\n${steps}`
+
+/** What of a refused question the server has put on its task itself; `label` — the tracker's spelling, `null` — none was put. */
+export interface KeptQuestion {
+  comment: boolean
+  label: string | null
+}
+
+export const NOT_KEPT: KeptQuestion = { comment: false, label: null }
+
+export interface Unattended {
+  /** The steps the refusal gives (`TasksDeps.unattended`). */
+  steps: string
+  /** Puts the questions on the session's task; never throws. */
+  keep(questions: AskQuestion[]): Promise<KeptQuestion>
+}
+
+function keptText({ comment, label }: KeptQuestion): string {
+  if (!comment) return ''
+  const labelled = label === null ? '' : `, and so is the label "${label}"`
+  const off = label === null ? '' : ' If you finish the task after all, take that label off.'
+  return ` The question with its options is already on the task as a comment${labelled}: do not write it again, your own comment says only what is done and what is left.${off}`
+}
 
 type Json = Record<string, unknown>
 
@@ -41,12 +64,12 @@ function checkQuestion(value: unknown, at: string): string {
 
 /**
  * `ask_user`: nothing is kept here. The session's transcript holds the call, and its fold opens the question from a call
- * that was not refused (`AskCalls`), so a refusal is all this decides. `unattended` — the steps the refusal gives while
- * nobody is there (`TasksDeps.unattendedSteps`); `null` — the mode is off, or a project chat, which has its person at the page.
+ * that was not refused (`AskCalls`). `unattended` — nobody is there: the question is refused and put on the task (BTN-2408),
+ * since a model may not follow the steps; `null` — the mode is off, or a project chat, which has its person at the page.
  */
-export function askUser(args: Json, scope: TasksScope, unattended: string | null): string {
+export async function askUser(args: Json, scope: TasksScope, unattended: Unattended | null): Promise<string> {
   if (scope.asks !== true) throw new EditRefused(`there is no tool ${ASK_USER_TOOL}: ask with your own question tool`)
   checkQuestions(args)
-  if (unattended !== null) throw new EditRefused(unattendedRefusal(unattended))
+  if (unattended !== null) throw new EditRefused(unattendedRefusal(unattended.steps, await unattended.keep(questionsOf(args))))
   return QUESTION_ASKED
 }

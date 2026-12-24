@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerComment, answersIn, chosenLabels, mapReplyFiles, otherAnswer, questionComment, questionsOf, replyParts, replyPrompt, toolAnswers, trackerAnswers, type Ask } from './ask.js'
+import { answerComment, answersIn, chosenLabels, mapReplyFiles, otherAnswer, questionComment, questionsOf, refusedComment, replyParts, replyPrompt, toolAnswers, trackerAnswers, type Ask } from './ask.js'
 
 const ASK: Ask = {
   id: 'toolu_1',
@@ -198,6 +198,17 @@ describe('questionComment', () => {
     expect(comment).toContain('1. Red')
     expect(comment).not.toContain('Reply with a comment')
     expect(comment).toContain('chat on the page')
+  })
+})
+
+describe('refusedComment (BTN-2408)', () => {
+  it('records the question with its numbered options and says where an answer is read, not that the session waits', () => {
+    const comment = refusedComment(ONE.questions, 'en')
+    expect(comment).toContain('1. Red')
+    expect(comment).toMatch(/unattended mode/i)
+    expect(comment).toMatch(/session’s chat/)
+    expect(comment).not.toMatch(/waits for an answer|Reply with a comment/)
+    expect(refusedComment(ONE.questions, 'ru')).toMatch(/без присмотра/)
   })
 })
 

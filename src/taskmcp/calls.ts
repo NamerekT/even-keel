@@ -13,11 +13,13 @@ import { Args, checkToolArgs } from './args.js'
 import { cardText, entryNames, shut, type Shut } from './card-text.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
 import { Duplicates } from './duplicates.js'
-import { labelsLine, rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
+import { labelsLine, questionLabel, rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
 import { labelsToMake, makeLabels, newLabelsArg, type NewLabel } from './labels.js'
 import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
-import { askUser } from './ask-user.js'
+import { askUser, NOT_KEPT, type Unattended } from './ask-user.js'
+import { KeptQuestions } from './kept-question.js'
+import type { Language } from '../language.js'
 import { ASK_USER_TOOL } from './asks.js'
 import { HANDOFF_TOOL, type ToolFields } from './tools.js'
 import type { HandoffNote, NoteRefusal } from '../chain/handoff-note.js'
@@ -82,9 +84,10 @@ export interface TasksDeps extends RunChangeDeps {
   writeNote?(note: HandoffNote): Promise<NoteRefusal | null>
   /**
    * What the session of the project's task does instead of asking (`ask_user`) while unattended mode is on
-   * (`unattendedSteps`, `src/chain/relay.ts`); `null` or absent — the mode is off and it may ask.
+   * (`unattendedSteps`, `src/chain/relay.ts`) and the language its question is put on the task in; `null` or absent —
+   * the mode is off and it may ask.
    */
-  unattendedSteps?(project: string | null, task: string): string | null
+  unattended?(project: string | null, task: string): { steps: string; language: Language } | null
   /** The run of the project's task (`TaskRuns`), and its change; `null` — as the project says again. */
   runOf(project: string, task: string): TaskRun | undefined
   setRun(project: string, task: string, run: TaskRun | null): void
@@ -137,6 +140,7 @@ const LINK_WORDS: Record<TaskLink, string> = { blocks: 'blocks', blockedBy: 'blo
 export class TasksTools {
   private readonly retries: TaskRetries
   private readonly duplicates: Duplicates
+  private readonly questions: KeptQuestions
 
   constructor(private readonly deps: TasksDeps) {
     this.retries = new TaskRetries(deps.db)
@@ -144,6 +148,11 @@ export class TasksTools {
       run: (reader, call, write) => deps.run(reader, call, write),
       log: (line) => deps.log?.(line),
       later: deps.later ?? ((ms, check) => void setTimeout(() => void check(), ms).unref()),
+    })
+    this.questions = new KeptQuestions({
+      run: (reader, call, write) => deps.run(reader, call, write),
+      labelOf: async (tracker, reader) => questionLabel(await this.termsOf(tracker, reader)),
+      log: (line) => deps.log?.(line),
     })
   }
 
@@ -168,9 +177,31 @@ export class TasksTools {
       case HANDOFF_TOOL:
         return handoffWrite(args.required('text'), scope, this.deps.writeNote)
       case ASK_USER_TOOL:
-        return askUser(args.all(), scope, scope.task === null ? null : (this.deps.unattendedSteps?.(scope.project, scope.task) ?? null))
+        return askUser(args.all(), scope, this.unattended(scope))
       default:
         throw new EditRefused(`there is no tool ${name}`)
+    }
+  }
+
+  private unattended(scope: TasksScope): Unattended | null {
+    const { project, task } = scope
+    const on = task === null ? null : (this.deps.unattended?.(project, task) ?? null)
+    if (task === null || on === null) return null
+    return {
+      steps: on.steps,
+      keep: async (questions) => {
+        // A fix or carry session has a name of its own in place of a task key: there is no task to keep the question on.
+        if (parseTaskId(task.toUpperCase()) === null) return NOT_KEPT
+        try {
+          const { key, reader } = await this.taskOf(task.toUpperCase(), scope)
+          const kept = await this.questions.keep(reader.id, key, questions, on.language, this.modelOf(scope))
+          if (kept.comment) await this.refreshed(reader.project)
+          return kept
+        } catch (error) {
+          this.deps.log?.(`tasks: ${task}: the question refused in unattended mode was not put on the task: ${refusalText(error)}`)
+          return NOT_KEPT
+        }
+      },
     }
   }
 
