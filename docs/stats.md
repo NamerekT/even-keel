@@ -131,6 +131,9 @@ The `/stats` page, its server and rule changes. The collector and the database t
     of 7d window snapshots (`limit_snapshots` start on 2026-10-03).
   - The tile holds one number and "since <day>": up to 7 covered days the sum of shares, more — the weekly average; no
     snapshots — "no data", not 0 (`weeklyLimit` in `web/src/stats/format.ts`).
+  - A share that is not known is `null` all the way from the query, never 0: spend with no known share (all of it on a
+    machine elsewhere) is "no data" in the tile and the strip, a dash in the tip of the "% of limit" chart, an empty
+    cell in the task table. A sum with some shares known counts those alone; 0 % is only a period without spend.
   - For a period longer than 7 days, the folded "Limits by account" section lists weekly window peaks, with full
     wrapping account names and separate closed/ongoing columns (`period.windows`, `limitAccounts`).
 

@@ -503,7 +503,7 @@ export const en: Messages = {
     label: (project: string, days: number) => `${project} spend over ${days} days`,
     cost: 'Cost',
     limit: 'In weekly limits',
-    noSnapshots: 'no limit snapshots in 30 days',
+    noLimit: 'no data: the limit share for these 30 days is not known',
     since: (day: string) => ` since ${day}`,
     sessions: 'Sessions',
     median: 'Median task',

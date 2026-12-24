@@ -120,26 +120,31 @@ describe('weeklyLimit', () => {
   const always = { from: '2026-01-01', to: '2026-10-03' }
 
   it('sums a week or less and averages longer periods per week', () => {
-    expect(weeklyLimit(63, { from: '2026-09-27', to: '2026-10-03' }, always)).toEqual({ share: 63, perWeek: false, from: null, to: null })
-    expect(weeklyLimit(20, { from: '2026-10-03', to: '2026-10-03' }, always)).toEqual({ share: 20, perWeek: false, from: null, to: null })
-    expect(weeklyLimit(180, month, always)).toEqual({ share: 42, perWeek: true, from: null, to: null })
+    expect(weeklyLimit(63, 9, { from: '2026-09-27', to: '2026-10-03' }, always)).toEqual({ share: 63, perWeek: false, from: null, to: null })
+    expect(weeklyLimit(20, 9, { from: '2026-10-03', to: '2026-10-03' }, always)).toEqual({ share: 20, perWeek: false, from: null, to: null })
+    expect(weeklyLimit(180, 9, month, always)).toEqual({ share: 42, perWeek: true, from: null, to: null })
   })
 
   it('counts only the days covered by snapshots', () => {
-    expect(weeklyLimit(14, month, { from: '2026-10-03', to: '2026-10-03' })).toEqual({ share: 14, perWeek: false, from: '2026-10-03', to: null })
-    expect(weeklyLimit(100, month, { from: '2026-09-24', to: '2026-10-03' })).toEqual({ share: 70, perWeek: true, from: '2026-09-24', to: null })
-    expect(weeklyLimit(10, month, { from: '2026-08-01', to: '2026-09-10' })).toEqual({ share: 10, perWeek: false, from: null, to: '2026-09-10' })
+    expect(weeklyLimit(14, 9, month, { from: '2026-10-03', to: '2026-10-03' })).toEqual({ share: 14, perWeek: false, from: '2026-10-03', to: null })
+    expect(weeklyLimit(100, 9, month, { from: '2026-09-24', to: '2026-10-03' })).toEqual({ share: 70, perWeek: true, from: '2026-09-24', to: null })
+    expect(weeklyLimit(10, 9, month, { from: '2026-08-01', to: '2026-09-10' })).toEqual({ share: 10, perWeek: false, from: null, to: '2026-09-10' })
   })
 
-  it('is zero when snapshots cover the period without any share', () => {
-    expect(weeklyLimit(null, month, always)).toEqual({ share: 0, perWeek: true, from: null, to: null })
+  const none = { share: null, perWeek: false, from: null, to: null }
+
+  it('is zero when snapshots cover a period without spend', () => {
+    expect(weeklyLimit(null, 0, month, always)).toEqual({ share: 0, perWeek: true, from: null, to: null })
+  })
+
+  it('has no data when the spend has no known share', () => {
+    expect(weeklyLimit(null, 1100, month, always)).toEqual(none)
   })
 
   it('has no data without snapshots in the period', () => {
-    const none = { share: null, perWeek: false, from: null, to: null }
-    expect(weeklyLimit(null, month, null)).toEqual(none)
-    expect(weeklyLimit(null, month, { from: '2026-10-04', to: '2026-10-05' })).toEqual(none)
-    expect(weeklyLimit(null, month, { from: '2026-08-01', to: '2026-09-03' })).toEqual(none)
+    expect(weeklyLimit(null, 0, month, null)).toEqual(none)
+    expect(weeklyLimit(null, 0, month, { from: '2026-10-04', to: '2026-10-05' })).toEqual(none)
+    expect(weeklyLimit(null, 0, month, { from: '2026-08-01', to: '2026-09-03' })).toEqual(none)
   })
 })
 

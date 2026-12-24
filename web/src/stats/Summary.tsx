@@ -29,7 +29,7 @@ export function Tiles({ period, range }: { period: StatsPeriod; range: DayRange 
   const { current, previous } = period
   const change = costChange(current.cost, previous.cost)
   const days = dayCount(range)
-  const limit = weeklyLimit(current.limit, range, period.limits)
+  const limit = weeklyLimit(current.limit, current.cost, range, period.limits)
   const stuckShare = current.cost > 0 ? (current.stuckCost / current.cost) * 100 : null
   const stamp = stampOf(current, previous)
 

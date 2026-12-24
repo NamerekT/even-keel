@@ -142,7 +142,10 @@ function limitWindows(filter: StatsFilter, range: DayRange): StatsLimitWindow[] 
   })
 }
 
-function rows(filter: StatsFilter): { day: string; project: string; cost: number; sessions: number; limit: number }[] {
+/** `stats=unshared`: every project but `ABC` ran on a machine elsewhere, so its share of the limit is not known. */
+const unshared = (mode: string | null, project: string) => mode === 'unshared' && project !== 'ABC'
+
+function rows(filter: StatsFilter, mode: string | null): { day: string; project: string; cost: number; sessions: number; limit: number | null }[] {
   const today = localDay(new Date())
   const limitFrom = limitCoverage().from
   const list = []
@@ -158,7 +161,8 @@ function rows(filter: StatsFilter): { day: string; project: string; cost: number
       if (roll > profile.busy * (weekend ? 0.4 : 1)) continue
       const cost = Number((profile.weight * (0.3 + next() * 2.2) * factor).toFixed(2))
       const sessions = Math.max(1, Math.round(cost / 4 + next() * 2))
-      list.push({ day, project: profile.project, cost, sessions, limit: day >= limitFrom ? Number((cost * 0.11).toFixed(3)) : 0 })
+      const limit = day >= limitFrom && !unshared(mode, profile.project) ? Number((cost * 0.11).toFixed(3)) : null
+      list.push({ day, project: profile.project, cost, sessions, limit })
     }
   }
   return list.sort((a, b) => a.day.localeCompare(b.day) || a.project.localeCompare(b.project))
@@ -167,7 +171,7 @@ function rows(filter: StatsFilter): { day: string; project: string; cost: number
 export function fakeHistory(mode: string | null, filter: StatsFilter): StatsAnswer<StatsHistory> {
   const failed = failure<StatsHistory>(mode)
   if (failed !== null) return failed
-  const list = mode === 'empty' ? [] : rows(filter)
+  const list = mode === 'empty' ? [] : rows(filter, mode)
   const totals = new Map<string, number>()
   for (const row of list) totals.set(row.project, (totals.get(row.project) ?? 0) + row.cost)
   const projects = [...totals].sort((a, b) => b[1] - a[1]).map(([project]) => project)
@@ -192,14 +196,14 @@ function totals(list: ReturnType<typeof rows>, range: DayRange): StatsTotals {
   const within = list.filter((row) => row.day >= range.from && row.day <= range.to)
   const cost = within.reduce((sum, row) => sum + row.cost, 0)
   const sessions = within.reduce((sum, row) => sum + row.sessions, 0)
-  const limit = within.reduce((sum, row) => sum + row.limit, 0)
+  const shares = within.flatMap((row) => row.limit ?? [])
   return {
     cost,
     messages: Math.round(cost * 17),
     sessions,
     tasks: Math.round(within.filter((row) => TRACKED.includes(row.project)).length / 3),
     unpriced: 0,
-    limit: within.length === 0 ? null : limit,
+    limit: shares.length === 0 ? null : shares.reduce((sum, each) => sum + each, 0),
     stuckCost: cost * 0.13,
   }
 }
@@ -227,7 +231,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
   const failed = failure<StatsPeriod>(mode)
   if (failed !== null) return failed
   const chosen = query.projects === null ? null : new Set(query.projects)
-  const list = (mode === 'empty' ? [] : rows(query)).filter((row) => chosen === null || chosen.has(row.project))
+  const list = (mode === 'empty' ? [] : rows(query, mode)).filter((row) => chosen === null || chosen.has(row.project))
   const range = { from: query.from, to: query.to }
   const current = totals(list, range)
   const next = random(dayCount(range) * 131 + list.length)
@@ -261,7 +265,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
         // Every third task had an agent that went cold under it (BTN-1530).
         agentMisses: index % 3 === 1 ? 1 + (index % 4) : 0,
         agentMissCost: index % 3 === 1 ? paid * 0.04 : null,
-        limit: (cost / count) * 0.11,
+        limit: unshared(mode, project) ? null : (cost / count) * 0.11,
         sessions,
         relays: next() > 0.8 ? 1 : 0,
         checkpoints: sessions > 3 ? sessions - 2 : 0,
@@ -287,7 +291,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
     .filter(([project]) => TRACKED.includes(project))
     .map(([project, cost]) => {
       const count = 1 + Math.floor(talk() * 6)
-      return { project, chats: count, sessions: count + Math.floor(talk() * 2), cost: cost * (0.02 + talk() * 0.06), limit: cost * 0.005 }
+      return { project, chats: count, sessions: count + Math.floor(talk() * 2), cost: cost * (0.02 + talk() * 0.06), limit: unshared(mode, project) ? null : cost * 0.005 }
     })
     .sort((a, b) => b.cost - a.cost)
 

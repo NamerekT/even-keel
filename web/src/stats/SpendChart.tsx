@@ -28,7 +28,8 @@ function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   return [ref, width]
 }
 
-export function formatMetric(value: number, metric: Metric): string {
+export function formatMetric(value: number | null, metric: Metric): string {
+  if (value === null) return '—'
   if (metric === 'cost') return formatUsd(value)
   if (metric === 'limit') return value === 0 ? '0 %' : formatShare(value)
   return String(Math.round(value))
@@ -71,8 +72,8 @@ export function SpendChart({
   const [hoveredMark, setHoveredMark] = useState<string | null>(null)
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null)
   const { buckets, series } = data
-  const max = Math.max(0, ...buckets.map((each) => each.total))
-  const total = buckets.reduce((sum, each) => sum + each.total, 0)
+  const max = Math.max(0, ...buckets.map((each) => each.total ?? 0))
+  const unknown = buckets.some((each) => each.total === null)
   const [plot, width] = useWidth<HTMLDivElement>()
   const labels = width === 0 ? MAX_LABELS : Math.max(2, Math.min(MAX_LABELS, Math.floor(width / LABEL_WIDTH)))
   const every = Math.ceil(buckets.length / labels)
@@ -117,7 +118,7 @@ export function SpendChart({
           <span>0</span>
         </div>
         <div className="chart__columns spend__columns">
-          {total === 0 && <p className="chart__empty">{t.stats.spend.empty}</p>}
+          {max === 0 && <p className="chart__empty">{unknown ? t.stats.summary.noLimit : t.stats.spend.empty}</p>}
           {buckets.map((row, index) => {
             const title = bucketTitle(row.bucket, step, range)
             const side = index < buckets.length / 2 ? 'right' : 'left'
@@ -142,12 +143,11 @@ export function SpendChart({
                 onBlur={() => setHovered(null)}
               >
                 <div className="chart__track">
-                  <div className="chart__stack" style={{ height: max === 0 ? 0 : `${(row.total / max) * 100}%` }}>
-                    {series.map((each, at) =>
-                      row.values[at]! > 0 ? (
-                        <span key={each.key} className="chart__segment" style={{ ...seriesStyle(each.slot), flexGrow: row.values[at] }} />
-                      ) : null,
-                    )}
+                  <div className="chart__stack" style={{ height: max === 0 ? 0 : `${((row.total ?? 0) / max) * 100}%` }}>
+                    {series.map((each, at) => {
+                      const value = row.values[at] ?? 0
+                      return value > 0 ? <span key={each.key} className="chart__segment" style={{ ...seriesStyle(each.slot), flexGrow: value }} /> : null
+                    })}
                   </div>
                 </div>
                 {places.map(({ mark, offset }) => {
@@ -176,7 +176,7 @@ export function SpendChart({
                   <div className={`chart__tip chart__tip--${side}`} role="tooltip">
                     <strong>{title}</strong>
                     {series.map((each, at) => ({ each, value: row.values[at]! }))
-                      .filter(({ value }) => value > 0)
+                      .filter(({ value }) => value === null || value > 0)
                       .reverse()
                       .map(({ each, value }) => (
                         <span key={each.key} className="chart__tip-row" style={seriesStyle(each.slot)}>

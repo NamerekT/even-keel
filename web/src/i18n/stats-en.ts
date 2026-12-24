@@ -99,7 +99,7 @@ export const statsEN: Messages['stats'] = {
       answers: forms('answer', 'answers'),
       stuck: 'Spent stuck',
       stuckNote: 'answers inside stuck spans',
-      noLimit: 'no data: no limit snapshots in the period',
+      noLimit: 'no data: limit share unknown',
       from: (day: string) => `from ${day}`,
       to: (day: string) => `to ${day}`,
       perWeek: (span: string) => `weekly average${span && ` ${span}`}`,

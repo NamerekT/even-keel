@@ -17,7 +17,8 @@ export interface PeriodQuery extends StatsFilter {
   projects: string[] | null
 }
 
-export type StatsCell = [day: number, project: number, cost: number, sessions: number, limit: number]
+/** `limit` is the share of a weekly limit; `null` — not known. */
+export type StatsCell = [day: number, project: number, cost: number, sessions: number, limit: number | null]
 
 // Local days, inclusive, from the first to the last snapshot of the weekly limit.
 export interface LimitCoverage {
@@ -140,7 +141,7 @@ export interface StatsChatRow {
   sessions: number
   /** As paid, like `StatsTaskRow.cost`. */
   cost: number
-  /** The share of a weekly limit; `null` — no limit snapshots. */
+  /** The share of a weekly limit; `null` — not known. */
   limit: number | null
 }
 

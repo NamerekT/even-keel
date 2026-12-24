@@ -98,7 +98,7 @@ export const statsRU = {
       answers: forms('ответ', 'ответа', 'ответов'),
       stuck: 'Ушло на буксование',
       stuckNote: 'ответы внутри отрезков застревания',
-      noLimit: 'нет данных: снимков лимита за период нет',
+      noLimit: 'нет данных: доля лимита неизвестна',
       from: (day: string) => `с ${day}`,
       to: (day: string) => `по ${day}`,
       perWeek: (span: string) => `в среднем за неделю${span && ` ${span}`}`,

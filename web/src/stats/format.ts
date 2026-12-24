@@ -95,12 +95,13 @@ export interface WeeklyLimit {
   to: string | null
 }
 
-// share is the sum of the limit shares in the range; only the days covered by limit snapshots count,
+// share is the sum of the known limit shares in the range, null when none is known: with spend (cost) that is no data,
+// without it zero. Only the days covered by limit snapshots count,
 // from and to are set where the coverage starts after or ends before the range.
-export function weeklyLimit(share: number | null, range: DayRange, limits: LimitCoverage | null): WeeklyLimit {
+export function weeklyLimit(share: number | null, cost: number, range: DayRange, limits: LimitCoverage | null): WeeklyLimit {
   const from = limits === null || limits.from < range.from ? range.from : limits.from
   const to = limits === null || limits.to > range.to ? range.to : limits.to
-  if (limits === null || from > to) return { share: null, perWeek: false, from: null, to: null }
+  if (limits === null || from > to || (share === null && cost > 0)) return { share: null, perWeek: false, from: null, to: null }
   const days = dayCount({ from, to })
   const total = share ?? 0
   return {
