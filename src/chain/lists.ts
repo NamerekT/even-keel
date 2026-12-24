@@ -122,6 +122,14 @@ export class TaskLists {
     return backlog.length > 0 ? notice('chain.emptyStatus', {}) : notice('chain.emptyNone', {})
   }
 
+  /** The status before the chain the task waits in with the question label on; `undefined` — it is not parked so. */
+  parkedIn(project: string, id: string): string | undefined {
+    const task = this.listed.get(project)?.find((each) => each.id === id)
+    if (task === undefined || !task.question) return undefined
+    const rules = this.deps.rules(project, id)
+    return isActive(rules, task.status) || isTerminal(rules, task.status) ? undefined : task.status.name
+  }
+
   waitingIds(project: string): string[] {
     return (this.waiting.get(project) ?? []).map((task) => task.id)
   }

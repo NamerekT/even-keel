@@ -73,7 +73,7 @@ The unit suite's pool, workers and speed are in [tests.md](../tests.md), "The un
 - `labels`: a task's run (BTN-983), `run.modelWithoutProvider`, `chain.unknownModel` before any launch, `chain.requiredLabels` with `task/ready`/`task/unready`, `task/labels` and `task.relabelFailed`.
 - `statuses`: `statusMoves.start`; a refused `complete` retried every 30 s; parents closed after their subtasks (BTN-1235); Backlog → ready taken in; a tracker failing every read.
 - `turns`: "New session" on a quiet turn around `TURN_RESTART_MS` and `TURN_HANG_MS`; `NO CHANGES:` (BTN-637) and `CHECKPOINT:` (BTN-959) on a turn that ended in `shell`.
-- `plain`: a project without git (BTN-883) — two tasks in one folder closed by their marks; "Stop after the turn" (BTN-1044); a start after "Stop" closing a marked ended session without a second launch.
+- `plain`: a project without git (BTN-883) — two tasks in one folder closed by their marks; "Stop after the turn" (BTN-1044); a start after "Stop" closing a marked ended session without a second launch; a task parked with a question left open in spite of its mark and run anew once answered (BTN-2409).
 - `cleanup`: `project.removeBlocked` while the chain and its session live; on Windows, a worktree path past 260 characters removed.
 - `ci`: the next task only on a green push; a queued run past `STUCK_MS` (BTN-719); a run kept watched through a failed poll (EKR-136); `commands.afterGreen` once per green push (BTN-707); a remote added while running (BTN-685).
 - `check` (EKR-103): `commands.check` with no CI — `main` checked in the next task's place, or green by the hook's report.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { textNotice } from '../notice/notice.js'
-import { done, setup, task, type SetupOptions } from './dispatcher.fixture.js'
+import { fakeTask } from '../tracker/fixture.js'
+import { backlog, done, setup, task, type SetupOptions } from './dispatcher.fixture.js'
 import type { UnchangedDeps } from './model.js'
 import type { HandoffSession } from './relay.js'
 
@@ -30,10 +31,11 @@ function plain(options: SetupOptions = {}) {
     accept: async (_project, id) => {
       if (tracker.down) throw textNotice('the tracker is down')
       accepted.push(id)
+      context.tracker.ABC = [task(id, done), task('ABC-2')]
     },
   }
   const context = setup({ plain: true, unchanged, ...options })
-  context.tracker.ABC = [task('ABC-1', done), task('ABC-2')]
+  context.tracker.ABC = [task('ABC-1'), task('ABC-2')]
   context.dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
   return { ...context, accepted, tracker }
 }
@@ -222,5 +224,64 @@ describe('Dispatcher starting on a task whose last session ended with the mark (
     await settled(dispatcher)
     expect(accepted).toEqual([])
     expect(launched).toEqual(['ABC/ABC-1', 'ABC/ABC-1'])
+  })
+
+  // The mark stays the last word of the finished session: once the question is answered it must not close the task.
+  it('launches anew when the marked session had parked the task with a question, once it is back (BTN-2409)', async () => {
+    const { dispatcher, launched, accepted, handoffs, clock } = plain()
+    dispatcher.start('ABC')
+    await dispatcher.idle()
+    dispatcher.stop('ABC')
+    await dispatcher.idle()
+    handoffs['ABC-1'] = marked()
+    clock.now = new Date(clock.now.getTime() + 60_000)
+    dispatcher.setTasks('ABC', [fakeTask('ABC-1', { status: backlog, labels: ['Question'], question: true }), task('ABC-2')])
+    await dispatcher.idle()
+
+    dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+    dispatcher.start('ABC')
+    await settled(dispatcher)
+    expect(accepted).toEqual([])
+    expect(launched).toEqual(['ABC/ABC-1', 'ABC/ABC-1'])
+  })
+
+  it.each([
+    ['without git', true],
+    ['with git', false],
+  ])('hands the parked task of a session that lives on to a new one, in a project %s (BTN-2409)', async (_kind, withoutGit) => {
+    const { dispatcher, accepted, handoffs, live, relays, clock } = plain({ plain: withoutGit })
+    dispatcher.start('ABC')
+    await dispatcher.idle()
+    dispatcher.stop('ABC')
+    await dispatcher.idle()
+    handoffs['ABC-1'] = marked()
+    live['ABC-1'] = 'session-1'
+    clock.now = new Date(clock.now.getTime() + 60_000)
+    dispatcher.setTasks('ABC', [fakeTask('ABC-1', { status: backlog, labels: ['Question'], question: true }), task('ABC-2')])
+    await dispatcher.idle()
+
+    dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+    dispatcher.start('ABC')
+    await settled(dispatcher)
+    expect(accepted).toEqual([])
+    expect(relays).toMatchObject([{ task: 'ABC-1', reason: 'returned' }])
+  })
+
+  it('closes the task by a mark its session gave after the task was parked (BTN-2409)', async () => {
+    const { dispatcher, accepted, handoffs, clock } = plain()
+    dispatcher.start('ABC')
+    await dispatcher.idle()
+    dispatcher.stop('ABC')
+    await dispatcher.idle()
+    handoffs['ABC-1'] = marked()
+    clock.now = new Date(clock.now.getTime() + 60_000)
+    dispatcher.setTasks('ABC', [fakeTask('ABC-1', { status: backlog, labels: ['Question'], question: true }), task('ABC-2')])
+    await dispatcher.idle()
+
+    dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+    handoffs['ABC-1'] = { ...marked(), lastReplyAt: '2026-09-26T12:05:00.000Z' }
+    dispatcher.start('ABC')
+    await settled(dispatcher)
+    expect(accepted).toEqual(['ABC-1'])
   })
 })

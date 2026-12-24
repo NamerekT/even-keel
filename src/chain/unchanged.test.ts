@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Changes } from '../git/types.js'
 import { textNotice, fail } from '../notice/notice.js'
 import { MESSAGE_LIMIT } from '../sessions/transcript.js'
-import { done, setup, task, type SetupOptions } from './dispatcher.fixture.js'
+import { fakeTask } from '../tracker/fixture.js'
+import { backlog, done, setup, task, type SetupOptions } from './dispatcher.fixture.js'
+import type { Task } from '../tracker/model.js'
 import { emptyChainState, type ChainState } from './dispatcher.js'
 import type { ReviewDeps, UnchangedDeps } from './model.js'
 import { PROMPTS } from './prompts.js'
@@ -46,9 +48,14 @@ function tracker(changes: () => Changes = () => ({ ahead: 0, files: 0 })) {
 }
 
 async function running(unchanged: UnchangedDeps, session: HandoffSession = handoff(), options: SetupOptions = {}) {
-  const context = setup({ state: runningState(), live: { 'ABC-1': 'old-session' }, unchanged, ...options })
+  const closes = <Rest extends unknown[]>(close: (project: string, id: string, ...rest: Rest) => Promise<void>) => async (project: string, id: string, ...rest: Rest) => {
+    await close(project, id, ...rest)
+    context.tracker.ABC = [task(id, done), task('ABC-2')]
+  }
+  const closing = { ...unchanged, complete: closes(unchanged.complete), accept: closes(unchanged.accept) }
+  const context = setup({ state: runningState(), live: { 'ABC-1': 'old-session' }, unchanged: closing, ...options })
   context.handoffs['ABC-1'] = session
-  context.tracker.ABC = [task('ABC-1', done), task('ABC-2')]
+  context.tracker.ABC = [task('ABC-1'), task('ABC-2')]
   context.dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
   await context.dispatcher.idle()
   // The tracker's read after `complete` queues the chain's next step.
@@ -224,5 +231,51 @@ describe('Dispatcher on a marked task of a project without git', () => {
     expect(finished).toEqual([])
     expect(launched).toEqual([])
     expect(dispatcher.state.active[0]).toMatchObject({ paused: true, current: { task: 'ABC-1' }, error: { code: 'chain.unchangedNotCompleted' } })
+  })
+})
+
+describe('Dispatcher on a marked task its session has parked with a question (BTN-2409)', () => {
+  const parked = fakeTask('ABC-1', { status: backlog, labels: ['Question'], question: true })
+
+  /** The chain's list is older than the parking, as when the turn ends between two reads; `read` is what the tracker has now. */
+  async function marked(read: Task, plain: boolean, changes: Changes = { ahead: 0, files: 0 }) {
+    const closed: string[] = []
+    const marks = tracker(() => changes)
+    marks.deps.complete = async (_project, id) => void closed.push(id)
+    marks.deps.accept = async (_project, id) => void closed.push(id)
+    const context = setup({ state: runningState(), live: { 'ABC-1': 'old-session' }, unchanged: marks.deps, plain })
+    context.handoffs['ABC-1'] = handoff()
+    context.tracker.ABC = [read, task('ABC-2')]
+    context.dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+    await context.dispatcher.idle()
+    await context.dispatcher.idle()
+    return { ...context, closed }
+  }
+
+  it.each([
+    ['without git', true],
+    ['with git', false],
+  ])('leaves it open and goes on to the next one, in a project %s', async (_kind, plain) => {
+    const { closed, launched, finished, dispatcher, log } = await marked(parked, plain)
+    expect(closed).toEqual([])
+    expect(finished).toEqual([])
+    expect(launched).toEqual(['ABC/ABC-2'])
+    expect(dispatcher.state.active[0]).toMatchObject({ paused: false, current: { task: 'ABC-2' } })
+    expect(log).toContain('chain: ABC-1 is marked as done, but it waits in Backlog with a question; the mark does not close it')
+  })
+
+  it('does not tell its session of the commits left on the branch', async () => {
+    const { closed, relays, launched } = await marked(parked, false, { ahead: 2, files: 0 })
+    expect(relays).toEqual([])
+    expect(closed).toEqual([])
+    expect(launched).toEqual(['ABC/ABC-2'])
+  })
+
+  it.each([
+    ['in Backlog without the label', task('ABC-1', backlog)],
+    ['at work with the label', fakeTask('ABC-1', { labels: ['Question'], question: true })],
+  ])('closes a marked task %s as before', async (_kind, read) => {
+    expect((await marked(read, true)).closed).toEqual(['ABC-1'])
+    expect((await marked(read, false)).closed).toEqual(['ABC-1'])
   })
 })

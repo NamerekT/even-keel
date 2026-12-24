@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ends, Gate, parked } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
+import { BACKLOG, TODO } from './tracker.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
 
 describe('a project without git', { timeout: scaled(60_000) }, () => {
@@ -126,6 +127,37 @@ describe('a project without git', { timeout: scaled(60_000) }, () => {
     expect(stopped).toBeLessThan(second)
     expect(launches().map((call) => call.cwd)).toEqual([folder, folder])
     expect(run.board.status('ABC-1')).toBe('Todo')
+  })
+
+  // The turn ends before the tracker is read again, so the chain's list still has the task at work.
+  it('leaves a task its session parked with a question open in spite of TASK DONE, and runs it anew once answered (BTN-2409)', async () => {
+    run.board.add('ABC-1')
+    run.board.add('ABC-2')
+    run.agent.script(
+      'ABC-1',
+      async ({ task }) => {
+        run.board.reply(task, 'Which of the two sources?')
+        run.board.label(task, 'Question')
+        run.board.move(task, BACKLOG)
+        return { noChanges: 'the question is in the comments' }
+      },
+      ends({ noChanges: 'the first answer' }),
+    )
+    run.agent.script('ABC-2', ends({ noChanges: 'the second answer' }))
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.board.status('ABC-2') === 'Done', 'ABC-2 done')
+    expect(run.board.status('ABC-1')).toBe('Backlog')
+    expect(run.board.commentsOf('ABC-1')).toEqual(['Which of the two sources?'])
+
+    run.board.reply('ABC-1', 'The second one.')
+    run.board.label('ABC-1')
+    run.board.move('ABC-1', TODO)
+    await run.pass(60_000)
+    if (run.service.dispatcher.state.active.length === 0) await run.startChain(PROJECT_ID)
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(launches().map((call) => call.task)).toEqual(['ABC-1', 'ABC-2', 'ABC-1'])
+    expect(run.board.commentsOf('ABC-1').join('\n')).toContain('the first answer')
   })
 
   // BTN-1044: only the dispatcher closes a task here, so "Stop after the turn" must not skip the mark.
