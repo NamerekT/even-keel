@@ -6,6 +6,7 @@ import { isTransientError } from '../sessions/transient.js'
 import { withResetIn } from '../limits/reset.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, notice } from '../notice/notice.js'
+import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
   checkpointOf,
@@ -295,10 +296,16 @@ class SessionFold {
       const exit = state.exitCode ?? record(state.metadata)?.exit
       line.ended = callEnd(line.detail, state.status === 'error' || (typeof exit === 'number' && exit !== 0), output)
     }
-    if (this.whole && this.results) {
+    const open = last && (state.status === 'running' || state.status === 'pending')
+    if (this.whole) {
       const output = typeof state.output === 'string' ? state.output : typeof state.error === 'string' ? state.error : undefined
-      if (output !== undefined) line.result = output.trim()
-      line.input = input
+      if (this.results) {
+        if (output !== undefined) line.result = output.trim()
+        line.input = input
+      }
+      // A finished call may have no answer of its own (`nestedCalls`): it is not waiting, so it stays a plain call.
+      const secret = open || output !== undefined ? secretLineOf(name, input, open ? undefined : output) : undefined
+      if (secret !== undefined) line.secret = secret
     }
     if (state.status === 'completed') this.asks.called(typeof part.callID === 'string' ? part.callID : row.id, name, input, this.whole ? line : undefined)
     this.addAction(line)
@@ -310,7 +317,7 @@ class SessionFold {
     // the output itself is never read, so a tool that prints the mark from a file fakes no message.
     const mail = record(record(state.metadata)?.evenKeel)?.mail
     if (typeof mail === 'string') this.pushMail(at, mail)
-    if (last && (state.status === 'running' || state.status === 'pending')) this.turnTool = line.text
+    if (open) this.turnTool = line.text
     if (this.whole && state.status === 'error') {
       this.addFeed({ at, kind: 'failed', text: failureText(typeof state.error === 'string' ? state.error : ''), ...(typeof part.callID === 'string' ? { tool: part.callID } : {}) })
     }

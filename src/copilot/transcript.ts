@@ -5,6 +5,7 @@ import { mailIn, type DeliveredMail } from '../sessions/mail.js'
 import { tookOf } from '../sessions/took.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
+import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
   checkpointOf,
@@ -216,7 +217,7 @@ export class CopilotFold {
         this.pushError(at, data)
         return
       case 'abort':
-        this.running.clear()
+        this.endCalls()
         return
       case 'hook.end': {
         // Written on `postToolUse`; on `preToolUse` (1.0.105) the end holds no output and `mail` stands in.
@@ -305,7 +306,7 @@ export class CopilotFold {
   private pushPrompt(at: string, text: string): void {
     if (this.pushMail(at, text)) return
     this.turnStartedAt = at
-    this.running.clear()
+    this.endCalls()
     this.checkpoint = null
     this.pullRequest = null
     this.noChanges = null
@@ -313,6 +314,12 @@ export class CopilotFold {
     this.askCalls.clear()
     const line = userLine(at, text, this.asks.take(), this.whole)
     if (line !== null) this.addFeed(line)
+  }
+
+  /** The turn is over for the calls not completed: none is open, no secret request of theirs awaits an answer. */
+  private endCalls(): void {
+    this.running.clear()
+    for (const line of this.callLines.values()) delete line.secret
   }
 
   private pushMessage(at: string, data: Json): void {
@@ -357,6 +364,8 @@ export class CopilotFold {
       else if (name.startsWith('mcp__') && name.endsWith('get_issue')) this.advanceStage('task')
       if (this.whole) Object.assign(line, callFacts(name, input, size ?? sizeOf(tool, record(call.arguments) ?? {})), id === undefined ? {} : { tool: id })
       if (this.whole && this.extras.results === true) line.input = input
+      const secret = this.whole ? secretLineOf(name, input) : undefined
+      if (secret !== undefined) line.secret = secret
       this.addAction(line)
       if (id !== undefined) this.running.set(id, line.text)
       if (id !== undefined && isAskCall(name)) this.askCalls.set(id, { name, input, line })
@@ -383,6 +392,11 @@ export class CopilotFold {
         call.ended = callEnd(call.detail, data.success === false || (typeof exit === 'number' && exit !== 0), resultOf(data))
       }
       if (this.extras.results === true) call.result = resultOf(data).trim()
+      if (call.secret !== undefined) {
+        const secret = secretLineOf(call.name ?? '', { name: call.secret.name }, resultOf(data))
+        if (secret === undefined) delete call.secret
+        else call.secret = secret
+      }
     }
     if (id !== undefined) this.runStarts.delete(id)
     if (!this.whole || data.success !== false) return
@@ -396,7 +410,7 @@ export class CopilotFold {
     const transient = isTransientError(`${message} ${data.errorType ?? ''} ${data.errorCode ?? ''}`)
     const kind = data.errorCode === 'billing_not_configured' || CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : (known ?? (LIMIT_TEXT.test(brief) ? 'limit' : 'error'))
     this.apiError = { kind, text: brief, at }
-    this.running.clear()
+    this.endCalls()
     this.addAction({ at, kind: 'error', text: brief })
   }
 

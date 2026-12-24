@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
+import { SECRET_TOOL } from '../secret-requests/outcome.js'
 import type { TranscriptImage } from '../sessions/entry.js'
 import { hasTable, imageV2, inV2, readImage, responsesV2, rowsV2, sessionsV2, stampV2, subagentsV2, turnsV2, type StoredImage } from './db-v2.js'
 import { databaseFile } from './home.js'
@@ -9,7 +10,7 @@ import type { MessageRow, PartRow } from './transcript.js'
  * Reads of an account's `opencode.db` (SQLite in WAL mode, written by every OpenCode process of the account): each read
  * opens the file read-only and closes it at once, so Even Keel never holds it. A tool's output and metadata are left
  * in the file: the feed needs neither, and they make most of a part's size; a shell call's output keeps only its end
- * (`state.outputTail`), for the panel of checks. Only the chat's message the `agent-bridge`
+ * (`state.outputTail`), for the panel of checks, and a secret request its answer. Only the chat's message the `agent-bridge`
  * package's plugin kept in the metadata before BTN-1323, `evenKeel.mail`, and a count of image attachments are read; a
  * text part, the plugin's posted message with its `metadata` among them, is read whole. Images themselves
  * are read separately by session and call id, without depending on the original file.
@@ -36,15 +37,18 @@ const partData = (stripped: string) => `case when ${MAIL} is null then ${strippe
   else json_set(${stripped}, '$.state.metadata', json_object('evenKeel', json_object('mail', ${MAIL}))) end`
 const OUTPUT = `json_extract(data, '$.state.output')`
 const STRIPPED = `json_remove(data, '$.state.output', '$.state.metadata', '$.state.attachments')`
+const WITH_OUTPUT = `json_remove(data, '$.state.metadata', '$.state.attachments')`
 /**
  * A shell call keeps its output's last 4,000 characters as `state.outputTail` and the exit code its tool put in the
- * metadata as `state.exitCode`: the panel of checks shows them (BTN-1304).
+ * metadata as `state.exitCode`: the panel of checks shows them (BTN-1304). A secret request keeps its answer, which
+ * never holds the value: the feed's line is read from it (BTN-2404).
  */
 const PART_DATA = partData(`case when json_extract(data, '$.tool') = 'bash' and json_type(data, '$.state.output') = 'text'
   then json_set(${STRIPPED}, '$.state.outputTail', substr(${OUTPUT}, -4000), '$.state.exitCode', json_extract(data, '$.state.metadata.exit'))
+  when json_extract(data, '$.tool') like '%${SECRET_TOOL}' then ${WITH_OUTPUT}
   else ${STRIPPED} end`)
 /** A part with its tool's output, for the logbook's read of results (BTN-1879). */
-const PART_WITH_OUTPUT = partData(`json_remove(data, '$.state.metadata', '$.state.attachments')`)
+const PART_WITH_OUTPUT = partData(WITH_OUTPUT)
 const IMAGE_TYPE = `json_extract(attachment.value, '$.mime')`
 const IMAGE_URL = `json_extract(attachment.value, '$.url')`
 const IMAGE_HEADER = `('data:' || ${IMAGE_TYPE} || ';base64,')`

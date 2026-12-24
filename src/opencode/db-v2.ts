@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
+import { SECRET_TOOL } from '../secret-requests/outcome.js'
 import type { TranscriptImage } from '../sessions/entry.js'
 import type { ResponseRow, SessionInfo, SessionRows, SubagentRows, TurnRow } from './db.js'
 import { errorV1 } from './errors-v2.js'
@@ -75,10 +76,13 @@ export function rowsV2(db: DatabaseSync, sessionId: string, results: boolean): S
   const prompts = stored.flatMap(({ id, type, at, data }): PartRow[] => (type === 'user' ? [promptPart(id, at, data)] : []))
   const shell = `json_extract(p.data, '$.name') in ('bash', 'shell')`
   const program = `json_extract(p.data, '$.name') = 'execute'`
+  // The feed's line of a secret request is read from its answer (BTN-2404); a step moved from 1.x has the call itself.
+  const secret = `(json_extract(p.data, '$.name') like '%${SECRET_TOOL}' or ${program} and json_extract(p.data, '$.state.metadata.toolCalls') like '%${SECRET_TOOL}"%')`
   const parts = db
     .prepare(
       `${PARTS} select p.message, p.ordinal, p.at, json_remove(p.data, '$.native', '$.state.content', '$.state.metadata') as data,
-              case when ${results ? '1' : shell} then ${results ? TEXTS : `substr(${TEXTS}, -4000)`} end as output,
+              case when ${results ? '1' : secret} then ${TEXTS} end as output,
+              case when ${results ? '0' : shell} then substr(${TEXTS}, -4000) end as tail,
               case when ${shell} then json_extract(p.data, '$.state.metadata.exit') end as exit,
               case when ${program} then json_extract(p.data, '$.state.metadata.toolCalls') end as calls,
               case when ${program} and json_extract(p.data, '$.state.metadata.error') then substr(${TEXTS}, 1, 4000) end as failure,
@@ -87,7 +91,7 @@ export function rowsV2(db: DatabaseSync, sessionId: string, results: boolean): S
          from parts p order by p.message, p.ordinal`,
     )
     .all({ session: sessionId }) as unknown as StoredPart[]
-  return { messages, parts: [...prompts, ...parts.flatMap((part) => partRows(part, results))], stamp: stampV2(db, sessionId) }
+  return { messages, parts: [...prompts, ...parts.flatMap(partRows)], stamp: stampV2(db, sessionId) }
 }
 
 interface StoredPart {
@@ -96,6 +100,8 @@ interface StoredPart {
   at: number
   data: string
   output: string | null
+  /** The end of a shell call's output, when the whole of it is not asked for. */
+  tail: string | null
   exit: number | null
   /** The calls the program of `execute` made, as JSON. */
   calls: string | null
@@ -109,7 +115,7 @@ interface StoredPart {
  * A part as 1.x writes it: the tool's name and call under its keys, the output as text, the times inside the state; the
  * program of `execute` — as the calls it made (`nestedCalls`).
  */
-function partRows({ message, ordinal, at, data, output, exit, calls, failure, mail, images }: StoredPart, results: boolean): PartRow[] {
+function partRows({ message, ordinal, at, data, output, tail, exit, calls, failure, mail, images }: StoredPart): PartRow[] {
   const row = { id: `${message}:${String(ordinal).padStart(6, '0')}`, message, at, images }
   const part = json(data)
   if (part.type !== 'tool') return [{ ...row, data }]
@@ -126,7 +132,8 @@ function partRows({ message, ordinal, at, data, output, exit, calls, failure, ma
       status: state.status === 'streaming' ? 'pending' : failure === null ? state.status : 'error',
       input: typeof state.input === 'object' ? state.input : {},
       ...(typeof refusal === 'string' ? { error: refusal } : {}),
-      ...(output === null ? {} : results ? { output } : { outputTail: output }),
+      ...(output === null ? {} : { output }),
+      ...(tail === null ? {} : { outputTail: tail }),
       ...(exit === null ? {} : { exitCode: exit }),
       ...(mail === null ? {} : { metadata: { evenKeel: { mail } } }),
       time: { start: time.ran ?? time.created, end: time.completed },
