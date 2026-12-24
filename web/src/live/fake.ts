@@ -58,7 +58,8 @@ import { withFakeStateDb } from './fakeStateDb.js'
 import { fakeChangelog } from './fakeChangelog.js'
 import { fakeAuthQuery, fakeDevicesChanged } from './fakeAuth.js'
 import { PAGE_TOKEN } from '../../../src/secrets/catalog.js'
-import { fakeChats, fakeDictation } from './fakeChats.js'
+import { fakeChats } from './fakeChats.js'
+import { fakeDictation, withFakeDictation } from './fakeDictation.js'
 import { FAKE_MENU } from './fakeMenu.js'
 import { fakeProfiles, fakeProfileStatuses, fakeProfilesQuery, fakeSaved } from './fakeProfiles.js'
 import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withProfileOff, withPublicSources, withScopeRefusal, withTemplateLabels, withTrackerDown } from './fakeTrackers.js'
@@ -315,8 +316,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('projects') === 'one' && current.state !== null) current.state = withOneProject(current.state)
   // The demo's band (`running`) or its end card (`finished`) over ABC (BTN-776).
   if ((params.get('demo') === 'running' || params.get('demo') === 'finished') && current.state !== null) current.state.demo = { project: 'ABC', finished: params.get('demo') === 'finished' }
-  // The service transcribes the chat's recordings (BTN-1391); `quota`/`failed` refuse them, `slow` answers after 8 s.
-  if (params.has('dictation') && current.state !== null) current.state.dictation = params.get('dictation') !== 'off'
+  if (params.has('dictation') && current.state !== null) withFakeDictation(current.state, params.get('dictation')!)
   if (params.has('tally') && current.state !== null) {
     const mode = params.get('tally')
     current.state.tally = isTallyMode(mode) ? mode : null

@@ -199,6 +199,7 @@ const POSTS: Record<string, Declared> = {
   'launch/save': ['hub.settings'],
   'launch/remove': ['hub.settings'],
   'dictation/transcribe': ['hub.use'],
+  'dictation/live': ['hub.use'],
 
   'machines/addresses': ['hub.machines'],
   'machines/list': ['hub.machines'],
@@ -355,6 +356,8 @@ const POSTS: Record<string, Declared> = {
   // They name a watch, which `tab/watch` gave to this device alone (`TabWatches`).
   'tab/input': ['self'],
   'tab/files': ['self'],
+  // The same with a live dictation: `dictation/live` gave its name to this device alone.
+  'dictation/audio': ['self'],
 }
 
 const route = (method: 'GET' | 'POST', path: RegExp, action: Action, from: Need['from'] = 'path', ...by: Field[]) => ({ method, path, need: { action, by, from } })

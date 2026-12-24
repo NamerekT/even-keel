@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { language } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { base64Of, fallbackUntil, MAX_RECORDING_MS, recorderOf, recordingType } from './recording.js'
+import { base64Of, fallbackUntil, MAX_RECORDING_MS, microphoneProblem, recorderOf, recordingType, type MicrophoneProblem } from './recording.js'
 
 export type RecordingPhase = 'idle' | 'recording' | 'transcribing'
 
@@ -15,23 +15,22 @@ let browserUntil = 0
 /** Whether a press records for the service now: it transcribes, the browser records, and no refusal holds it back. */
 export const recordsNow = (dictation: boolean): boolean => dictation && RECORDER !== null && Date.now() >= browserUntil
 
-export const canRecord = RECORDER !== null
-
-/** Why the browser's microphone gave nothing, by the error of `getUserMedia`. */
-const microphoneProblem = (error: unknown): 'blocked' | 'noMicrophone' | 'failed' => {
-  const name = error instanceof DOMException ? error.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'blocked'
-  if (name === 'NotFoundError' || name === 'NotReadableError' || name === 'OverconstrainedError') return 'noMicrophone'
-  return 'failed'
+/** The service's model refused: the browser stands in for a while. */
+export const restRecording = (code: string): void => {
+  browserUntil = fallbackUntil(code, Date.now()) ?? browserUntil
 }
+
+export const canRecord = RECORDER !== null
 
 interface Recording {
   phase: RecordingPhase
   elapsed: number
   /** The service's refusal of the last recording, or the microphone's own problem. */
-  refusal: Notice | 'blocked' | 'noMicrophone' | 'failed' | null
+  refusal: Notice | MicrophoneProblem | null
   start(): void
   stop(): void
+  /** Another way of dictation begins: the refusal is of the past. */
+  forget(): void
 }
 
 /**
@@ -76,7 +75,7 @@ export function useRecording(write: (said: string) => void, sending: boolean): R
       if (answer.text !== '') said.current(answer.text)
     } catch (reason) {
       const notice = noticeOf(reason)
-      browserUntil = fallbackUntil(notice.code, Date.now()) ?? browserUntil
+      restRecording(notice.code)
       if (keep.current) setRefusal(notice)
     } finally {
       if (keep.current) setPhase('idle')
@@ -137,5 +136,5 @@ export function useRecording(write: (said: string) => void, sending: boolean): R
     }
   }
 
-  return { phase, elapsed, refusal, start: () => void start(), stop }
+  return { phase, elapsed, refusal, start: () => void start(), stop, forget: () => setRefusal(null) }
 }

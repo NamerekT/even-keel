@@ -143,7 +143,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('backup', 'backupKeep', () => t.shared.backupKeep, () => t.shared.backupKeepHint),
   entry('backup', 'memoryMirror', () => t.shared.memoryMirror, () => t.shared.memoryMirrorHint),
   entry('stats', 'tally', () => t.tally.where, () => t.tally.whereHint),
-  entry('stats', 'classifier', () => t.secrets.classifier, () => t.secrets.classifierHint, { parts: () => [t.secrets.llmUrl, t.secrets.llmKey, t.secrets.llmModel, t.secrets.llmDictation] }),
+  entry('stats', 'classifier', () => t.secrets.classifier, () => t.secrets.classifierHint, { parts: () => [t.secrets.llmUrl, t.secrets.llmKey, t.secrets.llmModel, t.secrets.llmDictation, t.secrets.googleKey] }),
   entry('stats', 'compare', () => t.shared.compare, () => t.shared.compareHint, { parts: () => [t.shared.minTasks, t.shared.minSessions, t.shared.days] }),
   entry('stats', 'otherBelow', () => t.shared.otherBelow, () => t.shared.otherBelowHint),
   entry('stats', 'moves', () => t.shared.moves, () => t.shared.movesHint),

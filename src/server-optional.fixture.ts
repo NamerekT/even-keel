@@ -42,6 +42,7 @@ export function optionalDeps(calls: unknown[][]): OptionalDeps {
     chats: all('chats'),
     chatMenu: call('chatMenu'),
     dictation: all('dictation'),
+    dictationLive: all('dictationLive'),
     history: all('history'),
     tabs: all('tabs'),
     secretUse: call('secretUse', Promise.resolve({ status: 200, body: { value: 'fake-secret' } })),

@@ -22,6 +22,8 @@ import { useFieldGlide } from './useFieldGlide.js'
 import { useReplies, type Replies } from './useReplies.js'
 
 interface BoxProps {
+  /** The chat's project, for its names in dictation. */
+  project?: string
   command: RefObject<CommandTextHandle | null>
   text: string
   files: File[]
@@ -44,7 +46,7 @@ interface BoxProps {
 }
 
 /** The field of a chat with its reply blocks, files, attach and command buttons and the send button: the same in an open and a shut chat. */
-export function ComposerBox({ command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given, replies: gathered, packages }: BoxProps) {
+export function ComposerBox({ project, command, text, files, sending, rows, onText, onFiles, onAttach, sendOff, busy, reason, sendTip, menu: given, replies: gathered, packages }: BoxProps) {
   const coarsePointer = useCoarsePointer()
   // A phone has no `/` button (BTN-1947): its row is "+", the field, the microphone and send; a typed `/` opens the menu.
   const narrow = useNarrow()
@@ -125,7 +127,7 @@ export function ComposerBox({ command, text, files, sending, rows, onText, onFil
             event.currentTarget.form?.requestSubmit()
           }}
         />
-        <DictateButton text={text} onText={onText} sending={sending} />
+        <DictateButton project={project} text={text} onText={onText} sending={sending} />
         <Tipped inline tip={tip ?? ''} off={!tip} acts={!sendOff}>
           <button
             type="submit"
@@ -187,6 +189,7 @@ export function ShutComposer({ owner, sessionId, mail, reason, status }: ShutPro
         )}
       </FoldPresence>
       <ComposerBox
+        project={owner.project}
         command={command}
         text={text}
         files={files}

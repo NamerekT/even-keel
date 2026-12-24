@@ -134,6 +134,10 @@ export const en = {
   'dictation.format': (p: { format: string }) => `This recording was not transcribed: the browser recorded it as ${p.format}, which the model does not take. Press the microphone again to dictate through the browser.`,
   'dictation.empty': () => 'The recording is empty: press the microphone and speak.',
   'dictation.tooLong': () => 'This recording is too long to send. Dictate in parts of up to two minutes.',
+  'dictation.liveQuota': () => 'Live dictation is off for a minute: Google’s quota is used up. Meanwhile the microphone works without it.',
+  'dictation.liveKey': () => 'Google refused the key of live dictation: check the Google key in Settings → Stats → Span classifier.',
+  'dictation.liveFailed': () => 'Live dictation is off for a few minutes: Google did not answer. Meanwhile the microphone works without it.',
+  'dictation.limit': () => 'Dictation stopped: Google hears up to ten minutes at a time. The text is in the field; press the microphone again to go on.',
   'chain.queueChanged': (p: { queue: string[] }) => `chain: the queue has changed, it is now ${list(p.queue) || 'empty'}`,
   'chain.queueHeldAway': (p: { name: string; machine: string; tasks: string[] }) =>
     `A place is free, but the chain waits: ${list(p.tasks)} stay with machine ${p.name}, which is off the link. Bring it back, or Reassign the tasks in the list below.`,

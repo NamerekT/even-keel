@@ -511,6 +511,8 @@ export interface EvenKeelState {
    * and key are set. Read live; absent or `false` — the browser's own recognition.
    */
   dictation?: boolean
+  /** The chat microphone's words come as they are said (BTN-1532): the Google key is set. Read live; it goes before `dictation`. */
+  dictationLive?: boolean
   /** The Huly client's install into the data folder (BTN-666) while it runs or after it failed; `null` — none. */
   hulyClient?: Notice | null
   updates: UpdatesView
