@@ -77,7 +77,8 @@
   white-space: nowrap;
 }
 
-/* The hint of a local site: more words than a banner has, so its button goes under them where the chat is narrow. */
+/* The hint of a local site, a refused dictation: more words than a banner has, so its button goes under them where the
+   chat is narrow. */
 .ui-band.chat-banner--offer {
   position: relative;
   flex-wrap: wrap;

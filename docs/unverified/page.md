@@ -173,8 +173,9 @@ With a Google key set the page sends the microphone's sound through the service 
 - The tokens: whether the stream's `usageMetadata` adds up or grows. The log line gives their sum and the number of messages; at 25 tokens a second of sound a sum far above that means it grows.
 - The words at the caret inside a text (BTN-2371), on a real phone: a tap on the microphone keeps the caret and the keyboard, and in Safari on an iPhone a field without the focus does not bring the keyboard up as the words are written into it. Headless Chromium, Firefox and WebKit kept both ([verified](../verified/page.md)).
 - An edit inside the open phrase while speaking: the later words are told apart by their count, so a phrase corrected into fewer or more words loses or repeats one.
+- The band of a refusal on a real phone (BTN-2372): with the keyboard up the field and its row of buttons stay in view under it, and **Open the setting** opens Settings → Stats. Seen in headless Chromium only, a 390×450 window standing in for the keyboard. The quickest refusal is a wrong **Google key**.
 
-**If it is wrong:** no word appears, a word is lost or written twice, or the tip names an error; press **Remove** under **Google key** in Settings → Stats, and the microphone works as before.
+**If it is wrong:** no word appears, a word is lost or written twice, or the tip (on a phone the band over the field) names an error; press **Remove** under **Google key** in Settings → Stats, and the microphone works as before.
 
 ## The microphone's key in a real browser (BTN-2370)
 
