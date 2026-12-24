@@ -3,7 +3,7 @@ import { liveRuns, markOf, pidAlive, writeMark, type LiveRun, type QueuePlace } 
 
 /** A run of at least this many test files is large; what stands on each side of it is in docs/tests.md, "Large runs wait for each other". */
 export const LARGE_RUN_FILES = 40
-/** The merge check gives a command 20 minutes and the hook 30 (`plugins/agent-bridge/hooks`): the wait and the suite fit into both. */
+/** The merge check gives a command 20 minutes and the hook 30 (`plugins/agent-bridge/hooks`): the wait and a suite of 5-8 minutes fit into both, a suite slowed to 16 does not fit into the first. */
 export const MAX_WAIT_MS = 10 * 60_000
 const POLL_MS = 1000
 const NOTE_MS = 60_000
