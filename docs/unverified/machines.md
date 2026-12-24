@@ -164,7 +164,7 @@ To check, on the benches (entries 181 and 183): give the machine elsewhere its o
 
 Assumed: a machine's real transcripts, of every agent it runs, go through `load*` without the hub's launches and rule context and reach the hub's database whole; posts of about 2 MB pass the hub's proxy and the link's body limit; the hub's next collector run gives the machine's Claude sessions their tasks, turns and signs; the machine parsing a large backlog on its service's thread does not hold its link or sessions back. If a post is refused, the machine's log repeats "the hub takes no more now" every 5 min and `/stats` lacks its sessions; if the parsing stalls the machine, its link goes offline during the first pass.
 
-To check, on the benches (entries 181 and 183): a hub with Tally on and a machine elsewhere with weeks of transcripts in two account folders; see the machine's `tally:` lines, the select "Machine" on `/stats`, the machine's sessions under it with tasks and task time, its accounts as "key · machine name"; turn the hub's stats off, run a session on the machine, turn them on and see the rows arrive at the next pass.
+To check, on the benches (entries 181 and 183): a hub with Tally on and a machine elsewhere with weeks of transcripts in two account folders; see the machine's `tally:` lines, the select "Machine" on `/stats`, the machine's sessions under it with tasks and task time, its accounts as "key · machine name", and its chats without a task under their project's key, not in a row named by the machine's folder (EKR-260, tested in `src/stats/machine-folders.test.ts`); turn the hub's stats off, run a session on the machine, turn them on and see the rows arrive at the next pass.
 
 ## Main of one remote pushed from several machines (BTN-995)
 

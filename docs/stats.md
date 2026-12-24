@@ -218,6 +218,12 @@ The `/stats` page, its server and rule changes. The collector and the database t
   takes hand sessions too.
 - **Even Keel projects** go under their key: sessions by task key, without a task — by the project folder of Even
   Keel's settings (without drive letter and case, with subfolders), as a "No task" row.
+- **On a machine elsewhere** (EKR-260) a session without a task goes by the project's folder on that machine, never by
+  the hub's: one path on two machines may be two projects. The folders are the machine's rows in `project_machines`
+  (`MachineNetwork.projectFolders`: the row's own folder, else the hub's folder name inside the machine's folder of
+  projects), kept in the hub's database, so a machine off the link, turned off in the project or revoked keeps its past
+  sessions under the key; one taken out of the project's list does not. In the queries and in `folderGroups` a path
+  begins with the machine's id, none for the hub's own (`placeKey`).
 - **The rest** go by folder group (`folderGroups`): a folder goes under the outermost folder from the data that
   contains it (not a sibling and not one containing an Even Keel project), the group is named by the last segment of
   its path; the desktop app's scratch folders are a single "App scratch" row.
@@ -226,10 +232,11 @@ The `/stats` page, its server and rule changes. The collector and the database t
   session: it takes the task and folder of its parent (`places` in `base-sql.ts`).
 - `stats.moves` (`{ "old folder": "new" }`) — folders that moved: the old one and its subfolders count under the new
   one, as do neighbouring worktrees like `<folder>-btn-7`; the new folder is the root of a group even if it is not in
-  the data. Inside an Even Keel project, what moved goes under its key.
+  the data. Inside an Even Keel project, what moved goes under its key; the new place of a machine's folder may be the
+  project's folder there or the hub's.
 - `stats.otherBelow` — folder groups (not Even Keel projects) cheaper than the threshold over all time are merged into
   "Other". 0 by default — off.
-- `stats.moves` and `stats.otherBelow` apply on the fly.
+- `stats.moves`, `stats.otherBelow` and the projects' folders on every machine apply on the fly, to all the history.
 
 ## URL (`web/src/stats/search.ts`)
 

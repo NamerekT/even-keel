@@ -250,6 +250,16 @@ export function repoTail(repo: string): string {
     .toLowerCase()
 }
 
+/** A project's folder on a machine elsewhere (EKR-260). */
+export interface ProjectFolder {
+  key: string
+  machine: string
+  folder: string
+}
+
+/** A folder with its machine, as the stats queries compare them: one path on two machines is two places; the hub's own machine is the empty one. */
+export const placeKey = (machine: string, dir: string) => `${machine}${dir}`
+
 export const SCRATCH_GROUP = 'App scratch'
 export const OTHER_GROUP = 'Other'
 
@@ -270,15 +280,25 @@ function restUnder(folder: string, dir: string): string | null {
 interface Folder {
   dir: string
   raw: string
+  /** The machine elsewhere the folder is on; absent or empty — the hub's own. */
+  machine?: string
+}
+
+/** A project's folder by its `repoTail`, on the hub's own machine without `machine`. */
+export interface TrackedFolder {
+  key: string
+  dir: string
+  machine?: string
 }
 
 // Labels every folder of the messages: the key of the Even Keel project holding it (sibling worktrees too), else
 // the outermost folder seen in the data or named as a move target that holds it, unless that one is a single
 // level deep or holds an Even Keel project folder. A moved folder is read at its new place. Groups costing less
-// than otherBelow in all go to Other.
+// than otherBelow in all go to Other. A folder is held by the projects of its own machine; a move target may also name
+// the hub's folder of a project. The answer goes by placeKey.
 export function folderGroups(
   folders: (Folder & { cost: number })[],
-  tracked: { key: string; dir: string }[],
+  tracked: TrackedFolder[],
   moves: Record<string, string> = {},
   otherBelow = 0,
 ): Map<string, string> {
@@ -288,21 +308,30 @@ export function folderGroups(
   const placeOf = (folder: Folder): Folder => {
     for (const { from, to } of moved) {
       const rest = restUnder(from, folder.dir)
-      if (rest !== null) return { dir: `${to.dir}${rest}`, raw: `${to.raw}${rest}` }
+      if (rest !== null) return { ...folder, dir: `${to.dir}${rest}`, raw: `${to.raw}${rest}` }
     }
     return folder
   }
-  const keyOf = (dir: string) =>
-    tracked.filter((repo) => restUnder(repo.dir, dir) !== null).sort((a, b) => b.dir.length - a.dir.length)[0]?.key
+  const keyOf = (dir: string, machine: string) =>
+    tracked
+      .filter((repo) => (repo.machine ?? '') === machine && restUnder(repo.dir, dir) !== null)
+      .sort((a, b) => b.dir.length - a.dir.length)[0]?.key
   const places = folders.map(placeOf)
   const deep = places.filter(({ dir }) => !dir.includes(SCRATCH) && dir.split('/').filter(Boolean).length >= 2)
-  const roots = [...deep, ...moved.map(({ to }) => to)].filter(({ dir }) => !tracked.some((repo) => holds(dir, repo.dir)))
+  const candidates = [...deep, ...moved.map(({ to }) => to)]
+  const rootsOn = (machine: string) => {
+    const repos = tracked.filter((repo) => !repo.machine || repo.machine === machine)
+    return candidates.filter(({ dir }) => !repos.some((repo) => holds(dir, repo.dir)))
+  }
+  const roots = new Map([...new Set(folders.map((folder) => folder.machine ?? ''))].map((machine) => [machine, rootsOn(machine)]))
 
-  const labels = places.map((place) => {
-    const key = keyOf(place.dir)
+  const labels = places.map((place, index) => {
+    const machine = place.machine ?? ''
+    const key = keyOf(place.dir, machine) ?? (place === folders[index] ? undefined : keyOf(place.dir, ''))
     if (key !== undefined) return { label: key, tracked: true }
     if (place.dir.includes(SCRATCH)) return { label: SCRATCH_GROUP, tracked: false }
     const root = roots
+      .get(machine)!
       .filter(({ dir }) => dir === place.dir || holds(dir, place.dir))
       .reduce((best, each) => (each.dir.length < best.dir.length ? each : best), place)
     return { label: root.raw.split(/[\\/]/).filter(Boolean).at(-1) ?? root.raw, tracked: false }
@@ -312,7 +341,7 @@ export function folderGroups(
   return new Map(
     folders.map((folder, index) => {
       const { label, tracked } = labels[index]!
-      return [folder.dir, !tracked && costs.get(label)! < otherBelow ? OTHER_GROUP : label]
+      return [placeKey(folder.machine ?? '', folder.dir), !tracked && costs.get(label)! < otherBelow ? OTHER_GROUP : label]
     }),
   )
 }

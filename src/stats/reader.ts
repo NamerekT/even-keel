@@ -1,9 +1,9 @@
 import pg from 'pg'
-import type { AccountSpend, AccountTokens, PeriodQuery, ReaderSettings, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './model.js'
+import type { AccountSpend, AccountTokens, PeriodQuery, ProjectFolder, ReaderSettings, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail, TrackedFolder } from './model.js'
 import { BASE, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { mapCalibration, type Calibration } from './calibration.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
-import { folderGroups, repoTail } from './model.js'
+import { folderGroups, placeKey, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
 import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
@@ -96,11 +96,12 @@ where span = '7d' and ($2::text is null or account = $2::text)
 order by account, resets_at`
 
 const FOLDERS = `
-select lower(regexp_replace(replace(project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir, min(project_dir) as raw,
-  coalesce(sum(cost), 0) as cost
-from message_costs
-where project_dir is not null
-group by 1`
+select coalesce(s.machine, '') as machine, lower(regexp_replace(replace(c.project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir,
+  min(c.project_dir) as raw, coalesce(sum(c.cost), 0) as cost
+from message_costs c
+left join sessions s on s.session_id = c.session_id
+where c.project_dir is not null
+group by 1, 2`
 
 // $8 first day, $9 last day, both local and inclusive; $10 project labels or null for all.
 // The previous period is as long and ends the day before $8.
@@ -388,6 +389,14 @@ interface Folders {
   labels: string[]
 }
 
+/** What `BASE` lays messages out by: its `$1`, `$2`, `$6` and `$7`. */
+interface AttributionInputs {
+  keys: string[]
+  dirs: string[]
+  folders: string[]
+  labels: string[]
+}
+
 export function rulesKey(query: RulesQuery, settings: CompareSettings): string {
   return `rules|${JSON.stringify(query)}|${settings.minSessions}`
 }
@@ -414,6 +423,8 @@ export class StatsReader {
     private readonly built: () => number = builtTallyVersion,
     /** The hub's own machine: its rows carry no machine (BTN-1280). Asked only for a filter by machine. */
     private readonly ownMachine: () => string = () => '',
+    /** The projects' folders on the machines elsewhere, those off the link too (EKR-260). */
+    private readonly elsewhere: () => ProjectFolder[] = () => [],
   ) {
     this.setReader(settings)
   }
@@ -439,9 +450,12 @@ export class StatsReader {
     return Object.keys(this.projects())
   }
 
-  private get dirs(): string[] {
-    const projects = this.projects()
-    return Object.keys(projects).map((key) => repoTail(projects[key]!))
+  /** The projects' folders on every machine, the hub's own first. */
+  private get tracked(): Required<TrackedFolder>[] {
+    return [
+      ...Object.entries(this.projects()).map(([key, folder]) => ({ key, machine: '', dir: repoTail(folder) })),
+      ...this.elsewhere().map(({ key, machine, folder }) => ({ key, machine, dir: repoTail(folder) })),
+    ]
   }
 
   history(filter: StatsFilter): Promise<StatsAnswer<StatsHistory>> {
@@ -597,31 +611,36 @@ export class StatsReader {
       base: (sql, filter, extra) => this.query(pool, sql, filter, extra),
       plain: (sql, params) => pool.query<Row>(sql, params).then((result) => result.rows),
       places: async () => {
-        const { dirs, labels } = await this.groups(pool)
+        const { keys, dirs, folders, labels } = await this.attributionInputs(pool)
         return {
-          tracked: this.keys.map((key, index) => ({ key, dir: this.dirs[index]! })),
-          folders: dirs.map((dir, index) => ({ dir, label: labels[index]! })),
+          tracked: keys.map((key, index) => ({ key, dir: dirs[index]! })),
+          folders: folders.map((dir, index) => ({ dir, label: labels[index]! })),
         }
       },
     }
   }
 
   private async query(pool: pg.Pool, sql: string, filter: StatsFilter, extra: unknown[] = []): Promise<Row[]> {
-    const { dirs, labels } = await this.groups(pool)
-    const params = [this.keys, this.dirs, filter.tz, filter.scope, filter.account, dirs, labels, ...extra]
+    const inputs = await this.attributionInputs(pool)
+    const params = [inputs.keys, inputs.dirs, filter.tz, filter.scope, filter.account, inputs.folders, inputs.labels, ...extra]
     const machine = filter.machine === undefined ? null : filter.machine === this.ownMachine() ? '' : filter.machine
     const bound = onMachine(excludingProjects(sql, params.length + 1), params.length + 2)
     const result = await pool.query<Row>(bound, [...params, filter.includeTests ? [] : this.testProjects(), machine])
     return result.rows
   }
 
-  private groups(pool: pg.Pool): Promise<Folders> {
+  private async attributionInputs(pool: pg.Pool): Promise<AttributionInputs> {
+    const tracked = this.tracked
+    const { dirs, labels } = await this.groups(pool, tracked)
+    return { keys: tracked.map(({ key }) => key), dirs: tracked.map(({ machine, dir }) => placeKey(machine, dir)), folders: dirs, labels }
+  }
+
+  private groups(pool: pg.Pool, tracked: TrackedFolder[]): Promise<Folders> {
     const { moves, otherBelow } = this.statsConfig()
-    const key = JSON.stringify([this.projects(), moves, otherBelow])
+    const key = JSON.stringify([tracked, moves, otherBelow])
     if (this.folders !== null && this.folders.key === key && Date.now() - this.folders.at < CACHE_MS) return this.folders.groups
-    const tracked = this.keys.map((each, index) => ({ key: each, dir: this.dirs[index]! }))
-    const groups = pool.query<{ dir: string; raw: string; cost: string | number }>(FOLDERS).then((result) => {
-      const folders = result.rows.map((row) => ({ dir: row.dir, raw: row.raw, cost: Number(row.cost) }))
+    const groups = pool.query<{ machine: string; dir: string; raw: string; cost: string | number }>(FOLDERS).then((result) => {
+      const folders = result.rows.map((row) => ({ machine: row.machine, dir: row.dir, raw: row.raw, cost: Number(row.cost) }))
       const found = folderGroups(folders, tracked, moves, otherBelow)
       return { dirs: [...found.keys()], labels: [...found.values()] }
     })
@@ -631,7 +650,7 @@ export class StatsReader {
   }
 
   private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>): Promise<StatsAnswer<T>> {
-    key = `${JSON.stringify([this.projects(), this.statsConfig(), this.testProjects()])}|${key}`
+    key = `${JSON.stringify([this.projects(), this.elsewhere(), this.statsConfig(), this.testProjects()])}|${key}`
     const now = Date.now()
     for (const [each, entry] of this.cache) if (now >= entry.until) this.cache.delete(each)
     const hit = this.cache.get(key)

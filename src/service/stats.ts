@@ -25,6 +25,7 @@ type StatsContext = Pick<ServiceContext,
   | 'limits'
   | 'listen'
   | 'machineLink'
+  | 'machineLinked'
   | 'newTally'
   | 'owners'
   | 'pinnedCheckpoint'
@@ -67,6 +68,15 @@ export function wireStats(ctx: StatsContext): StatsReader {
     undefined,
     // Asked only by a filter by machine, from the page: the link is wired by then.
     () => ctx.machineLink.machines.own(),
+    // A read may come before the link is wired: the folders join the answers' cache key, so the next read takes them.
+    () => {
+      const projects = firstByKey(ctx.configStore.current)
+      const keys = new Map(Object.entries(projects).map(([key, project]) => [project, key]))
+      return (ctx.machineLinked?.network.projectFolders() ?? []).flatMap(({ machine, project, folder }) => {
+        const key = keys.get(project)
+        return key === undefined ? [] : [{ key, machine, folder }]
+      })
+    },
   )
 }
 
