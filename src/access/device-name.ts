@@ -1,7 +1,9 @@
+/** The desktop app (`desktop/`), Chromium with a mark of its own: the one name here the page translates. */
+export const DESKTOP_APP = 'Even Keel app'
+
 // The order matters: Edge and Opera carry "Chrome", Chrome carries "Safari", the iOS browsers their own marks.
 const BROWSERS: [RegExp, string][] = [
-  // The desktop app (`desktop/`): Chromium with a mark of its own.
-  [/\bEvenKeel\//, 'Even Keel app'],
+  [/\bEvenKeel\//, DESKTOP_APP],
   [/\bEdg(e|A|iOS)?\//, 'Edge'],
   [/\bOPR\/|\bOpera\b/, 'Opera'],
   [/\bFirefox\/|\bFxiOS\//, 'Firefox'],

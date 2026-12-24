@@ -1,3 +1,4 @@
+import { DESKTOP_APP } from '../../../src/access/device-name.js'
 import { localized } from './index.js'
 import { plural } from './plural.js'
 
@@ -17,7 +18,7 @@ export const pushTexts = localized((language) =>
         thisBrowser: 'Этот браузер',
         thisApp: 'Это приложение',
         device: 'Устройство',
-        on: (browser: string, system: string) => `${browser} на ${system}`,
+        on: (browser: string, system: string) => `${browser === DESKTOP_APP ? 'приложение Even Keel' : browser} на ${system}`,
         homeScreen: 'приложение на экране «Домой», без кнопок в уведомлении',
         turnOff: 'Выключить здесь',
         remove: 'Убрать',
