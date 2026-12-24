@@ -1,7 +1,7 @@
 import type { BadgeAction } from '../badge/model.js'
 import type { BadgeStatus } from '../badge/status.js'
 import type { Notice } from '../notice/notice.js'
-import type { SecretLine } from '../secret-requests/outcome.js'
+import type { SecretHeard, SecretLine } from '../secret-requests/outcome.js'
 import type { UnansweredMail } from '../state.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
@@ -272,4 +272,9 @@ export interface TranscriptSummary {
    * last row with no answer after it: the turn ended before the model took it. `null` — none; absent — the agent posts none.
    */
   unansweredMail?: UnansweredMail | null
+  /**
+   * The answers about secrets the model got, the last of each name, once the session named the tool (BTN-2401); absent —
+   * it never did, or the agent holds the call inside its turn, so its transcript is not read for them (all but Codex).
+   */
+  secretsHeard?: SecretHeard[]
 }

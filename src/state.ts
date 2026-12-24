@@ -139,6 +139,8 @@ export interface SessionView {
   expiredApprovals?: string[]
   /** The chat's message the session got mid-turn and never answered (`TranscriptSummary.unansweredMail`); absent — none. */
   unansweredMail?: UnansweredMail
+  /** The answers about secrets its model got (`TranscriptSummary.secretsHeard`, BTN-2401); absent — not known. */
+  secretsHeard?: import('./secret-requests/outcome.js').SecretHeard[]
   apiError: string | null
   apiErrorKind: ApiErrorKind | null
   apiErrorNotice?: Notice

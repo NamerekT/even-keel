@@ -36,7 +36,7 @@ import { stoppedCall } from './stopped-note.js'
 import { withoutToolHint } from './tool-hint.js'
 import { tookOf } from './took.js'
 import { callEnd } from './checks.js'
-import { secretLineOf } from '../secret-requests/outcome.js'
+import { lateAnswerLine, SECRET_TOOL, secretLineOf } from '../secret-requests/outcome.js'
 
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
@@ -664,6 +664,8 @@ function savedOf(metadata: Entry['compactMetadata']): number | undefined {
  */
 export function userLine(at: string, prompt: string, answered: Ask | null, whole: boolean): FeedLine | null {
   if (prompt.trim() === '' || withoutToolHint(prompt).trim() === SIGN_IN_CONTINUE) return null
+  const secret = lateAnswerLine(prompt)
+  if (secret !== undefined) return whole ? { at, kind: 'tool', text: SECRET_TOOL, secret } : null
   const reply = replyParts(whole ? prompt : (splitUserMessage(prompt)?.message ?? prompt), answered)
   const text = feedText(typedText(reply.text), whole)
   const files = reply.files.length > 0 ? { files: reply.files } : {}

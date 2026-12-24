@@ -177,6 +177,21 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
     }
   })
 
+  it("continues a chat's session with a late answer to its secret request, with nothing of it kept in the chat (BTN-2401)", async () => {
+    const { chats, calls, store, close } = await setup()
+    try {
+      const { id } = await chats.create(ABC, { account: 'global', model: 'opus', effort: null }, FAR)
+      await chats.send(id, { text: 'Why is the build slow?', files: [] })
+      const said = store.get(id)
+      await expect(chats.secretAnswered(id, `session-${id}`, 'The answer')).resolves.toBe(true)
+      expect(calls.at(-1)).toEqual(['send', ABC, id, { model: 'opus', effort: null, prompt: 'The answer', signIn: 'typed' }])
+      expect(store.get(id)).toEqual(said)
+      await expect(chats.secretAnswered(id, 'session-other', 'The answer')).resolves.toBe(false)
+    } finally {
+      await close()
+    }
+  })
+
   it("keeps the chat's changed choice of packages and tells its session's machine, with no message (BTN-2319)", async () => {
     const { chats, calls, store, close } = await setup()
     try {

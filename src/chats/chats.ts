@@ -351,14 +351,32 @@ export class ProjectChats {
     if (chat === undefined || chat.sessionId !== sessionId || chat.machine === null) return false
     const services = this.deps.services(chat.machine)
     if (services === undefined) return false
-    const went = await this.sendTo(services, chat.machine, chat, prompt, restart ? 'restart' : 'typed')
-    const now = this.deps.store.get(id)
-    if (went !== sessionId && now?.sessionId === sessionId) {
-      this.deps.store.put({ ...now, sessionId: went })
-      this.deps.changed()
-    }
+    await this.carryOn(services, chat.machine, chat, prompt, restart ? 'restart' : 'typed')
     this.deps.log(`chats: ${id}: the session ${sessionId} went on after a sign-in${restart ? ' in a new process' : ''}`)
     return true
+  }
+
+  /**
+   * Invariant 1, exception 6 (BTN-2401): the answer to a secret request given after the session's turn ended, in Even
+   * Keel's words the chat keeps none of. Throws while the session or its machine cannot take it; `false` — the chat is
+   * gone, archived or on another session now.
+   */
+  async secretAnswered(id: string, sessionId: string, prompt: string): Promise<boolean> {
+    const chat = this.deps.store.get(id)
+    if (chat === undefined || chat.sessionId !== sessionId || chat.machine === null) return false
+    const services = this.deps.services(chat.machine)
+    if (services === undefined) throw fail('chats.noMachine', {})
+    await this.carryOn(services, chat.machine, chat, prompt, 'typed')
+    return true
+  }
+
+  /** Even Keel's own words to the chat's session; the id it came up under is kept. */
+  private async carryOn(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string, how: 'typed' | 'restart'): Promise<void> {
+    const went = await this.sendTo(services, machine, chat, prompt, how)
+    const now = this.deps.store.get(chat.id)
+    if (went === chat.sessionId || now === undefined || now.sessionId !== chat.sessionId) return
+    this.deps.store.put({ ...now, sessionId: went })
+    this.deps.changed()
   }
 
   /**
