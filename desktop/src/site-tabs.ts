@@ -5,7 +5,7 @@ import { readAddress } from '../../src/browser/address.js'
 import type { Box } from '../../src/browser/place.js'
 import { inputsOf } from '../../src/browser/tab-input.js'
 import type { AppTab, AppTabNews } from '../../web/src/desktop/bridge.js'
-import { addTab, agentContext, carryDownload, targetOf, type AgentBrowser } from './agent-pages.js'
+import { addTab, agentContext, begin, carryDownload, targetOf, type AgentBrowser } from './agent-pages.js'
 import type { AgentPlace, AgentTab } from './agent-tabs.js'
 import type { TabsAsk } from './channels.js'
 import { showSiteMenu } from './context-menu.js'
@@ -123,11 +123,12 @@ export class SiteTabs {
 
   /** The tabs of the sessions, by `agentTabId`. */
   agents(): string[] {
-    return [...this.live].filter(({ named }) => named !== null).map(({ tab }) => tab.id)
+    return [...new Set([...this.live].filter(({ named }) => named !== null).map(({ tab }) => tab.id))]
   }
 
+  /** The newest: a task's session may have gone on to another machine, and its tab of the same name is there still. */
   private byId(id: string): Live | undefined {
-    return [...this.live].find(({ tab }) => tab.id === id)
+    return [...this.live].findLast(({ tab }) => tab.id === id)
   }
 
   private liveOf(contents: WebContents | undefined): Live | undefined {
@@ -261,9 +262,15 @@ export class SiteTabs {
     const webPreferences = this.preferences(place, browser !== null)
     const { tab } = this.make(browser === null ? `app:${randomUUID()}` : `page:${randomUUID()}`, place, webContents === undefined ? { webPreferences } : { webPreferences, webContents }, browser)
     // Before its first request: the gate of the session's code holds it from there.
-    if (browser !== null) void addTab(browser.bridge, tab, by.tab).catch(() => {})
+    if (browser !== null) {
+      const begun = url === null ? Promise.resolve() : begin(tab.contents)
+      void begun
+        .then(() => addTab(browser.bridge, tab, by.tab))
+        .catch(() => {})
+        .then(() => url !== null && !tab.isClosed && tab.load(url))
+      return tab
+    }
     if (url !== null) tab.load(url)
-    if (browser !== null) return tab
     by.tab.opened = [...by.tab.opened, { tab, behind }]
     by.tab.changed()
     return tab

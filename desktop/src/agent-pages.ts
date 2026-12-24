@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { session, WebContentsView, type DownloadItem, type WebContentsViewConstructorOptions } from 'electron'
+import { session, WebContentsView, type DownloadItem, type WebContents, type WebContentsViewConstructorOptions } from 'electron'
 import { chromium, type BrowserContext, type Page } from 'playwright-core'
 import { BrowserBridge } from '../../src/browser/bridge.js'
 import { VIEWPORT } from '../../src/browser/launch.js'
@@ -37,12 +37,20 @@ export async function agentContext(deps: AgentPagesDeps, place: AgentPlace, down
   const bridge: BrowserBridge = new BrowserBridge({
     product: `Chrome/${process.versions.chrome}`,
     userAgent: deps.agent(),
-    create: (scratch) => (scratch ? addScratch(bridge) : addTab(bridge, deps.make({ place, bridge, downloads, items }))),
+    create: async (scratch) => {
+      if (scratch) return addScratch(bridge)
+      const tab = deps.make({ place, bridge, downloads, items })
+      await begin(tab.contents)
+      return addTab(bridge, tab)
+    },
     cancelDownload: (guid) => items.get(guid)?.cancel(),
   })
   const browser = await chromium.connectOverCDP(bridge, { noDefaults: true, isLocal: true, artifactsDir: downloads })
   return browser.contexts()[0]!
 }
+
+/** A page that has loaded nothing has no process, and the debugger waits for one without an end. */
+export const begin = (contents: WebContents): Promise<void> => contents.loadURL('about:blank').catch(() => {})
 
 /** Gives the tab to the session's code, before the first request of its page; `opener` — the tab that opened it. */
 export async function addTab(bridge: BrowserBridge, { agent, contents }: SiteTab, opener?: SiteTab): Promise<string> {
@@ -66,6 +74,7 @@ async function addScratch(bridge: BrowserBridge): Promise<string> {
     unpark()
     bridge.gone(target)
   })
+  await begin(webContents)
   target = await bridge.add(bridgedPage(webContents, { close: () => webContents.isDestroyed() || webContents.close() }), { scratch: true })
   return target
 }
