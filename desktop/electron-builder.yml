@@ -1,0 +1,23 @@
+# The Windows installer (docs/desktop.md, "The installer"). Linux and macOS come with BTN-2367 and BTN-2368.
+appId: io.github.namerekt.even-keel
+productName: Even Keel
+copyright: MIT, the Even Keel contributors
+directories:
+  output: release
+files:
+  - dist/**
+  - assets/**
+  - package.json
+electronLanguages: [en-US, ru]
+win:
+  target: nsis
+  icon: ../web/public/icon-512.png
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Even-Keel-Setup-${version}.${ext}
+# Only writes latest.yml and the address the app asks for updates; the workflow uploads the files itself.
+publish:
+  provider: github
+  owner: NamerekT
+  repo: even-keel

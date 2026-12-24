@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- The window's own page: the strip, and what stands under it while the hub's page is not there. Drawn by src/shell.cts;
+     the colours and sizes are those of web/src/styles.css, which the app cannot load without a hub. -->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <title>Even Keel</title>
+  <style>
+    :root { --bg: #f4f3ef; --surface: #ffffff; --border: #dddbd3; --fg: #1c1c1a; --muted: #66645d; --accent: #2f5fd0; --bad: #b3261e; --strip: #f4f3ef; --symbol: #4d4b45; color-scheme: light; }
+    :root[data-theme='dark'] { --bg: #141413; --surface: #1d1d1b; --border: #34332f; --fg: #ecebe6; --muted: #9a988f; --accent: #7ea2ff; --bad: #ff8a80; color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; height: 100vh; display: grid; grid-template-rows: 36px 1fr; overflow: hidden; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, 'Segoe UI', sans-serif; user-select: none; }
+
+    #strip { display: flex; align-items: center; gap: 8px; margin-left: env(titlebar-area-x, 0); width: env(titlebar-area-width, 100%); min-width: 0; padding: 0 8px 0 6px; background: var(--strip); color: var(--symbol); font-size: 12px; app-region: drag; }
+    body { background: linear-gradient(var(--strip) 36px, var(--bg) 36px); }
+    #menu { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: inherit; app-region: no-drag; }
+    #menu:hover { background: color-mix(in srgb, var(--symbol) 16%, transparent); }
+    #menu svg { width: 16px; height: 16px; fill: currentColor; }
+    #menu .arrow { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+    #caption { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #update { flex: none; height: 24px; padding: 0 10px; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; app-region: no-drag; }
+    #update:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+    main { display: grid; place-items: center; padding: 24px; overflow: auto; }
+    section { width: min(440px, 100%); }
+    h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+    p { margin: 0; color: var(--muted); }
+    form { display: grid; gap: 16px; margin-top: 20px; }
+    label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+    input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); font: 15px system-ui, 'Segoe UI', sans-serif; user-select: text; }
+    #failure { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--bad) 50%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--fg); font-size: 14px; user-select: text; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .button { height: 36px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: 14px system-ui, 'Segoe UI', sans-serif; }
+    .button:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+    .button--primary { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+    .button--primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .address { margin: 0 0 12px; color: var(--fg); font-size: 16px; overflow-wrap: anywhere; user-select: text; }
+    #screen-away .row { margin-top: 20px; }
+    #screen-connecting { opacity: 0; animation: late 0.2s 0.4s forwards; }
+    @keyframes late { to { opacity: 1; } }
+  </style>
+</head>
+<body>
+  <header id="strip">
+    <button id="menu" type="button" aria-haspopup="menu">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M15.4 3h1.3v15h-1.3zM15 4.5v11.9H6.6zM17.1 6.5v9.9h8.3zM3.8 17.8h24.4q-1.2 5.8-5.7 6.2h-13q-4.5-.4-5.7-6.2zM14.4 23.8h3.3l-.6 4.6H15z"/></svg>
+      <svg class="arrow" viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 3 4 5.5 6.5 3"/></svg>
+    </button>
+    <span id="caption"></span>
+    <button id="update" type="button" hidden></button>
+  </header>
+  <main>
+    <section id="screen-address" hidden>
+      <h1 id="address-title"></h1>
+      <p id="address-hint"></p>
+      <form id="form">
+        <label><span id="address-label"></span><input id="address" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="hub.example.com"></label>
+        <p id="failure" role="alert" hidden></p>
+        <div class="row">
+          <button id="connect" class="button button--primary" type="submit"></button>
+          <button id="anyway" class="button" type="button" hidden></button>
+          <button id="cancel" class="button" type="button" hidden></button>
+        </div>
+      </form>
+    </section>
+    <section id="screen-connecting" role="status" hidden>
+      <h1 id="connecting-title"></h1>
+      <p class="address" id="connecting-address"></p>
+    </section>
+    <section id="screen-away" role="status" hidden>
+      <h1 id="away-title"></h1>
+      <p class="address" id="away-address"></p>
+      <p id="away-hint"></p>
+      <div class="row">
+        <button id="retry" class="button button--primary" type="button"></button>
+        <button id="other" class="button" type="button"></button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

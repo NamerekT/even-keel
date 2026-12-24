@@ -224,7 +224,9 @@ from its own page; the channel sends to every device it holds.
   the Home Screen app without buttons), then this browser's line: "This browser" with a switch (BTN-2058) that turns it
   on and off without a confirmation and stays inactive while a request runs, or the reason it cannot with the way out
   in a tip. The health word shows only when it is not "working".
-  `dev:fake` puts its own browser in (`setPushBrowser`): `?push=off|insecure|iosBrowser|blocked|unsupported`.
+  `dev:fake` puts its own browser in (`setPushBrowser`): `?push=off|insecure|iosBrowser|blocked|unsupported|app`.
+- **The desktop app** (BTN-2363) is a device too, with no push service: its endpoint is `app:<uuid>`, and its pushes go
+  over the page's event stream ([`desktop.md`](desktop.md#notifications)).
 
 ## Telegram
 

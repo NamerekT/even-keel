@@ -54,7 +54,7 @@ The release is the user's: no session bumps the version, tags or publishes. A pa
 8. **The tag and `main`.** In the source's folder, without leaving its branch: `git sync`, `git tag v0.4.0`, `git push origin <source>:main v0.4.0`. `origin` takes it only as a fast-forward of its `main`; a refusal means `main` got a commit of its own: stop and find it. The global `pre-push` hook names the tasks of the pushed range as merged; they are closed already. GitHub's CI does not check this commit again if its workflows are green on the source (`docs/ci/workflows.md`, "A commit already green"): wait for the source's runs to end before this step, or `main` gets a full run of its own.
 9. **npm.** The tag's push publishes the npm packages of that version ("Publishing to npm" below): check that the workflow `Publish` went through and that `npm view even-keel version` and `npm view even-keel-badge version` name `0.4.0`.
 10. **A minor version's branch**: `git branch release/v0.4 v0.4.0`, `git push origin release/v0.4`; then `even-keel-github` is switched to it, and so is `EKR`'s `branch`.
-11. **The GitHub release** from the tag. Drafts and prereleases are not offered to installed copies; a published release is, within 12 h. Publishing it closes the issues its tasks shipped ("Trackers" above).
+11. **The GitHub release** from the tag. The workflow `Publish` has already made it as a draft with the desktop app's installer in it ("The desktop app" below): write the notes there and publish that draft, never a second release of the tag. Drafts and prereleases are not offered to installed copies; a published release is, within 12 h. Publishing it closes the issues its tasks shipped ("Trackers" above).
 12. **The repository's description and topics** are settings, not files: no push changes them. If the README's top changed in this release, they are brought in line with it the same day (`gh repo edit NamerekT/even-keel --description … --add-topic …`), never before step 8, or they promise what `main` does not have yet.
 
 ## Publishing to npm
@@ -75,6 +75,10 @@ The same run then publishes the second package, `even-keel-badge` (`packages/bad
 ### Docker image
 
 After both npm publishes succeed, the image job builds the same checkout for `linux/amd64` and `linux/arm64` and pushes one multi-platform image to GHCR. Its tags are the package version without `v` and the npm channel (`latest` or `next`). The GHCR package is public, so a Compose client without a sign-in can pull it.
+
+### The desktop app
+
+Beside the image, the job `desktop` builds the Windows installer ([`desktop.md`](desktop.md#the-installer)) and uploads `Even-Keel-Setup-<version>.exe`, its `.blockmap` and `latest.yml` into the GitHub release of the tag, which it makes as a draft (a prerelease for a tag with a `-`) when there is none. Installed apps update from the latest published release, so a release without `latest.yml` leaves them unable to check. The app's version is its own, in `desktop/package.json`: raise it when `desktop/` changed since the last release. A failed job is re-run on the same tag; it replaces the files.
 
 ## Checking a CLI version
 

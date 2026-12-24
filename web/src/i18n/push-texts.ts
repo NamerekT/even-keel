@@ -1,3 +1,4 @@
+import { DESKTOP_APP } from '../../../src/access/device-name.js'
 import { localized } from './index.js'
 import { plural } from './plural.js'
 
@@ -9,13 +10,15 @@ export const pushTexts = localized((language) =>
         hint: 'Пуш в браузер на ПК и телефоне; каждое устройство включается со своей страницы.',
         create: 'Канал один на все устройства: каждое включается на своём, со страницы Even Keel в нём.',
         createHere: 'Включить в этом браузере',
+        createHereApp: 'Включить в этом приложении',
         createOnly: 'Создать канал',
         devices: (count: number) => `${count} ${plural('ru', count, { one: 'устройство', few: 'устройства', many: 'устройств', other: 'устройства' })}`,
         noDevices: 'нет устройств',
         devicesTitle: (channel: string) => `${channel}: устройства`,
         thisBrowser: 'Этот браузер',
+        thisApp: 'Это приложение',
         device: 'Устройство',
-        on: (browser: string, system: string) => `${browser} на ${system}`,
+        on: (browser: string, system: string) => `${browser === DESKTOP_APP ? 'приложение Even Keel' : browser} на ${system}`,
         homeScreen: 'приложение на экране «Домой», без кнопок в уведомлении',
         turnOff: 'Выключить здесь',
         remove: 'Убрать',
@@ -40,11 +43,13 @@ export const pushTexts = localized((language) =>
         hint: 'Pushes to a browser on a PC or a phone; each device is turned on from its own page.',
         create: 'One channel for every device: each is turned on on itself, from the Even Keel page in it.',
         createHere: 'Turn on in this browser',
+        createHereApp: 'Turn on in this app',
         createOnly: 'Create the channel',
         devices: (count: number) => `${count} ${plural('en', count, { one: 'device', other: 'devices' })}`,
         noDevices: 'no devices',
         devicesTitle: (channel: string) => `${channel}: devices`,
         thisBrowser: 'This browser',
+        thisApp: 'This app',
         device: 'Device',
         on: (browser: string, system: string) => `${browser} on ${system}`,
         homeScreen: 'the Home Screen app, no buttons in a notification',

@@ -32,15 +32,19 @@ export const deviceIdOf = (endpoint: string): string => createHash('sha256').upd
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
+/** The desktop app's page (`AppPushes`, `app.ts`): no push service, so no keys. */
+export const isAppEndpoint = (endpoint: string): boolean => /^app:[A-Za-z0-9-]{16,64}$/.test(endpoint)
+
 export function pushSecretOf(value: unknown): PushSecret | null {
   const secret = value as Partial<PushSecret> | null | undefined
   if (typeof secret !== 'object' || secret === null || !isText(secret.vapid?.publicKey) || !isText(secret.vapid.privateKey) || !Array.isArray(secret.devices)) return null
-  return { vapid: secret.vapid, devices: secret.devices.filter((each) => isText(each?.id) && isText(each.endpoint) && isText(each.p256dh) && isText(each.auth)) }
+  return { vapid: secret.vapid, devices: secret.devices.filter((each) => isText(each?.id) && isText(each.endpoint) && (isAppEndpoint(each.endpoint) || (isText(each.p256dh) && isText(each.auth)))) }
 }
 
 const bytes = (value: unknown) => (typeof value === 'string' ? Buffer.from(value, 'base64url').length : 0)
 
 function subscriptionOf(value: PushSubscriptionJson): PushSubscriptionJson {
+  if (typeof value?.endpoint === 'string' && isAppEndpoint(value.endpoint)) return { endpoint: value.endpoint, keys: { p256dh: '', auth: '' } }
   let url: URL | null = null
   try {
     url = new URL(value.endpoint)
@@ -104,6 +108,12 @@ export class PushDevices {
   remove(device: string): void {
     const channel = this.channel()
     if (channel !== undefined) this.drop(channel.id, [device])
+  }
+
+  /** Whether the browser or app of this id is turned on. */
+  has(device: string): boolean {
+    const channel = this.channel()
+    return channel !== undefined && pushSecretOf(this.deps.secret(channel.id))?.devices.some((each) => each.id === device) === true
   }
 
   /** The push service gave these up (the browser unsubscribed, the site's data was cleared). */

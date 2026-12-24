@@ -13,6 +13,7 @@ import { lets, needOf } from './access/needs.js'
 import { ROLES } from './access/rights.js'
 import { accessRoute } from './access/routes.js'
 import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
+import { isAppEndpoint } from './notify/webpush/devices.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
@@ -679,7 +680,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   }
 
   if (request.method === 'GET' && path === '/api/events') {
-    streamEvents(deps, response, visitor.device?.id)
+    streamEvents(deps, response, visitor.device?.id, url.searchParams.get('app'))
     return
   }
 
@@ -706,10 +707,14 @@ async function activeTimesOf(stats: ServerDeps['stats'], tasks: string[]): Promi
   }
 }
 
-/** Tagged by the device's token: signing the device out closes its stream (`EventHub.closeTagged`). */
-function streamEvents(deps: ServerDeps, response: ServerResponse, device: string | undefined): void {
+/**
+ * Tagged by the device's token: signing the device out closes its stream (`EventHub.closeTagged`). `app` — the id of the
+ * desktop app whose page this is: its pushes come by the same stream (`AppPushes`).
+ */
+function streamEvents(deps: ServerDeps, response: ServerResponse, device: string | undefined, app: string | null): void {
   const writer = eventWriter(response)
   const unsubscribe = deps.hub.join('state', deps.getState(), writer.write, writer.end, device)
   response.once('close', unsubscribe)
+  if (app !== null && isAppEndpoint(`app:${app}`) && deps.notify !== undefined) response.once('close', deps.notify.appOpened(app, writer.write))
 }
 

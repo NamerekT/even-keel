@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NoticeError } from '../../../src/notice/notice.js'
+import { appThat } from '../desktop/app.js'
+import type { EvenKeelApp } from '../desktop/bridge.js'
 import { say } from '../i18n/index.js'
 import { pushTexts } from '../i18n/push-texts.js'
 import { useLive } from '../live/context.js'
@@ -53,6 +55,8 @@ export function keyMatches(subscribed: ArrayBuffer | null, key: string): boolean
 
 /** What the page needs of this browser's push machinery; `dev:fake` puts its own in (`setPushBrowser`). */
 export interface PushBrowser {
+  /** The desktop app, not a browser: the texts name it so. */
+  app: boolean
   support(): PushSupport
   /** This browser's subscription's device id; `null` — not subscribed. */
   current(): Promise<string | null>
@@ -67,6 +71,7 @@ const SCRIPT = '/sw.js'
 const registration = () => navigator.serviceWorker.getRegistration('/')
 
 const realBrowser: PushBrowser = {
+  app: false,
   support: () =>
     pushSupportOf({
       secure: window.isSecureContext,
@@ -98,6 +103,18 @@ const realBrowser: PushBrowser = {
   },
 }
 
+/** The desktop app (BTN-2363): the hub sends its pushes over the page's own event stream (`appEvents`), so plain http:// does as well. */
+export const appPushBrowser = ({ device }: Pick<EvenKeelApp, 'device'>): PushBrowser => ({
+  app: true,
+  support: () => 'ok',
+  current: async () => device.id,
+  permit: async () => 'granted',
+  subscribe: async () => ({ device: device.id, json: { endpoint: device.endpoint, keys: { p256dh: '', auth: '' } } }),
+  unsubscribe: async () => {},
+})
+
+const app = typeof window === 'undefined' ? null : appThat('notify', window.evenKeelApp)
+
 /**
  * The notifications the open page takes off the shade (BTN-2157): those of the events closed (`notify.closed`) and
  * every replacement saying how one closed (`data.closed`, `web/public/sw.js`).
@@ -108,7 +125,9 @@ export function shadeToClear<T extends Pick<Notification, 'tag' | 'data'>>(shown
 }
 
 async function clearShade(closed: readonly string[]): Promise<void> {
-  if (document.visibilityState !== 'visible' || !('serviceWorker' in navigator)) return
+  if (document.visibilityState !== 'visible') return
+  if (app !== null) return app.clear(closed)
+  if (!('serviceWorker' in navigator)) return
   const shown = (await (await registration())?.getNotifications()) ?? []
   for (const each of shadeToClear(shown, closed)) each.close()
 }
@@ -125,7 +144,7 @@ export function useShadeClear(closed: readonly string[] | undefined): void {
   }, [key])
 }
 
-let browser = realBrowser
+let browser = app === null ? realBrowser : appPushBrowser(app)
 
 /** The person did not allow notifications in the browser's prompt. */
 class Refused extends Error {}
@@ -194,5 +213,5 @@ export function useThisBrowser() {
 
   const create = () => run(async () => void (await query('notify/push/key', {})))
 
-  return { support, device, busy, failure, enable, disable, create }
+  return { app: browser.app, support, device, busy, failure, enable, disable, create }
 }

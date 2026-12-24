@@ -10,6 +10,7 @@ import type { NotifyView } from '../notify/model.js'
 import { addOneway } from '../notify/oneway/kind.js'
 import { telegramApi } from '../notify/telegram/api.js'
 import { EMPTY_TELEGRAM_STORE, TelegramChannels, type TelegramStore } from '../notify/telegram/channels.js'
+import { AppPushes } from '../notify/webpush/app.js'
 import { PushDevices } from '../notify/webpush/devices.js'
 import { Notifier, type HeldEvent } from '../notify/notifier.js'
 import type { ServiceContext } from '../service.js'
@@ -53,6 +54,7 @@ export async function wireNotify(ctx: NotifyContext) {
     },
     language,
   })
+  const apps = new AppPushes((device) => push.has(device))
   const telegram = new TelegramChannels({
     settings: () => ctx.configStore.current.notifications,
     save: (settings) => ctx.configStore.saveNotifications(settings),
@@ -74,7 +76,7 @@ export async function wireNotify(ctx: NotifyContext) {
     log: (line) => console.log(line),
   })
   const notifier = new Notifier(held, {
-    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices), telegram: telegram.kind(), origin: () => pageOrigin(ctx) }),
+    kinds: channelKinds({ language, dropDevices: (channel, devices) => push.drop(channel, devices), toApp: (device, payload) => apps.send(device, payload), telegram: telegram.kind(), origin: () => pageOrigin(ctx) }),
     settings: () => ctx.configStore.current.notifications,
     language,
     label: (project) => projectLabel(ctx.configStore.current, project),
@@ -107,6 +109,7 @@ export async function wireNotify(ctx: NotifyContext) {
       telegram.forget(channel)
     },
     push,
+    apps,
     telegram,
     oneway: (kind, fields) =>
       addOneway(

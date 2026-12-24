@@ -53,6 +53,18 @@ describe('PushDevices', () => {
     expect(JSON.stringify(view)).not.toContain('fcm.googleapis.com')
   })
 
+  it('adds the desktop app by the id its page made, without keys, and knows whether it is on', () => {
+    const { devices } = setup()
+    const { channel } = devices.key()
+    const endpoint = 'app:0b7f6a52-7a3e-4d5c-9a41-2f1f3f0f9a11'
+    devices.add({ endpoint, keys: { p256dh: '', auth: '' } }, `${CHROME_WINDOWS} EvenKeel/0.1.0`)
+    expect(devices.view()[channel]?.devices).toMatchObject([{ id: deviceIdOf(endpoint), browser: 'Even Keel app', system: 'Windows' }])
+    expect(devices.has(deviceIdOf(endpoint))).toBe(true)
+    devices.remove(deviceIdOf(endpoint))
+    expect(devices.has(deviceIdOf(endpoint))).toBe(false)
+    expect(() => devices.add({ endpoint: 'app:short', keys: { p256dh: '', auth: '' } }, undefined)).toThrow()
+  })
+
   it('removes a browser by its id, and drops the ones the push service gave up', () => {
     const { devices } = setup()
     const { channel } = devices.key()

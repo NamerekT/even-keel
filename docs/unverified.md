@@ -478,6 +478,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 533 | [The microphone's key in a real browser](unverified/page.md#the-microphones-key-in-a-real-browser-btn-2370) | anyone who presses Ctrl+M in a chat in Firefox or on a Mac | the tab is muted or the window minimized as well, or nothing happens; press the button, or set another key under **Hotkeys** | — |
 | 534 | [The Dictation settings against real providers](unverified/page.md#the-dictation-settings-against-real-providers-btn-2379) | anyone setting Google, the classifier or a cloud provider in Settings → Dictation (a real Whisper server checked) | a right key or model is refused by the check, or the reason stands under the wrong field; **Save anyway** where it shows, else the variables in `.env` | — |
 | 535 | [The back gesture over a task card's fields on a real phone](unverified/page.md#the-back-gesture-over-a-task-cards-fields-on-a-real-phone-btn-2253) | anyone who opens **Fields** on a task's card on a phone | the gesture closes the card with the panel, or the panel stays when it should go; press ✕ of the panel, or open the task again | — |
+| 536 | [The desktop app from a GitHub release](unverified/platforms.md#the-desktop-app-from-a-github-release-btn-2363) | anyone who installs the desktop app on Windows | the release has no installer, or the installed app does not find updates; run the newer installer over the old one | — |
 
 ### Waiting for the event / not checked by choice
 

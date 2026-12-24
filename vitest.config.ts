@@ -4,7 +4,7 @@ import { LastRunReporter } from './scripts/vitest-last-run.js'
 import { excludedEndToEnd, isolatedFiles, poolOf } from './scripts/vitest-scope.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
-const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
+const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
 
 export default defineConfig(({ mode }) => {
   const args = process.argv.slice(2)

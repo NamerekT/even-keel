@@ -18,9 +18,11 @@ function device(id: string, receiver: TestReceiver): PushDevice {
 function setup(answer: (url: string) => number | Error) {
   const posts: { url: string; headers: Record<string, string>; body: Buffer }[] = []
   const dropped: string[][] = []
+  const toApp: string[] = []
   const kind = webPushKind({
     language: () => 'ru',
     dropDevices: (_, ids) => dropped.push(ids),
+    toApp: (id, payload) => toApp.push(`${id}: ${payload.title}`),
     now: () => new Date('2026-12-08T10:00:00Z'),
     fetch: async (url, init) => {
       posts.push({ url: String(url), headers: init!.headers as Record<string, string>, body: Buffer.from(init!.body as Uint8Array) })
@@ -29,7 +31,7 @@ function setup(answer: (url: string) => number | Error) {
       return new Response(null, { status })
     },
   })
-  return { kind, posts, dropped }
+  return { kind, posts, dropped, toApp }
 }
 
 const now = new Date('2026-12-08T10:00:00Z')
@@ -64,6 +66,14 @@ describe('pushPayload', () => {
 })
 
 describe('webPushKind', () => {
+  it('hands a desktop app its push plain, with nothing posted, and counts it as delivered', async () => {
+    const { kind, posts, toApp } = setup(() => 500)
+    const app: PushDevice = { id: 'app1', browser: 'Even Keel app', system: 'Windows', at: '2026-12-08T10:00:00.000Z', endpoint: 'app:0b7f6a52-7a3e-4d5c-9a41-2f1f3f0f9a11', p256dh: '', auth: '' }
+    await kind.send(channel, { vapid: newVapidKeys(), devices: [app] }, message())
+    expect(toApp).toEqual(['app1: shop-app · SHOP-142'])
+    expect(posts).toEqual([])
+  })
+
   it('posts the message encrypted to every browser, signed, urgent ones as high', async () => {
     const a = new TestReceiver()
     const b = new TestReceiver()

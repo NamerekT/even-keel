@@ -19,6 +19,8 @@ dist/
 .claude/launch.json
 logs/
 service/bin/
+# The desktop app's installer (docs/desktop.md).
+/desktop/release/
 .playwright-mcp/
 # The badge's Worker installs the latest even-keel-badge on every build (docs/badge.md, "The Worker").
 /deploy/badge/package-lock.json
