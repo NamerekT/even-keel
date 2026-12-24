@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dictatedText, dictationProblem, recognitionLanguage, saidText, speechRecognitionOf, type SpeechResultsLike } from './dictation.js'
+import { dictated, dictationProblem, placeAt, recognitionLanguage, saidText, speechRecognitionOf, type SpeechResultsLike } from './dictation.js'
 
 function results(...said: string[]): SpeechResultsLike {
   return said.map((transcript) => [{ transcript }])
@@ -68,22 +68,69 @@ describe('saidText', () => {
   })
 })
 
-describe('dictatedText', () => {
-  it('fills an empty field with what was said', () => {
-    expect(dictatedText('', 'hello')).toBe('hello')
+describe('dictated', () => {
+  /** The field with `|` at the caret, or `[…]` around the selection; what comes back has them around the words. */
+  function put(field: string, said: string): string {
+    const [start, end] = field.includes('|') ? [field.indexOf('|'), field.indexOf('|')] : [field.indexOf('['), field.indexOf(']') - 1]
+    const { before, words, after } = dictated(placeAt(field.replace(/[|[\]]/g, ''), start, end), said)
+    return `${before}[${words}]${after}`
+  }
+
+  it('fills an empty field', () => {
+    expect(put('|', 'hello')).toBe('[hello]')
   })
 
-  it('puts a space after text that has none at its end', () => {
-    expect(dictatedText('Fix it', 'and test')).toBe('Fix it and test')
+  it('goes on at the end, a space between', () => {
+    expect(put('Fix it|', 'and test')).toBe('Fix it [and test]')
+    expect(put('Fix it |', 'now')).toBe('Fix it [now]')
+    expect(put('Line\n|', 'next')).toBe('Line\n[next]')
   })
 
-  it('keeps the space or newline the text already ends with', () => {
-    expect(dictatedText('Fix it ', 'now')).toBe('Fix it now')
-    expect(dictatedText('Line\n', 'next')).toBe('Line\nnext')
+  it('writes at the start', () => {
+    expect(put('|fix it', 'Please')).toBe('[Please] fix it')
+    expect(put('|\nfix it', 'Please')).toBe('[Please]\nfix it')
   })
 
-  it('leaves the field as it was while nothing was heard', () => {
-    expect(dictatedText('Fix it', '')).toBe('Fix it')
+  it('writes between sentences and inside one', () => {
+    expect(put('One.| Three.', 'Two.')).toBe('One. [Two.] Three.')
+    expect(put('One. |Three.', 'Two.')).toBe('One. [Two.] Three.')
+    expect(put('я хочу | завтра', 'Купить хлеб.')).toBe('я хочу [Купить хлеб.] завтра')
+  })
+
+  it('parts a word it is put into', () => {
+    expect(put('work|tree', 'and')).toBe('work [and] tree')
+  })
+
+  it('writes over the selection, as typing does', () => {
+    expect(put('Open [the old] file', 'a new')).toBe('Open [a new] file')
+    expect(put('[All of it]', 'new')).toBe('[new]')
+  })
+
+  it('puts no space before punctuation', () => {
+    expect(put('Fix it|, then stop', 'now')).toBe('Fix it [now], then stop')
+    expect(put('Is it|?', 'done')).toBe('Is it [done]?')
+    expect(put('(see |)', 'below')).toBe('(see [below])')
+  })
+
+  it('takes a dot with a letter after it for a name, not for punctuation', () => {
+    expect(put('Open |.env', 'the file')).toBe('Open [the file] .env')
+  })
+
+  it('keeps to the inside of brackets and quotes', () => {
+    expect(put('call (|)', 'later')).toBe('call ([later])')
+    expect(put('say "|"', 'yes')).toBe('say "[yes]"')
+    expect(put('скажи «|»', 'да')).toBe('скажи «[да]»')
+  })
+
+  it('stands apart from a quote that ended before it or begins after it', () => {
+    expect(put('say "yes"| twice', 'to it')).toBe('say "yes" [to it] twice')
+    expect(put('say |"yes"', 'only')).toBe('say [only] "yes"')
+    expect(put('sag „ja“|', 'dazu')).toBe('sag „ja“ [dazu]')
+  })
+
+  it('leaves the field, the selected text too, as it was while nothing was heard', () => {
+    expect(put('Fix it|', '')).toBe('Fix it[]')
+    expect(put('Fix [it] now', '')).toBe('Fix [it] now')
   })
 })
 

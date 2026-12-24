@@ -5,7 +5,6 @@ import { useLive } from '../live/context.js'
 import { MicIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import {
-  dictatedText,
   dictationProblem,
   recognitionLanguage,
   saidText,
@@ -15,6 +14,7 @@ import {
 } from './dictation.js'
 import { projectName } from '../projectLookup.js'
 import { clockOf } from './recording.js'
+import { useDictationField } from './useDictationField.js'
 import { canDictateLive, dictatesLiveNow, useLiveDictation } from './useLiveDictation.js'
 import { canRecord, recordsNow, useRecording } from './useRecording.js'
 
@@ -43,21 +43,18 @@ export function DictateButton({ project, text, onText, sending }: Props) {
   const [listening, setListening] = useState(false)
   const [problem, setProblem] = useState<DictationProblem | null>(null)
   const recognizer = useRef<SpeechRecognitionLike | null>(null)
-  const written = useRef(text)
-  const current = useRef(text)
-  current.current = text
-  const write = useRef(onText)
-  write.current = onText
   const button = useRef<HTMLButtonElement>(null)
+  const field = useDictationField({
+    text,
+    onText,
+    field: () => button.current?.closest('form')?.querySelector<HTMLTextAreaElement>('.chat__text') ?? null,
+    // Typing while the browser listens hands the field back to the keyboard.
+    onEdit: () => recognizer.current?.abort(),
+  })
   const hasLive = canDictateLive && state?.dictationLive === true
   const words = !hasLive || project === undefined ? [] : [projectName(state, project), state.projectKeys[project]].filter((word) => word != null)
-  const live = useLiveDictation({ text, onText, sending, words, button })
-  const recording = useRecording((said) => write.current(dictatedText(current.current, said)), sending)
-
-  // Typing over the field while it listens hands it back to the keyboard: the next result would overwrite the edit.
-  useEffect(() => {
-    if (listening && text !== written.current) recognizer.current?.abort()
-  }, [listening, text])
+  const live = useLiveDictation({ field, onText, sending, words, button })
+  const recording = useRecording(field.final, sending)
 
   useEffect(() => {
     if (sending) recognizer.current?.abort()
@@ -70,22 +67,18 @@ export function DictateButton({ project, text, onText, sending }: Props) {
 
   const listen = () => {
     if (RECOGNIZER === null) return
-    const before = text
     const next = new RECOGNIZER()
     next.lang = recognitionLanguage(navigator.languages, language)
     // Chrome on Android repeats earlier phrases in a continuous session, so a phone stops at the first pause.
     next.continuous = !coarse
     next.interimResults = true
-    next.onresult = (event) => {
-      written.current = dictatedText(before, saidText(event.results))
-      write.current(written.current)
-    }
+    next.onresult = (event) => field.interim(saidText(event.results))
     next.onerror = (event) => setProblem(dictationProblem(event.error))
     next.onend = () => {
       if (recognizer.current === next) recognizer.current = null
       setListening(false)
     }
-    written.current = before
+    field.begin()
     recognizer.current = next
     setProblem(null)
     setListening(true)
@@ -103,8 +96,10 @@ export function DictateButton({ project, text, onText, sending }: Props) {
     recording.forget()
     live.forget()
     if (hasLive && (dictatesLiveNow() || (!records && RECOGNIZER === null))) live.start()
-    else if (recordsNow(state?.dictation === true) || RECOGNIZER === null) recording.start()
-    else listen()
+    else if (recordsNow(state?.dictation === true) || RECOGNIZER === null) {
+      field.begin()
+      recording.start()
+    } else listen()
   }
 
   const { phase, refusal } = recording

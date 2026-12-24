@@ -4,8 +4,9 @@ import type { LiveEvent } from '../../../src/dictation/live-model.js'
 import { language } from '../i18n/index.js'
 import { dictationWays, type LiveTalk } from '../live/dictation.js'
 import { hearsLive, type Microphone } from '../live/microphone.js'
-import { LiveText, liveOffUntil } from './liveText.js'
+import { liveOffUntil } from './liveText.js'
 import { microphoneProblem, type MicrophoneProblem } from './recording.js'
+import type { DictationField } from './useDictationField.js'
 import { restRecording } from './useRecording.js'
 
 /** `opening` — the microphone is not heard yet; `finishing` — it is off, the last words are on the way. */
@@ -21,12 +22,13 @@ let offUntil = 0
 export const dictatesLiveNow = (): boolean => Date.now() >= offUntil
 
 interface Options {
-  text: string
+  field: DictationField
+  /** The draft's own function, only to see that another draft came under the button. */
   onText: (text: string) => void
   sending: boolean
   /** Names to expect: the project's. */
   words: string[]
-  /** The microphone's button: its form is held until the last words are in, its field keeps the caret. */
+  /** The microphone's button: its form is held until the last words are in. */
   button: RefObject<HTMLElement | null>
 }
 
@@ -43,11 +45,8 @@ interface LiveDictation {
 }
 
 interface Talk {
-  said: LiveText
-  /** What was written into the field and may not be drawn yet; anything else in it is the person's edit. */
-  written: string[]
   /** The draft it was started in. */
-  put: (text: string) => void
+  draft: (text: string) => void
   microphone?: Microphone
   line?: LiveTalk
   stopping: boolean
@@ -58,7 +57,7 @@ interface Talk {
 }
 
 /** The chat microphone's live dictation (BTN-1532): words go into the field as they are said, one press on, one off. */
-export function useLiveDictation({ text, onText, sending, words, button }: Options): LiveDictation {
+export function useLiveDictation({ field, onText, sending, words, button }: Options): LiveDictation {
   const [phase, setPhase] = useState<LivePhase>('idle')
   const [elapsed, setElapsed] = useState(0)
   const [recorded, setRecorded] = useState<Notice | null>(null)
@@ -66,20 +65,6 @@ export function useLiveDictation({ text, onText, sending, words, button }: Optio
   const [toSend, setToSend] = useState<HTMLFormElement | null>(null)
   const talk = useRef<Talk | null>(null)
   const tick = useRef<ReturnType<typeof setInterval>>(undefined)
-  /** Where the caret goes once the text written is drawn; `end` — it stood there and goes on with the words. */
-  const caret = useRef<[number, number] | 'end' | null>(null)
-
-  const field = () => button.current?.closest('form')?.querySelector<HTMLTextAreaElement>('.chat__text') ?? null
-
-  const write = (now: Talk, value: string) => {
-    if (value === now.written.at(-1)) return
-    now.written.push(value)
-    if (caret.current === null) {
-      const box = field()
-      caret.current = box !== null && document.activeElement === box && box.selectionStart < box.value.length ? [box.selectionStart, box.selectionEnd] : 'end'
-    }
-    now.put(value)
-  }
 
   /** Off the page's hands at once: nothing it says later is written. */
   const drop = () => {
@@ -102,8 +87,8 @@ export function useLiveDictation({ text, onText, sending, words, button }: Optio
 
   const hear = (now: Talk, event: Exclude<LiveEvent, { type: 'start' }>) => {
     if (talk.current !== now) return
-    if (event.type === 'interim') write(now, now.said.interim(event.text))
-    else if (event.type === 'final') write(now, now.said.final(event.text))
+    if (event.type === 'interim') field.interim(event.text)
+    else if (event.type === 'final') field.final(event.text)
     else if (event.type === 'stopped') void silence(now)
     else {
       const { notice } = event
@@ -149,8 +134,9 @@ export function useLiveDictation({ text, onText, sending, words, button }: Optio
 
   const start = () => {
     if (talk.current !== null) return
-    const now: Talk = { said: new LiveText(text), written: [text], put: onText, stopping: false, recorded: false, sends: null }
+    const now: Talk = { draft: onText, stopping: false, recorded: false, sends: null }
     talk.current = now
+    field.begin()
     setRefusal(null)
     setRecorded(null)
     setElapsed(0)
@@ -158,27 +144,9 @@ export function useLiveDictation({ text, onText, sending, words, button }: Optio
     void open(now)
   }
 
-  // Before the next event of the stream could take the field's old text for an edit.
-  useLayoutEffect(() => {
-    const place = caret.current
-    const box = place === null ? null : field()
-    caret.current = null
-    if (box !== null && place === 'end') {
-      if (document.activeElement === box) box.setSelectionRange(text.length, text.length)
-      box.scrollTop = box.scrollHeight
-    } else if (box !== null) box.setSelectionRange(...(place as [number, number]))
-    const now = talk.current
-    if (now === null) return
-    const at = now.written.lastIndexOf(text)
-    if (at === -1) {
-      now.said.edited(text)
-      now.written = [text]
-    } else now.written = now.written.slice(at)
-  }, [text])
-
   // Another draft came under the button, or the message goes some other way than the form: the words have no field.
   useLayoutEffect(() => {
-    if (talk.current === null || (talk.current.put === onText && !sending)) return
+    if (talk.current === null || (talk.current.draft === onText && !sending)) return
     drop()
     setPhase('idle')
   }, [onText, sending])

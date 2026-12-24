@@ -36,7 +36,7 @@ An unsent reply — its text, files and answers to phrases — stays with each s
 
 ### Dictation
 
-The microphone beside the send button types what you say into the reply box: press it, speak, press it again. By default it is the browser's recognition, in the browser's first language. With a Google key the words appear as you say them, in any language; where the sound goes and what else it can work through is in [Dictation](dictation.md).
+The microphone beside the send button types what you say into the reply box, where the cursor is: press it, speak, press it again. By default it is the browser's recognition, in the browser's first language. With a Google key the words appear as you say them, in any language; where the sound goes and what else it can work through is in [Dictation](dictation.md).
 
 ### What the feed shows
 

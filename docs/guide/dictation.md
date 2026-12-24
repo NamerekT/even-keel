@@ -1,6 +1,6 @@
 # Dictation
 
-The microphone beside the send button of a [chat](chat.md) types what you say into the reply box. It works in one of three ways, the first one that is set up:
+The microphone beside the send button of a [chat](chat.md) types what you say into the reply box, where the cursor is. It works in one of three ways, the first one that is set up:
 
 - [Live, through Google](#live-through-google) — the words appear as you say them, in any language; needs a Google key.
 - [A recording through LiteLLM](#a-recording-through-litellm) — any language too, but the text comes after you stop; needs your LiteLLM.
@@ -8,12 +8,14 @@ The microphone beside the send button of a [chat](chat.md) types what you say in
 
 A browser gives no microphone to a page over plain HTTP: open Even Keel over HTTPS or on `localhost`.
 
+**Where the words go.** To the place the cursor was at when you pressed the microphone: the end of the draft, or the middle of a sentence. Selected text is replaced, as when you type. In the middle of a sentence the words come as they were heard, with their capital letter and full stop; correct those by hand. Afterwards the cursor stands right behind them, unless you moved it.
+
 ## Live, through Google
 
 Make a key of the Gemini API in [Google AI Studio](https://aistudio.google.com/apikey) and put it into Settings → **Stats** → **Span classifier** → **Google key**. It works from the next press; there is nothing to restart. **Remove** under the field takes it out again.
 
 - **Press and speak.** The button shows the time, and the words appear in the reply box within about a second and are corrected as the phrase goes on. The language is heard, not chosen: change it in the middle of a recording if you like. Press again to stop; the last words are written before the button is free.
-- **Edit while you speak.** What you change in the field stays as you wrote it, and the next words go on after it. **Send** pressed meanwhile stops the dictation, waits for the last words and then sends.
+- **Edit while you speak.** What you change in the field stays as you wrote it, and the next words go on in their own place, even with the cursor elsewhere. **Send** pressed meanwhile stops the dictation, waits for the last words and then sends.
 - **Up to about ten minutes at a time.** Then it stops by itself with the text in the field; press the microphone to go on.
 - **When Google refuses** — the quota is used up, the key is wrong, no answer — Even Keel first tries Google's older model, then your LiteLLM with what you said since the last written phrase, if it is set up. The button's tip says what happened. For a minute after a used up quota, and for five after another failure, the microphone works in the next way of the list above.
 - **Where the sound goes:** through Even Keel to Google; the key stays in Even Keel. On the free tier Google may use the sound to improve its products, on a paid one it does not ([Google's terms](https://ai.google.dev/gemini-api/terms)). Even Keel keeps neither the sound nor the text, and sends Google a list of words to expect with it: common terms of development and your project's name.

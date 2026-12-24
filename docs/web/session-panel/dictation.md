@@ -8,6 +8,19 @@ The microphone of a chat field: `DictateButton` in `web/src/pages/DictateButton.
 - **No tip on a touch screen** (`off` while `useCoarsePointer`, BTN-1898): a press there only opened "Stop dictating", and on an iPhone with the keyboard open it stood under the chat's head, far from the button.
 - **No button** where none of the three ways works: the page is not a secure context, or neither a Google key nor LiteLLM is set and the browser has no recognition of its own.
 
+## Where the words go
+
+BTN-2371, the same for all three ways: `useDictationField` (`web/src/pages/useDictationField.ts`) holds the field, `LiveText` (`liveText.ts`) its text while a dictation goes on, `dictated` (`dictation.ts`) is the one insertion.
+
+- **At the caret of the press**, over what was selected. The selected text goes with the first word: nothing heard leaves it. A field that never had the focus is written at its end, since the browser gives 0 as the caret of a draft just restored; one the focus has left keeps its last caret.
+- **The page inserts by itself.** Neither the field's text nor the caret goes to a model, and the words keep their case and full stop inside a sentence too: a guess would spoil names and German nouns.
+- **Gaps.** A space before the words unless a space, a new line, an opening bracket or an opening quote stands there; after them unless a space, a new line, punctuation or a closing quote does. A straight quote opens where a word could begin; a dot with a letter behind it (`.env`) is no punctuation.
+- **An edit meanwhile** is found by comparing the texts, and the caret tells apart two of the same outcome. Before the words or after them it is kept and the phrase goes on being corrected in its place. Inside the open phrase, or right behind it, the words on view become the person's and only the ones said later are added, told apart by their count, behind what is left. The browser's recognition stops at any edit.
+- **The caret** goes on with the words and stands behind them at the end. Put elsewhere it stays at its letters, and the words go on in their own place.
+- **The scroll** is kept, given back after each write since Safari loses it, and moves only as far as the caret that goes with the words needs to be seen (`revealCaret`).
+
+Another field takes the same hook: `text`, an `onText` that stays the same function for the same draft (another one is another draft: the live dictation is dropped), and its textarea.
+
 ## Live, through Google
 
 BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's `dictationLive`), read on every press.
@@ -26,7 +39,7 @@ BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's 
 - The setup names `customVocabulary`: `WORDS`, common terms of development, and the project's name and key from the page. Without it "worktree" came out as "work tree". The languages are left empty: they are heard. The mode is not sent: `VERBATIM` is the default, and `SMART` rewrites the text and obeys commands said in it.
 - `gemini-4-live`, `gemini-3.8-live` and `gemini-3.1-flash-live-preview` do not fit: their text comes only after a pause, and they answer what is said.
 
-**The text in the field** (`LiveText` in `web/src/pages/liveText.ts`, `useLiveDictation.ts`). `interim` brings the open phrase whole each time and replaces it, `final` settles it and opens the next. A person's edit is never overwritten: before the open phrase it is kept as it is; inside it, the words on view become the person's and only the ones said later are added, told apart by their count. The caret stays where the person put it.
+**The text in the field** (`useLiveDictation.ts`). `interim` brings the open phrase whole each time and replaces it, `final` settles it and opens the next; a person's edit is never overwritten ([above](#where-the-words-go)).
 
 **The end.** A second press sends `audioStreamEnd` and waits for the ready phrase, 3 s with a phrase open and 1 s without; when it does not come the interim text stays. **Send** meanwhile is held until then (the form's `submit`), and is not sent at all when the dictation ended with a refusal other than `dictation.limit`, since words may be missing. The service stops by itself, telling the page `stopped`, at 9.5 minutes (Google ends a session at ten), after 30 s without any sound from the page, and at the two minutes of a recording. Another draft under the button, the message sent some other way or the field gone drops the dictation without the last words.
 
@@ -36,7 +49,7 @@ BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's 
 
 BTN-1391; the state's `dictation`, `dictationSettings` read live.
 
-- **A press records** (`useRecording` in `web/src/pages/useRecording.ts`, the pure parts in `recording.ts`): `MediaRecorder` in `audio/webm;codecs=opus` or `audio/mp4` (Safari). A second press, two minutes (`MAX_RECORDING_MS`), sending or closing the chat stops it, and the sound goes in base64 to `POST /api/dictation/transcribe` (`Dictation` in `src/dictation/transcribe.ts`, `docs/tally.md`); the text is added after the field's like the browser's. Firefox and iOS get the button in this mode, since they record.
+- **A press records** (`useRecording` in `web/src/pages/useRecording.ts`, the pure parts in `recording.ts`): `MediaRecorder` in `audio/webm;codecs=opus` or `audio/mp4` (Safari). A second press, two minutes (`MAX_RECORDING_MS`), sending or closing the chat stops it, and the sound goes in base64 to `POST /api/dictation/transcribe` (`Dictation` in `src/dictation/transcribe.ts`, `docs/tally.md`); the text goes to the caret of the press, wherever it has moved by then. Firefox and iOS get the button in this mode, since they record.
 - **The model's hint and the log** (BTN-1905): the body carries `languages` — the interface's language and `navigator.languages` — and `ms`, the recording's length by the page's clock (`recordingDetailsOf`, either left out when malformed). `speakerLanguages` turns the tags into English names by their primary subtags, once each, at most five, English always last, and the prompt names them as the languages to expect, "another may occur too", so a German phrase of a Russian speaker stays German. The prompt also forbids writing a part as a close language (Ukrainian for Russian) and dropping a part in another language. No setting: the browser's language list is the speaker's own. Every recording logs one line, never its text: `dictation: audio/mp4, 81234 bytes, 12.3 s, <model>, answered in 2.4 s, 87 chars`; a failure logs the same head with its reason and the wait.
 - **A refusal** is a notice code in the button's tip (`dictation.*`) and, for the quota, an hour of the browser's recognition, five minutes after another failure (`fallbackUntil`); an empty or too long recording keeps the model.
 
@@ -45,7 +58,7 @@ BTN-1391; the state's `dictation`, `dictationSettings` read live.
 BTN-1343, the pure parts in `web/src/pages/dictation.ts`: `SpeechRecognition` or `webkitSpeechRecognition`, no server part.
 
 - **Its language** is the browser's first one, region and all (`navigator.languages[0]`, `recognitionLanguage`), the page's language only when the browser names none (BTN-1898): the page's language may be the hub's configured one, and an English interface turned Russian speech into random English.
-- **A press** keeps the field's text and writes after it, a space between, every result as it comes, interim ones included (`saidText`, `dictatedText`). A second press, the recognizer's own end, typing into the field, sending and closing the chat stop it.
+- **A press** keeps the field's text and writes at its caret every result as it comes, interim ones included (`saidText`). A second press, the recognizer's own end, typing into the field, sending and closing the chat stop it.
 - **Pointer kinds.** A fine pointer listens continuously, a touch screen stops at the first pause (Chrome on Android repeats phrases in a continuous session).
 - **Not there** in Firefox and on iOS (`speechRecognitionOf`). An iPhone or an iPad — `iPhone`/`iPad`/`iPod` in the user agent, or `MacIntel` with touch points for an iPad asking for the desktop page — has `webkitSpeechRecognition`, but on an iPhone it gave nothing for English speech (BTN-1898), and every iOS browser is WebKit with the same recognizer; the keyboard's own microphone dictates in the keyboard's language there.
 
