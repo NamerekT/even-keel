@@ -136,7 +136,7 @@ describe('BrowserMcp', () => {
     expect(await call('tab_open', { url: 'a' })).toMatchObject({ text: 'no network', error: true })
     expect(await call('tab_look')).toMatchObject({ text: 'the browser refused it', error: true })
     expect((await call('tab_act', { steps: [{ do: 'type', on: 'e1' }] })).text).toContain('type needs text')
-    expect((await call('tab_open', { address: 'a' })).text).toBe('tab_open has no parameter address; it has url, file, tab')
+    expect((await call('tab_open', { address: 'a' })).text).toBe('tab_open has no parameter address; it has url, file, tab, where')
     expect((await call('tab_go')).text).toBe('there is no tool tab_go')
   })
 

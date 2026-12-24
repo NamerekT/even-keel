@@ -1,6 +1,7 @@
 import type { TasksScope } from '../taskmcp/calls.js'
 import type { ConsentAnswer, ConsentCard } from './consents.js'
 import type { Caller } from './host.js'
+import type { LeftTab } from './left-tab.js'
 import type { SecretAnswer } from './secret-answer.js'
 import type { SiteRules } from './sites.js'
 
@@ -31,6 +32,17 @@ export interface AppAsk {
   message: Message
   want: AppWant
   files: CallFile[]
+}
+
+/**
+ * A tab of the machine's browser the person takes into the app `app` ("Open here"). It goes by the road of the calls and
+ * not as the answer of the hub's command: that one is written to the machine's disk, and the sign-in must not be.
+ */
+export interface AppMove {
+  app: string
+  scope: TasksScope
+  name: string
+  left: LeftTab
 }
 
 /** Why the tab is not in the app: none is connected, its computer is locked or asleep, or the person is elsewhere. */
@@ -70,12 +82,14 @@ export type AppDown =
   | { kind: 'hello'; fresh: boolean }
   | { kind: 'ping' }
   | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[] } & AppRules)
+  | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab } & AppRules)
   | { kind: 'consent'; id: string; answer: ConsentAnswer }
   | { kind: 'secret'; id: string; answer: SecretAnswer }
 
 /** The app to the hub. */
 export type AppUp =
   | ({ kind: 'presence' } & AppPresence)
+  /** Of a call, and of a move with an empty `reply`. */
   | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
   | { kind: 'cards'; cards: ConsentCard[] }
   | { kind: 'secret'; id: string; machine: string; project: string; task: string | null; chat: string | null; name: string; origin: string }

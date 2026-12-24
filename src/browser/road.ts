@@ -3,12 +3,15 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, relative, sep } from 'node:path'
 import type { TasksScope } from '../taskmcp/calls.js'
-import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppAnswer, type AppAsk, type CallFile, type Message, type NotInApp } from './app-call.js'
+import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppAnswer, type AppAsk, type AppMove, type CallFile, type Message, type NotInApp } from './app-call.js'
 import { DOWNLOADS, saveDownload } from './downloads.js'
 import { BrowserRefused } from './engine.js'
 import { withFiles } from './folder.js'
 import type { Caller } from './host.js'
+import type { LeftTab } from './left-tab.js'
+import type { TabTarget } from './live.js'
 import { stepsOf } from './steps.js'
+import { fail } from '../notice/notice.js'
 
 const MAIN = 'main'
 const NONE_OPEN = 'no tab is open'
@@ -17,6 +20,8 @@ const LOST =
   "this tab was in the user's desktop app, and the app went away in the middle of the call: what the call did is not known, and it was not repeated. The tab is gone. Open its address again with tab_open, which opens it on this machine, and look at the page before you repeat a step"
 const GONE = "this tab was in the user's desktop app, and the app is not connected any more: nothing was done, and the tab is gone. Open its address again with tab_open: it opens on this machine"
 const HUB_AWAY = "this tab is in the user's desktop app, and Even Keel's hub, which leads there, does not answer: what the call did is not known, and it was not repeated. Look at the page in a minute, or open its address on this machine: tab_open with where machine"
+const MOVED = "The user moved this tab into their desktop app, on their computer: its address was opened anew there, so the fields are empty and the refs you had point at nothing."
+const NOT_DONE = 'Nothing of this call was done. What is on the page now:'
 const IN_APP = "The tab is open in the user's desktop app, on their computer."
 const HERE = 'The tab is open in the browser of this machine.'
 const WHY: Record<NotInApp, string> = {
@@ -29,7 +34,11 @@ export interface BrowserRoadDeps {
   /** The browser of this machine. */
   local: { handle(message: Message, scope: TasksScope): Promise<Message | null> }
   /** Asks the hub's app; `undefined` — the hub is unreachable. */
-  app(ask: AppAsk): Promise<AppAnswer | undefined>
+  app(ask: AppAsk | AppMove): Promise<AppAnswer | undefined>
+  /** Takes a tab out of this machine's browser. */
+  leave(tab: TabTarget): Promise<LeftTab>
+  /** Opens an address in this machine's browser for the person. */
+  openFor(tab: TabTarget, url: string | null): Promise<string>
   /** The session's folder. */
   folder(caller: Caller): string | undefined
   /** The address of a page file of the session's folder, served by this machine. */
@@ -46,6 +55,8 @@ export interface BrowserRoadDeps {
 export class BrowserRoad {
   /** The names of the tabs in the app, by their caller. */
   private readonly there = new Map<string, Set<string>>()
+  /** The tabs a person moved into the app that their agent has not heard of yet. */
+  private readonly untold = new Set<string>()
 
   constructor(private readonly deps: BrowserRoadDeps) {}
 
@@ -54,10 +65,20 @@ export class BrowserRoad {
     return new Set(this.there.keys())
   }
 
-  /** The person took the tab into the app. */
-  moved(caller: Caller, name: string): void {
-    const key = callerKey(caller)
-    this.there.set(key, new Set([...(this.there.get(key) ?? []), name]))
+  /** The person takes a tab of this machine into their app `app` ("Open here"); the next answer about it says so. Throws a notice. */
+  async move({ name, ...caller }: TabTarget, app: string): Promise<void> {
+    const left = await this.deps.leave({ ...caller, name })
+    const scope: TasksScope = { project: caller.project, task: caller.task ?? null, ...(caller.chat !== undefined && { chat: caller.chat }) }
+    const names = () => this.there.get(callerKey(caller)) ?? []
+    // Before the app answers: a call that comes meanwhile is for the tab there.
+    this.keep(caller, [...names(), name])
+    this.untold.add(tabKey(caller, name))
+    const answer = await this.deps.app({ app, scope, name, left })
+    if (answer?.at === 'app' && answer.tabs.includes(name)) return this.keep(caller, answer.tabs)
+    this.untold.delete(tabKey(caller, name))
+    this.keep(caller, [...names()].filter((each) => each !== name))
+    await this.deps.openFor({ ...caller, name }, left.url === '' ? null : left.url)
+    throw fail('browser.notMoved', {})
   }
 
   async handle(message: Message, scope: TasksScope): Promise<Message | null> {
@@ -72,10 +93,21 @@ export class BrowserRoad {
     const there = this.there.get(callerKey(caller))
     try {
       if (tool === 'tab_list') return there === undefined ? await this.deps.local.handle(message, scope) : await this.list(message, scope)
-      if (tool === 'tab_open') return await this.open(message, scope, caller, tab, args)
+      if (tool === 'tab_open') {
+        this.untold.delete(tabKey(caller, tab))
+        return await this.open(message, scope, caller, tab, args)
+      }
       // A window a page opened in the app since its last answer is not known here yet.
-      if (there?.has(tab) !== true && (there === undefined || (await this.deps.has(caller, tab)))) return await this.deps.local.handle(message, scope)
-      return await this.known(message, scope, caller, args)
+      if (there?.has(tab) !== true && (there === undefined || (await this.deps.has(caller, tab)))) {
+        const reply = await this.deps.local.handle(message, scope)
+        return this.untold.delete(tabKey(caller, tab)) && reply !== null ? prefixed(reply, MOVED) : reply
+      }
+      if (!this.untold.delete(tabKey(caller, tab)) || tool === 'tab_close') return await this.known(message, scope, caller, args)
+      if (tool !== 'tab_act' && tool !== 'tab_motion') return prefixed(await this.known(message, scope, caller, args), MOVED)
+      // Its steps were meant for the page before: a ref may name another thing of the new one.
+      const look = await this.known({ ...message, params: { name: 'tab_look' } }, scope, caller, { tab })
+      const said = prefixed(look, `${MOVED} ${NOT_DONE}`)
+      return { ...said, result: { ...(said.result as Message), isError: true } }
     } catch (error) {
       if (error instanceof BrowserRefused) return toolReply(id, error.message, true)
       throw error
@@ -204,10 +236,13 @@ function withArguments(message: Message, args: Message): Message {
   return { ...message, params: { ...(message.params as Message), arguments: args } }
 }
 
-/** The answer of `tab_open` with the place under it; a refusal says enough by itself. */
+const tabKey = (caller: Caller, name: string) => `${callerKey(caller)}\0${name}`
+
+const prefixed = (reply: Message, line: string): Message => withTexts(reply, (text, index) => (index === 0 ? `${line}\n${text}` : text))
+
+/** The answer of `tab_open` with the place before it; a refusal says enough by itself. */
 function noted(reply: Message | null, place: string | undefined): Message | null {
-  if (reply === null || place === undefined || (reply.result as { isError?: boolean } | undefined)?.isError === true) return reply
-  return withTexts(reply, (text, index) => (index === 0 ? `${place}\n${text}` : text))
+  return reply === null || place === undefined || (reply.result as { isError?: boolean } | undefined)?.isError === true ? reply : prefixed(reply, place)
 }
 
 /** The steps as they came; `undefined` — none. A list that cannot be read is refused by whoever has the tab. */

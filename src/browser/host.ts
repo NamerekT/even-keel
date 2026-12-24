@@ -13,6 +13,7 @@ import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
 import { Launcher, pidOf } from './launch.js'
+import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
@@ -81,6 +82,10 @@ export interface BrowsersDeps {
   consentWaitMs?: number
   now?: () => number
   engine?: Engine
+  /** The project's browser in place of a launched one: the pages of the desktop app (`docs/browser/app.md`), whose profile is not ours. */
+  context?: (project: string, downloadsPath: string) => Promise<BrowserContext>
+  /** The callers whose tabs in the desktop app show page files of this machine, as `callerKey`. */
+  shownElsewhere?: () => ReadonlySet<string>
 }
 
 type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'installed' | 'close'>
@@ -150,15 +155,36 @@ export class Browsers {
 
   /** Opens a page file of the session's folder; the files beside it work, the way out of its folder does not. */
   openFile(caller: Caller, name: string, file: string): Promise<string> {
-    return this.openAt(caller, name, async (owner) => {
-      const folder = this.deps.folder(caller)
-      if (folder === undefined) throw new BrowserRefused(NO_FOLDER)
-      const found = await fileInside(folder, file)
-      if (found === 'outside') throw new BrowserRefused(`${file} is outside this session's folder, and only its files are opened`)
-      if (found === 'gone') throw new BrowserRefused(`there is no file ${file}`)
-      if (!isPageFile(found.path)) throw new BrowserRefused(`${file} is no page: the browser opens .html, .htm, .xhtml and .svg files`)
-      return this.pages.addressOf(`${caller.project}/${owner}`, found.path)
-    })
+    return this.openAt(caller, name, () => this.fileAddress(caller, file))
+  }
+
+  /** The address this machine serves a page file of the session's folder at. */
+  async fileAddress(caller: Caller, file: string): Promise<string> {
+    const folder = this.deps.folder(caller)
+    if (folder === undefined) throw new BrowserRefused(NO_FOLDER)
+    const found = await fileInside(folder, file)
+    if (found === 'outside') throw new BrowserRefused(`${file} is outside this session's folder, and only its files are opened`)
+    if (found === 'gone') throw new BrowserRefused(`there is no file ${file}`)
+    if (!isPageFile(found.path)) throw new BrowserRefused(`${file} is no page: the browser opens .html, .htm, .xhtml and .svg files`)
+    return this.pages.addressOf(`${caller.project}/${ownerOf(caller)}`, found.path)
+  }
+
+  /** Whether the caller has an open tab of this name here. */
+  async has(caller: Caller, name: string): Promise<boolean> {
+    const tab = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)
+    return tab !== undefined && !tab.closed
+  }
+
+  /** Gives a tab up to the desktop app (BTN-2365): it closes at once, and a call at work in it ends there. */
+  async leave({ name, ...caller }: TabTarget): Promise<LeftTab> {
+    const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
+    const tab = tabs?.get(name)
+    if (tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
+    const left = await leftOf(tab.page)
+    tab.abandon()
+    tabs.delete(name)
+    await tab.close()
+    return left
   }
 
   /**
@@ -191,8 +217,9 @@ export class Browsers {
   /**
    * Opens a tab for the person (BTN-2221): an address in the tab `name` or in a new one, an empty tab without it. Their own
    * address asks nobody. It does not wait for the page: whoever watches the tab sees how it goes. Throws a notice.
+   * `left` — the tab stood on a session's machine, and its site has the sign-in from there.
    */
-  async openFor({ name, ...caller }: TabTarget, url: string | null): Promise<string> {
+  async openFor({ name, ...caller }: TabTarget, url: string | null, left?: LeftTab): Promise<string> {
     this.installed()
     if (name !== '' && !NAME.test(name)) throw fail('browser.noTab', { name })
     try {
@@ -214,7 +241,13 @@ export class Browsers {
         if (url !== null) {
           const address = { kind: 'url' as const, url }
           tab.person.came([address])
-          void tab.person.does(address).catch(() => {})
+          const { person, page } = tab
+          const brought = left === undefined ? undefined : await bringIn(page, left)
+          void person
+            .does(address)
+            .then(() => (brought === undefined ? undefined : page.waitForLoadState('domcontentloaded')))
+            .catch(() => {})
+            .finally(brought)
         }
         return tab.name
       })
@@ -416,7 +449,12 @@ export class Browsers {
       const browser = await starting.catch(() => undefined)
       for (const owner of browser?.tabs.keys() ?? []) owners.add(`${project}/${owner}`)
     }
-    this.pages.keep((owner) => owners.has(owner) || this.calls.has(owner))
+    const elsewhere = this.deps.shownElsewhere?.()
+    const shown = (owner: string) => {
+      const [project, whose] = owner.split(/\/(?:task|chat):/) as [string, string]
+      return elsewhere?.has(`${project}/${whose}`) === true && live?.has(whose) !== false
+    }
+    this.pages.keep((owner) => owners.has(owner) || this.calls.has(owner) || shown(owner))
   }
 
   /** Every browser is closed, and none starts again. */
@@ -517,24 +555,27 @@ export class Browsers {
     if (this.stopped) throw new BrowserRefused(STOPPING)
     await this.cleaned
     await this.closing.get(project)
-    const executable = await this.engine.ready(ENGINE_WAIT_MS)
+    const given = this.deps.context
+    const executable = given === undefined ? await this.engine.ready(ENGINE_WAIT_MS) : ''
     if (this.stopped) throw new BrowserRefused(STOPPING)
     const profile = this.profileOf(project)
-    mkdirSync(profile, { recursive: true, mode: 0o700 })
-    // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
-    for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
+    if (given === undefined) {
+      mkdirSync(profile, { recursive: true, mode: 0o700 })
+      // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
+      for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
+    }
     // What a browser before this one had on its way: nobody waits for it.
     rmSync(this.filesOf(project), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     const downloadsPath = join(this.filesOf(project), 'downloads')
     mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
-    const context = await this.launcher.launch(profile, executable, downloadsPath)
+    const context = given === undefined ? await this.launcher.launch(profile, executable, downloadsPath) : await given(project, downloadsPath)
     const { addresses, rules, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
     let downloads: DownloadWatch
     try {
       const longest = this.deps.messageLimit ?? LIMITS.message
-      guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
+      if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
       downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
       gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
@@ -542,7 +583,7 @@ export class Browsers {
       await within(context.close().catch(() => {}), CLOSE_MS)
       throw error
     }
-    const saved = readCookies(join(profile, COOKIES_FILE))
+    const saved = given === undefined ? readCookies(join(profile, COOKIES_FILE)) : []
     if (saved.length > 0) await context.addCookies(saved).catch(() => this.deps.log(`browser: ${project}: the kept session cookies were not taken`))
     const pid = await pidOf(context)
     const browser: Running = {
@@ -592,6 +633,7 @@ export class Browsers {
   }
 
   private async keepCookies(project: string, browser: Running): Promise<void> {
+    if (this.deps.context !== undefined) return
     try {
       // Chromium drops these when it closes, and with them the sign-ins made without "remember me".
       const cookies = JSON.stringify((await browser.context.cookies()).filter((each) => each.expires === -1))

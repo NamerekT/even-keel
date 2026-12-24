@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { callerKey, callerOfScope, notInApp, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppPresence, type AppRules, type AppUp } from '../browser/app-call.js'
+import { callerKey, callerOfScope, notInApp, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp } from '../browser/app-call.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
+import type { Caller } from '../browser/host.js'
 import type { SecretAnswer } from '../browser/secret-answer.js'
+import type { TasksScope } from '../taskmcp/calls.js'
 
 /** An app that comes back sooner has only lost its line: its tabs and the calls in them go on. */
 const BACK_MS = 15_000
@@ -29,6 +31,8 @@ export interface AppsDeps {
 }
 
 type Told = Extract<AppUp, { kind: 'answer' }>
+/** What the app is asked to do, without whose it is. */
+type Work = Pick<Extract<AppDown, { kind: 'call' }>, 'kind' | 'message' | 'files'> | Pick<Extract<AppDown, { kind: 'move' }>, 'kind' | 'name' | 'left'>
 
 interface App {
   id: string
@@ -118,7 +122,33 @@ export class Apps {
     const app = id === undefined && ask.want !== 'known' ? await this.nearest(caller.project) : id === undefined ? undefined : this.apps.get(id)
     const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }))
     if (why !== undefined) return { at: 'machine', why, tabs: this.namesOf(key) }
-    return this.run(app!, key, machine, ask)
+    return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files })
+  }
+
+  /** The person takes a tab of the machine into their app ("Open here"). */
+  async move(machine: string, { app: id, scope, name, left }: AppMove): Promise<AppAnswer> {
+    const caller = callerOfScope(scope)
+    const key = `${machine}\0${callerKey(caller)}`
+    const app = this.apps.get(id)
+    if (app === undefined || !(await this.deps.may(app.device, caller.project))) return { at: 'machine', why: 'away', tabs: this.namesOf(key) }
+    return this.run(app, key, machine, scope, { kind: 'move', name, left })
+  }
+
+  /** Whether the app is connected, and of this device. */
+  has(id: string, device: string | undefined): boolean {
+    const app = this.apps.get(id)
+    return app?.line !== undefined && app.device === device
+  }
+
+  /** Whether the tab stands in an app. */
+  holds(machine: string, caller: Caller, name: string): boolean {
+    return this.tabs.get(`${machine}\0${callerKey(caller)}`)?.has(name) === true
+  }
+
+  /** The machine of the sessions whose tabs the app has, for its `localhost`. */
+  serves(id: string, device: string | undefined, machine: string, project: string): boolean {
+    const app = this.apps.get(id)
+    return app !== undefined && app.device === device && [...app.callers].some((each) => each.startsWith(`${machine}\0${project}/`))
   }
 
   private namesOf(key: string): string[] {
@@ -146,14 +176,14 @@ export class Apps {
     return undefined
   }
 
-  private async run(app: App, key: string, machine: string, { scope, message, files }: AppAsk): Promise<AppAnswer> {
+  private async run(app: App, key: string, machine: string, scope: TasksScope, work: Work): Promise<AppAnswer> {
     const id = randomUUID()
     app.callers.add(key)
     let timer: NodeJS.Timeout | undefined
     const told = await new Promise<Told | undefined>((done) => {
       app.calls.set(id, { machine, done })
       timer = setTimeout(() => done(undefined), CALL_MS).unref()
-      this.say(app, { kind: 'call', id, machine, scope, message, files, ...this.deps.rulesOf(scope.project ?? '') })
+      this.say(app, { ...work, id, machine, scope, ...this.deps.rulesOf(scope.project ?? '') })
     })
     clearTimeout(timer)
     app.calls.delete(id)
@@ -169,7 +199,7 @@ export class Apps {
     let whole: Extract<AppAnswer, { at: 'app' }> | undefined
     for (const id of ids) {
       const app = this.apps.get(id)
-      const answer = app === undefined ? undefined : await this.run(app, key, machine, ask)
+      const answer = app === undefined ? undefined : await this.run(app, key, machine, ask.scope, { kind: 'call', message: ask.message, files: [] })
       if (answer?.at !== 'app') continue
       const more = whole === undefined ? [] : textOfReply(answer.reply).split('\n').slice(1)
       whole = whole === undefined ? answer : { ...answer, reply: withTexts(whole.reply, (text) => [text, ...more].join('\n')) }

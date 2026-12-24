@@ -142,6 +142,22 @@ describe('Apps', () => {
     expect(await call).toMatchObject({ at: 'app', tabs: ['main'] })
   })
 
+  it('gives the app the person pressed in the tab of the machine, with its sign-in', async () => {
+    const { said } = appOf('a')
+    appOf('b')
+    const move = { app: 'a', scope: { project: 'p1', task: 'ABC-1' }, name: 'main', left: { url: 'http://localhost/', cookies: [], storage: { token: 'x' } } }
+    const answer = apps.move('m1', move)
+    await vi.advanceTimersByTimeAsync(0)
+    const down = said.at(-1) as Extract<AppDown, { kind: 'move' }>
+    expect(down).toMatchObject({ kind: 'move', machine: 'm1', name: 'main', left: move.left, risky: ['Pay'] })
+    apps.take('a', 'a', { kind: 'answer', id: down.id, reply: {}, tabs: ['main'], files: [] })
+    expect(await answer).toMatchObject({ at: 'app', tabs: ['main'] })
+    expect([apps.holds('m1', { project: 'p1', task: 'ABC-1' }, 'main'), apps.holds('m2', { project: 'p1', task: 'ABC-1' }, 'main')]).toEqual([true, false])
+    expect([apps.serves('a', 'a', 'm1', 'p1'), apps.serves('a', 'a', 'm2', 'p1'), apps.serves('a', 'thief', 'm1', 'p1'), apps.serves('b', 'b', 'm1', 'p1')]).toEqual([true, false, false, false])
+    appOf('c', { device: 'guest' })
+    expect(await apps.move('m1', { ...move, app: 'c' })).toMatchObject({ at: 'machine', why: 'away' })
+  })
+
   it('takes nothing for an app from another device', () => {
     appOf('a')
     expect(apps.take('a', 'thief', { kind: 'presence', ...HERE })).toBe(false)

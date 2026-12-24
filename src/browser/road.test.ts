@@ -6,6 +6,7 @@ import { textOfReply, toolReply, type AppAnswer, type AppAsk, type Message } fro
 import { BrowserRoad } from './road.js'
 
 const SCOPE = { project: 'p1', task: 'ABC-1' }
+const LEFT = { url: 'http://a.test/', cookies: [], storage: { token: 'hunter2' } }
 const call = (name: string, args: object = {}): Message => ({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name, arguments: args } })
 
 describe('BrowserRoad', () => {
@@ -16,6 +17,7 @@ describe('BrowserRoad', () => {
   let local: Array<{ name: string; arguments: Message }>
   let asked: AppAsk[]
   let answers: Array<AppAnswer | undefined>
+  let busy: Promise<void>
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'even-keel-road-'))
@@ -23,20 +25,30 @@ describe('BrowserRoad', () => {
     local = []
     asked = []
     answers = []
+    busy = Promise.resolve()
     road = new BrowserRoad({
       local: {
         handle: async (message) => {
           const { name, arguments: args } = message.params as { name: string; arguments: Message }
           local.push({ name, arguments: args })
           const tab = (args.tab as string | undefined) ?? 'main'
+          await busy
           if (name === 'tab_open') here.add(tab)
           if (name === 'tab_close') here.delete(tab)
           return toolReply(message.id, name === 'tab_list' ? (here.size === 0 ? 'no tab is open' : ['data', ...here].join('\n')) : `here: ${name} ${tab}`)
         },
       },
       app: async (ask) => {
-        asked.push(ask)
+        asked.push(ask as AppAsk)
         return answers.shift()
+      },
+      leave: async ({ name }) => {
+        here.delete(name)
+        return LEFT
+      },
+      openFor: async ({ name }) => {
+        here.add(name)
+        return name
       },
       folder: () => folder,
       fileAddress: async (_, file) => `http://127.0.0.1:4000/x/${file}`,
@@ -123,6 +135,38 @@ describe('BrowserRoad', () => {
     expect([asked.length, local.length]).toEqual([1, 0])
     answers.push({ at: 'machine', why: 'away', tabs: [] })
     expect(await said(call('tab_open', { url: 'http://a.test' }))).toContain('here: tab_open main')
+  })
+
+  it('says once that the user moved the tab, and does no step meant for the page before', async () => {
+    here.add('main')
+    answers.push(inApp(''), inApp('the page anew'), inApp('changed'))
+    await road.move({ project: 'p1', task: 'ABC-1', name: 'main' }, 'app-1')
+    expect(asked.shift()).toEqual({ app: 'app-1', scope: SCOPE, name: 'main', left: LEFT })
+    const reply = (await road.handle(call('tab_act', { steps: [{ do: 'click', on: 'e5' }] }), SCOPE))!
+    expect(asked[0]!.message.params).toEqual({ name: 'tab_look', arguments: { tab: 'main' } })
+    expect(textOfReply(reply)).toMatch(/^The user moved this tab.*fields are empty.*refs.*Nothing of this call was done.*\nthe page anew$/s)
+    expect((reply.result as { isError?: boolean }).isError).toBe(true)
+    expect(await said(call('tab_act', { steps: [{ do: 'click', on: 'e2' }] }))).toBe('changed')
+  })
+
+  it('tells of the move in the answer of the call that was at work, and repeats nothing', async () => {
+    await road.handle(call('tab_open', { url: 'http://a.test', where: 'machine' }), SCOPE)
+    let end!: () => void
+    busy = new Promise((resolve) => (end = resolve))
+    const at = road.handle(call('tab_act', { steps: [{ do: 'back' }] }), SCOPE)
+    answers.push(inApp(''))
+    await road.move({ project: 'p1', task: 'ABC-1', name: 'main' }, 'app-1')
+    end()
+    expect(textOfReply((await at)!)).toMatch(/^The user moved this tab.*\nhere: tab_act main$/s)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('gives the tab back to this machine when the app did not take it', async () => {
+    here.add('main')
+    answers.push({ at: 'machine', why: 'away', tabs: [] })
+    await expect(road.move({ project: 'p1', task: 'ABC-1', name: 'main' }, 'app-1')).rejects.toMatchObject({ notice: { code: 'browser.notMoved' } })
+    expect(await said(call('tab_look'))).toBe('here: tab_look main')
+    expect([...road.callers()]).toEqual([])
   })
 
   it('knows its tabs in the app after the hub was away for a moment', async () => {

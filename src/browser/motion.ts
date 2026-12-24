@@ -53,11 +53,14 @@ interface Shown {
   data: Buffer
 }
 
-interface Area {
-  x: number
-  y: number
+interface Size {
   width: number
   height: number
+}
+
+interface Area extends Size {
+  x: number
+  y: number
 }
 
 /**
@@ -82,7 +85,8 @@ async function film(tab: MotionTab, cdp: CDPSession, ask: MotionAsk): Promise<Mo
   const first = await run(tab, cdp, ask, again === undefined)
   const facts = factsOf(first.seen)
   const text = wordsOf(first.seen, facts)
-  const area = await areaOf(tab, ask.on, first.seen)
+  const view = await viewOf(tab.page)
+  const area = await areaOf(tab, ask.on, first.seen, view)
   if (typeof area === 'string') return { picture: undefined, text: [...text, `no pictures: ${area}`].join('\n') }
 
   let cells: Cell[] | string
@@ -96,7 +100,7 @@ async function film(tab: MotionTab, cdp: CDPSession, ask: MotionAsk): Promise<Mo
     const stopped = again.length === 0 ? undefined : await tab.steps(again)
     if (stopped !== undefined) return { picture: undefined, text: [...text, `no pictures: the way back ${stopped}`].join('\n') }
     const second = await run(tab, cdp, ask, true)
-    cells = series(second, unionOf(area, second.seen.area, tab.page), factsOf(second.seen).span)
+    cells = series(second, unionOf(area, second.seen.area, view), factsOf(second.seen).span)
     text.push('the pictures: what the page drew in a second run, by time')
   }
   if (again === undefined) text.push('there was one run for the numbers and the pictures: filming costs the page a little, so with doubts about missed frames give again, the steps back to before the movement')
@@ -161,20 +165,24 @@ async function finished(page: Page, ms: number): Promise<Seen> {
 }
 
 /** What of the viewport the pictures show, or why there is nothing to show. */
-async function areaOf(tab: MotionTab, on: string | undefined, seen: Seen): Promise<Area | string> {
-  if (on === undefined) return unionOf(undefined, undefined, tab.page)
+async function areaOf(tab: MotionTab, on: string | undefined, seen: Seen, view: Size): Promise<Area | string> {
+  if (on === undefined) return unionOf(undefined, undefined, view)
   // Its ref is gone with a document the start has replaced.
   const element = await tab.find(on).catch(() => undefined)
   const box = (await element?.boundingBox().catch(() => null)) ?? undefined
   const now = box === undefined || box.width === 0 || box.height === 0 ? undefined : box
   if (now === undefined && seen.area === null) return `${on} was not on the page`
-  const area = unionOf(now, seen.area, tab.page)
+  const area = unionOf(now, seen.area, view)
   return area.width <= 0 || area.height <= 0 ? `${on} is outside the visible part of the page` : area
 }
 
+/** Of a tab in the desktop app the library knows no size: it is as large as the person's panel. */
+async function viewOf(page: Page): Promise<Size> {
+  return page.viewportSize() ?? answered(page.evaluate(() => ({ width: innerWidth, height: innerHeight })), ANSWER_MS)
+}
+
 /** Both areas with some room around, cut to the viewport; the whole viewport for none. */
-function unionOf(one: Area | undefined, other: Area | null | undefined, page: Page): Area {
-  const view = page.viewportSize() ?? { width: 1280, height: 800 }
+function unionOf(one: Area | undefined, other: Area | null | undefined, view: Size): Area {
   const boxes = [one, other].filter((each) => each !== undefined && each !== null)
   if (boxes.length === 0) return { x: 0, y: 0, ...view }
   const x = Math.max(0, Math.floor(Math.min(...boxes.map((each) => each.x)) - AROUND))
