@@ -23,6 +23,9 @@ export interface ChatTab {
   media?: TabMedia[]
 }
 
+/** A tab of the desktop app itself (docs/desktop/tabs.md), not of the session's browser: no name of the agent has a colon. */
+export const isAppTab = (ref: string): boolean => ref.startsWith('app:')
+
 export interface ChatTabs {
   tabs: ChatTab[]
   /** `tabId` of the tab on view; `null` — no tabs. */

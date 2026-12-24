@@ -10,7 +10,8 @@ import { glideMs, type OpenTab } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
 import { Person } from './person.js'
-import { Places } from './pick.js'
+import { IS_PICKED } from './pick-page.js'
+import { Places, type PlacePage } from './pick.js'
 import type { Box, NoShot } from './place.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
@@ -86,6 +87,18 @@ export function addressOf(raw: string): string {
   throw new BrowserRefused(`the browser opens only http and https addresses, not ${read.wrong.scheme}`)
 }
 
+const REACHES_MS = 1_000
+
+const placePage = (page: Page): PlacePage => ({
+  isClosed: () => page.isClosed(),
+  evaluate: (code) => page.evaluate(code),
+  // Theirs looks through shadow trees, the page's own does not.
+  reaches: async (selector, id) => {
+    const found = page.locator(selector)
+    return (await found.count()) === 1 && (await found.evaluate(new Function(`return ${IS_PICKED}`)() as (element: Element, id: string) => boolean, id, { timeout: REACHES_MS }))
+  },
+})
+
 function originOf(url: string): string {
   try {
     return new URL(url).origin
@@ -156,7 +169,7 @@ export class Tab {
     this.files = new TabFiles(page, guard, files)
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
-    this.places = new Places({ page, hidden, collect: () => this.collect(), shot: (clip) => this.part(clip) })
+    this.places = new Places({ page: placePage(page), hidden, collect: () => this.collect(), shot: (clip) => this.part(clip) })
     page.on('close', () => this.drive.close())
     page.on('crash', () => {
       this.broken = true

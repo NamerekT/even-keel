@@ -6,6 +6,7 @@ import { checkHub, findHub, isAway, type Get, type HubFound } from './hub.js'
 import { defaultStrip, opensIn, siteOf, staysInWindow, stripOf, type Strip } from './rules.js'
 import { boundsOn, deviceOf, placeToKeep, type Settings, type SettingsFile } from './settings.js'
 import type { Language } from './settings.js'
+import { Stage } from './stage.js'
 import { textsOf } from './texts.js'
 
 /** The strip's height, set by the design (BTN-2363). */
@@ -15,7 +16,7 @@ const RETRY_MS = 5_000
 const ABORTED = -3
 
 export const HERE = import.meta.dirname
-export const ASSETS = join(HERE, '..', 'assets')
+export const ASSETS = join(HERE, '..', '..', '..', 'assets')
 
 export interface AppContext {
   settings: SettingsFile
@@ -36,6 +37,8 @@ export interface AppContext {
 export class AppWindow {
   static readonly all = new Set<AppWindow>()
   readonly window: BrowserWindow
+  /** The hub's page and the app's tab over it. */
+  readonly stage: Stage
   private view: WebContentsView | null = null
   private screen: ShellState['screen'] = 'connecting'
   private strip: Strip
@@ -70,6 +73,8 @@ export class AppWindow {
       titleBarOverlay: this.overlay(),
       webPreferences: { preload: join(HERE, 'shell.cjs') },
     })
+    this.stage = new Stage(this.window, () => (this.fullScreen ? 0 : STRIP), (on) => this.setFullScreen(on))
+    this.stage.paint(this.strip.color)
     AppWindow.all.add(this)
     this.window.webContents.on('will-navigate', (event) => event.preventDefault())
     this.window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -77,8 +82,9 @@ export class AppWindow {
       if (main && current.maximized) this.window.maximize()
       this.window.show()
     })
-    this.window.on('resize', () => this.lay())
-    this.window.on('focus', () => this.view?.webContents.focus())
+    this.window.on('resize', () => this.stage.lay())
+    // The tab outlives the window it stood in.
+    if (!main) this.window.on('close', () => this.stage.clear())
     // The mouse's own back and forward buttons on Windows.
     this.window.on('app-command', (_event, command) => {
       if (command === 'browser-backward') this.back()
@@ -103,15 +109,18 @@ export class AppWindow {
   }
 
   back(): void {
-    this.page?.navigationHistory.goBack()
+    if (this.stage.keyed !== null) this.stage.keyed.go('back')
+    else this.page?.navigationHistory.goBack()
   }
 
   forward(): void {
-    this.page?.navigationHistory.goForward()
+    if (this.stage.keyed !== null) this.stage.keyed.go('forward')
+    else this.page?.navigationHistory.goForward()
   }
 
   reload(): void {
     if (this.screen === 'away') void this.tryAgain()
+    else if (this.stage.keyed !== null) this.stage.keyed.go('reload')
     else this.page?.reload()
   }
 
@@ -249,7 +258,7 @@ export class AppWindow {
     this.step++
     clearTimeout(this.retry)
     this.screen = to
-    if (this.view !== null) this.window.contentView.removeChildView(this.view)
+    this.stage.setHub(null)
   }
 
   /** The hub's page is there: over the app's own screens. */
@@ -257,31 +266,32 @@ export class AppWindow {
     if (this.view === null) return
     this.wanted = null
     this.screen = 'hub'
-    this.window.contentView.addChildView(this.view)
-    this.lay()
+    this.stage.setHub(this.view)
     this.draw()
-    if (this.window.isFocused()) this.view.webContents.focus()
+    if (this.window.isFocused()) this.stage.focus()
   }
 
   private dropView(): void {
     if (this.view === null) return
-    this.window.contentView.removeChildView(this.view)
+    this.stage.setHub(null)
     this.view.webContents.close()
     this.view = null
   }
 
   private makeView(): WebContentsView {
     const { hub, device } = this.app.settings.current
-    const args: HubPageArgs = { hub: hub!, version: this.app.version, can: ['notify'], device: deviceOf(device) }
+    const args: HubPageArgs = { hub: hub!, version: this.app.version, can: ['notify', 'tabs'], device: deviceOf(device) }
     const view = new WebContentsView({
       webPreferences: { preload: join(HERE, 'page.cjs'), additionalArguments: [`--even-keel-page=${Buffer.from(JSON.stringify(args)).toString('base64')}`] },
     })
     view.setBackgroundColor(this.strip.color)
+    this.stage.listen(view)
     const contents = view.webContents
     // A page of the dropped view still closing says nothing here.
     const mine = () => this.view === view && !this.window.isDestroyed()
     contents.on('did-navigate', (_event, url, status) => {
       if (!mine() || url === 'about:blank') return
+      this.stage.clear()
       if (siteOf(url) === hub && isAway(status)) this.away(url)
       else this.enter()
     })
@@ -313,7 +323,7 @@ export class AppWindow {
   private paint(strip: Strip): void {
     this.strip = strip
     this.window.setBackgroundColor(strip.color)
-    this.view?.setBackgroundColor(strip.color)
+    this.stage.paint(strip.color)
     if (process.platform !== 'darwin') this.window.setTitleBarOverlay(this.overlay())
     this.draw()
   }
@@ -325,14 +335,7 @@ export class AppWindow {
   private setFullScreen(on: boolean): void {
     this.fullScreen = on
     this.window.setFullScreen(on)
-    this.lay()
-  }
-
-  private lay(): void {
-    if (this.view === null || this.screen !== 'hub') return
-    const [width = 0, height = 0] = this.window.getContentSize()
-    const top = this.fullScreen ? 0 : STRIP
-    this.view.setBounds({ x: 0, y: top, width, height: height - top })
+    this.stage.lay()
   }
 
   private rememberPlace(asked: { width: number; height: number }): void {

@@ -1,4 +1,6 @@
-import type { EvenKeelApp } from '../../web/src/desktop/bridge.js'
+import type { TabInput } from '../../src/browser/tab-input.js'
+import type { Box } from '../../src/browser/place.js'
+import type { AppTab, AppTabCover, AppTabMark, EvenKeelApp } from '../../web/src/desktop/bridge.js'
 import type { Strip } from './rules.js'
 
 /** What the window's own page draws (`shell.cts`): the strip always, a screen under it while the hub's page is not there. */
@@ -25,6 +27,15 @@ export type ShellAsk =
   | { do: 'connect'; address: string; anyway: boolean }
   | { do: 'menu'; x: number; y: number }
   | { do: 'retry' | 'cancel' | 'address' | 'update' | 'ready' }
+
+/** `page:tabs`: the calls of `AppTabs` but `signOut`, which is answered. */
+export type TabsAsk =
+  | { do: 'open'; tab: AppTab }
+  | { do: 'input'; id: string; input: TabInput }
+  | { do: 'place'; id: string; box: Box | null }
+  | { do: 'cover'; cover: AppTabCover }
+  | { do: 'draw'; id: string; marks: readonly AppTabMark[]; under: Box | null }
+  | { do: 'close'; id: string }
 
 /** Handed to the hub page's preload on its command line. */
 export interface HubPageArgs {

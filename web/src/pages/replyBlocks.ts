@@ -1,5 +1,6 @@
 import { anchorOf, type TabPlace } from '../../../src/browser/place.js'
-import { pageNote } from '../../../src/sessions/page-note.js'
+import { pageNote, PERSONS_TAB } from '../../../src/sessions/page-note.js'
+import { isAppTab } from './chatTabs.js'
 import { quoteBlock } from './chatQuote.js'
 
 interface Block {
@@ -73,7 +74,7 @@ export function messageText(text: string, blocks: readonly ReplyBlock[]): string
   const numbers = numbersOf(blocks)
   const head = (block: ReplyBlock) =>
     isPlace(block)
-      ? pageNote(numbers.get(block.id)!, { tab: block.tab.ref, place: block.on, shot: block.shot === undefined ? null : shotName(block.id) })
+      ? pageNote(numbers.get(block.id)!, { tab: isAppTab(block.tab.ref) ? PERSONS_TAB : block.tab.ref, place: block.on, shot: block.shot === undefined ? null : shotName(block.id) })
       : quoteBlock(block.quote) ?? ''
   return [text.trim(), ...blocks.flatMap((block) => [head(block), block.reply.trim()])].filter(Boolean).join('\n\n')
 }

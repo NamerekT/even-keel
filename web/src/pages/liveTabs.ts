@@ -5,7 +5,8 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { answerFailure, reach } from '../live/answer.js'
 import { watchTab } from '../live/tab.js'
-import type { ChatTab } from './chatTabs.js'
+import { appTabs, newAppTab } from '../desktop/tabs.js'
+import { isAppTab, type ChatTab } from './chatTabs.js'
 import { loopbackName } from './inviteOrigin.js'
 
 /** The chat whose tabs the side panel shows. */
@@ -50,7 +51,7 @@ export function isFileSite(url: string): boolean {
 /** The person's name, else the agent's own, else the page's title, else its host; `null` — an empty tab. */
 export function tabTitle(name: string, page: Pick<PageState, 'label' | 'title' | 'url'> | null): string | null {
   if (page?.label != null && page.label !== '') return page.label
-  if (!PLAIN_NAME.test(name)) return name
+  if (!PLAIN_NAME.test(name) && !isAppTab(name)) return name
   if (page === null) return null
   if (page.title.trim() !== '') return page.title
   const address = shownAddress(page.url)
@@ -112,8 +113,9 @@ export const keepRefusal = (session: string, name: string, why: Notice): void =>
 
 export const forgetRefusal = (session: string, name: string): void => void refusals.delete(refusalKey(session, name))
 
-/** A new empty tab for the person; one that did not open stands in the strip all the same and says why. */
-export async function newTab(session: string, there: readonly ChatTab[], title: string): Promise<ChatTab> {
+/** A new empty tab for the person, in the desktop app one of its own where the chat's `project` is known; one that did not open stands in the strip all the same and says why. */
+export async function newTab(session: string, there: readonly ChatTab[], title: string, project?: string): Promise<ChatTab> {
+  if (project !== undefined && appTabs() !== null) return { kind: 'page', ref: newAppTab(), title }
   try {
     return { kind: 'page', ref: await tabWays.open(session), title }
   } catch (error) {

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { MAX_LABEL } from '../../../src/browser/live.js'
 import type { Notice } from '../../../src/notice/notice.js'
+import { appTabs } from '../desktop/tabs.js'
 import { t } from '../i18n/index.js'
 import { FileIcon, CloseIcon, ExpandIcon, PhotoIcon, PlusIcon, PrevIcon, ShrinkIcon, SidePanelIcon, StackIcon, StartIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
-import { tabId, type ChatTab } from './chatTabs.js'
+import { isAppTab, tabId, type ChatTab } from './chatTabs.js'
 import { useCornerDrag } from './cornerDrag.js'
 import { forgetRefusal, newTab, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
@@ -167,7 +168,9 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
   const close = (closed: string) => {
     const tab = panel.tabs.find((each) => tabId(each) === closed)
     panel.close(closed)
-    if (tab?.kind !== 'page' || host === null || host.session === '') return
+    if (tab?.kind !== 'page') return
+    if (isAppTab(tab.ref)) return appTabs()?.close(tab.ref)
+    if (host === null || host.session === '') return
     // It never opened, and the browser may have the agent's own tab of that name.
     if (takeRefusal(host.session, tab.ref) !== null) forgetRefusal(host.session, tab.ref)
     else void tabWays.close(host.session, tab.ref).catch(() => {})
@@ -229,7 +232,7 @@ function NewTabButton({ panel }: { panel: ChatPanelState }) {
   const words = t.session.chat.live
   const add = async () => {
     setBusy(true)
-    const tab = await newTab(host.session, panel.tabs, words.untitled)
+    const tab = await newTab(host.session, panel.tabs, words.untitled, host.project)
     setBusy(false)
     // The window may show another chat by now, whose strip it is not for.
     if (chat.current === panel.chat) panel.open(tab)

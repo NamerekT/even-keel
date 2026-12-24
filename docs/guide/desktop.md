@@ -7,6 +7,7 @@ The app is not needed for anything: the page works in any browser, on a phone to
 - [Installing](#installing)
 - [The first start](#the-first-start)
 - [The window and the tray](#the-window-and-the-tray)
+- [Sites beside the chat](#sites-beside-the-chat)
 - [Notifications](#notifications)
 - [Updates](#updates)
 - [When Even Keel does not answer](#when-even-keel-does-not-answer)
@@ -43,6 +44,17 @@ Closing the window leaves the app in the tray, where it goes on notifying. A cli
 If Even Keel itself runs on this computer, it has [an icon of its own](service.md#windows-a-start-at-sign-in) in the tray: the whole badge with a coloured dot. The app's icon is the sail alone. They are apart: quitting the app does not stop Even Keel.
 
 Links to other sites open in your usual browser. A link of the page that opens a new tab in a browser opens a second window of the app.
+
+## Sites beside the chat
+
+In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page that runs on the session's machine. In the app the tabs you open yourself with **+** are different: the site runs right here, on your computer, as in any browser. Its lists, calendars, downloads and the right button are the usual ones, and `localhost` in its address is this computer.
+
+- **The session does not see these tabs.** It works in its own, which look the same as in a browser. To show it a place, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
+- **Sign-ins** are kept for each project apart and stay after the app is closed. The button **Sign out of every site** over the site forgets all of them for this project.
+- **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
+- **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
+
+A site cannot use the camera, the microphone or your location there. When you need them, press **Open in your browser** over the site.
 
 ## Notifications
 

@@ -9,6 +9,8 @@ A person points at an element or frames an area of a live tab ([live.md](live.md
 | `src/browser/pick.ts` | `Places` of a tab: the inputs, the marks after the page moved, the ceilings, the passwords |
 | `src/sessions/page-note.ts` | a place in the message: written, read, and in plain words |
 
+The desktop app runs the same `Places` in its own tabs ([`desktop/tabs.md`](../desktop/tabs.md#the-marks)); the note of a place there says that the tab is the person's own, out of reach of the browser tools, in place of its name.
+
 ## The inputs
 
 They go over the tab's channel with the rest of a person's input. None of them reaches the page, and the agent is told of none but `show`.

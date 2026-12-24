@@ -13,6 +13,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `LiveSuggestions.tsx` | the suggestions of the page's field (`PageSuggestions`) |
 | `useLivePlaces.ts` | the two modes of pointing, what a picked place becomes, the tab's half of `ChatPlaces` |
 | `LiveMarks.tsx` | the numbered marks and the frames over the picture, the pointer while a mode is on (`usePointing`) |
+| `NativePicture.tsx` | in the desktop app, the place of a person's own tab in the stead of the picture |
 | `LiveFiles.tsx` | the card of a file choice, the files the page gave |
 | `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
 | `useOpenedTabs.ts` | the tabs the session's pages open, put into the strip |
@@ -27,6 +28,16 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 - **The title** is the person's name for the tab, else the agent's own, else the page's title, else its host (`tabTitle`). `main`, `tab-2` and `popup-1` are no names. A name is written by a double click or F2, kept on the machine by the input `name`, and an empty one gives the tab back its title.
 - **An HTML file of the chat** (`ChatTab.file`, BTN-2217) is called by the file's name and has "Preview / Source" and the download in the row; once it goes to another address, it is a page like any other ([`media.md`](media.md#a-files-tile-and-tab)).
 - **The address** goes into `ChatTab.url`, so a tab closed on the machine opens again where it was. An address of this computer (`localhost`) opens in the person's browser only when the page itself is open by such a name and the session is on the hub's machine; otherwise the button is grey and its tip says why (`opensHere`).
+
+## A tab of the desktop app
+
+In the desktop app `+` makes a tab of the app itself (`isAppTab`, BTN-2364): the site stands in the panel in a view of its own, not as a picture. How it stands there, and what goes over it, is in [`desktop/tabs.md`](../../desktop/tabs.md). On the page it differs so:
+
+- It is no tab of the session: no driver, no consents, no files of a machine. The foot says "Your own tab".
+- `PageList`, `FieldCard`, `PageSuggestions` and the row of saved files are not drawn: the site has the system's own.
+- **Sign out of every site** stands in the row of controls and forgets the sign-ins of the project's tabs in the app.
+- An address that did not open is told over the site, not on it: the place of the site becomes lower.
+- A tab whose site closed its own window leaves the strip.
 
 ## The picture
 
@@ -44,7 +55,7 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 
 - **While a mode is on no press reaches the page**; the wheel still scrolls it. An element is lit under the pointer and picked by a press, an area is framed from any corner; a frame under 4 px a side is a slip and picks nothing. The mode stays on for the next place.
 - **Escape turns the mode off** and closes neither the chat nor the panel. The remark's window, the address and a tab's name have an Escape of their own, which comes first (`OWN_ESCAPE`).
-- **The buttons are grey** while the chat has no message field, under a question's card for one, and their tip says so. A row narrower than 560 px (a container query on `live-tools`) shows them without words; on a phone the grey Forward gives them its room.
+- **The buttons are grey** while the chat has no message field, under a question's card for one, and their tip says so. A row narrower than 560 px (a container query on `live-tools`), or in a window up to 760 px, shows them without words; on a phone the grey Forward gives them its room.
 - **A mark** is a numbered circle at the upper right corner of its place's frame, held inside the picture; the number is the one on its block. It stands where `PageState.spots` says, so it moves with the page's next state and not with the wheel itself. Out of view or gone, it is not drawn. Of two on one corner the open one is on top. Only the circle takes a press, the page under the frame has its own.
 - **`ChatPlaces`** (`chatPlaces.ts`) is all the tab and the message field know of each other: the field gives the marks and takes a place just picked, the tab says where a mark is on the screen and scrolls to it. `TranscriptWindow` makes one for each window.
 - **On a phone** there are no blocks and no marks: the chat comes back over the panel, the place goes into the field as a quote of three lines (`placeQuote`) and its picture into the files. The mode ends with it.

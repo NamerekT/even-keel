@@ -51,6 +51,15 @@ const en = {
   copyImage: 'Copy the picture',
   saveImage: 'Save the picture…',
   addWord: 'Add to the dictionary',
+  openInTab: 'Open the link in a new tab',
+  inspect: 'Inspect',
+  leaveSite: 'Leave the page?',
+  leaveSiteHint: 'What you have not saved on it may be lost.',
+  leaveSiteYes: 'Leave',
+  leaveSiteNo: 'Stay',
+  signOut: 'Sign out of every site of this project?',
+  signOutHint: 'The app forgets the sign-ins, the cookies and the data of the sites opened in its tabs. Other projects and your browser keep theirs.',
+  signOutYes: 'Sign out',
 }
 
 export type Texts = typeof en
@@ -105,6 +114,15 @@ const ru: Texts = {
   copyImage: 'Копировать картинку',
   saveImage: 'Сохранить картинку…',
   addWord: 'Добавить в словарь',
+  openInTab: 'Открыть ссылку в новой вкладке',
+  inspect: 'Просмотреть код',
+  leaveSite: 'Уйти со страницы?',
+  leaveSiteHint: 'Несохранённое на ней может пропасть.',
+  leaveSiteYes: 'Уйти',
+  leaveSiteNo: 'Остаться',
+  signOut: 'Выйти со всех сайтов этого проекта?',
+  signOutHint: 'Приложение забудет входы, куки и данные сайтов, открытых в его вкладках. Другие проекты и твой браузер свои сохранят.',
+  signOutYes: 'Выйти',
 }
 
 export const textsOf = (language: Language): Texts => (language === 'ru' ? ru : en)

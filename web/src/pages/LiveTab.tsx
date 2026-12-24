@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { FilesState, PageState, TabFrame as Frame, TabInput } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
+import { appTabs, watchAppTab } from '../desktop/tabs.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
 import type { TabWatch, TabWatchOptions, TabWatchState } from '../live/tab.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { ConsentBanner } from './ConsentBanner.js'
@@ -17,7 +18,9 @@ import { FileAskCard, SavedFiles } from './LiveFiles.js'
 import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile, type FileLook } from './FileTab.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
+import { NativePicture } from './NativePicture.js'
 import { forgetRefusal, isFileSite, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
+import { isAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 import { useLivePlaces, type PointMode } from './useLivePlaces.js'
 import { useOpenedTabs } from './useOpenedTabs.js'
@@ -38,11 +41,13 @@ export function LiveTab(props: TabViewProps) {
 function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { host: TabHostState }) {
   const { state } = useLive()
   const words = t.session.chat.live
-  const { session } = host
+  const { session, project } = host
+  /** The app the tab is of, when it is no tab of the session. */
+  const app = isAppTab(tab.ref) && project !== undefined ? appTabs() : null
   const [at, setAt] = useState<TabWatchState>({ at: 'opening' })
   const [page, setPage] = useState<PageState | null>(null)
   const [files, setFiles] = useState<FilesState | null>(null)
-  const [seen, setSeen] = useState(false)
+  const [seen, setSeen] = useState(app !== null)
   const [keys, setKeys] = useState(false)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   /** Why the tab did not open: nothing is watched until it does. */
@@ -58,12 +63,16 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
   const sized = useRef<{ width: number; height: number } | null>(null)
   const told = useRef(onTell)
   told.current = onTell
+  const shut = useRef(onClose)
+  shut.current = onClose
   const placed = useRef<TabWatchOptions['onPlace']>(() => {})
 
   const watching = refused === null
+  /** Where a tab of the app opens when the app has none. */
+  const wanted = useRef(tab.url ?? '')
   useEffect(() => {
     if (!watching) return
-    const opened = tabWays.watch({
+    const options: TabWatchOptions = {
       session,
       tab: tab.ref,
       onFrame: (frame) => {
@@ -77,7 +86,10 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
       onPage: setPage,
       onPlace: (picked, jpeg) => placed.current(picked, jpeg),
       onState: setAt,
-    })
+    }
+    // A site that closes its window closes the tab, as in any browser.
+    const onState = (state: TabWatchState) => (state.at === 'over' && state.notice.code === 'browser.tabClosed' ? shut.current() : setAt(state))
+    const opened = app === null ? tabWays.watch(options) : watchAppTab(app, { ...options, onState, project: project!, url: wanted.current })
     watch.current = opened
     if (sized.current !== null) opened.input({ kind: 'size', ...sized.current })
     return () => {
@@ -120,6 +132,11 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
   const places = useLivePlaces({ tab: { ref: tab.ref, title: title ?? words.untitled }, page, live, over: over !== null, watch: `${watching} ${attempt}`, input, picture })
   placed.current = places.onPlace
   const openAgain = async (url = address) => {
+    if (app !== null) {
+      wanted.current = url
+      setAttempt((now) => now + 1)
+      return
+    }
     setOpening(true)
     try {
       // The address of a session's file lives no longer than its tab.
@@ -199,6 +216,10 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
   }
 
   const shows = status.is === 'ready'
+  const { mode, marks, under, onPick, onMark, onPoint, onMoved } = places
+  /** A tab of the app with no page yet. */
+  const blank = app !== null && (page === null || (page.url === '' && !page.loading))
+  const picturing = { onInput: input, onKeys: setKeys, handle: pictureRef, mode, marks, under, onPick, onMark, onPoint, onMoved }
   const consent = shows ? state?.browserConsents?.find((card) => card.tab === tab.ref && ownerKey(card) === host.chat) : undefined
   return (
     <TabFrame
@@ -210,7 +231,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
         <Tools
           page={page}
           address={address}
-          live={live && !source}
+          live={live && !source && !blank}
           file={onFile && file.source !== null && file.url !== null && (
             <>
               <LookSwitch look={look} onLook={setLook} />
@@ -219,7 +240,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
             </>
           )}
           download={onFile && file.source !== null && file.url !== null && <DownloadButton name={file.source.name} url={file.url} />}
-          onHub={host.onHub}
+          onHub={host.onHub || app !== null}
+          {...(app !== null && { onSignOut: () => void app.signOut(project!) })}
           onInput={input}
           onGo={go}
           onKeyboard={() => {
@@ -232,23 +254,10 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
         />
       }
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
-      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} keys={keys && !source} size={shows && !source ? size : null} files={files} session={session} tab={tab.ref} />}
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} own={app !== null} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
     >
-      <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}`}>
-        <LivePicture
-          page={page}
-          live={live}
-          onInput={input}
-          onKeys={setKeys}
-          handle={pictureRef}
-          mode={places.mode}
-          marks={places.marks}
-          under={places.under}
-          onPick={places.onPick}
-          onMark={places.onMark}
-          onPoint={places.onPoint}
-          onMoved={places.onMoved}
-        />
+      <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
+        {app === null ? <LivePicture page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={tab.ref} shows={!blank} {...picturing} />}
         <div className="live-tab__over">
           <FoldPresence>{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
           <FoldPresence>
@@ -317,7 +326,10 @@ interface ToolsProps {
   /** A page of a file of the chat: the switch of its look in place of an address nobody reads, and its download. */
   file: ReactNode
   download: ReactNode
+  /** The tab is on the machine of the hub, or on this very one. */
   onHub: boolean
+  /** Forgets the project's sign-ins in the tabs of the app. */
+  onSignOut?: () => void
   onInput: (input: TabInput) => void
   onGo: (url: string) => void
   onKeyboard: () => void
@@ -332,12 +344,12 @@ const MODES = [
   { mode: 'area', Icon: FrameIcon },
 ] as const
 
-function Tools({ page, address, live, file, download, onHub, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
+function Tools({ page, address, live, file, download, onHub, onSignOut, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
   const loading = page?.loading === true
-  const here = opensHere(address, { page: location.hostname, onHub })
+  const here = opensHere(address, { page: onSignOut === undefined ? location.hostname : 'localhost', onHub })
   return (
     <>
       <div className="live-tools__ways">
@@ -372,7 +384,12 @@ function Tools({ page, address, live, file, download, onHub, onInput, onGo, onKe
             {copied ? <CheckIcon /> : <CopyIcon />}
           </ToolButton>
         )}
-        {coarse && (
+        {onSignOut !== undefined && (
+          <ToolButton tip={words.signOut} onPress={onSignOut}>
+            <SignOutIcon />
+          </ToolButton>
+        )}
+        {coarse && onSignOut === undefined && (
           <ToolButton tip={words.keyboard} off={!live} onPress={onKeyboard}>
             <KeyboardIcon />
           </ToolButton>
@@ -447,6 +464,8 @@ function AddressField({ address, onGo }: { address: string; onGo: (url: string) 
 interface FootProps {
   page: PageState | null
   lost: boolean
+  /** A tab of the desktop app: nobody but the person drives it. */
+  own: boolean
   keys: boolean
   size: { width: number; height: number } | null
   files: FilesState | null
@@ -455,7 +474,7 @@ interface FootProps {
 }
 
 /** Who drives the tab now, the size the page has, and the files it gave. Without a page it keeps its place: the picture's box must not change with it. */
-function Foot({ page, lost, keys, size, files, session, tab }: FootProps) {
+function Foot({ page, lost, own, keys, size, files, session, tab }: FootProps) {
   const words = t.session.chat.live
   const driver = page?.driver ?? null
   const now = lost ? 'lost' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
@@ -468,10 +487,10 @@ function Foot({ page, lost, keys, size, files, session, tab }: FootProps) {
             focusable
             align="start"
             className="live-foot__driver"
-            tip={[words.driverTip, ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
+            tip={[own ? words.ownTip : words.driverTip, ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
           >
             <span className="live-foot__dot" />
-            <span role="status">{words.driver[now]}</span>
+            <span role="status">{own ? words.own : words.driver[now]}</span>
           </Tipped>
         )}
         {size !== null && <span className="live-foot__size">{`${Math.round(size.width)}×${Math.round(size.height)}`}</span>}

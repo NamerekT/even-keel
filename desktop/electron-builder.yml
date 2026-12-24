@@ -5,7 +5,8 @@ copyright: MIT, the Even Keel contributors
 directories:
   output: release
 files:
-  - dist/**
+  - dist/desktop/**
+  - dist/src/browser/**
   - assets/**
   - package.json
 electronLanguages: [en-US, ru]

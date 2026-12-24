@@ -119,3 +119,19 @@ The installer was built, installed, updated and removed on one Windows 11 comput
 **Check:** after the next release tag look at the draft's files, publish it, download the installer in a browser and go through the guide's page; at the release after that, with a higher version in `desktop/package.json`, wait for the button in the strip of the installed app.
 
 If it is wrong: the release has no installer (the job's log says why; it can be re-run on the same tag), or the app says "Could not check for updates" and stays on its version: download the newer installer by hand and run it over the old one.
+
+## The app tabs under a real hand (BTN-2364)
+
+The native tabs of the desktop app were driven on one Windows 11 computer by events a script sent into the app ([verified](../verified/platforms.md)). Assumed:
+
+- the mouse of the system does the same: the edge of the panel dragged over the site, a press through the hole beside the small chat, a selection drawn from the site out over the page;
+- a file dropped on the site reaches the site, and a tile of the feed dragged over it reaches the page;
+- a list, a calendar, a file choice and a download of the site are the system's own and stand in the right place;
+- copy and paste, a Cyrillic layout and an input method work in the site while the page is under it;
+- two displays of different scale, and the app after hours with several heavy sites;
+- the panel is drawn whole after a swap of the sides: once its head and the message field were half drawn for a moment, and later swaps were clean;
+- a Mac: the keys, the menu's copy and paste, the order of the views.
+
+**Check:** with the installed app over a real hub, work in a tab for a while by hand: sign in somewhere, drag the edge, open the project's menus over the tab, drop a file, write a remark to an element.
+
+If it is wrong: a press goes to the wrong side or the site stands beside its place. Press another tab and come back; the page in a browser shows the same chat with the tabs of the session.

@@ -114,6 +114,79 @@
   opacity: var(--opacity-faded);
 }
 
+/* A tab of the desktop app (docs/desktop/tabs.md): the app draws the site at this place, over our page or under a hole in it.
+   What waits for the person stands over the place, not on it. */
+.live-tab--app {
+  flex-direction: column;
+}
+
+.native-picture {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.native-picture:not([data-shows]) {
+  background: var(--surface-muted);
+}
+
+.native-picture__point {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* The app draws the marks in the site itself: here they are only pressed. */
+.native-picture .live-marks {
+  opacity: 0;
+}
+
+.live-tab--app > .live-tab__over {
+  position: static;
+  order: -1;
+  background: var(--surface);
+}
+
+.live-tab--app > .live-tab__over .live-tab__failed {
+  margin: var(--space-8);
+}
+
+/* While such a tab is on view nothing of ours lies behind its place: each layer has a hole there or no colour of its own. */
+html[data-app-tab],
+html[data-app-tab] body {
+  background: transparent;
+}
+
+[data-app-tab] #root {
+  min-height: 100dvh;
+  background: var(--bg);
+  clip-path: var(--app-tab-hole);
+}
+
+[data-app-tab] .session-window:has(.native-picture) {
+  background: transparent;
+}
+
+[data-app-tab] .session-window:has(.native-picture)::backdrop {
+  /* Chromium cuts no hole in a backdrop that blurs. */
+  backdrop-filter: none;
+  clip-path: var(--app-tab-hole);
+}
+
+[data-app-tab] :is(.transcript__chat, .side-edge, .side-panel__head, .tab-frame__tools, .live-foot) {
+  background-color: var(--surface);
+}
+
+[data-app-tab] .transcript__frame > .transcript__chat {
+  clip-path: var(--app-tab-hole);
+}
+
+[data-app-tab] .side-panel:has(.native-picture) {
+  background: transparent;
+}
+
 /* Where the page's own field stands: its list is drawn beside it. */
 .live-picture__field {
   position: absolute;
@@ -410,6 +483,10 @@
   .live-tools__mode {
     width: 40px;
     height: 40px;
+  }
+
+  .live-tools__word {
+    display: none;
   }
 
   /* Seven buttons leave the address no room. */

@@ -907,6 +907,15 @@ export function KeyboardIcon() {
   )
 }
 
+/** Signing out: a door and the way out of it. */
+export function SignOutIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M9.5 2.75h-6v10.5h6M6.75 8h6.75M11 5.5 13.5 8 11 10.5" />
+    </svg>
+  )
+}
+
 /** A web page: a globe. */
 export function WebPageIcon() {
   return (
