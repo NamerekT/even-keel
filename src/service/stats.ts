@@ -10,6 +10,7 @@ import { TallyService } from '../stats/tally.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { timeTrackers } from '../tracker/trackers.js'
 import type { ServiceContext } from '../service.js'
+import { limitAccounts } from './limit-accounts.js'
 
 type StatsContext = Pick<ServiceContext,
   | 'TALLY_FIRST_DELAY_MS'
@@ -78,7 +79,12 @@ export function wireStats(ctx: StatsContext): StatsReader {
       return key === undefined ? null : { key, norms: config.settings[id]?.leaks ?? config.stats.leaks, choices: ctx.leakChoices.of(id) }
     },
     // The stored attribution (BTN-2039) is written into the database this service collects into.
-    { writer: () => ctx.tally.writer(), log: (line) => console.log(line) },
+    {
+      writer: () => ctx.tally.writer(),
+      log: (line) => console.log(line),
+      // Asked only once a run ended or a machine posted: the link is wired by then.
+      accounts: () => limitAccounts(ctx.machineLink.hubAccounts(), ctx.machineLink.network.mirrors().map(([machine, mirror]) => [machine, mirror.facts()] as const)),
+    },
   )
 }
 

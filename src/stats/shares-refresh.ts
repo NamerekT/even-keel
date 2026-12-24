@@ -1,4 +1,5 @@
 import { TallyDb } from '../../tally/src/db.js'
+import type { LimitAccounts } from '../../tally/src/limit-accounts.js'
 import { refreshWords } from '../../tally/src/stored.js'
 import type { ReaderSettings } from './model.js'
 import { TALLY_SCHEMA_VERSION } from './tally-schema.js'
@@ -7,6 +8,8 @@ export interface SharesRefreshOptions {
   /** The hub's writer; `null` — the hub collects nothing. */
   writer: () => Promise<ReaderSettings | null>
   log: (line: string) => void
+  /** Whose limit the machines' accounts spend, as the hub knows it now (BTN-2415); absent — the links kept stay. */
+  accounts?: () => LimitAccounts
   /** From the end of one refresh to the start of the next. */
   pauseMs?: number
   now?: () => number
@@ -80,6 +83,7 @@ export class SharesRefresh {
       // The hub's own run migrates first: an older database has no queues, a newer one is not this build's to write.
       if ((await db.version()) !== TALLY_SCHEMA_VERSION) return
       const started = performance.now()
+      if (this.options.accounts !== undefined) await db.syncLimitAccounts(this.options.accounts())
       const refreshed = await db.refreshStored()
       if (refreshed.intervals > 0 || refreshed.prices.changed > 0) {
         this.options.log(`tally: stored ${refreshWords(refreshed, (performance.now() - started) / 1000)}`)
