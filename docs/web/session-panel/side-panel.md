@@ -34,16 +34,16 @@ The feed follows by `feedPin.ts` alone: at its end it stays there, scrolled up i
 
 ## Tabs
 
-- **A tab** is `{ kind: 'page' | 'file', ref, title, url?, file? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
+- **A tab** is `{ kind: 'page' | 'file' | 'media', ref, title, url?, file?, media? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
 - **Kept in this browser**: the tabs, the active one and whether the panel is open by chat (`even-keel.chat.tabs`, the last 50 chats; the key is `<project>/<task>`, or `chat:<id>` for a project chat), the side and the share for all chats (`even-keel.chat.panelPlace`).
 - **A closed active tab** gives its place to the next one, the last in the strip to the one before it; the last tab closed takes the panel with it. The middle button and Delete close too.
 - **Many tabs**: the strip scrolls sideways, by the wheel too, and brings the active tab into view; a name is cut at 200 px and whole in the tip.
 
 ## A new kind of content
 
-`tabViews` in `useChatPanel.ts` maps a kind to its component (`TabView`), and `panelKinds.ts` fills it. A kind without one is not offered: `openTab` of it does nothing and its remembered tabs are not shown. There are two: `page`, a tab of the session's browser ([`live-tab.md`](live-tab.md)), and `file`, a file of the chat ([`media.md`](media.md#a-files-tile-and-tab)).
+`tabViews` in `useChatPanel.ts` maps a kind to its component (`TabView`), and `panelKinds.ts` fills it. A kind without one is not offered: `openTab` of it does nothing and its remembered tabs are not shown. There are three: `page`, a tab of the session's browser ([`live-tab.md`](live-tab.md)), `file`, a file of the chat ([`media.md`](media.md#a-files-tile-and-tab)), and `media`, its pictures and videos ([below](#a-picture-or-a-video-in-a-tab)).
 
-The component is given `tab`, `onClose`, `onTell` (its title in the strip and the address to open it again with) and `onRename`, which takes the function that gives the tab a person's name: with one, a double click on the name or F2 edits it in place.
+The component is given `tab`, `onClose`, `onTell` (its title in the strip and what to open it again with) and `onRename`, which takes the function that gives the tab a person's name: with one, a double click on the name or F2 edits it in place.
 
 The component draws itself through `TabFrame`:
 
@@ -53,6 +53,25 @@ The component draws itself through `TabFrame`:
 - `onSize` — the content's box in CSS pixels once it has stood still for 150 ms, never while the edge is held.
 
 Only the active tab is mounted: a state that must live through a switch of tabs is kept outside the component.
+
+## A tile of the feed goes beside the chat
+
+A press on a tile does what it did: a picture or a video opens over the window, a file in its tab. Beside the chat it goes by a drag, by Ctrl+click (Cmd on a Mac), or by "Beside the chat" in the viewer (BTN-2387). Which was used last is not remembered.
+
+- **What a tile gives.** A picture or a video gives a ready tab (`mediaTab`, `chatMedia.ts`), a file goes through `ChatFiles.open`, which chooses the tab. A stack is carried whole. `useLift` (`useTileDrag.tsx`) gives a tile its props and the second line of its tip; with nothing to open again (a gone file, a table, a read-only feed) or on a phone there are none.
+- **The drag** is on pointer events, as the small chat's: `useFileDrop` listens to the browser's own drag, for files from the computer. It starts after 6 px, with a mouse or a pen, not a finger. A copy of the tile goes with the pointer (`tileGhost.ts`), the tile stays faded.
+- **Where it may be let go** (`tileDrop.ts`, `DropZone`). No panel yet: an edge of the window, and its side becomes the panel's. An edge takes the tile from 88 px and holds it to 170; a tile that already lay there must first be carried 40 px towards it. A panel open: the panel alone, last from its content, or between two tabs from the strip. One that is open already goes to its own tab wherever it is let go. Over the small chat nothing takes it.
+- **Back** go Escape, a miss, a lost pointer and the window's blur. That Escape closes nothing else: it is taken on `window` in the capture phase. The click that ends a drag is swallowed (`swallowClick`), on whatever the button is let go.
+
+## A picture or a video in a tab
+
+`MediaTab.tsx`, the kind `media`. `ChatTab.media` lists what it shows: one, or a folded group in its order, named "6 pictures", with arrows and "2 / 6". A picture alone has no arrows to the rest of the chat.
+
+- **The address is never remembered**, only `ref`, the picture's key in the feed, and `from`, which gives the service's address with no feed read yet (`mediaUrl`). Once the feed is read its own address and name go first (`ChatMedia`), so a browser's copy of a just sent picture shows at once and a changed name reaches the strip.
+- **The hands and the keys** are the viewer's, by the same `usePictureZoom` ([`media.md`](media.md#the-viewer)); a press on the empty place shows the picture whole and closes nothing. The left and right arrows turn a group while the picture is whole.
+- **A video** has its controls in a row under the frame (`FilmRow.tsx`), nothing over it. A recording that does not tell its length (`duration` is `Infinity`) is taken once to its far end, and the browser finds it.
+- **What did not load** (`useMediaLoad.ts`): the element does not say why, so the page asks the service. A 404 is a gone file; one that is there is loaded once more, and only then "The browser cannot show this file"; no answer is an error with "Retry". A picture just sent waits for three more tries before it is gone.
+- **Kept while the page is open**, by the tab's `ref`: the group's place, the second of a video. The zoom is not.
 
 ## Seeing it
 

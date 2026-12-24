@@ -69,6 +69,7 @@
 }
 
 .side-panel {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -129,6 +130,7 @@
 }
 
 .panel-tab {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;

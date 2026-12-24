@@ -178,7 +178,7 @@ describe('a session resumed as a copy (EKR-238)', () => {
 it('a handoff to a new session starts the feed anew, closes the picture on view and says at once that a session has no transcript', async () => {
   await show('old')
   await settle()
-  await act(async () => host.querySelector<HTMLButtonElement>('.bubble button[title="order.png"]')!.click())
+  await act(async () => host.querySelector<HTMLButtonElement>('.bubble button[title^="order.png"]')!.click())
   expect(host.querySelector('.viewer')).not.toBeNull()
   await act(async () => void foot.onSent({ kind: 'prompt', at: at(5), text: 'Go on' }, [], false))
   records.next = null

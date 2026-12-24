@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { motionMs, stillMotion } from '../ui/landing.js'
-import { closeTab, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind } from './chatTabs.js'
+import { closeTab, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
 import { readPlace, writePlace, type PanelPlace } from './panelSplit.js'
 
 /** `--motion-appear` when the page's cannot be read, ms. */
@@ -10,7 +10,7 @@ export interface TabViewProps {
   tab: ChatTab
   onClose: () => void
   /** What the tab shows now: its title in the strip and the address to open it again with. */
-  onTell?: (what: Pick<ChatTab, 'title' | 'url'>) => void
+  onTell?: (what: TabNews) => void
   /** Takes the function that gives the tab a person's name; `null` — it takes none now. */
   onRename?: (rename: ((name: string) => void) | null) => void
 }
@@ -43,10 +43,11 @@ export interface ChatPanelState {
   full: boolean
   folded: boolean
   place: PanelPlace
-  open: (tab: ChatTab) => void
+  /** `at` — the place of a new tab among the others; last without it. */
+  open: (tab: ChatTab, at?: number) => void
   close: (id: string) => void
   pick: (id: string) => void
-  tell: (id: string, what: Pick<ChatTab, 'title' | 'url'>) => void
+  tell: (id: string, what: TabNews) => void
   show: (shown: boolean) => void
   expand: (full: boolean) => void
   fold: (folded: boolean) => void
@@ -82,14 +83,14 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
       setKept(current.current)
     }
     return {
-      open: (tab: ChatTab) => {
+      open: (tab: ChatTab, at?: number) => {
         if (!shows(tab.kind)) return
-        change((each) => openTab(each, tab))
+        change((each) => openTab(each, tab, at))
         setCovers(current.current.chat)
       },
       close: (id: string) => change((each) => closeTab(each, id)),
       pick: (id: string) => change((each) => ({ ...each, active: id })),
-      tell: (id: string, what: Pick<ChatTab, 'title' | 'url'>) => change((each) => retitle(each, id, what)),
+      tell: (id: string, what: TabNews) => change((each) => retitle(each, id, what)),
       change,
     }
   }, [])

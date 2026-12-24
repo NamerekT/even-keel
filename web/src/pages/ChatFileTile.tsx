@@ -5,6 +5,7 @@ import { fileKind, useChatFiles, type ChatFile, type FileKind } from './feedFile
 import { Download } from './Download.js'
 import { FileFace, GoneFile, TileName } from './Thumbs.js'
 import { useFileStart } from './useFileStart.js'
+import { useLift } from './useTileDrag.js'
 import './chatFile.css'
 
 /** What a tile reads of a file: some lines, and a page's styles, which stand before what it shows. */
@@ -36,6 +37,7 @@ export function ChatFileTile({ file }: { file: ChatFile }) {
   const kind = fileKind(file.name)
   const read = useFileStart(file.url, 0, { bytes: seen ? GLANCE_BYTES[kind] : null, waits: file.sent })
   const [opening, setOpening] = useState(false)
+  const lift = useLift({ file }, file.name, 'file')
   if (read.is === 'gone') return <GoneFile name={file.name} />
   if (kind === 'other' || chat === null) {
     return (
@@ -51,7 +53,7 @@ export function ChatFileTile({ file }: { file: ChatFile }) {
   }
   return (
     <span ref={box} className="thumb-item">
-      <button type="button" className="thumb-link thumb-open" aria-label={t.session.chat.file.open(file.name)} aria-busy={opening || undefined} disabled={opening} onClick={() => void open()}>
+      <button type="button" className="thumb-link thumb-open" {...lift} aria-label={t.session.chat.file.open(file.name)} aria-busy={opening || undefined} disabled={opening} onClick={() => void open()}>
         <FileFace name={file.name}>{read.is === 'read' && read.start.text.trim() !== '' && <Glance kind={kind} text={read.start.text} />}</FileFace>
         <TileName name={file.name} />
       </button>

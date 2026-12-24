@@ -14,8 +14,8 @@ const file = (name: string): ChatFile => ({ ref: `shared/s-1/call-1/0/${name}`, 
 const page: ChatTab = { kind: 'page', ref: 'report', title: 'report.html', file: { ref: file('report.html').ref, path: '/srv/repo/report.html' } }
 
 let root: Root
-let openFile: (file: ChatFile) => Promise<void>
-const opened = vi.fn<(tab: ChatTab) => void>()
+let openFile: (file: ChatFile, at?: number) => Promise<void>
+const opened = vi.fn<(tab: ChatTab, at?: number) => void>()
 const browser = vi.spyOn(tabWays, 'open')
 
 const draw = (tabs: ChatTab[] = [], host: TabHostState | null = HOST, chat = 'ABC/ABC-1') =>
@@ -63,6 +63,12 @@ it('goes to the tab that shows the file already', async () => {
   await openFile(file('report.html'))
   expect(browser).not.toHaveBeenCalled()
   expect(opened).toHaveBeenCalledExactlyOnceWith(page)
+})
+
+it('gives the tab the place among the tabs it was dropped at (BTN-2387)', async () => {
+  await draw()
+  await openFile(file('order.ts'), 1)
+  expect(opened).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'order.ts' }), 1)
 })
 
 it('opens nothing in the chat that took the place of its own', async () => {

@@ -1,0 +1,85 @@
+/* A picture or a video of the feed in the side panel (BTN-2387); its stage and its hands are the viewer's (media.css). */
+
+.media-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.media-tab .tab-frame__body {
+  background: var(--bg);
+}
+
+.media-tab:focus-visible .tab-frame__body::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  box-shadow: inset 0 0 0 2px var(--accent);
+  pointer-events: none;
+}
+
+.media-tab .viewer__stage {
+  position: relative;
+  flex: 1;
+  padding: var(--space-16);
+}
+
+.media-tab video.viewer__media {
+  cursor: pointer;
+}
+
+.media-tab__wait {
+  width: 70%;
+  height: 60%;
+  margin: auto;
+}
+
+/* Only the name gives way in a narrow panel. */
+.media-tab .tab-frame__tools > .tipped {
+  flex: none;
+}
+
+.media-tab__count,
+.film__time {
+  flex: none;
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The arrows stand still from 1 / 10 to 10 / 10. */
+.media-tab__count {
+  min-width: 7ch;
+}
+
+.media-tab__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.film {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--chat-head);
+  box-sizing: border-box;
+  padding: var(--space-6) var(--space-12);
+  border-top: 1px solid var(--border);
+}
+
+.film__range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}

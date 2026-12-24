@@ -102,7 +102,7 @@ BTN-2214: the pictures and videos of a message the user sent (`SentFiles`) and o
 
 ### The viewer
 
-- **Every picture of the transcript.** `transcriptMedia` lists them in order, and a click opens `MediaViewer` on all of them, with its pager and Esc.
+- **Every picture of the transcript.** `transcriptMedia` lists them in order, and a click opens `MediaViewer` on all of them, with its pager and Esc. "Beside the chat" in its dock, a drag of the tile or Ctrl+click opens it in a tab instead ([`side-panel.md`](side-panel.md#a-tile-of-the-feed-goes-beside-the-chat)).
 - **The zoom** (EKR-213), as in a photo viewer, with no scrollbars. One viewer serves the chat, the task card's attachments and the field's files, so all get it; a video keeps its own controls.
   - **Hands and keys** (`usePictureZoom`). A click zooms into its place and the second one shows the picture whole; the wheel and a touchpad's pinch zoom around the cursor, a drag moves the zoomed picture. By touch: a pinch, a double tap, one finger to move. `+`, `-` and `0`, the arrows move a zoomed picture, and the dock has "Zoom in" / "Fit". The arrows and a swipe page only while the picture is whole, and the empty place around it then closes the viewer; around a zoomed one it brings the whole picture back.
   - **How far** (`limits` in `pictureZoom.ts`, the geometry without the DOM). The limit is the file's own size, at least 2.5 times the whole picture; a click, a double tap and the button show a pixel of the file by a pixel of the screen, at least twice the whole one. So a tall screenshot opens at its own width on a desktop, and a camera's photo on a phone stops well before its limit.
