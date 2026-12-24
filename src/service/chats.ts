@@ -31,6 +31,16 @@ export const chatServicesOf =
     return link.network.connected(machine) ? link.mirror(machine)?.services() : undefined
   }
 
+interface OpenCards {
+  cards: () => ReadonlyArray<{ chat: string | null }>
+}
+
+/** Whether a card of the chat waits for the user on the page: a secret request or what its browser asks. */
+export const cardAsked =
+  (ctx: { secretRequests: OpenCards; machineLink: { consents: OpenCards } }) =>
+  (chat: string): boolean =>
+    [ctx.secretRequests, ctx.machineLink.consents].some((open) => open.cards().some((card) => card.chat === chat))
+
 /**
  * The project chats on the hub (BTN-1230, `docs/sessions/project-chats.md`): their store and the machine of each chat —
  * the one the "New session" window named (BTN-1614), else the own one when the project's pool has it or is empty, else
@@ -76,7 +86,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     machines,
     services: chatServicesOf(link),
     sessions: (machine) => link.mirror(machine)?.page.sessions() ?? [],
-    secretAsked: (chat) => ctx.secretRequests.cards().some((card) => card.chat === chat),
+    cardAsked: cardAsked(ctx),
     machineName: (machine) => link.network.names()[machine] ?? machine,
     logbook: (project, packages) => ctx.packages.bringsServer(project, LOGBOOK_SERVER, packages),
     asks: (project, agent, packages) => asksThroughTasks(agent) && ctx.packages.bringsServer(project, TASKS_SERVER, packages),

@@ -36,6 +36,7 @@ An allowed site (`browser.allowed`) only opens without a question; presses, send
 - **Unattended**, a task's session is refused at once and told to go on without it; a chat still asks.
 - A refusal says it is final and is told by the step it stopped.
 - The cards of a tab go when it closes, and with its session. A tab that waits is not idle.
+- A project chat with an open card is `waiting` even when its turn is over (Claude Code moves a held call to the background after 2 minutes), so neither the ceiling of live chats nor a cold cache stops it ([project-chats.md](../sessions/project-chats.md), "The state"; BTN-2399).
 - **`tab_grid` asks nobody**: its pages live for seconds. It opens the foreign sites that are open in the session's own tabs, or allowed, and refuses the rest, every press with a risky word and everything sent on a foreign site (`Gate.addSilent`). `tab_motion` works in a tab of the session and asks as `tab_act` does.
 
 ## The card

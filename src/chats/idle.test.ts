@@ -105,21 +105,21 @@ describe('ProjectChats: idle sessions (BTN-1653)', { timeout: 120_000 }, () => {
     }
   })
 
-  it('leaves a chat whose secret card is open, its turn over: neither the cold cache nor the ceiling stops it (BTN-2397)', async () => {
-    const { chats, calls, sessions, secretsAsked, switches, close, tick } = await setup()
+  it('leaves a chat with an open card, its turn over: neither the cold cache nor the ceiling stops it (BTN-2397)', async () => {
+    const { chats, calls, sessions, cardsAsked, switches, close, tick } = await setup()
     try {
       switches.ceiling = 1
       const asking = await chats.create(ABC, { account: 'global', model: null, effort: null })
       await chats.send(asking.id, { text: 'Check the weather service', files: [] })
       sessions.push(view(asking.id, `session-${asking.id}`, { lastActivityAt: at(0), cache: warm(5) }))
-      secretsAsked.add(asking.id)
+      cardsAsked.add(asking.id)
       const other = await chats.create(ABC, { account: 'global', model: null, effort: null })
       await chats.send(other.id, { text: 'Hello', files: [] })
       tick(60 * 60_000)
       await chats.sweep()
       expect(stops(calls)).toEqual([])
       expect(chats.list(ABC)).toContainEqual(expect.objectContaining({ id: asking.id, state: 'waiting' }))
-      secretsAsked.delete(asking.id)
+      cardsAsked.delete(asking.id)
       await chats.sweep()
       expect(stops(calls)).toEqual([asking.id])
     } finally {
