@@ -66,6 +66,12 @@ export const liveTabEn = {
   closed: 'This tab is closed.',
   crashed: 'The page in this tab crashed.',
   openAgain: 'Open again',
+  /** A session's tab in the desktop app (BTN-2365). */
+  here: 'Open here',
+  hereTip: 'Open here, in the app: the page moves off the machine of the session and loads anew. What you typed on it is lost, the sign-in of the site comes along.',
+  inApp: 'This tab stands in the Even Keel app on a computer.',
+  inAppHint: 'It is seen and driven only there, and closing it here closes it there too.',
+  checkAgain: 'Check again',
   showTabs: 'Show the open tabs',
   noEngine: 'There is no browser on the machine of this session yet.',
   engine: {

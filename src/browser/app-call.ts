@@ -1,3 +1,4 @@
+import { chatKey } from './app-name.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 import type { ConsentAnswer, ConsentCard } from './consents.js'
 import type { Caller } from './host.js'
@@ -97,12 +98,6 @@ export type AppUp =
   | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
   | { kind: 'cards'; cards: ConsentCard[] }
   | { kind: 'secret'; id: string; machine: string; project: string; task: string | null; chat: string | null; name: string; origin: string }
-
-/** A session's chat as the app's page names it: a task's key is not unique among the projects. */
-export const chatKey = (project: string, chat: string): string => `${project}/${chat}`
-
-/** A session's tab in the app as the app's page names it (`AgentTabs` of `bridge.d.ts`). */
-export const agentTabId = (chat: string, name: string): string => `agent:${chat}/${name}`
 
 export const callerKey = ({ project, task, chat }: Caller): string => chatKey(project, task ?? chat ?? '')
 

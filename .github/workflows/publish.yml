@@ -112,6 +112,10 @@ jobs:
         with:
           node-version: 24
 
+      # The app is built with the service's own code, whose types come from the service's packages.
+      - run: npm ci --ignore-scripts
+        working-directory: .
+
       - run: npm ci
 
       - run: npm run installer

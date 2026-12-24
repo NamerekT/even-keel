@@ -96,6 +96,8 @@ export const tabWays = {
   open: async (session: string, what: { tab?: string; url?: string; file?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
   /** Closes a tab in the browser too, which makes room for another (BTN-2390); one that is gone already is no failure. */
   close: (session: string, tab: string): Promise<unknown> => ask('/api/tab/close', { session, tab }),
+  /** Moves a tab of the session into the desktop app `app`; its page opens there anew. */
+  move: (session: string, tab: string, app: string): Promise<unknown> => ask('/api/app/move', { session, tab, app }),
   /** Asks the session's machine for the browser; it comes in the background. */
   install: (session: string): Promise<unknown> => ask('/api/tab/engine', { session }),
 }

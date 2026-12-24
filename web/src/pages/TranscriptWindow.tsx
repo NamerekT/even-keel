@@ -38,6 +38,7 @@ import { ChatStatus, ChatUsageButton, useStatusFacts, type StatusFacts } from '.
 import { chatEdits } from './chatEdits.js'
 import { escapeFull, FoldChat, waitsIn } from './ChatMini.js'
 import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
+import { appChat, useOpenChat } from '../desktop/agentTabs.js'
 import { TabHost, useHostedTabs } from './liveTabs.js'
 import './panelKinds.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
@@ -365,6 +366,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
+  useOpenChat(tabHost === null || side.folded ? null : appChat(tabHost))
   const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded, commands)
   const openFile = useOpenFile(side, tabHost)
   const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])

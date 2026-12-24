@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OpenTab, PagePicker, PageState } from '../../../src/browser/live.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
+import type { AppTabNews, EvenKeelApp } from '../desktop/bridge.js'
 import type { LiveSource } from '../live/connection.js'
 import { LiveProvider } from '../live/context.js'
 import type { TabWatchOptions } from '../live/tab.js'
@@ -119,6 +120,80 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.restoreAllMocks()
+})
+
+describe('a tab of the session and the desktop app (BTN-2365)', () => {
+  const ID = 'agent:ABC/ABC-5/main'
+  const move = vi.fn<typeof tabWays.move>()
+  let did: unknown[][]
+  let tell: { list: (ids: readonly string[]) => void; news: (id: string, news: AppTabNews) => void }
+
+  beforeEach(() => {
+    did = []
+    move.mockReset().mockResolvedValue({})
+    tabWays.move = move
+    const note = (name: string) => (...args: unknown[]) => void did.push([name, ...args])
+    window.evenKeelApp = {
+      can: ['tabs', 'agentTabs'],
+      agentTabs: { id: 'app-1', chats: note('chats'), onList: (list: typeof tell.list) => void (tell = { ...tell, list }) },
+      tabs: { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async () => true, onNews: (news: typeof tell.news) => void (tell = { ...tell, news }) },
+    } as unknown as EvenKeelApp
+  })
+  afterEach(async () => {
+    await does(() => tell.list([]))
+    delete window.evenKeelApp
+  })
+  const page = (more: Partial<PageState> = {}): AppTabNews => ({ kind: 'page', page: { ...PAGE, ...more } as Extract<AppTabNews, { kind: 'page' }>['page'], size: { width: 800, height: 600 } })
+
+  it('shows the site itself once the tab stands in this app, and who drives it', async () => {
+    await show()
+    await live()
+    await does(() => tell.list([ID]))
+    expect(last().close).toHaveBeenCalled()
+    expect(did.find(([name]) => name === 'open')?.[1]).toMatchObject({ id: ID })
+    await does(() => tell.news(ID, page({ driver: 'agent' })))
+    expect(find('.native-picture')).not.toBeNull()
+    expect(host.textContent).toContain('The agent drives the tab')
+    expect(button('Open here')).toBeUndefined()
+  })
+
+  it('says that the tab is closed when its session closes it, and stays in the strip', async () => {
+    await show()
+    await does(() => tell.list([ID]))
+    await does(() => tell.news(ID, page()))
+    await does(() => tell.news(ID, { kind: 'gone', why: 'closed' }))
+    expect(host.textContent).toContain('This tab is closed.')
+    await press('Open again')
+    expect(open).toHaveBeenCalledWith('s-1', { tab: 'main', url: 'http://localhost:4761/cart' })
+  })
+
+  it('moves a tab of the machine here, and says why it did not', async () => {
+    await show()
+    await live()
+    await press('Open here')
+    expect(move).toHaveBeenCalledWith('s-1', 'main', 'app-1')
+    await does(() => vi.advanceTimersByTime(6_000))
+    move.mockRejectedValue(fail('browser.notMoved', {}))
+    await press('Open here')
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    expect(find('.live-tab__failed')?.textContent).toContain('stays on the machine of the session')
+  })
+
+  it('offers no move for a file of the session, whose address ends with its tab', async () => {
+    await show({ ...TAB, file: { ref: 'f-1', path: 'a.html' } })
+    await live()
+    expect(button('Open here')).toBeUndefined()
+  })
+
+  it('tells calmly of a tab that stands in an app elsewhere, and looks again', async () => {
+    delete window.evenKeelApp
+    await show()
+    await over(notice('browser.inApp', { name: 'main' }))
+    expect(host.textContent).toContain('This tab stands in the Even Keel app on a computer.')
+    expect(find('[role=alert]')).toBeNull()
+    await press('Check again')
+    expect(last().retry).toHaveBeenCalled()
+  })
 })
 
 describe('what the browser opens outside the picture (BTN-2316)', () => {

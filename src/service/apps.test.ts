@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chatKey, HERE_MS, textOfReply, toolReply, type AppAsk, type AppDown, type AppPresence, type AppUp } from '../browser/app-call.js'
+import { HERE_MS, textOfReply, toolReply, type AppAsk, type AppDown, type AppPresence, type AppUp } from '../browser/app-call.js'
+import { chatKey } from '../browser/app-name.js'
 import type { ConsentCard } from '../browser/consents.js'
 import { Apps } from './apps.js'
 

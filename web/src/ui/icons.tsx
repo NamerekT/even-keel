@@ -193,6 +193,15 @@ export function OpenOutIcon() {
   )
 }
 
+/** Brings a page into this window: an arrow into a frame. */
+export function MoveInIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M7 3H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h7.5A1.5 1.5 0 0 0 13 12V9M13 3 7.5 8.5M7.5 5v3.5H11" />
+    </svg>
+  )
+}
+
 /** Goes on from something earlier: an arrow down and then to the right, as "↳". */
 export function ContinuedIcon() {
   return (

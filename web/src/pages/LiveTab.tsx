@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { FilesState, PageState, TabFrame as Frame, TabInput } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
+import { agentTabs, useAgentTab } from '../desktop/agentTabs.js'
 import { appTabs, watchAppTab } from '../desktop/tabs.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
 import type { TabWatch, TabWatchOptions, TabWatchState } from '../live/tab.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { ConsentBanner } from './ConsentBanner.js'
@@ -30,20 +31,27 @@ import './liveTab.css'
 /** How often a tab asks whether the browser being installed has come. */
 const ENGINE_MS = 5_000
 const COPIED_MS = 2_000
+/** The app tells of a tab it has got sooner than this. */
+const MOVED_MS = 5_000
 
 /** A page of the session's browser, live: a person sees it and drives it (BTN-2221, `docs/browser/live.md`). */
 export function LiveTab(props: TabViewProps) {
   const host = useTabHost()
+  const inApp = useAgentTab(host, props.tab.ref)
   if (host === null || host.session === '') return <TabFrame status={{ is: 'gone', text: t.session.chat.live.closed }} onClose={props.onClose} />
-  return <Live key={host.session} {...props} host={host} />
+  return <Live key={`${host.session} ${inApp ?? ''}`} {...props} host={host} inApp={inApp} />
 }
 
-function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { host: TabHostState }) {
+/** `inApp` — the id of a session's tab that stands in this very app (`docs/browser/app.md`). */
+function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewProps & { host: TabHostState; inApp: string | null }) {
   const { state } = useLive()
   const words = t.session.chat.live
   const { session, project } = host
-  /** The app the tab is of, when it is no tab of the session. */
-  const app = isAppTab(tab.ref) && project !== undefined ? appTabs() : null
+  /** The person's own tab, which is no tab of the session. */
+  const own = isAppTab(tab.ref) && project !== undefined
+  /** The app the tab stands in. */
+  const app = own || inApp !== null ? appTabs() : null
+  const place = inApp ?? tab.ref
   const [at, setAt] = useState<TabWatchState>({ at: 'opening' })
   const [page, setPage] = useState<PageState | null>(null)
   const [files, setFiles] = useState<FilesState | null>(null)
@@ -51,9 +59,11 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
   const [keys, setKeys] = useState(false)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   /** Why the tab did not open: nothing is watched until it does. */
-  const [refused, setRefused] = useState<Notice | null>(() => takeRefusal(session, tab.ref))
+  const [refused, setRefused] = useState<Notice | null>(() => (inApp === null ? takeRefusal(session, tab.ref) : null))
   const [opening, setOpening] = useState(false)
   const [installing, setInstalling] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [notMoved, setNotMoved] = useState<Notice | null>(null)
   const [attempt, setAttempt] = useState(0)
   const watch = useRef<TabWatch | null>(null)
   const picture = useRef<PictureHandle | null>(null)
@@ -88,8 +98,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
       onState: setAt,
     }
     // A site that closes its window closes the tab, as in any browser.
-    const onState = (state: TabWatchState) => (state.at === 'over' && state.notice.code === 'browser.tabClosed' ? shut.current() : setAt(state))
-    const opened = app === null ? tabWays.watch(options) : watchAppTab(app, { ...options, onState, project: project!, url: wanted.current })
+    const onState = (state: TabWatchState) => (own && state.at === 'over' && state.notice.code === 'browser.tabClosed' ? shut.current() : setAt(state))
+    const opened = app === null ? tabWays.watch(options) : watchAppTab(app, { ...options, tab: place, onState, project: project ?? '', url: wanted.current })
     watch.current = opened
     if (sized.current !== null) opened.input({ kind: 'size', ...sized.current })
     return () => {
@@ -132,7 +142,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
   const places = useLivePlaces({ tab: { ref: tab.ref, title: title ?? words.untitled }, page, live, over: over !== null, watch: `${watching} ${attempt}`, input, picture })
   placed.current = places.onPlace
   const openAgain = async (url = address) => {
-    if (app !== null) {
+    if (own) {
       wanted.current = url
       setAttempt((now) => now + 1)
       return
@@ -178,13 +188,30 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
     }
   }
 
+  const home = own || inApp !== null || tab.file !== undefined ? null : agentTabs()
+  const openHere = async () => {
+    setMoving(true)
+    setNotMoved(null)
+    try {
+      await tabWays.move(session, tab.ref, home!.id)
+    } catch (error) {
+      setNotMoved(noticeOf(error))
+      setMoving(false)
+    }
+  }
+  useEffect(() => {
+    if (!moving) return
+    const timer = setTimeout(() => setMoving(false), MOVED_MS)
+    return () => clearTimeout(timer)
+  }, [moving])
+
   const go = (url: string) => {
     if (live) input({ kind: 'url', url })
     else void openAgain(url)
   }
 
   let status: TabStatus = { is: seen ? 'ready' : 'loading' }
-  if (opening && !waitsForEngine) status = { is: 'loading' }
+  if ((opening && !waitsForEngine) || moving) status = { is: 'loading' }
   else if (over !== null) status = statusOf(over)
 
   function statusOf(why: Notice): TabStatus {
@@ -208,6 +235,18 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
         action: (
           <button type="button" className="button button--primary" onClick={() => void openAgain()}>
             {words.openAgain}
+          </button>
+        ),
+      }
+    }
+    if (why.code === 'browser.inApp') {
+      return {
+        is: 'gone',
+        text: words.inApp,
+        detail: words.inAppHint,
+        action: (
+          <button type="button" className="button" onClick={() => watch.current?.retry()}>
+            {words.checkAgain}
           </button>
         ),
       }
@@ -240,8 +279,10 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
             </>
           )}
           download={onFile && file.source !== null && file.url !== null && <DownloadButton name={file.source.name} url={file.url} />}
-          onHub={host.onHub || app !== null}
-          {...(app !== null && { onSignOut: () => void app.signOut(project!) })}
+          onHub={host.onHub}
+          own={own}
+          {...(home !== null && live && !blank && { onHere: () => void openHere() })}
+          {...(app !== null && { onSignOut: () => void app.signOut(project ?? '') })}
           onInput={input}
           onGo={go}
           onKeyboard={() => {
@@ -254,11 +295,18 @@ function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { 
         />
       }
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
-      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} own={app !== null} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
-        {app === null ? <LivePicture page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={tab.ref} shows={!blank} {...picturing} />}
+        {app === null ? <LivePicture page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={place} shows={!blank} {...picturing} />}
         <div className="live-tab__over">
+          <FoldPresence>
+            {notMoved !== null && (
+              <Band tone="error" className="live-tab__failed">
+                <span role="alert">{say(notMoved)}</span>
+              </Band>
+            )}
+          </FoldPresence>
           <FoldPresence>{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
           <FoldPresence>
             {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
@@ -328,6 +376,10 @@ interface ToolsProps {
   download: ReactNode
   /** The tab is on the machine of the hub, or on this very one. */
   onHub: boolean
+  /** The person's own tab: the address opens on this computer. */
+  own: boolean
+  /** Moves the session's tab into this app. */
+  onHere?: () => void
   /** Forgets the project's sign-ins in the tabs of the app. */
   onSignOut?: () => void
   onInput: (input: TabInput) => void
@@ -344,12 +396,12 @@ const MODES = [
   { mode: 'area', Icon: FrameIcon },
 ] as const
 
-function Tools({ page, address, live, file, download, onHub, onSignOut, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
+function Tools({ page, address, live, file, download, onHub, own, onHere, onSignOut, onInput, onGo, onKeyboard, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
   const loading = page?.loading === true
-  const here = opensHere(address, { page: onSignOut === undefined ? location.hostname : 'localhost', onHub })
+  const here = opensHere(address, { page: own ? 'localhost' : location.hostname, onHub: onHub || own })
   return (
     <>
       <div className="live-tools__ways">
@@ -382,6 +434,11 @@ function Tools({ page, address, live, file, download, onHub, onSignOut, onInput,
         {page !== null && page.selection !== '' && canCopy() && (
           <ToolButton tip={copied ? words.copied : words.copy} onPress={() => press(page.selection)}>
             {copied ? <CheckIcon /> : <CopyIcon />}
+          </ToolButton>
+        )}
+        {onHere !== undefined && (
+          <ToolButton tip={words.hereTip} label={words.here} onPress={onHere}>
+            <MoveInIcon />
           </ToolButton>
         )}
         {onSignOut !== undefined && (
