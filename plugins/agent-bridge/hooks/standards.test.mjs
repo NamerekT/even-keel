@@ -112,6 +112,15 @@ describe("standardsAt", () => {
     expect(read("web/src/styles.css")).toBeNull();
   });
 
+  it("asks for the shots alone when the document has no questions (BTN-2396)", () => {
+    write(root, "docs/plain.md", "# Plain\n\nNo blue.\n");
+    const plain = { ...design, doc: "docs/plain.md" };
+    const { give } = standardsAt("after", "Read", { file_path: join(root, "web/src/pages/Panel.tsx") }, root, [plain], marks());
+    expect(give).toContain(".temp/shot/");
+    expect(give).not.toContain("plain-check.md");
+    expect(give).not.toContain("The check");
+  });
+
   it("refuses the first edit of a guarded file the session has no document for, then lets it through", () => {
     const given = marks();
     const edit = () => standardsAt("before", "Edit", { file_path: "web/src/pages/Panel.tsx" }, root, [design], given);
@@ -250,6 +259,23 @@ describe("standardsRefusal", { timeout: slow }, () => {
 
     write(repo, ".temp/design-check.md", answers, base + 4 * hour);
     expect(await standardsRefusal(repo, "main", [design])).toBeNull();
+  });
+
+  it("speaks of no answers for a document without questions, and is done with the shots (BTN-2396)", async () => {
+    write(repo, "docs/plain.md", "# Plain\n\nNo blue.\n");
+    write(repo, "web/plain/a.css", "x", base + 5 * hour);
+    git("add", ".");
+    git("commit", "-qm", "plain");
+    const plain = { doc: "docs/plain.md", files: ["web/plain/*.css"], except: [], shots: true };
+    const refused = await standardsRefusal(repo, "main", [plain]);
+    expect(refused).toContain("are older than");
+    expect(refused).not.toMatch(/answer/i);
+    // A standard with questions that lacks nothing adds no word of answers either.
+    expect(await standardsRefusal(repo, "main", [{ ...design, files: ["none/*"] }, plain])).not.toMatch(/answer/i);
+    expect(await standardsRefusal(repo, "main", [{ ...design, files: plain.files }, plain])).toMatch(/among the answers/);
+
+    write(repo, ".temp/shot/page/2-plain.png", "png", base + 6 * hour);
+    expect(await standardsRefusal(repo, "main", [plain])).toBeNull();
   });
 
   it("asks nothing of a standard without the merge check, and lets the merge go when git cannot tell", async () => {
