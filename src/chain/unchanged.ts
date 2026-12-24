@@ -3,14 +3,16 @@ import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import { MESSAGE_LIMIT, withoutMark } from '../sessions/transcript.js'
 import { isFixName, isOwnName } from './fix.js'
 import type { TaskMoves as Handovers } from '../machine/tasks.js'
-import type { ActiveChain, CurrentTask, DispatcherDeps } from './model.js'
+import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps } from './model.js'
 import { PROMPTS } from './prompts.js'
 import type { HandoffSession } from './relay.js'
+import { outdated, shelve } from './shelved.js'
 
 // Out of PR mode a session merges its branch, and the merge closes the task. A task with nothing to merge — done in
 // main already, research, an answer — never closes that way: its session ends the turn with `NO CHANGES: <why>`
 // instead (EKR-10). With nothing beyond main and a clean worktree the task is moved to Done with the reason as a
 // comment, and the chain's own Done cleans up after it (invariant 1, exception 4); otherwise the session is told.
+// A task its session has parked with a question is not closed by the mark, whatever its last line says (BTN-2409).
 // A fix session of a red main marks it too when the code is not broken (EKR-88): `MainFix.unneeded` takes it from there.
 export class Unchanged {
   /** The `lastReplyAt` of each task's mark acted on: only a new turn of the session marks again. A service restart forgets it. */
@@ -19,10 +21,13 @@ export class Unchanged {
   private readonly clean = new Map<string, string | null>()
 
   constructor(
+    private readonly state: ChainState,
     private readonly deps: DispatcherDeps,
     private readonly handovers: Handovers,
     /** Pauses the chain on its current task, which stays current. */
     private readonly hold: (chain: ActiveChain, error: Notice) => void,
+    /** The status the task waits in with an open question, outside the chain, by the tracker's last read. */
+    private readonly parkedIn: (project: string, task: string) => string | undefined,
   ) {}
 
   /** The current task's mark on each step: `true` — the chain acted on it. */
@@ -68,8 +73,35 @@ export class Unchanged {
   left(project: string, task: string): string | undefined {
     if (!this.closesByMark(task)) return undefined
     const session = this.deps.machine.handoff(task)
-    if (session === undefined || (session.noChanges ?? null) === null) return undefined
+    if (session === undefined || (session.noChanges ?? null) === null || outdated(this.state, project, task, session)) return undefined
     return this.deps.machine.lastSession?.(project, task) === session.sessionId ? session.sessionId : undefined
+  }
+
+  /**
+   * The released tasks whose last session parked them with a question and marked them all the same while no chain ran:
+   * shelved as the running chain does it, so that the task back in the chain is not closed by the old mark (BTN-2409).
+   */
+  shelveParked(project: string): boolean {
+    let shelved = false
+    for (const task of this.state.released[project] ?? []) {
+      if (this.parkedIn(project, task) === undefined || this.deps.machine.asked(task) !== null) continue
+      const session = this.deps.machine.handoff(task)
+      if (session === undefined || (session.noChanges ?? null) === null || outdated(this.state, project, task, session)) continue
+      if (this.deps.machine.lastSession?.(project, task) !== session.sessionId) continue
+      shelve(this.state, this.deps, project, { task, sessionId: session.sessionId })
+      shelved = true
+    }
+    return shelved
+  }
+
+  /** Asks the tracker anew: the session parks the task moments before its turn ends, later than the chain's last read. */
+  private async parked(project: string, task: string): Promise<boolean> {
+    if (isOwnName(task)) return false
+    await this.deps.refresh(project).catch(() => undefined)
+    const status = this.parkedIn(project, task)
+    if (status === undefined) return false
+    this.deps.log(`chain: ${task} is marked as done, but it waits in ${status} with a question; the mark does not close it`)
+    return true
   }
 
   /**
@@ -103,8 +135,8 @@ export class Unchanged {
   }
 
   /**
-   * The current session's `NO CHANGES:` mark: `null` — none to act on; `acted` — the chain halted or the session was told
-   * its branch is not clean; a reason — the branch has nothing beyond main, asked again on each step until the session
+   * The current session's `NO CHANGES:` mark: `null` — none to act on; `acted` — the chain halted, the session was told
+   * its branch is not clean, or the task is parked with a question and the next step lets it go; a reason — the branch has nothing beyond main, asked again on each step until the session
    * takes another turn (a fix of main waits on it for the verdict, EKR-88).
    */
   async check(chain: ActiveChain, current: CurrentTask): Promise<{ reason: string } | 'acted' | null> {
@@ -140,12 +172,14 @@ export class Unchanged {
         this.tried.delete(task)
         return null
       }
+      if (await this.parked(project, task)) return 'acted'
       // Told as a chat answer is, by `--resume` whatever its cache: the reply belongs to the session's own turn.
       const what = changes.ahead > 0 ? `${changes.ahead} commit(s) beyond ${main}` : 'uncommitted changes'
       this.deps.log(`chain: ${task} is marked as needing no change, but its branch has ${what}; the session is told`)
       await this.handovers.deliver(chain, current, session, changes.ahead > 0 ? texts.ahead(main) : texts.dirty(main), null)
       return 'acted'
     }
+    if (await this.parked(project, task)) return 'acted'
     this.clean.set(task, session.lastReplyAt)
     return { reason }
   }

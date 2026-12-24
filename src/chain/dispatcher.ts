@@ -101,7 +101,7 @@ export class Dispatcher {
       { hold: (chain, error) => this.halt(chain, error, true), wake: () => this.kick(), landed: (project, commit) => this.main?.landed(project, commit) },
       deps.landingWaitMs,
     )
-    this.unchanged = new Unchanged(deps, this.handovers, (chain, error) => this.halt(chain, error, true))
+    this.unchanged = new Unchanged(state, deps, this.handovers, (chain, error) => this.halt(chain, error, true), (project, task) => this.lists.parkedIn(project, task))
     this.talks = new Talks(state, deps, this.handovers, this.unchanged, this.pauses, {
       chainOf: (project, task) => this.chainOf(project, task),
       requireProject: (project) => this.requireProject(project),
@@ -194,7 +194,8 @@ export class Dispatcher {
     this.lists.done.set(project, new Set(tasks.filter((task) => isDone(rules(task), task.status)).map((task) => task.id)))
     const placed = this.lists.placeNew(project)
     const stopsMoved = this.stops.follow(project, before, this.placement.orderOf(project, chain))
-    if (this.arrange.forgetClosed(project) || placed || stopsMoved) this.deps.save(this.state)
+    const shelved = this.unchanged.shelveParked(project)
+    if (this.arrange.forgetClosed(project) || placed || stopsMoved || shelved) this.deps.save(this.state)
     this.kick()
   }
 
