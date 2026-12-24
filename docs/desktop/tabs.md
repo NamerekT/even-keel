@@ -84,6 +84,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **`focusOnNavigation` must be off**, or every navigation of a site takes the keyboard out of the chat.
 - **The view's background is white**, not transparent: a site with no colour of its own expects it.
 - **Docked developer tools would take the view's room**, so they open in a window.
+- **A quit destroys the window first and the sites in it after.** Whatever a site's end does then must not touch the window: the error opened Electron's box, and the process stayed behind it (BTN-2420). So `Stage` lets go of its views at `closed`.
 - **Before the person's answer `navigator.permissions.query` says `denied`**: the check handler knows only yes and no, never `prompt`. The use of a device comes as a request whatever the check said, so a site that simply asks works; one that looks at the state first may say "blocked" and never ask. The way round is "Open in your browser".
 - **Never answer the check with a yes before the person has.** With it WebRTC gives the site the computer's real addresses in its network instead of mDNS names, and the names of the audio devices are open to it.
 - **A location needs a source.** On Linux the question works and the position does not come ("Failed to query location from network service"): Electron asks for a `GOOGLE_API_KEY`, which the app has not. Windows should take it from the system's own service ([not verified](../unverified/platforms.md#a-real-camera-microphone-and-location-in-the-apps-tabs-btn-2416)).

@@ -130,7 +130,8 @@ The native tabs of the desktop app were driven on one Windows 11 computer by eve
 - copy and paste, a Cyrillic layout and an input method work in the site while the page is under it;
 - two displays of different scale, and the app after hours with several heavy sites;
 - the panel is drawn whole after a swap of the sides: once its head and the message field were half drawn for a moment, and later swaps were clean;
-- a Mac: the keys, the menu's copy and paste, the order of the views.
+- a Mac: the keys, the menu's copy and paste, the order of the views;
+- "Restart to update" with a site on view: the app ends and the installer starts it anew. Only the quit itself was seen, from the sources (BTN-2420).
 
 **Check:** with the installed app over a real hub, work in a tab for a while by hand: sign in somewhere, drag the edge, open the project's menus over the tab, drop a file, write a remark to an element.
 

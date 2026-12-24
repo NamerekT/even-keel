@@ -35,6 +35,13 @@ export class Stage {
       this.focus()
       this.tab?.looked()
     })
+    // Electron destroys the window first and the sites in it after: a touch of it from a site's end throws, and the
+    // app that quits stays behind the box of that error.
+    window.on('closed', () => {
+      this.hub = null
+      this.tab = null
+      this.full = false
+    })
   }
 
   /** The tab that has the keyboard: "back" and "reload" are its. */
@@ -111,7 +118,7 @@ export class Stage {
   }
 
   tabFullScreen(tab: SiteTab, on: boolean): void {
-    if (on && tab !== this.tab) return
+    if (on ? tab !== this.tab : !this.full) return
     this.full = on
     this.setFullScreen(on)
     this.lay()
