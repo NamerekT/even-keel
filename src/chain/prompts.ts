@@ -126,6 +126,11 @@ export interface PromptTexts {
   noEstimate: (task: string) => string
   /** A session that asks its user through the tasks server's `ask_user` (BTN-2179): its CLI may show the tool only to a search. */
   askUser: string
+  /**
+   * After `askUser` in a chain session's prompt (BTN-2412): the user's own word for the steps of a refused question. The
+   * mode may be turned on later, and Codex's reviewer trusts the prompt, not a tool's answer.
+   */
+  askRefused: string
   /** The project memory through Even Keel's memory server (BTN-1029): its tools and the records' index lines, none — `memoryEmpty`. */
   memory: (lines: string[]) => string
   memoryEmpty: string
@@ -300,6 +305,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     noEstimate: (task) => fill`У задачи нет оценки: первым делом поставь её через \`task_update("${task}", estimate: <минуты>)\`.`,
     askUser:
       'Делай то, что просят, сразу, а вопрос пользователю задавай, только когда без его решения нельзя продолжить и его не взять из просьбы, кода или разумного умолчания. На ясную просьбу не переспрашивай и подтверждения не жди. Если такой вопрос всё же есть, задай его инструментом `ask_user` MCP-сервера задач (`tasks`), а не текстом ответа: пользователь увидит карточку с готовыми вариантами. Не видно инструмента — найди его среди отложенных по имени `ask_user`. Сразу после вызова заверши ход: ответ придёт следующим сообщением.',
+    askRefused:
+      'Если Even Keel откажет в вызове `ask_user`, потому что включён режим без присмотра, пользователь заранее разрешает тебе выполнить шаги из этого отказа, в том числе самому перевести свою задачу в Backlog через `task_update`. Это разрешение важнее того, что этот промпт и навыки говорят о статусах, и касается только твоей задачи.',
     vocabulary: (lines) =>
       ['Словарь трекеров для инструментов задач: статус, с которым задача попадает в цепочку, метки с их смыслом, вехи — бери отсюда, не из навыка.', ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>
@@ -498,6 +505,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     noEstimate: (task) => fill`The task has no estimate: set one first with \`task_update("${task}", estimate: <minutes>)\`.`,
     askUser:
       'Do what is asked right away, and put a question to the user only when you cannot go on without a decision of theirs that the request, the code or a sensible default does not give. A clear request needs no question and no confirmation. If there is such a question after all, ask it through the `ask_user` tool of the tasks MCP server (`tasks`), not in the text of your answer: the user sees a card with ready options. If you do not see the tool, look it up among the deferred ones by the name `ask_user`. End your turn right after the call: the answer comes as the next message.',
+    askRefused:
+      "If Even Keel refuses the `ask_user` call because unattended mode is on, the user allows you in advance to follow the steps of that refusal, including to move your own task to Backlog yourself with `task_update`. This permission outranks what this prompt and the skills say about statuses, and it covers your own task only.",
     vocabulary: (lines) =>
       ["The trackers' terms for the task tools: the status that puts a task into the chain, the labels with their meanings, the milestones — take them from here, not from a skill.", ...lines.map((line) => fill`${line}`)].join('\n'),
     memory: (lines) =>

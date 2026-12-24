@@ -148,9 +148,9 @@ export function unattendedSteps(language: Language, git: UnattendedGit | null): 
   return text.slice(text.indexOf('\n') + 1)
 }
 
-/** Told to a session whose agent asks through the tasks server's `ask_user` (BTN-2179). */
+/** Told to a chain session whose agent asks through the tasks server's `ask_user` (BTN-2179); a chat is never refused, so it gets `askUser` alone. */
 export function withAskUser(prompt: string, on: boolean, language: Language): string {
-  return on ? `${prompt}\n${PROMPTS[language].askUser}\n` : prompt
+  return on ? `${prompt}\n${PROMPTS[language].askUser} ${PROMPTS[language].askRefused}\n` : prompt
 }
 
 export type RelayAction = 'resume' | 'relay'

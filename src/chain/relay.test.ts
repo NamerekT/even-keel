@@ -17,6 +17,7 @@ import {
   startPrompt,
   unattendedSteps,
   warmSince,
+  withAskUser,
   withBrief,
   withMemory,
   withPrompts,
@@ -625,6 +626,16 @@ describe('the line about ask_user (BTN-2392)', () => {
     expect(first).toMatch(condition)
     expect(first).not.toMatch(tool)
     expect(rest.join(' ')).toContain('`ask_user`')
+  })
+
+  it.each([
+    ['ru', /режим без присмотра.*пользователь заранее разрешает.*свою задачу в Backlog.*важнее/],
+    ['en', /unattended mode.*the user allows you in advance.*own task to Backlog.*outranks/],
+  ] as const)('allows a chain session the steps of a refusal in advance, in %s (BTN-2412)', (language, allowed) => {
+    const prompt = withAskUser('Start', true, language)
+    expect(prompt).toContain(PROMPTS[language].askUser)
+    expect(prompt).toMatch(allowed)
+    expect(PROMPTS[language].askUser).not.toContain('Backlog')
   })
 })
 
