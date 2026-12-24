@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { formatCombo, isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
@@ -9,6 +9,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { ChatFeed } from './chatFeed.js'
 import { sendsReply } from './chatKeys.js'
 import { ChatPlacesLink } from './chatPlaces.js'
+import { DictateButton, type DictateHandle } from './DictateButton.js'
 import { isPlace } from './replyBlocks.js'
 import { useFieldGlide } from './useFieldGlide.js'
 import type { RepliesState } from './useReplies.js'
@@ -18,6 +19,8 @@ import './replyBlocks.css'
 const LINE = 22
 
 interface Props {
+  /** The chat's project, for its names in dictation. */
+  project?: string
   replies: RepliesState
   /** Why the message cannot go now; the reply is kept all the same. */
   reason: string | null
@@ -30,7 +33,7 @@ interface Props {
  * page (BTN-2222) is written at that place, over the page beside the chat.
  * A press outside, the focus gone elsewhere and Escape close it with the text kept. Keyed by the block.
  */
-export function ReplyEditor({ replies, reason }: Props) {
+export function ReplyEditor({ project, replies, reason }: Props) {
   const { writing, blocks } = replies
   const element = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLDivElement>(null)
@@ -102,6 +105,26 @@ export function ReplyEditor({ replies, reason }: Props) {
 
   const glide = useFieldGlide(slot)
 
+  /** The field's text as the dictation knows it: the field itself is not drawn from it. */
+  const [text, setText] = useState(writing?.reply ?? '')
+  const dictation = useRef<DictateHandle>(null)
+  // One function for the window's life: another one would be another draft to the dictation.
+  const write = useRef((value: string) => {
+    if (area.current === null) return
+    area.current.value = value
+    repliesRef.current.type(value)
+    // At once, for the caret the dictation puts back.
+    flushSync(() => setText(value))
+    glide()
+  }).current
+  // Words said into this reply before it was closed and opened again.
+  useLayoutEffect(() => {
+    if (writing === null || area.current!.value === writing.reply) return
+    area.current!.value = writing.reply
+    setText(writing.reply)
+    glide()
+  }, [writing])
+
   /** The window itself, and the blocks and the marks on a page, whose press opens another reply or closes this one by itself. */
   const own = (target: EventTarget | null) =>
     target instanceof Element && (element.current?.contains(target) === true || target.closest('.chat__reply-list, .live-mark') !== null)
@@ -130,6 +153,12 @@ export function ReplyEditor({ replies, reason }: Props) {
     event.stopPropagation()
     replies.escape()
   }
+  /** The last words of a dictation come into the reply before it goes anywhere. */
+  const said = (then: () => void) => {
+    if (dictation.current?.finish(then) !== true) then()
+  }
+  const add = () => said(() => repliesRef.current.add())
+  const send = () => said(() => repliesRef.current.send())
   const dialog = (
     <div
       ref={element}
@@ -138,6 +167,10 @@ export function ReplyEditor({ replies, reason }: Props) {
       aria-label={label}
       className="reply-editor"
       onKeyDown={keyDown}
+      onMouseDown={(event) => {
+        // The caret stays in the field while a button is pressed: the words of the microphone go there.
+        if (document.activeElement === area.current && event.target instanceof Element && event.target.closest('button')) event.preventDefault()
+      }}
       onBlur={(event: FocusEvent) => {
         // No new owner of the focus — the browser's window lost it, or a press on plain text, which `pointerdown` tells.
         if (event.relatedTarget !== null && !own(event.relatedTarget) && !fromLayerAbove(element.current, event.relatedTarget)) replies.close()
@@ -164,18 +197,30 @@ export function ReplyEditor({ replies, reason }: Props) {
           aria-label={placeholder}
           onChange={(event) => {
             replies.type(event.target.value)
+            setText(event.target.value)
             glide()
           }}
           onKeyDown={(event) => {
             const all = event.ctrlKey || event.metaKey
             if (!sendsReply(event.nativeEvent, coarsePointer && !all)) return
             event.preventDefault()
-            if (all) replies.send()
-            else replies.add()
+            if (all) send()
+            else add()
           }}
         />
       </div>
       <div className="reply-editor__actions">
+        <span className="reply-editor__dictate">
+          <DictateButton
+            handle={dictation}
+            project={project}
+            text={text}
+            onText={write}
+            sending={false}
+            field={() => area.current}
+            onLate={(said) => repliesRef.current.late(writing, said)}
+          />
+        </span>
         {kept && (
           <Tipped inline acts tip={words.remove}>
             <button type="button" className="icon-button" aria-label={words.remove} onClick={() => replies.drop(writing.block.id, true)}>
@@ -184,7 +229,7 @@ export function ReplyEditor({ replies, reason }: Props) {
           </Tipped>
         )}
         <Tipped inline acts tip={keys(kept ? words.save : words.add, 'Enter')}>
-          <button type="button" className="icon-button" aria-label={kept ? words.save : words.add} onClick={() => replies.add()}>
+          <button type="button" className="icon-button" aria-label={kept ? words.save : words.add} onClick={add}>
             <CheckIcon />
           </button>
         </Tipped>
@@ -194,7 +239,7 @@ export function ReplyEditor({ replies, reason }: Props) {
             className="chat__icon chat__send"
             aria-label={words.send}
             aria-disabled={reason === null ? undefined : true}
-            onClick={() => reason === null && replies.send()}
+            onClick={() => reason === null && send()}
           >
             <SendIcon />
           </button>

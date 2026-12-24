@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { LiveEvent } from '../../../src/dictation/live-model.js'
 import { language } from '../i18n/index.js'
@@ -28,8 +28,6 @@ interface Options {
   sending: boolean
   /** Names to expect: the project's. */
   words: string[]
-  /** The microphone's button: its form is held until the last words are in. */
-  button: RefObject<HTMLElement | null>
 }
 
 interface LiveDictation {
@@ -52,17 +50,14 @@ interface Talk {
   stopping: boolean
   /** Its words come from LiteLLM, whose refusal is another thing than Google's. */
   recorded: boolean
-  /** Sent while it went on: the form goes once the last words are in. */
-  sends: HTMLFormElement | null
 }
 
 /** The chat microphone's live dictation (BTN-1532): words go into the field as they are said, one press on, one off. */
-export function useLiveDictation({ field, onText, sending, words, button }: Options): LiveDictation {
+export function useLiveDictation({ field, onText, sending, words }: Options): LiveDictation {
   const [phase, setPhase] = useState<LivePhase>('idle')
   const [elapsed, setElapsed] = useState(0)
   const [recorded, setRecorded] = useState<Notice | null>(null)
   const [refusal, setRefusal] = useState<LiveDictation['refusal']>(null)
-  const [toSend, setToSend] = useState<HTMLFormElement | null>(null)
   const talk = useRef<Talk | null>(null)
   const tick = useRef<ReturnType<typeof setInterval>>(undefined)
 
@@ -80,9 +75,6 @@ export function useLiveDictation({ field, onText, sending, words, button }: Opti
     drop()
     setPhase('idle')
     setRefusal(why)
-    // Words may be missing after a refusal: what is in the field is the person's to look at first.
-    const whole = why === null || (typeof why === 'object' && why.code === 'dictation.limit')
-    if (now.sends !== null && whole) setToSend(now.sends)
   }
 
   const hear = (now: Talk, event: Exclude<LiveEvent, { type: 'start' }>) => {
@@ -134,7 +126,7 @@ export function useLiveDictation({ field, onText, sending, words, button }: Opti
 
   const start = () => {
     if (talk.current !== null) return
-    const now: Talk = { draft: onText, stopping: false, recorded: false, sends: null }
+    const now: Talk = { draft: onText, stopping: false, recorded: false }
     talk.current = now
     field.begin()
     setRefusal(null)
@@ -152,28 +144,6 @@ export function useLiveDictation({ field, onText, sending, words, button }: Opti
   }, [onText, sending])
 
   useEffect(() => drop, [])
-
-  const going = phase !== 'idle'
-  useLayoutEffect(() => {
-    const form = going ? button.current?.closest('form') : null
-    if (!form) return
-    // React hears the form at the page's root: nobody sends before this lets go.
-    const hold = (event: SubmitEvent) => {
-      if (talk.current === null) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      talk.current.sends = form
-      void stop(talk.current)
-    }
-    form.addEventListener('submit', hold)
-    return () => form.removeEventListener('submit', hold)
-  }, [going])
-
-  useEffect(() => {
-    if (toSend === null) return
-    setToSend(null)
-    if (toSend.isConnected) toSend.requestSubmit()
-  }, [toSend])
 
   const forget = () => {
     setRefusal(null)

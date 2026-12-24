@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { act, createElement, useState } from 'react'
+import { act, createElement, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { notice, type Notice } from '../../../src/notice/notice.js'
 import type { LiveSource } from '../live/connection.js'
@@ -12,7 +13,7 @@ vi.hoisted(() => {
 })
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 let tip: string
-vi.mock('../ui/Tipped.js', () => ({ Tipped: (props: { tip: string; children: unknown }) => ((tip = props.tip), props.children) }))
+vi.mock('../ui/Tipped.js', () => ({ Tipped: (props: { tip: ReactNode; children: unknown }) => ((tip = renderToStaticMarkup(props.tip)), props.children) }))
 
 import { dictationWays, type LiveTalkOptions } from '../live/dictation.js'
 import { DictateButton } from './DictateButton.js'
@@ -149,7 +150,7 @@ it('says why the words stopped coming while the recording goes on, and no longer
   await says('final', 'The rest.')
   await ends()
   expect(field().value).toBe('The rest.')
-  expect(tip).toBe('Dictate')
+  expect(tip).toBe('<span>Dictate</span><kbd class="tip__keys">Ctrl+M</kbd>')
 })
 
 it('a second press before the microphone opens calls it off', async () => {

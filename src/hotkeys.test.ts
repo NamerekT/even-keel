@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comboText, hotkeyBindingsOf, parseCombo, resolvedHotkeys } from './hotkeys.js'
+import { comboText, defaultHotkeys, hotkeyBindingsOf, parseCombo, resolvedHotkeys } from './hotkeys.js'
 
 describe('parseCombo', () => {
   it('reads modifiers in their order and one key', () => {
@@ -39,6 +39,11 @@ describe('hotkeyBindingsOf', () => {
 })
 
 it('a browser without its own layout gets the defaults', () => {
-  expect(resolvedHotkeys(undefined)).toEqual({ chainRun: 'Mod+Enter', chatTask: 'Mod+B', search: 'Mod+Period' })
-  expect(resolvedHotkeys({ chainRun: 'F9' })).toEqual({ chainRun: 'F9', chatTask: 'Mod+B', search: 'Mod+Period' })
+  expect(resolvedHotkeys(undefined, false)).toEqual({ chainRun: 'Mod+Enter', chatTask: 'Mod+B', dictate: 'Mod+M', search: 'Mod+Period' })
+  expect(resolvedHotkeys({ chainRun: 'F9' }, false)).toEqual({ ...defaultHotkeys(false), chainRun: 'F9' })
+})
+
+it('the microphone is on Control on a Mac too, where Cmd+M folds the window', () => {
+  expect(resolvedHotkeys(undefined, true)).toEqual({ ...defaultHotkeys(false), dictate: 'Ctrl+M' })
+  expect(resolvedHotkeys({ dictate: 'Mod+K' }, true).dictate).toBe('Mod+K')
 })

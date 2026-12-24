@@ -52,13 +52,14 @@ let root: Root
 let line: LiveTalkOptions
 let answer: ((text: string) => void) | undefined
 let type: (text: string) => void
+let sent: string[]
 
 function Chat({ draft }: { draft: string }) {
   const [text, setText] = useState(draft)
   type = setText
   return createElement(
     'form',
-    null,
+    { onSubmit: (event: { preventDefault(): void }) => (event.preventDefault(), void sent.push(text)) },
     createElement('textarea', { className: 'chat__text', value: text, onChange: () => {} }),
     createElement(DictateButton, { text, onText: setText, sending: false }),
   )
@@ -115,6 +116,7 @@ const ways = {
 }
 
 beforeEach(() => {
+  sent = []
   answer = undefined
   dictationWays.microphone = async () => ({ stop: async () => {} })
   dictationWays.open = (options) => ((line = options), { hear: () => {}, stop: () => {}, close: () => {} })
@@ -181,6 +183,47 @@ it('a recording goes to its place in a text edited meanwhile', async () => {
   await does(() => type('Number one. Three.'))
   await ways.recording.say('Two.')
   expect(field().value).toBe('Number one. Two. Three.')
+})
+
+const send = () => does(() => host.querySelector('form')!.requestSubmit())
+
+it('a message sent during a recording waits for its text', async () => {
+  await show('Do this:', ways.recording.state)
+  await press()
+  await send()
+  await vi.waitFor(() => expect(answer).toBeDefined())
+  expect(sent).toEqual([])
+  await does(() => answer!('run the tests.'))
+  expect(sent).toEqual(['Do this: run the tests.'])
+})
+
+it("a message sent while the browser listens goes with the recognizer's last words", async () => {
+  await show('', ways.browser.state)
+  await press()
+  const heard = browser.Recognizer.last
+  await does(() => heard.onresult!({ results: [[{ transcript: 'run' }]] }))
+  heard.stop = () => {}
+  await send()
+  expect(sent).toEqual([])
+  await does(() => {
+    heard.onresult!({ results: [[{ transcript: 'Run the tests.' }]] })
+    heard.onend!()
+  })
+  expect(sent).toEqual(['Run the tests.'])
+})
+
+it('a second press while the browser still asks for the microphone calls the recording off', async () => {
+  const track = { stop: vi.fn() }
+  let allow!: (stream: unknown) => void
+  const ask = vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockReturnValue(new Promise((resolve) => (allow = resolve as typeof allow)))
+  await show('', ways.recording.state)
+  await press()
+  await press()
+  expect(host.querySelector('button')!.getAttribute('aria-pressed')).toBe('false')
+  await does(() => allow({ getTracks: () => [track] }))
+  expect(track.stop).toHaveBeenCalledOnce()
+  expect(host.querySelector('button')!.getAttribute('aria-pressed')).toBe('false')
+  ask.mockRestore()
 })
 
 it("typing stops the browser's recognition and stays", async () => {

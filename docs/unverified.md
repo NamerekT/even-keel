@@ -475,6 +475,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 530 | [The effort and the project's MCP servers under OpenCode 2](unverified/opencode.md#the-effort-and-the-projects-mcp-servers-under-opencode-2-btn-2354) | OpenCode accounts whose sessions run on version 2 | the turn ends at once with "Variant unavailable", runs at the wrong effort, or sees the project's own MCP servers; keep the account on OpenCode 1.x | BTN-2330 |
 | 531 | [The move to OpenCode 2](unverified/opencode.md#the-move-to-opencode-2-btn-2329) | OpenCode accounts with sessions of 1.x at the update | sessions do not start with "its history could not be copied first", or a session begun on 1.x loses its last turns; set **CLI version** to **Yours** with OpenCode 1.x installed | BTN-2330 |
 | 532 | [Live dictation through Google](unverified/page.md#live-dictation-through-google-btn-1532) | anyone pressing the chat microphone with a Google key set, on a phone and in Firefox first | no word appears, a word is lost or written twice, or the microphone does not open; press **Remove** under **Google key** to dictate as before | — |
+| 533 | [The microphone's key in a real browser](unverified/page.md#the-microphones-key-in-a-real-browser-btn-2370) | anyone who presses Ctrl+M in a chat in Firefox or on a Mac | the tab is muted or the window minimized as well, or nothing happens; press the button, or set another key under **Hotkeys** | — |
 
 ### Waiting for the event / not checked by choice
 

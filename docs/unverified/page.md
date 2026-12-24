@@ -176,6 +176,14 @@ With a Google key set the page sends the microphone's sound through the service 
 
 **If it is wrong:** no word appears, a word is lost or written twice, or the tip names an error; press **Remove** under **Google key** in Settings → Stats, and the microphone works as before.
 
+## The microphone's key in a real browser (BTN-2370)
+
+Ctrl+M presses the microphone of the reply window or of the message field ([`hotkeys.md`](../web/hotkeys.md#actions)), and the page takes the key from the browser with `preventDefault`. Firefox mutes the tab by the same key, and Playwright's Firefox has no window whose own shortcuts could show who wins: there the page got the key and the dictation went on and off ([verified](../verified/page.md)). On a Mac the default is Control+M, checked by a unit test of the layout only.
+
+**What to check:** a real Firefox on Windows and Linux, the tab not muted by the press; Safari and Chrome on a Mac, Control+M dictating and Cmd+M still minimizing the window; a Russian layout.
+
+**If it is wrong:** the tab goes silent or nothing happens; press the button, or set another key in the gear menu, **Hotkeys**.
+
 ## A chat opening at the end of its feed on a phone (BTN-1372)
 
 A chat's feed and the Activity feed keep to their end through `useFeedPin` (`web/src/pages/feedPin.ts`): a pinned feed lets go only when the reader moves it up — the wheel, a touch on the feed, a press on it or its scrollbar, a scroll key or Tab within the last 800 ms — by however small a step (EKR-253), and any other scroll puts it back at its end. Headless Chromium opened a project chat and a task's chat at 390×844, 1280×800 and 1600×1000 at the end of the feed (before it, 390×844 stopped ~440 px short), and the wheel took it up and back down. In Safari on an iPhone (2026-11-29, [verified](../verified/page.md)) a project chat reopened at its last line, and flings up and down the feed stayed where they ran out; Chrome on Android the same day opened a chat at its end and left it where the reader scrolled up. With the keyboard rising in Chrome on Android the feed stayed at its end (2026-12-21), in Safari on an iPhone too (2026-12-22). A slow scroll up from the end, 1 px a step and less, was run in headless browsers only, on `release/v0.4` ([verified](../verified/page.md)). Not seen on a real phone: that slow scroll under a finger, find in page and a screen reader moving through the feed while it is pinned; nor the slow scroll on a real touchpad. **If it is wrong:** the chat still opens short of its end, or the feed jumps back to its end while you scroll or read up it; scroll a little up first and the feed stays where you leave it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_HOTKEYS, type HotkeyAction } from '../../../src/hotkeys.js'
+import { defaultHotkeys, type HotkeyAction } from '../../../src/hotkeys.js'
 import { chainControls } from '../state.js'
 import { chainRunControl } from './actions.js'
 import { comboOf, formatCombo, isMac, keysBlocked, refusalOf, type KeyPress } from './combo.js'
@@ -39,7 +39,7 @@ describe('formatCombo', () => {
 })
 
 describe('refusalOf', () => {
-  const current = { ...DEFAULT_HOTKEYS }
+  const current = { ...defaultHotkeys(false) }
 
   it('takes a combination with a modifier, or a bare F key', () => {
     expect(refusalOf('Mod+Shift+Enter', 'chainRun', current)).toBeNull()

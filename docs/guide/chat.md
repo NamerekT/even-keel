@@ -36,7 +36,7 @@ An unsent reply — its text, files and answers to phrases — stays with each s
 
 ### Dictation
 
-The microphone beside the send button types what you say into the reply box, where the cursor is: press it, speak, press it again. By default it is the browser's recognition, in the browser's first language. With a Google key the words appear as you say them, in any language; where the sound goes and what else it can work through is in [Dictation](dictation.md).
+The microphone beside the send button types what you say into the reply box, where the cursor is: press it, speak, press it again. The window of an answer to a selected phrase has one too. On a computer Ctrl+M (Control+M on a Mac) does the same as the press. By default it is the browser's recognition, in the browser's first language. With a Google key the words appear as you say them, in any language; where the sound goes and what else it can work through is in [Dictation](dictation.md).
 
 ### What the feed shows
 
@@ -189,6 +189,7 @@ Other agents call skills their own way, so their menu has only Even Keel's comma
 
 - On a computer, Enter sends a reply and Shift+Enter starts a new line; Ctrl+Enter and Cmd+Enter also send. Enter that confirms IME input does not send.
 - In the window of an answer to a selected phrase, Enter adds the answer to the message, Ctrl+Enter or Cmd+Enter sends the whole message at once, and Esc closes the window and keeps what you typed.
+- Ctrl+M (Control+M on a Mac too) turns the microphone on, and off at the second press. With the window of an answer open it is that window's microphone, else the reply box's.
 - In a question's "Other" field, Enter goes to the next question or submits the last one, while Shift+Enter starts a new line. On a computer, selecting an option never advances by itself.
 - On a phone or tablet, Enter starts a new line: use the buttons to send or go to the next question, or tap an option of a one-answer question.
 

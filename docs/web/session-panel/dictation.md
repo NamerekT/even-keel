@@ -1,6 +1,6 @@
 # The chat: dictation
 
-The microphone of a chat field: `DictateButton` in `web/src/pages/DictateButton.tsx`. What a person does with it is in [the guide](../../guide/dictation.md). A press takes the first way that is there and not resting after a refusal: live through Google, a recording through LiteLLM, the browser's recognition.
+The microphone of a chat's message field and of its reply window: `DictateButton` in `web/src/pages/DictateButton.tsx`, pressed by hand or by Ctrl+M (`dictate`, [`hotkeys.md`](../hotkeys.md#actions)). What a person does with it is in [the guide](../../guide/dictation.md). A press takes the first way that is there and not resting after a refusal: live through Google, a recording through LiteLLM, the browser's recognition.
 
 ## The button
 
@@ -20,6 +20,19 @@ BTN-2371, the same for all three ways: `useDictationField` (`web/src/pages/useDi
 - **The scroll** is kept, given back after each write since Safari loses it, and moves only as far as the caret that goes with the words needs to be seen (`revealCaret`).
 
 Another field takes the same hook: `text`, an `onText` that stays the same function for the same draft (another one is another draft: the live dictation is dropped), and its textarea.
+
+## Sending waits for the last words
+
+BTN-2370, the same for all three ways. **Send** while a dictation goes on stops it, and the message goes once its last words are in the field: the button holds the form's `submit`. Nothing is sent when words may be missing, which is after any refusal but silence, `dictation.limit` and `dictation.empty`; the text stays and the button says why. Another draft that came under the button meanwhile is not sent either.
+
+## Two fields, one microphone
+
+BTN-2370. The reply window ([`turn.md`](turn.md#reply-blocks-on-a-computer)) has the same button, given its field by props:
+
+- `field` names the textarea, and `handle` gives the window `finish(then)`: it stops the dictation and runs `then` after the last words. The window's Enter, Ctrl+Enter, check mark and send go through it.
+- **One microphone at a time.** A press turns off the one pressed before (`turnOff`). An open reply window stops the message field's dictation, whose last words still go to that field, and takes the key over (`yields`).
+- **The window closed while it listens** keeps what is on view. Words of a recording come only later: `onLate` hands them to `late` of `useReplies`, which puts them at the end of that reply, open again or not. A reply dropped or sent meanwhile does not come back.
+- The window's field is not drawn by React: `write` of `ReplyEditor` puts the words into it and lets it glide. A press on a button of the window leaves the focus and the caret in the field.
 
 ## Live, through Google
 
@@ -41,7 +54,7 @@ BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's 
 
 **The text in the field** (`useLiveDictation.ts`). `interim` brings the open phrase whole each time and replaces it, `final` settles it and opens the next; a person's edit is never overwritten ([above](#where-the-words-go)).
 
-**The end.** A second press sends `audioStreamEnd` and waits for the ready phrase, 3 s with a phrase open and 1 s without; when it does not come the interim text stays. **Send** meanwhile is held until then (the form's `submit`), and is not sent at all when the dictation ended with a refusal other than `dictation.limit`, since words may be missing. The service stops by itself, telling the page `stopped`, at 9.5 minutes (Google ends a session at ten), after 30 s without any sound from the page, and at the two minutes of a recording. Another draft under the button, the message sent some other way or the field gone drops the dictation without the last words.
+**The end.** A second press sends `audioStreamEnd` and waits for the ready phrase, 3 s with a phrase open and 1 s without; when it does not come the interim text stays. The service stops by itself, telling the page `stopped`, at 9.5 minutes (Google ends a session at ten), after 30 s without any sound from the page, and at the two minutes of a recording. Another draft under the button, the message sent some other way or the field gone drops the dictation without the last words.
 
 **The log** has one line a dictation, never its text: the length of the sound, the model, the time to ready and to the last words, the tokens and the count of characters. A refusal is a line with Google's code and reason. The spend is in [`docs/tally/time.md`](../../tally/time.md#other-litellm-spend).
 
@@ -49,7 +62,7 @@ BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's 
 
 BTN-1391; the state's `dictation`, `dictationSettings` read live.
 
-- **A press records** (`useRecording` in `web/src/pages/useRecording.ts`, the pure parts in `recording.ts`): `MediaRecorder` in `audio/webm;codecs=opus` or `audio/mp4` (Safari). A second press, two minutes (`MAX_RECORDING_MS`), sending or closing the chat stops it, and the sound goes in base64 to `POST /api/dictation/transcribe` (`Dictation` in `src/dictation/transcribe.ts`, `docs/tally.md`); the text goes to the caret of the press, wherever it has moved by then. Firefox and iOS get the button in this mode, since they record.
+- **A press records** (`useRecording` in `web/src/pages/useRecording.ts`, the pure parts in `recording.ts`): `MediaRecorder` in `audio/webm;codecs=opus` or `audio/mp4` (Safari). A second press, two minutes (`MAX_RECORDING_MS`), sending or closing the chat stops it (a press before the browser gave the microphone calls it off), and the sound goes in base64 to `POST /api/dictation/transcribe` (`Dictation` in `src/dictation/transcribe.ts`, `docs/tally.md`); the text goes to the caret of the press, wherever it has moved by then. Firefox and iOS get the button in this mode, since they record.
 - **The model's hint and the log** (BTN-1905): the body carries `languages` — the interface's language and `navigator.languages` — and `ms`, the recording's length by the page's clock (`recordingDetailsOf`, either left out when malformed). `speakerLanguages` turns the tags into English names by their primary subtags, once each, at most five, English always last, and the prompt names them as the languages to expect, "another may occur too", so a German phrase of a Russian speaker stays German. The prompt also forbids writing a part as a close language (Ukrainian for Russian) and dropping a part in another language. No setting: the browser's language list is the speaker's own. Every recording logs one line, never its text: `dictation: audio/mp4, 81234 bytes, 12.3 s, <model>, answered in 2.4 s, 87 chars`; a failure logs the same head with its reason and the wait.
 - **A refusal** is a notice code in the button's tip (`dictation.*`) and, for the quota, an hour of the browser's recognition, five minutes after another failure (`fallbackUntil`); an empty or too long recording keeps the model.
 

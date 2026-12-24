@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import type { Notice } from '../../../src/notice/notice.js'
+import { formatCombo } from '../hotkeys/combo.js'
+import { useHotkeyLayout, useWindowHotkey } from '../hotkeys/useHotkeys.js'
 import { language, say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
@@ -14,6 +17,7 @@ import {
 } from './dictation.js'
 import { projectName } from '../projectLookup.js'
 import { clockOf } from './recording.js'
+import { toggleTip } from './TranscriptParts.js'
 import { useDictationField } from './useDictationField.js'
 import { canDictateLive, dictatesLiveNow, useLiveDictation } from './useLiveDictation.js'
 import { canRecord, recordsNow, useRecording } from './useRecording.js'
@@ -24,20 +28,39 @@ interface Props {
   text: string
   onText: (text: string) => void
   sending: boolean
+  /** Another field than the message's: its owner holds its own keys and buttons by `handle` until the last words are in. */
+  field?: () => HTMLTextAreaElement | null
+  handle?: Ref<DictateHandle>
+  /** The words of a recording whose field went away before they came; absent — they are dropped. */
+  onLate?: (said: string) => void
+  /** Another field over this one has the microphone and its key: a dictation into this one stops. */
+  yields?: boolean
+}
+
+export interface DictateHandle {
+  /** Stops the dictation and runs `then` once its last words are in the field; `false` — nothing goes on, `then` is not run. */
+  finish: (then: () => void) => boolean
 }
 
 const RECOGNIZER = typeof window === 'undefined' ? null : speechRecognitionOf(window)
 
+/** Turns off the microphone pressed last: one field is dictated into at a time. */
+let turnOff = () => {}
+
+/** Whether nothing said is missing in the field, so what waited for the words may go. */
+const heardWhole = (why: DictationProblem | Notice | null): boolean =>
+  why === null || why === 'silence' || (typeof why === 'object' && ['dictation.limit', 'dictation.empty'].includes(why.code))
+
 /**
  * The microphone of a chat field. With a Google key (BTN-1532) the words come into the field as they are said, in
- * whatever language, until the second press; sending waits for the last of them. With LiteLLM set (BTN-1391), and while
- * Google refuses, a press records, the second one stops and the service
- * transcribes the sound in whatever language it was spoken; the text comes after the stop. Otherwise, and for a
- * while after the model refused, it is the browser's recognition (BTN-1343): what is heard goes into the field as it comes,
- * in the browser's first language, and a second press, a pause, typing or sending stops it. No button where the page
+ * whatever language, until the second press. With LiteLLM set (BTN-1391), and while Google refuses, a press records, the
+ * second one stops and the service transcribes the sound in whatever language it was spoken; the text comes after the
+ * stop. Otherwise, and for a while after the model refused, it is the browser's recognition (BTN-1343): what is heard goes
+ * into the field as it comes, in the browser's first language, and a second press, a pause or typing stops it. Sending
+ * stops all three and waits for the last words. The key `dictate` (BTN-2370) is the same press. No button where the page
  * can do neither, or is not on HTTPS; no tip on a touch screen.
  */
-export function DictateButton({ project, text, onText, sending }: Props) {
+export function DictateButton({ project, text, onText, sending, field: ownField, handle, onLate, yields = false }: Props) {
   const coarse = useCoarsePointer()
   const { state } = useLive()
   const [listening, setListening] = useState(false)
@@ -47,14 +70,14 @@ export function DictateButton({ project, text, onText, sending }: Props) {
   const field = useDictationField({
     text,
     onText,
-    field: () => button.current?.closest('form')?.querySelector<HTMLTextAreaElement>('.chat__text') ?? null,
+    field: ownField ?? (() => button.current?.closest('form')?.querySelector<HTMLTextAreaElement>('.chat__text') ?? null),
     // Typing while the browser listens hands the field back to the keyboard.
     onEdit: () => recognizer.current?.abort(),
   })
   const hasLive = canDictateLive && state?.dictationLive === true
   const words = !hasLive || project === undefined ? [] : [projectName(state, project), state.projectKeys[project]].filter((word) => word != null)
-  const live = useLiveDictation({ field, onText, sending, words, button })
-  const recording = useRecording(field.final, sending)
+  const live = useLiveDictation({ field, onText, sending, words })
+  const recording = useRecording(field.final, sending, onLate)
 
   useEffect(() => {
     if (sending) recognizer.current?.abort()
@@ -62,10 +85,72 @@ export function DictateButton({ project, text, onText, sending }: Props) {
 
   useEffect(() => () => recognizer.current?.abort(), [])
 
-  const records = canRecord && state?.dictation === true
-  if (!hasLive && !records && RECOGNIZER === null) return null
+  const { phase, refusal } = recording
+  const liveNow = live.phase === 'recording'
+  const recordingNow = phase === 'recording' || liveNow
+  const waiting = phase === 'transcribing' || live.phase === 'finishing'
+  const active = listening || recordingNow || live.phase === 'opening'
+  const going = active || waiting
+  const shown = problem ?? refusal ?? live.refusal
 
-  const listen = () => {
+  const stop = () => {
+    live.stop()
+    recording.stop()
+    recognizer.current?.stop()
+  }
+  /** What waits for the last words, and the draft it was asked in. */
+  const waits = useRef<{ draft: Props['onText']; then: () => void } | null>(null)
+  const latest = useRef({ going, stop })
+  latest.current = { going, stop }
+  const finish = (then: () => void) => {
+    if (!latest.current.going) return false
+    waits.current = { draft: onText, then }
+    latest.current.stop()
+    return true
+  }
+  useImperativeHandle(handle, () => ({ finish }))
+
+  useEffect(() => {
+    const asked = waits.current
+    if (going || asked === null) return
+    waits.current = null
+    // Outside the effect: `then` may close a window and needs it gone before its next step.
+    if (asked.draft === onText && !sending && heardWhole(shown)) queueMicrotask(asked.then)
+  }, [going])
+
+  const holdsForm = going && ownField === undefined
+  useLayoutEffect(() => {
+    const form = holdsForm ? button.current?.closest('form') : null
+    if (!form) return
+    // React hears the form at the page's root: nobody sends before this lets go.
+    const hold = (event: SubmitEvent) => {
+      if (!finish(() => form.isConnected && form.requestSubmit())) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    form.addEventListener('submit', hold)
+    return () => form.removeEventListener('submit', hold)
+  }, [holdsForm, onText])
+
+  useEffect(() => {
+    if (yields) latest.current.stop()
+  }, [yields])
+
+  const mine = useRef(() => latest.current.stop()).current
+  const records = canRecord && state?.dictation === true
+  const here = hasLive || records || RECOGNIZER !== null
+  const disabled = (sending && !recordingNow) || waiting
+  const press = () => {
+    if (active) return stop()
+    if (turnOff !== mine) turnOff()
+    turnOff = mine
+    start()
+  }
+  useWindowHotkey('dictate', button, here && !yields ? () => disabled || press() : null)
+  const { current: keys, mac } = useHotkeyLayout()
+  if (!here) return null
+
+  function listen() {
     if (RECOGNIZER === null) return
     const next = new RECOGNIZER()
     next.lang = recognitionLanguage(navigator.languages, language)
@@ -91,7 +176,7 @@ export function DictateButton({ project, text, onText, sending }: Props) {
     }
   }
 
-  const start = () => {
+  function start() {
     setProblem(null)
     recording.forget()
     live.forget()
@@ -102,14 +187,8 @@ export function DictateButton({ project, text, onText, sending }: Props) {
     } else listen()
   }
 
-  const { phase, refusal } = recording
-  const liveNow = live.phase === 'recording'
-  const recordingNow = phase === 'recording' || liveNow
-  const waiting = phase === 'transcribing' || live.phase === 'finishing'
-  const active = listening || recordingNow || live.phase === 'opening'
   const clock = clockOf(liveNow ? live.elapsed : recording.elapsed)
   const texts = t.session.chat.dictate
-  const shown = problem ?? refusal ?? live.refusal
   const failure = shown === null ? null : typeof shown === 'string' ? texts[shown] : say(shown)
   const label =
     live.phase === 'opening' ? texts.opening
@@ -125,7 +204,7 @@ export function DictateButton({ project, text, onText, sending }: Props) {
   const modifiers = [failure !== null && !active && !waiting && 'chat__dictate--problem', recordingNow && 'chat__dictate--recording', waiting && 'chat__dictate--waiting']
   return (
     // On a touch screen a press opened the tip far from the button under an open keyboard (BTN-1898): the button's own look says it listens.
-    <Tipped inline tip={tip} off={coarse}>
+    <Tipped inline align={ownField === undefined ? 'end' : 'start'} tip={waiting ? tip : toggleTip(tip, formatCombo(keys.dictate, mac))} off={coarse}>
       <button
         ref={button}
         type="button"
@@ -133,13 +212,8 @@ export function DictateButton({ project, text, onText, sending }: Props) {
         aria-label={label}
         aria-pressed={active}
         aria-busy={waiting}
-        disabled={(sending && !recordingNow) || waiting}
-        onClick={() => {
-          if (live.phase === 'opening' || liveNow) live.stop()
-          else if (recordingNow) recording.stop()
-          else if (listening) recognizer.current?.stop()
-          else start()
-        }}
+        disabled={disabled}
+        onClick={press}
       >
         {waiting ? <span className="chat__dictate-spinner" aria-hidden="true" /> : <MicIcon />}
         {recordingNow && <span className="chat__dictate-clock">{clock}</span>}

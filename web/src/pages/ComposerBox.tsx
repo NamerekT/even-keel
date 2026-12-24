@@ -127,7 +127,7 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
             event.currentTarget.form?.requestSubmit()
           }}
         />
-        <DictateButton project={project} text={text} onText={onText} sending={sending} />
+        <DictateButton project={project} text={text} onText={onText} sending={sending} yields={replies.writing !== null} />
         <Tipped inline tip={tip ?? ''} off={!tip} acts={!sendOff}>
           <button
             type="submit"
@@ -142,7 +142,7 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
         </Tipped>
       </div>
     </div>
-    {replies.writing !== null && <ReplyEditor key={replies.writing.block.id} replies={replies} reason={sendOff ? (reason ?? null) : null} />}
+    {replies.writing !== null && <ReplyEditor key={replies.writing.block.id} project={project} replies={replies} reason={sendOff ? (reason ?? null) : null} />}
     </>
   )
 }
