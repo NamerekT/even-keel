@@ -1,4 +1,5 @@
 import { clipboard, Menu, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
+import type { SiteAnswer, SiteThing } from './site-permissions.js'
 import type { SiteTab } from './site-tab.js'
 import type { Texts } from './texts.js'
 import { siteOf } from './rules.js'
@@ -49,8 +50,25 @@ export function showContextMenu(contents: WebContents, params: ContextMenuParams
   Menu.buildFromTemplate(separated(items)).popup({ window: window.window })
 }
 
+/** What the person answered the site, each to be changed in a menu of its own; nothing for a site that has not asked. */
+const accessOf = (answers: readonly SiteAnswer[], change: ChangeAnswer, texts: Texts): MenuItemConstructorOptions[] =>
+  answers.map(({ site, thing, allowed }) => {
+    const [asks, over] = site.split(' ').map((origin) => new URL(origin).host)
+    return {
+      label: texts.siteAccess(thing, over === undefined ? null : asks!),
+      submenu: [
+        { label: texts.siteAsksYes, type: 'radio', checked: allowed, click: () => change(site, thing, true) },
+        { label: texts.siteAsksNo, type: 'radio', checked: !allowed, click: () => change(site, thing, false) },
+        { type: 'separator' },
+        { label: texts.siteAskAgain, click: () => change(site, thing, null) },
+      ],
+    }
+  })
+
+type ChangeAnswer = (site: string, thing: SiteThing, allowed: boolean | null) => void
+
 /** The right button on a site in a tab of the app. */
-export function showSiteMenu(tab: SiteTab, params: ContextMenuParams, texts: Texts, openTab: (url: string) => void): void {
+export function showSiteMenu(tab: SiteTab, params: ContextMenuParams, texts: Texts, openTab: (url: string) => void, answers: readonly SiteAnswer[], change: ChangeAnswer): void {
   const { contents, window } = tab
   const { navigationHistory } = contents
   const items = thingsAt(contents, params, texts, (url) => (siteOf(url) === null ? [] : [{ label: texts.openInTab, click: () => openTab(url) }]))
@@ -61,6 +79,7 @@ export function showSiteMenu(tab: SiteTab, params: ContextMenuParams, texts: Tex
       { label: texts.reload, click: () => tab.go('reload') },
     ])
   }
-  items.push([{ label: texts.inspect, click: () => tab.inspect(params.x, params.y) }])
+  if (answers.length > 0) items.push(accessOf(answers, change, texts))
+  items.push([{ label: texts.inspect,click: () => tab.inspect(params.x, params.y) }])
   Menu.buildFromTemplate(separated(items)).popup(window === null ? {} : { window })
 }

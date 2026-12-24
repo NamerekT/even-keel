@@ -146,6 +146,6 @@ The questions about them were seen on Linux without a desktop, with a made-up ca
 - Windows gives the location through its own service, without a `GOOGLE_API_KEY`;
 - the usual call sites ask for the camera although `navigator.permissions.query` says `denied` before the answer.
 
-**Check:** in a tab of the installed app open a page that tests the camera and the microphone, a map with "my location" and a call site; allow, load the page anew, then "Sign out of every site" and see the question again.
+**Check:** in a tab of the installed app open a page that tests the camera and the microphone, a map with "my location" and a call site; allow, load the page anew, change the answer with the right button on the page, then "Sign out of every site" and see the question again.
 
 If it is wrong: the site says the camera is blocked and there was no question, or the location never comes. "Open in your browser" over the site opens it where it works.

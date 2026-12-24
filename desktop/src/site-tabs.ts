@@ -201,10 +201,12 @@ export class SiteTabs {
   }
 
   private menu(live: Live, params: ContextMenuParams): void {
-    showSiteMenu(live.tab, params, this.deps.texts(), (url) => {
+    const openTab = (url: string) => {
       if (live.tab.opened.length < MAX_OPENED) this.openBy(live, false, url)
       else live.tab.fail({ code: 'browser.popupFull', params: { limit: MAX_OPENED } })
-    })
+    }
+    const answers = this.permissions.answered(live.project, live.tab.contents.getURL())
+    showSiteMenu(live.tab, params, this.deps.texts(), openTab, answers, (site, thing, allowed) => this.permissions.change(live.project, site, thing, allowed))
   }
 
   private preferences(project: string): Electron.WebPreferences {

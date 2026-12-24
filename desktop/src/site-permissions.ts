@@ -10,6 +10,13 @@ export interface SiteQuestion {
   things: SiteThing[]
 }
 
+export interface SiteAnswer {
+  /** As `siteKey` names it. */
+  site: string
+  thing: SiteThing
+  allowed: boolean
+}
+
 /** What a permission of Chromium means to a person; empty — nobody is asked about it. */
 export function thingsAsked(permission: string, media: readonly string[] = []): SiteThing[] {
   if (permission === 'geolocation' || permission === 'geolocation-approximate') return ['location']
@@ -69,6 +76,22 @@ export class SitePermissions {
       await this.last
     }
     return this.has(project, site, things)
+  }
+
+  /** The answers a tab at `url` lives by: the site's own and those of the sites inside it. */
+  answered(project: string, url: string): SiteAnswer[] {
+    const top = siteOf(url)
+    if (top === null) return []
+    return [...(this.projects.get(project) ?? [])]
+      .filter(([site]) => site.split(' ').at(-1) === top)
+      .flatMap(([site, answers]) => THINGS.flatMap((thing) => (answers[thing] === undefined ? [] : [{ site, thing, allowed: answers[thing] }])))
+  }
+
+  /** `null` — asked again at the site's next request. */
+  change(project: string, site: string, thing: SiteThing, allowed: boolean | null): void {
+    if (allowed === null) delete this.projects.get(project)?.get(site)?.[thing]
+    else this.put(project, site, thing, allowed)
+    this.save()
   }
 
   forget(project: string): void {

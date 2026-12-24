@@ -54,7 +54,9 @@ In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page
 - **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
 
-When a site wants the camera, the microphone or your location, the app asks you: **Allow** or **Deny**. It keeps the answer for this site in this project and does not ask again. To change it, press **Sign out of every site**: that forgets the answers and the sign-ins of the whole project.
+When a site wants the camera, the microphone or your location, the app asks you: **Allow** or **Deny**. It keeps the answer for this site in this project and does not ask again.
+
+To change the answer, press the right button on the page and point at **Access to the camera**, **the microphone** or **your location**: choose **Allow**, **Deny** or **Ask next time**. The site gets the new answer when it asks again. A camera or a microphone that is on already stays on until you reload the page. If a site shows a menu of its own there, try another place on it; **Sign out of every site** forgets all the answers too, but with the sign-ins of the whole project.
 
 A site there cannot show notifications or share your screen. If you need that, or a site says the camera is blocked without asking you, press **Open in your browser** over the site.
 

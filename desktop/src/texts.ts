@@ -63,9 +63,12 @@ const en = {
   signOutYes: 'Sign out',
   siteAsks: (site: string, things: readonly SiteThing[]) => (things.includes('location') ? `${site} wants to know your location` : `${site} wants to use your ${things.join(' and ')}`),
   siteInside: (site: string, over: string) => `${site} (inside ${over})`,
-  siteAsksHint: 'The app keeps the answer for this site in this project. “Sign out of every site” forgets it.',
+  siteAsksHint: 'The app keeps the answer for this site in this project. To change it, right-click the page.',
   siteAsksYes: 'Allow',
   siteAsksNo: 'Deny',
+  /** `inside` — the site inside the tab's own whose answer it is. */
+  siteAccess: (thing: SiteThing, inside: string | null) => `Access to ${thing === 'location' ? 'your location' : `the ${thing}`}${inside === null ? '' : `: ${inside}`}`,
+  siteAskAgain: 'Ask next time',
 }
 
 export type Texts = typeof en
@@ -133,9 +136,11 @@ const ru: Texts = {
   signOutYes: 'Выйти',
   siteAsks: (site, things) => `${site} просит доступ к ${things.map((thing) => RU_THINGS[thing]).join(' и ')}`,
   siteInside: (site, over) => `${site} (внутри ${over})`,
-  siteAsksHint: 'Приложение запомнит ответ для этого сайта в этом проекте. «Выйти со всех сайтов» его забудет.',
+  siteAsksHint: 'Приложение запомнит ответ для этого сайта в этом проекте. Поменять его можно правой кнопкой мыши на странице.',
   siteAsksYes: 'Разрешить',
   siteAsksNo: 'Отклонить',
+  siteAccess: (thing, inside) => `Доступ к ${RU_THINGS[thing]}${inside === null ? '' : `: ${inside}`}`,
+  siteAskAgain: 'Спросить в следующий раз',
 }
 
 export const textsOf = (language: Language): Texts => (language === 'ru' ? ru : en)

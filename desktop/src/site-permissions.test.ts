@@ -145,6 +145,41 @@ describe('SitePermissions', () => {
     expect(make().has('p2', MEET, ['camera'])).toBe(true)
   })
 
+  it('tells the answers of the site a tab is at, those of the sites inside it too', async () => {
+    const sites = make()
+    answers = [false, true, true, true]
+    await sites.request('p1', MEET, ['camera'], inSight, ask)
+    await sites.request('p1', `https://maps.example.net ${MEET}`, ['location'], inSight, ask)
+    await sites.request('p1', `${MEET} https://news.example.org`, ['camera'], inSight, ask)
+    await sites.request('p2', MEET, ['microphone'], inSight, ask)
+    expect(sites.answered('p1', `${MEET}/room?a=1`)).toEqual([
+      { site: MEET, thing: 'camera', allowed: false },
+      { site: `https://maps.example.net ${MEET}`, thing: 'location', allowed: true },
+    ])
+    expect(sites.answered('p1', 'https://maps.example.net/')).toEqual([])
+    expect(sites.answered('p1', 'about:blank')).toEqual([])
+  })
+
+  it('changes one answer and leaves the others, over a restart too', async () => {
+    const sites = make()
+    answers = [false]
+    await sites.request('p1', MEET, ['camera', 'microphone'], inSight, ask)
+    sites.change('p1', MEET, 'camera', true)
+    expect(await make().request('p1', MEET, ['camera'], inSight, ask)).toBe(true)
+    expect(await make().request('p1', MEET, ['microphone'], inSight, ask)).toBe(false)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('asks again about a forgotten answer alone', async () => {
+    const sites = make()
+    answers = [true, true]
+    await sites.request('p1', MEET, ['camera', 'microphone'], inSight, ask)
+    sites.change('p1', MEET, 'camera', null)
+    expect(make().answered('p1', MEET)).toEqual([{ site: MEET, thing: 'microphone', allowed: true }])
+    expect(await sites.request('p1', MEET, ['camera', 'microphone'], inSight, ask)).toBe(true)
+    expect(asked[1]!.things).toEqual(['camera'])
+  })
+
   it('has nothing for no site and for nothing asked', () => {
     expect(make().has('p1', null, ['camera'])).toBe(false)
     expect(make().has('p1', MEET, [])).toBe(false)
