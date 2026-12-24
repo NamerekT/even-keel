@@ -16,13 +16,14 @@ One scenario on 2026-12-22, Linux, `playwright-core` 1.64.1: a page with a menu 
 | these tools, a step a call | 8 | 4,440 |
 | these tools, all the steps in one `tab_act` | 2 | 3,676 |
 
-The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools are 5,638 characters, 1,966 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
+The list of the opened page is 3,459 characters of it, against 12,122 of the tree; the answer to the whole batch is 217. The descriptions of the eight tools with their parameters are 6,417 characters (2026-12-24), 1,966 of them for `tab_motion` and `tab_grid`. The tree of the fourth step held the typed password.
 
 ## The package
 
 - The plugin `browser` of Even Keel's marketplace (`plugins/browser`), off by default. The page offers to turn it on in the project over an HTML file ([media.md](web/session-panel/media.md#a-files-tile-and-tab)) and, once a project, over the field of a chat whose session named a local site ([composer.md](web/session-panel/composer.md#banners-over-the-field)). Its `.mcp.json` names `http://127.0.0.1:4748/browser`; the gateway knows a server entry with the path `/browser` on a local address (`isBrowserUrl`, `src/browser/server.ts`).
 - **It is answered on the machine of the session, never by the hub for it** (`GatewayDeps.browser`), so the browser is beside the session's dev server and works while the hub is away. The route is not in `hubRoutes`.
 - **The caller** is `?task=` of a chain session or `?chat=` of a project chat, put into the address by `sessionPackages`. A call with neither is refused; the probe's `initialize` is answered to anyone.
+- **The session is told to open pages here** (BTN-2398): not by a command that starts the system browser, nor by a browser of another plugin or MCP server, unless the user or the project's instructions name another tool. It stands in the server's `instructions` (`BROWSER_INSTRUCTIONS`), since Claude Code shows only the names of the tools until their schemas are loaded; whole in its first line, the only one Codex shows; and again in the description of `tab_open`, since Copilot shows no `instructions`. Both say that the user sees the tabs beside the chat: while `tab_open` spoke of "a headless browser", a session asked to open a page for the user started the system one. Nothing refuses such a command.
 - **The call's timeout** in the plugin is 720 s: a call waits up to 10 minutes for a person's yes ([browser/consent.md](browser/consent.md)). Without one a first call may wait 40 s for the engine and 20 s for the launch, and the steps of one call have 35 s in all.
 
 ## The engine
