@@ -51,12 +51,6 @@ A project chat pins the installs its session starts on, and lets them go when it
 
 To check, on the bench hub: start a project chat and have it call `tasks_list`; raise the `tasks` plugin's version so the hub installs it, with a chain task running on the old install; let that task reach Done; have the daemon bring the chat's process up again by itself, not through a message of Even Keel's, have the chat call `tasks_list` again and look in `state/packages.json` for its `chat-…` pin.
 
-## An own package installed by its switch (BTN-2223)
-
-Even Keel's own packages are listed before they are installed, and the switch installs them (`docs/packages/page.md`, "Even Keel's own packages are always listed"). Checked by unit tests on a marketplace in a temporary folder (`src/packages/own.test.ts`) and on the page's fake data. Assumed: on a running Even Keel the switch of a package with an npm server brings it up in the same row, and the project's next session has its tools; Remove puts the row back as "not installed", and a restart does not install it again.
-
-To check, on the bench hub: with `huly` or `github` not in the catalog, turn it on in one project, watch the row until its version shows, start a task there and see the server's tools in it; then Remove, restart the service and see the row off, with no folder of the package in `state/packages/`.
-
 ## The sessions' browser under a service and on macOS (BTN-2207)
 
 The `browser` package starts a headless Chromium on the session's machine (`docs/browser.md`). Its tests run on the real headless shell on Linux, and CI runs them on macOS too, from a plain process, not under a service; on Windows they pass from a terminal. Assumed: the browser starts under the Windows service (session 0) and under launchd; Chromium quits by itself when the service is killed with `Process.Kill()`, since its pipe to the service breaks, and what stays is ended by the next start through `state/browser/running/`; the page's row shows the download and clears once the engine is there; a session of each agent sees the tools and uses them, `tab_motion` and `tab_grid` (`docs/browser/motion.md`) with their sheets too, whose text a model can read.
