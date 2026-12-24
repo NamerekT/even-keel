@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { linkedNames } from '../../../src/agent/model-links.js'
 import { profileOf } from '../../../src/sessions/profiles.js'
 import type { TaskRun } from '../../../src/sessions/runs.js'
 import { folderLabel } from '../accountName.js'
@@ -9,10 +8,10 @@ import { useCommand } from '../live/useCommand.js'
 import { taskProject } from '../state.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
-import { LaunchPick, waitLine } from './LaunchPick.js'
-import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
+import { LaunchPick } from './LaunchPick.js'
 import { runChange, runDraftOf, withLaunch, withMachine } from './runPick.js'
 import { Inherit } from './settingsParts.js'
+import { runAbove, runWait } from './useTaskRun.js'
 
 interface Props {
   task: string
@@ -40,12 +39,11 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
   const choices = [...pool, ...pinned.filter((id) => !pool.includes(id))]
   const names = state.machineNames ?? {}
 
-  const { profiles, shared } = state.config
-  const above = { ...launchSettings(profiles, shared, state.config.projects[project]), ...variedLevels(state.runLevels, project) }
+  const { profiles } = state.config
+  const above = runAbove(state, project)
   const own = runChange(undefined, { ...draft, machines: [] }) !== null
   const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(state.account, above.accounts[above.provider] ?? '')}`
   const change = runChange(run, draft)
-  const now = new Date()
   const save = () => {
     if (change === null || sending) return
     void send('task/run', { task, ...change }).then((ok) => ok && onChanged())
@@ -74,7 +72,7 @@ export function TaskRunPick({ task, live, onChanged }: Props) {
           fields={draft}
           onPick={(choice) => setDraft(withLaunch(draft, choice))}
           onOwn={(fields, account) => setDraft(withLaunch(draft, { profile: null, account, fields }))}
-          line={waitLine(waitOf(draft, above, state.account, now, linkedNames(state.modelNames, state.modelLacks)), state.account, now)}
+          line={runWait(state, draft, above)}
           disabled={sending}
         />
         {(choices.length > 1 || pinned.length > 0) && (

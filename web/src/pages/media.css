@@ -116,6 +116,10 @@
   opacity: 0.8;
 }
 
+.tiles__more {
+  margin-top: var(--space-8);
+}
+
 /* Under each tile: its name on one line, its size (BTN-773). */
 .tiles__item {
   position: relative;

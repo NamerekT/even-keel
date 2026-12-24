@@ -55,6 +55,8 @@ A click on a task's title opens its card: the description and comments rendered 
 
 ![A task card: the Question label's warning above the description, To the backlog at the top of the side column, then the estimate, priority, the milestone pick, Launch, labels and attachments](images/task-card.webp)
 
+On a phone and in a narrow window the card opens with the description, and one line above it shows the priority, the milestone and the launch profile. Press that line to slide in the panel with all the fields and links. The panel stays open while you change things in it; close it with ✕, a press to the left of it or "back", and you are on the card again.
+
 A task number such as `ABC-12` in a description, comment or journal entry opens that task's card, for tasks of any project or feed in Even Keel. A number inside code, an address or a link's text stays as written.
 
 The milestone on the card is a pick: choosing another one moves the task there in the tracker at once, and the chain reorders. Tracker changes reach the page on the next poll, every 30 seconds; the refresh button in the project head reads the tracker now.

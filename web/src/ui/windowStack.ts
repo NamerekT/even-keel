@@ -41,6 +41,12 @@ export function underWindow(element: Element): boolean {
   return element.closest<HTMLElement>('[data-endless]')?.dataset.endless === 'paused'
 }
 
+/** The topmost modal window opened over this one; `null` — it is on top itself. */
+export function windowOver(dialog: HTMLDialogElement): HTMLDialogElement | null {
+  const at = windows.indexOf(dialog)
+  return at < 0 || at === windows.length - 1 ? null : windows.at(-1)!
+}
+
 /** Calls back when a modal window opens or closes, `underWindow` already telling the new order. */
 export function onWindowsChange(listener: () => void): () => void {
   listeners.add(listener)

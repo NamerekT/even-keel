@@ -1,35 +1,30 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { TaskWork } from '../../../src/state.js'
-import type { CardLabel, TaskCard as Card } from '../../../src/tracker/card.js'
-import type { MilestonePick as MilestonePickView } from '../../../src/tracker/model.js'
+import type { TaskCard as Card } from '../../../src/tracker/card.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { useCommand, useLanding } from '../live/useCommand.js'
 import { useBackdropClose } from '../ui/backdrop.js'
-import { ButtonWithTip } from '../ui/ButtonWithTip.js'
-import { CardTimeFacts } from './CardEstimate.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { Loader } from '../ui/Loader.js'
 import { useLoader } from '../ui/loaderPhase.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { StatusPill, useCardMarkdown } from './CardText.js'
 import { MoreMenu } from '../ui/MoreMenu.js'
-import { PriorityIcon } from '../ui/Priority.js'
-import { Select } from '../ui/Select.js'
 import { taskProject } from '../state.js'
 import { laneOfTask, lanesOf } from '../lanes.js'
 import { recallCard, rememberCard } from './cardMemory.js'
 import { removeRefusal } from './cardEdit.js'
 import { CardError } from './CardError.js'
-import { ComponentField, DAY, LabelsField, MilestoneField, PriorityPick, StatusPick, TitleEdit } from './CardFields.js'
-import { RefLink, Relations } from './CardLinks.js'
-import { AncestorPath, ParentField, Subtasks } from './CardTree.js'
-import { TaskRunPick } from './TaskRunPick.js'
+import { StatusPick, TitleEdit } from './CardFields.js'
+import { CardFieldsPanel, type FieldsStep } from './CardFieldsPanel.js'
+import { CardMoves, CardSide, hasMoves, LOUD } from './CardSide.js'
+import { CardStrip } from './CardStrip.js'
+import { AncestorPath, Subtasks } from './CardTree.js'
 import { workLines } from '../ui/WorkChip.js'
 import { Attachments } from './Attachments.js'
 import { useCardEdit, type CardEditor } from './useCardEdit.js'
-import { useCardPick } from './useCardPick.js'
+import { useCardStacked } from './useCardStacked.js'
 import { CardJournal } from './CardJournal.js'
 import { CardDescription } from './CardDescription.js'
 import './card.css'
@@ -38,11 +33,6 @@ import './cardSide.css'
 import './cardNarrow.css'
 import { CloseIcon } from '../ui/icons.js'
 import './cardEdit.css'
-
-/** Labels whose meaning stops a session or keeps the task out of the chain get a callout above the description. */
-const LOUD = new Set<CardLabel['role']>(['question', 'excluded'])
-/** How long a move's button waits for the card read anew before it is on again. */
-const MOVE_LANDING_MS = 15_000
 
 interface Props {
   task: string
@@ -63,11 +53,13 @@ interface Props {
   lift?: number
   onOpen: (task: string) => void
   onClose: () => void
+  /** The panel of the fields, where the card is one column. */
+  fields: FieldsStep
   /** An edit of the card landed: a view read apart from the state reads anew (BTN-1673). */
   onChanged?: () => void
 }
 
-export function TaskCard({ task, project, link, tracker, refused, work, live, lift = 0, onOpen, onClose, onChanged }: Props) {
+export function TaskCard({ task, project, link, tracker, refused, work, live, lift = 0, onOpen, onClose, fields, onChanged }: Props) {
   const { card: load, state } = useLive()
   const [card, setCard] = useState<Card | null | undefined>(() => recallCard(project, task))
   const [error, setError] = useState<Notice | null>(null)
@@ -83,6 +75,8 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
     onChanged?.()
   }
   const editor = useCardEdit(project, task, reread)
+  const stacked = useCardStacked()
+  const panel = useFieldsStep(fields, stacked)
   const editable = card?.edit != null ? (card as Card & { edit: NonNullable<Card['edit']> }) : null
   const current = state !== null && laneOfTask(lanesOf(state.chain, project), task) !== undefined
   // The card reads at its full height, so a long task does not move after it; a short one glides down to its content.
@@ -152,6 +146,8 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
       data-restorable
       aria-label={task}
       onCancel={(event) => {
+        // React passes `cancel` up its own tree: a list or the panel over the card closes alone.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         close()
       }}
@@ -199,12 +195,29 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
                   live={live}
                   onOpen={onOpen}
                   onChanged={reread}
+                  stacked={stacked}
+                  fields={panel}
                 />
               )}
             </>
           )}
         </div>
       </div>
+      {stacked && (
+        <CardFieldsPanel step={panel}>
+          {reading ? (
+            <Loader phase={phase === 'done' ? 'in' : phase} label={t.card.loading} fit="fill" />
+          ) : (
+            <>
+              {error !== null && <p className="notice notice--error">{say(error)}</p>}
+              {card === null && <p className="placeholder">{t.card.none}</p>}
+              {card != null && (
+                <CardSide card={card} project={project} editor={editable === null ? null : editor} live={live} files={false} onOpen={onOpen} onChanged={reread} />
+              )}
+            </>
+          )}
+        </CardFieldsPanel>
+      )}
       {editor.conflict !== null && <ConflictDialog editor={editor} conflict={editor.conflict} />}
       {removing && editable !== null && (
         <RemoveDialog
@@ -219,6 +232,24 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
       )}
     </dialog>
   )
+}
+
+/**
+ * The panel's step as the card may take it. A step the card did not make itself is taken back: one left by a reload,
+ * after which Chrome on Android would close the panel and the card by one "back", and one of a window grown to two columns.
+ */
+function useFieldsStep(fields: FieldsStep, stacked: boolean): FieldsStep {
+  const [left, setLeft] = useState(fields.open)
+  useEffect(() => {
+    if (!fields.open) setLeft(false)
+  }, [fields.open])
+  const stray = fields.open && (left || !stacked)
+  const taken = useRef(false)
+  useEffect(() => {
+    if (stray && !taken.current) fields.hide()
+    taken.current = stray
+  }, [stray])
+  return { ...fields, open: fields.open && !stray }
 }
 
 const maybeSay = (notice: Notice | null) => (notice === null ? undefined : say(notice))
@@ -275,24 +306,39 @@ interface BodyProps {
   live: boolean
   onOpen: (task: string) => void
   onChanged: () => void
+  /** One column: the fields are in the panel, a strip under the title opens it. */
+  stacked: boolean
+  fields: FieldsStep
 }
 
-function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, onChanged }: BodyProps) {
-  const { send, sending, failure } = useCommand()
-  // A move between the backlog and the chain shows once the card is read anew: its button stays off until then.
-  const move = useLanding(`${card.ready}|${card.unready}`, MOVE_LANDING_MS)
-  const moving = sending || move.on
+function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, onChanged, stacked, fields }: BodyProps) {
   const { state } = useLive()
-  const roleText = (role: NonNullable<Card['labels'][number]['role']>) => t.card.roles[role]
   const markdown = useCardMarkdown(state, onOpen, card.attachments)
   const loud = card.labels.filter((label) => LOUD.has(label.role))
-  const quiet = card.labels.filter((label) => label.role !== null && !LOUD.has(label.role))
+  // The description's editor is open: the strip gives its room to the text.
+  const [describing, setDescribing] = useState(false)
   const editable = editor !== null && card.edit !== null ? { card: card as Card & { edit: NonNullable<Card['edit']> }, editor } : null
 
   return (
     <>
       {editable !== null && <AncestorPath ancestors={editable.card.edit.ancestors} onOpen={onOpen} />}
       {editable !== null ? <TitleEdit key={`title:${card.id}`} card={card} editor={editable.editor} /> :<h2 className="task-card__title">{card.title}</h2>}
+      {stacked && (
+        <>
+          <CardStrip card={card} still={describing} onOpen={fields.show} />
+          {editable === null && hasMoves(card, live) && (
+            <div className="card-strip__after">
+              <CardMoves card={card} refused={refused} live={live} onChanged={onChanged} />
+            </div>
+          )}
+          {/* Under the open panel its own copy says it. */}
+          {editable !== null && !fields.open && editable.editor.failure !== null && (
+            <div className="card-strip__after">
+              <CardError error={editable.editor.failure} />
+            </div>
+          )}
+        </>
+      )}
       <div className="task-card__layout">
         <div className="task-card__main">
           {(loud.length > 0 || card.requires.length > 0 || work !== null) && (
@@ -328,6 +374,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
               text={card.description}
               editor={editable.editor}
               render={markdown.render}
+              onEditing={setDescribing}
             />
           ) : (
             <section className="task-card__section">
@@ -339,6 +386,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
               )}
             </section>
           )}
+          {stacked && card.attachments.length > 0 && <Attachments key={`files:${card.id}`} task={card.id} items={card.attachments} editor={editable?.editor ?? null} under />}
           <Subtasks card={card} project={project} adding={editable} inWork={inWork} onOpen={onOpen} />
           <CardJournal
             key={`journal:${card.id}`}
@@ -349,165 +397,13 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
             {...markdown}
           />
         </div>
-        <aside className="task-card__side">
-          {/* An edited card moves the task through its status pick, which takes these same actions. */}
-          {card.ready && editable === null && (
-            <Action hint={t.card.readyHint} problem={refused === null ? null : t.chain.readyRefused(say(refused))}>
-              <button
-                type="button"
-                className="button button--primary"
-                disabled={moving || refused !== null}
-                aria-busy={move.on || undefined}
-                onClick={() => void move.land(() => send('task/ready', { task: card.id })).then((ok) => ok && onChanged())}
-              >
-                {t.card.ready}
-              </button>
-            </Action>
-          )}
-          {card.unready && !live && editable === null && (
-            <Action hint={t.card.unreadyHint} problem={null}>
-              <button
-                type="button"
-                className="button"
-                disabled={moving}
-                aria-busy={move.on || undefined}
-                onClick={() => void move.land(() => send('task/unready', { task: card.id })).then((ok) => ok && onChanged())}
-              >
-                {t.card.unready}
-              </button>
-            </Action>
-          )}
-          <CardError error={failure ?? editable?.editor.failure ?? null} />
-          <CardTimeFacts card={card} editor={editable?.editor ?? null} />
-          <dl className="task-card__block">
-            <Prop name={t.card.priority}>
-              {editable !== null ? (
-                <PriorityPick card={card} editor={editable.editor} />
-              ) : (
-                <span className={`task-card__priority task-card__priority--${card.priority}`}>
-                  <PriorityIcon priority={card.priority} />
-                  {t.card.priorities[card.priority]}
-                </span>
-              )}
-            </Prop>
-            <Prop name={t.card.milestone}>
-              {editable !== null ? (
-                <MilestoneField card={editable.card} editor={editable.editor} />
-              ) : card.milestones !== null ? (
-                <MilestonePick task={card.id} pick={card.milestones} onChanged={onChanged} />
-              ) : card.milestone === null ? (
-                <span className="task-card__none">{t.card.noMilestone}</span>
-              ) : (
-                <span className="task-card__milestone">
-                  {card.milestone.label}
-                  {card.milestone.targetDate ? <small>{t.card.due(DAY().format(card.milestone.targetDate))}</small> : null}
-                </span>
-              )}
-            </Prop>
-            {editable !== null && (
-              <Prop name={t.card.component}>
-                <ComponentField card={editable.card} editor={editable.editor} />
-              </Prop>
-            )}
-          </dl>
-          <dl className="task-card__block">
-            <TaskRunPick task={card.id} live={live} onChanged={onChanged} />
-          </dl>
-          {(editable !== null || card.parent !== null) && (
-            <dl className="task-card__block task-card__block--parent">
-              <Prop name={t.card.parent} wide>
-                {editable !== null ? (
-                  <ParentField card={editable.card} project={project} editor={editable.editor} onOpen={onOpen} />
-                ) : (
-                  <RefLink item={card.parent!} onOpen={onOpen} />
-                )}
-              </Prop>
-            </dl>
-          )}
-          {(card.labels.length > 0 || editable !== null) && (
-            <dl className="task-card__block">
-              <Prop name={t.card.labels} wide>
-                {editable !== null ? (
-                  <LabelsField card={editable.card} editor={editable.editor} roleText={roleText} />
-                ) : (
-                  <ul className="task-card__chips">
-                    {card.labels.map((label) => (
-                      <li
-                        key={label.name}
-                        className={label.role === null ? 'tag' : `chip task-card__chip--${label.role}`}
-                        title={label.role === null ? undefined : roleText(label.role)}
-                      >
-                        {label.name}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {quiet.length > 0 && (
-                  <ul className="task-card__roles">
-                    {quiet.map((label) => (
-                      <li key={label.name}>
-                        <strong>{label.name}</strong> — {roleText(label.role!)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Prop>
-            </dl>
-          )}
-          {card.attachments.length > 0 && <Attachments task={card.id} items={card.attachments} editor={editable?.editor ?? null} />}
-          <Relations card={card} editor={editable?.editor ?? null} onOpen={onOpen} />
-        </aside>
+        {!stacked && (
+          <aside className="task-card__side">
+            {editable === null && <CardMoves card={card} refused={refused} live={live} onChanged={onChanged} />}
+            <CardSide card={card} project={project} editor={editor} live={live} files onOpen={onOpen} onChanged={onChanged} />
+          </aside>
+        )}
       </div>
     </>
-  )
-}
-
-/**
- * The milestone changes at once on a pick, with no confirmation (`useCardPick`); the card is read anew after the
- * tracker took it, and that read confirms the pick.
- */
-function MilestonePick({ task, pick, onChanged }: { task: string; pick: MilestonePickView; onChanged: () => void }) {
-  const { send, failure } = useCommand()
-  const held = useCardPick(pick.current ?? '', async (_, next) => {
-    const ok = await send('task/milestone', { task, milestone: next === '' ? null : next })
-    if (ok) onChanged()
-    return ok
-  })
-  const value = held.shown
-  const chosen = pick.choices.find((choice) => choice.id === value)
-  const options = [{ value: '', label: t.card.noMilestone }, ...pick.choices.map((choice) => ({ value: choice.id, label: choice.label }))]
-
-  return (
-    <div className="task-card__milestone">
-      <Select
-        className="task-card__milestone-pick"
-        label={t.card.milestone}
-        value={value}
-        options={options}
-        busy={held.busy}
-        onChange={(next) => next !== value && held.set(next)}
-      />
-      {chosen?.targetDate ? <small>{t.card.due(DAY().format(chosen.targetDate))}</small> : null}
-      {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
-    </div>
-  )
-}
-
-/** The card's move between the backlog and the chain; what it does is behind its "?", a reason it cannot under it. */
-function Action({ hint, problem, children }: { hint: string; problem: string | null; children: ReactNode }) {
-  return (
-    <div className="task-card__ready">
-      <ButtonWithTip action={children} label={t.card.actionHelp} tip={hint} />
-      {problem !== null && <p className="task-card__problem">{problem}</p>}
-    </div>
-  )
-}
-
-function Prop({ name, children, wide = false }: { name: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <div className={`task-card__prop${wide ? ' task-card__prop--wide' : ''}`}>
-      <dt>{name}</dt>
-      <dd>{children}</dd>
-    </div>
   )
 }

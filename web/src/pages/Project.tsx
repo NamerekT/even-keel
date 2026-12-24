@@ -93,7 +93,7 @@ import { chunkOf } from '../ui/chunk.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { publishChats } from '../search/pageStore.js'
 import { describable } from '../search/remote.js'
-import { cardAddress, OpenCard } from './OpenCard.js'
+import { OpenCard, useCardAddress } from './OpenCard.js'
 import './project.css'
 
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
@@ -242,7 +242,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const feedFocus = focus === BACKLOG_HASH || focus === SETTINGS_HASH || chatsOpen || helpOpen || ciAt.open ? '' : focus
   const tracker = state.trackers.find((view) => view.projects.includes(key))
   const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key))
-  const { opened, open: openCard, close: closeCard } = cardAddress(location, navigate)
+  const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
   // A key in a chat's feed: the card over the chat, which stays open under it.
   const openCardOver = (task: string) => {
     openCard(task)
@@ -430,7 +430,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           )}
         </LazyWindow>
       )}
-      {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} onChanged={() => setEdits((count) => count + 1)} />}
+      {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} fields={fields} onChanged={() => setEdits((count) => count + 1)} />}
     </section>
   )
   return <CardOverContext.Provider value={openCardOver}>{page}</CardOverContext.Provider>

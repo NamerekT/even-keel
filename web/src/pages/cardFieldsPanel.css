@@ -1,0 +1,193 @@
+/* The card in one column (BTN-2253): the strip of its main facts under the title and the panel of its fields. */
+
+/* Strip */
+
+/* Sticks under the card's head: the body's top padding is taken back, and the paddings here cover the text going under. */
+.card-strip {
+  --body-top: 22px;
+  position: sticky;
+  z-index: 3;
+  top: calc(-1 * var(--body-top));
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-4)) var(--space-8);
+  padding: var(--space-8) var(--space-4);
+  background: var(--surface);
+}
+
+/* The description is being edited: the strip scrolls away with the text and leaves its room to the keyboard. */
+.card-strip--still {
+  position: relative;
+  top: auto;
+}
+
+/* The wait's line is tucked under the button's rounded bottom, which the strip's own padding would cut off. */
+.card-strip--waits {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  background: linear-gradient(var(--surface) calc(100% - var(--space-8)), transparent 0);
+}
+
+.card-strip__button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-14);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast);
+}
+
+@media (hover: hover) {
+  .card-strip__button:hover {
+    border-color: color-mix(in srgb, var(--fg) 30%, var(--border));
+  }
+}
+
+.card-strip__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-strip__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.card-strip__fact .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.card-strip__fact--priority {
+  flex: none;
+}
+
+.card-strip__fact--milestone {
+  min-width: 64px;
+  color: var(--fg-muted);
+}
+
+.card-strip__fact--run {
+  min-width: 84px;
+}
+
+.card-strip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-strip__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+  margin-left: auto;
+  color: var(--accent);
+}
+
+.card-strip__open .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.card-strip__wait {
+  margin-bottom: var(--space-16);
+}
+
+.card-strip__after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-bottom: var(--space-16);
+}
+
+/* Panel */
+
+/* A strip of the card stays at its left: to see what it lies over and to press on. */
+.card-fields {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(340px, calc(100vw - 48px));
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-drawer);
+}
+
+.card-fields[open] {
+  animation: card-fields-in var(--motion-appear) ease-out;
+}
+
+.card-fields::backdrop {
+  background: var(--scrim);
+  backdrop-filter: var(--scrim-blur);
+}
+
+@keyframes card-fields-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.card-fields__frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+
+.card-fields__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(10px, env(safe-area-inset-top)) max(var(--space-8), env(safe-area-inset-right)) 10px var(--space-16);
+  border-bottom: 1px solid var(--border);
+}
+
+.card-fields__title {
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+/* Two classes: the card's own column (`.task-card__side`) is styled for its place beside the description. */
+.card-fields .card-fields__body {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-12) calc(var(--space-12) - var(--pane-scrollbar)) max(var(--space-24), env(safe-area-inset-bottom)) var(--space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 760px) {
+  .card-strip {
+    --body-top: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-fields[open] {
+    animation: none;
+  }
+}

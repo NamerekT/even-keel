@@ -7,10 +7,10 @@ The card of a task: opening and layout, the properties panel, task numbers in te
 `web/src/pages/TaskCard.tsx`, loaded lazily together with `react-markdown`.
 
 - A task title in the backlog, in the session panel's head and of a locked blocker in the chain opens it. A press anywhere else on a chain row (all but its buttons and links) opens the session panel ([chain-and-backlog.md](chain-and-backlog.md)).
-- An open card is the `?task=<id>` parameter in the address, so "back" on a phone closes it. Links to other tasks inside the card replace the parameter without piling up history. (The project's packages are `?pkg=1`, `&add=<plugin>` with the add dialog over them: `ProjectPackages.tsx`, `docs/packages.md`.)
+- An open card is the `?task=<id>` parameter in the address, so "back" on a phone closes it. Links to other tasks inside the card replace the parameter without piling up history. The panel of the fields on a narrow screen is one more step ("One column: the strip and the panel" below). (The project's packages are `?pkg=1`, `&add=<plugin>` with the add dialog over them: `ProjectPackages.tsx`, `docs/packages.md`.)
 - Every open reads the card from the tracker. The last card read for each task stays in the tab's memory (`cardMemory.ts`, BTN-655: keyed by the project's GUID and the task, up to 200 cards, never in `localStorage`), so a card opened again shows at once while it is re-read, and the answer replaces it quietly. A failed re-read shows its error above the remembered card; a "no such task" forgets it. A change made in the card reads it anew and so updates the remembered one.
 - The card stands near the top of the window, not in the middle (BTN-801), so a long task never moves and the head stays put: while a task is read it is at its full height with the loader in the body; once the content shows, a shorter one glides its bottom edge up (`useHeightGlide`, keyed by the shown card's id, `--motion-appear`). A linked task glides back to the full height for its read, a remembered one straight between the two heights. With reduced motion and on a full-screen card below 760 px nothing glides.
-- Styles: `card.css` (dialog, head, body layout), `cardMain.css` (the left column), `cardSide.css` (the panel), `cardNarrow.css` (reduced motion and narrow screens, imported last).
+- Styles: `card.css` (dialog, head, body layout), `cardMain.css` (the left column), `cardSide.css` (the fields), `cardFieldsPanel.css` (the strip and the sliding panel of a narrow screen), `cardNarrow.css` (reduced motion and narrow screens, imported last).
 
 ## The text
 
@@ -20,13 +20,13 @@ The card of a task: opening and layout, the properties panel, task numbers in te
 
 ## The panel
 
-The layout is two columns: the description and comments on the left, a panel on the right (on top below 900 px). The panel (BTN-1097, BTN-1283) sticks to the top of the body and is no taller than its visible part, so a long list of relations scrolls inside it while the description scrolls on its own; below 900 px it scrolls with the card. Each group is a block of its own (`.task-card__block`); the parent and each kind of relation carry a stripe of a lamp colour. The fake `?card=links` gives a card a parent and twelve related tasks.
+The layout is two columns: the description and comments on the left, a panel on the right (`CardSide.tsx`). At 900 px and narrower the card is one column and the same fields are in a panel that slides over it ("One column: the strip and the panel" below). The panel (BTN-1097, BTN-1283) sticks to the top of the body and is no taller than its visible part, so a long list of relations scrolls inside it while the description scrolls on its own. Each group is a block of its own (`.task-card__block`); the parent and each kind of relation carry a stripe of a lamp colour. The fake `?card=links` gives a card a parent and twelve related tasks.
 
-- **The action**: "Into the chain" or "To the backlog" in a `ButtonWithTip`, what it does behind its "?", a refusal as a warn line under it. When each stands is in `chain-and-backlog.md`, "Into the chain and back".
+- **The action**: "Into the chain" or "To the backlog" in a `ButtonWithTip`, what it does behind its "?", a refusal as a warn line under it (`CardMoves`; in one column under the strip, not in the panel). When each stands is in `chain-and-backlog.md`, "Into the chain and back".
 - **Two facts**: "Estimate" (`card.estimate`) and "Time" — the agent's active time over the whole task, the `/stats` "Time" column, sent with the card as `activeS` (`docs/stats.md`). The time takes the warning tone over ×1.5 of the estimate (`cardTime.ts`, the "Within ×1.5" bound of `/stats`); a missing one is "—" and neither hides the row.
 - **The milestone**: where the tracker has `milestones`/`moveMilestone` (`docs/trackers.md`) it is a `Select` that moves the task at once, without a confirmation: the new value shows right away and goes back with the error if the tracker refuses.
 - **Labels** are plain tags, a `<Provider> | <model>` one among them. A question or excluding label is a callout above the description.
-- **Attachments** stand between the facts and the relations ("Attachments" below).
+- **Attachments** stand between the facts and the relations, in one column under the description ("Attachments" below).
 - **Relations**: keys share one column width, the longest key of the card (`--ref-key`), so the titles start on one line.
 - Section heads carry their number as a `task-card__count` pill: Attachments, Comments or Journal, Subtasks with closed/total ("Closed: n of m" in its tip).
 
@@ -41,6 +41,18 @@ The layout is two columns: the description and comments on the left, a panel on 
 - **Machines** (BTN-1623): the pool's machines the task is pinned to, while the pool has more than one or a pin is set.
 - A pick does not save. Save shows only when the pick differs from the run, at the right of the label so nothing below moves, and sends `POST /api/task/run` with the whole run (`runChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
 - A live session and a pending change get a note: the run takes effect from the task's next session (a record, not a touch of the session).
+
+### One column: the strip and the panel
+
+BTN-2253, at 900 px and narrower (`useCardStacked.ts`, the same width as in `cardNarrow.css`): the title, the strip, the description, the attachments, the subtasks, the journal.
+
+- **The strip** (`CardStrip.tsx`) is one button 44 px high: the priority's icon, the milestone (left out when there is none), the launch profile, "Fields". A long milestone or profile is cut with "…". It sticks under the card's head, but not while the description is edited: the text and the keyboard need the room. A launch that waits says why in a yellow line tucked under it (`useTaskRunLook` in `useTaskRun.ts`, the same words as under "Launch"), which scrolls away.
+- **The panel** (`CardFieldsPanel.tsx`) comes from the right edge, 48 px of the card left in sight on a phone. Nothing done in it closes it: a changed field, a new link, a saved launch profile, a linked task opened from it. ✕, Escape, a press left of it and "back" do; there is no swipe.
+- **It is a step of the history** (`useCardAddress` in `OpenCard.tsx`, `fields` in the step's state), and every way out takes that step back, so a phone's "back" closes the panel and leaves the card. A task opened from the panel takes the place of the first one, and the panel stays over it.
+- **Only the top layer closes.** With a list or a window open over the panel, "back" has already taken the panel's step when the page learns of it: `closeOver` closes that layer and `restore` steps forward again. Escape goes the same order without the history.
+- A step the card did not open itself, left by a reload or by a window grown to two columns, is taken back (`useFieldsStep` in `TaskCard.tsx`).
+- The panel stays mounted while shut, so a launch picked and not saved is still there. It slides out by `slideOut`, except when the browser has drawn the way back itself (`hasUAVisualTransition`, Safari's swipe).
+- A refusal of the tracker stands at the panel's top, and under the strip once the panel is shut.
 
 ## Editing in the card
 
@@ -173,7 +185,7 @@ BTN-1183. The server takes 64 KiB of JSON per request, but the built-in tracker'
 
 `Attachments.tsx`, styles in `media.css`.
 
-- Every tracker's files are tiles — a picture, a video with its play mark, anything else its extension — each with its name (cut with "…", whole in the tip) and size.
+- Every tracker's files are tiles — a picture, a video with its play mark, anything else its extension — each with its name (cut with "…", whole in the tip) and size. In a card of one column they stand under the description, the first six and then "N more" (`under`).
 - A picture tile is the full file loaded lazily. A video tile has no preview on purpose: without `Range` support even `preload=metadata` could pull the whole video.
 - Only photos and videos open, in `MediaViewer.tsx` over the whole window (arrows, ←/→, swipe, Esc goes back to the card); any other file downloads. A picture zooms by a click, the wheel, a pinch or the dock's button and moves by a drag (EKR-213, [`media.md`](../session-panel/media.md), "The viewer").
 - The viewer's name, counter, "Zoom in" (a picture only) and "Open" are a dock held to the window's bottom (BTN-1713, above the phone's safe area), the file fitted into the stage over it, so the dock stands in one place for any file. The name (BTN-1706) is cut in the middle so the extension stays; the viewer's and the figure's single columns are `minmax(0, 1fr)`, so a long name without spaces or a wide video never widens them past the window (BTN-1899: an iPhone's camera name pushed the video off the screen's right); the counter keeps the width of "999 / 999" so the arrows never move, an arrow off rather than gone at either end; a single file has no counter.

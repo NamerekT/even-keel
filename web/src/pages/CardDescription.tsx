@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { diffSection } from '../../../src/changelog/diff.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { ATTACHMENT_LIMIT_MB } from '../../../src/builtin/model.js'
@@ -29,6 +29,8 @@ interface Props {
   text: string
   editor: CardEditor
   render: (text: string) => ReactNode
+  /** The editor opened or closed. */
+  onEditing?: (editing: boolean) => void
 }
 
 interface Editing {
@@ -41,7 +43,7 @@ interface Editing {
  * A built-in tracker's description: rendered as on every card, edited in place in the editor's own chunk (BTN-772).
  * Closing the card or the tab saves the edit (BTN-1027); only the editor's Cancel drops it.
  */
-export function CardDescription({ task, text, editor, render }: Props) {
+export function CardDescription({ task, text, editor, render, onEditing }: Props) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [conflict, setConflict] = useState<{ theirs: string; mine: string } | null>(null)
   // Mine after "take the new one": kept until the card closes.
@@ -65,6 +67,8 @@ export function CardDescription({ task, text, editor, render }: Props) {
     swap.before()
     startOpening(() => setEditing({ start: shown, text: shown, revision: 0 }))
   }
+  // Before the paint and so before the swap's glide measures: the strip over the text must not change after it.
+  useLayoutEffect(() => onEditing?.(editing !== null), [editing !== null])
   const close = () => {
     swap.before()
     setEditing(null)

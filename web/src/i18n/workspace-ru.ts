@@ -498,6 +498,7 @@ export const cardRU = {
     subtreeTimeTip: 'Активное время агента на задаче и всех её подзадачах на любой глубине, закрытых тоже; жёлтое, когда больше полутора оценок с подзадачами.',
     actionHelp: 'Что делает кнопка',
     priorities: { urgent: 'срочный', high: 'высокий', medium: 'средний', low: 'низкий', none: 'нет' },
+    fields: { title: 'Поля', close: 'Закрыть поля' },
     noMilestone: 'нет',
     due: (date: string) => `до ${date}`,
     roles: {

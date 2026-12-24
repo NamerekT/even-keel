@@ -59,7 +59,8 @@ dialog[data-window-leaving]::backdrop {
   animation: window-out-behind var(--motion-fast) ease-in forwards !important;
 }
 
-dialog.settings-drawer[data-leaving]::backdrop {
+dialog.settings-drawer[data-leaving]::backdrop,
+dialog.card-fields[data-leaving]::backdrop {
   opacity: 0;
   transition: opacity var(--motion-fast) ease-in;
 }

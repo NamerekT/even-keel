@@ -500,6 +500,7 @@ export const cardEN: Messages['card'] = {
     subtreeTimeTip: "The agent's active time on the task and every subtask at any depth, closed ones too; amber past one and a half estimates with subtasks.",
     actionHelp: 'What the button does',
     priorities: { urgent: 'urgent', high: 'high', medium: 'medium', low: 'low', none: 'none' },
+    fields: { title: 'Fields', close: 'Close the fields' },
     noMilestone: 'none',
     due: (date: string) => `due ${date}`,
     roles: {
