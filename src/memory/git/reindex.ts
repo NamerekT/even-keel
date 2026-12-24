@@ -7,8 +7,9 @@ const LINK = /\[[^\]]*\]\(([^)\s]+)\)/
  * line. Repeated lines go, a line about a file that is not there goes, a file without a line gets one at the end
  * (`- [name](file.md) — description`, by file name). Of several lines about one file the one whose text after the
  * link is the file's frontmatter description stays, otherwise the first; the one that stays, when it only links to the
- * file, gets the frontmatter's description (BTN-1675: a hand edit of the record left the old one). Every other line is a
- * person's and stays.
+ * file, gets the frontmatter's description (BTN-1675: a hand edit of the record left the old one). A file without such a
+ * description never takes a line's text away (EKR-265): the first line that explains the file stays as it is, and the
+ * first line of a file without frontmatter goes only to a line without a text. Every other line is a person's and stays.
  * `files` — every record file of the folder by its name, `MEMORY.md` itself not among them.
  */
 export function reindex(text: string, files: ReadonlyMap<string, MemoryFact>): string {
@@ -31,10 +32,14 @@ export function reindex(text: string, files: ReadonlyMap<string, MemoryFact>): s
     kept.push(line)
   }
   for (const [file, at] of byFile) {
-    const description = files.get(file)!.description.trim()
-    const keep = at.find((index) => describedAs(kept[index]!, file) === description) ?? at[0]!
+    const fact = files.get(file)!
+    const description = fact.description.trim()
+    const own = description !== '' && fact.guessed !== true
+    const fits = (line: string) => (own ? describedAs(line, file) === description : explained(line, file, description))
+    const keep = at.find((index) => fits(kept[index]!)) ?? at[0]!
     for (const index of at) if (index !== keep) kept[index] = null
-    kept[keep] = describedAnew(kept[keep]!, file, description)
+    const line = kept[keep]!
+    if (own || (description !== '' && describedAs(line, file) === '')) kept[keep] = describedAnew(line, file, description)
   }
   const missing = [...files.keys()].filter((file) => !byFile.has(file)).sort()
   const out = kept.filter((line): line is string => line !== null)
@@ -57,15 +62,27 @@ function linkedFile(line: string): string | null {
 
 /**
  * A line that only links to its record (`- [text](file.md)`, then nothing or a dash and a description) is the index's
- * own and gets the frontmatter's description, its link text kept; a line with other words around the link is a person's.
+ * own and gets the description, its link text kept; a line with other words around the link is a person's.
  */
 function describedAnew(line: string, file: string, description: string): string {
+  const head = linkingHead(line, file)
+  return head === null ? line : `${head} — ${description}`
+}
+
+/** The line up to the end of its link when it only links to the record, `null` — a person's line. */
+function linkingHead(line: string, file: string): string | null {
   const link = `](${file})`
   const head = line.slice(0, line.indexOf(link) + link.length)
-  if (!/^\s*(?:[-*+]\s+)?\[[^\]]*\]\([^)]*\)$/.test(head)) return line
+  if (!/^\s*(?:[-*+]\s+)?\[[^\]]*\]\([^)]*\)$/.test(head)) return null
   const tail = line.slice(head.length)
-  if (tail.trim() !== '' && !/^\s*[—–-]/.test(tail)) return line
-  return description === '' ? head : `${head} — ${description}`
+  return tail.trim() === '' || /^\s*[—–-]/.test(tail) ? head : null
+}
+
+/** Whether the line says more of the record than its link and `guess`, the first line of its file. */
+function explained(line: string, file: string, guess: string): boolean {
+  if (linkingHead(line, file) === null) return true
+  const text = describedAs(line, file)
+  return text !== '' && text !== guess
 }
 
 function describedAs(line: string, file: string): string {
