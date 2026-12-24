@@ -1,0 +1,115 @@
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { BrowserBridge, type BridgedPage } from './bridge.js'
+
+type Params = Record<string, unknown>
+type Listener = (method: string, params: Params, session: string | undefined) => void
+
+export interface BridgedBrowser {
+  bridge: BrowserBridge
+  /** A page of the same browser that the bridge was not given; its target. */
+  stranger(url: string): Promise<string>
+  /** What the browser itself says of its pages. */
+  targets(): Promise<{ targetId: string; url: string }[]>
+  close(): Promise<void>
+}
+
+/** The headless shell behind the bridge, a page at a time, as the desktop app's debugger gives them. */
+export async function bridgedBrowser(engine: string): Promise<BridgedBrowser> {
+  const dir = mkdtempSync(join(tmpdir(), 'even-keel-bridge-'))
+  const child = spawn(engine, ['--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  const address = await new Promise<string>((resolve, reject) => {
+    let said = ''
+    child.stderr.on('data', (chunk: Buffer) => {
+      said += chunk.toString()
+      const found = /listening on (ws:\S+)/.exec(said)?.[1]
+      if (found !== undefined) resolve(found)
+    })
+    child.once('exit', () => reject(new Error(said)))
+  })
+  const socket = new WebSocket(address)
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve)
+    socket.addEventListener('error', reject)
+  })
+  const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
+  /** The session of each page, and which page a session under it is of. */
+  const roots = new Map<string, { target: string; heard: Listener; early: Parameters<Listener>[] }>()
+  const under = new Map<string, string>()
+  const strangers = new Set<string>()
+  let bridging = false
+  let last = 0
+  const send = (method: string, params: Params = {}, sessionId?: string): Promise<unknown> =>
+    new Promise((resolve, reject) => {
+      const id = ++last
+      waiting.set(id, { resolve, reject })
+      socket.send(JSON.stringify({ id, method, params, ...(sessionId !== undefined && { sessionId }) }))
+    })
+  const pageOf = (session: string, target: string): BridgedPage => ({
+    send: (method, params, child) => send(method, params, child ?? session),
+    listen: (on) => {
+      const root = roots.get(session)!
+      root.heard = on
+      for (const each of root.early.splice(0)) on(...each)
+    },
+    close: () => void send('Target.closeTarget', { targetId: target }).catch(() => {}),
+  })
+  let making: Promise<string> = Promise.resolve('')
+  let scratch = false
+  const bridge = new BrowserBridge({
+    product: 'Chrome/140.0.0.0',
+    userAgent: 'Mozilla/5.0 Chrome/140.0.0.0',
+    create: async (asked) => {
+      scratch = asked
+      const { targetId } = (await send('Target.createTarget', { url: 'about:blank' })) as { targetId: string }
+      await making
+      return targetId
+    },
+    cancelDownload: () => {},
+  })
+  socket.addEventListener('message', ({ data }) => {
+    const { id, result, error, method, params, sessionId } = JSON.parse(String(data)) as { id?: number; result?: unknown; error?: { message: string }; method: string; params: Params; sessionId?: string }
+    if (id !== undefined) {
+      const { resolve, reject } = waiting.get(id)!
+      waiting.delete(id)
+      return error === undefined ? resolve(result) : reject(new Error(error.message))
+    }
+    if (sessionId === undefined) {
+      const { targetInfo, sessionId: session, targetId } = params as { targetInfo?: { targetId: string; type: string }; sessionId: string; targetId?: string }
+      if (method === 'Target.attachedToTarget' && targetInfo?.type === 'page' && bridging && !strangers.has(targetInfo.targetId)) {
+        roots.set(session, { target: targetInfo.targetId, heard: () => {}, early: [] })
+        making = bridge.add(pageOf(session, targetInfo.targetId), scratch)
+        scratch = false
+      } else if (method === 'Target.attachedToTarget') void send('Runtime.runIfWaitingForDebugger', {}, session)
+      if (method === 'Target.detachedFromTarget' && targetId !== undefined) bridge.gone(targetId)
+      return
+    }
+    const root = roots.has(sessionId) ? sessionId : under.get(sessionId)
+    if (root === undefined) return
+    if (method === 'Target.attachedToTarget') under.set(String(params.sessionId), root)
+    roots.get(root)?.heard(method, params, sessionId === root ? undefined : sessionId)
+  })
+  await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
+  bridging = true
+  return {
+    bridge,
+    stranger: async (url) => {
+      bridging = false
+      const { targetId } = (await send('Target.createTarget', { url })) as { targetId: string }
+      strangers.add(targetId)
+      bridging = true
+      return targetId
+    },
+    targets: async () => ((await send('Target.getTargets')) as { targetInfos: { targetId: string; url: string }[] }).targetInfos,
+    close: async () => {
+      bridge.close()
+      socket.close()
+      child.kill()
+      await exited
+      rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
+    },
+  }
+}
