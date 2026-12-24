@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
-import { excludedEndToEnd, isolatedFiles, poolOf } from './scripts/vitest-scope.js'
+import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
 const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
@@ -14,8 +14,8 @@ export default defineConfig(({ mode }) => {
   const resolve = { alias: [{ find: /^even-keel-badge$/, replacement: fileURLToPath(new URL('src/badge/drawing.ts', import.meta.url)) }] }
   const project = {
     setupFiles: ['test/pglite.ts'],
-    // Threads for `npm test` on Windows outside CI, the default forks for the rest (docs/tests.md, "The unit suite's speed").
-    pool: poolOf(args, mode, process.platform, process.env.CI),
+    // Never threads: on Windows they leak the pipes of their children to one another (docs/tests.md, "The unit suite's speed").
+    pool: 'forks' as const,
     // Vitest empties every stylesheet by default, `?raw` too; the design test (`web/src/design.test.ts`) reads them raw.
     css: { include: [/\.css\?raw$/] },
     // `E2E_SLOW_RUNNER` of the macOS e2e job: the default timeouts scaled, one retry of a test that timed out (docs/ci/workflows.md, "macOS").

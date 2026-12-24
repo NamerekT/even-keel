@@ -1,6 +1,10 @@
 import { afterAll, vi } from 'vitest'
-import { setAccountNames, setLanguage, setProjectLabels } from '../web/src/i18n/index.js'
 import { keepDomPrototypes } from './dom-prototypes.js'
+
+// Not a literal in `import()`: vitest would tie every test to every translation, and `npm run test:changed` would run
+// the whole suite for one new phrase (docs/tests.md, "The tests of a change").
+const translations = '../web/src/i18n/index.ts'
+const { setAccountNames, setLanguage, setProjectLabels } = await import(/* @vite-ignore */ translations) as typeof import('../web/src/i18n/index.js')
 
 const restorePrototypes = keepDomPrototypes()
 

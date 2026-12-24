@@ -51,6 +51,7 @@
     "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json && tsc -p tally/tsconfig.json && tsc -p packages/badge/worker.tsconfig.json",
     "test": "vitest run",
+    "test:changed": "tsx scripts/test-changed.ts",
     "test:e2e": "vitest run src/e2e/",
     "test:cli": "vitest run src/e2e-cli/",
     "test:trackers": "vitest run src/e2e-trackers/",
