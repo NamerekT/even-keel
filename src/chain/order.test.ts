@@ -287,7 +287,7 @@ describe('chainOrder on a long chain', () => {
       inMilestone(index < 150 ? v1 : v2, `ABC-${index + 1}`, ...(index % 3 === 0 && index > 0 ? [`ABC-${index}`] : [])),
     )
     // CPU time, not the wall clock: a full parallel run deschedules the worker. ~8 ms a run, the quadratic order took ~475 ms.
-    // The thread's own, not the process's: on the threads pool the process is every worker at once (BTN-1856).
+    // The thread's own, not the process's: the process also counts the threads beside it (BTN-1856).
     const runs = 5
     const before = process.threadCpuUsage()
     let order: string[] = []
