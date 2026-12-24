@@ -94,3 +94,11 @@ The menu under a chat's `+` (BTN-2320) warns of the reread by the last assumptio
 If wrong, the session goes without the package's tools, or sees ones that answer "turned off", until its next start; a message after a stop of the session brings the current set.
 
 To check, on the bench hub: a Claude chat over the Agent SDK with a plugin package that has skills and a server; a Copilot chat on a paid plan, the cached tokens of the turn before and after a switch, and the price line in its `+` menu against them.
+
+## A page opened in the sessions' browser without being told to (BTN-2398)
+
+With the `browser` package on, the server's `instructions` and the description of `tab_open` tell a session to open pages there (`docs/browser.md`, "The package"). Checked by a unit test: the text is sent and is under the length Claude Code cuts at. Assumed: a model follows it when the user says only "open this address"; it does so also with another plugin's browser among its tools; it still fetches a text to read with its usual tools and does not open a foreign site for it, which would wait for a person's yes.
+
+If wrong, the page opens in the system browser of the session's machine, or a card asks for a site the session only wanted to read. Tell the session to use its own browser, or write it into the project's instructions.
+
+To check, on the bench hub: a project chat with the package on, asked to open the address of a local site with no word of a browser, on Claude, Codex, OpenCode and Copilot: the page has to come by `tab_open`. Then the same with another plugin's browser on, and a question that needs a page of public documentation read.
