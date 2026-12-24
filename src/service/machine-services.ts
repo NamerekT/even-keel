@@ -9,6 +9,7 @@ import { readGitSetup, saveIdentity } from '../git/setup.js'
 import type { Git } from '../git/types.js'
 import { isPlain } from '../config.js'
 import type { CarryTab } from '../link/tab-line.js'
+import type { CarryTunnel } from '../link/tunnel.js'
 import { branchHere } from '../machine/branch-here.js'
 import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder } from '../machine/folder-check.js'
 import { initFolder, readFolder } from '../machine/folder-read.js'
@@ -82,6 +83,8 @@ export interface MachineServicesDeps {
   roots?: MachineServices['roots']
   /** The way of a watched tab to the hub (BTN-2208); absent — the hub's own machine, whose tabs the hub reads itself. */
   tabs?: CarryTab
+  /** The way of a tunnel to this machine's `localhost` to the hub (BTN-2365); absent — as for `tabs`. */
+  tunnels?: CarryTunnel
 }
 
 /** What a chat message into a session's inbox needs on the machine (`tellMail`, BTN-1322). */
@@ -280,6 +283,11 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       openTab: (tab, url) => ctx.packages.openTab(tab, url),
       closeTab: (tab) => ctx.packages.closeTab(tab),
       install: async () => ctx.packages.installBrowser(),
+      moveTab: (tab, app) => ctx.packages.moveTab(tab, app),
+      tunnel: async (channel) => {
+        if (deps.tunnels === undefined) throw new Error("the hub's own machine needs no channel to its localhost")
+        ctx.packages.serveLocal(await deps.tunnels(channel))
+      },
     },
   }
 }

@@ -1,7 +1,7 @@
 import type { DeviceBook } from '../guard.js'
 import type { Db } from '../storage/database.js'
 import { People } from './people.js'
-import type { Rights } from './rights.js'
+import { permits, type Rights } from './rights.js'
 import {
   hashOf,
   idleSignOuts,
@@ -88,6 +88,12 @@ export class AccessBook implements DeviceBook {
 
   rightsOf(token: AccessToken): Rights {
     return this.people.rightsOf(token.person)
+  }
+
+  /** Whether the person of the device `id`, signed in now, may work in the project. */
+  mayWork(id: string, project: string): boolean {
+    const token = this.entryOf(id)?.[1]
+    return token !== undefined && permits(this.rightsOf(token), 'project.work', project)
   }
 
   /** The person's devices signed in, the newest sign-in first (BTN-1892); of one moment, the later issued first. */

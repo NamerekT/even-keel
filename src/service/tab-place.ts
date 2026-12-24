@@ -19,6 +19,8 @@ export interface TabPlaceDeps {
   /** The machine the session is or was on; `undefined` — none known. */
   machineOf: (sessionId: string) => Promise<string | undefined>
   watchOwn: (tab: TabTarget, sink: TabSink) => Promise<TabChannel>
+  /** Whether the tab stands in a person's desktop app (BTN-2365): its picture is there alone. */
+  inApp: (machine: string, tab: TabTarget) => boolean
   elsewhere: {
     connected(machine: string): boolean
     record(machine: string): Promise<{ name: string; about: MachineAbout | null } | undefined>
@@ -32,6 +34,7 @@ export interface TabPlaceDeps {
  */
 export async function tabPlace(deps: TabPlaceDeps, sessionId: string, name: string): Promise<WatchedTab> {
   const { machine, tab } = await sessionPlace(deps, sessionId, name)
+  if (deps.inApp(machine, tab)) throw fail('browser.inApp', { name })
   const key = JSON.stringify([machine, tab.project, tab.task ?? null, tab.chat ?? null, name])
   return { key, name, open: (sink) => (machine === deps.own() ? deps.watchOwn(tab, sink) : deps.elsewhere.watchTab(machine, tab, sink)) }
 }

@@ -16,6 +16,8 @@ import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
 import { isAppEndpoint } from './notify/webpush/devices.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
+import { asksTunnel } from './browser/tunnel.js'
+import { APP_BODY_LIMITS, appRoute, appTunnel } from './server-app.js'
 import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
@@ -131,6 +133,7 @@ const BODY_LIMITS: Record<string, number> = {
   ...LIVE_BODY_LIMITS,
   ...BUILTIN_BODY_LIMITS,
   ...CHATS_BODY_LIMITS,
+  ...APP_BODY_LIMITS,
 }
 
 /** The blocked page's form of the state database's Postgres; `view` is `null` while the reason is something else. */
@@ -143,7 +146,10 @@ export interface BlockedStorage {
 const BODY_MS = 60 * 60_000
 
 export function createEvenKeelServer(deps: ServerDeps): Server {
-  const server = guardedServer(deps.guard, (request, response, visitor) => route(deps, request, response, visitor))
+  const server = guardedServer(deps.guard, (request, response, visitor) => route(deps, request, response, visitor), {
+    takes: asksTunnel,
+    handle: (request, socket, head, visitor) => appTunnel(deps, request, socket, head, visitor),
+  })
   server.requestTimeout = BODY_MS
   return server
 }
@@ -219,6 +225,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   if (request.method === 'GET' && path === '/api/profiles/oauth/callback') return oauthCallback(deps.profiles, url.searchParams, response)
 
   if (await tabRoute(deps, request, response, url, visitor.device?.id)) return
+  if (await appRoute(deps, request, response, url, visitor.device?.id)) return
   if (await liveDictationRoute(deps, request, response, path, visitor.device?.id)) return
 
   if (request.method === 'GET' && path === '/api/state') {

@@ -96,6 +96,7 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
     },
     offline: (machine) => {
       host.tabs.drop(machine)
+      host.tunnels.drop(machine)
       host.peers.get(machine)?.remote.lost()
       changed(machine, false)
       peers.changed()

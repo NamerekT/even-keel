@@ -359,6 +359,9 @@ const POSTS: Record<string, Declared> = {
   // They name a watch, which `tab/watch` gave to this device alone (`TabWatches`).
   'tab/input': ['self'],
   'tab/files': ['self'],
+  // The desktop app of this device alone (`Apps`), which asks the person's rights in each project itself.
+  'app/say': ['self'],
+  'app/move': ['project.work', 'session'],
   // The same with a live dictation: `dictation/live` gave its name to this device alone.
   'dictation/audio': ['self'],
 }
@@ -383,6 +386,7 @@ const ROUTES = [
   route('POST', /^builtin\/attach$/, 'project.work', 'query', 'task'),
   route('GET', /^tab\/watch$/, 'project.work', 'query', 'session'),
   route('GET', /^tab\/download$/, 'project.view', 'query', 'session'),
+  route('GET', /^app\/line$/, 'self'),
   // As `tab/input`: by the watch.
   route('POST', /^tab\/file$/, 'self'),
 ]

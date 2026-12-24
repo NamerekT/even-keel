@@ -4,10 +4,15 @@ import { fail, NoticeError } from '../notice/notice.js'
 import type { AskedSecretsControl } from '../server-control.js'
 import { LateAnswers } from '../secret-requests/late.js'
 import { SecretRequests } from '../secret-requests/requests.js'
+import type { SecretUseDeps } from '../secret-requests/use.js'
 import type { ServiceContext } from '../service.js'
 import { projectLabel } from '../config.js'
 
-type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'packages' | 'stateChanged'>
+/** The log's line of a secret handed to a session: its name, never its value. */
+export const secretUsed = (ctx: Pick<ServiceContext, 'configStore'>, log: (line: string) => void): SecretUseDeps['used'] => (owner, name, origin) =>
+  log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}${origin === undefined ? '' : ` in a tab on ${origin}`}`)
+
+type SecretsContext =Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'packages' | 'stateChanged'>
 
 /**
  * The hub's open secret requests (BTN-2075, `docs/sessions/secrets.md`): a given value goes into the kept secrets, a

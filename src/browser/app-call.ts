@@ -74,6 +74,8 @@ export interface AppRules {
   rules: SiteRules
   risky: readonly string[]
   unattended: boolean
+  /** Even Keel's own addresses, which no tab opens: the app knows only the one it came by. */
+  closed: readonly string[]
 }
 
 /** The hub to the app. */
@@ -83,6 +85,8 @@ export type AppDown =
   | { kind: 'ping' }
   | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[] } & AppRules)
   | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab } & AppRules)
+  /** The person closes the tab from elsewhere; the agent hears of it from the app at its next call. */
+  | { kind: 'close'; machine: string; scope: TasksScope; name: string }
   | { kind: 'consent'; id: string; answer: ConsentAnswer }
   | { kind: 'secret'; id: string; answer: SecretAnswer }
 

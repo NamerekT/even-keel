@@ -341,6 +341,10 @@ export interface MachineBrowser {
   closeTab(tab: TabTarget): Promise<void>
   /** Brings the browser itself to the machine, in the background: `openTab` says how it goes. */
   install(): Promise<void>
+  /** The person takes the tab into their desktop app `app` (BTN-2365): done once it stands there; throws why it does not. */
+  moveTab(tab: TabTarget, app: string): Promise<void>
+  /** Brings a tunnel to this machine's `localhost` to the hub over the `channel` it waits for. */
+  tunnel(channel: string): Promise<void>
 }
 
 /**
@@ -380,7 +384,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here'],
-  browser: ['signOut', 'watch', 'consent', 'download', 'show', 'openTab', 'closeTab', 'install'],
+  browser: ['signOut', 'watch', 'consent', 'download', 'show', 'openTab', 'closeTab', 'install', 'moveTab', 'tunnel'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

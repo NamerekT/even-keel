@@ -2,7 +2,9 @@ import { join } from 'node:path'
 import { sessionBase } from '../agent/env.js'
 import { Addresses } from '../browser/addresses.js'
 import { Browsers, type Caller } from '../browser/host.js'
+import { serveLocal } from '../browser/local-door.js'
 import { DEFAULT_RISKY } from '../browser/risky.js'
+import { BrowserRoad, type BrowserRoadDeps } from '../browser/road.js'
 import { askSecret } from '../browser/secret-answer.js'
 import { BrowserMcp } from '../browser/server.js'
 import { CLAUDE } from '../claude/name.js'
@@ -36,18 +38,21 @@ export function keelUrls({ allowedHosts, machinesAddress }: Pick<EvenKeelConfig,
 
 export function wireMachinePackages(ctx: MachineContext): Packages {
   const baseEnv = () => sessionBase(process.env, ctx.packages.keyNames(), ctx.envFile.own())
-  const browsers = new Browsers({
+  const addresses = new Addresses({
+    ports: () => [ctx.listen.port, ctx.mcpPort, machinesPortOf(process.env)],
+    urls: () => keelUrls(ctx.configStore.current, [ctx.listen.port, listenOf(process.env).port, machinesPortOf(process.env)]),
+  })
+  const folder = (caller: Caller) => folderOf(ctx.sessions, caller)
+  const browsers: Browsers = new Browsers({
     dir: join(ctx.stateDir, 'browser'),
     env: baseEnv,
     live: () => liveCallers(ctx),
-    folder: (caller) => folderOf(ctx.sessions, caller),
+    folder,
     log: (line) => console.log(line),
     // The engine is asked for while a project's packages are checked: told at once, the change would build the state inside itself.
     onChange: () => void setImmediate(() => ctx.machineChanged()),
-    addresses: new Addresses({
-      ports: () => [ctx.listen.port, ctx.mcpPort, machinesPortOf(process.env)],
-      urls: () => keelUrls(ctx.configStore.current, [ctx.listen.port, listenOf(process.env).port, machinesPortOf(process.env)]),
-    }),
+    addresses,
+    shownElsewhere: () => road.callers(),
     rules: (project) => ctx.configStore.current.settings[project]?.browser ?? { own: [], allowed: [] },
     // A hub of an earlier version sends none.
     risky: () => ctx.configStore.current.browserRisky ?? DEFAULT_RISKY,
@@ -56,6 +61,18 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
       const signing = ctx.brief.runKey()
       return askSecret(localUrlOf(ctx.listen), signing === undefined ? undefined : mintRunKey(signing, { project, task, chat }), name, origin)
     },
+  })
+  // The link to the hub is made after the packages.
+  let throughHub: BrowserRoadDeps['app'] | undefined
+  const road = new BrowserRoad({
+    local: new BrowserMcp(browsers, installed(root).version),
+    app: async (ask) => throughHub?.(ask),
+    leave: (tab) => browsers.leave(tab),
+    openFor: (tab, url) => browsers.openFor(tab, url),
+    folder,
+    fileAddress: (caller, file) => browsers.fileAddress(caller, file),
+    has: (caller, name) => browsers.has(caller, name),
+    log: (line) => console.log(line),
   })
   return new Packages({
     // The hub's own machine follows Even Keel's own marketplace; a machine on the network (`planFirst`) the hub's installs (BTN-1689).
@@ -77,7 +94,11 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     updateMarketplace: (marketplace) => ctx.agentOf(ctx.homes.global).updateMarketplace!(ctx.homes.global, marketplace, ctx.PLUGIN_UPDATE_TIMEOUT_MS),
     addMarketplace: (dir) => ctx.agentOf(ctx.homes.global).addMarketplace!(ctx.homes.global, dir, ctx.PLUGIN_UPDATE_TIMEOUT_MS),
     baseEnv,
-    browser: { mcp: new BrowserMcp(browsers, installed(root).version), host: browsers },
+    browser: {
+      mcp: road,
+      host: browsers,
+      app: { through: (ask) => void (throughHub = ask), move: (tab, app) => road.move(tab, app), local: (tunnel) => serveLocal(tunnel, addresses) },
+    },
     poolOf: () => ({}),
     port: ctx.mcpPort,
     log: (line) => console.log(line),

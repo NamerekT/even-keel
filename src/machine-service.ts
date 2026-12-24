@@ -9,6 +9,7 @@ import { httpsTransport } from './link/machine-transport.js'
 import { parseToken } from './link/protocol.js'
 import { ROOTS_EVENT } from './link/roots.js'
 import { httpsTabs } from './link/tab-line.js'
+import { httpsTunnels } from './link/tunnel.js'
 import { newKey, removeControl, writeControl } from './machine/control.js'
 import { keepLinkRoots } from './machine/folders-cli.js'
 import { HookReceiver } from './machine/hook-receiver.js'
@@ -177,6 +178,7 @@ const side = wireMachineSide(machine, {
   },
   briefed: () => void memory.apply(),
   tabs: httpsTabs(token),
+  tunnels: httpsTunnels(token),
   alone: true,
   log,
 })

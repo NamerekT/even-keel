@@ -1,6 +1,8 @@
+import type { Duplex } from 'node:stream'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { TabDoor } from '../link/tab-door.js'
+import { TunnelDoor } from '../link/tunnel.js'
 import { fail } from '../notice/notice.js'
 import { colorOf, machineColors } from '../link/colors.js'
 import { kindOf } from '../link/kinds.js'
@@ -63,6 +65,7 @@ export class MachineNetwork {
   /** By machine whose snapshot is over the link's limit (BTN-1560), till the hub takes one: in memory only, told again at its next try. */
   private readonly tooLarge = new Map<string, StateTooLarge>()
   private readonly tabs = new TabDoor()
+  private readonly tunnels = new TunnelDoor()
 
   constructor(private readonly options: MachineNetworkOptions) {
     const hub = (): HubEnd => this.hub
@@ -77,6 +80,7 @@ export class MachineNetwork {
       wentOff: this.wentOff,
       tooLarge: this.tooLarge,
       tabs: this.tabs,
+      tunnels: this.tunnels,
       refresh: () => this.refresh(),
       foreign: (machine) => this.foreign(machine),
       folderOf: (project, folder, root) => this.folderOf(project, folder, root),
@@ -140,6 +144,12 @@ export class MachineNetwork {
   async watchTab(machine: string, tab: TabTarget, sink: TabSink): Promise<TabChannel> {
     const { browser } = await accounts.servicesOf(this.host, machine)
     return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel))
+  }
+
+  /** A tunnel to the `localhost` of a machine elsewhere (BTN-2365). */
+  async tunnelTo(machine: string): Promise<Duplex> {
+    const { browser } = await accounts.servicesOf(this.host, machine)
+    return this.tunnels.to(machine, (channel) => browser.tunnel(channel))
   }
 
   /** The browser of a machine elsewhere, for a person's answer (BTN-2209) and the files of a tab (BTN-2211). */

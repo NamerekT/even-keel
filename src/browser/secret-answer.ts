@@ -27,13 +27,17 @@ export async function askSecret(base: string, key: string | undefined, name: str
       redirect: 'error',
       signal: AbortSignal.timeout(ms),
     })
-    if (response.status === 404) return { kind: 'missing' }
-    if (response.status === 409) return { kind: 'unbound' }
-    if (!response.ok) return { kind: 'away', why: AWAY }
-    const { value, origin: checked } = (await response.json()) as { value?: unknown; origin?: unknown }
-    // A hub of an earlier version gives the value without a look at the address.
-    return typeof value === 'string' && value !== '' && checked === origin ? { kind: 'value', value } : { kind: 'away', why: AWAY }
+    return secretAnswerOf(response.status, response.ok ? await response.json() : undefined, origin)
   } catch {
     return { kind: 'away', why: AWAY }
   }
+}
+
+/** What an answer of `SECRET_USE_PATH` says. */
+export function secretAnswerOf(status: number, body: unknown, origin: string): SecretAnswer {
+  if (status === 404) return { kind: 'missing' }
+  if (status === 409) return { kind: 'unbound' }
+  const { value, origin: checked } = (status === 200 ? body : {}) as { value?: unknown; origin?: unknown }
+  // A hub of an earlier version gives the value without a look at the address.
+  return typeof value === 'string' && value !== '' && checked === origin ? { kind: 'value', value } : { kind: 'away', why: AWAY }
 }

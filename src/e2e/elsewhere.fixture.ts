@@ -118,6 +118,7 @@ export class Elsewhere {
     const { encodeToken } = await import('../link/protocol.js')
     const { httpsTransport } = await import('../link/machine-transport.js')
     const { httpsTabs } = await import('../link/tab-line.js')
+    const { httpsTunnels } = await import('../link/tunnel.js')
     const { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storeJoin } = await import('../link/machine-store.js')
     const { HookReceiver } = await import('../machine/hook-receiver.js')
     const { Writes } = await import('../storage/database.js')
@@ -158,7 +159,7 @@ export class Elsewhere {
     served = host
     const transport = httpsTransport(joined, { log })
     side = wireMachineSide(machine, { transport: options.transport?.(transport) ?? transport, store: new DatabaseMachineStore(db), about: async () => about, ...(options.update !== undefined && { update: options.update }),
-      ...(options.marks === true && { marks: new GitFolderMarks(() => ({ machine: joined.machine, name: 'elsewhere' })) }), tabs: httpsTabs(joined), alone: true, log })
+      ...(options.marks === true && { marks: new GitFolderMarks(() => ({ machine: joined.machine, name: 'elsewhere' })) }), tabs: httpsTabs(joined), tunnels: httpsTunnels(joined), alone: true, log })
     const pollWorks = assemblePollWorks(machine)
     this.parts = { db, writes, receiver, host, context: machine, side, pollWorks, ticks: [] }
 

@@ -501,6 +501,8 @@ export interface ServerDeps {
   callIo: (sessionId: string, tool: string, query: CallIoQuery, signal?: AbortSignal) => Promise<CallIo | undefined>
   /** The live pictures of the sessions' tabs and a person's input into them (BTN-2208, `docs/browser/live.md`); without it their routes answer 404. */
   tabs?: import('./server-tab.js').TabRoutes
+  /** The desktop apps and the sessions' tabs in them (BTN-2365, `docs/browser/app.md`); without it their routes answer 404. */
+  apps?: import('./server-app.js').AppRoutes
   /** A file the user sent the session, by its name; `undefined` — the transcript names no such file or it is gone. */
   inboxFile: (sessionId: string, name: string, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** File `index` the session sent the user by call `tool` (`SendUserFile`); `undefined` — no such file, outside its folders, or gone. */

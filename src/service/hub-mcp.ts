@@ -16,6 +16,8 @@ import { installed } from '../updates/watcher.js'
 import { MachineLogbook } from '../logbook/machine.js'
 import type { TranscriptReads } from '../machine/services.js'
 import type { Feed } from '../sessions/transcript.js'
+import { answerOfApps, appProjectOf } from './app-road.js'
+import type { Apps } from './apps.js'
 import { projectOfFolder } from './git-credentials.js'
 import type { MachineContext } from './machine-context.js'
 
@@ -32,6 +34,8 @@ export interface HubMcpDeps {
   own(): string
   /** Every project of the hub, by id. */
   projects(): string[]
+  /** The desktop apps (BTN-2365), which answer a session's calls to the tabs in them; none (tests) — 503. */
+  apps?: Pick<Apps, 'call' | 'move'>
   log: (line: string) => void
   /** `RELAY_TIMEOUT_MS` by default. */
   timeoutMs?: number
@@ -88,7 +92,7 @@ export class HubMcp {
   private async scopeOf(machine: string, path: string): Promise<{ scope: string; admitted: boolean }> {
     const pathname = new URL(path, 'http://hub').pathname
     const tasks = tasksProjectOf(pathname)
-    const project = tasks !== undefined ? tasks : parseRoute(pathname)?.project
+    const project = tasks !== undefined ? tasks : (appProjectOf(pathname) ?? parseRoute(pathname)?.project)
     if (project === undefined) return { scope: pathname, admitted: false }
     if (project === null) return { scope: '*', admitted: true }
     return { scope: project, admitted: await this.placed(machine, project) }
@@ -104,6 +108,7 @@ export class HubMcp {
       return answerOf(403)
     }
     this.refused.delete(key)
+    if (appProjectOf(asked.path) !== undefined) return this.deps.apps === undefined ? answerOf(503) : answerOfApps(this.deps.apps, machine, scope, asked)
     const origin = this.deps.origin()
     if (origin === undefined) return answerOf(503)
     try {

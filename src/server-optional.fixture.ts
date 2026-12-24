@@ -46,6 +46,7 @@ export function optionalDeps(calls: unknown[][]): OptionalDeps {
     dictationSetup: all('dictationSetup'),
     history: all('history'),
     tabs: all('tabs'),
+    apps: all('apps'),
     secretUse: call('secretUse', Promise.resolve({ status: 200, body: { value: 'fake-secret' } })),
     mailReceipt: call('mailReceipt', false),
     mailContext: () => null,

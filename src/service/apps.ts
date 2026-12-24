@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { callerKey, callerOfScope, notInApp, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp } from '../browser/app-call.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Caller } from '../browser/host.js'
+import type { TabTarget } from '../browser/live.js'
 import type { SecretAnswer } from '../browser/secret-answer.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 
@@ -132,6 +133,14 @@ export class Apps {
     const app = this.apps.get(id)
     if (app === undefined || !(await this.deps.may(app.device, caller.project))) return { at: 'machine', why: 'away', tabs: this.namesOf(key) }
     return this.run(app, key, machine, scope, { kind: 'move', name, left })
+  }
+
+  /** The person closes a tab of an app from elsewhere; `false` — it stands in none. */
+  closeFor(machine: string, { name, ...caller }: TabTarget): boolean {
+    const app = this.tabs.get(`${machine}\0${callerKey(caller)}`)?.get(name)
+    if (app === undefined) return false
+    this.say(this.apps.get(app), { kind: 'close', machine, scope: { project: caller.project, task: caller.task ?? null, ...(caller.chat !== undefined && { chat: caller.chat }) }, name })
+    return true
   }
 
   /** Whether the app is connected, and of this device. */

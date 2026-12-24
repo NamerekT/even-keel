@@ -31,7 +31,10 @@ import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
 import { BrowserConsents } from './consents.js'
-import { bindSecret } from './secret-requests.js'
+import { bindSecret, secretUsed } from './secret-requests.js'
+import { join } from '../browser/local-door.js'
+import type { AppRoutes } from '../server-app.js'
+import { answerApp, appCards, wireApps } from './app-road.js'
 import { sessionPlace, tabPlace, type TabPlaceDeps } from './tab-place.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
@@ -49,7 +52,7 @@ import { LOCAL_HEARTBEAT_MS, LocalTransport } from '../link/local.js'
 import { DatabaseMachineStore, MACHINE_DIR } from '../link/machine-store.js'
 import { bearerOf, type MachineEvent } from '../link/protocol.js'
 import type { HandoffSnapshot } from '../chain/snapshots.js'
-import { notice, type Notice } from '../notice/notice.js'
+import { fail, notice, type Notice } from '../notice/notice.js'
 import { Assignments, fillPool } from '../machine/assignments.js'
 import { cannotRun } from '../machine/block-names.js'
 import { ownMachine } from '../machine/own.js'
@@ -162,6 +165,8 @@ export interface LinkedMachine {
   closeTab(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine. */
   installBrowser(sessionId: string): Promise<void>
+  /** The desktop apps and the sessions' tabs in them (BTN-2365, `docs/browser/app.md`). */
+  apps: AppRoutes
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
   consents: BrowserConsents
   /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
@@ -196,7 +201,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret' | 'keptSecrets' | 'stateChanged'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret' | 'keptSecrets' | 'stateChanged' | 'access' | 'listen'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -441,7 +446,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       })
     }
   }
-  const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), log })
+  const apps = wireApps(ctx, secretUsed(ctx, log), log)
+  const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), apps, log })
   const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => {
     ctx.stats.attributeSoon()
     ctx.stats.sharesSoon()
@@ -657,6 +663,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     own: () => own,
     machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
     watchOwn: (tab, sink) => ctx.packages.watchTab(tab, sink),
+    inApp: (machine, { name, ...caller }) => apps.holds(machine, caller, name),
     elsewhere: network,
   }
   const port = machinePool({
@@ -794,16 +801,35 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     openTab: async (sessionId, name, url) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)
+      if (tabs.inApp(machine, tab)) throw fail('browser.inApp', { name })
       return (await browserOf(machine)).openTab(tab, url)
     },
     closeTab: async (sessionId, name) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)
-      await (await browserOf(machine)).closeTab(tab)
+      if (!apps.closeFor(machine, tab)) await (await browserOf(machine)).closeTab(tab)
+    },
+    apps: {
+      join: (id, device, line) => apps.join(id, device, line),
+      take: (id, device, up) => apps.take(id, device, up),
+      move: async (sessionId, name, app, device) => {
+        const { machine, tab } = await sessionPlace(tabs, sessionId, name)
+        if (!apps.has(app, device)) throw fail('browser.notMoved', {})
+        await (await browserOf(machine)).moveTab(tab, app)
+        return { machine, project: tab.project, chat: tab.task ?? tab.chat ?? '' }
+      },
+      tunnel: async (app, device, machine, project) => {
+        if (!apps.serves(app, device, machine, project)) return undefined
+        if (machine === own) return (tunnel) => ctx.packages.serveLocal(tunnel)
+        const there = await network.tunnelTo(machine)
+        return (tunnel) => join(tunnel, there)
+      },
     },
     installBrowser: async (sessionId) => (await browserOf((await sessionPlace(tabs, sessionId, '')).machine)).install(),
     consents: new BrowserConsents({
-      machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()])],
-      answer: async (machine, id, answer) => (await browserOf(machine)).consent(id, answer),
+      machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()]), ...appCards(apps)],
+      answer: async (machine, id, answer) => {
+        if (!answerApp(apps, machine, id, answer)) await (await browserOf(machine)).consent(id, answer)
+      },
       allowSite: (project, site) => {
         ctx.configStore.saveAllowedSite(project, site)
         log(`page: ${site} opens without a question for ${projectLabel(ctx.configStore.current, project)}`)
@@ -853,6 +879,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     close: async () => {
       clearInterval(publishing)
+      apps.close()
       await machine.writes.settled()
       await ctx.writes.settled()
       await end.flushed()

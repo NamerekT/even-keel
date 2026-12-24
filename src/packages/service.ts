@@ -1,9 +1,11 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Duplex } from 'node:stream'
 import type { SessionPlugin, SessionStart } from '../agent/contract.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Browsers } from '../browser/host.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
+import type { BrowserRoad, BrowserRoadDeps } from '../browser/road.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
 import { readsFileMemory } from '../memory/mcp.js'
@@ -83,7 +85,17 @@ export interface PackagesDeps {
   /** Even Keel's own memory server, answered by the hub's gateway (BTN-1029). */
   memory?: LocalMcp
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
-  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'> }
+  browser?: {
+    mcp: LocalMcp
+    host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'>
+    /** The person's desktop app (BTN-2365, `docs/browser/app.md`); absent — tabs live here alone. */
+    app?: {
+      through(ask: BrowserRoadDeps['app']): void
+      move: BrowserRoad['move']
+      /** Answers a tunnel to this machine's `localhost`. */
+      local(tunnel: Duplex): void
+    }
+  }
   port: number
   log: (line: string) => void
   /** The view or what a project is held on changed. */
@@ -227,6 +239,23 @@ export class Packages {
   /** Closes a tab for the person in this machine's browser (BTN-2390). */
   async closeTab(tab: TabTarget): Promise<void> {
     await this.deps.browser?.host.closeFor(tab)
+  }
+
+  /** Calls to tabs in the desktop app go by `ask` from now on (BTN-2365). */
+  appsThrough(ask: BrowserRoadDeps['app']): void {
+    this.deps.browser?.app?.through(ask)
+  }
+
+  /** The person takes a tab of this machine into their desktop app. */
+  async moveTab(tab: TabTarget, app: string): Promise<void> {
+    if (this.deps.browser?.app === undefined) throw fail('browser.noTab', { name: tab.name })
+    await this.deps.browser.app.move(tab, app)
+  }
+
+  /** Answers a tunnel to this machine's `localhost`; without a browser it ends at once. */
+  serveLocal(tunnel: Duplex): void {
+    if (this.deps.browser?.app === undefined) tunnel.destroy()
+    else this.deps.browser.app.local(tunnel)
   }
 
   installBrowser(): void {

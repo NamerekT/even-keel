@@ -5,6 +5,7 @@ import { accountTie, type AccountTie } from '../limits/polls.js'
 import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine.js'
 import type { MachineStore } from '../link/machine-store.js'
 import type { CarryTab } from '../link/tab-line.js'
+import type { CarryTunnel } from '../link/tunnel.js'
 import type { MachineAbout, VersionRefusal } from '../link/protocol.js'
 import { accountsHere, freeMissing } from '../machine/account-here.js'
 import { NO_SIGN_IN } from '../agent/providers.js'
@@ -22,6 +23,7 @@ import { briefAsks, factsScope, scopedDeps, type FactsScope } from '../machine/s
 import { byTrial } from '../sessions/cache.js'
 import type { SessionMail } from '../sessions/mail.js'
 import { holdsPins, steers } from '../sessions/view-index.js'
+import { appsOverLink } from './app-road.js'
 import type { MachineContext } from './machine-context.js'
 import { steer, toldWaiting, wireMachine } from './machine-chain.js'
 import { machineLogbook, machineTasks } from './hub-mcp.js'
@@ -46,6 +48,8 @@ export interface MachineSideOptions {
   roots?: MachineServices['roots']
   /** The way of a watched tab to the hub, apart from `transport` (BTN-2208): a machine elsewhere only. */
   tabs?: CarryTab
+  /** The way of a tunnel to this machine's `localhost` to the hub (BTN-2365): a machine elsewhere only. */
+  tunnels?: CarryTunnel
   heartbeatMs?: number
   /** The hub's brief changed: what follows it (the memory folders, BTN-1648) applies it. */
   briefed?: () => void
@@ -172,6 +176,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     ...(options.update !== undefined && { update: options.update }),
     ...(options.roots !== undefined && { roots: options.roots }),
     ...(options.tabs !== undefined && { tabs: options.tabs }),
+    ...(options.tunnels !== undefined && { tunnels: options.tunnels }),
   })
   const runner: MachineRunner = new MachineRunner(scopedDeps({
     local,
@@ -342,6 +347,9 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     moves,
     online,
     checkouts,
-    throughHub: () => machine.packages.throughHub({ servers: () => machine.brief.hubServers(), relay: (request) => end.mcp(request), tasks: machineTasks(machine, end), logbook: machineLogbook(machine, services.transcript, end) }),
+    throughHub: () => {
+      machine.packages.throughHub({ servers: () => machine.brief.hubServers(), relay: (request) => end.mcp(request), tasks: machineTasks(machine, end), logbook: machineLogbook(machine, services.transcript, end) })
+      machine.packages.appsThrough(appsOverLink(end))
+    },
   }
 }

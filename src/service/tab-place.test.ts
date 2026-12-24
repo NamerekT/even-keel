@@ -22,6 +22,7 @@ function bench(over: Partial<TabPlaceDeps> = {}) {
     own: () => 'hub',
     machineOf: async () => 'hub',
     watchOwn: open('hub'),
+    inApp: (_machine, { name }) => name === 'taken',
     elsewhere: {
       connected: (machine) => machine === 'laptop',
       record: async (machine) => ({ name: `name of ${machine}`, about: { api: machine === 'old' ? API_VERSION - 1 : API_VERSION } as MachineAbout }),
@@ -51,6 +52,10 @@ describe('tabPlace', () => {
     const { deps, opened, sink } = bench({ machineOf: async () => 'laptop' })
     await (await tabPlace(deps, 's1', 'main')).open(sink)
     expect(opened.map(({ where }) => where)).toEqual(['laptop'])
+  })
+
+  it('says that a tab stands in the desktop app instead of its picture', async () => {
+    await expect(tabPlace(bench().deps, 's1', 'taken')).rejects.toMatchObject(refused('browser.inApp', { name: 'taken' }))
   })
 
   it('gives one key to one tab and another to another tab, task or machine', async () => {

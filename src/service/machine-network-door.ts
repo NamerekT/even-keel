@@ -91,7 +91,7 @@ export class HubDoor {
     if (this.server !== undefined) return
     const certificate = await this.host.options.certificate()
     const { requests } = this.host.options
-    const server = createHubServer({ hub: this.host.hub, certificate, log: this.host.options.log, tabs: this.host.tabs, ...(requests !== undefined && { requests }) })
+    const server = createHubServer({ hub: this.host.hub, certificate, log: this.host.options.log, tabs: this.host.tabs, tunnels: this.host.tunnels, ...(requests !== undefined && { requests }) })
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(this.host.options.port, () => {
@@ -109,6 +109,7 @@ export class HubDoor {
     if (server === undefined) return
     this.server = undefined
     this.host.hub.stop()
+    this.host.tunnels.close()
     server.closeAllConnections()
     await new Promise((resolve) => server.close(resolve))
     this.host.options.log('machines: the listener for machines is closed')

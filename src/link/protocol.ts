@@ -8,7 +8,7 @@ import { isRoots } from './roots.js'
 import type { MachineAbout } from './view.js'
 
 /** The version both ends name in the handshake; another one is refused before anything else is said. */
-export const API_VERSION = 38
+export const API_VERSION = 39
 
 /** The pulse of both directions; two missed ones break the connection. */
 export const HEARTBEAT_MS = 20_000
@@ -42,6 +42,8 @@ export const TAB_CHANNEL_HEADER = 'x-tab-channel'
 /** The bytes of a person's file (BTN-2211, `docs/browser/files.md`), in the answer: the machine asks for them by the id its stream named. */
 export const TAB_FILE_PATH = '/link/tab/file'
 export const TAB_FILE_HEADER = 'x-tab-file'
+/** The machine's end of a tunnel to its `localhost` (BTN-2365, `docs/browser/app.md`), its channel in `TAB_CHANNEL_HEADER`. */
+export const TUNNEL_PATH = '/link/tunnel'
 /** The one post of a connection string: it is exchanged for the machine's own secret (BTN-1242). */
 export const JOIN_PATH = '/link/join'
 /** A machine asks to join by the hub's address alone (BTN-1620), and asks again for the answer of a person on the page. */

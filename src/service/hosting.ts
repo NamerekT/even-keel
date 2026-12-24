@@ -32,7 +32,7 @@ import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
 import { trustFolder } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
-import { askedSecretsControl } from './secret-requests.js'
+import { askedSecretsControl, secretUsed } from './secret-requests.js'
 import { useSecret } from '../secret-requests/use.js'
 import { siteOffersControl } from './site-offers.js'
 import { applyProjectLeaks, projectLeakServers, returnProjectLeak } from './leak-choices.js'
@@ -718,6 +718,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     transcript: (sessionId, after, signal) => transcripts.feed(sessionId, after, signal),
     transcriptImage: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index, signal), signal),
     callIo: (sessionId, tool, query, signal) => transcripts.call(sessionId, tool, query, signal),
+    apps: ctx.machineLink.apps,
     tabs: {
       place: (sessionId, name) => ctx.machineLink.tab(sessionId, name),
       watches: new TabWatches(),
@@ -795,16 +796,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       ctx.dispatcher.holdTask(run.project, run.task, outsiderHold(run.task, held, false))
       return held
     },
-    secretUse: (body) =>
-      useSecret(
-        {
-          secret: ctx.runKeySecret,
-          kept: ctx.keptSecrets,
-          used: (owner, name, origin) =>
-            console.log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}${origin === undefined ? '' : ` in a tab on ${origin}`}`),
-        },
-        body,
-      ),
+    secretUse: (body) => useSecret({ secret: ctx.runKeySecret, kept: ctx.keptSecrets, used: secretUsed(ctx, (line) => console.log(line)) }, body),
     checkReport: (sessionId, report) => {
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return false

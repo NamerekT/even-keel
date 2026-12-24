@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createServer, type Server } from 'node:https'
+import type { Duplex } from 'node:stream'
 import type { HubCertificate } from './cert.js'
 import type { HubEnd } from './hub.js'
 import { isNonce } from './join-code.js'
@@ -11,6 +12,7 @@ import {
 } from './protocol.js'
 import type { TabDoor } from './tab-door.js'
 import { frameChannel, tabFile, tabFrame, tabStream } from './tab-server.js'
+import type { TunnelDoor } from './tunnel.js'
 
 /** An MCP call carries the files a session attaches, each up to the attachment limit, as base64. */
 const MAX_MCP_BYTES = 256 * 1024 * 1024
@@ -24,6 +26,8 @@ export interface HubServerOptions {
   requests?: Pick<JoinRequests, 'ask' | 'answer'>
   /** The watched tabs of machines (BTN-2208); none — their paths are not known here. */
   tabs?: TabDoor
+  /** The tunnels to the machines' `localhost` (BTN-2365); none — no connection turns into one here. */
+  tunnels?: TunnelDoor
   /** The pulse of a watched tab's stream; the link's own by default (tests). */
   heartbeatMs?: number
 }
@@ -200,7 +204,7 @@ export function createHubServer(options: HubServerOptions): Server {
       askingReads -= 1
     }
   }
-  return createServer({ cert: options.certificate.cert, key: options.certificate.key }, (request, response) => {
+  const server = createServer({ cert: options.certificate.cert, key: options.certificate.key }, (request, response) => {
     const path = new URL(request.url ?? '/', 'https://hub').pathname
     const handled = (async () => {
       const asking = path === REQUEST_PATH || path === REQUEST_ANSWER_PATH
@@ -267,4 +271,14 @@ export function createHubServer(options: HubServerOptions): Server {
       else answer(response, status, { error: error instanceof BadRequest ? error.message : 'the hub failed' })
     })
   })
+  const { tunnels } = options
+  if (tunnels !== undefined) {
+    server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+      tunnels.take(options.hub, request, socket, head).catch((error: unknown) => {
+        options.log(`link: a machine's tunnel failed: ${error instanceof Error ? error.message : String(error)}`)
+        socket.destroy()
+      })
+    })
+  }
+  return server
 }
