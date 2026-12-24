@@ -35,6 +35,9 @@ export class Stage {
       this.focus()
       this.tab?.looked()
     })
+    // A window that shows nothing draws nothing, and the agent's step in the tab would wait for it.
+    for (const event of ['minimize', 'hide'] as const) window.on(event as 'hide', () => this.rest(true))
+    for (const event of ['restore', 'show'] as const) window.on(event as 'show', () => this.rest(false))
     // Electron destroys the window first and the sites in it after: a touch of it from a site's end throws, and the
     // app that quits stays behind the box of that error.
     window.on('closed', () => {
@@ -76,7 +79,22 @@ export class Stage {
       this.tab = tab
     }
     this.box = box
-    if (tab.window !== this.window) tab.show(this.window)
+    if (tab.window !== this.window) {
+      tab.show(this.window)
+      if (tab.agent !== null && this.unseen) tab.rest(true)
+    }
+    this.lay()
+  }
+
+  private get unseen(): boolean {
+    return !this.window.isVisible() || this.window.isMinimized()
+  }
+
+  private rest(on: boolean): void {
+    const { tab } = this
+    if (tab === null || tab.agent === null || tab.isClosed || on === tab.rests) return
+    if (on) this.window.contentView.removeChildView(tab.view)
+    tab.rest(on)
     this.lay()
   }
 
@@ -90,8 +108,9 @@ export class Stage {
     this.overTab = false
     this.mouse.clear()
     if (this.full) this.tabFullScreen(tab, false)
+    // First, for a session's tab goes on in a window of its own.
+    if (!tab.rests) this.window.contentView.removeChildView(tab.view)
     if (!tab.isClosed) tab.show(null)
-    this.window.contentView.removeChildView(tab.view)
     this.lay()
     if (had && this.window.isFocused()) this.hub?.webContents.focus()
   }
@@ -130,8 +149,9 @@ export class Stage {
   }
 
   lay(): void {
-    const { hub, tab, box, window } = this
+    const { hub, box, window } = this
     if (hub === null) return
+    const tab = this.tab?.rests === true ? null : this.tab
     const [width = 0, height = 0] = window.getContentSize()
     const top = this.top()
     hub.setBounds({ x: 0, y: top, width, height: height - top })

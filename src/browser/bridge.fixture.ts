@@ -82,7 +82,7 @@ export async function bridgedBrowser(engine: string, downloads?: string): Promis
       const { targetInfo, sessionId: session, targetId } = params as { targetInfo?: { targetId: string; type: string }; sessionId: string; targetId?: string }
       if (method === 'Target.attachedToTarget' && targetInfo?.type === 'page' && bridging && !strangers.has(targetInfo.targetId)) {
         roots.set(session, { target: targetInfo.targetId, heard: () => {}, early: [] })
-        making = bridge.add(pageOf(session, targetInfo.targetId), scratch)
+        making = bridge.add(pageOf(session, targetInfo.targetId), { scratch })
         scratch = false
       } else if (method === 'Target.attachedToTarget') void send('Runtime.runIfWaitingForDebugger', {}, session)
       if (method === 'Target.detachedFromTarget' && targetId !== undefined) bridge.gone(targetId)

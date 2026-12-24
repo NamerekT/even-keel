@@ -1,0 +1,116 @@
+import { join } from 'node:path'
+import type { Duplex } from 'node:stream'
+import { app, powerMonitor, session, type WebContents } from 'electron'
+import type { BrowserContext } from 'playwright-core'
+import { AgentTabs, type AgentPlace, type AgentTab } from './agent-tabs.js'
+import type { AgentAsk } from './channels.js'
+import { HubLine } from './hub-line.js'
+import { tunnelTo } from './hub-tunnel.js'
+import { Presence } from './presence.js'
+import { chatsOf } from './tab-rules.js'
+
+const LOOK_MS = 15_000
+
+export interface AgentEndDeps {
+  hub(): string | null
+  /** A window of the app is the one in front. */
+  front(): boolean
+  context(place: AgentPlace, downloads: string): Promise<BrowserContext>
+  came(tab: AgentTab): Promise<void>
+  /** Sends a page the sessions' tabs that are here. */
+  list(to: WebContents): void
+}
+
+/** The app as the hub knows it (`docs/browser/app.md`): its line, the tabs of the sessions in it and whether the person is here. */
+export class AgentEnd {
+  private readonly line: HubLine
+  private readonly tabs: AgentTabs
+  private readonly presence: Presence
+  private readonly pages = new WeakSet<WebContents>()
+  private hub: string | null = null
+
+  constructor(private readonly deps: AgentEndDeps) {
+    const { defaultSession } = session
+    const log = (line: string) => console.log(line)
+    this.line = new HubLine({
+      // With the cookies of the hub's page: the app has no sign-in of its own.
+      ask: (url, init) => defaultSession.fetch(url, { ...init, credentials: 'include', cache: 'no-store' }),
+      heard: (down) => {
+        this.tabs.take(down)
+        if (down.kind === 'hello') this.presence.again()
+      },
+      log,
+    })
+    this.tabs = new AgentTabs({
+      dir: join(app.getPath('userData'), 'session-tabs'),
+      version: app.getVersion(),
+      hub: () => this.hub,
+      context: (place, downloads) => deps.context(place, downloads),
+      say: (up) => this.line.say(up),
+      came: (tab) => void deps.came(tab).catch((error: unknown) => log(`a tab did not get its name: ${(error as Error).message}`)),
+      log,
+    })
+    this.presence = new Presence({ idleMs: () => powerMonitor.getSystemIdleTime() * 1_000, front: () => deps.front(), say: (presence) => this.line.say({ kind: 'presence', ...presence }) })
+    this.watch()
+    this.toHub()
+  }
+
+  /** `HubLine.id`: the hub's page names this app by it. */
+  get id(): string {
+    return this.line.id
+  }
+
+  /** The hub is another, or none: the tabs of its sessions go with it. */
+  toHub(): void {
+    const hub = this.deps.hub()
+    if (hub === this.hub) return
+    this.hub = hub
+    this.tabs.reset()
+    this.line.to(hub)
+  }
+
+  /** The hub's page came: the person may have signed in just now. */
+  pageCame(): void {
+    if (!this.line.stands) this.line.anew()
+  }
+
+  look(): void {
+    this.presence.look()
+  }
+
+  handle(from: WebContents, ask: AgentAsk): void {
+    if (ask.do === 'list') return this.deps.list(from)
+    if (ask.do !== 'chats') return
+    if (!this.pages.has(from)) {
+      this.pages.add(from)
+      const gone = () => this.presence.chats(from, null)
+      from.once('destroyed', gone)
+      from.on('did-navigate', gone)
+    }
+    this.presence.chats(from, chatsOf(ask.chats))
+  }
+
+  async tunnel(place: AgentPlace): Promise<Duplex> {
+    const { hub } = this
+    if (hub === null) throw new Error('the app has no hub')
+    const cookies = await session.defaultSession.cookies.get({ url: hub })
+    return tunnelTo(hub, this.id, place, cookies.map(({ name, value }) => `${name}=${value}`).join('; '))
+  }
+
+  private watch(): void {
+    setInterval(() => this.look(), LOOK_MS)
+    for (const event of ['browser-window-focus', 'browser-window-blur'] as const) app.on(event as 'browser-window-focus', () => this.look())
+    // The lock is told of on Windows and macOS alone.
+    let [locked, asleep] = [false, false]
+    const say = () => this.presence.lock(locked || asleep)
+    powerMonitor.on('lock-screen', () => ((locked = true), say()))
+    powerMonitor.on('unlock-screen', () => ((locked = false), say()))
+    powerMonitor.on('suspend', () => ((asleep = true), say()))
+    powerMonitor.on('resume', () => {
+      asleep = false
+      say()
+      // The old line is dead without a word.
+      this.line.anew()
+    })
+  }
+}

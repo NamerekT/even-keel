@@ -9,7 +9,7 @@ import type { TabInput } from '../../../src/browser/tab-input.js'
  *
  * The app is built with what this file imports and without the service's packages: nothing here may lead to `src/notice/`.
  */
-export type AppAbility = 'notify' | 'tabs'
+export type AppAbility = 'notify' | 'tabs' | 'agentTabs'
 
 export interface AppNotification {
   title: string
@@ -94,6 +94,16 @@ export interface AppTabs {
   onNews(listener: (id: string, news: AppTabNews) => void): void
 }
 
+/** The tabs of the sessions that stand in the app (`docs/browser/app.md`): each is a tab of `AppTabs` too, by the id `agentTabId` gives. */
+export interface AgentTabs {
+  /** This run of the app, as the hub knows it: "Open here" names it. */
+  readonly id: string
+  /** The chats open on this page now, as `chatKey`. */
+  chats(chats: readonly string[]): void
+  /** Hears the ids of the tabs, now and at every change. */
+  onList(listener: (ids: readonly string[]) => void): void
+}
+
 export interface EvenKeelApp {
   readonly version: string
   readonly can: readonly AppAbility[]
@@ -106,6 +116,8 @@ export interface EvenKeelApp {
   onAnswer(listener: (answer: AppAnswer) => void): void
   /** With the ability `tabs`. */
   readonly tabs?: AppTabs
+  /** With the ability `agentTabs`. */
+  readonly agentTabs?: AgentTabs
 }
 
 declare global {

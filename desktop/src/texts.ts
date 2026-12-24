@@ -69,6 +69,8 @@ const en = {
   /** `inside` — the site inside the tab's own whose answer it is. */
   siteAccess: (thing: SiteThing, inside: string | null) => `Access to ${thing === 'location' ? 'your location' : `the ${thing}`}${inside === null ? '' : `: ${inside}`}`,
   siteAskAgain: 'Ask next time',
+  filesTooLarge: (megabytes: number) => `The files are too large: a site opened by a session takes up to ${megabytes} MB at a time.`,
+  filesNotGiven: 'The site did not take the files. Choose them again.',
 }
 
 export type Texts = typeof en
@@ -141,6 +143,8 @@ const ru: Texts = {
   siteAsksNo: 'Отклонить',
   siteAccess: (thing, inside) => `Доступ к ${RU_THINGS[thing]}${inside === null ? '' : `: ${inside}`}`,
   siteAskAgain: 'Спросить в следующий раз',
+  filesTooLarge: (megabytes) => `Файлы слишком большие: сайт, открытый сессией, берёт до ${megabytes} МБ за раз.`,
+  filesNotGiven: 'Сайт не взял файлы. Выбери их ещё раз.',
 }
 
 export const textsOf = (language: Language): Texts => (language === 'ru' ? ru : en)

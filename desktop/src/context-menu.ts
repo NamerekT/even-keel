@@ -6,7 +6,7 @@ import { siteOf } from './rules.js'
 import type { AppWindow } from './window.js'
 
 /** What stands under the pointer: a word, a link, a picture, a field or a selection, a group each. */
-function thingsAt(contents: WebContents, { x, y, dictionarySuggestions, editFlags, linkURL, mediaType, srcURL, isEditable, selectionText, misspelledWord }: ContextMenuParams, texts: Texts, ofLink: (url: string) => MenuItemConstructorOptions[] = () => []): MenuItemConstructorOptions[][] {
+function thingsAt(contents: WebContents, { x, y, dictionarySuggestions, editFlags, linkURL, mediaType, srcURL, isEditable, selectionText, misspelledWord }: ContextMenuParams, texts: Texts, ofLink: (url: string) => MenuItemConstructorOptions[] = () => [], save = (url: string) => contents.downloadURL(url)): MenuItemConstructorOptions[][] {
   return [
     misspelledWord === ''
       ? []
@@ -19,7 +19,7 @@ function thingsAt(contents: WebContents, { x, y, dictionarySuggestions, editFlag
       ? []
       : [
           { label: texts.copyImage, click: () => contents.copyImageAt(x, y) },
-          { label: texts.saveImage, click: () => contents.downloadURL(srcURL) },
+          { label: texts.saveImage, click: () => save(srcURL) },
         ],
     isEditable
       ? [
@@ -71,7 +71,7 @@ type ChangeAnswer = (site: string, thing: SiteThing, allowed: boolean | null) =>
 export function showSiteMenu(tab: SiteTab, params: ContextMenuParams, texts: Texts, openTab: (url: string) => void, answers: readonly SiteAnswer[], change: ChangeAnswer): void {
   const { contents, window } = tab
   const { navigationHistory } = contents
-  const items = thingsAt(contents, params, texts, (url) => (siteOf(url) === null ? [] : [{ label: texts.openInTab, click: () => openTab(url) }]))
+  const items = thingsAt(contents, params, texts, (url) => (siteOf(url) === null ? [] : [{ label: texts.openInTab, click: () => openTab(url) }]), (url) => tab.save(url))
   if (items.length === 0) {
     items.push([
       { label: texts.back, enabled: navigationHistory.canGoBack(), click: () => tab.go('back') },

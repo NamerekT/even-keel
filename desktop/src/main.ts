@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, session, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { AppNotification } from '../../web/src/desktop/bridge.js'
-import type { ShellAsk, TabsAsk } from './channels.js'
+import { AgentEnd } from './agent-end.js'
+import type { AgentAsk, ShellAsk, TabsAsk } from './channels.js'
 import { setApplicationMenu, showAppMenu, trayMenu, type MenuActions } from './menu.js'
 import { AppNotifications } from './notifications.js'
 import { mayUse, siteOf } from './rules.js'
@@ -24,6 +25,9 @@ if (process.platform === 'win32') app.setToastActivatorCLSID(dev ? '{7E0C2B0F-5E
 const HUB_ARG = '--hub='
 const hubArg = process.argv.find((each) => each.startsWith(HUB_ARG))?.slice(HUB_ARG.length) ?? null
 
+// A window behind another one draws nothing with it, and the steps of a session in a tab there would wait.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
 if (app.requestSingleInstanceLock()) void app.whenReady().then(start)
 else app.quit()
 
@@ -45,6 +49,8 @@ function start(): void {
   const updates = new Updates(app.isPackaged, () => refresh())
   const context: AppContext = {
     settings,
+    id: () => agentEnd.id,
+    pageCame: () => agentEnd.pageCame(),
     version: app.getVersion(),
     icon: dev ? join(import.meta.dirname, '..', '..', '..', '..', '..', 'web', 'public', 'icon-512.png') : undefined,
     get: (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) }),
@@ -55,6 +61,7 @@ function start(): void {
     hubChanged: (by) => {
       for (const each of AppWindow.all) if (each !== by && !each.main) each.window.close()
       if (!by.main) main?.open()
+      agentEnd.toHub()
       siteTabs.closeAll()
       refresh()
     },
@@ -99,7 +106,7 @@ function start(): void {
     return main
   }
 
-  const siteTabs = new SiteTabs({
+  const siteTabs: SiteTabs = new SiteTabs({
     hub: () => settings.current.hub,
     texts,
     agent: () => app.userAgentFallback,
@@ -108,7 +115,15 @@ function start(): void {
       const window = AppWindow.of(contents)
       return window !== null && window.page === contents ? window.stage : null
     },
+    tunnel: (place) => agentEnd.tunnel(place),
+    listed: (ids) => {
+      for (const { page } of AppWindow.all) if (page !== null) sendList(page, ids)
+    },
   })
+  const sendList = (page: Electron.WebContents, ids: string[]) => {
+    if (!page.isDestroyed() && siteOf(page.getURL()) === settings.current.hub) page.send('page:agent-list', ids)
+  }
+  const inFront = () => [...AppWindow.all].some((each) => each.window.isFocused() && !each.window.isMinimized() && each.page !== null)
 
   const { defaultSession } = session
   // The page's hub names the device by the mark (`deviceNameOf`); a site behind a sign-in sees a plain Chromium.
@@ -116,6 +131,14 @@ function start(): void {
   defaultSession.setUserAgent(app.userAgentFallback)
   defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => answer(mayUse(permission, 'securityOrigin' in details && details.securityOrigin ? details.securityOrigin : details.requestingUrl, settings.current.hub)))
   defaultSession.setPermissionCheckHandler((_contents, permission, origin) => mayUse(permission, origin, settings.current.hub))
+
+  const agentEnd: AgentEnd = new AgentEnd({
+    hub: () => settings.current.hub,
+    front: inFront,
+    context: (place, downloads) => siteTabs.context(place, downloads),
+    came: (tab) => siteTabs.came(tab),
+    list: (page) => sendList(page, siteTabs.agents()),
+  })
 
   const notifications = new AppNotifications<Electron.WebContents>({
     show: (options, events) => {
@@ -131,7 +154,7 @@ function start(): void {
     },
     // A minimized window goes on saying it is focused.
     openApp: () => openMain(),
-    inFront: () => [...AppWindow.all].some((each) => each.window.isFocused() && !each.window.isMinimized() && each.page !== null),
+    inFront,
     answer: (from, answer) => {
       const window = from.isDestroyed() ? null : AppWindow.of(from)
       if (answer.kind === 'open' || answer.action === 'open') (window ?? openMain()).bringForward()
@@ -148,6 +171,7 @@ function start(): void {
   ipcMain.on('page:notify', (event, notification: AppNotification) => fromHub(event) && notifications.notify(event.sender, notification))
   ipcMain.on('page:clear', (event, tags: unknown) => fromHub(event) && Array.isArray(tags) && notifications.clear(tags.filter((tag) => typeof tag === 'string')))
   ipcMain.on('page:tabs', (event, ask: TabsAsk) => fromHub(event) && siteTabs.handle(event.sender, ask))
+  ipcMain.on('page:agent', (event, ask: AgentAsk) => fromHub(event) && agentEnd.handle(event.sender, ask))
   ipcMain.handle('page:tabs-sign-out', (event, project: unknown) => fromHub(event) && siteTabs.signOut(project))
   ipcMain.on('page:language', (event, lang: unknown) => {
     if (!fromHub(event) || (lang !== 'en' && lang !== 'ru') || lang === settings.current.language) return

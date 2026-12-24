@@ -20,6 +20,10 @@ export const ASSETS = join(HERE, '..', '..', '..', 'assets')
 
 export interface AppContext {
   settings: SettingsFile
+  /** `AgentEnd.id`. */
+  id(): string
+  /** The hub's own page has loaded in a window. */
+  pageCame(): void
   version: string
   /** The window's icon where the system takes none from the program itself. */
   icon: string | undefined
@@ -280,7 +284,7 @@ export class AppWindow {
 
   private makeView(): WebContentsView {
     const { hub, device } = this.app.settings.current
-    const args: HubPageArgs = { hub: hub!, version: this.app.version, can: ['notify', 'tabs'], device: deviceOf(device) }
+    const args: HubPageArgs = { hub: hub!, app: this.app.id(), version: this.app.version, can: ['notify', 'tabs', 'agentTabs'], device: deviceOf(device) }
     const view = new WebContentsView({
       webPreferences: { preload: join(HERE, 'page.cjs'), additionalArguments: [`--even-keel-page=${Buffer.from(JSON.stringify(args)).toString('base64')}`] },
     })
@@ -293,7 +297,10 @@ export class AppWindow {
       if (!mine() || url === 'about:blank') return
       this.stage.clear()
       if (siteOf(url) === hub && isAway(status)) this.away(url)
-      else this.enter()
+      else {
+        this.enter()
+        if (siteOf(url) === hub) this.app.pageCame()
+      }
     })
     contents.on('did-fail-load', (_event, code, _description, url, isMainFrame) => {
       if (mine() && isMainFrame && code !== ABORTED) this.away(url)

@@ -30,6 +30,12 @@ export class LocalProxy {
     return ((await this.listening).address() as AddressInfo).port
   }
 
+  /** The next connection goes over a new tunnel: the way there is another. */
+  anew(): void {
+    void this.session?.then((session) => session.destroy(), () => {})
+    this.session = undefined
+  }
+
   async close(): Promise<void> {
     this.closed = true
     void this.session?.then((session) => session.destroy(), () => {})

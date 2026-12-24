@@ -41,7 +41,21 @@ class FakeWindow {
 
   close(): void {
     this.closed = true
-    for (const each of this.heard.get('closed') ?? []) each()
+    this.say('closed')
+  }
+
+  say(event: string): void {
+    for (const each of this.heard.get(event) ?? []) each()
+  }
+
+  isVisible(): boolean {
+    this.touch()
+    return true
+  }
+
+  isMinimized(): boolean {
+    this.touch()
+    return false
   }
 
   private touch(): void {
@@ -53,7 +67,7 @@ function setUp() {
   const window = new FakeWindow()
   const stage = new Stage(window as unknown as BaseWindow, () => 36, () => window.setFullScreen())
   const hub = { setBounds() {}, setBackgroundColor() {}, webContents: { getZoomFactor: () => 1, focus() {} } } as unknown as WebContentsView
-  const site = { id: 'app:one', view: {}, isClosed: false, window: null, show() {}, bounds() {} }
+  const site = { id: 'app:one', agent: null as object | null, view: {}, isClosed: false, rests: false, window: null, show() {}, bounds() {}, rest(on: boolean) { this.rests = on } }
   const tab = site as unknown as SiteTab
   stage.setHub(hub)
   stage.put(tab, BOX)
@@ -67,6 +81,18 @@ describe('Stage', () => {
     site.isClosed = true
     stage.take(tab)
     expect(window.views).toEqual([hub])
+  })
+
+  it("lets a session's tab go on elsewhere while the window shows nothing, and leaves the person's own in it", () => {
+    const { window, hub, site } = setUp()
+    window.say('minimize')
+    expect(window.views).toEqual([hub, site.view])
+    site.agent = {}
+    window.say('hide')
+    expect([window.views, site.rests]).toEqual([[hub], true])
+    window.say('resize')
+    window.say('show')
+    expect([window.views, site.rests]).toEqual([[hub, site.view], false])
   })
 
   it('leaves a closed window alone when its tab goes after it', () => {

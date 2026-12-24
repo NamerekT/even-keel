@@ -87,17 +87,18 @@ export class BrowserBridge implements ConnectOverCDPTransport {
 
   /**
    * The page is the library's from here on; its target. What it sends is held for the gate before this returns, so a
-   * window a page opens is added where it is made.
+   * window a page opens is added where it is made. `opener` — the page that opened it, which the browser itself does not
+   * know of a page made for an address alone.
    */
-  add(page: BridgedPage, scratch = false): Promise<string> {
-    const known: Known = { page, target: '', opener: undefined, context: scratch ? `scratch-${this.scratches}` : PERSON, root: this.name('page'), told: false, children: new Set() }
+  add(page: BridgedPage, { scratch = false, opener }: { scratch?: boolean; opener?: string } = {}): Promise<string> {
+    const known: Known = { page, target: '', opener, context: scratch ? `scratch-${this.scratches}` : PERSON, root: this.name('page'), told: false, children: new Set() }
     this.sessions.set(known.root, { of: known, real: undefined })
     page.listen((method, params, session) => this.heard(known, method, params, session))
     this.guard(known, undefined)
     const work = (async () => {
       const { targetInfo } = (await page.send('Target.getTargetInfo')) as { targetInfo: { targetId: string; openerId?: string } }
       known.target = targetInfo.targetId
-      known.opener = targetInfo.openerId
+      known.opener = targetInfo.openerId ?? opener
       this.pages.set(known.target, known)
     })()
     this.adding.add(work)

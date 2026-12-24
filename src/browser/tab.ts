@@ -662,7 +662,7 @@ export class Tab {
   }
 
   /** The passwords of every frame, to be hidden from now on, and whether the document is one not looked at yet. */
-  private async collect(): Promise<void> {
+  async collect(): Promise<void> {
     let blind = false
     const main = this.page.mainFrame()
     const from = async (frame: Frame): Promise<void> => {

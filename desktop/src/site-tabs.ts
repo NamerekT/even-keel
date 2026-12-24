@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { dialog, session, shell, type ContextMenuParams, type HandlerDetails, type Session, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
+import type { Duplex } from 'node:stream'
+import { dialog, shell, type ContextMenuParams, type DownloadItem, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import { readAddress } from '../../src/browser/address.js'
-import { Addresses } from '../../src/browser/addresses.js'
 import type { Box } from '../../src/browser/place.js'
 import { inputsOf } from '../../src/browser/tab-input.js'
 import type { AppTab, AppTabNews } from '../../web/src/desktop/bridge.js'
+import { addTab, agentContext, carryDownload, targetOf, type AgentBrowser } from './agent-pages.js'
+import type { AgentPlace, AgentTab } from './agent-tabs.js'
 import type { TabsAsk } from './channels.js'
 import { showSiteMenu } from './context-menu.js'
 import { siteOf } from './rules.js'
-import { siteKey, SitePermissions, thingsAsked, type SiteQuestion } from './site-permissions.js'
+import { SiteSessions, type SitePlace } from './site-sessions.js'
 import { SiteTab } from './site-tab.js'
 import type { Stage } from './stage.js'
-import { boxOf, coverOf, hubClosed, isTabId, marksOf, newestUrl, siteAgent, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, coverOf, isAgentTabId, isTabId, marksOf, newestUrl, siteAgent, siteMayUse, toForget } from './tab-rules.js'
 import type { Texts } from './texts.js'
 
-/** Live tabs at once; past it the longest hidden one is closed and opens again by its address. */
+/** Live tabs of the person at once; past it the longest hidden one is closed and opens again by its address. */
 const MAX_TABS = 20
 /** Live tabs one site opened. */
 const MAX_OPENED = 8
@@ -29,29 +31,33 @@ export interface SiteTabsDeps {
   stageOf(contents: WebContents): Stage | null
   /** The file of what the person let the sites use. */
   permissions: string
+  /** A way to the `localhost` of a session's machine. */
+  tunnel(place: AgentPlace): Promise<Duplex>
+  /** The tabs of the sessions here are others now. */
+  listed(ids: string[]): void
 }
 
 interface Live {
   tab: SiteTab
-  project: string
+  place: SitePlace
   /** The hub's pages that asked for it. */
   viewers: Set<WebContents>
   /** Where it is on view. */
   stage: Stage | null
+  /** A session's tab: the browser of its code. */
+  browser: AgentBrowser | null
+  named: AgentTab | null
 }
 
 /** The app's own tabs: they belong to the app, and a page of the hub finds them by their ids however many times it is loaded. */
 export class SiteTabs {
-  private readonly live = new Map<string, Live>()
+  private readonly live = new Set<Live>()
   /** The last address of the tabs closed for room. */
   private readonly left = new Map<string, string>()
-  private readonly sessions = new Map<string, Session>()
-  private readonly addresses: Addresses
-  private readonly permissions: SitePermissions
+  private readonly sessions: SiteSessions
 
   constructor(private readonly deps: SiteTabsDeps) {
-    this.permissions = new SitePermissions(deps.permissions)
-    this.addresses = new Addresses({ ports: () => hubClosed(deps.hub()).ports, urls: () => hubClosed(deps.hub()).urls })
+    this.sessions = new SiteSessions({ ...deps, tabOf: (contents) => this.liveOf(contents)?.tab, download: (item, contents) => this.download(item, contents) })
   }
 
   /** What a page of the hub asks; the page is new to an older app, so each thing is looked at. */
@@ -62,12 +68,15 @@ export class SiteTabs {
       if (cover !== undefined) this.deps.stageOf(from)?.cover(cover)
       return
     }
-    const live = this.live.get(ask.id)
+    const live = this.byId(ask.id)
     if (live === undefined) return
     if (ask.do === 'place') this.place(from, live, ask.box === null ? null : boxOf(ask.box))
     if (ask.do === 'input') for (const input of inputsOf([ask.input]) ?? []) live.tab.input(input)
     if (ask.do === 'draw') live.tab.draw(marksOf(ask.marks), ask.under === null ? null : boxOf(ask.under))
-    if (ask.do === 'close') this.close(live)
+    if (ask.do === 'close') {
+      if (live.named === null) this.close(live)
+      else live.named.close()
+    }
   }
 
   async signOut(project: unknown): Promise<boolean> {
@@ -75,46 +84,94 @@ export class SiteTabs {
     const texts = this.deps.texts()
     const { response } = await dialog.showMessageBox({ type: 'question', title: 'Even Keel', message: texts.signOut, detail: texts.signOutHint, buttons: [texts.signOutYes, texts.cancel], defaultId: 0, cancelId: 1, noLink: true })
     if (response !== 0) return false
-    const tabs = [...this.live.values()].filter((each) => each.project === project).map((each) => each.tab)
+    const tabs = [...this.live].filter(({ place }) => place.project === project).map(({ tab }) => tab)
     const back = await Promise.all(tabs.map((tab) => tab.empty()))
-    const site = this.sessionOf(project)
-    await Promise.all([site.clearStorageData(), site.clearCache(), site.clearAuthCache()])
-    this.permissions.forget(project)
+    await this.sessions.forget(project)
     for (const each of back) each()
     return true
   }
 
   /** Another hub has other projects. */
   closeAll(): void {
-    for (const each of [...this.live.values()]) this.close(each)
+    for (const each of [...this.live]) this.close(each)
     this.left.clear()
+    this.sessions.anew()
+  }
+
+  /** The pages of a project on a machine as a browser for its sessions. */
+  context(place: AgentPlace, downloads: string) {
+    return agentContext(
+      {
+        agent: () => siteAgent(this.deps.agent()),
+        ready: (each) => this.sessions.ready(each),
+        make: (browser) => this.make(`page:${randomUUID()}`, place, { webPreferences: this.preferences(place, true) }, browser).tab,
+      },
+      place,
+      downloads,
+    )
+  }
+
+  /** A session's tab has its name: the pages of the hub can show it. */
+  async came(named: AgentTab): Promise<void> {
+    const target = await targetOf(named.tab.page)
+    const live = [...this.live].find(({ tab }) => tab.agent?.target === target)
+    if (live === undefined) return
+    live.named = named
+    await live.tab.named(named)
+    this.tellList()
+  }
+
+  /** The tabs of the sessions, by `agentTabId`. */
+  agents(): string[] {
+    return [...this.live].filter(({ named }) => named !== null).map(({ tab }) => tab.id)
+  }
+
+  private byId(id: string): Live | undefined {
+    return [...this.live].find(({ tab }) => tab.id === id)
+  }
+
+  private liveOf(contents: WebContents | undefined): Live | undefined {
+    return contents === undefined ? undefined : [...this.live].find(({ tab }) => tab.contents === contents)
   }
 
   private open(from: WebContents, asked: AppTab): void {
-    if (!isTabId(asked?.id) || typeof asked.project !== 'string' || !PROJECT.test(asked.project)) return
-    let live = this.live.get(asked.id)
+    const { id } = asked ?? {}
+    if (isAgentTabId(id)) {
+      const live = this.byId(id)
+      // A session's tab is opened by its session alone.
+      return live === undefined ? this.tellTo(from, id, { kind: 'gone', why: 'closed' }) : this.view(from, live)
+    }
+    if (!isTabId(id) || typeof asked.project !== 'string' || !PROJECT.test(asked.project)) return
+    let live = this.byId(id)
     if (live === undefined) {
-      const read = readAddress(newestUrl(String(asked.url ?? ''), this.left.get(asked.id)))
-      this.left.delete(asked.id)
-      live = this.make(asked.id, asked.project, { webPreferences: this.preferences(asked.project) })
+      const read = readAddress(newestUrl(String(asked.url ?? ''), this.left.get(id)))
+      this.left.delete(id)
+      const place = { project: asked.project, machine: null }
+      live = this.make(id, place, { webPreferences: this.preferences(place, false) }, null)
       if ('url' in read) live.tab.load(read.url)
     }
-    if (!live.viewers.has(from)) {
-      live.viewers.add(from)
-      const { viewers } = live
-      from.once('destroyed', () => viewers.delete(from))
-    }
-    live.tab.tellAll((news) => this.tellTo(from, asked.id, news))
+    this.view(from, live)
   }
 
-  private make(id: string, project: string, options: WebContentsViewConstructorOptions): Live {
+  private view(from: WebContents, { tab, viewers }: Live): void {
+    if (!viewers.has(from)) {
+      viewers.add(from)
+      from.once('destroyed', () => viewers.delete(from))
+    }
+    tab.tellAll((news) => this.tellTo(from, tab.id, news))
+  }
+
+  private make(id: string, place: SitePlace, options: WebContentsViewConstructorOptions, browser: AgentBrowser | null): Live {
     const live: Live = {
-      project,
+      place,
       viewers: new Set(),
       stage: null,
+      browser,
+      named: null,
       tab: new SiteTab(
         {
           id,
+          agent: browser !== null,
           texts: this.deps.texts,
           tell: (news) => this.tell(live, news),
           opens: (details) => this.opens(live, details),
@@ -125,6 +182,7 @@ export class SiteTabs {
           focused: (on) => live.stage?.keys(live.tab, on),
           fullScreen: (on) => live.stage?.tabFullScreen(live.tab, on),
           menu: (params) => this.menu(live, params),
+          close: () => this.close(live),
           gone: (why) => {
             this.tell(live, { kind: 'gone', why })
             this.close(live)
@@ -133,9 +191,11 @@ export class SiteTabs {
         options,
       ),
     }
-    this.live.set(id, live)
-    for (const old of toForget([...this.live.values()].map(({ tab }) => ({ id: tab.id, hidden: tab.hiddenSince })), MAX_TABS)) {
-      const forgotten = this.live.get(old)!
+    this.live.add(live)
+    if (browser !== null) return live
+    const own = [...this.live].filter((each) => each.browser === null)
+    for (const old of toForget(own.map(({ tab }) => ({ id: tab.id, hidden: tab.hiddenSince })), MAX_TABS)) {
+      const forgotten = this.byId(old)!
       if (forgotten === live) continue
       this.left.set(old, forgotten.tab.url)
       this.close(forgotten)
@@ -159,11 +219,15 @@ export class SiteTabs {
   }
 
   private close(live: Live): void {
-    this.live.delete(live.tab.id)
+    if (!this.live.delete(live)) return
+    // Its page is told by the site's own end of it (`gone`), or closes it itself; the agent's is told here.
+    if (live.browser !== null && !live.tab.isClosed) this.tell(live, { kind: 'gone', why: 'closed' })
     live.tab.close()
     live.stage?.take(live.tab)
     live.stage = null
-    for (const each of this.live.values()) {
+    live.browser?.bridge.gone(live.tab.agent!.target)
+    if (live.named !== null) this.tellList()
+    for (const each of this.live) {
       const opened = each.tab.opened.filter(({ tab }) => tab !== live.tab)
       if (opened.length === each.tab.opened.length) continue
       each.tab.opened = opened
@@ -174,10 +238,11 @@ export class SiteTabs {
   /** A new window of the site is a tab beside it; the site keeps its `window.opener`, which a sign-in in a window needs. */
   private opens(by: Live, { url, disposition }: HandlerDetails): WindowOpenHandlerResponse {
     if (siteOf(url) === null && url !== '' && url !== 'about:blank' && !url.startsWith('blob:')) {
-      if (siteMayUse('openExternal', url)) void shell.openExternal(url)
+      if (by.tab.byPerson && siteMayUse('openExternal', url)) void shell.openExternal(url)
       return { action: 'deny' }
     }
-    if (by.tab.opened.length >= MAX_OPENED) {
+    // The session's code has a limit of its own.
+    if (by.browser === null && by.tab.opened.length >= MAX_OPENED) {
       by.tab.fail({ code: 'browser.popupFull', params: { limit: MAX_OPENED } })
       return { action: 'deny' }
     }
@@ -192,9 +257,13 @@ export class SiteTabs {
   }
 
   private openBy(by: Live, behind: boolean, url: string | null, webContents?: WebContents): SiteTab {
-    const webPreferences = this.preferences(by.project)
-    const { tab } = this.make(`app:${randomUUID()}`, by.project, webContents === undefined ? { webPreferences } : { webPreferences, webContents })
+    const { browser, place } = by
+    const webPreferences = this.preferences(place, browser !== null)
+    const { tab } = this.make(browser === null ? `app:${randomUUID()}` : `page:${randomUUID()}`, place, webContents === undefined ? { webPreferences } : { webPreferences, webContents }, browser)
+    // Before its first request: the gate of the session's code holds it from there.
+    if (browser !== null) void addTab(browser.bridge, tab, by.tab).catch(() => {})
     if (url !== null) tab.load(url)
+    if (browser !== null) return tab
     by.tab.opened = [...by.tab.opened, { tab, behind }]
     by.tab.changed()
     return tab
@@ -202,58 +271,41 @@ export class SiteTabs {
 
   private menu(live: Live, params: ContextMenuParams): void {
     const openTab = (url: string) => {
-      if (live.tab.opened.length < MAX_OPENED) this.openBy(live, false, url)
-      else live.tab.fail({ code: 'browser.popupFull', params: { limit: MAX_OPENED } })
+      if (live.browser === null && live.tab.opened.length >= MAX_OPENED) return live.tab.fail({ code: 'browser.popupFull', params: { limit: MAX_OPENED } })
+      live.tab.agent?.took()
+      this.openBy(live, false, url)
     }
-    const answers = this.permissions.answered(live.project, live.tab.contents.getURL())
-    showSiteMenu(live.tab, params, this.deps.texts(), openTab, answers, (site, thing, allowed) => this.permissions.change(live.project, site, thing, allowed))
+    const { project } = live.place
+    const { permissions } = this.sessions
+    const answers = permissions.answered(project, live.tab.contents.getURL())
+    showSiteMenu(live.tab, params, this.deps.texts(), openTab, answers, (site, thing, allowed) => permissions.change(project, site, thing, allowed))
   }
 
-  private preferences(project: string): Electron.WebPreferences {
-    return { session: this.sessionOf(project), sandbox: true, contextIsolation: true, nodeIntegration: false, focusOnNavigation: false }
+  private preferences(place: SitePlace, agent: boolean): Electron.WebPreferences {
+    return {
+      session: this.sessions.of(place),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      focusOnNavigation: false,
+      // The session's code answers a dialog of the site, as on its machine; a native one would wait for the person.
+      ...(agent && { disableDialogs: true, backgroundThrottling: false }),
+    }
   }
 
-  /** The sign-ins of a project, kept on the disk and apart from every other's. */
-  private sessionOf(project: string): Session {
-    const known = this.sessions.get(project)
-    if (known !== undefined) return known
-    const made = session.fromPartition(`persist:site-${project}`)
-    this.sessions.set(project, made)
-    made.setUserAgent(siteAgent(this.deps.agent()))
-    made.setPermissionRequestHandler((contents, permission, answer, details) => {
-      const things = thingsAsked(permission, 'mediaTypes' in details ? details.mediaTypes : [])
-      if (things.length === 0) return answer(siteMayUse(permission, 'externalURL' in details ? details.externalURL : undefined))
-      const site = siteKey(('securityOrigin' in details && details.securityOrigin) || details.requestingUrl, contents.getURL())
-      const tab = [...this.live.values()].find((each) => each.tab.contents === contents)?.tab
-      if (site === null || tab === undefined) return answer(false)
-      const stays = () => !tab.isClosed && siteOf(tab.url) === siteOf(site.split(' ').at(-1)!)
-      void this.permissions.request(project, site, things, async () => (await tab.inSight()) && stays(), (question) => (stays() ? this.ask(tab, question) : Promise.resolve(null))).then(answer, () => answer(false))
-    })
-    // Answers "is it allowed" alone, never a use of the device: that always comes as a request. A yes before the person's
-    // own would give the site the addresses of this computer in its network (docs/desktop/tabs.md, "Traps").
-    made.setPermissionCheckHandler((contents, permission, origin, { mediaType }) => siteMayUse(permission) || (contents !== null && this.permissions.has(project, siteKey(origin, contents.getURL()), thingsAsked(permission, mediaType === undefined ? [] : [mediaType]))))
-    // What a session's own browser never opens (`Addresses`): Even Keel itself, a cloud's metadata, the files of the disk.
-    made.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*', 'file:///*'] }, ({ url }, answer) => {
-      void this.addresses.placeOf(url, { own: [], allowed: [] }).then(
-        (place) => answer({ cancel: place === 'closed' }),
-        () => answer({ cancel: true }),
-      )
-    })
-    return made
-  }
-
-  private async ask(tab: SiteTab, { site, things }: SiteQuestion): Promise<boolean | null> {
-    // Another question may have stood before this one, and the tab has gone out of sight meanwhile.
-    if (tab.isClosed || tab.window === null) return null
-    const texts = this.deps.texts()
-    const [asks = '', over] = site.split(' ').map((origin) => new URL(origin).host)
-    const name = over === undefined ? asks : texts.siteInside(asks, over)
-    const { response } = await dialog.showMessageBox(tab.window, { type: 'question', title: 'Even Keel', message: texts.siteAsks(name, things), detail: texts.siteAsksHint, buttons: [texts.siteAsksYes, texts.siteAsksNo], defaultId: 1, cancelId: 1, noLink: true })
-    return response === 0
+  private download(item: DownloadItem, contents: WebContents | undefined): void {
+    const live = this.liveOf(contents)
+    if (live?.browser == null) return item.cancel()
+    // The person asked for it by the menu: the system asks them where to.
+    if (!live.tab.isSaved(item.getURL())) carryDownload(live.browser, live.tab.agent!.target, item)
   }
 
   private tell(live: Live, news: AppTabNews): void {
     for (const each of live.viewers) this.tellTo(each, live.tab.id, news)
+  }
+
+  private tellList(): void {
+    this.deps.listed(this.agents())
   }
 
   private tellTo(viewer: WebContents, id: string, news: AppTabNews): void {

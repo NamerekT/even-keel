@@ -90,6 +90,12 @@ export const siteAgent = (agent: string): string => agent.replace(/ (?:EvenKeel|
 
 export const isTabId = (value: unknown): value is string => typeof value === 'string' && /^app:[\w-]{1,64}$/.test(value)
 
+/** The tab of a session, as `agentTabId` makes it. */
+export const isAgentTabId = (value: unknown): value is string => typeof value === 'string' && value.length < 300 && /^agent:[^/]+\/[^/]+\/[^/]+$/.test(value)
+
+/** The open chats as a page told them, each a `chatKey`. */
+export const chatsOf = (raw: unknown): string[] => (Array.isArray(raw) ? raw.slice(0, 50).filter((each): each is string => typeof each === 'string' && each.length <= 200) : [])
+
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 /** A box as the page sent it; `null` — it is none. */

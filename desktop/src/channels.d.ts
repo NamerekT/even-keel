@@ -37,9 +37,14 @@ export type TabsAsk =
   | { do: 'draw'; id: string; marks: readonly AppTabMark[]; under: Box | null }
   | { do: 'close'; id: string }
 
+/** `page:agent`: the calls of `AgentTabs`; `list` — the page wants the sessions' tabs now and at every change (`page:agent-list`). */
+export type AgentAsk = { do: 'chats'; chats: readonly string[] } | { do: 'list' }
+
 /** Handed to the hub page's preload on its command line. */
 export interface HubPageArgs {
   hub: string
+  /** `AgentTabs.id`. */
+  app: string
   version: string
   can: EvenKeelApp['can']
   device: EvenKeelApp['device']

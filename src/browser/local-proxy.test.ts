@@ -125,4 +125,12 @@ describe('the localhost of the machine for a tab in the app', () => {
     expect((await ask(`http://localhost:${ports.site}/`)).text).toBe('xxxxx')
     expect(tunnels).toHaveLength(2)
   })
+
+  it('goes over a new tunnel once the way there is another', async () => {
+    await ask(`http://localhost:${ports.site}/`)
+    proxy.anew()
+    expect((await ask(`http://localhost:${ports.site}/`)).text).toBe('xxxxx')
+    expect(tunnels).toHaveLength(2)
+    await vi.waitFor(() => expect(tunnels[0]!.destroyed).toBe(true))
+  })
 })
