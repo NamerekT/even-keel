@@ -55,6 +55,12 @@
   min-width: 0;
 }
 
+@media (max-width: 640px) {
+  .stats-page__main {
+    gap: var(--space-24);
+  }
+}
+
 /* Every section of a group may have nothing to show: the page's gap must not stand on both sides of the empty box. */
 .stats-page__group:empty {
   display: none;
@@ -293,10 +299,16 @@ a.stats__key:hover {
 }
 
 .stats-remark {
+  display: flex;
   flex: 0 1 auto;
+  justify-content: flex-end;
   min-width: 0;
   max-width: 45%;
   margin-left: auto;
+}
+
+.stats-remark__text {
+  min-width: 0;
   /* Graphite, a pencil note: red means an error or a limit here, and a joke in red reads as an accident. */
   color: var(--fg-muted);
   font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;

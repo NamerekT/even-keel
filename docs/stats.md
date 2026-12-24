@@ -53,12 +53,16 @@ The `/stats` page, its server and rule changes. The collector and the database t
   captioned rows under its number — within ×2, compared, skipped (the count; no estimate and not closed apart in its
   tip) — and the baseline tile its within ×2 the same way.
 - **Groups.** Overview (tiles, chart, sources, "Limits by account"), "Rule changes", time and quality ("Time and
-  estimates", "Checkpoint threshold"), then lists ("Tasks", "Stuck", "Steps"), with a larger gap between groups.
+  estimates", "Checkpoint threshold"), then lists ("Tasks", "Stuck", "Steps"), with a larger gap between groups:
+  48 px, 24 px up to 640 px wide, against 16 px inside a group.
   A group none of whose sections has anything to show takes no place (`.stats-page__group:empty`).
   - "Rule changes" starts open; the other foldable sections start closed (`folds.ts`). The saved browser choice
     (`localStorage`, `even-keel.stats.open`) wins, an empty saved list too; picking a chart mark opens "Rule changes".
   - Every disclosure is the shared `Fold`, which animates closing as well as opening. Long header explanations live in
     `HelpTip`; counts and handwritten remarks stay visible folded.
+  - A section's head (`Section`, `common.tsx`) is title, count, "?", remark, centred on one line. Folded it is always one
+    line: the remark is cut with an ellipsis and hidden where less than 120 px is left for it; open, a phone gives it a
+    line of its own. The highlight fills the head to the card's edges, only where there is hover.
 - Model shares below 1% are grouped into "others" with a breakdown tip (each one's name and sum) and disclosure.
   Components in "Time and estimates" show the top 10 by task count, with the rest behind "Show all".
 - **No facts glued with `·`** (BTN-1384, the rule in `docs/design.md`). For example, "Spent stuck" shows its share as
