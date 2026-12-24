@@ -19,6 +19,7 @@ With the project's `pullRequests` on, a session does not merge its branch: a hum
 - The mark is read like `CHECKPOINT:` (`pullRequestOf`, `TranscriptSummary.pullRequest`, Claude and Codex alike) into `HandoffSession.pullRequest`.
 - A session that cannot go on without the user's answer asks and ends its turn without the mark (EKR-105; `cleanup` says the same of `NO CHANGES:`): a prompt that said to end every turn with the mark had a weak model put it under its question too, and the empty branch closed the task unanswered.
 - A session of a task with no change in the repository marks all the same ("Nothing to open" below).
+- A fix and a carry merge by themselves in PR mode too, a handed-over one included: nobody reads a mark of theirs (BTN-2407).
 
 ## Opening
 

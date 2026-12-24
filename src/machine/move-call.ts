@@ -49,6 +49,8 @@ export interface MoveContext {
   continueCutOff?: true
   /** The report of the red main or the carry, for a fix or carry session's handoff. */
   report: string | null
+  /** The fix's failed jobs were already rerun once (BTN-2407); absent — they were not, no fix, or a hub of an older version. */
+  reran?: true
   /** A fresh hub brief for a possible handoff, including after a machine restart. */
   brief?: LaunchBrief
   /** The task's newest handoff note the hub keeps, for a possible handoff (BTN-1046); absent — none. */
