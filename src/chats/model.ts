@@ -216,12 +216,15 @@ type StateView = Pick<SessionView, 'lamp' | 'asking' | 'ask' | 'waitingFor' | 's
 
 /**
  * A turn a restart broke off (`SessionView.cutOff`, EKR-192) waits for the user whatever its cache: the chat is never
- * answered without an answer, nor stopped as cold, which would drop the mark and its Continue.
+ * answered without an answer, nor stopped as cold, which would drop the mark and its Continue. So does one with a
+ * secret request open (`secretAsked`, BTN-2397): Claude Code moves the held call to the background after 2 minutes, and
+ * the session's turn is over while its card still waits.
  */
-export function stateOf(chat: Pick<ChatRecord, 'sessionId' | 'archivedAt' | 'last'>, view: StateView | undefined, starting: boolean, now: Date): ChatState {
+export function stateOf(chat: Pick<ChatRecord, 'sessionId' | 'archivedAt' | 'last'>, view: StateView | undefined, starting: boolean, now: Date, secretAsked = false): ChatState {
   if (chat.archivedAt !== null) return 'archived'
   if (starting) return 'starting'
   if (chat.sessionId === null) return 'new'
+  if (secretAsked) return 'waiting'
   if (view === undefined) {
     // The launch can finish before the machine publishes its first session view.
     return chat.last?.from === 'user' && now.getTime() - Date.parse(chat.last.at) < BOOT_WAIT_MS ? 'starting' : 'cold'
@@ -307,9 +310,9 @@ export const chatRefOf = (chat: ChatRecord): ChatRef => {
 }
 
 /** `raisedAt` — the moment the active list goes by; an archived chat is in no such list and has its last event. */
-export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date, raisedAt = chat.lastAt): ChatCard {
+export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date, raisedAt = chat.lastAt, secretAsked = false): ChatCard {
   const last = (chat.archivedAt === null ? lastMessageOf(view) : null) ?? chat.last
-  const state = stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now)
+  const state = stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now, secretAsked)
   return {
     id: chat.id,
     project: chat.project,

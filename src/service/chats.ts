@@ -76,6 +76,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     machines,
     services: chatServicesOf(link),
     sessions: (machine) => link.mirror(machine)?.page.sessions() ?? [],
+    secretAsked: (chat) => ctx.secretRequests.cards().some((card) => card.chat === chat),
     machineName: (machine) => link.network.names()[machine] ?? machine,
     logbook: (project, packages) => ctx.packages.bringsServer(project, LOGBOOK_SERVER, packages),
     asks: (project, agent, packages) => asksThroughTasks(agent) && ctx.packages.bringsServer(project, TASKS_SERVER, packages),

@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http'
+import { Agent, getGlobalDispatcher, setGlobalDispatcher } from 'undici'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routeOf } from '../packages/launch.js'
 import type { Queryable } from '../storage/database.js'
@@ -13,9 +14,12 @@ let seen: { url: string; body: string }[]
 let reply: { status: number; body: string }
 /** An answer by the request's body, over `reply`. */
 let replyTo: ((body: string) => { status: number; body: string }) | undefined
+/** How long the gateway holds a request before it answers. */
+let replyAfterMs: number
 let lines: string[]
 
-const hub = () => new HubMcp({ db, origin: () => origin, own: () => 'm-own', projects: () => ['p-1', 'p-2'], log: (line) => void lines.push(line) })
+const hub = (timeoutMs?: number) =>
+  new HubMcp({ db, origin: () => origin, own: () => 'm-own', projects: () => ['p-1', 'p-2'], log: (line) => void lines.push(line), ...(timeoutMs !== undefined && { timeoutMs }) })
 const pool = (project: string, machine: string) => db.query('insert into project_machines (project_id, machine_id) values ($1, $2)', [project, machine])
 const turnOff = (project: string, machine: string) => db.query('update project_machines set enabled = false where project_id = $1 and machine_id = $2', [project, machine])
 
@@ -24,7 +28,8 @@ beforeEach(async () => {
   seen = []
   lines = []
   replyTo = undefined
-  reply = { status: 200, body: '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Commented."}]}}' }
+  replyAfterMs = 0
+  reply ={ status: 200, body: '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Commented."}]}}' }
   upstream = createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))
@@ -32,7 +37,9 @@ beforeEach(async () => {
       const body = Buffer.concat(chunks).toString('utf8')
       seen.push({ url: req.url ?? '', body })
       const answer = replyTo?.(body) ?? reply
-      res.writeHead(answer.status, { 'content-type': 'application/json', 'mcp-session-id': 'm-1' }).end(answer.body)
+      const send = () => res.writeHead(answer.status, { 'content-type': 'application/json', 'mcp-session-id': 'm-1' }).end(answer.body)
+      if (replyAfterMs === 0) send()
+      else setTimeout(send, replyAfterMs)
     })
   })
   await new Promise<void>((resolve) => upstream!.listen(0, '127.0.0.1', resolve))
@@ -88,6 +95,34 @@ describe('the hub’s side of a machine’s MCP servers (BTN-990)', () => {
     expect(seen).toHaveLength(1)
     origin = undefined
     expect((await relay.relay('m-a', { path: '/tasks/p-1', method: 'POST', headers: {}, body: '{}' })).status).toBe(503)
+  })
+
+  it("waits for a slow answer past the limits of the process's fetch, which a secret request outlasts (BTN-2397)", async () => {
+    await pool('p-1', 'm-a')
+    const usual = getGlobalDispatcher()
+    const short = new Agent({ headersTimeout: 50, bodyTimeout: 50 })
+    setGlobalDispatcher(short)
+    // undici looks at its timers about once a second.
+    replyAfterMs = 2_500
+    try {
+      const answer = await hub().relay('m-a', { path: '/tasks/p-1', method: 'POST', headers: {}, body: '{}' })
+      expect(answer).toMatchObject({ status: 200, body: reply.body })
+    } finally {
+      setGlobalDispatcher(usual)
+      await short.close()
+    }
+  })
+
+  it('answers 502 once its own limit is over, and when the gateway cuts the connection', async () => {
+    await pool('p-1', 'm-a')
+    const ask = (relay: HubMcp) => relay.relay('m-a', { path: '/tasks/p-1', method: 'POST', headers: {}, body: '{}' })
+    replyAfterMs = 400
+    expect((await ask(hub(50))).status).toBe(502)
+    upstream!.closeAllConnections()
+    replyAfterMs = 0
+    upstream!.prependListener('request', (req) => req.socket.destroy())
+    expect((await ask(hub())).status).toBe(502)
+    expect(lines.filter((line) => line.includes('did not answer /tasks/p-1'))).toHaveLength(2)
   })
 
   it('logs a refusal once for a machine and a project until it is admitted there again (BTN-1325)', async () => {
