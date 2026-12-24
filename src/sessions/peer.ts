@@ -5,6 +5,8 @@ import type { EntryOrigin } from './entry.js'
 const SEND_TOOL = 'SendMessage'
 /** An address of another session's channel, `uds:/run/…`; a name or a subagent's id has no scheme. */
 const ADDRESS = /^[a-z][a-z-]*:\S/i
+/** How the answer to a message names a session that took it, after the summary and the name. */
+const TO_SESSION = / → .+ \(another Claude session on this machine\b/
 
 const TAGGED = /<(cross-session|peer)-message\b([^>]*)>\n?([\s\S]*?)\n?<\/\1-message>/
 const FROM_NAME = /\bfrom-name="([^"]+)"/
@@ -46,11 +48,36 @@ export function idleNotice(content: string): { who?: string } | null {
   return who === undefined ? {} : { who }
 }
 
-/** A call that sends another session a message; `null` — any other call, one to the session's own subagent too. */
-export function sentToSession(tool: string, input: Record<string, unknown>): { to: string; message: string } | null {
+/**
+ * A call that sends a message to another session or to the session's own subagent; `null` — any other call. `toSession`:
+ * the call itself says it goes to a session. A plain name does not tell, only the call's answer does (`sendAnswer`).
+ */
+export function sentMessage(tool: string, input: Record<string, unknown>): { to: string; message: string; toSession: boolean } | null {
   if (tool !== SEND_TOOL || typeof input.to !== 'string' || typeof input.message !== 'string') return null
-  if (input.recipient_kind !== 'session' && !input.to.startsWith('uds:')) return null
-  return { to: input.to, message: input.message }
+  return { to: input.to, message: input.message, toSession: input.recipient_kind === 'session' || input.to.startsWith('uds:') }
+}
+
+/**
+ * What the CLI answered to a call that sent a message; `null` — a call of another tool. `text` is the result's text, a
+ * JSON object, `kept` the record's `toolUseResult` with more of its fields. A session's message has an id in the protocol
+ * between sessions (`msg_id`) or a session of the server (`sentToSession`); an answer without them is known by its words.
+ * `failure` — why the message was not sent: the CLI does not mark such a result as an error.
+ */
+export function sendAnswer(tool: string | undefined, text: string, kept: unknown): { toSession: boolean; failure?: string } | null {
+  if (tool !== SEND_TOOL) return null
+  const answer = { ...fieldsOf(text), ...(typeof kept === 'object' && kept) }
+  const message = said(answer.message)
+  if (answer.success === false) return { toSession: false, failure: message ?? text }
+  return { toSession: said(answer.msg_id) !== undefined || said(answer.sentToSession) !== undefined || TO_SESSION.test(message ?? '') }
+}
+
+function fieldsOf(text: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text)
+    return typeof value === 'object' && value !== null ? { ...value } : {}
+  } catch {
+    return {}
+  }
 }
 
 /**
