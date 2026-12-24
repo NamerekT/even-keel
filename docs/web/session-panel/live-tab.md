@@ -36,7 +36,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 
 ## Pointing at a place
 
-BTN-2222. **Element** and **Area** in the row of controls let a person point at a place of the page and write a remark to it, a block over the message field ([`turn.md`](turn.md#reply-blocks-on-a-computer)). What the machine does is in [`places.md`](../../browser/places.md).
+BTN-2222. **Element** and **Area** in the row of controls let a person point at a place of the page and write a remark to it, a block over the message field ([`reply.md`](reply.md)). What the machine does is in [`places.md`](../../browser/places.md).
 
 - **While a mode is on no press reaches the page**; the wheel still scrolls it. An element is lit under the pointer and picked by a press, an area is framed from any corner; a frame under 4 px a side is a slip and picks nothing. The mode stays on for the next place.
 - **Escape turns the mode off** and closes neither the chat nor the panel. The remark's window, the address and a tab's name have an Escape of their own, which comes first (`OWN_ESCAPE`).

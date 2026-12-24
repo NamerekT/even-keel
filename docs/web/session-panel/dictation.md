@@ -28,7 +28,7 @@ BTN-2370, the same for all three ways. **Send** while a dictation goes on stops 
 
 ## Two fields, one microphone
 
-BTN-2370. The reply window ([`turn.md`](turn.md#reply-blocks-on-a-computer)) has the same button, given its field by props:
+BTN-2370. The reply window ([`reply.md`](reply.md)) has the same button, given its field by props:
 
 - `field` names the textarea, and `handle` gives the window `finish(then)`: it stops the dictation and runs `then` after the last words. The window's Enter, Ctrl+Enter, check mark and send go through it.
 - **One microphone at a time.** A press turns off the one pressed before (`turnOff`). An open reply window stops the message field's dictation, whose last words still go to that field, and takes the key over (`yields`).
