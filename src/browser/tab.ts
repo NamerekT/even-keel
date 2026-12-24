@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { CDPSession, Frame, Locator, Page, Request } from 'playwright-core'
 import { readAddress } from './address.js'
 import { Drive } from './drive.js'
@@ -5,7 +6,7 @@ import { BrowserRefused } from './engine.js'
 import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
 import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, functionOf, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
-import { glideMs } from './live.js'
+import { glideMs, type OpenTab } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
 import { Person } from './person.js'
@@ -92,6 +93,10 @@ function originOf(url: string): string {
 
 /** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
 export class Tab {
+  /** `OpenTab.id`. */
+  readonly id = randomUUID()
+  /** `OpenTab.opener`. */
+  openedBy: OpenTab['opener'] = null
   usedAt = Date.now()
   /** Channels open on it (`Browsers.watch`). */
   watchers = 0

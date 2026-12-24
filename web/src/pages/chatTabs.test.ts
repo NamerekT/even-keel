@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
+import { addTab, closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
 
 const file = (ref: string, title = ref): ChatTab => ({ kind: 'file', ref, title })
 const page = (ref: string, title = ref): ChatTab => ({ kind: 'page', ref, title })
@@ -42,6 +42,14 @@ describe('opening a tab', () => {
 
   it('a page and a file of one address are two tabs', () => {
     expect(opened(file('a'), page('a')).tabs).toHaveLength(2)
+  })
+
+  it('one added quietly goes last and leaves the view, and one already there as it is (BTN-2390)', () => {
+    const now = { ...opened(file('a'), page('b')), active: tabId(file('a')), open: false }
+    const tabs = addTab(now, page('c'))
+    expect(refs(tabs)).toEqual(['a', 'b', 'c'])
+    expect([tabs.active, tabs.open]).toEqual([tabId(file('a')), false])
+    expect(addTab(tabs, page('b', 'B renamed'))).toBe(tabs)
   })
 })
 

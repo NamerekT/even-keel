@@ -354,6 +354,7 @@ const POSTS: Record<string, Declared> = {
   // `SECRET_USE_PATH`: by the session's launch key.
   'secrets/use': ['hub.hooks'],
   'tab/open': ['project.work', 'session'],
+  'tab/close': ['project.work', 'session'],
   'tab/engine': ['project.work', 'session'],
   // They name a watch, which `tab/watch` gave to this device alone (`TabWatches`).
   'tab/input': ['self'],

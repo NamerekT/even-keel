@@ -20,7 +20,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const TAB: ChatTab = { kind: 'page', ref: 'main', title: 'Cart', url: PLACE.url }
 const HOST: TabHostState = { session: 's-1', chat: 'ABC/ABC-5', onHub: true }
-const PAGE: PageState = { url: PLACE.url, title: 'Cart', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
+const PAGE: PageState = { url: PLACE.url, title: 'Cart', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [], tabs: [] }
 /** The page is 800×600 and its picture half of that, from the point 100, 50 of the screen. */
 const PICTURE = new DOMRect(100, 50, 400, 300)
 const AREA: TabPlace = { ...PLACE, of: 'area', on: null, role: '', text: '', box: { x: 0, y: 0, width: 200.4, height: 100 }, items: ['button "Pay"', 'link "a"', 'link "b"', 'link "c"', 'link "d"'], more: 2 }

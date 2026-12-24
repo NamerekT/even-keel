@@ -62,6 +62,7 @@ export const liveTabEn = {
   closed: 'This tab is closed.',
   crashed: 'The page in this tab crashed.',
   openAgain: 'Open again',
+  showTabs: 'Show the open tabs',
   noEngine: 'There is no browser on the machine of this session yet.',
   engine: {
     offline: 'The last download failed: the machine cannot reach cdn.playwright.dev. Even Keel tries again every 10 minutes.',

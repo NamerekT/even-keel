@@ -157,6 +157,8 @@ export interface LinkedMachine {
   showFile(sessionId: string, file: string): Promise<string>
   /** Opens a tab of the session for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one. */
   openTab(sessionId: string, name: string, url: string | null): Promise<string>
+  /** Closes a tab of the session for the person (BTN-2390). */
+  closeTab(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine. */
   installBrowser(sessionId: string): Promise<void>
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
@@ -793,6 +795,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     openTab: async (sessionId, name, url) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)
       return (await browserOf(machine)).openTab(tab, url)
+    },
+    closeTab: async (sessionId, name) => {
+      const { machine, tab } = await sessionPlace(tabs, sessionId, name)
+      await (await browserOf(machine)).closeTab(tab)
     },
     installBrowser: async (sessionId) => (await browserOf((await sessionPlace(tabs, sessionId, '')).machine)).install(),
     consents: new BrowserConsents({

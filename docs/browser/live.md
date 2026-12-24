@@ -50,7 +50,15 @@ BTN-2221: `Drive` (`src/browser/drive.ts`), `Person` (`person.ts`), `watchState`
 - **The next answer tells the agent what the person did**, once: "the person in this tab meanwhile: pressed "Name"; typed in "Name"; pasted in "Name"", an address they wrote and the page's new size too (`Did`, `did.ts`: the same thing in a row is counted, the newest 12 are named). What was typed is never told, only where; a password's value stays hidden as anywhere, one in the name of a pressed element too.
 - **The agent's cursor** is told with each step: the point, the step and the element's name. It goes there for `glideMs` before the press, only while somebody watches. The page of Even Keel draws it, so it is never in the agent's own pictures.
 - **A person needs no consent**, neither for a press nor for the address they write. An address of Even Keel itself, of a cloud's metadata and of a file is closed to them too, and a failure to open is `PageState.failed`.
-- **Their own tabs**: `POST /api/tab/open {session, tab?, url?}` opens a new tab, or one that was closed under its name; `POST /api/tab/engine {session}` has the machine download the browser.
+- **Their own tabs**: `POST /api/tab/open {session, tab?, url?}` opens a new tab, or one that was closed under its name; `POST /api/tab/close {session, tab}` closes one, and one that is gone already is no failure; `POST /api/tab/engine {session}` has the machine download the browser. An agent that calls a tab the person closed hears that it was them.
+
+## The tabs a page opens
+
+BTN-2390. A link with `target=_blank` and `window.open` both make a tab `popup-N` of the same session (`page.on('popup')`, `host.ts`).
+
+- **`PageState.tabs`** is every open tab of the session, told with the state of whichever of them is watched and again at each change (`OwnerTabs`, `owner-tabs.ts`). An `id` is a tab's own, while a name is given again once its tab is closed.
+- **`opener`** says whose doing it was: `person` within the time a page's act counts as theirs (`persons`, `gate.ts`), otherwise `agent`, a page that did it by itself too; `null` for a tab no page opened.
+- **Past the limit** (`TABS_EACH`, 8 a session) the new tab is closed at once. The agent hears it in its answer, the person as `PageState.failed` with `browser.popupFull`, on the tab whose page tried. It goes with the person's next act there or once a tab is closed, not with the key or the button let go.
 
 ## Who may look
 

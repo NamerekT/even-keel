@@ -15,6 +15,7 @@ export const TAB_PULSE_MS = 20_000
 export const TAB_CHOICE = '/api/tab/files'
 export const TAB_DOWNLOAD = '/api/tab/download'
 export const TAB_OPEN = '/api/tab/open'
+export const TAB_CLOSE = '/api/tab/close'
 export const TAB_ENGINE = '/api/tab/engine'
 /** A pasted text of the longest kind `inputsOf` takes, every character of it escaped. */
 const MAX_INPUT_BYTES = 2 * 1024 * 1024
@@ -30,6 +31,8 @@ export interface TabRoutes {
   show(sessionId: string, file: string): Promise<string>
   /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; the tab's name. */
   open(sessionId: string, name: string, url: string | null): Promise<string>
+  /** Closes a tab of the session for the person (BTN-2390); one that is gone already is no failure. */
+  close(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine, in the background. */
   install(sessionId: string): Promise<void>
 }
@@ -49,6 +52,7 @@ export async function tabRoute(
   else if (request.method === 'POST' && url.pathname === TAB_CHOICE) await takeChoice(tabs, request, response, device)
   else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams)
   else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openTab(tabs, request, response)
+  else if (request.method === 'POST' && url.pathname === TAB_CLOSE) await closeTab(tabs, request, response)
   else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await installEngine(tabs, request, response)
   else return false
   return true
@@ -159,6 +163,16 @@ async function openTab(tabs: TabRoutes, request: IncomingMessage, response: Serv
     const id = textOf(session, 'session')
     const name = file !== undefined ? await tabs.show(id, textOf(file, 'file')) : await tabs.open(id, tab === undefined ? '' : textOf(tab, 'tab'), url === undefined ? null : textOf(url, 'url'))
     sendJson(response, 200, { tab: name })
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function closeTab(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  try {
+    const { session, tab } = await readJsonBody(request, MAX_JSON_BYTES)
+    await tabs.close(textOf(session, 'session'), textOf(tab, 'tab'))
+    sendJson(response, 200, {})
   } catch (error) {
     sendFailure(response, error)
   }

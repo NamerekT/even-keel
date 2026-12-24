@@ -2,12 +2,12 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PagePicker, PageState } from '../../../src/browser/live.js'
+import type { OpenTab, PagePicker, PageState } from '../../../src/browser/live.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
 import type { LiveSource } from '../live/connection.js'
 import { LiveProvider } from '../live/context.js'
 import type { TabWatchOptions } from '../live/tab.js'
-import type { ChatTab } from './chatTabs.js'
+import { tabId, type ChatTab } from './chatTabs.js'
 import { LiveTab } from './LiveTab.js'
 import { ChatPanelOpen } from './useChatPanel.js'
 import { newTab, TabHost, tabWays, type TabHostState } from './liveTabs.js'
@@ -31,6 +31,7 @@ const PAGE: PageState = {
   picker: null,
   under: null,
   spots: [],
+  tabs: [],
 }
 const LIST: PagePicker = {
   id: 'p-1',
@@ -433,6 +434,87 @@ describe('the live tab (BTN-2221)', () => {
     await show(TAB, null)
     expect(watches).toHaveLength(0)
     expect(button('Open again')).toBeUndefined()
+  })
+})
+
+describe('the tabs its page opens (BTN-2390)', () => {
+  /** The strip, by the names of its tabs. */
+  let there: Set<string>
+  const opened = vi.fn<(tab: ChatTab) => void>()
+  const added = vi.fn<(tab: ChatTab) => void>((tab) => void there.add(tabId(tab)))
+  let ids = 0
+  const popup = (opener: OpenTab['opener'], over: Partial<OpenTab> = {}): OpenTab => ({ id: `id-${++ids}`, name: 'popup-1', opener, label: null, url: 'https://claude.ai/login', ...over })
+  const MAIN: OpenTab = { id: 'id-main', name: 'main', opener: null, label: null, url: PAGE.url }
+  const inStrip = () =>
+    act(async () =>
+      root.render(
+        createElement(LiveProvider, {
+          source,
+          children: createElement(ChatPanelOpen.Provider, { value: opened }, createElement(TabHost.Provider, { value: HOST }, createElement(LiveTab, { tab: TAB, onClose: () => {}, strip: { has: (id) => there.has(id), add: added } }))),
+        }),
+      ),
+    )
+  const tells = (page: Partial<PageState>) => does(() => last().options.onPage({ ...PAGE, ...page }))
+
+  beforeEach(async () => {
+    there = new Set([tabId(TAB)])
+    opened.mockReset()
+    added.mockClear()
+    await inStrip()
+  })
+
+  it('goes to the one a press of the person opened, once', async () => {
+    await live({ tabs: [MAIN] })
+    const tab = popup('person')
+    await tells({ tabs: [MAIN, tab] })
+    await tells({ tabs: [MAIN, tab], loading: true })
+    expect(opened.mock.calls).toEqual([[{ kind: 'page', ref: 'popup-1', title: 'claude.ai', url: tab.url }]])
+    expect(added).not.toHaveBeenCalled()
+  })
+
+  it('only adds the one a step of the agent opened', async () => {
+    await live({ tabs: [MAIN] })
+    await tells({ tabs: [MAIN, popup('agent', { url: 'about:blank' })] })
+    expect(added.mock.calls).toEqual([[{ kind: 'page', ref: 'popup-1', title: 'New tab' }]])
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('only adds what was open before it was watched, and none that no page opened', async () => {
+    await live({ tabs: [MAIN, popup('person'), popup(null, { name: 'docs' })] })
+    expect(added.mock.calls.map(([tab]) => tab.ref)).toEqual(['popup-1'])
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('does not bring back one closed in the strip while the browser still has it', async () => {
+    await live({ tabs: [MAIN] })
+    const tabs = [MAIN, popup('person')]
+    await tells({ tabs })
+    await act(async () => root.render(null))
+    await inStrip()
+    await live({ tabs })
+    expect(opened).toHaveBeenCalledOnce()
+    expect(added).not.toHaveBeenCalled()
+  })
+
+  it('goes to a new one of a name given before', async () => {
+    await live({ tabs: [MAIN] })
+    await tells({ tabs: [MAIN, popup('person')] })
+    await tells({ tabs: [MAIN] })
+    await tells({ tabs: [MAIN, popup('person')] })
+    expect(opened).toHaveBeenCalledTimes(2)
+  })
+
+  it('at the limit says so and brings the tabs the strip does not show', async () => {
+    const failed = notice('browser.popupFull', { limit: 8 })
+    const docs = popup(null, { name: 'docs', url: 'https://docs.example.com/' })
+    await live({ tabs: [MAIN, docs], failed })
+    expect(find('.live-tab__failed')?.textContent).toContain('8 tabs open')
+    await press('Show the open tabs')
+    expect(added.mock.calls).toEqual([[{ kind: 'page', ref: 'docs', title: 'docs', url: docs.url }]])
+    expect(opened).not.toHaveBeenCalled()
+    await inStrip()
+    expect(find('.live-tab__failed')).not.toBeNull()
+    expect(button('Show the open tabs')).toBeUndefined()
   })
 })
 

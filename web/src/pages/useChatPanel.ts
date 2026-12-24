@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { motionMs, stillMotion } from '../ui/landing.js'
-import { closeTab, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
+import { addTab, closeTab, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
 import { readPlace, writePlace, type PanelPlace } from './panelSplit.js'
 
 /** `--motion-appear` when the page's cannot be read, ms. */
@@ -13,6 +13,8 @@ export interface TabViewProps {
   onTell?: (what: TabNews) => void
   /** Takes the function that gives the tab a person's name; `null` — it takes none now. */
   onRename?: (rename: ((name: string) => void) | null) => void
+  /** The strip the tab stands in: whether it has a tab by its `tabId`, and a tab added to it with nothing else changed (BTN-2390). */
+  strip?: { has: (id: string) => boolean; add: (tab: ChatTab) => void }
 }
 
 /** A kind of tab draws its tab whole through `TabFrame`: its own controls, its state, its content. */
@@ -45,6 +47,8 @@ export interface ChatPanelState {
   place: PanelPlace
   /** `at` — the place of a new tab among the others; last without it. */
   open: (tab: ChatTab, at?: number) => void
+  /** Puts a tab last without going to it. */
+  add: (tab: ChatTab) => void
   close: (id: string) => void
   pick: (id: string) => void
   tell: (id: string, what: TabNews) => void
@@ -88,6 +92,9 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
         change((each) => openTab(each, tab, at))
         setCovers(current.current.chat)
       },
+      add: (tab: ChatTab) => {
+        if (shows(tab.kind)) change((each) => addTab(each, tab))
+      },
       close: (id: string) => change((each) => closeTab(each, id)),
       pick: (id: string) => change((each) => ({ ...each, active: id })),
       tell: (id: string, what: TabNews) => change((each) => retitle(each, id, what)),
@@ -126,6 +133,7 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
     folded: full && mini.folded,
     place,
     open: actions.open,
+    add: actions.add,
     close: actions.close,
     pick: actions.pick,
     tell: actions.tell,

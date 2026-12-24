@@ -725,6 +725,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       },
       show: (sessionId, file) => ctx.machineLink.showFile(sessionId, file),
       open: (sessionId, name, url) => ctx.machineLink.openTab(sessionId, name, url),
+      close: (sessionId, name) => ctx.machineLink.closeTab(sessionId, name),
       install: (sessionId) => ctx.machineLink.installBrowser(sessionId),
     },
     inboxFile: async (sessionId, name, signal) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name, signal), signal),
