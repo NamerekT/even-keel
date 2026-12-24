@@ -35,6 +35,8 @@ export interface HubBrief {
   keySalt?: string
   /** Routes whose servers belong to the hub; never their targets or credentials. */
   hubServers?: string[]
+  /** By route of `hubServers`, the names of the variables the hub lacks for its server (EKR-258). A hub before it sends none. */
+  hubMissing?: Record<string, string[]>
   /** The providers whose checked CLI copy the hub downloaded with consent: the machine downloads its own by it (BTN-1516). */
   cliConsent?: string[]
   trackers?: Record<string, { server: string; required: boolean; also?: string }>
@@ -175,6 +177,7 @@ export class BriefCopy {
   /** The salt of the hub's key fingerprints; `undefined` — a hub before EKR-159. */
   keySalt(): string | undefined { return this.brief.keySalt }
   hubServers(): string[] { return this.brief.hubServers ?? [] }
+  hubMissing(): Record<string, string[]> { return this.brief.hubMissing ?? {} }
   cliConsent(): string[] { return this.brief.cliConsent ?? [] }
   tracker(project: string) { return this.brief.trackers?.[project] }
   /** The stdio command of a package's server on this machine in the project, where the hub names one. */

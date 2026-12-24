@@ -285,7 +285,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     }
   }
   const briefOf = (folders: Record<string, string>, settings: Record<string, MachineProjectSettings> = {}, elsewhere?: string) => {
-    const routes = ctx.packageHub.hubServers()
+    const { routes, missing } = ctx.packageHub.owned()
     return hubBrief({
       config: () => ctx.configStore.current,
       folders: () => folders,
@@ -300,6 +300,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       demoOwns: (project) => ctx.demo.owns(project),
       reports: ctx.checkReports,
       hubServers: () => routes,
+      hubMissing: () => missing,
       cliConsent: () => ctx.cliCopies.consented(),
       tracker: (project) => trackerServer(ctx.configStore.current, ctx.briefOn, project),
       ...(elsewhere !== undefined ? { catalog: (projects: string[]) => ctx.packages.catalogFor(projects, routes), memory: () => memoryFolders.of(elsewhere), ownConfig: () => ownConfigs.has(elsewhere) } : {}),

@@ -33,6 +33,8 @@ export interface PackagesDeps {
   /** False for a machine elsewhere: it follows the hub's installs instead of Even Keel's own marketplace (`ownCurrent`). */
   hub?: boolean
   hubServers?: () => string[]
+  /** By route of `hubServers`, the variables the hub lacks for its server (EKR-258): this machine has no keys to look at. */
+  hubMissing?: () => Readonly<Record<string, string[]>>
   /** `state/packages.json`. */
   file: string
   /** `state/packages`. */
@@ -192,7 +194,7 @@ export class Packages {
 
   /** The hub publishes only route names to machines, never the resolved targets containing its keys. */
   hubServers(): string[] {
-    return hubRoutes(this.file, this.deps, Object.keys(this.deps.repos))
+    return hubRoutes(this.file, this.deps, Object.keys(this.deps.repos)).routes
   }
 
   /** The hub's catalog for a machine elsewhere serving `projects` (BTN-1299); `hubRoutes` — the hub's `hubServers()`. */
@@ -727,9 +729,11 @@ export class Packages {
       installing: this.installs.installing,
       errors: this.installs.errors,
       lost: (name, install) => this.installs.lostIn(project, name, install),
-      keys: (server, entry, name, install) => this.deps.hubServers?.().includes(routeOf(project, name, install, server))
-        ? { values: {}, env: {}, missing: [], names: [] }
-        : keysOf(server, this.deps.oauth?.(project, server, entry.url) ? withoutAuthorization(entry) : entry, this.deps.rules, (pool ??= this.deps.poolOf(project))),
+      keys: (server, entry, name, install) => {
+        const route = routeOf(project, name, install, server)
+        if (this.deps.hubServers?.().includes(route)) return { values: {}, env: {}, missing: this.deps.hubMissing?.()[route] ?? [], names: [] }
+        return keysOf(server, this.deps.oauth?.(project, server, entry.url) ? withoutAuthorization(entry) : entry, this.deps.rules, (pool ??= this.deps.poolOf(project)))
+      },
       probe: (name, install, server) => this.probes.result(project, name, install, server),
       tracker: this.deps.tracker(project),
     })

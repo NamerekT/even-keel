@@ -31,6 +31,7 @@ export interface BriefSources {
   demoOwns: (project: string) => boolean
   reports: Pick<CheckReports, 'ofProject'>
   hubServers?: () => string[]
+  hubMissing?: () => Record<string, string[]>
   /** The providers the hub consented to a checked CLI copy of (BTN-1516). */
   cliConsent?: () => string[]
   tracker?: (project: string) => TrackerServer | undefined
@@ -81,6 +82,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
     ...(sources.links === undefined ? {} : { links: sources.links() }),
     ...(sources.keySalt === undefined ? {} : { keySalt: sources.keySalt }),
     hubServers: sources.hubServers?.() ?? [],
+    ...(sources.hubMissing === undefined ? {} : { hubMissing: sources.hubMissing() }),
     ...(sources.cliConsent === undefined ? {} : { cliConsent: sources.cliConsent() }),
     trackers: Object.fromEntries(projects.flatMap((project) => { const tracker = sources.tracker?.(project); return tracker === undefined ? [] : [[project, tracker]] })),
     ...(sources.catalog === undefined ? {} : { packages: sources.catalog(projects) }),
