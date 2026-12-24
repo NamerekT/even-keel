@@ -115,6 +115,24 @@ describe('dictation through LiteLLM', () => {
     expect(await failureOf(dictation(async () => answer({ parts: [] })).transcribe(audio, 'audio/webm'))).toBe('dictation.failed')
   })
 
+  it('names a refused key, and finds the way of a server saved unchecked only once', async () => {
+    const own = { EVEN_KEEL_DICTATION_RECORDING_MODE: 'own', EVEN_KEEL_DICTATION_RECORDING_URL: 'https://speech.example.com/v1', EVEN_KEEL_DICTATION_RECORDING_MODEL: 'chat-audio' }
+    const log = vi.fn()
+    let status = 200
+    const request = vi.fn(async (url: string | URL | Request) => (String(url).endsWith('/chat/completions') && status === 200 ? answer('Hallo') : new Response('{}', { status: status === 200 ? 404 : status })))
+    const db = await memoryDatabase()
+    const dictation = new Dictation(async () => db, { env: () => own, request, log })
+    await dictation.transcribe(audio, 'audio/webm')
+    await dictation.transcribe(audio, 'audio/webm')
+    expect(request.mock.calls.map(([url]) => String(url).replace('https://speech.example.com/v1', ''))).toEqual(['/audio/transcriptions', '/chat/completions', '/chat/completions'])
+    expect((await readTranslationSpend(db)).map((row) => row.account)).toEqual(['own-server', 'own-server'])
+    status = 401
+    expect(await failureOf(dictation.transcribe(audio, 'audio/webm'))).toBe('dictation.refusedKey')
+    status = 404
+    expect(await failureOf(dictation.transcribe(audio, 'audio/webm'))).toBe('dictation.failed')
+    expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/chat-audio, HTTP 404, HTTP 404, HTTP 404 after/))
+  })
+
   it('refuses what is not a recording it can send', async () => {
     const request = vi.fn(async () => answer())
     const dictation = new Dictation(async () => memoryDatabase(), { env: () => env, request })

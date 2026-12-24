@@ -15,6 +15,8 @@ export const GROUPS = [
   // The catalog of packages (BTN-802): each change is sent at once, no draft.
   { id: 'packages', keys: [] },
   { id: 'machines', keys: ['machinesAddress'] },
+  // Who hears the chat microphone (BTN-2379): each card is checked and saved on its own, no draft.
+  { id: 'dictation', keys: [] },
   { id: 'chain', keys: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit'] },
   // The shared rules, together with a switch to the rules of each tracker profile, which are saved apart (BTN-66).
   { id: 'rules', keys: [...RULE_KEYS] },
@@ -36,7 +38,7 @@ export const keysOf = (id: GroupId): readonly string[] => GROUPS.find((group) =>
 
 /** The menu's sections, each a captioned list of groups (BTN-2062); together they hold `GROUPS` in its order. */
 export const SECTIONS = [
-  { id: 'connections', groups: ['trackers', 'models', 'launch', 'packages', 'machines'] },
+  { id: 'connections', groups: ['trackers', 'models', 'launch', 'packages', 'machines', 'dictation'] },
   { id: 'work', groups: ['chain', 'rules', 'sessions', 'ci'] },
   { id: 'alerts', groups: ['notify', 'notices'] },
   { id: 'hub', groups: ['page', 'signIn', 'database', 'backup', 'stats'] },

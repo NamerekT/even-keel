@@ -3,7 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { serverFixture } from '../test/server.fixture.js'
 import type { LiveEvent } from './dictation/live-model.js'
 import { fail, notice } from './notice/notice.js'
-import type { LiveDictationRoutes } from './server-dictation.js'
+import { setupFormOf, type LiveDictationRoutes } from './server-dictation.js'
 import type { ServerDeps } from './server.js'
 
 async function post(dictation: ServerDeps['dictation'], body: unknown) {
@@ -79,6 +79,14 @@ async function liveBench(dictationLive: LiveDictationRoutes | undefined) {
 }
 
 const linesOf = async (response: Response) => (await response.text()).trim().split('\n').map((line) => JSON.parse(line) as LiveEvent)
+
+describe('the form of Settings → Dictation (BTN-2379)', () => {
+  it('is taken by its card and choice; what is not one is refused', () => {
+    expect(setupFormOf({ card: 'live', mode: 'google', key: 'k' })).toEqual({ card: 'live', mode: 'google', key: 'k', force: false })
+    expect(setupFormOf({ card: 'recording', mode: 'own', url: 'u', model: 'm', force: true })).toEqual({ card: 'recording', mode: 'own', url: 'u', key: '', model: 'm', force: true })
+    for (const body of [{}, { card: 'live', mode: 'own' }, { card: 'recording', mode: 'google' }, { card: 'live' }]) expect(() => setupFormOf(body)).toThrow()
+  })
+})
 
 describe('dictation/live and dictation/audio (BTN-1532)', () => {
   it('names the dictation first, then sends each event as a line and closes with the last one', async () => {

@@ -77,6 +77,9 @@ const SHARED_NOTICE_KINDS = (Object.keys(NOTICE_KINDS) as NoticeKind[]).filter((
 /** With machines elsewhere the shared `parallel` is this machine's capacity, set on its page (BTN-1272). */
 const capacityOwn = (state: EvenKeelState) => severalMachines(state) && state.ownMachine !== undefined
 
+/** A choice of a dictation card with what it needs, found while another one is picked too. */
+const dictationParts = (mode: 'google' | 'classifier' | 'own') => [t.dictation.who, t.dictation.modes[mode], t.dictation.modeHints[mode], t.dictation.key]
+
 /** The fields of Even Keel's own settings page, by its groups. */
 export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('trackers', 'profiles', () => t.profiles.title, () => t.profiles.hint),
@@ -107,6 +110,8 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('machines', 'machinesAddress', () => t.shared.machinesAddress, () => t.shared.machinesAddressHint),
   // With several machines "+ Machine" is at the foot of the machines panel instead.
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
+  entry('dictation', 'dictationLive', () => t.dictation.live.title, () => t.dictation.live.hint, { parts: () => dictationParts('google') }),
+  entry('dictation', 'dictationRecording', () => t.dictation.recording.title, () => t.dictation.recording.hint, { parts: () => [...dictationParts('classifier'), ...dictationParts('own'), t.dictation.address, t.dictation.model] }),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
   entry('sessions', 'browserRisky', () => t.shared.browserRisky, () => t.shared.browserRiskyHint),
@@ -143,7 +148,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('backup', 'backupKeep', () => t.shared.backupKeep, () => t.shared.backupKeepHint),
   entry('backup', 'memoryMirror', () => t.shared.memoryMirror, () => t.shared.memoryMirrorHint),
   entry('stats', 'tally', () => t.tally.where, () => t.tally.whereHint),
-  entry('stats', 'classifier', () => t.secrets.classifier, () => t.secrets.classifierHint, { parts: () => [t.secrets.llmUrl, t.secrets.llmKey, t.secrets.llmModel, t.secrets.llmDictation, t.secrets.googleKey] }),
+  entry('stats', 'classifier', () => t.secrets.classifier, () => t.secrets.classifierHint, { parts: () => [t.secrets.llmUrl, t.secrets.llmKey, t.secrets.llmModel] }),
   entry('stats', 'compare', () => t.shared.compare, () => t.shared.compareHint, { parts: () => [t.shared.minTasks, t.shared.minSessions, t.shared.days] }),
   entry('stats', 'otherBelow', () => t.shared.otherBelow, () => t.shared.otherBelowHint),
   entry('stats', 'moves', () => t.shared.moves, () => t.shared.movesHint),

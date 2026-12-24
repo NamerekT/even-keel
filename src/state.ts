@@ -507,11 +507,11 @@ export interface EvenKeelState {
   /** The collector's last run, for `/status` (BTN-66). */
   tallyHealth: TallyHealth
   /**
-   * The chat microphone records and the service transcribes through LiteLLM (BTN-1391): the Span classifier's address
-   * and key are set. Read live; absent or `false` — the browser's own recognition.
+   * The chat microphone records and the service transcribes (BTN-1391): "After you stop" of Settings → Dictation is on and
+   * filled in. Read live; absent or `false` — the browser's own recognition.
    */
   dictation?: boolean
-  /** The chat microphone's words come as they are said (BTN-1532): the Google key is set. Read live; it goes before `dictation`. */
+  /** The chat microphone's words come as they are said (BTN-1532): "Live" is on and has its key. Read live; it goes before `dictation`. */
   dictationLive?: boolean
   /** The Huly client's install into the data folder (BTN-666) while it runs or after it failed; `null` — none. */
   hulyClient?: Notice | null

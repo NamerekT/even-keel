@@ -68,6 +68,7 @@ import { profilesControl } from '../profiles/control.js'
 import { disabledNotice } from '../profiles/service.js'
 import { archiveOf, outsideArchiveOf, outsideOf, taskHistory } from './hosting-state.js'
 import { LiveDictations } from '../dictation/live.js'
+import { DictationSetup } from '../dictation/setup.js'
 import { Dictation } from '../dictation/transcribe.js'
 import { createMenuSource } from '../sessions/menuSource.js'
 import { withinWindow } from '../stats/checkpoint.js'
@@ -847,6 +848,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     chatMenu: createMenuSource({ config: () => ctx.configStore.current, packages: ctx.packages, globalDir: ctx.homes.global.dir, trim: () => ctx.dispatcher.state.trimTools, git: runGit, branchOf: ctx.branchOf, chatPackages: (chat) => ctx.projectChats.packagesOf(chat) }),
     dictation,
     dictationLive: new LiveDictations(() => ctx.db, dictation),
+    dictationSetup: new DictationSetup({
+      update: (values) => {
+        ctx.secrets.update(values)
+        console.log(`page: ${Object.keys(values).join(', ')} are written`)
+      },
+    }),
     backup: ctx.backups,
     configConflicts: ctx.memory,
     machines: ctx.machineLink.network,

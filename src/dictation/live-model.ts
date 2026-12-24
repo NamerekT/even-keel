@@ -11,7 +11,7 @@ export type LiveEvent =
   | { type: 'interim'; text: string }
   /** The open phrase is ready; the next one begins. */
   | { type: 'final'; text: string }
-  /** Google's models refused: the words come after the stop, through LiteLLM. */
+  /** Google's models refused: the words come after the stop, from the server of recordings. */
   | { type: 'recorded'; notice: Notice }
   /** The service heard enough by itself: the microphone may go off, the last words are on the way. */
   | { type: 'stopped' }

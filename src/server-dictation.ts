@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { LIVE_CHUNK_BYTES, LIVE_POST_CHUNKS, type LiveEvent } from './dictation/live-model.js'
 import type { LiveDictations } from './dictation/live.js'
+import type { DictationForm } from './dictation/modes.js'
+import type { DictationSetup } from './dictation/setup.js'
 import type { EventHub } from './events.js'
 import { fail } from './notice/notice.js'
 import { recordingDetailsOf, textOf } from './server-request.js'
@@ -16,6 +18,33 @@ const MAX_AUDIO_BYTES = Math.ceil(MAX_SOUND_BYTES / 3) * 4 + 1024
 export const LIVE_BODY_LIMITS: Record<string, number> = { [LIVE_OPEN]: MAX_OPEN_BYTES, [LIVE_AUDIO]: MAX_AUDIO_BYTES }
 
 export type LiveDictationRoutes = Pick<LiveDictations, 'open' | 'feed' | 'close'>
+export type DictationSetupRoutes = Pick<DictationSetup, 'apply' | 'models'>
+
+interface SetupDeps {
+  dictationSetup?: DictationSetupRoutes
+}
+
+const wordOf = (raw: unknown): string => (typeof raw === 'string' ? raw : '')
+
+/** Settings → Dictation (BTN-2379): a card checked and saved, and the models of a typed server. */
+export const DICTATION_SETUP_QUERIES = {
+  'dictation/setup': async ({ dictationSetup }: SetupDeps, body: Record<string, unknown>) => {
+    if (dictationSetup === undefined) throw fail('dictation.off', {})
+    return dictationSetup.apply(setupFormOf(body))
+  },
+  'dictation/models': async ({ dictationSetup }: SetupDeps, body: Record<string, unknown>) => ({
+    models: (await dictationSetup?.models({ mode: body.mode === 'classifier' ? 'classifier' : 'own', url: wordOf(body.url), key: wordOf(body.key) })) ?? [],
+  }),
+}
+
+export function setupFormOf(body: Record<string, unknown>): DictationForm {
+  const { card, mode } = body
+  const key = wordOf(body.key)
+  const force = body.force === true
+  if (card === 'live' && (mode === 'google' || mode === 'off')) return { card, mode, key, force }
+  if (card === 'recording' && (mode === 'classifier' || mode === 'own' || mode === 'off')) return { card, mode, url: wordOf(body.url), key, model: wordOf(body.model), force }
+  throw fail('request.required', { field: card === 'live' || card === 'recording' ? 'mode' : 'card' })
+}
 
 /**
  * The page's end of a live dictation (BTN-1532, `docs/web/session-panel/dictation.md`): `dictation/live` answers with a

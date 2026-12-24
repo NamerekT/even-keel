@@ -94,6 +94,7 @@ export const sharedEn = {
   page: 'Interface',
   signIn: 'Sign-in and devices',
   machines: 'Machines',
+  dictation: 'Dictation',
   database: 'State database',
   backup: 'Backups',
   backupCopies: 'Copies',

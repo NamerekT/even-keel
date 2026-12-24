@@ -60,6 +60,8 @@ import { fakeAuthQuery, fakeDevicesChanged } from './fakeAuth.js'
 import { PAGE_TOKEN } from '../../../src/secrets/catalog.js'
 import { fakeChats } from './fakeChats.js'
 import { fakeDictation, withFakeDictation } from './fakeDictation.js'
+import { fakeDictationModels, fakeDictationSetup, fakeDictationWritten, withFakeDictationSaved } from './fakeDictationSetup.js'
+import type { DictationForm } from '../../../src/dictation/modes.js'
 import { FAKE_MENU } from './fakeMenu.js'
 import { fakeProfiles, fakeProfileStatuses, fakeProfilesQuery, fakeSaved } from './fakeProfiles.js'
 import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withProfileOff, withPublicSources, withScopeRefusal, withTemplateLabels, withTrackerDown } from './fakeTrackers.js'
@@ -323,6 +325,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (params.has('packages') && current.state !== null) current.state.packages = fakePackages(current.state.projects, params.get('packages'))
   if (params.has('secrets') && current.state !== null) current.state.secrets = fakeSecrets(params.get('secrets'))
+  if (params.has('dictationSaved') && current.state !== null) current.state = withFakeDictationSaved(current.state, params.get('dictationSaved')!)
   if (params.has('stateDb') && current.state !== null) current.state = withFakeStateDb(current.state, params.get('stateDb')!)
   if (params.has('profiles') && current.state !== null) current.state.profiles = fakeProfiles(params.get('profiles'))
   if (current.state !== null && (params.get('ci')?.startsWith('gitlab') || params.get('profiles') === 'gitlab-ci')) {
@@ -1063,6 +1066,16 @@ export function createFakeSource(search: string): LiveSource {
       if (name === 'project/git/changes') return fakeGitChanges(params.get('gitChanges')) as T
       if (name === 'project/badge/check') return fakeBadgeCheck(body, params.get('badgeCheck')) as T
       if (name === 'dictation/transcribe') return (await fakeDictation(params.get('dictation'))) as T
+      if (name === 'dictation/models') return (await fakeDictationModels(params.get('dictationModels'))) as T
+      if (name === 'dictation/setup') {
+        const form = body as unknown as DictationForm
+        const set = await fakeDictationSetup(form, params.get('dictationCheck'))
+        if (set.ok) {
+          current = { ...current, state: fakeDictationWritten(current.state, form) }
+          notify()
+        }
+        return set as T
+      }
       if (name === 'chat/menu') return (body.agent === 'codex' ? FAKE_MENU.filter((entry) => entry.kind === 'skill') : FAKE_MENU) as T
       if (name === 'history/events') return current.state.eventLog as T
       if (name === 'history/task') return fakeTaskHistory(current.state, String(body.task)) as T

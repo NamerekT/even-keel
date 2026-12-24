@@ -25,6 +25,10 @@ describe('noticeFixOf', () => {
     const running = notice('profiles.chainsRunning', { profile: 'GitLab · bench', chains: 'GLP, Second', projects: 'id-1,id-2' })
     expect(noticeFixOf(running)).toEqual({ to: 'stopChains', projects: ['id-1', 'id-2'] })
   })
+  it('sends what a dictation service refused to the settings of dictation (BTN-2379)', () => {
+    const dictation = { to: 'shared', tab: 'dictation' }
+    for (const code of ['dictation.off', 'dictation.liveKey', 'dictation.refusedKey'] as const) expect(noticeFixOf(notice(code, {}))).toEqual(dictation)
+  })
   it('stops the chains that keep the active account from signing in again (BTN-1731)', () => {
     expect(noticeFixOf(notice('account.renewChainsRunning', { projects: ['id-1'] }))).toEqual({ to: 'stopChains', projects: ['id-1'] })
   })

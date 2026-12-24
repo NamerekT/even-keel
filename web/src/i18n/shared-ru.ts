@@ -94,6 +94,7 @@ export const sharedRu = {
   page: 'Интерфейс',
   signIn: 'Вход и устройства',
   machines: 'Машины',
+  dictation: 'Диктовка',
   database: 'База состояния',
   backup: 'Резервные копии',
   backupCopies: 'Копии',

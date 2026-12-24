@@ -13,7 +13,7 @@ import { machinesPortOf } from '../link/address.js'
 import { DEMO_ACCOUNT } from '../demo/model.js'
 import { slowBuilds, type Part } from '../diagnostics/build-parts.js'
 import { liveKey } from '../dictation/live.js'
-import { dictationSettings } from '../dictation/transcribe.js'
+import { recordingTarget } from '../dictation/transcribe.js'
 import { gitSetup } from '../git/setup.js'
 import { hulyClient } from '../huly/client.js'
 import { stepJobs } from '../jobs/runner.js'
@@ -171,7 +171,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     showTests: { home: ctx.configStore.current.homeShowTests, stats: ctx.configStore.current.statsShowTests },
     tally: ctx.tallyMode(),
     tallyHealth: ctx.tally.health(),
-    dictation: dictationSettings(process.env) !== undefined,
+    dictation: recordingTarget(process.env) !== undefined,
     dictationLive: liveKey(process.env) !== undefined,
     hulyClient: hulyClient.view(),
     updates: { ...ctx.releasesView(), ...ctx.updater.view() },

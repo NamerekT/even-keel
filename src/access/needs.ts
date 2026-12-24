@@ -200,6 +200,8 @@ const POSTS: Record<string, Declared> = {
   'launch/remove': ['hub.settings'],
   'dictation/transcribe': ['hub.use'],
   'dictation/live': ['hub.use'],
+  'dictation/setup': ['hub.settings'],
+  'dictation/models': ['hub.settings'],
 
   'machines/addresses': ['hub.machines'],
   'machines/list': ['hub.machines'],

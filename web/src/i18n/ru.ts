@@ -11,6 +11,7 @@ import { ciRu, ciKindsRu } from './ci-ru.js'
 import { chatsRu } from './chats-ru.js'
 import { badgeRu } from './badge-ru.js'
 import { stateDbRu } from './state-db-ru.js'
+import { dictationRu } from './dictation-ru.js'
 import { leaksRu } from './leaks-ru.js'
 import { profilesRu } from './profiles-ru.js'
 import { demoRu } from './demo-ru.js'
@@ -460,6 +461,7 @@ export const ru = {
   packages: packagesRU,
   settings: settingsRU,
   shared: sharedRu,
+  dictation: dictationRu,
   signIn: signInRu,
   secrets: {
     variable: (name: string) => `В .env: ${name}.`,
@@ -481,10 +483,6 @@ export const ru = {
     llmModel: 'Модель',
     llmModelHint: 'Пусто — модель по умолчанию.',
     llmModelDefault: 'по умолчанию',
-    llmDictation: 'Модель диктовки',
-    llmDictationHint: 'Сюда микрофон чата отправляет записи, и язык речи определяется на слух; звук уходит провайдеру модели. Пусто — модель, отличная от модели классификатора, чтобы диктовка не съедала его бесплатную квоту.',
-    googleKey: 'Ключ Google',
-    googleKeyHint: 'Ключ Gemini API из Google AI Studio: с ним микрофон чата пишет слова сразу, пока вы говорите, на любом языке. Звук уходит в Google; на бесплатном тарифе Google может использовать его для улучшения своих продуктов, на платном нет. Пустое поле оставляет сохранённый. Без ключа записи уходят «Модели диктовки» или слушает браузер.',
     pending: 'Удалённый ключ пока доходит до новых сессий: демон глобальной папки перезапустится, когда завершатся её живые сессии.',
     purpose: {
       HULY_URL: 'Адрес сервера Huly',

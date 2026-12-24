@@ -5,13 +5,14 @@ import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import { DICTATION_KEY } from '../secrets/catalog.js'
 import type { Db } from '../storage/database.js'
 import { LIVE_CHUNK_BYTES, LIVE_RATE, type LiveEvent } from './live-model.js'
+import { envVariables, liveModeOf } from './modes.js'
 import { keepSpend } from './spend.js'
 import type { Dictation } from './transcribe.js'
 
 export const LIVE_MODEL = 'gemini-transcribe-live-1'
 /** The generation before, by the same protocol: it takes over once the main one refuses. */
 export const FALLBACK_LIVE_MODEL = 'gemini-3.5-transcribe-live'
-const MODELS = [LIVE_MODEL, FALLBACK_LIVE_MODEL]
+export const LIVE_MODELS = [LIVE_MODEL, FALLBACK_LIVE_MODEL]
 const ADDRESS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'
 
 /** Google ends a session at ten minutes; the dictation stops before it, with time for the last words. */
@@ -30,7 +31,7 @@ const FAILURE_PAUSE_MS = 5 * 60_000
 const HELD_CHUNKS = 600
 /** A ready phrase comes after its pause: the sound just before it may already be the next phrase's first word. */
 const TAIL_CHUNKS = 3
-/** As long as the page's recording: one request to LiteLLM. */
+/** As long as the page's recording: one request. */
 const RECORDED_CHUNKS = 1_200
 const MAX_WORDS = 20
 const MAX_WORD = 60
@@ -71,19 +72,22 @@ interface Options {
 export interface LiveDetails {
   /** Names to expect besides `WORDS`: the project's. */
   words: readonly string[]
-  /** For LiteLLM, when it takes over (`RecordingDetails`). */
+  /** For the server of recordings, when it takes over (`RecordingDetails`). */
   languages: readonly string[]
 }
 
 type Recorder = Pick<Dictation, 'available' | 'transcribe'>
 
-/** The key of live dictation, if there is one. */
-export const liveKey = (env: NodeJS.ProcessEnv): string | undefined => env[DICTATION_KEY]?.trim() || undefined
+/** The key of live dictation, if it is chosen and there is one. */
+export function liveKey(env: NodeJS.ProcessEnv): string | undefined {
+  const variables = envVariables(env)
+  return liveModeOf(variables) === 'google' ? variables.value(DICTATION_KEY) : undefined
+}
 
 /**
  * Dictation whose words come as they are said (BTN-1532, `docs/web/session-panel/dictation.md`): the page's sound goes
  * through here to Gemini Transcribe Live, so the key never reaches the browser. A model that refuses gives way to the
- * next one, and both to a recording through LiteLLM, each hearing what is not written yet.
+ * next one, and both to a recording (`transcribe.ts`), each hearing what is not written yet.
  */
 export class LiveDictations {
   private readonly sessions = new Map<string, { device: string | undefined; session: LiveSession }>()
@@ -241,7 +245,7 @@ class LiveSession {
   }
 
   private connect(): void {
-    const model = MODELS.find((each) => this.deps.refusal(each) === undefined)
+    const model = LIVE_MODELS.find((each) => this.deps.refusal(each) === undefined)
     if (model === undefined) return this.record(this.deps.refusal(FALLBACK_LIVE_MODEL)!)
     this.model = model
     this.ready = false
@@ -329,10 +333,10 @@ class LiveSession {
     this.connect()
   }
 
-  /** Neither model hears: LiteLLM gets the sound after the stop, or the dictation is over. */
+  /** Neither model hears: the server of recordings gets the sound after the stop, or the dictation is over. */
   private record(why: Notice): void {
     this.upstream = undefined
-    this.model = 'LiteLLM'
+    this.model = 'as a recording'
     if (!this.deps.recorder.available()) {
       this.why = why
       return this.end()
@@ -408,7 +412,7 @@ class LiveSession {
 }
 
 /** Without a mode: verbatim is the default, and `SMART` rewrites the text and obeys commands said in it. */
-function setupOf(model: string, words: readonly string[]): object {
+export function setupOf(model: string, words: readonly string[]): object {
   const own = words.map((word) => word.trim()).filter((word) => word !== '' && word.length <= MAX_WORD).slice(0, MAX_WORDS)
   return {
     setup: {
@@ -419,7 +423,7 @@ function setupOf(model: string, words: readonly string[]): object {
   }
 }
 
-function refusalOf(reason: string): { why: Notice; pause: number } {
+export function refusalOf(reason: string): { why: Notice; pause: number } {
   if (/quota|exhausted|rate limit/i.test(reason)) return { why: notice('dictation.liveQuota', {}), pause: QUOTA_PAUSE_MS }
   if (/api key|unauthenticated|permission/i.test(reason)) return { why: notice('dictation.liveKey', {}), pause: 0 }
   return { why: notice('dictation.liveFailed', {}), pause: FAILURE_PAUSE_MS }
@@ -445,7 +449,7 @@ export function wavOf(chunks: readonly Buffer[]): Buffer {
 }
 
 /** `undici`'s own `WebSocket`: the browser's shape of it takes no headers, and the key must not stand in the address. */
-function connectGoogle(key: string, on: UpstreamHandlers): Upstream {
+export function connectGoogle(key: string, on: UpstreamHandlers): Upstream {
   const socket = new WebSocket(ADDRESS, { headers: { 'x-goog-api-key': key } })
   socket.binaryType = 'arraybuffer'
   let failure = ''

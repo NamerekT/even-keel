@@ -133,8 +133,11 @@ feed's profile in `feed_profiles`. `version` is the schema version of a file of 
   `TALLY_LLM_DICTATION_MODEL` (the chat microphone's model, BTN-1391; read by the service on each recording),
   `EVEN_KEEL_URL`: the collector's, which can run against an external Postgres. Tally's own file stays its own; its
   prices are reference data, already loaded into its `model_prices` table.
-- **Live dictation's key** — `EVEN_KEEL_DICTATION_KEY` (BTN-1532): a secret, so `.env` and not the database; read by
-  the service on each dictation.
+- **Dictation** — `EVEN_KEEL_DICTATION_KEY` (BTN-1532) and `EVEN_KEEL_DICTATION_LIVE_MODE`, `_RECORDING_MODE`,
+  `_RECORDING_URL`, `_RECORDING_KEY`, `_RECORDING_MODEL`, `_RECORDING_WAY` (BTN-2379), read by the service on each
+  dictation. Only the two keys are secrets; the rest stands beside them and not in the database, since an address and its
+  key must change in one write: the old key must never meet a new address. An unwritten mode is no migration but a
+  rule (`liveModeOf`, `recordingModeOf` in `src/dictation/modes.ts`): what is set decides, as before the modes.
 - **State that sits among settings** — `updates.dismissed` (the version whose toast was closed) and `notices.dismissed`
   (a banner's "Got it": its id to the stamp of what it said, BTN-759), both in `service_state`; a package's catalog
   entry, installs and the task pins of `state/packages.json`; the account pool's sign-ins in `state/account.json`.

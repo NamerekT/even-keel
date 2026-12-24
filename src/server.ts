@@ -19,7 +19,7 @@ import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
-import { LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
+import { DICTATION_SETUP_QUERIES, LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
 import { tabRoute } from './server-tab.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
@@ -47,6 +47,7 @@ export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unk
   ...PROFILE_QUERIES,
   ...LAUNCH_QUERIES,
   ...BUILTIN_QUERIES,
+  ...DICTATION_SETUP_QUERIES,
   ...CHATS_QUERIES,
   'tasks/known': async ({ tasks }, body) => ({ tasks: await tasks.known(listOf({ order: body.tasks }, 'request.taskList')) }),
   'tasks/search': ({ tasks }, body) =>

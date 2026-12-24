@@ -1,13 +1,26 @@
 # The chat: dictation
 
-The microphone of a chat's message field and of its reply window: `DictateButton` in `web/src/pages/DictateButton.tsx`, pressed by hand or by Ctrl+M (`dictate`, [`hotkeys.md`](../hotkeys.md#actions)). What a person does with it is in [the guide](../../guide/dictation.md). A press takes the first way that is there and not resting after a refusal: live through Google, a recording through LiteLLM, the browser's recognition.
+The microphone of a chat's message field and of its reply window: `DictateButton` in `web/src/pages/DictateButton.tsx`, pressed by hand or by Ctrl+M (`dictate`, [`hotkeys.md`](../hotkeys.md#actions)). What a person does with it is in [the guide](../../guide/dictation.md). A press takes the first way that is there and not resting after a refusal: live through Google, a recording through a model, the browser's recognition.
+
+## The settings
+
+BTN-2379. Settings → Dictation (`DictationSettings.tsx`, its pure parts in `dictationForm.ts`): a card a way, `live` (Google or off) and `recording` (the classifier, a server of one's own, or off). The variables are `DICTATION` and `DICTATION_KEY` of `src/secrets/catalog.ts`; why they are in `.env` is in [`inventory.md`](../../settings/inventory.md).
+
+- **No mode written** is an installation from before the section, and what is set decides (`liveModeOf`, `recordingModeOf` in `src/dictation/modes.ts`): a Google key — live through Google, the classifier's address and key — recordings through it. A save writes a mode only when it differs from the one in force.
+- **`dictation/setup`** (`DictationSetup` in `src/dictation/setup.ts`, `hub.settings`) takes a card's form, sends a real phrase ("Hello world, this is a test.") and writes everything at once when words come back; a trouble writes nothing. `phrase.webm` is what a browser records: a model that takes WAV alone would pass with WAV and fail every recording. Live dictation gets `phrase.wav` at the speed of speech (`google-check.ts`). A recording's check wants two of the three words "hello", "world", "test", since a model that hears nothing answers "Hello!" too. The check writes no spend.
+- **The way of a server** (`askSpeech` in `src/dictation/ask.ts`): `/audio/transcriptions`, then `/chat/completions` with the sound as `input_audio`, then as a `file` part, until one gives words. In this order, since a chat model refuses the first, while a model that hears nothing may answer the others. The found way is saved with the server; a server saved unchecked finds it at its first recording. The classifier's is always `file`, as LiteLLM passes it to Gemini.
+- **A saved key goes only to its own address** (`keyFor`): with another address in the form a blank key is no key, in the check and in the list of models alike.
+- **The models** (`dictation/models`, the server's `/models`) are asked for when the Model field takes the focus, not at every keystroke, which would send half a key.
+- **A trouble** is `key`, `silent`, `address`, `failed`, `quota` or `model` (`CheckTrouble`), each under its own field (`troubleAt`). `FORCEABLE` ones say nothing of the settings themselves, so they offer "Save anyway" (`force`), only when something was changed.
+- **The role** on a card, main or fallback, and the line under the cards count only a card that can work: a Google card without its key and the classifier without its address are as good as off (`roleOf`, `browserOnly`).
+- **The kept key.** A card turned off keeps its key and address; "Remove the key" (`secrets/remove`) shows once "Off" is saved.
 
 ## The button
 
 - **Its look.** While it listens the button is `aria-pressed`, lit in `--accent` with a breathing icon; recording and live dictation widen it into a pill with the microphone in `--lamp-error` and the time (`chat__dictate--recording`); while the last words or the transcript are waited for a spinner stands in the icon's place (`chat__dictate--waiting`, disabled). An error leaves it amber with the reason and what to do in its tip.
 - **No tip on a touch screen** (`off` while `useCoarsePointer`, BTN-1898): a press there only opened "Stop dictating", and on an iPhone with the keyboard open it stood under the chat's head, far from the button.
-- **A refusal on a touch screen** is a band over the field instead (`DictationBanner`, BTN-2372), only a refusal, never "listening". The button hands it up through `onTrouble`. A notice with a way to mend it has its button there (`noticeFixOf`: a refused Google key and a missing LiteLLM open Settings → Stats). ✕ forgets the refusal and the button gets its own look back; a new press and another draft do the same. When Google refused but the recording goes on (`recorded`), the band says so too, and ✕ only hides it.
-- **No button** where none of the three ways works: the page is not a secure context, or neither a Google key nor LiteLLM is set and the browser has no recognition of its own.
+- **A refusal on a touch screen** is a band over the field instead (`DictationBanner`, BTN-2372), only a refusal, never "listening". The button hands it up through `onTrouble`. A notice with a way to mend it has its button there (`noticeFixOf`: a refused key and recordings that are off open Settings → Dictation). ✕ forgets the refusal and the button gets its own look back; a new press and another draft do the same. When Google refused but the recording goes on (`recorded`), the band says so too, and ✕ only hides it.
+- **No button** where none of the three ways works: the page is not a secure context, or both cards of [the settings](#the-settings) are off or not filled in and the browser has no recognition of its own.
 
 ## Where the words go
 
@@ -37,7 +50,7 @@ BTN-2370. The reply window ([`reply.md`](reply.md)) has the same button, given i
 
 ## Live, through Google
 
-BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's `dictationLive`), read on every press.
+BTN-1532. On with Google picked and its key `EVEN_KEEL_DICTATION_KEY` set (`liveKey`, the state's `dictationLive`), read on every press.
 
 **The way of the sound.** The page → the service → Gemini Transcribe Live over a WebSocket, so the key never reaches the browser. Between the page and the service it is plain HTTP, not a WebSocket: the guard, the rights (`hub.use`) and a signed-out device already work there, and `ws` is only a dev dependency.
 
@@ -49,7 +62,7 @@ BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's 
 **The models** (`LiveDictations` in `src/dictation/live.ts`). `gemini-transcribe-live-1`, and `gemini-3.5-transcribe-live` once it refuses, by the same protocol. The service holds the sound that no ready phrase covers yet and plays it to the next model, so what was said is not lost.
 
 - A refusal rests the model: a minute after a quota, five after anything else; a wrong key rests neither, since it is one for both. The rest belongs to the key, so a new key is tried at once.
-- With both refused and LiteLLM set the page gets `recorded`: the dictation goes on as a recording of what is not written yet, two minutes at the most, and its words come after the stop. The button's tip then adds why, on a touch screen the band. Without LiteLLM the dictation ends with the notice, and the page works another way for as long as the model rests (`liveOffUntil`).
+- With both refused and recordings on the page gets `recorded`: the dictation goes on as a recording of what is not written yet, two minutes at the most, and its words come after the stop. The button's tip then adds why, on a touch screen the band. Without recordings the dictation ends with the notice, and the page works another way for as long as the model rests (`liveOffUntil`).
 - The setup names `customVocabulary`: `WORDS`, common terms of development, and the project's name and key from the page. Without it "worktree" came out as "work tree". The languages are left empty: they are heard. The mode is not sent: `VERBATIM` is the default, and `SMART` rewrites the text and obeys commands said in it.
 - `gemini-4-live`, `gemini-3.8-live` and `gemini-3.1-flash-live-preview` do not fit: their text comes only after a pause, and they answer what is said.
 
@@ -57,15 +70,15 @@ BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's 
 
 **The end.** A second press sends `audioStreamEnd` and waits for the ready phrase, 3 s with a phrase open and 1 s without; when it does not come the interim text stays. The service stops by itself, telling the page `stopped`, at 9.5 minutes (Google ends a session at ten), after 30 s without any sound from the page, and at the two minutes of a recording. Another draft under the button, the message sent some other way or the field gone drops the dictation without the last words.
 
-**The log** has one line a dictation, never its text: the length of the sound, the model, the time to ready and to the last words, the tokens and the count of characters. A refusal is a line with Google's code and reason. The spend is in [`docs/tally/time.md`](../../tally/time.md#other-litellm-spend).
+**The log** has one line a dictation, never its text: the length of the sound, the model (or `as a recording`), the time to ready and to the last words, the tokens and the count of characters. A refusal is a line with Google's code and reason. The spend is in [`docs/tally/time.md`](../../tally/time.md#other-litellm-spend).
 
-## A recording through the classifier's LiteLLM
+## A recording, after the stop
 
-BTN-1391; the state's `dictation`, `dictationSettings` read live.
+BTN-1391, BTN-2379; the state's `dictation`. `recordingTarget` reads live where a recording goes: the classifier's LiteLLM with dictation's own model, or the user's server with its key, model and way.
 
 - **A press records** (`useRecording` in `web/src/pages/useRecording.ts`, the pure parts in `recording.ts`): `MediaRecorder` in `audio/webm;codecs=opus` or `audio/mp4` (Safari). A second press, two minutes (`MAX_RECORDING_MS`), sending or closing the chat stops it (a press before the browser gave the microphone calls it off), and the sound goes in base64 to `POST /api/dictation/transcribe` (`Dictation` in `src/dictation/transcribe.ts`, `docs/tally.md`); the text goes to the caret of the press, wherever it has moved by then. Firefox and iOS get the button in this mode, since they record.
 - **The model's hint and the log** (BTN-1905): the body carries `languages` — the interface's language and `navigator.languages` — and `ms`, the recording's length by the page's clock (`recordingDetailsOf`, either left out when malformed). `speakerLanguages` turns the tags into English names by their primary subtags, once each, at most five, English always last, and the prompt names them as the languages to expect, "another may occur too", so a German phrase of a Russian speaker stays German. The prompt also forbids writing a part as a close language (Ukrainian for Russian) and dropping a part in another language. No setting: the browser's language list is the speaker's own. Every recording logs one line, never its text: `dictation: audio/mp4, 81234 bytes, 12.3 s, <model>, answered in 2.4 s, 87 chars`; a failure logs the same head with its reason and the wait.
-- **A refusal** is a notice code (`dictation.*`) in the button's tip or [the band](#the-button) and, for the quota, an hour of the browser's recognition, five minutes after another failure (`fallbackUntil`); an empty or too long recording keeps the model.
+- **A refusal** is a notice code (`dictation.*`) in the button's tip or [the band](#the-button) and, for the quota, an hour of the browser's recognition, five minutes after another failure (`fallbackUntil`); a refused key has its own, `dictation.refusedKey`, with the way to the settings; an empty or too long recording keeps the model.
 
 ## The browser's recognition
 
@@ -78,4 +91,4 @@ BTN-1343, the pure parts in `web/src/pages/dictation.ts`: `SpeechRecognition` or
 
 ## dev:fake
 
-`?dictation=on` turns recordings on, `slow`, `quota` and `failed` answer late or refuse; `live` turns live dictation on without a real sound, with `liveSlow`, `liveQuota`, `liveKey`, `liveRecorded` and `liveLimit` (`web/src/live/fakeDictation.ts`). `npm run shot` gives Chromium a fake microphone; `--touch` shows the band of a refusal, which comes 2 s after the press.
+`?dictation=on` turns recordings on, `slow`, `quota` and `failed` answer late or refuse; `live` turns live dictation on without a real sound, with `liveSlow`, `liveQuota`, `liveKey`, `liveRecorded` and `liveLimit` (`web/src/live/fakeDictation.ts`). `npm run shot` gives Chromium a fake microphone; `--touch` shows the band of a refusal, which comes 2 s after the press. The settings have `?dictationSaved=`, `?dictationCheck=` and `?dictationModels=` ([setup-limits-accounts.md](../fake-states/setup-limits-accounts.md)).
