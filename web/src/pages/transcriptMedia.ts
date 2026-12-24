@@ -1,4 +1,6 @@
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { imageFrom } from './chatMedia.js'
+import { fileRef } from './feedFiles.js'
 import { fileName } from './feedLine.js'
 import type { Media } from './MediaViewer.js'
 import { failedTools } from './toolGroups.js'
@@ -20,6 +22,14 @@ export interface MediaUrls {
   shared(tool: string, index: number): string
   /** The browser's own address of a picture or a video the user just sent, by its name (an object URL of the chosen file). */
   local?(name: string): string | undefined
+  /** The session that holds a call or a sent file, by the call's id or the file's name; `''` — none yet. Without it no picture opens in a tab. */
+  holder?(key: string): string
+}
+
+/** Where a picture is held and what gives its address there (`TabMedia.from`). */
+interface Held {
+  by: string
+  from: (session: string) => string
 }
 
 export interface TranscriptMedia {
@@ -73,11 +83,14 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
   const items: Media[] = []
   const keys: string[] = []
   const paths: (string | undefined)[] = []
-  const add = (item: Media, key: string, path?: string): number => {
-    keys.push(keys.includes(key) ? `${key}#${keys.filter((each) => each === key || each.startsWith(`${key}#`)).length + 1}` : key)
+  const add = (item: Media, key: string, held: Held, path?: string): number => {
+    const own = keys.includes(key) ? `${key}#${keys.filter((each) => each === key || each.startsWith(`${key}#`)).length + 1}` : key
+    keys.push(own)
     paths.push(path)
-    return items.push(item) - 1
+    const session = urls.holder?.(held.by) ?? ''
+    return items.push(session === '' ? item : { ...item, tab: { ref: `${session}/${own}`, from: held.from(session) } }) - 1
   }
+  const ofCall = (tool: string, index: number): Held => ({ by: tool, from: (session) => imageFrom(session, tool, index) })
   const byTool = new Map<string, number[]>()
   const byFile = new Map<string, number>()
   const byShare = new Map<string, number>()
@@ -98,7 +111,7 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
       else {
         const name = line.text || toolTexts.get(line.tool) || fallback
         const source = [line.text, subjects.get(line.tool) ?? ''].find((each) => /[\\/]/.test(each))
-        const places = Array.from({ length: line.images ?? 0 }, (_, index) => add({ kind: 'image', name, url: urls.image(line.tool!, index) }, path === null ? `tool:${line.tool}/${index}` : sentKey(fileName(path)), source))
+        const places = Array.from({ length: line.images ?? 0 }, (_, index) => add({ kind: 'image', name, url: urls.image(line.tool!, index) }, path === null ? `tool:${line.tool}/${index}` : sentKey(fileName(path)), ofCall(line.tool!, index), source))
         if (path !== null) frames.push({ place: places[0]!, path, read: true })
         byTool.set(line.tool, places)
       }
@@ -121,7 +134,7 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
         : read !== undefined
           ? { kind, name, url: urls.image(read.tool, 0) }
           : { kind, name, url: urls.file(name), inbox: true }
-      const place = add(item, sentKey(name), file)
+      const place = add(item, sentKey(name), read !== undefined ? ofCall(read.tool, 0) : { by: name, from: (session) => fileRef({ session, name }) }, file)
       frames.push({ place, path: file, read: false })
       byFile.set(file, place)
     }
@@ -129,7 +142,9 @@ export function transcriptMedia(lines: FeedLine[], urls: MediaUrls, fallback: st
       line.share.files.forEach((file, index) => {
         const kind = sentKind(file)
         if (kind === null) return
-        byShare.set(`${line.tool}/${index}`, add({ kind, name: fileName(file), url: urls.shared(line.tool!, index) }, `share:${line.tool}/${index}`, file))
+        const tool = line.tool!
+        const name = fileName(file)
+        byShare.set(`${tool}/${index}`, add({ kind, name, url: urls.shared(tool, index) }, `share:${tool}/${index}`, { by: tool, from: (session) => fileRef({ session, tool, index, name }) }, file))
       })
     }
   }

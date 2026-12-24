@@ -52,6 +52,31 @@ describe('the viewer', () => {
   })
 })
 
+describe('from the viewer beside the chat (BTN-2387)', () => {
+  const tab = { ref: 's-1/tool:call/0', from: 'image/s-1/call/0' }
+  const items: Media[] = [{ kind: 'image', name: 'a.png', url: '/a.png' }, { kind: 'image', name: 'b.png', url: '/b.png', tab }]
+  const beside = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button.viewer__open')
+
+  it('takes the file on view, and only one a tab can open again', async () => {
+    const host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+    const onBeside = vi.fn()
+    const draw = (index: number) => act(async () => root.render(createElement(MediaViewer, { items, index, onIndex: () => {}, onClose: () => {}, onBeside })))
+    await draw(0)
+    expect(beside(host)).toBeNull()
+    await draw(1)
+    await act(async () => beside(host)!.click())
+    expect(onBeside).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  it('has no such button where there is no side panel', async () => {
+    const host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+    await view(host, items, 1)
+    expect(beside(host)).toBeNull()
+  })
+})
+
 describe('the viewer bar (BTN-1706)', () => {
   const three: Media[] = ['a.png', 'b.png', 'c.mp4'].map((name) => ({ kind: name.endsWith('.mp4') ? 'video' : 'image', name, url: `/${name}` }))
   const pill = (host: HTMLElement) => host.querySelector('.viewer__pill')

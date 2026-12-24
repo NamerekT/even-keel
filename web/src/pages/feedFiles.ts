@@ -85,12 +85,15 @@ export function sharedFile(share: Share, tool: string, index: number, session: s
 /** The tab of an HTML knows its path too: it goes to the session's browser once there is one. */
 export const fileTab = ({ ref, name, path }: ChatFile): ChatTab => ({ kind: 'file', ref, title: name, ...(fileKind(name) === 'html' && { file: { ref, path } }) })
 
+/** The tab that shows the file already: its own, or the page of the browser its HTML went to. */
+export const tabOfFile = (tabs: ChatTab[], file: Pick<ChatFile, 'ref'>): ChatTab | undefined => tabs.find((tab) => (tab.kind === 'file' ? tab.ref : tab.file?.ref) === file.ref)
+
 /** The chat the files belong to; `null` — a feed with no window around it: its files are only named or downloaded. */
 export interface ChatFilesState {
   shared(share: Share, tool: string, index: number): ChatFile
   sent(path: string): ChatFile
-  /** Shows a file beside the chat; it ends once its tab is there. */
-  open(file: ChatFile): Promise<void>
+  /** Shows a file beside the chat, at a place among the tabs; it ends once its tab is there. */
+  open(file: ChatFile, at?: number): Promise<void>
 }
 
 export const ChatFiles = createContext<ChatFilesState | null>(null)

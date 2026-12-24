@@ -674,6 +674,13 @@ video.viewer__media {
   justify-self: start;
 }
 
+.viewer__ways {
+  display: flex;
+  grid-column: 3;
+  justify-self: start;
+  gap: var(--space-8);
+}
+
 .viewer__step .icon {
   width: 1rem;
   height: 1rem;

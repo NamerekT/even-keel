@@ -9,7 +9,8 @@
 
 /* Over the narrow windows' own place for the panel (chatPanel.css). */
 .transcript__frame.transcript__frame--full[data-corner] > .side-panel {
-  position: static;
+  position: relative;
+  inset: auto;
   width: auto;
   border: 0;
   box-shadow: none;

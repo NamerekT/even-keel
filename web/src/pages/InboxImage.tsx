@@ -24,7 +24,7 @@ function useRetried(src: string, onGone?: () => void): { src: string; onError: (
 }
 
 /** The address with its attempt in the query, before a fragment such as `firstFrame`'s. */
-function retried(src: string, attempt: number): string {
+export function retried(src: string, attempt: number): string {
   const hash = src.indexOf('#')
   const [path, fragment] = hash === -1 ? [src, ''] : [src.slice(0, hash), src.slice(hash)]
   return `${path}${path.includes('?') ? '&' : '?'}retry=${attempt}${fragment}`

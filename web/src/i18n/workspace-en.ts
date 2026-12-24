@@ -567,6 +567,7 @@ export const cardEN: Messages['card'] = {
       next: 'Next',
       original: 'Open the file in a new tab',
       open: 'Open',
+      beside: 'Beside the chat',
       copyName: 'Click to copy the file name',
       zoom: 'Zoom in',
       whole: 'Fit',
