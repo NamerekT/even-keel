@@ -73,7 +73,11 @@ function insideMap(source: string, at: number): boolean {
   return false
 }
 
-describe('the design rules over web/src (docs/design/tokens.md, "Guards")', () => {
+// Four of the guards parse every page of `web/src`: under a second each alone, past vitest's default 5 s beside other
+// test files on a loaded host (EKR-264).
+const SCAN_TIMEOUT_MS = 60_000
+
+describe('the design rules over web/src (docs/design/tokens.md, "Guards")', { timeout: SCAN_TIMEOUT_MS }, () => {
   it('in-flow disclosures use Fold rather than native details', () => {
     expect(Object.keys(sources).filter((path) => /<details\b/.test(sources[path]!))).toEqual([])
   })

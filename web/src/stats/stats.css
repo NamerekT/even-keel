@@ -13,7 +13,9 @@
   min-width: 0;
 }
 
-.stats-section__head--fold { cursor: pointer; }
+.stats-section .stats-section__head { align-items: center; }
+/* As a line of text the title would stand higher than its toggle by the line's descent. */
+.stats-section__head > .ui-card__title { display: flex; }
 .stats-section .ui-fold { display: flex; flex-direction: column; }
 .stats-section .ui-fold__clip > .stats-section__body { padding-top: var(--space-12); }
 
@@ -27,10 +29,27 @@
   padding-block: var(--space-8);
   margin-block: calc(-1 * var(--space-8));
   background: var(--surface);
+  cursor: pointer;
 }
 
-.stats-section__head--fold:hover {
-  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+/* The head's own area reaches the card's edges, so the highlight has the card's corners and the whole folded card is pressed. */
+.stats-section__head--fold::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-6) * -1) calc(var(--space-16) * -1) 0;
+  z-index: -1;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.stats-section [data-open='false'] > .stats-section__head--fold::before {
+  bottom: calc(var(--space-6) * -1);
+  border-radius: var(--radius);
+}
+
+@media (hover: hover) {
+  .stats-section__head--fold:hover::before {
+    background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+  }
 }
 
 .stats-section__fold {
@@ -70,24 +89,28 @@
   font-size: var(--text-13);
 }
 
-.stats-section__head--fold {
-  flex-wrap: wrap;
-}
-
-.stats-section__head--fold > .rule-card__when {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
+/* A folded head is one line: the remark takes what is left of it, cut with an ellipsis, and goes where only a scrap would show. */
 .stats-section [data-open='false'] > .stats-section__head--fold {
   flex-wrap: nowrap;
 }
 
-.stats-section [data-open='false'] > .stats-section__head--fold > .rule-card__when {
-  flex-basis: 0;
+.stats-section [data-open='false'] > .stats-section__head--fold > .stats-remark {
+  flex: 1 1 0;
+  max-width: none;
+  container-type: inline-size;
+}
+
+.stats-section [data-open='false'] .stats-remark__text {
   overflow: hidden;
+  line-height: 24px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container (max-width: 120px) {
+  .stats-section [data-open='false'] .stats-remark__text {
+    display: none;
+  }
 }
 
 .sources {
@@ -915,10 +938,6 @@
 }
 
 @media (max-width: 640px) {
-  .stats-section [data-open='false'] > .stats-section__head--fold {
-    flex-wrap: wrap;
-  }
-
   .stats-section .stats-remark {
     flex-basis: 100%;
     max-width: 100%;

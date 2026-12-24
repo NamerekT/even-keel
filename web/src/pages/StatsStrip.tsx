@@ -5,7 +5,7 @@ import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { AnswerNotice, loadedData, useStatsAnswer, type Loaded } from '../stats/common.js'
 import { formatDuration, formatShare, formatUsd, weeklyLimit } from '../stats/format.js'
-import { chartData } from '../stats/history.js'
+import { chartData, knownLimit } from '../stats/history.js'
 import { ownRow, type OwnRow } from '../stats/ownRows.js'
 import { formatDay, formatRange, localDay, resolvePeriod } from '../stats/period.js'
 import { ClockIcon } from '../ui/icons.js'
@@ -47,12 +47,13 @@ export function useStrip(project: string, slot: number | null) {
     if (history === null) return null
     const index = history.projects.indexOf(project)
     const cells = history.cells.filter(([day, at]) => at === index && history.days[day]! >= range.from && history.days[day]! <= range.to)
-    const sum = (column: 2 | 3 | 4) => cells.reduce((total, cell) => total + cell[column], 0)
+    const sum = (column: 2 | 3) => cells.reduce((total, cell) => total + cell[column], 0)
+    const cost = sum(2)
     return {
-      cost: sum(2),
+      cost,
       sessions: sum(3),
-      limit: weeklyLimit(cells.length === 0 ? null : sum(4), range, history.limits),
-      days: chartData(history, range, 'day', 'cost', [project], new Map([[project, slot]])).buckets.map((each) => each.total),
+      limit: weeklyLimit(knownLimit(cells), cost, range, history.limits),
+      days: chartData(history, range, 'day', 'cost', [project], new Map([[project, slot]])).buckets.map((each) => each.total ?? 0),
       slot,
     }
   }, [history, project, slot, range.from])
@@ -78,7 +79,7 @@ export function StatsStrip({ project, strip: { loaded, summary, range, tasks }, 
             </div>
             <div>
               <dt>{t.strip.limit}</dt>
-              <dd title={summary.limit.share === null ? t.strip.noSnapshots : undefined}>
+              <dd title={summary.limit.share === null ? t.strip.noLimit : undefined}>
                 {summary.limit.share === null ? '—' : `${summary.limit.perWeek ? '≈ ' : ''}${formatShare(summary.limit.share)}`}
                 {summary.limit.from !== null && <span className="strip__since">{t.strip.since(formatDay(summary.limit.from, false))}</span>}
               </dd>

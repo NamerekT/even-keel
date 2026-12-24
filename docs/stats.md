@@ -81,12 +81,17 @@ The `/stats` page, its server and rule changes. The collector and the database t
   captioned rows under its number — within ×2, compared, skipped (the count; no estimate and not closed apart in its
   tip) — and the baseline tile its within ×2 the same way.
 - **Groups.** Overview (tiles, chart, sources, "Limits by account"), "Rule changes", time and quality ("Time and
-  estimates", "Checkpoint threshold"), then lists ("Tasks", "Stuck", "Steps"), with a larger gap between groups.
+  estimates", "Checkpoint threshold"), then lists ("Tasks", "Stuck", "Steps"), with a larger gap between groups:
+  48 px, 24 px up to 640 px wide, against 16 px inside a group.
+  A group none of whose sections has anything to show takes no place (`.stats-page__group:empty`).
   - "Rule changes" starts open; the other foldable sections start closed (`folds.ts`). The saved browser choice
     (`localStorage`, `even-keel.stats.open`) wins, an empty saved list too; picking a chart mark opens "Rule changes".
   - Every disclosure is the shared `Fold`, which animates closing as well as opening. Long header explanations live in
     `HelpTip`; counts and handwritten remarks stay visible folded. An open section's head stays under the page's header
     while the section is on the screen (BTN-2322), folded ones too: sticky only while open, it would leave the pointer.
+  - A section's head (`Section`, `common.tsx`) is title, count, "?", remark, centred on one line. Folded it is always one
+    line: the remark is cut with an ellipsis and hidden where less than 120 px is left for it; open, a phone gives it a
+    line of its own. The highlight fills the head to the card's edges, only where there is hover.
 - Model shares below 1% are grouped into "others" with a breakdown tip (each one's name and sum) and disclosure.
   Components in "Time and estimates" show the top 10 by task count, with the rest behind "Show all".
 - **No facts glued with `·`** (BTN-1384, the rule in `docs/design.md`). For example, "Spent stuck" shows its share as
@@ -167,6 +172,9 @@ The `/stats` page, its server and rule changes. The collector and the database t
     of 7d window snapshots (`limit_snapshots` start on 2026-10-03).
   - The tile holds one number and "since <day>": up to 7 covered days the sum of shares, more — the weekly average; no
     snapshots — "no data", not 0 (`weeklyLimit` in `web/src/stats/format.ts`).
+  - A share that is not known is `null` all the way from the query, never 0: spend with no known share (all of it on a
+    machine elsewhere) is "no data" in the tile and the strip, a dash in the tip of the "% of limit" chart, an empty
+    cell in the task table. A sum with some shares known counts those alone; 0 % is only a period without spend.
   - For a period longer than 7 days, the folded "Limits by account" section lists weekly window peaks, with full
     wrapping account names and separate closed/ongoing columns (`period.windows`, `limitAccounts`).
 
@@ -295,6 +303,12 @@ The `/stats` page, its server and rule changes. The collector and the database t
   takes hand sessions too.
 - **Even Keel projects** go under their key: sessions by task key, without a task — by the project folder of Even
   Keel's settings (without drive letter and case, with subfolders), as a "No task" row.
+- **On a machine elsewhere** (EKR-260) a session without a task goes by the project's folder on that machine, never by
+  the hub's: one path on two machines may be two projects. The folders are the machine's rows in `project_machines`
+  (`MachineNetwork.projectFolders`: the row's own folder, else the hub's folder name inside the machine's folder of
+  projects), kept in the hub's database, so a machine off the link, turned off in the project or revoked keeps its past
+  sessions under the key; one taken out of the project's list does not. In the queries and in `folderGroups` a path
+  begins with the machine's id, none for the hub's own (`placeKey`).
 - **The rest** go by folder group (`folderGroups`): a folder goes under the outermost folder from the data that
   contains it (not a sibling and not one containing an Even Keel project), the group is named by the last segment of
   its path; the desktop app's scratch folders are a single "App scratch" row.
@@ -303,10 +317,11 @@ The `/stats` page, its server and rule changes. The collector and the database t
   session: it takes the task and folder of its parent (`places` in `base-sql.ts`).
 - `stats.moves` (`{ "old folder": "new" }`) — folders that moved: the old one and its subfolders count under the new
   one, as do neighbouring worktrees like `<folder>-btn-7`; the new folder is the root of a group even if it is not in
-  the data. Inside an Even Keel project, what moved goes under its key.
+  the data. Inside an Even Keel project, what moved goes under its key; the new place of a machine's folder may be the
+  project's folder there or the hub's.
 - `stats.otherBelow` — folder groups (not Even Keel projects) cheaper than the threshold over all time are merged into
   "Other". 0 by default — off.
-- `stats.moves` and `stats.otherBelow` apply on the fly.
+- `stats.moves`, `stats.otherBelow` and the projects' folders on every machine apply on the fly, to all the history.
 
 ## URL (`web/src/stats/search.ts`)
 

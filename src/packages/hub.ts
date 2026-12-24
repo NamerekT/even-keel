@@ -12,8 +12,11 @@ import { withOverride } from './stdio.js'
 type TargetDeps = Pick<PackagesDeps, 'rules' | 'poolOf' | 'oauth' | 'refuseDeletes' | 'serverOverride'>
 type Route = { project: string; name: string; install: string; server: string }
 
-/** The route's target with its entry's placeholders still in it: `entry` is the target's entry before `substitute`. */
-function unfilledTarget(file: PackagesFile, deps: TargetDeps, route: Route): (Omit<GatewayTarget, 'entry'> & { entry: ServerEntry; values: Record<string, string> }) | null {
+/**
+ * The route's target with its entry's placeholders still in it: `entry` is the target's entry before `substitute`,
+ * `missing` — the variables its server needs and the pool lacks.
+ */
+function unfilledTarget(file: PackagesFile, deps: TargetDeps, route: Route): (Omit<GatewayTarget, 'entry'> & { entry: ServerEntry; values: Record<string, string>; missing: string[] }) | null {
   const project = route.project
   const record = file.packages[route.name]
   const server = record?.installs.find((each) => each.id === route.install)?.servers[route.server]
@@ -24,21 +27,28 @@ function unfilledTarget(file: PackagesFile, deps: TargetDeps, route: Route): (Om
   if (oauth) entry = withoutAuthorization(entry)
   const keys = keysOf(route.server, entry, deps.rules, deps.poolOf(project))
   const refuseDeletes = deps.refuseDeletes?.(project, route.server)
-  return { entry, values: keys.values, npm: server.npm?.name ?? null, env: keys.env, secrets: Object.values(keys.values), ...(oauth === undefined ? {} : { oauth }), ...(refuseDeletes === undefined ? {} : { refuseDeletes }) }
+  return { entry, values: keys.values, missing: keys.missing, npm: server.npm?.name ?? null, env: keys.env, secrets: Object.values(keys.values), ...(oauth === undefined ? {} : { oauth }), ...(refuseDeletes === undefined ? {} : { refuseDeletes }) }
 }
 
 export function packageTarget(file: PackagesFile, deps: TargetDeps, route: Route): GatewayTarget | null {
   const target = unfilledTarget(file, deps, route)
   if (target === null) return null
-  const { values, entry, ...rest } = target
+  const { values, entry, missing: _missing, ...rest } = target
   return { entry: substitute(entry, values), ...rest }
+}
+
+/** What the hub tells machines of the servers its gateway owns. */
+export interface HubOwned {
+  routes: string[]
+  /** By route, the variables its server needs and the hub lacks: only the hub can tell (EKR-258). A route with every key is left out. */
+  missing: Record<string, string[]>
 }
 
 /**
  * The routes of the projects' servers the hub's gateway owns: the hub publishes only these names to machines, never the
  * resolved targets holding its keys. A project's key pool copies the whole environment, so it is read once per project.
  */
-export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string[]): string[] {
+export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string[]): HubOwned {
   const pools = new Map<string, NodeJS.ProcessEnv>()
   const kept: TargetDeps = {
     rules: deps.rules,
@@ -47,7 +57,7 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
     ...(deps.refuseDeletes !== undefined && { refuseDeletes: deps.refuseDeletes }),
     ...(deps.serverOverride !== undefined && { serverOverride: deps.serverOverride }),
   }
-  const routes: string[] = []
+  const owned: HubOwned = { routes: [], missing: {} }
   for (const project of projects) {
     for (const [name, record] of Object.entries(file.packages)) {
       for (const install of record.installs) {
@@ -58,12 +68,15 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
           const url = typeof target.entry.url === 'string' ? substituteText(target.entry.url, target.values) : target.entry.url
           // The memory server is the hub's records, never a machine's (BTN-1029); the CI server its CI watches (BTN-2043).
           const hubOnly = isMemoryUrl(url) || isCiUrl(url) || isSecretsUrl(url)
-          if (hubOnly || (!isTasksUrl(url) && hubOwned(target))) routes.push(routeOf(project, name, install.id, server))
+          if (!hubOnly && (isTasksUrl(url) || !hubOwned(target))) continue
+          const route = routeOf(project, name, install.id, server)
+          owned.routes.push(route)
+          if (target.missing.length > 0) owned.missing[route] = target.missing
         }
       }
     }
   }
-  return routes
+  return owned
 }
 
 /** The hub's gateway owns tracker credentials, OAuth, tasks and memory; the machine only receives its route names. */
@@ -87,7 +100,11 @@ export class PackageHub {
   close(): Promise<void> { return this.gateway.close() }
   get hubOrigin(): string | undefined { return this.gateway.listening ? this.gateway.origin : undefined }
 
-  hubServers(): string[] {
+  owned(): HubOwned {
     return hubRoutes(this.deps.catalog(), this.deps, Object.keys(this.deps.repos))
+  }
+
+  hubServers(): string[] {
+    return this.owned().routes
   }
 }

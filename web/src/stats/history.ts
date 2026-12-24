@@ -1,4 +1,4 @@
-import type { StatsHistory } from '../../../src/stats/model.js'
+import type { StatsCell, StatsHistory } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
 import { PROJECT_SLOTS } from '../state.js'
 import { bucketOf, buckets as listBuckets, type DayRange, type Step } from './period.js'
@@ -19,10 +19,11 @@ export interface ChartSeries {
   slot: number | null
 }
 
+/** `null` — there was spend and none of it has a known limit share. */
 export interface ChartBucket {
   bucket: string
-  values: number[]
-  total: number
+  values: (number | null)[]
+  total: number | null
 }
 
 export interface ChartData {
@@ -106,23 +107,40 @@ export function chartData(
 
   const keys = listBuckets(range, step)
   const bucketIndex = new Map(keys.map((key, index) => [key, index]))
-  const rows = keys.map((bucket) => ({ bucket, values: series.map(() => 0), total: 0 }))
+  const rows = keys.map((bucket) => ({ bucket, values: series.map(emptySum), total: emptySum() }))
   const column = METRIC_COLUMN[metric]
   for (const cell of history.cells) {
     const name = history.projects[cell[1]]!
     if (!within(cell[0]) || !present.has(name)) continue
     const row = rows[bucketIndex.get(bucketOf(history.days[cell[0]]!, step))!]!
     const index = seriesIndex.get(name) ?? own.length
-    row.values[index]! += cell[column]
-    row.total += cell[column]
+    add(row.values[index]!, cell[column], cell[2])
+    add(row.total, cell[column], cell[2])
   }
-  for (const row of rows) {
-    row.values = row.values.map(tidy)
-    row.total = tidy(row.total)
-  }
-  return { series, buckets: rows }
+  return { series, buckets: rows.map((row) => ({ bucket: row.bucket, values: row.values.map(result), total: result(row.total) })) }
 }
 
-function tidy(value: number): number {
-  return Number(value.toFixed(4))
+/** The sum of the known limit shares; `null` — none is known. */
+export function knownLimit(cells: StatsCell[]): number | null {
+  const known = cells.flatMap((cell) => cell[4] ?? [])
+  return known.length === 0 ? null : known.reduce((sum, share) => sum + share, 0)
+}
+
+interface Sum {
+  value: number
+  known: boolean
+  unknown: boolean
+}
+
+const emptySum = (): Sum => ({ value: 0, known: false, unknown: false })
+
+function add(sum: Sum, value: number | null, cost: number): void {
+  if (value !== null) {
+    sum.value += value
+    sum.known = true
+  } else if (cost > 0) sum.unknown = true
+}
+
+function result(sum: Sum): number | null {
+  return sum.unknown && !sum.known ? null : Number(sum.value.toFixed(4))
 }

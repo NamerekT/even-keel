@@ -116,6 +116,20 @@ describe('folderGroups', () => {
     })
   })
 
+  it("keeps the groups of a machine's folders by its own projects and the hub's", () => {
+    const tracked = [...example, { key: 'EX', machine: 'far', dir: '/code/example' }]
+    const far = (raw: string) => ({ ...folder(raw), machine: 'far' })
+    const groups = folderGroups([folder('C:\\Code'), folder('C:\\Code\\example'), far('C:\\Code\\example-ex-3'), far('D:\\Work\\git\\example'), far('D:\\Work\\Tools\\forge'), folder('D:\\Work\\Tools')], tracked)
+    expect(Object.fromEntries(groups)).toEqual({
+      '/code': 'Code',
+      '/code/example': 'example',
+      'far/code/example-ex-3': 'EX',
+      'far/work/git/example': 'example',
+      'far/work/tools/forge': 'Tools',
+      '/work/tools': 'Tools',
+    })
+  })
+
   it('folds groups that cost less than the threshold in all, but never an Even Keel project', () => {
     const groups = folderGroups(
       [folder('D:\\Work\\Big', 60), folder('D:\\Docs\\notes', 20), folder('D:\\Docs\\notes\\a', 20), folder('D:\\Work\\tiny', 5), folder('D:\\Work\\git\\example', 1)],

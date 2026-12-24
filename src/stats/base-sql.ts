@@ -15,7 +15,9 @@ const TAIL = `), base as (
 )`
 
 // $1 Even Keel project keys, $2 their repository paths without drive, $3 time zone, $4 scope, $5 account or null,
-// $6 folders without drive and $7 their groups (folderGroups).
+// $6 folders without drive and $7 their groups (folderGroups). A path in $2 and $6 begins with the id of its machine
+// elsewhere, the hub's own has none (placeKey), so a folder is compared only with those of the session's machine; a
+// project comes once for each machine that has a folder of it.
 // A message belongs to the Even Keel project of its task key, a message without a task to the Even Keel project
 // whose repository holds its folder, anything else to the group of its folder. The folder is the one the session
 // started in, so a session that ran cd stays in one project. A session started in the temp folder of another
@@ -25,25 +27,30 @@ const TAIL = `), base as (
 // row and every folder group they were compared with, ~1.4 s of each query (BTN-2038).
 export const BASE = `
 with folders as materialized (
-  select f.project_dir, d.dir, substring(d.dir from '/jobs/([0-9a-f]{8})/tmp(?:/|$)') as job
-  from (select distinct project_dir from messages where project_dir is not null) f
+  select f.machine, f.project_dir, d.dir, substring(d.dir from '/jobs/([0-9a-f]{8})/tmp(?:/|$)') as job
+  from (
+    select distinct coalesce(ms.machine, '') as machine, m.project_dir
+    from messages m
+    left join sessions ms on ms.session_id = m.session_id
+    where m.project_dir is not null
+  ) f
   cross join lateral (
-    select lower(regexp_replace(replace(f.project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir
+    select f.machine || lower(regexp_replace(replace(f.project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir
   ) d
 ), started as materialized (
-  select fo.project_dir, p.task,
-    coalesce(lower(regexp_replace(replace(p.project_dir, '\\', '/'), '^[a-zA-Z]:', '')), fo.dir) as dir
+  select fo.machine, fo.project_dir, p.task,
+    coalesce(fo.machine || lower(regexp_replace(replace(p.project_dir, '\\', '/'), '^[a-zA-Z]:', '')), fo.dir) as dir
   from folders fo
   left join lateral (
     select ps.project_dir, coalesce(ps.launch_task, (
       select m.task from messages m where m.session_id = ps.session_id and m.task is not null order by m.at limit 1
     )) as task
     from sessions ps
-    where fo.job is not null and left(ps.session_id, 8) = fo.job
+    where fo.job is not null and left(ps.session_id, 8) = fo.job and coalesce(ps.machine, '') = fo.machine
     limit 1
   ) p on true
 ), places as materialized (
-  select e.project_dir, e.task,
+  select e.machine, e.project_dir, e.task,
     (
       select b.key from unnest($1::text[], $2::text[]) as b(key, dir)
       where e.dir = b.dir or starts_with(e.dir, b.dir || '/')
@@ -64,7 +71,7 @@ with folders as materialized (
     ) as project
   from message_costs_stored c
   left join sessions s on s.session_id = c.session_id
-  left join places pl on pl.project_dir = coalesce(s.project_dir, c.project_dir)
+  left join places pl on pl.machine = coalesce(s.machine, '') and pl.project_dir = coalesce(s.project_dir, c.project_dir)
   cross join lateral (select coalesce(pl.task, c.task) as task) t
   ${SCOPE}
 ${TAIL}`

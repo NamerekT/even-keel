@@ -68,7 +68,7 @@ Invariant 1: the dispatcher does not touch a session that has stopped. Below is 
     - Limits and packages hold the handoff as in exception 9; a move a restart cut keeps its reason and blockers.
 11. **A project chat goes to the archive** (BTN-1230, `docs/sessions/project-chats.md`): its session is stopped through its agent (`MachineChats.stop` → `stopIn`), in any state, mid-turn and waiting on a question too.
     - When: a day after the chat's last message or session action, or when the user hides it (Archive of the chat's ⋯ menu, BTN-1775).
-    - **An idle chat session** is stopped the same way with the chat staying active (BTN-1653, `docs/sessions/project-chats.md`, "An idle session"): when its cache went cold (`cold`), and when a chat session past the `chatSessions` ceiling comes up on its machine — then the machine's longest idle chats. Never one `starting`, `working` or `waiting`, never a chain session.
+    - **An idle chat session** is stopped the same way with the chat staying active (BTN-1653, `docs/sessions/project-chats.md`, "An idle session"): when its cache went cold (`cold`), and when a chat session past the `chatSessions` ceiling comes up on its machine — then the machine's longest idle chats. Never one `starting`, `working` or `waiting`, never one whose last message from the user has no answer yet, for up to five minutes (EKR-257), never a chain session.
     - A chat has no task. Its session's other touch is the user's own message from its window (`send` in `src/service/machine-chats.ts`), tried in this order:
       1. a call the session waits to have approved takes the message as its decision (BTN-1769, the first write below);
       2. a session that steers takes it into its live CLI (`Agent.reply`);

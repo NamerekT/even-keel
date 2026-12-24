@@ -261,6 +261,21 @@ describe("standardsRefusal", { timeout: slow }, () => {
     expect(await standardsRefusal(repo, "main", [design])).toBeNull();
   });
 
+  it("counts files not committed yet before a merge, new and changed, and only commits at a turn's end (EKR-256)", async () => {
+    const screens = { ...design, files: ["screens/**/*.tsx"] };
+    write(repo, "screens/New.tsx", "x", base + 5 * hour);
+    expect(await standardsRefusal(repo, "main", [screens])).toContain("`screens/New.tsx`");
+    expect(await standardsRefusal(repo, "main", [screens], true)).toBeNull();
+
+    git("add", ".");
+    expect(await standardsRefusal(repo, "main", [screens])).toContain("`screens/New.tsx`");
+    git("reset", "-q");
+    rmSync(join(repo, "screens"), { recursive: true });
+
+    write(repo, "src/a.ts", "c", base + 5 * hour);
+    expect(await standardsRefusal(repo, "main", [{ ...design, files: ["src/*.ts"] }])).toContain("`src/a.ts`");
+  });
+
   it("speaks of no answers for a document without questions, and is done with the shots (BTN-2396)", async () => {
     write(repo, "docs/plain.md", "# Plain\n\nNo blue.\n");
     write(repo, "web/plain/a.css", "x", base + 5 * hour);

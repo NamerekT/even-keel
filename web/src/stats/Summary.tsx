@@ -45,7 +45,7 @@ function PeriodTiles({ period }: { period: StatsPeriod }) {
   const range = rangeOf(period)
   const change = costChange(current.cost, previous.cost)
   const days = dayCount(range)
-  const limit = weeklyLimit(current.limit, range, period.limits)
+  const limit = weeklyLimit(current.limit, current.cost, range, period.limits)
   const share = (part: number) => (current.cost > 0 ? (part / current.cost) * 100 : null)
   const stamp = stampOf(current, previous)
 

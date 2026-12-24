@@ -106,7 +106,7 @@ export const statsEN: Messages['stats'] = {
       own: 'Fixes and carries',
       ownNote: (fixes: number, carries: number) =>
         `${fixes} ${forms('fix', 'fixes')(fixes)} of a red branch, ${carries} ${forms('carry', 'carries')(carries)}`,
-      noLimit: 'no data: no limit snapshots in the period',
+      noLimit: 'no data: limit share unknown',
       from: (day: string) => `from ${day}`,
       to: (day: string) => `to ${day}`,
       perWeek: (span: string) => `weekly average${span && ` ${span}`}`,

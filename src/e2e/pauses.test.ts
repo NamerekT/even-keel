@@ -59,19 +59,21 @@ describe('a chain that starts paused on what only the user can fix', { timeout: 
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
   })
 
-  it('pauses for a package lacking its key and goes on by itself once the key is set', async () => {
+  // `gitlab` — a server whose deletes Protection guards: the hub owns it with no key too (EKR-258).
+  it.each(['example', 'gitlab'])('pauses for a package lacking its key and goes on by itself once the key is set: %s', async (name) => {
     const server = await mcpServer()
     try {
       run.board.add('ABC-1')
       run.agent.script('ABC-1', commitAndMerge())
       await run.start()
       const url = `http://127.0.0.1:${(server.http.address() as AddressInfo).port}/mcp`
-      await run.post('packages/server', { name: 'example', server: { type: 'http', url, headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' } }, project: PROJECT_ID })
-      await run.until(() => run.service.packages.unready(PROJECT_ID).includes('example'), 'the package installed without its key')
+      await run.post('packages/server', { name, server: { type: 'http', url, headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' } }, project: PROJECT_ID })
+      await run.until(() => run.service.packages.unready(PROJECT_ID).includes(name), 'the package installed without its key')
+      await run.until(() => run.service.packages.view().projects[PROJECT_ID]!.cells[name]!.problems.some((problem) => problem.kind === 'noKey' && problem.variables.includes('EXAMPLE_TOKEN')), 'the missing key named')
       await run.startChain(PROJECT_ID)
 
       await run.pass(60_000)
-      expect(chain()).toMatchObject({ paused: true, error: { code: 'chain.packagesNotReady', params: expect.objectContaining({ packages: ['example'] }) } })
+      expect(chain()).toMatchObject({ paused: true, error: { code: 'chain.packagesNotReady', params: expect.objectContaining({ packages: [name] }) } })
       expect(launches()).toEqual([])
 
       await run.post('packages/key', { name: 'EXAMPLE_TOKEN', value: 'token-1' })

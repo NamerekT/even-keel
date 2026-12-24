@@ -541,7 +541,7 @@ export const ru = {
     label: (project: string, days: number) => `Расход ${project} за ${days} дней`,
     cost: 'Деньги',
     limit: 'В недельных лимитах',
-    noSnapshots: 'снимков лимита за 30 дней нет',
+    noLimit: 'нет данных: доля лимита за эти 30 дней неизвестна',
     since: (day: string) => ` с ${day}`,
     sessions: 'Сессии',
     median: 'Медианная задача',

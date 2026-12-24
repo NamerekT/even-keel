@@ -190,10 +190,13 @@ async function remoteAtHead(git: Git, workdir: string, remote: string, branch: s
   return listed.code === 0 && head.code === 0 && at !== '' && at === head.out.trim()
 }
 
-/** Throws when the branch changes a guarded file since `base`, or git cannot tell which files it changes. */
+/**
+ * Throws when the branch changes a guarded file since `base`, or git cannot tell which files it changes. Without `-z`
+ * git quotes a non-ASCII path, without `--no-renames` it names a moved file only by its new place (EKR-263).
+ */
 async function holdOutsider(git: Git, workdir: string, base: string, task: string): Promise<void> {
-  const diff = await git(workdir, ['diff', '--name-only', `${base}...HEAD`])
-  const files = diff.code === 0 ? guardedFiles(diff.out.split(/\r?\n/).filter((line) => line.trim() !== '')) : null
+  const diff = await git(workdir, ['diff', '--name-only', '--no-renames', '-z', `${base}...HEAD`])
+  const files = diff.code === 0 ? guardedFiles(diff.out.split('\0').filter(Boolean)) : null
   if (files !== null && files.length === 0) return
   throw new NoticeError(outsiderHold(task, files ?? [], true, files === null ? diff.out : undefined))
 }

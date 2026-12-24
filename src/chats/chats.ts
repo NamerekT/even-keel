@@ -19,11 +19,12 @@ import {
   cut,
   keptTitleOf,
   lastAtOf,
-  lastMessageOf,
+  lastWordOf,
   NAME_CHARS,
   roomFor,
   sortActive,
   stateOf,
+  unansweredOf,
   unsentOf,
   withSaid,
   type ChatCard,
@@ -129,6 +130,8 @@ const STOP_SEEN_MS = 2 * 60 * 1000
 export class ProjectChats {
   /** The chats whose first session is being launched. */
   private readonly starting = new Set<string>()
+  /** The chats with a message on its way into their session, by the count of them: a resume takes seconds (EKR-257). */
+  private readonly sending = new Map<string, number>()
   /** The chats going on in a new session now (`renew`). */
   private readonly moving = new Set<string>()
   /** The chats whose session was stopped as idle (BTN-1653), with the time of the stop. */
@@ -290,6 +293,8 @@ export class ProjectChats {
     const prompt = unsent ?? (chat.sessionId === null ? this.firstPrompt(chat, chat.handover, said, language) : said)
     if (!this.running(chat)) await this.makeRoom(chat, machine)
     this.idled.delete(id)
+    // Before the delivery: the answer may come before the launch returns.
+    const sentAt = this.deps.now().toISOString()
     let sessionId: string
     if (chat.sessionId === null) {
       this.starting.add(id)
@@ -309,7 +314,9 @@ export class ProjectChats {
     const text = message.text.trim() === '' ? files.join('\n') : plainNotes(message.text)
     const kept = this.deps.store.get(id) ?? chat
     // The words of a message sent again are in the record already.
-    const words = unsent !== null ? {} : { first: chat.first ?? cut(text), said: withSaid(chat.said, text), last: { from: 'user' as const, text: cut(text), at } }
+    const words = unsent !== null
+      ? { last: chat.last && { ...chat.last, at: sentAt } }
+      : { first: chat.first ?? cut(text), said: withSaid(chat.said, text), last: { from: 'user' as const, text: cut(text), at: sentAt } }
     const next: ChatRecord = {
       ...kept,
       sessionId,
@@ -402,7 +409,12 @@ export class ProjectChats {
    */
   private async sendTo(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string, how?: 'typed' | 'restart'): Promise<string> {
     const hub = how === undefined && this.deps.hubMail?.elsewhere(machine) === true ? this.deps.hubMail : undefined
-    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }), ...(how !== undefined && { signIn: how }) })
+    this.sending.set(chat.id, (this.sending.get(chat.id) ?? 0) + 1)
+    const sent = await services.chats.send(chat.project, chat.id, { ...startOf(chat, prompt), ...(hub !== undefined && { hubMail: true as const }), ...(how !== undefined && { signIn: how }) }).finally(() => {
+      const left = this.sending.get(chat.id)! - 1
+      if (left === 0) this.sending.delete(chat.id)
+      else this.sending.set(chat.id, left)
+    })
     if (typeof sent === 'string') return sent
     if (hub === undefined) throw new Error(`the machine ${machine} left a message of ${chat.id} to a mailbox the hub does not keep for it`)
     hub.post(chat.id, sent.mailbox, prompt)
@@ -624,12 +636,14 @@ export class ProjectChats {
         await this.archive(chat.id, { anyway: true }).catch((error: unknown) => this.deps.log(`chats: ${chat.id} did not go to the archive: ${messageOf(error)}`))
         continue
       }
-      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now, this.deps.cardAsked(chat.id)) === 'cold') await this.stopIdle(chat, 'its cache went cold')
+      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now, this.deps.cardAsked(chat.id)) === 'cold' && !this.unanswered(chat)) await this.stopIdle(chat, 'its cache went cold')
       const title = await this.titleOf(chat)
-      const last = lastMessageOf(view) ?? chat.last
+      // A message sent while the title was read is in the record by now and must not give way to an older one.
+      const kept = this.deps.store.get(chat.id) ?? chat
+      const last = lastWordOf(kept, view, now)
       const pending = view !== undefined && view.feed.length > 0 ? null : chat.pending
-      if (title === chat.title && lastAt === chat.lastAt && pending === chat.pending && JSON.stringify(last) === JSON.stringify(chat.last)) continue
-      this.deps.store.put({ ...(this.deps.store.get(chat.id) ?? chat), title, last, lastAt, pending })
+      if (title === chat.title && lastAt === chat.lastAt && pending === chat.pending && JSON.stringify(last) === JSON.stringify(kept.last)) continue
+      this.deps.store.put({ ...kept, title, last, lastAt: lastAtOf(kept, view), pending })
       this.deps.changed()
     }
   }
@@ -701,6 +715,12 @@ export class ProjectChats {
     return view !== undefined && view.lamp !== 'finished'
   }
 
+  /** The user's message is on its way into the chat's session or has no answer yet: the session is not stopped (EKR-257). */
+  private unanswered(chat: ChatRecord): boolean {
+    // The sweep holds the records it began with: one of them may have got a message since.
+    return this.sending.has(chat.id) || unansweredOf(this.deps.store.get(chat.id) ?? chat,this.viewOf(chat), this.deps.now())
+  }
+
   /**
    * Before a session of `chat` comes up on `machine`: stops the machine's longest idle chat sessions over the
    * `chatSessions` ceiling (BTN-1653, exception 11). A stop that fails is a line in the log; the launch goes on.
@@ -708,7 +728,7 @@ export class ProjectChats {
   private async makeRoom(chat: ChatRecord, machine: string): Promise<void> {
     const live = this.deps.store.active().filter((other) => other.id !== chat.id && other.machine === machine && this.running(other))
     const ceiling = this.deps.ceiling()
-    const cards = live.map((other) => ({ id: other.id, state: this.cardOf(other).state, lastAt: lastAtOf(other, this.viewOf(other)) }))
+    const cards = live.map((other) => ({ id: other.id, state: this.cardOf(other).state, lastAt: lastAtOf(other, this.viewOf(other)), unanswered: this.unanswered(other) }))
     for (const id of roomFor(cards, ceiling)) {
       const other = live.find((each) => each.id === id)!
       await this.stopIdle(other, `${chat.id} starts on its machine past the ceiling of ${ceiling} live chat sessions`)
@@ -737,8 +757,8 @@ export class ProjectChats {
   private putArchived(chat: ChatRecord, successor: string | null): void {
     this.idled.delete(chat.id)
     const view = this.viewOf(chat)
-    const now = this.deps.now().toISOString()
-    this.deps.store.put({ ...chat, last: lastMessageOf(view) ?? chat.last, lastAt: lastAtOf(chat, view), archivedAt: now, successor, pending: null })
+    const now = this.deps.now()
+    this.deps.store.put({ ...chat, last: lastWordOf(chat, view, now), lastAt: lastAtOf(chat, view), archivedAt: now.toISOString(), successor, pending: null })
     this.deps.log(`chats: ${chat.id} of ${chat.project} went to the archive${successor === null ? '' : `, continued by ${successor}`}`)
     this.deps.archived?.(chat.id, successor)
   }

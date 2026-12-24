@@ -105,7 +105,7 @@ export const statsRU = {
       own: 'Починки и переносы',
       ownNote: (fixes: number, carries: number) =>
         `${fixes} ${forms('починка', 'починки', 'починок')(fixes)} красной ветки, ${carries} ${forms('перенос', 'переноса', 'переносов')(carries)}`,
-      noLimit: 'нет данных: снимков лимита за период нет',
+      noLimit: 'нет данных: доля лимита неизвестна',
       from: (day: string) => `с ${day}`,
       to: (day: string) => `по ${day}`,
       perWeek: (span: string) => `в среднем за неделю${span && ` ${span}`}`,

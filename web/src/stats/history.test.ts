@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StatsHistory } from '../../../src/stats/model.js'
-import { OTHER, chartData, dayCosts, firstDay, heatLevel, projectColors, projectTotals } from './history.js'
+import { OTHER, chartData, dayCosts, firstDay, heatLevel, knownLimit, projectColors, projectTotals } from './history.js'
 
 const history: StatsHistory = {
   at: '2026-10-03T12:00:00.000Z',
@@ -104,5 +104,39 @@ describe('chartData', () => {
     expect(limit.buckets[0]!.total).toBe(1)
     const sessions = chartData(history, { from: '2026-10-03', to: '2026-10-03' }, 'day', 'sessions', null, colors, 6)
     expect(sessions.buckets[0]!.total).toBe(3)
+  })
+
+  describe('with shares not known', () => {
+    const week = { from: '2026-09-28', to: '2026-10-03' }
+    const partly: StatsHistory = {
+      ...history,
+      cells: [
+        [0, 0, 10, 2, null],
+        [0, 2, 4, 1, 1.5],
+        [1, 0, 6, 1, null],
+        [2, 0, 0, 1, null],
+      ],
+    }
+
+    it('keeps the bucket unknown instead of zero, a day without spend stays zero', () => {
+      const days = chartData(partly, week, 'day', 'limit', null, colors, 6)
+      expect(days.series.map((each) => each.key)).toEqual(['BTN', 'GAME'])
+      expect(days.buckets.map((each) => each.values)).toEqual([[null, 1.5], [0, 0], [null, 0], [0, 0], [0, 0], [0, 0]])
+      expect(days.buckets.map((each) => each.total)).toEqual([1.5, 0, null, 0, 0, 0])
+    })
+
+    it('sums the known shares of a longer bucket', () => {
+      const cells: StatsHistory['cells'] = [[0, 0, 10, 2, null], [1, 0, 6, 1, 2]]
+      const [bucket] = chartData({ ...history, cells }, week, 'week', 'limit', null, colors, 6).buckets
+      expect(bucket).toMatchObject({ values: [2], total: 2 })
+    })
+  })
+})
+
+describe('knownLimit', () => {
+  it('sums the known shares, null when none is known', () => {
+    expect(knownLimit([[0, 0, 10, 2, null], [1, 0, 6, 1, 2], [2, 0, 6, 1, 0.5]])).toBe(2.5)
+    expect(knownLimit([[0, 0, 10, 2, null]])).toBeNull()
+    expect(knownLimit([])).toBeNull()
   })
 })

@@ -1,11 +1,11 @@
 import pg from 'pg'
-import type { AccountSpend, AccountTokens, PeriodQuery, ReaderSettings, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from './model.js'
+import type { AccountSpend, AccountTokens, PeriodQuery, ProjectFolder, ReaderSettings, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail, TrackedFolder } from './model.js'
 import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
 import { SharesRefresh, type SharesRefreshOptions } from './shares-refresh.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
-import { folderGroups, repoTail } from './model.js'
+import { folderGroups, placeKey, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
 import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
@@ -108,10 +108,16 @@ order by account, resets_at`
 
 // Summed per raw folder first: normalizing every message's folder cost ~1.3 s (BTN-2038).
 const FOLDERS = `
-select lower(regexp_replace(replace(project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir, min(project_dir) as raw,
+select machine, lower(regexp_replace(replace(project_dir, '\\', '/'), '^[a-zA-Z]:', '')) as dir, min(project_dir) as raw,
   coalesce(sum(cost), 0) as cost
-from (select project_dir, sum(cost) as cost from message_costs_stored where project_dir is not null group by 1) f
-group by 1`
+from (
+  select coalesce(s.machine, '') as machine, c.project_dir, sum(c.cost) as cost
+  from message_costs_stored c
+  left join sessions s on s.session_id = c.session_id
+  where c.project_dir is not null
+  group by 1, 2
+) f
+group by 1, 2`
 
 // $8 first day, $9 last day, both local and inclusive; $10 project labels or null for all.
 // The previous period is as long and ends the day before $8.
@@ -450,6 +456,8 @@ export class StatsReader {
      * reader only reads them.
      */
     writer?: Pick<SharesRefreshOptions, 'writer' | 'log' | 'accounts'>,
+    /** The projects' folders on the machines elsewhere, those off the link too (EKR-260). */
+    private readonly elsewhere: () => ProjectFolder[] = () => [],
   ) {
     this.attribution = writer === undefined ? null : new Attribution({
       ...writer,
@@ -506,9 +514,12 @@ export class StatsReader {
     return Object.keys(this.projects())
   }
 
-  private get dirs(): string[] {
-    const projects = this.projects()
-    return Object.keys(projects).map((key) => repoTail(projects[key]!))
+  /** The projects' folders on every machine, the hub's own first. */
+  private get tracked(): Required<TrackedFolder>[] {
+    return [
+      ...Object.entries(this.projects()).map(([key, folder]) => ({ key, machine: '', dir: repoTail(folder) })),
+      ...this.elsewhere().map(({ key, machine, folder }) => ({ key, machine, dir: repoTail(folder) })),
+    ]
   }
 
   history(filter: StatsFilter): Promise<StatsAnswer<StatsHistory>> {
@@ -703,10 +714,10 @@ export class StatsReader {
       base: (sql, filter, extra) => this.query(pool, sql, filter, extra),
       plain: (sql, params) => pool.query<Row>(sql, params).then((result) => result.rows),
       places: async () => {
-        const { dirs, labels } = await this.groups(pool)
+        const { keys, dirs, folders, labels } = await this.attributionInputs(pool)
         return {
-          tracked: this.keys.map((key, index) => ({ key, dir: this.dirs[index]! })),
-          folders: dirs.map((dir, index) => ({ dir, label: labels[index]! })),
+          tracked: keys.map((key, index) => ({ key, dir: dirs[index]! })),
+          folders: folders.map((dir, index) => ({ dir, label: labels[index]! })),
         }
       },
     }
@@ -723,8 +734,9 @@ export class StatsReader {
   }
 
   private async attributionInputs(pool: pg.Pool): Promise<AttributionInputs> {
-    const { dirs, labels } = await this.groups(pool)
-    return { keys: this.keys, dirs: this.dirs, folders: dirs, labels }
+    const tracked = this.tracked
+    const { dirs, labels } = await this.groups(pool, tracked)
+    return { keys: tracked.map(({ key }) => key), dirs: tracked.map(({ machine, dir }) => placeKey(machine, dir)), folders: dirs, labels }
   }
 
   /**
@@ -744,13 +756,12 @@ export class StatsReader {
     return (await this.mark.value) === attributionKey(inputs)
   }
 
-  private groups(pool: pg.Pool): Promise<Folders> {
+  private groups(pool: pg.Pool, tracked: TrackedFolder[]): Promise<Folders> {
     const { moves, otherBelow } = this.statsConfig()
-    const key = JSON.stringify([this.projects(), moves, otherBelow])
+    const key = JSON.stringify([tracked, moves, otherBelow])
     if (this.folders !== null && this.folders.key === key && Date.now() - this.folders.at < CACHE_MS) return this.folders.groups
-    const tracked = this.keys.map((each, index) => ({ key: each, dir: this.dirs[index]! }))
-    const groups = pool.query<{ dir: string; raw: string; cost: string | number }>(FOLDERS).then((result) => {
-      const folders = result.rows.map((row) => ({ dir: row.dir, raw: row.raw, cost: Number(row.cost) }))
+    const groups = pool.query<{ machine: string; dir: string; raw: string; cost: string | number }>(FOLDERS).then((result) => {
+      const folders = result.rows.map((row) => ({ machine: row.machine, dir: row.dir, raw: row.raw, cost: Number(row.cost) }))
       const found = folderGroups(folders, tracked, moves, otherBelow)
       return { dirs: [...found.keys()], labels: [...found.values()] }
     })
@@ -760,7 +771,7 @@ export class StatsReader {
   }
 
   private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>): Promise<StatsAnswer<T>> {
-    key = `${JSON.stringify([this.projects(), this.statsConfig(), this.testProjects()])}|${key}`
+    key = `${JSON.stringify([this.projects(), this.elsewhere(), this.statsConfig(), this.testProjects()])}|${key}`
     const now = Date.now()
     for (const [each, entry] of this.cache) if (now >= entry.until) this.cache.delete(each)
     const hit = this.cache.get(key)

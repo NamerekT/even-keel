@@ -32,7 +32,7 @@ export function mapHistory(rows: Row[], accounts: Row[], limits: Row[], tracked:
     projectIndex.get(String(row.project))!,
     round(number(row.cost), 4),
     number(row.sessions),
-    round(number(row.limit_share), 3),
+    row.limit_share == null ? null : round(number(row.limit_share), 3),
   ])
   return { at: at.toISOString(), accounts: accounts.map((row) => String(row.account)), tracked, projects, days, cells, limits: coverage(limits) }
 }

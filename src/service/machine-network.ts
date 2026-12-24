@@ -47,6 +47,8 @@ export class MachineNetwork {
   private pools = new Map<string, string[]>()
   /** By project, every machine of its list, turned on or off; `undefined` until the first `refresh`. */
   private listed: Map<string, string[]> | undefined
+  /** The pool rows of the machines elsewhere, each with the machine's folder of projects, as `refresh` last read them. */
+  private placed: Array<{ machine: string; project: string; folder: string | null; root: string | null }> = []
   private machineNames: Record<string, string> = {}
   private revokedAtById: Record<string, number> = {}
   /** The own machine and the joined ones, in the hub's order, as `refresh` last read them; `live` drops the revoked. */
@@ -177,6 +179,17 @@ export class MachineNetwork {
     return Math.max(1, (this.listed.get(project) ?? []).filter((machine) => live.has(machine)).length)
   }
 
+  /**
+   * The projects' folders on the machines elsewhere (EKR-260), as `refresh` last read them from the hub's database: a
+   * machine off the link, turned off in the project or revoked keeps its own, since the stats count its past sessions.
+   */
+  projectFolders(): Array<{ machine: string; project: string; folder: string }> {
+    return this.placed.flatMap(({ machine, project, folder: named, root }) => {
+      const folder = this.folderOf(project, named, root)
+      return folder === undefined ? [] : [{ machine, project, folder }]
+    })
+  }
+
   /** The hub's name of each machine it ever had, the own one and the revoked ones too, as `refresh` last read them. */
   names(): Record<string, string> {
     return this.machineNames
@@ -253,7 +266,7 @@ export class MachineNetwork {
     this.colorsById = machineColors(machines)
     this.paletteById = machineColors(machines.map(({ id }) => ({ id })))
     this.kindsById = Object.fromEntries(machines.filter((record) => record.id !== own && record.about !== null).map((record) => [record.id, kindOf(record.about)]))
-    const { rows } = await this.options.db.query<{ project_id: string; machine_id: string; enabled: boolean }>('select project_id, machine_id, enabled from project_machines order by machine_id')
+    const { rows } = await this.options.db.query<{ project_id: string; machine_id: string; enabled: boolean; folder: string | null }>('select project_id, machine_id, enabled, folder from project_machines order by machine_id, project_id')
     const pools = new Map<string, string[]>()
     const listed = new Map<string, string[]>()
     for (const row of rows) {
@@ -262,6 +275,8 @@ export class MachineNetwork {
     }
     this.pools = pools
     this.listed = listed
+    const roots = new Map(machines.map((record) => [record.id, record.about?.root ?? null]))
+    this.placed = rows.filter((row) => row.machine_id !== own).map((row) => ({ machine: row.machine_id, project: row.project_id, folder: row.folder, root: roots.get(row.machine_id) ?? null }))
     this.options.poolCounted?.()
     await this.keepLevels()
   }

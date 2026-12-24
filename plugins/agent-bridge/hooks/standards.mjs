@@ -5,9 +5,9 @@
 // `.temp/shot/` has pictures newer than the last such change and `.temp/<document>-check.md`, newer than the pictures,
 // answers every question of the document's section "The check"; without questions the pictures
 // are enough. A standard is `{ doc, files, except, shots }`, the masks relative to the repository's root.
-import { execFile } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { changedFiles } from "./changes.mjs";
 
 const READS = new Set(["Read", "read", "view", "read_file"]);
 const EDITS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit", "edit", "write", "multiedit", "create", "str_replace", "apply_patch", "patch"]);
@@ -235,12 +235,6 @@ export function wantsPullRequest(message) {
   return PULL_REQUEST_LINE.test(last.trim());
 }
 
-function git(cwd, args) {
-  return new Promise((resolve) => {
-    execFile("git", args, { cwd, encoding: "utf8", windowsHide: true }, (error, stdout) => resolve(error ? null : stdout));
-  });
-}
-
 const mtime = (file) => {
   try {
     return statSync(file).mtimeMs;
@@ -288,15 +282,15 @@ function lacking(root, standard, changed) {
 
 /**
  * The text that stops the merge of the branch at `root` into `main` (`pull` — in PR mode, the turn that hands it to its
- * pull request) while a standard with `shots` whose files the branch changed lacks its shots or answers, or null. A
- * git that cannot tell lets the merge go.
+ * pull request) while a standard with `shots` whose files the branch changed lacks its shots or answers, or null.
+ * Before a merge the files not committed yet count too (`changedFiles`); a turn's end commits nothing more. A git that
+ * cannot tell lets the merge go.
  */
 export async function standardsRefusal(root, main, standards, pull = false) {
   const checked = (standards ?? []).filter((standard) => standard.shots);
   if (checked.length === 0) return null;
-  const diff = await git(root, ["diff", "--name-only", `${main}...HEAD`]);
-  if (diff === null) return null;
-  const changed = diff.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
+  const changed = await changedFiles(root, main, !pull);
+  if (changed === null) return null;
   const held = checked.map((standard) => ({ standard, lines: lacking(root, standard, changed) })).filter(({ lines }) => lines.length > 0);
   if (held.length === 0) return null;
   const parts = held.flatMap(({ standard, lines }) => lines.map((line) => `- \`${standard.doc}\`: ${line}`));

@@ -218,19 +218,25 @@ export function Section({
   busy?: boolean
   children: ReactNode
 }) {
-  const scribble = remark ? <span className="stats-remark">{remark}</span> : null
+  const notes = (
+    <>
+      {aside}
+      {help && <HelpTip text={help} />}
+      {remark && <span className="stats-remark"><span className="stats-remark__text">{remark}</span></span>}
+    </>
+  )
   if (fold === undefined) return (
     <section className="ui-card stats-section" aria-busy={busy}>
-      <CardHead title={title}>{help && <HelpTip text={help} />}{aside}{scribble}</CardHead>
+      <CardHead className="stats-section__head" title={title}>{notes}</CardHead>
       <div className="stats-section__body">{children}</div>
     </section>
   )
   return (
     <section className={fold.open ? 'ui-card stats-section' : 'ui-card stats-section stats-section--folded'} aria-busy={busy}>
       <Fold open={fold.open} onOpenChange={fold.onToggle} summary={title} summaryClassName="stats-section__fold"
-        header={(toggle) => <CardHead className="stats-section__head--fold" title={toggle} onClick={(event) => {
+        header={(toggle) => <CardHead className="stats-section__head stats-section__head--fold" title={toggle} onClick={(event) => {
           if (!(event.target as HTMLElement).closest('button')) fold.onToggle(!fold.open)
-        }}>{help && <HelpTip text={help} />}{aside}{scribble}</CardHead>}
+        }}>{notes}</CardHead>}
       >
         <div className="stats-section__body">{children}</div>
       </Fold>

@@ -87,6 +87,21 @@ describe('stored attribution', () => {
     expect((await db.query(sql, [...params(), [], 'machine-far'])).rows).toEqual([])
   })
 
+  it('stores a response of a machine elsewhere by the folder on that machine (EKR-260)', async () => {
+    const inputs = { ...INPUTS, keys: ['BTN', 'XYZ'], dirs: ['/projects/even-keel', 'far-machine/projects/even-keel'], folders: ['far-machine/work/app'], labels: ['Far app'] }
+    await db.exec(`insert into sessions (session_id, account, machine) values ('far', 'a@far-machine', 'far-machine'), ('far-app', 'a@far-machine', 'far-machine')`)
+    await message('f1', 'far', 'D:\\Projects\\even-keel', null)
+    await message('f2', 'far-app', 'D:\\Work\\App', null)
+    await db.exec(SESSION_FOLDERS)
+    await syncPrices(db)
+    await refreshAttribution(client, inputs)
+    const stored = (await rows(`${ATTRIBUTED_BASE} ${READ}`, inputs)) as { message_id: string; project: string }[]
+    expect(stored).toEqual(await rows(`${BASE} ${READ}`, inputs))
+    const projects = Object.fromEntries(stored.map((row) => [row.message_id, row.project]))
+    expect(projects).toMatchObject({ p1: 'BTN', f1: 'XYZ', f2: 'Far app' })
+    expect(projects.w1).not.toBe('Far app')
+  })
+
   it('leaves a query that does not start with BASE as it is', () => {
     expect(attributed('select 1')).toBe('select 1')
   })

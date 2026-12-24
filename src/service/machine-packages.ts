@@ -61,6 +61,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     // The hub's own machine follows Even Keel's own marketplace; a machine on the network (`planFirst`) the hub's installs (BTN-1689).
     hub: ctx.planFirst !== true,
     hubServers: () => ctx.brief.hubServers(),
+    hubMissing: () => ctx.brief.hubMissing(),
     file: join(ctx.stateDir, 'packages.json'),
     cache: join(ctx.stateDir, 'packages'),
     envFile: join(dataHome, '.env'),

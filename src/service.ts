@@ -205,6 +205,7 @@ const context = {
   get intakeTemplateHits() { return intakeTemplateHits },
   get keepWarm() { return keepWarm },
   get machineLink() { return machineLink },
+  get machineLinked() { return machineLinked },
   get machineChanged() { return machineChanged },
   get keyOrganizations() { return keyOrganizations },
   get keySpend() { return keySpend },

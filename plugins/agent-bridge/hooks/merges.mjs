@@ -1,6 +1,7 @@
 // Whether a Bash command merges the session's task branch, which in a chain session is its merge into main,
 // the project's check run before that merge, and what the session is told when the check stops it.
 import { execFile, spawn } from "node:child_process";
+import { changedFiles } from "./changes.mjs";
 import { ruleStandards } from "./rule-gate.mjs";
 import { standardsRefusal } from "./standards.mjs";
 
@@ -34,6 +35,23 @@ export function mergesBranch(command, branch) {
       return rest.some((token) => token === branch || token.endsWith(`/${branch}`)) && !rest.some((token) => CONTROL.has(token));
     });
 }
+
+/** Whether a part of the command is a `git … commit`; the word after `merge`, as in its message, does not count. */
+function commits(command) {
+  return String(command ?? "")
+    .split(PARTS)
+    .some((part) => {
+      const tokens = tokensOf(part);
+      const git = tokens.findIndex(isGit);
+      if (git < 0) return false;
+      return tokens.slice(git + 1).find((token) => token === "commit" || token === "merge") === "commit";
+    });
+}
+
+const APART =
+  "Even Keel did not let this command run: it commits and merges at once, and this task comes from an issue by someone " +
+  "outside the project, whose files Even Keel looks at before the merge. Nothing of the command ran. Commit first, then " +
+  "run the merge on its own, in a separate command.\n";
 
 /** The text that sends the session back: the failed command, its code and the tail of its output. */
 export function refusal(command, code, output) {
@@ -89,7 +107,8 @@ export function runCommand(command, cwd, timeoutMs = COMMAND_TIMEOUT_MS) {
  * Once every command passed, `report` tells Even Keel the tree they passed on (EKR-103): only that report counts main
  * as checked after the push. A worktree with changes to tracked files is no tree of a commit, so it is not reported.
  * A task from an outsider's issue (`check.outsider`, BTN-1207) sends the branch's changed files to `held`, Even Keel's
- * answer of those it holds; any, or no answer, refuses the merge for a person to look at.
+ * answer of those it holds; any, or no answer, refuses the merge for a person to look at. Such a task's merge in one
+ * command with a commit is refused too (EKR-256): the command may write a file and commit it after the look.
  */
 export async function mergeRefusal(command, cwd, checkOf, report = async () => {}, held = async () => null) {
   if (!String(command ?? "").includes("merge")) return null;
@@ -101,6 +120,7 @@ export async function mergeRefusal(command, cwd, checkOf, report = async () => {
   if (check.outsider === true) {
     const outsider = await outsiderRefusal(root, check.main, held);
     if (outsider !== null) return outsider;
+    if (commits(command)) return APART;
   }
   const standards = await standardsRefusal(root, check.main, [...(check.standards ?? []), ...ruleStandards(root, check.rules)]);
   if (standards !== null) return standards;
@@ -113,10 +133,7 @@ export async function mergeRefusal(command, cwd, checkOf, report = async () => {
 }
 
 async function outsiderRefusal(root, main, held) {
-  const diff = await new Promise((resolve) => {
-    execFile("git", ["diff", "--name-only", `${main}...HEAD`], { cwd: root, encoding: "utf8", windowsHide: true }, (error, stdout) => resolve(error ? null : stdout));
-  });
-  const files = diff === null ? null : diff.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
+  const files = await changedFiles(root, main, true);
   const answer = files === null ? null : await Promise.resolve(held(files)).catch(() => null);
   if (Array.isArray(answer) && answer.length === 0) return null;
   const named = Array.isArray(answer) ? answer.map((file) => `- \`${file}\``).join("\n") : "- (Even Keel or git could not tell which ones)";

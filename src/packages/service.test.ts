@@ -47,6 +47,44 @@ describe('hub server routes', () => {
     await Promise.all([machine.close(), hub.close(), packages.close()])
   })
 
+  describe('a tracker server guarded from deletes (EKR-258)', () => {
+    const problemsOf = (packages: Packages) => packages.view().projects.project!.cells['tools@example']!.problems
+    const noKeys = (packages: Packages) => problemsOf(packages).filter((problem) => problem.kind === 'noKey')
+
+    async function guarded(entry: ServerEntry, pool: NodeJS.ProcessEnv, trackers: PackagesDeps['rules']['trackers'] = []) {
+      const { packages, deps, plugin, file } = fixture()
+      const rules = { aliases: {}, trackers }
+      plugin('1.0.0', 'workitems', entry)
+      await packages.install('tools@example')
+      const hub = new PackageHub({ ...deps, rules, catalog: () => loadPackages(file)!, poolOf: () => pool, refuseDeletes: () => 'Example' })
+      const machine = (elsewhere: boolean) => new Packages({ ...deps, rules, hub: !elsewhere, hubServers: () => hub.owned().routes, hubMissing: () => hub.owned().missing })
+      const [own, elsewhere] = [machine(false), machine(true)]
+      onTestFinished(async () => void (await Promise.all([own.close(), elsewhere.close(), hub.close(), packages.close()])))
+      return { hub, own, elsewhere }
+    }
+    const remote: ServerEntry = { url: 'https://example.com/mcp', headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' } }
+
+    it('is told without its key, on the hub and on a machine elsewhere, until the hub gets the key', async () => {
+      const pool: NodeJS.ProcessEnv = {}
+      const { hub, own, elsewhere } = await guarded(remote, pool)
+      expect(hub.owned().routes).toHaveLength(1)
+      expect(noKeys(own)).toEqual([{ kind: 'noKey', variables: ['EXAMPLE_TOKEN'] }])
+      expect(own.unready('project')).toEqual(['tools@example'])
+      expect(noKeys(elsewhere)).toEqual([{ kind: 'noKey', variables: ['EXAMPLE_TOKEN'] }])
+      pool.EXAMPLE_TOKEN = 'fake-hub-key'
+      expect(hub.owned().routes).toHaveLength(1)
+      expect(noKeys(own)).toEqual([])
+      expect(noKeys(elsewhere)).toEqual([])
+    })
+
+    it('names only the variables the hub lacks of a stdio tracker server', async () => {
+      const tracker = { server: 'tools', variables: ['EXAMPLE_URL', 'EXAMPLE_TOKEN'], ready: (env: NodeJS.ProcessEnv) => Boolean(env.EXAMPLE_URL && env.EXAMPLE_TOKEN) }
+      const { hub, own } = await guarded({ command: 'example-server' }, { EXAMPLE_URL: 'https://secret.example.com' }, [tracker])
+      expect(noKeys(own)).toEqual([{ kind: 'noKey', variables: ['EXAMPLE_TOKEN'] }])
+      expect(JSON.stringify(hub.owned())).not.toContain('secret.example.com')
+    })
+  })
+
   it('publishes secret-free paths for every retained install and follows the hub pool live', async () => {
     const { packages, deps, plugin, file, reload } = fixture()
     const pool: NodeJS.ProcessEnv = { EXAMPLE_TOKEN: 'fake-hub-key' }

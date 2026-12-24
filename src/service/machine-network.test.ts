@@ -154,6 +154,19 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     expect(await network.foldersOf(LAPTOP)).toEqual([{ project: ABC, folder: '/home/example/work/abc', enabled: false }])
   })
 
+  it("names the projects' folders on the machines elsewhere without a query, off the link and after a revoke too (EKR-260)", async () => {
+    const LAPTOP = '99999999-9999-4999-8999-999999999999'
+    const { db, network } = await started()
+    expect(network.projectFolders()).toEqual([])
+    await network.refresh()
+    expect(network.connected(LAPTOP)).toBe(false)
+    expect(network.projectFolders()).toEqual([{ machine: LAPTOP, project: ABC, folder: '/home/example/work/abc' }])
+    await db.query('update project_machines set folder = null where machine_id = $1', [LAPTOP])
+    await db.query('update machines set about = $2, revoked_at = 1 where id = $1', [LAPTOP, JSON.stringify(ABOUT)])
+    await network.refresh()
+    expect(network.projectFolders()).toEqual([{ machine: LAPTOP, project: ABC, folder: '/home/example/projects/example' }])
+  })
+
   it("keeps the address the window issues a string with, and names a machine issued without a name by its host at the join", async () => {
     const { network, settings } = await started()
     const invite = await network.invite('  ', '127.0.0.1')

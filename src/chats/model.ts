@@ -177,17 +177,19 @@ export interface LiveChat {
   id: string
   state: ChatState
   lastAt: string
+  /** `unansweredOf`, or a message is on its way into the session. */
+  unanswered?: boolean
 }
 
 /**
  * The live chats of a machine to stop so that one more fits under `ceiling` (BTN-1653): the idle ones, the longest idle
- * first; fewer, none at all, when the rest work or wait — the ceiling never holds a chat back.
+ * first; fewer, none at all, when the rest work, wait or owe an answer — the ceiling never holds a chat back.
  */
 export function roomFor(live: readonly LiveChat[], ceiling: number): string[] {
   const over = live.length + 1 - ceiling
   if (over <= 0) return []
   return live
-    .filter((chat) => !BUSY.has(chat.state))
+    .filter((chat) => !BUSY.has(chat.state) && chat.unanswered !== true)
     .sort((a, b) => Date.parse(a.lastAt) - Date.parse(b.lastAt))
     .slice(0, over)
     .map((chat) => chat.id)
@@ -212,7 +214,40 @@ export function archiveDue(lastAt: string, now: Date): boolean {
   return now.getTime() - Date.parse(lastAt) >= ARCHIVE_AFTER_MS
 }
 
-type StateView = Pick<SessionView, 'lamp' | 'asking' | 'ask' | 'waitingFor' | 'startupDialog' | 'apiErrorKind' | 'cache' | 'lastActivityAt' | 'cutOff'>
+type WordsView = Pick<SessionView, 'feed' | 'ask' | 'lastActivityAt' | 'startedAt'>
+
+/** The user wrote `message` less than `BOOT_WAIT_MS` ago, or the session that has nothing yet came up less than that ago. */
+function recent(message: ChatMessage, view: WordsView | undefined, now: Date): boolean {
+  const booted = view !== undefined && view.feed.length === 0 ? Date.parse(view.startedAt) : 0
+  return now.getTime() - Math.max(Date.parse(message.at), booted) < BOOT_WAIT_MS
+}
+
+/**
+ * The record's last message is the user's and the session's transcript does not hold it yet (EKR-257): between a send
+ * and its turn the session looks idle. No longer than `BOOT_WAIT_MS`, so a message that got lost holds nothing for good.
+ */
+function untaken(chat: Pick<ChatRecord, 'last'>, view: WordsView | undefined, now: Date): boolean {
+  if (chat.last?.from !== 'user' || !recent(chat.last, view, now)) return false
+  const seen = lastMessageOf(view)
+  return seen === null || (seen.from !== 'ask' && Date.parse(chat.last.at) > Date.parse(seen.at))
+}
+
+/** The chat's last message: its session's, unless the user's newer one has not reached the transcript (`untaken`). */
+export function lastWordOf(chat: Pick<ChatRecord, 'last'>, view: WordsView | undefined, now: Date): ChatMessage | null {
+  return untaken(chat, view, now) ? chat.last : (lastMessageOf(view) ?? chat.last)
+}
+
+/**
+ * The user's last message has no answer yet (EKR-257): its session is not stopped, however idle its lamp, which lags
+ * behind the turn. It ends with the answer, the turn's end or `BOOT_WAIT_MS`.
+ */
+export function unansweredOf(chat: Pick<ChatRecord, 'last'>, view: (WordsView & Pick<SessionView, 'turnEnded'>) | undefined, now: Date): boolean {
+  if (untaken(chat, view, now)) return true
+  const last = lastMessageOf(view)
+  return last?.from === 'user' && view?.turnEnded !== true && recent(last, view, now)
+}
+
+type StateView = WordsView & Pick<SessionView, 'lamp' | 'asking' | 'waitingFor' | 'startupDialog' | 'apiErrorKind' | 'cache' | 'cutOff'>
 
 /**
  * A turn a restart broke off (`SessionView.cutOff`, EKR-192) waits for the user whatever its cache: the chat is never
@@ -227,12 +262,13 @@ export function stateOf(chat: Pick<ChatRecord, 'sessionId' | 'archivedAt' | 'las
   if (cardAsked) return 'waiting'
   if (view === undefined) {
     // The launch can finish before the machine publishes its first session view.
-    return chat.last?.from === 'user' && now.getTime() - Date.parse(chat.last.at) < BOOT_WAIT_MS ? 'starting' : 'cold'
+    return untaken(chat, view, now) ? 'starting' : 'cold'
   }
   if (view.asking || view.ask !== null || view.waitingFor !== null || view.startupDialog !== null || view.cutOff === true) return 'waiting'
   if (view.lamp === 'working') return 'working'
   if (view.lamp === 'limit' || view.lamp === 'error') return 'error'
   if (view.apiErrorKind !== null && view.apiErrorKind !== 'transient') return 'error'
+  if (untaken(chat, view, now)) return view.feed.length === 0 ? 'starting' : 'working'
   if (view.cache !== null) return Date.parse(view.cache.until) > now.getTime() ? 'answered' : 'cold'
   const at = view.lastActivityAt
   return at !== null && now.getTime() - Date.parse(at) < COLD_AFTER_MS ? 'answered' : 'cold'
@@ -311,7 +347,7 @@ export const chatRefOf = (chat: ChatRecord): ChatRef => {
 
 /** `raisedAt` — the moment the active list goes by; an archived chat is in no such list and has its last event. */
 export function cardOf(chat: ChatRecord, view: SessionView | undefined, starting: boolean, now: Date, raisedAt = chat.lastAt, cardAsked = false): ChatCard {
-  const last = (chat.archivedAt === null ? lastMessageOf(view) : null) ?? chat.last
+  const last = chat.archivedAt === null ? lastWordOf(chat, view, now) : chat.last
   const state = stateOf(chat, view, starting || (chat.pending !== null && chat.sessionId === null), now, cardAsked)
   return {
     id: chat.id,
