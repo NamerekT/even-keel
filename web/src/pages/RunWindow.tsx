@@ -36,7 +36,7 @@ export function RunWindow({ state, project, note, waits, queueWait, error }: Pro
           <TrackerFixButtons state={state} project={project} error={error} />
         </div>
       )}
-      {note !== null && <div className="run-window__part run-window__part--note">{note}</div>}
+      {note !== null && <div className="run-window__part run-window__part--state">{note}</div>}
       {waits.map((wait, index) => (
         <div key={`${wait.kind}-${index}`} className="run-window__part">
           <ChainWaits project={project} waits={[wait]} className="run-window__text" />

@@ -26,7 +26,7 @@
   color: var(--error-fg);
 }
 
-.run-window__part--note {
+.run-window__part--state {
   gap: var(--space-2);
   background: var(--surface);
   color: var(--fg);
