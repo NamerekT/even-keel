@@ -4,6 +4,7 @@ import type { TranscriptImage } from '../sessions/entry.js'
 import type { ResponseRow, SessionInfo, SessionRows, SubagentRows, TurnRow } from './db.js'
 import { errorV1 } from './errors-v2.js'
 import { blobFile } from './home.js'
+import { nestedCalls } from './execute-calls.js'
 import type { MessageRow, PartRow } from './transcript.js'
 
 /**
@@ -73,17 +74,20 @@ export function rowsV2(db: DatabaseSync, sessionId: string, results: boolean): S
   const messages = stored.map(({ id, type, seq, at, data, cwd }): MessageRow => ({ id, seq, at, data: messageData(type, data, cwd, at) }))
   const prompts = stored.flatMap(({ id, type, at, data }): PartRow[] => (type === 'user' ? [promptPart(id, at, data)] : []))
   const shell = `json_extract(p.data, '$.name') in ('bash', 'shell')`
+  const program = `json_extract(p.data, '$.name') = 'execute'`
   const parts = db
     .prepare(
       `${PARTS} select p.message, p.ordinal, p.at, json_remove(p.data, '$.native', '$.state.content', '$.state.metadata') as data,
               case when ${results ? '1' : shell} then ${results ? TEXTS : `substr(${TEXTS}, -4000)`} end as output,
               case when ${shell} then json_extract(p.data, '$.state.metadata.exit') end as exit,
+              case when ${program} then json_extract(p.data, '$.state.metadata.toolCalls') end as calls,
+              case when ${program} and json_extract(p.data, '$.state.metadata.error') then substr(${TEXTS}, 1, 4000) end as failure,
               json_extract(p.data, '$.state.metadata.evenKeel.mail') as mail,
               (select count(*) from json_each(p.data, '$.state.content') c where ${IMAGE_WHERE}) as images
          from parts p order by p.message, p.ordinal`,
     )
     .all({ session: sessionId }) as unknown as StoredPart[]
-  return { messages, parts: [...prompts, ...parts.map((part) => partRow(part, results))], stamp: stampV2(db, sessionId) }
+  return { messages, parts: [...prompts, ...parts.flatMap((part) => partRows(part, results))], stamp: stampV2(db, sessionId) }
 }
 
 interface StoredPart {
@@ -93,36 +97,48 @@ interface StoredPart {
   data: string
   output: string | null
   exit: number | null
+  /** The calls the program of `execute` made, as JSON. */
+  calls: string | null
+  /** Why that program failed: its state is `completed` all the same. */
+  failure: string | null
   mail: string | null
   images: number
 }
 
-/** A part as 1.x writes it: the tool's name and call under its keys, the output as text, the times inside the state. */
-function partRow({ message, ordinal, at, data, output, exit, mail, images }: StoredPart, results: boolean): PartRow {
+/**
+ * A part as 1.x writes it: the tool's name and call under its keys, the output as text, the times inside the state; the
+ * program of `execute` — as the calls it made (`nestedCalls`).
+ */
+function partRows({ message, ordinal, at, data, output, exit, calls, failure, mail, images }: StoredPart, results: boolean): PartRow[] {
   const row = { id: `${message}:${String(ordinal).padStart(6, '0')}`, message, at, images }
   const part = json(data)
-  if (part.type !== 'tool') return { ...row, data }
+  if (part.type !== 'tool') return [{ ...row, data }]
   const state = object(part.state)
   const time = object(part.time)
   const error = object(state.error)
-  return {
-    ...row,
-    data: JSON.stringify({
-      type: 'tool',
-      tool: part.name,
-      callID: part.id,
-      state: {
-        // A call the model is still writing has its input as unfinished text.
-        status: state.status === 'streaming' ? 'pending' : state.status,
-        input: typeof state.input === 'object' ? state.input : {},
-        ...(typeof error.message === 'string' ? { error: error.message } : {}),
-        ...(output === null ? {} : results ? { output } : { outputTail: output }),
-        ...(exit === null ? {} : { exitCode: exit }),
-        ...(mail === null ? {} : { metadata: { evenKeel: { mail } } }),
-        time: { start: time.ran ?? time.created, end: time.completed },
-      },
-    }),
+  const refusal = failure ?? error.message
+  const call = {
+    type: 'tool',
+    tool: part.name,
+    callID: part.id,
+    state: {
+      // A call the model is still writing has its input as unfinished text.
+      status: state.status === 'streaming' ? 'pending' : failure === null ? state.status : 'error',
+      input: typeof state.input === 'object' ? state.input : {},
+      ...(typeof refusal === 'string' ? { error: refusal } : {}),
+      ...(output === null ? {} : results ? { output } : { outputTail: output }),
+      ...(exit === null ? {} : { exitCode: exit }),
+      ...(mail === null ? {} : { metadata: { evenKeel: { mail } } }),
+      time: { start: time.ran ?? time.created, end: time.completed },
+    },
   }
+  // The pictures belong to the part's own id, which one call of the program keeps.
+  return nestedCalls(call, calls).map((each, index) => ({
+    ...row,
+    id: `${row.id}:${String(index).padStart(3, '0')}`,
+    images: each.callID === part.id ? images : 0,
+    data: JSON.stringify(each),
+  }))
 }
 
 /** A prompt has no parts of its own: its text and the label of a posted line are on the message. */
