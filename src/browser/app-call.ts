@@ -101,6 +101,9 @@ export type AppUp =
 /** A session's chat as the app's page names it: a task's key is not unique among the projects. */
 export const chatKey = (project: string, chat: string): string => `${project}/${chat}`
 
+/** A session's tab in the app as the app's page names it (`AgentTabs` of `bridge.d.ts`). */
+export const agentTabId = (chat: string, name: string): string => `agent:${chat}/${name}`
+
 export const callerKey = ({ project, task, chat }: Caller): string => chatKey(project, task ?? chat ?? '')
 
 export const callerOfScope = ({ project, task, chat }: TasksScope): Caller => ({ project: project ?? '', ...(task !== null && { task }), ...(chat !== undefined && { chat }) })

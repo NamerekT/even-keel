@@ -86,6 +86,8 @@ export interface BrowsersDeps {
   context?: (project: string, downloadsPath: string) => Promise<BrowserContext>
   /** The callers whose tabs in the desktop app show page files of this machine, as `callerKey`. */
   shownElsewhere?: () => ReadonlySet<string>
+  /** A tab came, one a page opened too: the desktop app shows it itself. */
+  onTab?: (caller: Caller, tab: Tab, tabs: OwnerTabs) => void
 }
 
 type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'installed' | 'close'>
@@ -629,6 +631,7 @@ export class Browsers {
       this.keep(browser, caller, `popup-${number}`, popup, guard)
       tab.note(`the page opened a new tab: popup-${number}`)
     })
+    this.deps.onTab?.(caller, tab, tabs)
     return tab
   }
 

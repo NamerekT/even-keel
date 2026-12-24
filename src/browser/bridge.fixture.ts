@@ -16,8 +16,8 @@ export interface BridgedBrowser {
   close(): Promise<void>
 }
 
-/** The headless shell behind the bridge, a page at a time, as the desktop app's debugger gives them. */
-export async function bridgedBrowser(engine: string): Promise<BridgedBrowser> {
+/** The headless shell behind the bridge, a page at a time, as the desktop app's debugger gives them; `downloads` — where the files of the pages go, none — nowhere. */
+export async function bridgedBrowser(engine: string, downloads?: string): Promise<BridgedBrowser> {
   const dir = mkdtempSync(join(tmpdir(), 'even-keel-bridge-'))
   const child = spawn(engine, ['--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
@@ -77,6 +77,7 @@ export async function bridgedBrowser(engine: string): Promise<BridgedBrowser> {
       waiting.delete(id)
       return error === undefined ? resolve(result) : reject(new Error(error.message))
     }
+    if (method === 'Browser.downloadWillBegin' || method === 'Browser.downloadProgress') return bridge.download(method.slice('Browser.'.length) as 'downloadProgress', params)
     if (sessionId === undefined) {
       const { targetInfo, sessionId: session, targetId } = params as { targetInfo?: { targetId: string; type: string }; sessionId: string; targetId?: string }
       if (method === 'Target.attachedToTarget' && targetInfo?.type === 'page' && bridging && !strangers.has(targetInfo.targetId)) {
@@ -92,6 +93,7 @@ export async function bridgedBrowser(engine: string): Promise<BridgedBrowser> {
     if (method === 'Target.attachedToTarget') under.set(String(params.sessionId), root)
     roots.get(root)?.heard(method, params, sessionId === root ? undefined : sessionId)
   })
+  if (downloads !== undefined) await send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads, eventsEnabled: true })
   await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
   bridging = true
   return {
