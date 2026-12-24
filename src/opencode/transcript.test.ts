@@ -99,9 +99,12 @@ describe('foldSession', () => {
       tool('c1', 'npm test', { status: 'completed', outputTail: 'Tests  1 failed', exitCode: 1 }),
       tool('c2', 'git status', { status: 'completed', outputTail: 'clean', exitCode: 0 }),
       tool('c3', 'npm test', { status: 'running' }),
+      tool('c4', 'npx tsc --noEmit; ls', { status: 'completed', outputTail: 'a'.repeat(4000), exitCode: 0 }),
     ]
     const ended = foldSession([prompt, message('msg_02', 2, step({ input: 10 }))], parts, Infinity, true).feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
-    expect(ended).toEqual([{ failed: true, tail: 'Tests  1 failed' }, { failed: false }, undefined])
+    expect(ended.slice(0, 3)).toEqual([{ failed: true, tail: 'Tests  1 failed', found: expect.anything() }, { failed: false }, undefined])
+    // The output's beginning is not kept, so the silence of its compiler proves nothing (BTN-2418).
+    expect(ended[3]).toEqual({ failed: false, tail: 'a'.repeat(4000), found: { 'tsc-types': { doubt: true } } })
   })
 
   it('reads the checkpoint, the pull request and NO CHANGES from the last text', () => {

@@ -148,10 +148,17 @@ describe('RolloutFold', () => {
   it('adds a failed line after a call that failed, in a whole transcript only', () => {
     const failed = item({ id: 'exec-2', type: 'CommandExecution', command: ['pwsh', '-Command', 'npm test'], status: 'failed', exit_code: 1, aggregated_output: 'FAIL a.test.ts\n' })
     expect(fold([failed], true).summary().feed.map(({ at: _, ...value }) => value)).toEqual([
-      { kind: 'tool', text: 'Shell npm test', detail: 'npm test', name: 'Shell', tool: 'exec-2', ended: { failed: true, tail: 'Exit code 1\nFAIL a.test.ts' } },
+      { kind: 'tool', text: 'Shell npm test', detail: 'npm test', name: 'Shell', tool: 'exec-2', ended: { failed: true, tail: 'Exit code 1\nFAIL a.test.ts', found: expect.anything() } },
       { kind: 'failed', text: 'Exit code 1\nFAIL a.test.ts', tool: 'exec-2' },
     ])
     expect(fold([failed]).summary().feed.map((value) => value.kind)).toEqual(['tool'])
+  })
+
+  it('tells no output of a call from an empty one: only the second is a silent check (BTN-2418)', () => {
+    const ran = (output: Record<string, unknown>) =>
+      fold([item({ id: 'exec-3', type: 'CommandExecution', command: ['bash', '-lc', 'npx tsc --noEmit | tail -3; ls'], status: 'completed', exit_code: 0, ...output })], true).summary().feed[0]!.ended
+    expect(ran({})).toEqual({ failed: false })
+    expect(ran({ aggregated_output: '' })).toEqual({ failed: false, tail: '', found: {} })
   })
 
   it("puts each call's output on its tool line only when results are asked for (BTN-1879)", () => {
@@ -182,7 +189,7 @@ describe('RolloutFold', () => {
     const test = item({ id: 'exec-1', type: 'CommandExecution', command: ['pwsh', '-Command', 'npm test'], status: 'failed', exit_code: 1, aggregated_output: 'Tests  1 failed\n' })
     const status = item({ id: 'exec-2', type: 'CommandExecution', command: ['pwsh', '-Command', 'git status'], status: 'completed', exit_code: 0, aggregated_output: 'clean\n' })
     const ended = (whole: boolean) => fold([test, status], whole).summary().feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
-    expect(ended(true)).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed' }, { failed: false }])
+    expect(ended(true)).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed', found: expect.anything() }, { failed: false }])
     expect(ended(false)).toEqual([undefined, undefined])
   })
 

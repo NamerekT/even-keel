@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { FeedLine, RunningCommand } from '../../../src/sessions/feed.js'
+import { checkOf } from '../../../src/sessions/checks.js'
+import type { FeedLine,RunningCommand } from '../../../src/sessions/feed.js'
 import { checkBlocks, checkRuns, withEnded, type FeedChecks, type RunsNow } from './checkRuns.js'
 
 const now = (call: string): RunsNow => ({ live: true, turning: true, call })
@@ -16,21 +17,20 @@ const call = (tool: string, minute: number, detail: string, extra: Partial<FeedL
 
 const lines0 = (minute: number) => `2026-01-01T10:${String(minute).padStart(2, '0')}:00.000Z`
 
-const checks: FeedChecks = {
-  'npm test': { kinds: ['test'], runners: [] },
-  'npm run verify': { kinds: ['types', 'test'], runners: ['tsc-types', 'vitest'] },
-  'npx vitest run src/e2e 2>&1 | tail': { kinds: ['e2e'], runners: ['vitest'] },
-}
+const scripts = { test: 'vitest run', verify: 'tsc --noEmit && vitest run' }
+const checks: FeedChecks = Object.fromEntries(
+  ['npm test', 'npm run verify', 'npx vitest run src/e2e 2>&1 | tail'].map((command) => [command, checkOf(command, { checks: [], scripts })!]),
+)
 
 describe('checkRuns', () => {
-  it('makes a run of each kind of a check call, none of other calls', () => {
+  it('makes a run of each kind of a check call with an outcome of its own (BTN-2418), none of other calls', () => {
     const lines = [
       call('a', 1, 'git status', { took: 100, ended: { failed: false } }),
-      call('b', 2, 'npm run verify', { took: 9_000, ended: { failed: true, tail: 'error TS1' } }),
+      call('b', 2, 'npm run verify', { took: 9_000, ended: { failed: true, tail: 'error TS1:' } }),
     ]
     expect(checkRuns(lines, checks, IDLE)).toEqual([
-      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', kind: 'types', outcome: 'failed', took: 9_000, tail: 'error TS1' },
-      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', kind: 'test', outcome: 'failed', took: 9_000, tail: 'error TS1' },
+      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', kind: 'types', outcome: 'failed', took: 9_000, tail: 'error TS1:' },
+      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', kind: 'test', outcome: 'unknown', took: 9_000, tail: 'error TS1:' },
     ])
   })
 

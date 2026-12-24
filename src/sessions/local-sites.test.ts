@@ -24,6 +24,6 @@ it('keeps the last five of many', () => {
 
 it('puts the sites of a command\'s output on its end, a check or not', () => {
   expect(callEnd('node server.js', false, 'Listening on http://localhost:3000')).toEqual({ failed: false, sites: ['http://localhost:3000'] })
-  expect(callEnd('npm run dev', false, 'Local: http://localhost:5173/')).toEqual({ failed: false, tail: 'Local: http://localhost:5173/', sites: ['http://localhost:5173'] })
+  expect(callEnd('npm run dev', false, 'Local: http://localhost:5173/')).toMatchObject({ failed: false, tail: 'Local: http://localhost:5173/', sites: ['http://localhost:5173'] })
   expect(callEnd('ls', false, 'readme.md')).toEqual({ failed: false })
 })

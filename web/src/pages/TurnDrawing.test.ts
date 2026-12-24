@@ -36,12 +36,12 @@ describe('turnDrawing', () => {
     ['build', 'tiles'],
   ] as const)('a command the service knows as a check of kind %s is drawn as %s', (kind, drawing) => {
     const lines = [shell('Bash npm run it', 'npm run it\necho done')]
-    expect(turnDrawing(running('Bash npm run it'), lines, { 'npm run it\necho done': { kinds: [kind], runners: [] } })).toBe(drawing)
+    expect(turnDrawing(running('Bash npm run it'), lines, { 'npm run it\necho done': { kinds: [kind], parts: [] } })).toBe(drawing)
   })
 
   it('takes the running call, not an earlier test run', () => {
     const lines = [shell('Bash npm test', 'npm test'), shell('Bash git status', 'git status')]
-    expect(turnDrawing(running('Bash git status'), lines, { 'npm test': { kinds: ['test'], runners: [] } })).toBe('tiles')
+    expect(turnDrawing(running('Bash git status'), lines, { 'npm test': { kinds: ['test'], parts: [] } })).toBe('tiles')
   })
 })
 

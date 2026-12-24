@@ -349,7 +349,8 @@ export class RolloutFold {
   private endOf(item: Record<string, unknown>, command: string): Pick<FeedLine, 'ended'> {
     if (typeof item.exit_code !== 'number' && item.status !== 'failed' && item.status !== 'completed') return {}
     const failed = item.status === 'failed' || (typeof item.exit_code === 'number' && item.exit_code !== 0)
-    return { ended: callEnd(command, failed, outputOf(item) ?? '') }
+    const kept = [item.aggregated_output, item.stdout, item.stderr].some((value) => typeof value === 'string')
+    return { ended: kept ? callEnd(command, failed, outputOf(item) ?? '') : { failed } }
   }
 
   private touch(at: string): void {

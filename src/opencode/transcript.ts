@@ -1,6 +1,7 @@
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
 import { AskCalls } from '../sessions/ask-call.js'
 import { mailIn } from '../sessions/mail.js'
+import { CUT_MARK } from '../sessions/check-runners.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
 import { withResetIn } from '../limits/reset.js'
@@ -56,6 +57,8 @@ export interface PartRow {
 
 const FEED_SIZE = 30
 const TEXT_LIMIT = 500
+/** The most of a shell call's output the read of the database keeps (`PART_DATA` in `db.ts`, `db-v2.ts`). */
+const OUTPUT_TAIL = 4000
 const SHELL = 'Shell'
 const LIMIT_TEXT = /usage limit|rate limit|quota|too many requests/i
 const LIMIT_TYPE = /FreeUsageLimitError|GoUsageLimitError/
@@ -294,7 +297,8 @@ class SessionFold {
     if (line.detail !== undefined && (state.status === 'completed' || state.status === 'error')) {
       const output = [state.outputTail, state.output, state.error].find((value): value is string => typeof value === 'string') ?? ''
       const exit = state.exitCode ?? record(state.metadata)?.exit
-      line.ended = callEnd(line.detail, state.status === 'error' || (typeof exit === 'number' && exit !== 0), output)
+      const cut = output === state.outputTail && output.length >= OUTPUT_TAIL ? CUT_MARK : ''
+      line.ended = callEnd(line.detail, state.status === 'error' || (typeof exit === 'number' && exit !== 0), cut + output)
     }
     const open = last && (state.status === 'running' || state.status === 'pending')
     if (this.whole) {

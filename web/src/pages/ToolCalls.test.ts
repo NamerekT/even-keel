@@ -115,7 +115,7 @@ describe('call time (BTN-2080)', () => {
   const test = call({ at: '2026-11-29T18:47:00Z', kind: 'tool', tool: 't3', name: 'Bash', subject: 'Run the tests', text: 'Bash Run', detail: 'npm test', took: 95_000 })
   const read = call({ at: '2026-11-29T18:48:00Z', kind: 'tool', tool: 't4', name: 'Read', subject: 'C:/w/a.ts', text: 'Read a.ts', took: 4_000 })
   const build: Call = { ...commit, line: { ...commit.line, took: 12_000 } }
-  const checks: FeedChecks = { 'npm test': { kinds: ['test'], runners: ['npm'] } }
+  const checks: FeedChecks = { 'npm test': { kinds: ['test'], parts: [] } }
   const times = () => [...host.querySelectorAll('.tools__took')].map((node) => node.textContent)
 
   it('shows the time of a check call only', async () => {
