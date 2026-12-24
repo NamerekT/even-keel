@@ -28,7 +28,7 @@ The folder has a `package.json` and a lock file of its own: Electron gets neithe
 | `src/menu.ts`, `src/context-menu.ts`, `src/texts.ts` | the menus and the app's own words, English and Russian |
 | `src/shell.cts`, `assets/shell.html` | the window's own page: the strip and the screens shown while the hub's page is not there |
 | `src/page.cts` | the preload of the hub's page: the bridge |
-| `src/site-tabs.ts`, `site-tab.ts`, `stage.ts`, `mark-layer.ts`, `tab-rules.ts` | [the app's own tabs](desktop/tabs.md#the-parts) |
+| `src/site-tabs.ts`, `site-tab.ts`, `site-permissions.ts`, `stage.ts`, `mark-layer.ts`, `tab-rules.ts` | [the app's own tabs](desktop/tabs.md#the-parts) |
 
 The build puts the folder's layout from the repository's root into `dist/` (`dist/desktop/src/main.js`, `dist/src/browser/…`): the app takes part of `src/browser/`.
 

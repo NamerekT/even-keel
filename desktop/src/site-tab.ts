@@ -60,6 +60,8 @@ export class SiteTab {
   private following: NodeJS.Timeout | undefined
   private ended = false
   private emptied = false
+  /** Who waits for the person to look at it (`inSight`). */
+  private waiting: ((seen: boolean) => void)[] = []
 
   constructor(
     private readonly deps: SiteTabDeps,
@@ -132,6 +134,21 @@ export class SiteTab {
     this.hiddenSince = window === null ? Date.now() : null
     this.view.setVisible(window !== null)
     this.follow()
+    this.looked()
+  }
+
+  /** When it stands in a window the person can see; `false` — it has closed before that. */
+  inSight(): Promise<boolean> {
+    return new Promise((seen) => {
+      this.waiting.push(seen)
+      this.looked()
+    })
+  }
+
+  /** The tab or its window may have come into sight. */
+  looked(): void {
+    if (!this.ended && (this.window === null || !this.window.isVisible() || this.window.isMinimized())) return
+    for (const seen of this.waiting.splice(0)) seen(!this.ended)
   }
 
   bounds(box: Box): void {
@@ -308,6 +325,7 @@ export class SiteTab {
     this.ended = true
     clearInterval(this.following)
     this.places.left()
+    this.looked()
   }
 
   private follow(): void {

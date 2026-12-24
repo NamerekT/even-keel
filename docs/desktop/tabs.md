@@ -27,6 +27,7 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 | `site-tabs.ts` | `SiteTabs`: every tab, the sessions of the projects, the closed addresses, popups, signing out |
 | `site-tab.ts` | `SiteTab`: one site in a view, its state told as a watched tab of a session is, its places and pictures |
 | `stage.ts` | `Stage`: the hub's page and the tab on view in one window, which of them is on top, the mouse and the focus between them |
+| `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `mark-layer.ts` | what draws the marks inside the site |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
 
@@ -65,7 +66,11 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 
 - **Sign-ins** are kept on the disk, a store for each project (`persist:site-<GUID>`), apart from the hub's page and from the person's browser. "Sign out of every site" forgets those of one project: its tabs are taken to an empty page first, or they would write their data back, and then opened anew without a way back.
 - **Closed addresses** are the ones of a session's browser (`Addresses`): Even Keel itself, a cloud's metadata, files. They are refused for every request of a site, not only for the address typed.
-- **Permissions**: full screen, the pointer lock and writing to the clipboard. Camera, microphone, location and notifications are refused without a question (BTN-2416).
+- **Permissions without a question** (`siteMayUse`): full screen, the pointer lock and writing to the clipboard. Notifications, a picture of the screen and all the rest are refused, without a question too.
+- **Camera, microphone and location** are asked about in a dialog of the app (BTN-2416); Enter and Escape both deny. The answer, a refusal too, is kept for the site in its project until "Sign out of every site".
+  - Only what has no answer yet is asked: a site with the microphone allowed that wants both is asked about the camera alone. When one of the two is denied already, the request is refused without a question.
+  - A site inside another site has an answer of its own (`siteKey`), and the question names both.
+  - The question waits until the person sees the tab: not for one behind another tab or in a window in the tray. If the tab closes or goes to another site meanwhile, the site is refused and nothing is kept. Questions come one at a time.
 - **A popup** is a tab beside its site, at most 8 from one, and keeps `window.opener`: sign-ins in a window need it. One that closes itself leaves the strip.
 - **Links of other programs**: only `mailto:` and `tel:` are handed to the system.
 - **`beforeunload`** asks in a dialog of the app.
@@ -79,6 +84,9 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **`focusOnNavigation` must be off**, or every navigation of a site takes the keyboard out of the chat.
 - **The view's background is white**, not transparent: a site with no colour of its own expects it.
 - **Docked developer tools would take the view's room**, so they open in a window.
+- **Before the person's answer `navigator.permissions.query` says `denied`**: the check handler knows only yes and no, never `prompt`. The use of a device comes as a request whatever the check said, so a site that simply asks works; one that looks at the state first may say "blocked" and never ask. The way round is "Open in your browser".
+- **Never answer the check with a yes before the person has.** With it WebRTC gives the site the computer's real addresses in its network instead of mDNS names, and the names of the audio devices are open to it.
+- **A location needs a source.** On Linux the question works and the position does not come ("Failed to query location from network service"): Electron asks for a `GOOGLE_API_KEY`, which the app has not. Windows should take it from the system's own service ([not verified](../unverified/platforms.md#a-real-camera-microphone-and-location-in-the-apps-tabs-btn-2416)).
 
 ## Seeing it
 

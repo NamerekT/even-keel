@@ -103,6 +103,7 @@ function start(): void {
     hub: () => settings.current.hub,
     texts,
     agent: () => app.userAgentFallback,
+    permissions: join(app.getPath('userData'), 'site-permissions.json'),
     stageOf: (contents) => {
       const window = AppWindow.of(contents)
       return window !== null && window.page === contents ? window.stage : null

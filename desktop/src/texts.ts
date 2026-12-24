@@ -1,5 +1,6 @@
 import type { HubFailure } from './hub.js'
 import type { Language } from './settings.js'
+import type { SiteThing } from './site-permissions.js'
 
 const en = {
   menu: 'Menu',
@@ -58,11 +59,18 @@ const en = {
   leaveSiteYes: 'Leave',
   leaveSiteNo: 'Stay',
   signOut: 'Sign out of every site of this project?',
-  signOutHint: 'The app forgets the sign-ins, the cookies and the data of the sites opened in its tabs. Other projects and your browser keep theirs.',
+  signOutHint: 'The app forgets the sign-ins, the cookies and the data of the sites opened in its tabs, and what you let them use. Other projects and your browser keep theirs.',
   signOutYes: 'Sign out',
+  siteAsks: (site: string, things: readonly SiteThing[]) => (things.includes('location') ? `${site} wants to know your location` : `${site} wants to use your ${things.join(' and ')}`),
+  siteInside: (site: string, over: string) => `${site} (inside ${over})`,
+  siteAsksHint: 'The app keeps the answer for this site in this project. “Sign out of every site” forgets it.',
+  siteAsksYes: 'Allow',
+  siteAsksNo: 'Deny',
 }
 
 export type Texts = typeof en
+
+const RU_THINGS: Record<SiteThing, string> = { camera: 'камере', microphone: 'микрофону', location: 'местоположению' }
 
 const ru: Texts = {
   menu: 'Меню',
@@ -121,8 +129,13 @@ const ru: Texts = {
   leaveSiteYes: 'Уйти',
   leaveSiteNo: 'Остаться',
   signOut: 'Выйти со всех сайтов этого проекта?',
-  signOutHint: 'Приложение забудет входы, куки и данные сайтов, открытых в его вкладках. Другие проекты и твой браузер свои сохранят.',
+  signOutHint: 'Приложение забудет входы, куки и данные сайтов, открытых в его вкладках, и твои ответы об их доступе. Другие проекты и твой браузер свои сохранят.',
   signOutYes: 'Выйти',
+  siteAsks: (site, things) => `${site} просит доступ к ${things.map((thing) => RU_THINGS[thing]).join(' и ')}`,
+  siteInside: (site, over) => `${site} (внутри ${over})`,
+  siteAsksHint: 'Приложение запомнит ответ для этого сайта в этом проекте. «Выйти со всех сайтов» его забудет.',
+  siteAsksYes: 'Разрешить',
+  siteAsksNo: 'Отклонить',
 }
 
 export const textsOf = (language: Language): Texts => (language === 'ru' ? ru : en)

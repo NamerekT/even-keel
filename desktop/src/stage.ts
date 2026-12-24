@@ -31,7 +31,10 @@ export class Stage {
     private readonly top: () => number,
     private readonly setFullScreen: (on: boolean) => void,
   ) {
-    window.on('focus', () => this.focus())
+    window.on('focus', () => {
+      this.focus()
+      this.tab?.looked()
+    })
   }
 
   /** The tab that has the keyboard: "back" and "reload" are its. */

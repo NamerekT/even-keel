@@ -50,11 +50,13 @@ Links to other sites open in your usual browser. A link of the page that opens a
 In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page that runs on the session's machine. In the app the tabs you open yourself with **+** are different: the site runs right here, on your computer, as in any browser. Its lists, calendars, downloads and the right button are the usual ones, and `localhost` in its address is this computer.
 
 - **The session does not see these tabs.** It works in its own, which look the same as in a browser. To show it a place, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
-- **Sign-ins** are kept for each project apart and stay after the app is closed. The button **Sign out of every site** over the site forgets all of them for this project.
+- **Sign-ins** are kept for each project apart and stay after the app is closed. The button **Sign out of every site** over the site forgets all of them for this project, together with what you let its sites use.
 - **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
 
-A site cannot use the camera, the microphone or your location there. When you need them, press **Open in your browser** over the site.
+When a site wants the camera, the microphone or your location, the app asks you: **Allow** or **Deny**. It keeps the answer for this site in this project and does not ask again. To change it, press **Sign out of every site**: that forgets the answers and the sign-ins of the whole project.
+
+A site there cannot show notifications or share your screen. If you need that, or a site says the camera is blocked without asking you, press **Open in your browser** over the site.
 
 ## Notifications
 

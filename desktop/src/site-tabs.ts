@@ -8,6 +8,7 @@ import type { AppTab, AppTabNews } from '../../web/src/desktop/bridge.js'
 import type { TabsAsk } from './channels.js'
 import { showSiteMenu } from './context-menu.js'
 import { siteOf } from './rules.js'
+import { siteKey, SitePermissions, thingsAsked, type SiteQuestion } from './site-permissions.js'
 import { SiteTab } from './site-tab.js'
 import type { Stage } from './stage.js'
 import { boxOf, coverOf, hubClosed, isTabId, marksOf, newestUrl, siteAgent, siteMayUse, toForget } from './tab-rules.js'
@@ -26,6 +27,8 @@ export interface SiteTabsDeps {
   agent(): string
   /** The stage of the window this hub's page is in. */
   stageOf(contents: WebContents): Stage | null
+  /** The file of what the person let the sites use. */
+  permissions: string
 }
 
 interface Live {
@@ -44,8 +47,10 @@ export class SiteTabs {
   private readonly left = new Map<string, string>()
   private readonly sessions = new Map<string, Session>()
   private readonly addresses: Addresses
+  private readonly permissions: SitePermissions
 
   constructor(private readonly deps: SiteTabsDeps) {
+    this.permissions = new SitePermissions(deps.permissions)
     this.addresses = new Addresses({ ports: () => hubClosed(deps.hub()).ports, urls: () => hubClosed(deps.hub()).urls })
   }
 
@@ -74,6 +79,7 @@ export class SiteTabs {
     const back = await Promise.all(tabs.map((tab) => tab.empty()))
     const site = this.sessionOf(project)
     await Promise.all([site.clearStorageData(), site.clearCache(), site.clearAuthCache()])
+    this.permissions.forget(project)
     for (const each of back) each()
     return true
   }
@@ -212,8 +218,18 @@ export class SiteTabs {
     const made = session.fromPartition(`persist:site-${project}`)
     this.sessions.set(project, made)
     made.setUserAgent(siteAgent(this.deps.agent()))
-    made.setPermissionRequestHandler((_contents, permission, answer, details) => answer(siteMayUse(permission, 'externalURL' in details ? details.externalURL : undefined)))
-    made.setPermissionCheckHandler((_contents, permission) => siteMayUse(permission))
+    made.setPermissionRequestHandler((contents, permission, answer, details) => {
+      const things = thingsAsked(permission, 'mediaTypes' in details ? details.mediaTypes : [])
+      if (things.length === 0) return answer(siteMayUse(permission, 'externalURL' in details ? details.externalURL : undefined))
+      const site = siteKey(('securityOrigin' in details && details.securityOrigin) || details.requestingUrl, contents.getURL())
+      const tab = [...this.live.values()].find((each) => each.tab.contents === contents)?.tab
+      if (site === null || tab === undefined) return answer(false)
+      const stays = () => !tab.isClosed && siteOf(tab.url) === siteOf(site.split(' ').at(-1)!)
+      void this.permissions.request(project, site, things, async () => (await tab.inSight()) && stays(), (question) => (stays() ? this.ask(tab, question) : Promise.resolve(null))).then(answer, () => answer(false))
+    })
+    // Answers "is it allowed" alone, never a use of the device: that always comes as a request. A yes before the person's
+    // own would give the site the addresses of this computer in its network (docs/desktop/tabs.md, "Traps").
+    made.setPermissionCheckHandler((contents, permission, origin, { mediaType }) => siteMayUse(permission) || (contents !== null && this.permissions.has(project, siteKey(origin, contents.getURL()), thingsAsked(permission, mediaType === undefined ? [] : [mediaType]))))
     // What a session's own browser never opens (`Addresses`): Even Keel itself, a cloud's metadata, the files of the disk.
     made.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*', 'file:///*'] }, ({ url }, answer) => {
       void this.addresses.placeOf(url, { own: [], allowed: [] }).then(
@@ -222,6 +238,16 @@ export class SiteTabs {
       )
     })
     return made
+  }
+
+  private async ask(tab: SiteTab, { site, things }: SiteQuestion): Promise<boolean | null> {
+    // Another question may have stood before this one, and the tab has gone out of sight meanwhile.
+    if (tab.isClosed || tab.window === null) return null
+    const texts = this.deps.texts()
+    const [asks = '', over] = site.split(' ').map((origin) => new URL(origin).host)
+    const name = over === undefined ? asks : texts.siteInside(asks, over)
+    const { response } = await dialog.showMessageBox(tab.window, { type: 'question', title: 'Even Keel', message: texts.siteAsks(name, things), detail: texts.siteAsksHint, buttons: [texts.siteAsksYes, texts.siteAsksNo], defaultId: 1, cancelId: 1, noLink: true })
+    return response === 0
   }
 
   private tell(live: Live, news: AppTabNews): void {

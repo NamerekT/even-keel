@@ -135,3 +135,16 @@ The native tabs of the desktop app were driven on one Windows 11 computer by eve
 **Check:** with the installed app over a real hub, work in a tab for a while by hand: sign in somewhere, drag the edge, open the project's menus over the tab, drop a file, write a remark to an element.
 
 If it is wrong: a press goes to the wrong side or the site stands beside its place. Press another tab and come back; the page in a browser shows the same chat with the tabs of the session.
+
+## A real camera, microphone and location in the app's tabs (BTN-2416)
+
+The questions about them were seen on Linux without a desktop, with a made-up camera and microphone ([verified](../verified/platforms.md)). Assumed:
+
+- on Windows the dialog stands over the app's window, Enter and Escape deny, and the window has the keyboard again afterwards;
+- a real camera and microphone work after "Allow", also when Windows' own privacy settings let desktop apps use them;
+- Windows gives the location through its own service, without a `GOOGLE_API_KEY`;
+- the usual call sites ask for the camera although `navigator.permissions.query` says `denied` before the answer.
+
+**Check:** in a tab of the installed app open a page that tests the camera and the microphone, a map with "my location" and a call site; allow, load the page anew, then "Sign out of every site" and see the question again.
+
+If it is wrong: the site says the camera is blocked and there was no question, or the location never comes. "Open in your browser" over the site opens it where it works.

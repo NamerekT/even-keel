@@ -53,24 +53,29 @@ export class SettingsFile {
   current: Settings
 
   constructor(private readonly path: string) {
-    this.current = settingsFrom(this.read())
+    this.current = settingsFrom(readJson(path))
     this.save({})
   }
 
   save(change: Partial<Settings>): void {
     this.current = { ...this.current, ...change }
-    mkdirSync(dirname(this.path), { recursive: true })
-    writeFileSync(`${this.path}.new`, JSON.stringify(this.current, null, 2))
-    renameSync(`${this.path}.new`, this.path)
+    writeJson(this.path, this.current)
   }
+}
 
-  private read(): unknown {
-    try {
-      return JSON.parse(readFileSync(this.path, 'utf8'))
-    } catch {
-      return null
-    }
+/** `null` — there is no such file, or it cannot be read. */
+export function readJson(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return null
   }
+}
+
+export function writeJson(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(`${path}.new`, JSON.stringify(value, null, 2))
+  renameSync(`${path}.new`, path)
 }
 
 /** The app as a device of the hub's "Browser and phone" channel; the id is `deviceIdOf` of src/notify/webpush/devices.ts. */
