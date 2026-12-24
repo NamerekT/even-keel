@@ -12,6 +12,7 @@ import { fileInside, NO_FOLDER, withFiles } from './folder.js'
 import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
+import { Launcher, pidOf } from './launch.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
@@ -33,11 +34,9 @@ export const IDLE_MS = 15 * 60_000
 const SWEEP_MS = 30_000
 /** A session missing from two looks in a row has ended: one look may fall into its restart. */
 const MISSED_LOOKS = 2
-const LAUNCH_MS = 20_000
 const CLOSE_MS = 5_000
 /** The CLIs give a call about a minute; the rest of a download goes on without it. */
 const ENGINE_WAIT_MS = 40_000
-const VIEWPORT = { width: 1280, height: 800 }
 const COOKIES_FILE = 'session-cookies.json'
 const PROJECT = /^[\w-]+$/
 /** The turn of a caller's grids; no tab can have this name. */
@@ -121,12 +120,13 @@ export class Browsers {
   private readonly calls = new Map<string, number>()
   private readonly missed = new Map<string, number>()
   private timer: NodeJS.Timeout | undefined
-  private sandbox = true
+  private readonly launcher: Launcher
   private stopped = false
   private readonly cleaned: Promise<void>
 
   constructor(private readonly deps: BrowsersDeps) {
     this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
+    this.launcher = new Launcher(deps)
     this.consents = new Consents({ changed: deps.onChange, log: deps.log })
     this.patience = new Patience(deps.consentWaitMs)
     this.left = new RunningBrowsers(join(deps.dir, 'running'), deps.log)
@@ -527,7 +527,7 @@ export class Browsers {
     rmSync(this.filesOf(project), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     const downloadsPath = join(this.filesOf(project), 'downloads')
     mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
-    const context = await this.launch(profile, executable, downloadsPath)
+    const context = await this.launcher.launch(profile, executable, downloadsPath)
     const { addresses, rules, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
@@ -559,43 +559,6 @@ export class Browsers {
     context.on('close', () => void this.closedItself(project, browser))
     this.deps.log(`browser: ${project}: started${pid === undefined ? '' : `, pid ${pid}`}`)
     return browser
-  }
-
-  /** The first launch tries Chromium's sandbox; where the system refuses it (a container, a locked down Linux) the browser goes without. */
-  private async launch(profile: string, executable: string, downloadsPath: string): Promise<BrowserContext> {
-    // Loaded only here: most installs never open a page.
-    const { chromium } = await import('playwright-core')
-    const launch = (chromiumSandbox: boolean) =>
-      chromium.launchPersistentContext(profile, {
-        executablePath: executable,
-        headless: true,
-        chromiumSandbox,
-        // The library's own default is the whole environment, credentials included.
-        env: definedOnly(this.deps.env()),
-        handleSIGINT: false,
-        handleSIGTERM: false,
-        handleSIGHUP: false,
-        acceptDownloads: true,
-        downloadsPath,
-        viewport: VIEWPORT,
-        timeout: LAUNCH_MS,
-      })
-    if (this.sandbox) {
-      try {
-        return await launch(true)
-      } catch {
-        // Told below, once it is known that the sandbox was the reason.
-      }
-    }
-    try {
-      const context = await launch(false)
-      if (this.sandbox) this.deps.log("browser: this system does not allow Chromium's sandbox, the browser runs without it")
-      this.sandbox = false
-      return context
-    } catch (error) {
-      this.deps.log(`browser: it did not start: ${(error as Error).message.slice(0, 1_000)}`)
-      throw new BrowserRefused("the browser did not start: the reason is in Even Keel's log. Tell the user")
-    }
   }
 
   private keep(browser: Running, caller: Caller, name: string, page: Page, opener?: GateTab): Tab {
@@ -716,17 +679,6 @@ function missing(name: string, tabs: OwnerTabs | undefined): BrowserRefused {
   return new BrowserRefused(`there is no tab ${name} (${others}): open an address in it with tab_open. A tab closes after ${IDLE_MS / 60_000} minutes without a call; sign-ins are kept`)
 }
 
-async function pidOf(context: BrowserContext): Promise<number | undefined> {
-  try {
-    const session = await context.browser()!.newBrowserCDPSession()
-    const { processInfo } = await session.send('SystemInfo.getProcessInfo')
-    await session.detach()
-    return processInfo.find((each) => each.type === 'browser')?.id
-  } catch {
-    return undefined
-  }
-}
-
 function readCookies(file: string): Cookies {
   try {
     const found = JSON.parse(readFileSync(file, 'utf8')) as unknown
@@ -734,8 +686,4 @@ function readCookies(file: string): Cookies {
   } catch {
     return []
   }
-}
-
-function definedOnly(env: NodeJS.ProcessEnv): Record<string, string> {
-  return Object.fromEntries(Object.entries(env).filter((each): each is [string, string] => each[1] !== undefined))
 }
