@@ -23,6 +23,7 @@ For contributors and coding agents. These documents are dense: they are written 
 | [accounts.md](accounts.md) | account folders, sign-in and switching |
 | [web.md](web.md) | the interface, translation and message codes, live config, fake states for layout work |
 | [design.md](design.md) | how the page looks: tokens, shared blocks, the check of a screen |
+| [desktop.md](desktop.md) | the desktop app: its window, what it gives the page, a run from the sources, the installer |
 | [settings.md](settings.md) | every setting and the levels it is set at |
 | [stats.md](stats.md) | the statistics page, its server and URLs |
 | [badge.md](badge.md) | the README badge: state, drawing, pushes |

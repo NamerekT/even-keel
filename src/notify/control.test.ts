@@ -20,6 +20,7 @@ function setup(outcome: ActionOutcome = 'done') {
       add: (subscription) => pushed.push(subscription.endpoint),
       remove: (device) => pushed.push(`-${device}`),
     },
+    apps: { join: () => () => {} },
     telegram: {
       start: async (token) => void telegram.push(`start ${token}`),
       connect: () => void telegram.push('connect'),

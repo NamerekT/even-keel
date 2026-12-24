@@ -1,0 +1,173 @@
+import { join } from 'node:path'
+import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, session, Tray, type IpcMainEvent } from 'electron'
+import type { AppNotification } from '../../web/src/desktop/bridge.js'
+import type { ShellAsk } from './channels.js'
+import { setApplicationMenu, showAppMenu, trayMenu, type MenuActions } from './menu.js'
+import { AppNotifications } from './notifications.js'
+import { mayUse, siteOf } from './rules.js'
+import { SettingsFile } from './settings.js'
+import { languageOf, textsOf } from './texts.js'
+import { Updates } from './updates.js'
+import { AppWindow, ASSETS, type AppContext } from './window.js'
+
+/** As the installer names it (`appId` of electron-builder.yml): Windows ties the notifications to it. */
+const APP_ID = 'io.github.namerekt.even-keel'
+const CHECK_MS = 8_000
+
+// From the sources (`npm run desktop`): settings and sign-ins of its own, and the hub's address on the command line.
+const dev = !app.isPackaged
+if (dev) app.setPath('userData', join(app.getPath('appData'), 'Even Keel (dev)'))
+app.setAppUserModelId(dev ? process.execPath : APP_ID)
+// A press on a notification of an earlier run starts the app: by an id of every run, not one of its own.
+if (process.platform === 'win32') app.setToastActivatorCLSID(dev ? '{7E0C2B0F-5E3D-4B0E-9C0B-6D7A3C1F2E51}' : '{B1D6A4C2-0E57-4C39-8A6F-2F94E7D35A10}')
+const HUB_ARG = '--hub='
+const hubArg = process.argv.find((each) => each.startsWith(HUB_ARG))?.slice(HUB_ARG.length) ?? null
+
+if (app.requestSingleInstanceLock()) void app.whenReady().then(start)
+else app.quit()
+
+function start(): void {
+  const settings = new SettingsFile(join(app.getPath('userData'), 'app.json'))
+  const asked = hubArg === null ? null : siteOf(hubArg)
+  if (asked !== null) settings.save({ hub: asked })
+
+  let quitting = false
+  let main: AppWindow | null = null
+  const language = () => languageOf(settings.current.language, app.getLocale())
+  const texts = () => textsOf(language())
+  const quit = () => {
+    quitting = true
+    app.quit()
+  }
+  app.on('before-quit', () => (quitting = true))
+
+  const updates = new Updates(app.isPackaged, () => refresh())
+  const context: AppContext = {
+    settings,
+    version: app.getVersion(),
+    icon: dev ? join(import.meta.dirname, '..', '..', 'web', 'public', 'icon-512.png') : undefined,
+    get: (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) }),
+    language,
+    update: () => updates.ready,
+    installUpdate: () => install(),
+    menu: (window, at) => showAppMenu(actions(), window, at),
+    hubChanged: (by) => {
+      for (const each of AppWindow.all) if (each !== by && !each.main) each.window.close()
+      if (!by.main) main?.open()
+      refresh()
+    },
+  }
+  const install = () => {
+    quitting = true
+    updates.install()
+  }
+  const actions = (): MenuActions => ({
+    texts: texts(),
+    version: app.getVersion(),
+    hub: settings.current.hub,
+    update: updates.ready,
+    installUpdate: install,
+    checkUpdates: () => void checkUpdates(),
+    quit,
+  })
+  const checkUpdates = async () => {
+    const answer = await updates.check()
+    if (updates.ready !== null) return
+    const message = answer.kind === 'loading' ? texts().updateLoading(answer.version) : answer.kind === 'latest' ? texts().upToDate : texts().updateFailed
+    void dialog.showMessageBox({ type: answer.kind === 'failed' ? 'warning' : 'info', title: 'Even Keel', message })
+  }
+
+  const openMain = (path?: string): AppWindow => {
+    if (main === null || main.window.isDestroyed()) {
+      const window = new AppWindow(context, true)
+      main = window
+      window.open(path)
+      window.window.on('close', (event) => {
+        if (quitting) return
+        event.preventDefault()
+        window.window.hide()
+        if (settings.current.toldTray) return
+        settings.save({ toldTray: true })
+        new Notification({ title: 'Even Keel', body: texts().stays }).show()
+      })
+    } else {
+      if (path !== undefined) main.open(path)
+      main.bringForward()
+    }
+    return main
+  }
+
+  const { defaultSession } = session
+  // The page's hub names the device by the mark (`deviceNameOf`); a site behind a sign-in sees a plain Chromium.
+  app.userAgentFallback = `${app.userAgentFallback.replace(/ Electron\/\S+/, '').replace(new RegExp(` ${app.getName().replaceAll(' ', '')}\\S*/\\S+`), '')} EvenKeel/${app.getVersion()}`
+  defaultSession.setUserAgent(app.userAgentFallback)
+  defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => answer(mayUse(permission, 'securityOrigin' in details && details.securityOrigin ? details.securityOrigin : details.requestingUrl, settings.current.hub)))
+  defaultSession.setPermissionCheckHandler((_contents, permission, origin) => mayUse(permission, origin, settings.current.hub))
+
+  const notifications = new AppNotifications<Electron.WebContents>({
+    show: (options, events) => {
+      const toast = new Notification(options)
+      toast.on('click', () => events.click())
+      toast.on('action', (details) => events.action(details.actionIndex))
+      toast.on('close', (details) => events.close(details.reason))
+      toast.show()
+      return toast
+    },
+    remove: (tag) => {
+      if (process.platform === 'darwin') Notification.remove(tag)
+    },
+    // A minimized window goes on saying it is focused.
+    openApp: () => openMain(),
+    inFront: () => [...AppWindow.all].some((each) => each.window.isFocused() && !each.window.isMinimized() && each.page !== null),
+    answer: (from, answer) => {
+      const window = from.isDestroyed() ? null : AppWindow.of(from)
+      if (answer.kind === 'open' || answer.action === 'open') (window ?? openMain()).bringForward()
+      if (window !== null && window.page === from) from.send('page:answer', answer)
+      else if (answer.kind === 'open') openMain(answer.notification.path)
+    },
+  })
+
+  app.on('will-quit', () => notifications.clearAll())
+  if (process.platform === 'win32') Notification.handleActivation(({ type, arguments: told, actionIndex }) => notifications.activated(new URLSearchParams(told).get('tag'), type === 'action' ? (actionIndex ?? null) : null))
+
+  /** Only the hub's own page, in its main frame, is listened to. */
+  const fromHub = (event: IpcMainEvent): boolean => event.senderFrame !== null && event.senderFrame.parent === null && siteOf(event.senderFrame.url) === settings.current.hub
+  ipcMain.on('page:notify', (event, notification: AppNotification) => fromHub(event) && notifications.notify(event.sender, notification))
+  ipcMain.on('page:clear', (event, tags: unknown) => fromHub(event) && Array.isArray(tags) && notifications.clear(tags.filter((tag) => typeof tag === 'string')))
+  ipcMain.on('page:language', (event, lang: unknown) => {
+    if (!fromHub(event) || (lang !== 'en' && lang !== 'ru') || lang === settings.current.language) return
+    settings.save({ language: lang })
+    refresh()
+  })
+  ipcMain.on('shell:ask', (event, ask: ShellAsk) => {
+    const window = AppWindow.of(event.sender)
+    if (window !== null && event.sender === window.window.webContents) window.handle(ask)
+  })
+
+  const tray = new Tray(trayIcon())
+  tray.on('click', () => openMain())
+  const refresh = () => {
+    tray.setImage(trayIcon())
+    tray.setToolTip(texts().tray)
+    tray.setContextMenu(trayMenu(actions(), () => openMain()))
+    setApplicationMenu(actions())
+    for (const each of AppWindow.all) each.draw()
+  }
+  nativeTheme.on('updated', () => {
+    refresh()
+    for (const each of AppWindow.all) each.themeChanged()
+  })
+  app.on('second-instance', () => openMain())
+  app.on('activate', () => openMain())
+  // Quits only from a menu: the closed window stays in the tray.
+  app.on('window-all-closed', () => {})
+
+  openMain()
+  refresh()
+}
+
+/** The sail alone in one colour: the service's own icon beside it (`service/EvenKeelTray.cs`) is the whole badge with a state's dot. */
+function trayIcon(): Electron.NativeImage {
+  if (process.platform === 'darwin') return nativeImage.createFromPath(join(ASSETS, 'trayTemplate.png'))
+  return nativeImage.createFromPath(join(ASSETS, nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'tray-light.png' : 'tray-dark.png'))
+}

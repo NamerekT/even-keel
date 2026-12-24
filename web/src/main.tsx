@@ -15,6 +15,7 @@ import type { TaskCard } from '../../src/tracker/card.js'
 import type { TrackerVocabulary } from '../../src/tracker/source.js'
 import type { AuthState } from '../../src/access/view.js'
 import { App } from './App.js'
+import { appEvents, appThat, followAnswers } from './desktop/app.js'
 import { pickLanguage, setLanguage } from './i18n/index.js'
 import { followView } from './live/background.js'
 import { LiveConnection, type AttachedFile, type LiveSource, type QueryOptions } from './live/connection.js'
@@ -124,11 +125,13 @@ async function fetchLeaksInventory(search: URLSearchParams): Promise<LeaksInvent
 async function createSource(): Promise<LiveSource> {
   if (import.meta.env.MODE === 'fake') return (await import('./live/fake.js')).createFakeSource(location.search)
 
+  const app = appThat('notify', window.evenKeelApp)
+  followAnswers(app)
   const connection = new LiveConnection({
     signedOut,
     // Loaded anew, the page gets the sign-in screen or the form that asks for the new token.
     showSignIn: () => location.reload(),
-    openEvents: () => new EventSource('/api/events'),
+    openEvents: () => appEvents(app, (url) => new EventSource(url)),
     sendCommand,
     fetchSession,
     fetchTranscript,

@@ -3,7 +3,7 @@ import type { ClosedMessage } from './closing.js'
 import type { NotifyChannel } from './model.js'
 import type { NotifyMessage } from './texts.js'
 import { onewayKinds } from './oneway/kind.js'
-import { webPushKind } from './webpush/kind.js'
+import { webPushKind, type WebPushDeps } from './webpush/kind.js'
 
 /**
  * A kind of channel (Telegram, Web Push, ntfy…): each comes with its own task and adds itself to `channelKinds`. Its
@@ -25,6 +25,8 @@ export interface ChannelKindDeps {
   language: () => Language
   /** The push service said these browsers unsubscribed: they leave the channel's secret. */
   dropDevices: (channel: string, devices: string[]) => void
+  /** Hands a push to a desktop app's page (`AppPushes`). */
+  toApp: WebPushDeps['toApp']
   /** Telegram's kind comes made: its bots also poll, so it lives in `TelegramChannels`. */
   telegram: ChannelKind
   /** The page's outside address a one-way channel's link starts with; `null` — none known. */

@@ -1,5 +1,7 @@
 // The order matters: Edge and Opera carry "Chrome", Chrome carries "Safari", the iOS browsers their own marks.
 const BROWSERS: [RegExp, string][] = [
+  // The desktop app (`desktop/`): Chromium with a mark of its own.
+  [/\bEvenKeel\//, 'Even Keel app'],
   [/\bEdg(e|A|iOS)?\//, 'Edge'],
   [/\bOPR\/|\bOpera\b/, 'Opera'],
   [/\bFirefox\/|\bFxiOS\//, 'Firefox'],

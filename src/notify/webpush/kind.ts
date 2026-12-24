@@ -5,7 +5,7 @@ import type { ChannelKind } from '../kinds.js'
 import type { NotifyChannel } from '../model.js'
 import { textsOf, type NotifyMessage } from '../texts.js'
 import { encryptPayload, vapidAuthorization } from './crypto.js'
-import { pushSecretOf, type PushDevice } from './devices.js'
+import { isAppEndpoint, pushSecretOf, type PushDevice } from './devices.js'
 
 /** Chrome shows at most two buttons on a notification (`Notification.maxActions`). */
 export const MAX_BUTTONS = 2
@@ -61,6 +61,8 @@ export const closedPayload = (closed: ClosedMessage, now: Date): PushPayload => 
 export interface WebPushDeps {
   language: () => Language
   dropDevices: (channel: string, devices: string[]) => void
+  /** Hands a push to a desktop app's page (`AppPushes`). */
+  toApp: (device: string, payload: PushPayload) => void
   fetch?: typeof fetch
   now?: () => Date
 }
@@ -98,7 +100,13 @@ export function webPushKind(deps: WebPushDeps): ChannelKind {
     if (devices.length === 0) return
     const body = Buffer.from(JSON.stringify(payload))
     const headers: Record<string, string> = { urgency: urgent ? 'high' : 'normal', ...(payload.tag === null ? {} : { topic: payload.tag }) }
-    const outcomes = await Promise.all(devices.map((device) => pushTo(device, body, vapidAuthorization(device.endpoint, push.vapid, now()), headers)))
+    const outcomes = await Promise.all(
+      devices.map((device): Outcome | Promise<Outcome> => {
+        if (!isAppEndpoint(device.endpoint)) return pushTo(device, body, vapidAuthorization(device.endpoint, push.vapid, now()), headers)
+        deps.toApp(device.id, payload)
+        return { kind: 'sent' }
+      }),
+    )
     const gone = outcomes.flatMap((each) => (each.kind === 'gone' ? [each.device] : []))
     if (gone.length > 0) deps.dropDevices(channel.id, gone)
     if (outcomes.some((each) => each.kind === 'sent')) return

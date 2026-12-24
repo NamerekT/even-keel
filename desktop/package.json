@@ -1,0 +1,33 @@
+{
+  "name": "even-keel-desktop",
+  "productName": "Even Keel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Even Keel's page in a window of its own, with a tray icon",
+  "license": "MIT",
+  "author": {
+    "name": "Namerek",
+    "url": "https://github.com/NamerekWASD"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NamerekT/even-keel.git",
+    "directory": "desktop"
+  },
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "installer": "npm run build && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

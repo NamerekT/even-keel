@@ -106,3 +106,16 @@ Settings → State database checks the server, marks the folder, writes `.env` a
 **Check:** on a bench hub under its service manager with a Postgres in Docker, press "Check and move", watch the log's `page: the state moves into … at the restart`, the update log's stop, start and answer and `storage: moved the state into …`; then type a wrong password in `.env` by hand, restart, and fix it in the blocked page's form.
 
 If it is wrong: the hub stays stopped after the button (start it by hand: the folder still has the state and `storage.moveTo`, so the start moves it), or comes back on the folder with `storage.moveFailed` in the event log. The form under the blocked page that does not wake the start: fix `.env` by hand and restart.
+
+## The desktop app from a GitHub release (BTN-2363)
+
+The installer was built, installed, updated and removed on one Windows 11 computer, the update served from a local folder ([verified](../verified/platforms.md)). The job `desktop` of `.github/workflows/publish.yml` ([`docs/desktop.md`](../desktop.md#the-installer)) runs only on a release tag and has not run yet. Assumed:
+
+- `windows-latest` builds the installer, and `gh` makes the draft and uploads the three files with the job's token;
+- publishing the draft makes the release the latest one, and an installed app finds `latest.yml` in it although the release's version is not the app's;
+- Windows lets a person run the unsigned installer after SmartScreen's warning, as the guide says;
+- the app is right on other scalings, on two displays and on Windows 10.
+
+**Check:** after the next release tag look at the draft's files, publish it, download the installer in a browser and go through the guide's page; at the release after that, with a higher version in `desktop/package.json`, wait for the button in the strip of the installed app.
+
+If it is wrong: the release has no installer (the job's log says why; it can be re-run on the same tag), or the app says "Could not check for updates" and stays on its version: download the newer installer by hand and run it over the old one.

@@ -28,12 +28,13 @@ const FAKE_DEVICES: PushDeviceView[] = [
 
 /**
  * This browser as `?push=` says (BTN-2033): `off` — not turned on here; `insecure`, `iosBrowser`, `blocked`,
- * `unsupported` — cannot be; without it this browser is one of the channel's devices.
+ * `unsupported` — cannot be; `app` — the desktop app, turned on; without it this browser is one of the channel's devices.
  */
 function fakeBrowser(param: string | null): void {
-  let device: string | null = param === null ? THIS_DEVICE : null
+  let device: string | null = param === null || param === 'app' ? THIS_DEVICE : null
   const support: PushSupport = param === 'insecure' || param === 'iosBrowser' || param === 'blocked' || param === 'unsupported' ? param : 'ok'
   setPushBrowser({
+    app: param === 'app',
     support: () => support,
     current: async () => device,
     permit: async () => 'granted',
@@ -73,7 +74,7 @@ export function fakeNotify(param: string | null, push: string | null = null, tel
         'c0ffee00-0000-4000-8000-000000000003': { state: 'failing', error: notice('notify.hookFailed', { kind: 'ntfy', reason: 'HTTP 401: unauthorized' }), at: '2026-12-08T08:00:00.000Z' },
       },
       closed: [],
-      push: empty ? {} : { [PUSH_CHANNEL]: { key: PUSH_KEY, devices: push === null ? FAKE_DEVICES : FAKE_DEVICES.slice(1) } },
+      push: empty ? {} : { [PUSH_CHANNEL]: { key: PUSH_KEY, devices: push === null ? FAKE_DEVICES : push === 'app' ? [{ ...FAKE_DEVICES[0]!, browser: 'Even Keel app' }, ...FAKE_DEVICES.slice(1)] : FAKE_DEVICES.slice(1) } },
     },
   }
 }

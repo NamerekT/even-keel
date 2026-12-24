@@ -1,0 +1,371 @@
+import { join } from 'node:path'
+import { BrowserWindow, nativeTheme, screen, shell, WebContentsView, type WebContents } from 'electron'
+import type { HubPageArgs, ShellAsk, ShellState } from './channels.js'
+import { showContextMenu } from './context-menu.js'
+import { checkHub, findHub, isAway, type Get, type HubFound } from './hub.js'
+import { defaultStrip, opensIn, siteOf, staysInWindow, stripOf, type Strip } from './rules.js'
+import { boundsOn, deviceOf, placeToKeep, type Settings, type SettingsFile } from './settings.js'
+import type { Language } from './settings.js'
+import { textsOf } from './texts.js'
+
+/** The strip's height, set by the design (BTN-2363). */
+const STRIP = 36
+/** How often the app asks a hub that does not answer. */
+const RETRY_MS = 5_000
+const ABORTED = -3
+
+export const HERE = import.meta.dirname
+export const ASSETS = join(HERE, '..', 'assets')
+
+export interface AppContext {
+  settings: SettingsFile
+  version: string
+  /** The window's icon where the system takes none from the program itself. */
+  icon: string | undefined
+  get: Get
+  language(): Language
+  /** The version downloaded and waiting for a restart. */
+  update(): string | null
+  installUpdate(): void
+  menu(window: AppWindow, at: { x: number; y: number }): void
+  /** The hub changed: the other windows show the old one. */
+  hubChanged(by: AppWindow): void
+}
+
+/** A window of the app: its own page with the strip, and the hub's page in a view of its own right under it. */
+export class AppWindow {
+  static readonly all = new Set<AppWindow>()
+  readonly window: BrowserWindow
+  private view: WebContentsView | null = null
+  private screen: ShellState['screen'] = 'connecting'
+  private strip: Strip
+  private address = ''
+  private failure: HubFound | null = null
+  private title = 'Even Keel'
+  /** The page to open once the hub answers. */
+  private wanted: string | null = null
+  private retry: NodeJS.Timeout | undefined
+  private fullScreen = false
+  /** Counts the ways taken: an answer to an older one is late. */
+  private step = 0
+
+  constructor(
+    private readonly app: AppContext,
+    /** The one that remembers its place and stays in the tray. */
+    readonly main: boolean,
+  ) {
+    const { current } = app.settings
+    this.strip = stripOf(current.color) ?? defaultStrip(nativeTheme.shouldUseDarkColors)
+    const bounds = boundsOn(main ? current.bounds : null, screen.getAllDisplays().map((display) => display.workArea))
+    this.window = new BrowserWindow({
+      ...bounds,
+      minWidth: 420,
+      minHeight: 320,
+      show: false,
+      title: this.title,
+      icon: app.icon,
+      backgroundColor: this.strip.color,
+      autoHideMenuBar: true,
+      titleBarStyle: 'hidden',
+      titleBarOverlay: this.overlay(),
+      webPreferences: { preload: join(HERE, 'shell.cjs') },
+    })
+    AppWindow.all.add(this)
+    this.window.webContents.on('will-navigate', (event) => event.preventDefault())
+    this.window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    this.window.webContents.once('did-finish-load', () => {
+      if (main && current.maximized) this.window.maximize()
+      this.window.show()
+    })
+    this.window.on('resize', () => this.lay())
+    this.window.on('focus', () => this.view?.webContents.focus())
+    // The mouse's own back and forward buttons on Windows.
+    this.window.on('app-command', (_event, command) => {
+      if (command === 'browser-backward') this.back()
+      if (command === 'browser-forward') this.forward()
+    })
+    this.window.on('closed', () => {
+      clearTimeout(this.retry)
+      AppWindow.all.delete(this)
+      this.view?.webContents.close()
+    })
+    if (main) this.rememberPlace(bounds)
+    void this.window.loadFile(join(ASSETS, 'shell.html'))
+  }
+
+  /** The hub's page of this window while it is shown. */
+  get page(): WebContents | null {
+    return this.view !== null && this.screen === 'hub' ? this.view.webContents : null
+  }
+
+  static of(contents: WebContents): AppWindow | null {
+    return [...AppWindow.all].find((each) => each.window.webContents === contents || each.view?.webContents === contents) ?? null
+  }
+
+  back(): void {
+    this.page?.navigationHistory.goBack()
+  }
+
+  forward(): void {
+    this.page?.navigationHistory.goForward()
+  }
+
+  reload(): void {
+    if (this.screen === 'away') void this.tryAgain()
+    else this.page?.reload()
+  }
+
+  /** The person asked for a page: in front, the hub's address with this path, or the first screen without a hub. */
+  open(path = '/'): void {
+    const { hub } = this.app.settings.current
+    if (hub === null) this.askAddress()
+    else this.load(new URL(path, hub).href)
+  }
+
+  bringForward(): void {
+    if (this.window.isMinimized()) this.window.restore()
+    this.window.show()
+    this.window.focus()
+  }
+
+  askAddress(): void {
+    this.leave('address')
+    this.failure = null
+    this.address = this.app.settings.current.hub ?? ''
+    this.draw()
+    this.window.webContents.focus()
+  }
+
+  handle(ask: ShellAsk): void {
+    if (ask.do === 'ready') return this.draw()
+    if (ask.do === 'menu') return this.app.menu(this, { x: ask.x, y: ask.y })
+    if (ask.do === 'update') return this.app.installUpdate()
+    if (ask.do === 'retry') return void this.tryAgain()
+    if (ask.do === 'address') return this.askAddress()
+    if (ask.do === 'cancel') return this.cancelAddress()
+    if (ask.do === 'connect') void this.connect(String(ask.address), ask.anyway === true)
+  }
+
+  /** The strip and the screens anew: the language, the colour, the update. */
+  draw(): void {
+    if (this.window.isDestroyed()) return
+    const texts = textsOf(this.app.language())
+    const { failure } = this
+    const version = this.app.update()
+    const state: ShellState = {
+      screen: this.screen,
+      strip: this.strip,
+      title: this.title,
+      language: this.app.language(),
+      address: this.address,
+      failure: failure === null || failure.kind === 'ok' ? null : texts.failure[failure.kind]('origin' in failure ? new URL(failure.origin).host : '', 'to' in failure ? failure.to : ''),
+      anyway: failure?.kind === 'elsewhere',
+      cancel: this.view !== null || this.app.settings.current.hub !== null,
+      update: version === null ? null : texts.updateReady(version),
+      texts: {
+        menu: texts.menu, addressTitle: texts.addressTitle, addressHint: texts.addressHint, addressLabel: texts.addressLabel, connect: texts.connect, connecting: texts.connecting,
+        cancel: texts.cancel, openAnyway: texts.openAnyway, awayTitle: texts.awayTitle, awayHint: texts.awayHint, retry: texts.retry, otherAddress: texts.otherAddress,
+      },
+    }
+    this.window.webContents.send('shell:state', state)
+    this.window.setTitle(this.title)
+  }
+
+  /** The system's theme changed: the page tells its own colour itself, the app's screens follow here. */
+  themeChanged(): void {
+    if (this.screen !== 'hub') this.paint(defaultStrip(nativeTheme.shouldUseDarkColors))
+  }
+
+  /** The address the person typed on the first start or in "Hub address…". */
+  private async connect(typed: string, anyway: boolean): Promise<void> {
+    const step = ++this.step
+    this.address = typed
+    this.failure = null
+    this.screen = 'connecting'
+    this.draw()
+    const found = await findHub(typed, this.app.get)
+    if (step !== this.step) return
+    if (found.kind === 'ok' || (found.kind === 'elsewhere' && anyway)) {
+      const { origin } = found
+      if (origin !== this.app.settings.current.hub) {
+        this.dropView()
+        this.app.settings.save({ hub: origin })
+        this.app.hubChanged(this)
+      }
+      this.load(found.url)
+      return
+    }
+    this.failure = found
+    this.screen = 'address'
+    this.draw()
+  }
+
+  private cancelAddress(): void {
+    this.failure = null
+    if (this.view !== null && this.wanted === null) this.enter()
+    else this.open()
+  }
+
+  private load(url: string): void {
+    this.step++
+    clearTimeout(this.retry)
+    this.wanted = url
+    this.address = siteOf(url) ?? url
+    if (this.screen !== 'hub') this.leave('connecting')
+    this.draw()
+    this.view ??= this.makeView()
+    void this.view.webContents.loadURL(url).catch(() => {})
+  }
+
+  /** The hub does not answer: its screen, and a quiet question every few seconds. */
+  private away(url: string): void {
+    const { hub } = this.app.settings.current
+    if (hub === null) return
+    this.wanted = siteOf(url) === hub ? url : `${hub}/`
+    this.address = hub
+    this.leave('away')
+    this.draw()
+    this.askLater()
+  }
+
+  private askLater(): void {
+    clearTimeout(this.retry)
+    const step = this.step
+    this.retry = setTimeout(async () => {
+      const { hub } = this.app.settings.current
+      if (hub === null || step !== this.step) return
+      const check = await checkHub(hub, this.app.get)
+      if (step !== this.step) return
+      if (check.kind === 'unreachable') this.askLater()
+      else this.load(this.wanted ?? hub)
+    }, RETRY_MS)
+  }
+
+  private async tryAgain(): Promise<void> {
+    this.load(this.wanted ?? this.app.settings.current.hub ?? '')
+  }
+
+  private leave(to: ShellState['screen']): void {
+    this.step++
+    clearTimeout(this.retry)
+    this.screen = to
+    if (this.view !== null) this.window.contentView.removeChildView(this.view)
+  }
+
+  /** The hub's page is there: over the app's own screens. */
+  private enter(): void {
+    if (this.view === null) return
+    this.wanted = null
+    this.screen = 'hub'
+    this.window.contentView.addChildView(this.view)
+    this.lay()
+    this.draw()
+    if (this.window.isFocused()) this.view.webContents.focus()
+  }
+
+  private dropView(): void {
+    if (this.view === null) return
+    this.window.contentView.removeChildView(this.view)
+    this.view.webContents.close()
+    this.view = null
+  }
+
+  private makeView(): WebContentsView {
+    const { hub, device } = this.app.settings.current
+    const args: HubPageArgs = { hub: hub!, version: this.app.version, can: ['notify'], device: deviceOf(device) }
+    const view = new WebContentsView({
+      webPreferences: { preload: join(HERE, 'page.cjs'), additionalArguments: [`--even-keel-page=${Buffer.from(JSON.stringify(args)).toString('base64')}`] },
+    })
+    view.setBackgroundColor(this.strip.color)
+    const contents = view.webContents
+    // A page of the dropped view still closing says nothing here.
+    const mine = () => this.view === view && !this.window.isDestroyed()
+    contents.on('did-navigate', (_event, url, status) => {
+      if (!mine() || url === 'about:blank') return
+      if (siteOf(url) === hub && isAway(status)) this.away(url)
+      else this.enter()
+    })
+    contents.on('did-fail-load', (_event, code, _description, url, isMainFrame) => {
+      if (mine() && isMainFrame && code !== ABORTED) this.away(url)
+    })
+    contents.on('render-process-gone', () => setTimeout(() => mine() && contents.reload(), 1_000))
+    contents.on('page-title-updated', (_event, title) => {
+      if (!mine()) return
+      this.title = title
+      this.draw()
+    })
+    contents.on('did-change-theme-color', (_event, color) => {
+      const strip = stripOf(color)
+      if (!mine() || strip === null) return
+      if (siteOf(contents.getURL()) === hub) this.app.settings.save({ color: strip.color })
+      this.paint(strip)
+    })
+    contents.on('enter-html-full-screen', () => this.setFullScreen(true))
+    contents.on('leave-html-full-screen', () => this.setFullScreen(false))
+    contents.on('context-menu', (_event, params) => showContextMenu(contents, params, this, textsOf(this.app.language())))
+    guardLinks(contents, hub!, (url) => {
+      const second = new AppWindow(this.app, false)
+      second.load(url)
+    })
+    return view
+  }
+
+  private paint(strip: Strip): void {
+    this.strip = strip
+    this.window.setBackgroundColor(strip.color)
+    this.view?.setBackgroundColor(strip.color)
+    if (process.platform !== 'darwin') this.window.setTitleBarOverlay(this.overlay())
+    this.draw()
+  }
+
+  private overlay() {
+    return { color: this.strip.color, symbolColor: this.strip.symbol, height: STRIP }
+  }
+
+  private setFullScreen(on: boolean): void {
+    this.fullScreen = on
+    this.window.setFullScreen(on)
+    this.lay()
+  }
+
+  private lay(): void {
+    if (this.view === null || this.screen !== 'hub') return
+    const [width = 0, height = 0] = this.window.getContentSize()
+    const top = this.fullScreen ? 0 : STRIP
+    this.view.setBounds({ x: 0, y: top, width, height: height - top })
+  }
+
+  private rememberPlace(asked: { width: number; height: number }): void {
+    const got = this.window.getBounds()
+    let timer: NodeJS.Timeout | undefined
+    const save = () => {
+      clearTimeout(timer)
+      if (this.window.isDestroyed() || this.window.isMinimized() || this.fullScreen) return
+      const place: Partial<Settings> = { bounds: placeToKeep(this.window.getNormalBounds(), asked, got), maximized: this.window.isMaximized() }
+      this.app.settings.save(place)
+    }
+    const later = () => {
+      clearTimeout(timer)
+      timer = setTimeout(save, 500)
+    }
+    for (const event of ['resize', 'move', 'maximize', 'unmaximize'] as const) this.window.on(event as 'resize', later)
+    this.window.on('close', save)
+  }
+}
+
+/** Where the links of the hub's page lead: its own into a window of the app, foreign ones into the person's browser. */
+function guardLinks(contents: WebContents, hub: string, openWindow: (url: string) => void): void {
+  contents.setWindowOpenHandler(({ url }) => {
+    const where = opensIn(url, contents.getURL(), hub)
+    if (where === 'window') openWindow(url)
+    if (where === 'browser') void shell.openExternal(url)
+    if (where !== 'popup') return { action: 'deny' }
+    // A tracker's sign-in: a plain window of the same session, without the bridge.
+    return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { preload: undefined, additionalArguments: [] } } }
+  })
+  contents.on('will-navigate', (event) => {
+    if (!event.isMainFrame || staysInWindow(event.url, contents.getURL(), hub)) return
+    event.preventDefault()
+    if (opensIn(event.url, contents.getURL(), hub) === 'browser') void shell.openExternal(event.url)
+  })
+}
