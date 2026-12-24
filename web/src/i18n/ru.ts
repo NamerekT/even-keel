@@ -386,6 +386,7 @@ export const ru = {
     idle: 'не запущена',
     position: (position: number) => `Место в очереди: ${position}`,
     waiting: 'ждёт',
+    held: { slot: 'нет слота', folder: 'папка занята', remote: 'не запушено', packages: 'сбой пакетов', machinePackages: 'сбой пакетов' },
     limitsCheck: (when: string) => `опрос лимитов ${when}`,
     check: (when: string) => `опрос ${when}`,
     checkTight: (when: string) => `о. ${when}`,

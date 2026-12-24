@@ -1,5 +1,5 @@
 import { language, t } from '../i18n/index.js'
-import type { ChainWait } from '../waits.js'
+import { waitHasFix, type ChainWait } from '../waits.js'
 import { clock, daysBetween } from './stopTime.js'
 
 /** A moment in as few letters as it stays clear: the clock within a day, the weekday with it within a week, then the date alone. */
@@ -17,9 +17,10 @@ export function untilForms(until: string, now: Date): string[] {
 
 /**
  * What the strip under the chain's buttons says of a wait (BTN-2251), the longest form first: its time where one is
- * known and still ahead.
+ * known and still ahead, what is wrong where the person can end the wait (BTN-2252).
  */
 export function waitForms(wait: ChainWait, now: Date): string[] {
+  if (waitHasFix(wait)) return [t.chainStatus.held[wait.kind], t.chainStatus.waiting]
   const until = wait.kind === 'limits' ? wait.wait.next : wait.kind === 'limit' || wait.kind === 'model' ? wait.until : null
   if (until === null || Date.parse(until) <= now.getTime()) return [t.chainStatus.waiting]
   // The poll only looks at the limits again: neither "until" nor a bare time, which would promise that the chain goes on.

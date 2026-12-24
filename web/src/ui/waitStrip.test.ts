@@ -37,6 +37,15 @@ describe('waitForms (BTN-2251)', () => {
     expect(waitForms({ kind: 'limit', until: at(23, 18, 59) }, NOW)).toEqual(waiting)
   })
 
+  it('names what the person has to end, "waiting" on a narrow phone (BTN-2252)', () => {
+    const notice = { code: 'folder.busy', params: {} } as never
+    expect(waitForms({ kind: 'slot', notice }, NOW)).toEqual(['no free slot', 'waiting'])
+    expect(waitForms({ kind: 'folder', notice }, NOW)).toEqual(['folder is busy', 'waiting'])
+    expect(waitForms({ kind: 'remote', task: 'ABC-1' }, NOW)).toEqual(['not pushed', 'waiting'])
+    expect(waitForms({ kind: 'packages', packages: [], passing: false }, NOW)).toEqual(['packages fail', 'waiting'])
+    expect(waitForms({ kind: 'packages', packages: [], passing: true }, NOW)).toEqual(['waiting'])
+  })
+
   it('speaks Russian', () => {
     setLanguage('ru')
     expect(waitForms({ kind: 'limit', until: at(26, 9, 0) }, NOW)).toEqual(['лимит до сб 09:00', 'до сб 09:00', 'д. сб 09:00', 'сб 09:00'])

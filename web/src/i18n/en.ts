@@ -380,6 +380,7 @@ export const en: Messages = {
     idle: 'not started',
     position: (position: number) => `Place in the queue: ${position}`,
     waiting: 'waiting',
+    held: { slot: 'no free slot', folder: 'folder is busy', remote: 'not pushed', packages: 'packages fail', machinePackages: 'packages fail' },
     limitsCheck: (when: string) => `limits check ${when}`,
     check: (when: string) => `check ${when}`,
     checkTight: (when: string) => `c. ${when}`,

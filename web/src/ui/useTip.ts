@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { keepBeside, standBeside } from './keepBeside.js'
+import { fromLayerAbove } from './layers.js'
 
 const CLOSE_DELAY_MS = 150
 /** How long the pointer rests on an anchor before its tip opens, so a pass of the mouse over a row opens nothing. */
@@ -57,7 +58,7 @@ export function useTip<Anchor extends HTMLElement, Tip extends HTMLElement>(enab
     // The tip may sit inside a chain block: a press on it must not start dragging the block.
     const hold = (event: PointerEvent) => event.stopPropagation()
     const away = (event: PointerEvent) => {
-      if (!(event.target instanceof Node && owner.contains(event.target))) setOpen(false)
+      if (!(event.target instanceof Node && owner.contains(event.target)) && !fromLayerAbove(owner, event.target)) setOpen(false)
     }
     element.addEventListener('pointerdown', hold)
     document.addEventListener('pointerdown', away)

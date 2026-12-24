@@ -186,16 +186,6 @@
   color: var(--warn-fg);
 }
 
-.project__wait {
-  flex-basis: 100%;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-control);
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  font-size: var(--text-13);
-}
-
 .project__error {
   flex-basis: 100%;
   margin: 0;
@@ -271,7 +261,7 @@
 }
 
 /* On a desktop the buttons stand level with the head's line and the strip hangs below them out of the line's height:
-   the head keeps the room for it, and a line under the head steps down past it (BTN-1162). */
+   the head keeps the room for it (BTN-1162). */
 @media (min-width: 761px) {
   .project__run {
     margin-bottom: calc(-1 * var(--run-strip));
@@ -279,11 +269,6 @@
 
   .project__head:has(> .project__controls:last-child) {
     padding-bottom: var(--run-strip);
-  }
-
-  .project__controls + .project__wait,
-  .project__controls + .project__error {
-    margin-top: var(--run-strip);
   }
 }
 
@@ -317,6 +302,21 @@
 .project__run .project__state.chip--stopping {
   background: var(--warn-bg);
   color: var(--warn-fg);
+}
+
+.project__run .project__state.project__state--failed {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+/* A press opens the strip's window (BTN-2252). */
+.project__run .project__state--held {
+  cursor: pointer;
+}
+
+/* Over the tint of its kind, so the text keeps the contrast it has with it. */
+.project__run .project__state--held:hover {
+  background-image: linear-gradient(color-mix(in srgb, var(--fg) 8%, transparent) 0 0);
 }
 
 @media (max-width: 760px) {

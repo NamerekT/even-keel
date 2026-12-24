@@ -12,11 +12,10 @@ const COPIED_MS = 2000
 const FILES_SHOWN = 3
 
 /**
- * The wait for a free slot (BTN-2252): what waits, then a line per slot with why it is taken and one button; `plain` —
- * without the buttons, inside a tip. What lies uncommitted in a slot is someone's work, so the page only copies the
- * folder's path and never touches the files.
+ * The wait for a free slot (BTN-2252): what waits, then a line per slot with why it is taken and one button. What
+ * lies uncommitted in a slot is someone's work, so the page only copies the folder's path and never touches the files.
  */
-export function SlotWait({ notice, reasons, plain }: { notice: Notice; reasons: SlotReason[]; plain: boolean }) {
+export function SlotWait({ notice, reasons }: { notice: Notice; reasons: SlotReason[] }) {
   // A copy, not a spread: a spread over the `Notice` union is a union too large for the compiler.
   const head = structuredClone(notice)
   head.items = []
@@ -28,7 +27,7 @@ export function SlotWait({ notice, reasons, plain }: { notice: Notice; reasons: 
       {reasons.map((reason, index) => (
         <span key={index} className="slot-wait__reason">
           <span className="slot-wait__text">{reasonText(reason)}</span>
-          {!plain && (reason.kind === 'dirty' ? <CopyPath path={reason.path} /> : <OpenTask task={reason.tasks[0]} />)}
+          {reason.kind === 'dirty' ? <CopyPath path={reason.path} /> : <OpenTask task={reason.tasks[0]} />}
         </span>
       ))}
     </>

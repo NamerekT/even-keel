@@ -878,6 +878,10 @@ export function createFakeSource(search: string): LiveSource {
         const running = state.chain.active.find((chain) => chain.project === body.project)?.current?.task
         throw fail('chain.currentFirst', { task: running ?? String(body.project) })
       }
+      // The refusal the run strip opens its window with (BTN-2252).
+      if (name === 'chain/start' && params.get('refuse') === 'start') {
+        throw fail('git.wrongBranch', { project: 'ABC', branch: 'main', current: 'feature/checkout', repo: 'D:/work/abc' })
+      }
       if (stops?.command(name, body)) return
       if (chats.command(name, body)) {
         chatMail()

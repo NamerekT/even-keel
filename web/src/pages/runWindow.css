@@ -1,0 +1,39 @@
+/* The strip's window (BTN-2252): a tip with buttons, so it takes the pointer; each reason has its own tint, edge to edge. */
+.run-window {
+  gap: 0;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 0;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.run-window__part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.run-window__part + .run-window__part {
+  border-top: 1px solid var(--border);
+}
+
+.run-window__part--error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.run-window__part--note {
+  gap: var(--space-2);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.run-window__text {
+  align-self: stretch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

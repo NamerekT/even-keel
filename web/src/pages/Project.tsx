@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { TrackerView } from '../../../src/tracker/health.js'
 import { formatAgo } from '../format.js'
@@ -35,14 +35,12 @@ import {
 import { focusAfterClose, focusOnEntry, nextOpenAfter } from '../ui/focus.js'
 import { EnqueueIcon, KeepGoingIcon, RefreshIcon, StartIcon, StopIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
-import { Said } from '../ui/ProjectLinks.js'
-import { machinePath } from '../machineColor.js'
 import { Morph } from '../ui/Morph.js'
 import { taskRunLook } from '../taskRun.js'
 import { Tipped } from '../ui/Tipped.js'
 import { waitForms } from '../ui/waitStrip.js'
 import { TrackerPages } from '../ui/TrackerPages.js'
-import { chainWaits, type ChainWait } from '../waits.js'
+import { chainWaits, waitHasFix, type ChainWait } from '../waits.js'
 import type { ChainStatus } from '../state.js'
 import { BACKLOG_HASH, BacklogChip, BacklogPanel } from './BacklogPanel.js'
 import { ChainList, type Adding } from './ChainList.js'
@@ -60,7 +58,8 @@ import { taskNumbers, withStops } from '../ui/chainStops.js'
 import { stopStrip } from './ChainStop.js'
 import { RunStrip, type RunLine } from './RunStrip.js'
 import { useProjectMilestones } from './useProjectMilestones.js'
-import { ChainWaits, WaitLine } from './ChainWaits.js'
+import { RunWindow } from './RunWindow.js'
+import { WaitLine } from './ChainWaits.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { CI_HASH, CiChip, CiPanel, ciFocus } from './CiChip.js'
 import { Flight } from './Flight.js'
@@ -75,11 +74,9 @@ import { SettingsPanel, useSettingsDirty } from './SettingsPanel.js'
 import { SETTINGS_HASH } from './settingsStore.js'
 import { ProjectNotices } from './ProjectNotices.js'
 import { DemoNotice } from './Demo.js'
-import { FixButton, NoticeFixButton } from './FixButtons.js'
+import { FixButton } from './FixButtons.js'
 import { readLate } from './status.js'
 import { feedsUnread, termsRefused, unreadWhy } from './trackerDown.js'
-import { PullFixButton } from './PullButtons.js'
-import { TrackerFixButtons } from './TrackerFixButtons.js'
 import { StatsStrip, useStrip } from './StatsStrip.js'
 import { ToolsChip } from './ToolsLink.js'
 import { ADD_PARAM, PACKAGES_PARAM } from '../tools/packageGroups.js'
@@ -609,49 +606,28 @@ function ChainControls({
         ? button(<StopIcon />, t.project.stop, 'stop', () => void send('chain/dequeue', { project }), t.project.dequeueTip)
         : button(<StopIcon />, t.project.stop, 'stop')
   const stopsOn = chain?.current?.task ?? chain?.closing ?? null
-  // What only says how the chain runs lives in the strip and its tip, so a press or a passing wait moves nothing under
-  // the head; a wait with a fix of its own keeps its line and button (BTN-1162).
+  // All the chain says of its run is in the strip, its tip and its window, so nothing under the head moves the chain (BTN-2252).
   const standing = status.kind === 'idle' ? state.chain.projects[project]?.stops?.find((each) => each.reached !== undefined && each.until !== undefined) : undefined
   const line = standing === undefined ? runLine(status, waits[0], stopsAfter ? stopsOn : undefined, after === null ? null : projectLabel(state, after)) : stopStrip(standing.until!)
-  const loud = waits.filter((wait) => ((wait.kind === 'packages' || wait.kind === 'machinePackages') && !wait.passing) || wait.kind === 'slot' || wait.kind === 'folder' || wait.kind === 'remote')
+  const fixable = waits.filter(waitHasFix)
+  const held = (fixable.length > 0 || queueWait !== undefined || error !== null) && (
+    <RunWindow state={state} project={project} note={line.tip} waits={fixable} queueWait={queueWait} error={error} />
+  )
   return (
-    <>
-      <div className="project__controls">
-        {beside}
-        {children}
-        {/* The chain's status hangs under its buttons as a field's strip (BTN-1162). */}
-        <div className="field-strip project__run">
-          <div className="hblock project__buttons">
-            {first}
-            {stop}
-          </div>
-          <div className="field-strip__room">
-            <RunStrip line={line} />
-          </div>
+    <div className="project__controls">
+      {beside}
+      {children}
+      {/* The chain's status hangs under its buttons as a field's strip (BTN-1162). */}
+      <div className="field-strip project__run">
+        <div className="hblock project__buttons">
+          {first}
+          {stop}
+        </div>
+        <div className="field-strip__room">
+          <RunStrip line={{ ...line, held: held || null, failed: error !== null }} openOn={error} />
         </div>
       </div>
-      <ChainWaits project={project} waits={loud} className="project__wait" />
-      {queueWait !== undefined && (
-        <>
-          <p className="project__wait">
-            <Said notice={queueWait} />
-          </p>
-          {queueWait.code === 'chain.queueHeldAway' && (
-            <Link className="button button--small notice-fix" to={machinePath(queueWait.params.machine)}>
-              {t.fix.machine}
-            </Link>
-          )}
-        </>
-      )}
-      {error !== null && (
-        <p className="project__error">
-          <Said notice={error} />
-        </p>
-      )}
-      <NoticeFixButton project={project} notice={error} />
-      <PullFixButton state={state} project={project} error={error} />
-      <TrackerFixButtons state={state} project={project} error={error} />
-    </>
+    </div>
   )
 }
 
@@ -663,7 +639,7 @@ function ChainControls({
 function runLine(status: ChainStatus, wait: ChainWait | undefined, stopsOn: string | null | undefined, after: string | null): RunLine {
   if (status.kind === 'running' && stopsOn !== undefined) return { kind: 'stopping', texts: [t.project.stopping], count: null, tip: t.project.stopsAfter(stopsOn) }
   if (status.kind === 'running' && wait !== undefined) {
-    return { kind: 'waiting', texts: waitForms(wait, new Date()), count: null, tip: <WaitLine wait={wait} compact={false} /> }
+    return { kind: 'waiting', texts: waitForms(wait, new Date()), count: null, tip: waitHasFix(wait) ? null : <WaitLine wait={wait} compact={false} /> }
   }
   if (status.kind === 'queued') {
     const tip = (

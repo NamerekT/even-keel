@@ -42,7 +42,8 @@ The URL parameters that put the chain, the backlog, the chat and the session int
 | `?chain=packagesPause` | ABC's chain paused with `chain.packagesNotReady` (BTN-657): forgejo lacks its key; "Open the project's packages" beside the reason |
 | `?chain=unknownModel` | ABC's chain paused with `chain.unknownModel` (BTN-2113, `withUnknownModel`): ABC-6's profile "GPT Luna" is on an OpenCode account without the model; "Choose the launch" beside the reason opens the task's card, where the account is marked "no model" in the list and the field says what the chain waits for |
 | `?chain=ci` | the chain is waiting for the CI of a pushed main |
-| `?landing=resolving\|remote` | ABC's current task resolves its landing (BTN-1582, `fakeLandings.ts`): "waiting" under Start/Stop, the task in its tip; `remote` — it waits for the remote, the line under the head with "Close without pushing", whose press closes the task |
+| `?landing=resolving\|remote` | ABC's current task resolves its landing (BTN-1582, `fakeLandings.ts`): "waiting" under Start/Stop, the task in its tip; `remote` — it waits for the remote, "not pushed" there and "Close without pushing" in its window, whose press closes the task |
+| `?chain=idle&refuse=start` | every Start is refused with `git.wrongBranch`: the run strip turns red and opens its window with the reason and its button (BTN-2252) |
 | `?chain=check` | the chain is running the project's own check on a pushed main in the next task's folder |
 | `?chain=afterGreen` | the chain is waiting for the project's commands after a green main |
 | `?chain=remoteFix` | main of the remote is red and DEMO, a project of the same remote, is fixing it: ABC's next launch waits |

@@ -33,6 +33,14 @@ export type ChainWait =
   /** `folder` — a released task's session works in the shared folder of a project without git (BTN-962). */
   | { kind: 'slot' | 'folder'; notice: Notice }
 
+export type FixableWait = Extract<ChainWait, { kind: 'remote' | 'packages' | 'machinePackages' | 'slot' | 'folder' }>
+
+/** A wait the person can end: the strip names it and its window has the button (BTN-2252). */
+export function waitHasFix(wait: ChainWait): wait is FixableWait {
+  if (wait.kind === 'packages' || wait.kind === 'machinePackages') return !wait.passing
+  return wait.kind === 'slot' || wait.kind === 'folder' || wait.kind === 'remote'
+}
+
 type WaitState = Pick<EvenKeelState, 'chain' | 'packages' | 'machineNames'> & { config?: Pick<EvenKeelState['config'], 'projects'> }
 
 /**

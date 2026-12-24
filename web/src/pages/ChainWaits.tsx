@@ -21,7 +21,7 @@ export function ChainWaits({ project, waits, className, compact = false }: { pro
   return waits.map((wait) => (
     <Fragment key={wait.kind}>
       <p className={className}>
-        <WaitLine wait={wait} compact={compact} acts={!compact} />
+        <WaitLine wait={wait} compact={compact} />
       </p>
       {wait.kind === 'packages' && !wait.passing && <FixButton project={project} fix={{ to: 'packages' }} />}
       {/* The machine's page holds its packages of the project (BTN-1524). */}
@@ -46,8 +46,7 @@ function CloseUnpushed({ project, task }: { project: string; task: string }) {
 
 const namedPackages = (packages: WaitedPackage[]) => packages.map((each) => `${each.name} — ${each.problems.map(problemText).join(', ')}`).join('; ')
 
-/** `acts` — with the buttons of a slot's reasons; a tip shows them as text alone. */
-export function WaitLine({ wait, compact, acts = false }: { wait: ChainWait; compact: boolean; acts?: boolean }) {
+export function WaitLine({ wait, compact }: { wait: ChainWait; compact: boolean }) {
   const now = new Date()
   switch (wait.kind) {
     case 'landing':
@@ -76,7 +75,7 @@ export function WaitLine({ wait, compact, acts = false }: { wait: ChainWait; com
     case 'slot':
     case 'folder': {
       const reasons = compact ? [] : slotReasons(wait.notice)
-      if (reasons.length > 0) return <SlotWait notice={wait.notice} reasons={reasons} plain={!acts} />
+      if (reasons.length > 0) return <SlotWait notice={wait.notice} reasons={reasons} />
       // A copy, not a spread: a spread over the `Notice` union is a union too large for the compiler.
       const shown = structuredClone(wait.notice)
       if (compact) shown.items = []

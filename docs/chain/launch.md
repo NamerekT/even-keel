@@ -24,4 +24,4 @@ A running chain with no session at work names the first thing that holds its nex
 - the gateway or packages that pass by themselves (`packagesBlocked`; on a lane's machine elsewhere `packagesWait`, which names the machine, BTN-1524);
 - a free slot (`slotWait`, [slot mode](worktrees.md#slot-mode-srcgitslotts)).
 
-The chip of the card, the project page and the queue panel says "waiting ·" and the reason (the card only "waiting": its line is right under it), and the card and the page add a line per wait with a button where one ends it (`chainWaits` in `web/src/waits.ts`, `web/src/pages/ChainWaits.tsx`). A wait that never passes by itself is a pause with a reason, not a wait.
+The chip of the card, the project page and the queue panel says "waiting ·" and the reason (the card only "waiting": its line is right under it), and the card adds a line per wait with a button where one ends it (`chainWaits` in `web/src/waits.ts`, `web/src/pages/ChainWaits.tsx`); the project page has them in the window of its strip ([head](../web/project-page/head.md#the-chains-buttons-and-the-run-strip)). A wait that never passes by itself is a pause with a reason, not a wait.
