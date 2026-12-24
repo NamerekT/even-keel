@@ -79,6 +79,8 @@ export async function setup(options: SetupOptions = {}) {
   /** `toHub` — a `send` with `hubMail` leaves the message to the hub's mailbox, as a turn at work whose hooks ask the hub. */
   /** `old` — a machine of a version with no `choose`. */
   const switches = { old: false, offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3, toHub: false }
+  /** The chats with an open secret request. */
+  const secretsAsked = new Set<string>()
   /** What the hub's mailbox took: the chat, the session and the prompt. */
   const hubMail: Array<[string, string, string]> = []
   const logged: string[] = []
@@ -139,6 +141,7 @@ export async function setup(options: SetupOptions = {}) {
     services: (machine) => ((machine === OWN || machine === FAR) && !switches.offline && !switches.down.has(machine) ? servicesOf(machine) : undefined),
     machineName: (machine) => (machine === OWN ? 'Workstation' : machine === FAR ? 'Laptop' : machine),
     sessions: () => sessions,
+    secretAsked: (chat) => secretsAsked.has(chat),
     accounts: () => [{ key: 'global', agent: 'claude' }, { key: 'codex-work', agent: 'codex' }],
     language: () => 'en',
     changed: () => {},
@@ -161,6 +164,7 @@ export async function setup(options: SetupOptions = {}) {
     raised,
     calls,
     sessions,
+    secretsAsked,
     titles,
     pasts,
     pastsAsked,
