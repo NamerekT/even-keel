@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkOf, checkOutcome, mayBeCheck, outputTail } from './checks.js'
+import { checkOf, mayBeCheck, outputTail } from './checks.js'
 
 const none = { checks: [] }
 
@@ -42,7 +42,72 @@ describe('checkOf: the built-in runners', () => {
   })
 })
 
+describe('checkOf: how a command is called (BTN-2418)', () => {
+  it.each([
+    ['(npm run typecheck 2>&1 | tail -5) & npx vitest run src/x 2>&1 | tail -5; wait', ['types', 'test']],
+    ['timeout 110 npx vitest run src/x', ['test']],
+    ['timeout -k 5 --signal=KILL 2m npx vitest run src/x', ['test']],
+    ['time npx vitest run', ['test']],
+    ['nice -n 10 npx tsc --noEmit', ['types']],
+    ['npm run -s typecheck', ['types']],
+    ['npm --silent run typecheck', ['types']],
+    ['npm -s test', ['test']],
+    ['npm run typecheck --silent 2>&1', ['types']],
+    ['for i in 1 2 3; do npx vitest run src/x; done', ['test']],
+    ['for i in 1 2 3\ndo\n  npx vitest run src/x || break\ndone | tail -3', ['test']],
+    ['if npx tsc --noEmit; then npx vitest run; else echo no; fi', ['types', 'test']],
+    ['{ npm test; npm run lint; } > .temp/log 2>&1', ['test', 'lint']],
+    ['npm --prefix desktop run typecheck', ['types']],
+    ['npm run --prefix=desktop typecheck', ['types']],
+    ['pnpm --filter web lint', ['lint']],
+    ['OUT=$(npx vitest run 2>&1); echo "$OUT" | tail -3', ['test']],
+    ['node_modules/.bin/vitest run src/x', ['test']],
+    ['# the types first, that is what\'s quick\nnpx tsc --noEmit', ['types']],
+    ['npx vitest run \\\n  src/x', ['test']],
+    ['cat > a.md <<EOF\nit\'s a text\nEOF\nnpx eslint .', ['lint']],
+    ['git commit -m "$(cat <<\'EOF\'\nDon\'t (stop\nEOF\n)" && npm test', ['test']],
+  ])('%s', (command, kinds) => {
+    expect(checkOf(command, none)?.kinds).toEqual(kinds)
+  })
+
+  it.each([
+    ['a word in quotes', 'grep -E "claude|vitest" src/a.ts'],
+    ['a chain in quotes', "echo 'first; npm test && tsc'"],
+    ["a heredoc's body", "cat > run.sh <<'EOF'\nnpm test\nnpx tsc --noEmit\nEOF"],
+    ['a command of another computer', "ssh host 'cd app && npm test'"],
+    ['a command of a WSL shell', "wsl -e bash -lc 'npm test; npm run lint'"],
+    ['a comment', 'ls # then; npm test'],
+    ['a look at a log', "while ! grep -q '^vitest: ' test.log; do sleep 3; done; tail -3 test.log"],
+  ])('is no check for %s', (_, command) => {
+    expect(checkOf(command, none)).toBeNull()
+    expect(mayBeCheck(command)).toBe(false)
+  })
+
+  it('reads a command nobody closed, and one nested past any sense', () => {
+    expect(checkOf('npx vitest run -t "it (works', none)?.kinds).toEqual(['test'])
+    expect(checkOf('('.repeat(20_000), none)).toBeNull()
+    expect(checkOf('"$('.repeat(20_000), none)).toBeNull()
+  })
+})
+
 describe('checkOf: wrappers', () => {
+  it('keeps the kind of a script with a plain name whatever its body builds (BTN-2418)', () => {
+    const scripts = { typecheck: 'tsc -p a.json --noEmit && tsc -p web/a.json', lint: 'eslint . && tsc -p a.json', verify: 'npm run typecheck && vitest run', build: 'tsc -p a.json && vite build' }
+    const kinds = (command: string) => checkOf(command, { checks: [], scripts })?.kinds
+    expect(kinds('npm run typecheck')).toEqual(['types'])
+    expect(kinds('npm run lint')).toEqual(['lint'])
+    expect(kinds('npm run verify')).toEqual(['types', 'test'])
+    expect(kinds('npm run build')).toEqual(['build'])
+  })
+
+  it("reads a script of `--prefix` in that folder's package, by its name without one (BTN-2418)", () => {
+    const context = { checks: [], scripts: { all: 'vitest run', dist: 'vitest run' }, folders: { desktop: { all: 'tsc -p . --noEmit' } } }
+    expect(checkOf('npm --prefix desktop run all', context)?.kinds).toEqual(['types'])
+    expect(checkOf('npm --prefix desktop run dist', context)).toBeNull()
+    expect(checkOf('npm --prefix other run all', context)).toBeNull()
+    expect(checkOf('npm --prefix other run lint', context)?.kinds).toEqual(['lint'])
+  })
+
   it('tells the kind by the script name', () => {
     expect(checkOf('npm test', none)?.kinds).toEqual(['test'])
     expect(checkOf('npm run typecheck', none)?.kinds).toEqual(['types'])
@@ -84,38 +149,6 @@ describe('mayBeCheck', () => {
     expect(mayBeCheck('make all')).toBe(true)
     expect(mayBeCheck('git log --oneline')).toBe(false)
     expect(mayBeCheck('npm install')).toBe(false)
-  })
-})
-
-describe('checkOutcome', () => {
-  const vitest = checkOf('npx vitest run', none)!
-
-  it("trusts the exit of a command that ends with the check's", () => {
-    expect(checkOutcome('npx vitest run', vitest, { failed: true })).toBe('failed')
-    expect(checkOutcome('cd x && npx vitest run', vitest, { failed: false })).toBe('passed')
-  })
-
-  it("reads the summary line where a pipe hides the check's exit", () => {
-    const piped = 'npx vitest run 2>&1 | tail -30'
-    expect(checkOutcome(piped, vitest, { failed: false, tail: ' Test Files  1 failed (1)\n      Tests  1 failed | 13 passed (14)' })).toBe('failed')
-    expect(checkOutcome(piped, vitest, { failed: false, tail: '      Tests  14 passed (14)' })).toBe('passed')
-    expect(checkOutcome(piped, vitest, { failed: false, tail: 'something else' })).toBe('unknown')
-    expect(checkOutcome('npx vitest run || true', vitest, { failed: false })).toBe('unknown')
-  })
-
-  it('is unknown without an end, running while the call runs', () => {
-    expect(checkOutcome('npx vitest run', vitest, undefined)).toBe('running')
-  })
-
-  it.each([
-    ['cargo test | tail', 'test result: FAILED. 3 passed; 1 failed', 'failed'],
-    ['pytest | tail', '==== 3 failed, 10 passed in 2.1s ====', 'failed'],
-    ['dotnet test | tail', 'Failed!  - Failed: 1, Passed: 9', 'failed'],
-    ['go test ./... | tail', 'FAIL\tgithub.com/x/y\t0.2s', 'failed'],
-    ['go test ./... | tail', 'ok  \tgithub.com/x/y\t0.2s', 'passed'],
-    ['npx tsc --noEmit | head', "src/a.ts(3,1): error TS2304: Cannot find name 'x'.", 'failed'],
-  ])('%s', (command, tail, outcome) => {
-    expect(checkOutcome(command, checkOf(command, none)!, { failed: false, tail })).toBe(outcome)
   })
 })
 

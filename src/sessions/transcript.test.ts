@@ -553,7 +553,7 @@ describe('TranscriptFold', () => {
     const whole = new TranscriptFold(Infinity, true)
     for (const line of lines) whole.push(line)
     const ended = whole.summary().feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
-    expect(ended).toEqual([{ failed: false, tail: 'Tests  1 failed | 3 passed (4)' }, { failed: false }])
+    expect(ended).toEqual([{ failed: false, tail: 'Tests  1 failed | 3 passed (4)', found: expect.objectContaining({ vitest: { failed: true, hint: true } }) }, { failed: false }])
     expect(fold(lines).summary().feed.map((line) => line.ended)).toEqual([undefined, undefined])
   })
 

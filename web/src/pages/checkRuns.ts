@@ -73,15 +73,17 @@ export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, now: R
     if (check === undefined) return []
     const failure = failures.get(line.tool)
     const ended: CallEnd | undefined = line.ended ?? (failure !== undefined ? { failed: true, tail: failure } : line.took === undefined ? undefined : { failed: false })
-    let outcome = checkOutcome(line.detail, check, ended)
-    if (stopped.has(line.tool)) outcome = 'stopped'
-    else if (outcome === 'running' && !running.has(line.tool)) outcome = 'unknown'
+    const outcomeOf = (kind: CheckKind): CheckOutcome => {
+      if (stopped.has(line.tool)) return 'stopped'
+      const outcome = checkOutcome(check, kind, ended)
+      return outcome === 'running' && !running.has(line.tool!) ? 'unknown' : outcome
+    }
     return check.kinds.map((kind): CheckRun => ({
       tool: line.tool!,
       at: line.at,
       command: line.detail!,
       kind,
-      outcome,
+      outcome: outcomeOf(kind),
       ...(line.took === undefined ? {} : { took: line.took }),
       ...(ended?.tail === undefined ? {} : { tail: ended.tail }),
     }))

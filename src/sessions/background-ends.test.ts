@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { CUT_MARK } from './check-runners.js'
 import { readCommandOutput } from './command-output.js'
 import { summaryFeed } from './took.js'
 import { TranscriptFold } from './transcript.js'
@@ -135,6 +136,7 @@ describe('readCommandOutput', () => {
     await writeFile(file, `${'x'.repeat(200_000)}\nTests  3 passed (3)\n`)
     const read = readCommandOutput(file)!
     expect(read.endsWith('Tests  3 passed (3)\n')).toBe(true)
+    expect(read.startsWith(CUT_MARK)).toBe(true)
     expect(read.length).toBeLessThan(70_000)
     expect(readCommandOutput(join(dir, 'tasks', 'b2.output'))).toBeUndefined()
   })

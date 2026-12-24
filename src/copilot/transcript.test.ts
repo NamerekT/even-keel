@@ -180,7 +180,7 @@ describe('foldEvents', () => {
       event(11, 'tool.execution_complete', { toolCallId: 'call_2', success: true, result: { content: 'clean' } }),
     ].join('\n')
     const ended = foldEvents(text, Infinity, true).feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
-    expect(ended).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed' }, { failed: false }])
+    expect(ended).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed', found: expect.anything() }, { failed: false }])
   })
 
   it('says how a secret request ended, awaiting its answer until then or until the turn is cut off (BTN-2404)', () => {

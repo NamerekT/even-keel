@@ -38,7 +38,7 @@ describe("the usual time of a feed's commands (BTN-1303)", () => {
 
 describe("the checks of a feed's commands (BTN-1304)", () => {
   it("answers what the project's reading of the commands found, the commands' texts only", async () => {
-    const check = { kinds: ['test' as const], runners: ['vitest'] }
+    const check = { kinds: ['test' as const], parts: [{ kind: 'test' as const, runner: 'vitest', runs: 1 }] }
     const checks = vi.fn(async () => ({ 'npm test': check }))
     const server = createEvenKeelServer({ checks, hub: new EventHub(), getState: () => ({}), guard: () => ({ hosts: new Set(['127.0.0.1']), token: null }) } as unknown as ServerDeps)
     servers.push(server)
