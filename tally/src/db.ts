@@ -28,6 +28,7 @@ import type { TranscriptEntry } from './stream.js'
 import type { Turn } from './turns.js'
 import { cleanText } from './compact.js'
 import type { HandoffRow } from './handoffs.js'
+import { syncLimitAccounts, type LimitAccounts } from './limit-accounts.js'
 import { refreshStored, syncPrices, type PricesSynced, type StoredRefresh } from './stored.js'
 import { migrate, pgDb, type Migration } from './migrations.js'
 import { TASK_MOVES, type TaskMove } from './task-moves.js'
@@ -515,6 +516,11 @@ export class TallyDb extends RuleStore implements Store {
   /** The stored prices of the rows that changed since the last sync (BTN-2150): what /stats reads costs from. */
   syncStoredPrices(): Promise<PricesSynced> {
     return syncPrices(this.client)
+  }
+
+  /** Whose limit the machines' accounts spend (BTN-2415): a changed link queues the shares of its accounts for `refreshStored`. */
+  syncLimitAccounts(accounts: LimitAccounts): Promise<void> {
+    return this.transaction(() => syncLimitAccounts(this.client, accounts))
   }
 
   /** The stored prices, then the stored limit shares of the intervals that changed; reads go on over the previous rows. */

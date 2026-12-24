@@ -104,6 +104,14 @@ export function syncPrices(db: Queryable): Promise<PricesSynced> {
   return transaction(db, () => pricesIn(db))
 }
 
+// The queued moments, taken off the queue: each under its own account and, when that spends another's limit, under the
+// other's too. The time as Postgres writes it: `-infinity` has no Date.
+const MOMENTS = `
+with gone as (delete from stale_shares returning account, span, at, onward)
+select account, span, at::text as at, onward from gone
+union
+select l.limit_account, g.span, g.at::text, g.onward from gone g join limit_accounts l on l.account = g.account`
+
 // $1 — the accounts of the queued moments; $2 — the moments. The intervals they touch: the one holding a moment, or
 // every one of the span from an `onward` moment on.
 const KEYS = `
@@ -116,6 +124,15 @@ select distinct i.account, i.span, i.since, i.till, i.delta
 from iv i
 join q on q.account = i.account and (q.span is null or q.span = i.span)
 where (q.onward and i.till >= q.at) or (not q.onward and i.since < q.at and q.at <= i.till)`
+
+// The accounts that spend each account's limit: itself, unless its own limit is another's (`limit_accounts`), and those
+// linked to it. A table of its own for its statistics, as `stored_keys`.
+const SPENDERS = `
+create temp table stored_spenders on commit drop as
+select k.account, k.account as spender from (select distinct account from stored_keys) k
+where not exists (select 1 from limit_accounts l where l.account = k.account)
+union
+select l.limit_account, l.account from limit_accounts l where l.limit_account in (select account from stored_keys)`
 
 // The stored rows of those intervals, and of every interval an `onward` moment reaches: a new or gone snapshot moves
 // the ends of the intervals after it. Two joins, not one `exists … or exists`: the `or` checked every stored row (1.2 s
@@ -134,11 +151,13 @@ const PUT = `
 with hit as (
   select k.account, k.span, k.since, k.till, k.delta, c.message_id, c.session_id, c.task, c.cost
   from stored_keys k
-  join message_costs_stored c on c.account = k.account and c.at > k.since and c.at <= k.till
+  join stored_spenders s on s.account = k.account
+  join message_costs_stored c on c.account = s.spender and c.at > k.since and c.at <= k.till
   union all
   select k.account, k.span, k.since, k.till, k.delta, w.ping_id, w.session_id, w.task, w.cost
   from stored_keys k
-  join warm_ping_costs w on w.account = k.account and w.at > k.since and w.at <= k.till
+  join stored_spenders s on s.account = k.account
+  join warm_ping_costs w on w.account = s.spender and w.at > k.since and w.at <= k.till
 )
 insert into limit_shares_stored (account, span, since, till, message_id, session_id, task, share)
 select account, span, since, till, message_id, session_id, task,
@@ -162,10 +181,7 @@ export interface StoredRefresh {
 export function refreshStored(db: Queryable): Promise<StoredRefresh> {
   return transaction(db, async () => {
     const prices = await pricesIn(db)
-    // The time as Postgres writes it: `-infinity` has no Date.
-    const moments = (await db.query<{ account: string; span: string | null; at: string; onward: boolean }>(
-      'delete from stale_shares returning account, span, at::text as at, onward',
-    )).rows satisfies Moment[]
+    const moments = (await db.query<{ account: string; span: string | null; at: string; onward: boolean }>(MOMENTS)).rows satisfies Moment[]
     if (moments.length === 0) return { prices, intervals: 0 }
     const accounts = [...new Set(moments.map((moment) => moment.account))]
     const json = JSON.stringify(moments)
@@ -173,10 +189,12 @@ export function refreshStored(db: Queryable): Promise<StoredRefresh> {
     const { rows } = await db.query<{ count: string }>('select count(*) as count from stored_keys')
     // A temp table has no statistics: without them the planner guesses hundreds of intervals and scans every response.
     await db.query('analyze stored_keys')
+    await db.query(SPENDERS)
+    await db.query('analyze stored_spenders')
     await db.query(DROP_KEYS)
     if (moments.some((moment) => moment.onward)) await db.query(DROP_ONWARD, [json])
     await db.query(PUT)
-    await db.query('drop table stored_keys')
+    await db.query('drop table stored_keys, stored_spenders')
     return { prices, intervals: Number(rows[0]?.count ?? 0) }
   })
 }

@@ -17,6 +17,7 @@ import { briefAccounts, type BriefAccount } from '../machine/account-here.js'
 import { AccountLinks, outgrown } from '../link/account-links.js'
 import { RunLevelStore } from '../link/run-levels.js'
 import { foldersHere } from './folders-here.js'
+import { folderSides } from './limit-accounts.js'
 import { listenOf, localUrlOf, projectLabel, readerIds, runSettings } from '../config.js'
 import { fitWidths } from './width-cap.js'
 import { inContainer, root, source } from '../locations.js'
@@ -287,10 +288,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     const facts = network.remote(machine)?.facts()
     const links = accountLinks.of(machine)
     if (facts?.accountsRead !== true || facts.panel === undefined) return links
-    const there = Object.fromEntries(facts.panel.accounts.map((entry) => {
-      const account = facts.identities?.[entry.key]?.account
-      return [entry.key, { agent: entry.agent, ...(account !== undefined && { account }), email: entry.status?.email ?? entry.longToken?.account?.email ?? null }]
-    }))
+    const there = folderSides(facts)
     const stale = Object.entries(outgrown(links, hubAccounts(), there))
     const write = async () => {
       for (const folder of await accountLinks.keep(machine, Object.keys(there))) {

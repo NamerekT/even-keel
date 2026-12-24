@@ -78,7 +78,8 @@ it('refreshes the stored shares of the hub’s database and logs what it did', a
   const dir = mkdtempSync(join(tmpdir(), 'tally-shares-'))
   const local = await openLocalTally(join(dir, 'db'), () => {})
   const lines: string[] = []
-  const refresh = new SharesRefresh({ writer: async () => local.settings, log: (line) => lines.push(line) })
+  let links: Record<string, string> = {}
+  const refresh = new SharesRefresh({ writer: async () => local.settings, log: (line) => lines.push(line), pauseMs: 0, accounts: () => ({ links, apart: [], hub: ['a'] }) })
   const client = new pg.Client(local.settings)
   try {
     const db = await TallyDb.connect(local.settings)
@@ -93,13 +94,19 @@ it('refreshes the stored shares of the hub’s database and logs what it did', a
     )
     await client.query(
       `insert into messages (message_id, session_id, account, at, model, input, cache_write_5m, cache_write_1h, cache_read, output)
-       values ('m1', 's1', 'a', '2026-11-17T10:30:00Z', 'priced', 1000000, 0, 0, 0, 0)`,
+       values ('m1', 's1', 'a', '2026-11-17T10:30:00Z', 'priced', 1000000, 0, 0, 0, 0),
+        ('m2', 's2', 'a@machine-1', '2026-11-17T10:40:00Z', 'priced', 3000000, 0, 0, 0, 0)`,
     )
     refresh.soon()
     await refresh.settled()
-    const { rows } = await client.query<{ message_id: string; share: number }>('select message_id, share from limit_shares_stored')
-    expect(rows).toEqual([{ message_id: 'm1', share: 2 }])
-    expect(lines).toEqual([expect.stringMatching(/^tally: stored all prices again \(1 rows\), limit shares of 1 intervals in [\d.]+ s$/)])
+    const stored = async () => (await client.query<{ message_id: string; share: number }>('select message_id, share from limit_shares_stored order by message_id')).rows
+    expect(await stored()).toEqual([{ message_id: 'm1', share: 2 }])
+    expect(lines).toEqual([expect.stringMatching(/^tally: stored all prices again \(2 rows\), limit shares of 1 intervals in [\d.]+ s$/)])
+    // The machine's folder turned out to be of the hub's subscription (BTN-2415).
+    links = { 'a@machine-1': 'a' }
+    refresh.soon()
+    await refresh.settled()
+    expect(await stored()).toEqual([{ message_id: 'm1', share: 0.5 }, { message_id: 'm2', share: 1.5 }])
   } finally {
     await client.end().catch(() => {})
     await local.close()

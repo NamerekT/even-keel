@@ -3,7 +3,7 @@ import type { AccountSpend, AccountTokens, PeriodQuery, ReaderSettings, StatsAns
 import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
-import { SharesRefresh } from './shares-refresh.js'
+import { SharesRefresh, type SharesRefreshOptions } from './shares-refresh.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
 import { folderGroups, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
@@ -449,7 +449,7 @@ export class StatsReader {
      * Who refreshes the stored attribution (BTN-2039) and limit shares (BTN-2150): the hub's writer; absent — this
      * reader only reads them.
      */
-    writer?: { writer: () => Promise<ReaderSettings | null>; log: (line: string) => void },
+    writer?: Pick<SharesRefreshOptions, 'writer' | 'log' | 'accounts'>,
   ) {
     this.attribution = writer === undefined ? null : new Attribution({
       ...writer,
