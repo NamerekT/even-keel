@@ -10,7 +10,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { masksCover, ruleBody, rulePaths, rulesIn } from "./rules.mjs";
-import { callOf, inRoot, markFile, mergeNote } from "./standards.mjs";
+import { callOf, markFile, mergeNote, placeOf } from "./standards.mjs";
 
 /** The user's rules: the folder Even Keel names to an agent other than Claude Code, else the account folder's. */
 function userRules() {
@@ -68,7 +68,14 @@ export function rulesOnDisk(root, named, userDir = userRules()) {
   return ruleStandards(root, [...listed("user", userDir), ...listed("project", projectRules(root))], userDir);
 }
 
-const filesOf = (call, root) => call.paths.map((path) => inRoot(root, path)).filter((file) => file !== null);
+/** The call's files by the working copy they lie in (`placeOf`): `[copy, files]`, the paths from the copy's root. */
+function copiesOf(call, root) {
+  const copies = new Map();
+  for (const place of call.paths.map((path) => placeOf(root, path))) {
+    if (place !== null) copies.set(place.root, [...(copies.get(place.root) ?? []), place.file]);
+  }
+  return [...copies];
+}
 const block = (rule, lead) => `${lead}${mergeNote(rule)}\n\n<rule path="${rule.doc}">\n${rule.text}\n</rule>`;
 const refused = (rule, file) =>
   block(rule, `Not yet: \`${file}\` falls under the rule \`${rule.doc}\`, which this session has not had. Read it below, plan the change by it, then make the edit again.`);
@@ -79,14 +86,14 @@ const given = (rule, file) =>
 export function rulesAt(tool, input, root, rules, marks, userDir) {
   const call = callOf(tool, input);
   if (call?.kind !== "edit") return null;
-  const files = filesOf(call, root);
-  if (files.length === 0) return null;
-  const parts = ruleStandards(root, rules, userDir).flatMap((rule) => {
-    const file = rule.strict ? files.find(rule.guards) : undefined;
-    if (file === undefined || marks.has(rule.path)) return [];
-    marks.add(rule.path);
-    return [refused(rule, file)];
-  });
+  const parts = copiesOf(call, root).flatMap(([copy, files]) =>
+    ruleStandards(copy, rules, userDir).flatMap((rule) => {
+      const file = rule.strict ? files.find(rule.guards) : undefined;
+      if (file === undefined || marks.has(rule.path)) return [];
+      marks.add(rule.path);
+      return [refused(rule, file)];
+    }),
+  );
   return parts.length === 0 ? null : parts.join("\n\n");
 }
 
@@ -98,13 +105,17 @@ export function rulesAt(tool, input, root, rules, marks, userDir) {
  * the rule with this call itself, once a session: the text is given only of a rule a compaction dropped.
  */
 export function rulesOn(call, root, named, marks, { held = false, loads = false, userDir } = {}) {
-  const files = call === null ? [] : filesOf(call, root);
-  if (files.length === 0) return null;
-  const due = rulesOnDisk(root, named, userDir).flatMap((rule) => {
-    const file = files.find(rule.covers);
-    if (file === undefined || marks.has(rule.path)) return [];
-    return [{ rule, file, guarded: call.kind === "edit" && rule.strict ? files.find(rule.guards) : undefined }];
-  });
+  const found = new Map();
+  for (const [copy, files] of call === null ? [] : copiesOf(call, root)) {
+    for (const rule of rulesOnDisk(copy, named, userDir)) {
+      const file = files.find(rule.covers);
+      if (file === undefined || marks.has(rule.path)) continue;
+      const guarded = call.kind === "edit" && rule.strict ? files.find(rule.guards) : undefined;
+      // A user's rule is one file for every copy.
+      if (found.get(rule.path)?.guarded === undefined) found.set(rule.path, { rule, file, guarded });
+    }
+  }
+  const due = [...found.values()];
   const deny = due.some(({ guarded }) => guarded !== undefined);
   if (due.length === 0 || (held && !deny)) return null;
   const told = loads ? due.filter(({ rule }) => marks.dropped(rule.path)) : due;

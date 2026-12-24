@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { rulesOn } from "./rule-gate.mjs";
 import { shellCall } from "./standards.mjs";
 
 // The rules files in the sessions of the agents that do not read them (BTN-2185): the hooks bring the text.
@@ -48,6 +49,17 @@ describe("shellCall", () => {
     expect(shellCall(`apply_patch <<'EOF'\n${PATCH}\nEOF`, root)).toEqual({ kind: "edit", paths: [join(root, "src/a.ts")] });
     expect(shellCall("ls src && npm test 2>&1", root)).toBeNull();
     expect(shellCall(undefined, root)).toBeNull();
+  });
+});
+
+describe("rulesOn", () => {
+  it("gives one rule once for a call that names files of two copies of the repository", () => {
+    put(root, ".claude/worktrees/x/.git", `gitdir: ${join(root, ".git", "worktrees", "x")}\n`);
+    const had = new Set();
+    const marks = { has: (path) => had.has(path), dropped: () => false, add: (path) => had.add(path) };
+    const call = { kind: "read", paths: [join(root, "src/a.ts"), join(root, ".claude/worktrees/x/src/a.ts")] };
+    const { give } = rulesOn(call, root, [style({ on: false })], marks, { userDir: user });
+    expect(give.split("Shared text.")).toHaveLength(2);
   });
 });
 

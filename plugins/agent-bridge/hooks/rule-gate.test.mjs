@@ -158,6 +158,21 @@ describe("the hook with rules", () => {
     expect(await tryEdit(session)).not.toBeNull();
   });
 
+  it("denies an edit once in a worktree the session entered itself, by the masks and the rule of that copy (BTN-2391)", async () => {
+    const worktree = ".claude/worktrees/x";
+    put(root, `${worktree}/.git`, `gitdir: ${join(root, ".git", "worktrees", "x")}\n`);
+    put(root, `${worktree}/.claude/rules/style.md`, STYLE.replace("No default exports.", "The copy's text."));
+    const editThere = (session) => tryEdit(session, { cwd: join(root, worktree), tool_input: { file_path: join(root, worktree, "src/a.ts") } });
+    const session = sessionOf([style()]);
+    const refused = await editThere(session);
+    expect(refused.hookSpecificOutput).toMatchObject({ permissionDecision: "deny", permissionDecisionReason: expect.stringContaining("`src/a.ts` falls under the rule") });
+    expect(refused.hookSpecificOutput.permissionDecisionReason).toContain("The copy's text.");
+    expect(await editThere(session)).toBeNull();
+    const other = sessionOf([style()]);
+    await loaded(other, join(root, worktree, ".claude", "rules", "style.md"));
+    expect(await editThere(other)).toBeNull();
+  });
+
   it("lets the edit through once the CLI said it loaded the rule, for the session and for a subagent apart", async () => {
     const session = sessionOf([style()]);
     const rule = join(root, ".claude", "rules", "style.md");

@@ -1,5 +1,5 @@
 import { readFileSync, realpathSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 // One parser with the hook that runs in the session: the build copies the file into `dist/` (`scripts/copy-assets.ts`).
 import { ruleBody, rulePaths, rulesIn } from '../../plugins/agent-bridge/hooks/rules.mjs'
 import { linkedStore } from '../account/share.js'
@@ -41,15 +41,23 @@ export async function readRuleFiles(git: Git, globalDir: string, repo: string, b
  * The `claudeMdExcludes` of a session in `folder` for the rules turned off (BTN-2183): exact paths, as a mask would
  * reach a file of the same name elsewhere. The CLI takes a file's path as it found it or its real one, in the true case:
  * an account folder links `rules` to the config store, so both the global folder's path and the store's are named.
+ * A project's rule is named in the worktrees inside the folder too: a chat enters one of its own (BTN-2391).
  */
 export function ruleExcludes(switches: Record<string, Partial<RuleFileSwitches>>, globalDir: string, folder: string): string[] {
   const off = Object.entries(switches).flatMap(([key, { on }]) => (on === false ? [ruleOfKey(key)] : []))
   const paths = off.flatMap((rule) => {
     if (rule === undefined) return []
     const places = rule.place === 'user' ? [join(globalDir, 'rules'), linkedStore(globalDir, 'rules')] : [join(folder, PROJECT_RULES)]
-    return places.flatMap((place) => [join(place, rule.file), realOf(join(place, rule.file))])
+    const exact = places.flatMap((place) => [join(place, rule.file), realOf(join(place, rule.file))])
+    return rule.place === 'user' ? exact : [...exact, ...[folder, realOf(folder)].map((base) => inWorktrees(base, rule.file))]
   })
   return [...new Set(paths)]
+}
+
+/** The mask of a rule's copies in `.claude/worktrees`. The CLI knows no escape on Windows, so a mask's sign in a path is `?`. */
+function inWorktrees(folder: string, file: string): string {
+  const literal = (path: string) => path.split(sep).join('/').replace(/[\\()[\]{}!*]/g, '?')
+  return `${literal(folder)}/.claude/worktrees/**/${PROJECT_RULES}/${literal(file)}`
 }
 
 function realOf(path: string): string {

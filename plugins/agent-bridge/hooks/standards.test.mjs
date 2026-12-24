@@ -119,6 +119,19 @@ describe("standardsAt", () => {
     expect(edit()).toBeNull();
   });
 
+  it("takes the masks and the document from the worktree inside the folder a file lies in, a submodule being no copy (BTN-2391)", () => {
+    const worktree = ".claude/worktrees/x";
+    write(root, `${worktree}/.git`, "gitdir: ../../../.git/worktrees/x\n");
+    write(root, `${worktree}/docs/design.md`, "The copy's document.\n");
+    const edit = (path) => standardsAt("before", "Write", { file_path: join(root, path) }, root, [design], marks());
+    expect(edit(`${worktree}/web/src/new/Panel.tsx`)?.deny).toContain("The copy's document.");
+    expect(edit(`${worktree}/web/src/i18n/ru.tsx`)).toBeNull();
+    write(root, "vendor/lib/.git", "gitdir: ../../.git/modules/lib\n");
+    expect(edit("vendor/lib/web/src/Panel.tsx")).toBeNull();
+    write(root, "web/src/lib/.git", "gitdir: ../../../.git/modules/lib\n");
+    expect(edit("web/src/lib/Panel.tsx")).not.toBeNull();
+  });
+
   it("leaves other files, other moments, a missing document and an outside path alone", () => {
     const given = marks();
     expect(standardsAt("after", "Read", { file_path: join(root, "src/server.ts") }, root, [design], given)).toBeNull();
