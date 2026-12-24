@@ -8,7 +8,7 @@ export const GROUPS = [
   { id: 'trackers', keys: [] },
   {
     id: 'models',
-    keys: [...providerKeys('execution', EXECUTED), ...providerKeys('cli'), 'cliCheck', 'prompt', 'promptLanguage'],
+    keys: [...providerKeys('execution', EXECUTED), ...providerKeys('cli'), 'cliCheck', 'claudeResets', 'prompt', 'promptLanguage'],
   },
   // The launch by default goes through the draft; a profile (BTN-2104) is saved by its editor at once.
   { id: 'launch', keys: ['provider', 'profile', ...providerKeys('accounts')] },

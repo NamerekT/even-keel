@@ -317,6 +317,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   // Off for users: each run spends the account's limits (BTN-569).
   { key: 'cliCheck', kind: 'boolean', scopes: ['global'], lands: ['cliCheck'], default: false, check: boolean('cliCheck') },
   { key: 'switchOnLimit', kind: 'boolean', scopes: ['global'], lands: ['switchOnLimit'], default: false, check: boolean('switchOnLimit') },
+  { key: 'claudeResets', kind: 'boolean', scopes: ['global'], lands: ['claudeResets'], default: false, check: boolean('claudeResets') },
   { key: 'unattended', kind: 'boolean', scopes: ['global'], lands: ['unattended'], default: false, check: boolean('unattended') },
   { key: 'trimTools', kind: 'boolean', scopes: ['global'], lands: ['trimTools'], default: true, check: boolean('trimTools') },
   // "Test projects" switches of the home page and /stats (BTN-1364): each on its own, hidden by default.

@@ -41,6 +41,7 @@ export const FULL = {
   defaultGit: false,
   setupPassed: ['tracker', 'tracker', 'updates'],
   cliCheck: true,
+  claudeResets: true,
   context: { danger: 90 },
   stats: { compare: { days: 14 }, moves: { 'C:\\old': 'C:\\new' }, otherBelow: 2, checkpointTokens: 150_000, checkpointShares: { first: 70, hard: 90 }, leaks: { startTokens: 30_000, loopRepeats: 4 } },
   updates: { notify: false },

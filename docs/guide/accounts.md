@@ -177,13 +177,13 @@ Even Keel stays inside them: while a window is used up, the next task waits for 
 
 Claude and ChatGPT sometimes give an account a reset you press yourself: a full one empties the week and the 5 hours, a Fable one Fable's own week. Each has an end, and one not pressed by then is lost. Even Keel shows them and reminds you; it never presses one for you.
 
+ChatGPT's resets are shown by themselves. Claude's show only after you turn on **Show Claude's limit resets** in Settings → **Providers and models**. It is off by default: Anthropic gives the list only to Claude Code, so Even Keel has to ask for it under Claude Code's name, with the account's own sign-in, after each reading of the limits. Anthropic may object to that, and the risk to the account is yours, so the page turns it on only after a warning. While it is off, nothing is asked. It is the only request Even Keel makes under another name.
+
 - **On the account's row** a line under the name says how many resets there are and when the first one ends. Press it for the list: the kind, the end, what the reset would give back right now, and a link to the provider's page with the account to sign in there with. On a phone the list opens from the row's menu, or from the blue icon in the row once an end is near.
 - **Three days before the end** the line turns blue and a notification comes, unless the limit is hardly used; one more comes within the last day, and the header shows a blue icon by the account. The number of days is **Days ahead to remind** in Settings → **Notifications**. A notification channel you added before this version has the event off: turn on **A limit reset burns soon** in its column.
 - **When the chain waits for a limit** and an account has a reset for it, the project page says so. Press the reset on the provider's page, and the chain goes on by itself within a few minutes.
 
-The dates come from the provider and may be missing: the line then has no date, and there is no reminder. No line at all means there are no resets or the provider did not tell of them; accounts of Claude Code on macOS never show them.
-
-Anthropic gives the list of resets only to Claude Code, so Even Keel asks for it under Claude Code's name, with the account's own sign-in, after each reading of the limits. It is the only request it makes that way.
+The dates come from the provider and may be missing: the line then has no date, and there is no reminder. No line at all means there are no resets, the provider did not tell of them or, for Claude, the switch above is off; accounts of Claude Code on macOS never show them.
 
 ## Subscription credits and extra usage
 

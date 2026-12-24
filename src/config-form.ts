@@ -57,13 +57,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
-    ...{ language, promptLanguage, hiddenSkills, browserRisky, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ language, promptLanguage, hiddenSkills, browserRisky, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
     ruleFiles: config.ruleFiles,
     notifications: config.notifications,
@@ -368,6 +368,7 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('setupPassed', 'setupPassed', form.setupPassed),
     value('cliCheck', 'cliCheck', form.cliCheck),
     value('switchOnLimit', 'switchOnLimit', form.switchOnLimit),
+    value('claudeResets', 'claudeResets', form.claudeResets),
     value('ci', 'ci.guard', form.ci.guard),
     value('ci', 'ci.kinds', CI_KINDS.filter((kind) => form.ci.kinds.includes(kind))),
     value('ci', 'ci.waitMinutes', form.ci.waitMinutes),

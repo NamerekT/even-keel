@@ -26,6 +26,7 @@ A failure is silent on the page: no error and no banner, only no line on the acc
 - The log gets one line when an account's outcome changes, not one a poll.
 - An expired token is not renewed: the next CLI call does that.
 - On macOS the sign-in is in the Keychain and is not read for this, so accounts there show no resets.
+- **Only with `claudeResets` on** (BTN-2386), a shared setting, off by default and turned on through a warning: the risk of the client's name below is each person's own to take. Off, the sign-in is not read and nothing is asked or logged. A reading taken before it was turned off lives out its two hours.
 - **The client's name** (BTN-2331). The server gives the list only to Claude Code: under the `User-Agent` `even-keel` it answered `eligible: false`, reason `surface` (the service's log, 2026-12-23). So this one request goes as `claude-cli/<version> (external, cli)`, the version being that of the Claude Code Even Keel runs; while it is not known nothing is asked. The maintainer chose this for want of a way through the CLI itself, knowing the provider may object. Every other request of Even Keel keeps its own name.
 - The list itself was not seen live yet: [unverified](../unverified/claude-limits.md#the-list-of-claudes-limit-resets-btn-981).
 

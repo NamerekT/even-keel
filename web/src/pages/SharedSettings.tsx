@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useDraftKeys } from '../hotkeys/draftKeys.js'
-import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
 import { Link, useSearchParams } from 'react-router'
 import { machinePath } from '../machineColor.js'
@@ -62,6 +61,7 @@ import { providerMap, providerName } from './settingsRun.js'
 import { GROUPS, keysOf, SECTIONS, type GroupId } from './sharedGroups.js'
 import { SHARED_ICONS } from './settingsIcons.js'
 import { HiddenSkills } from './HiddenSkills.js'
+import { RiskSwitch } from './RiskSwitch.js'
 import { RuleScopes } from './RuleScopes.js'
 import { ProviderCards } from './ProviderCards.js'
 import { HubAddressField } from './HubAddressField.js'
@@ -109,8 +109,6 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     busy: toggles.busy(command),
     onChange: (on: boolean) => toggles.set(command, on),
   })
-  // "Go on where a limit is left" turns on only through the warning on provider terms (BTN-996).
-  const [warning, setWarning] = useState(false)
   const saved = valuesOf(config.shared)
   const [current, setDraft] = useDraft(SCOPE, saved, same)
   const landing = useLanding(JSON.stringify(saved), SAVE_LANDING_MS)
@@ -245,6 +243,20 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
       <FieldNote error={errorOf(error)} />
     </SwitchField>
   )
+  // What may go against a provider's terms turns on only through a warning (BTN-996, BTN-2386).
+  const risky = (key: string, label: string, hint: string, warning: string) => (
+    <RiskSwitch
+      className={marks.box(key)}
+      label={label}
+      hint={hint}
+      checked={draft.edit[key] as boolean}
+      mark={marks.note(key)}
+      warning={{ title: t.shared.ownRiskTitle, text: warning, confirm: t.shared.ownRiskConfirm }}
+      onChange={(on) => edit(key, on)}
+    >
+      <FieldNote error={errorOf(key)} />
+    </RiskSwitch>
+  )
   const kinds = draft.edit.kinds as readonly CiKind[]
   const unguarded = !(draft.edit.guard as boolean)
   const handoffsOff = !(draft.edit.contextHandoffs as boolean)
@@ -295,32 +307,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             numberField('parallel', t.shared.parallel, wholeOf(text('parallel'), 1) === undefined || errorOf('parallel') !== null, t.shared.parallelHint)
           )}
           {/* Machines only for now (BTN-996): a switch of accounts on one machine is BTN-125's. */}
-          {severalMachines(state) && (
-            <SwitchField
-              className={marks.box('switchOnLimit')}
-              label={t.shared.switchOnLimit}
-              hint={t.shared.switchOnLimitHint}
-              checked={draft.edit.switchOnLimit as boolean}
-              mark={marks.note('switchOnLimit')}
-              onChange={(on) => (on ? setWarning(true) : edit('switchOnLimit', false))}
-            >
-              <FieldNote error={errorOf('switchOnLimit')} />
-            </SwitchField>
-          )}
-          {warning && (
-            <ConfirmDialog
-              title={t.shared.switchOnLimitTitle}
-              question={t.shared.switchOnLimitWarning}
-              confirm={t.shared.switchOnLimitConfirm}
-              cancel={t.common.cancel}
-              busy={false}
-              onConfirm={() => {
-                edit('switchOnLimit', true)
-                setWarning(false)
-              }}
-              onClose={() => setWarning(false)}
-            />
-          )}
+          {severalMachines(state) && risky('switchOnLimit', t.shared.switchOnLimit, t.shared.switchOnLimitHint, t.shared.switchOnLimitWarning)}
         </Section>
         <Section title={t.shared.sections.tasks}>
           {select(
@@ -424,6 +411,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             }}
           />
           {check('cliCheck', t.shared.cliCheck, t.shared.cliCheckHint)}
+          {risky('claudeResets', t.shared.claudeResets, t.shared.claudeResetsHint, t.shared.claudeResetsWarning)}
         </Section>
         <Section title={t.shared.sections.prompts}>
           <div className={marks.box('prompt')}>

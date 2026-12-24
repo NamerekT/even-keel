@@ -78,6 +78,11 @@ export interface AgentOptions {
    * network that comes and goes. `false` — not now, the call fails; never for a `hurried` one, which the chain waits on.
    */
   settle?: (hurried: boolean) => Promise<boolean>
+  /**
+   * Optional. Read at each `usage`: whether Claude's limit resets may be asked for under Claude Code's name (the
+   * `claudeResets` setting, BTN-2386); without it they are not.
+   */
+  claudeResets?: () => boolean
 }
 
 /** What a session is started or resumed with. */

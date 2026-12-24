@@ -102,6 +102,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   }),
   entry('models', 'execution', () => t.shared.execution, () => t.shared.executionHint, { parts: () => [t.shared.cli] }),
   entry('models', 'cliCheck', () => t.shared.cliCheck, () => t.shared.cliCheckHint),
+  entry('models', 'claudeResets', () => t.shared.claudeResets, () => t.shared.claudeResetsHint),
   entry('models', 'prompt', () => t.settings.prompt, () => t.shared.promptHint),
   entry('models', 'promptLanguage', () => t.shared.promptLanguage),
   entry('launch', 'launch', () => t.launch.choice, () => t.launch.choiceHint, { parts: launchParts }),

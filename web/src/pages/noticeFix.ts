@@ -166,7 +166,7 @@ const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
 
 const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   chain: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit', 'chain'],
-  models: ['execution', 'cli', 'cliCheck', 'prompt', 'promptLanguage'],
+  models: ['execution', 'cli', 'cliCheck', 'claudeResets', 'prompt', 'promptLanguage'],
   launch: ['provider', 'accounts', 'profile', 'profiles'],
   sessions: ['hiddenSkills', 'browserRisky', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
   ci: ['ci', 'landingHold'],

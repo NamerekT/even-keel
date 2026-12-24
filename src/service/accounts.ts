@@ -203,6 +203,8 @@ export function wireRuntimes(ctx: MachineContext): Map<string, Agent> {
         language: () => ctx.configStore.current.language ?? ctx.promptLanguage(),
         onLimits: (key, reported, at) => ctx.limits.report(key, reported, at),
         settle: async (hurried) => (await ctx.claudeSignIn.ready(SETTLE_PATIENCE_MS)) || hurried || !ctx.claudeSignIn.shaky(),
+        // A hub from before the switch leaves the key out of a machine's brief: off.
+        claudeResets: () => ctx.configStore.current.claudeResets === true,
       }),
     ]),
   )

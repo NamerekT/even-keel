@@ -45,7 +45,7 @@ export const claude: AgentAdapter = {
   checked: CHECKED,
   latest: claudeLatest,
   setup(options) {
-    const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress, transport, unattended, language, onLimits, settle } = options
+    const { env, timeoutMs, workDir, checkedCli, latestCli, version = CHECKED, log, onCliChange, onCliFailure, onCliProgress, transport, unattended, language, onLimits, settle, claudeResets } = options
     const copy = new PinnedCli({
       dir: join(workDir, 'cli', CLAUDE),
       version,
@@ -102,7 +102,7 @@ export const claude: AgentAdapter = {
           })
     const ownVersion = () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CLAUDE_BIN, version)
     const runningVersion = async () => ownVersion() ?? cli.version(env()).then(cliVersionOf, () => null)
-    const resets = new ClaudeResets({ timeoutMs, log, version: runningVersion })
+    const resets = new ClaudeResets({ timeoutMs, log, enabled: () => claudeResets?.() === true, version: runningVersion })
     const sdk = new SdkSessions({
       dir: join(workDir, CLAUDE_SDK),
       module: () => sdkCopy?.path(),
