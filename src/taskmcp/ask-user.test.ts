@@ -8,8 +8,11 @@ import { TasksMcp } from './server.js'
 const CHAIN: TasksScope = { project: 'p1', task: 'ABC-1', asks: true }
 const CHAT: TasksScope = { project: 'p1', task: null, asks: true }
 
+const STEPS = unattendedSteps('en', { main: 'dev', pullRequests: false })
+const stepsOf = (project: string | null, task: string | null) => (project === CHAIN.project && task === CHAIN.task ? STEPS : `no steps for ${project} ${task}`)
+
 const server = (unattended = false) =>
-  new TasksMcp({ db: undefined as never, readers: () => [], run: async () => undefined as never, modelOf: () => null, unattendedSteps: () => (unattended ? unattendedSteps('en') : null) } as unknown as TasksDeps, '1')
+  new TasksMcp({ db: undefined as never, readers: () => [], run: async () => undefined as never, modelOf: () => null, unattendedSteps: (...of: Parameters<typeof stepsOf>) => (unattended ? stepsOf(...of) : null) } as unknown as TasksDeps, '1')
 
 const option = (label: string) => ({ label, description: `About ${label}` })
 const question = (extra: Record<string, unknown> = {}) => ({ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [option('Red'), option('Blue')], ...extra })
@@ -57,7 +60,7 @@ describe('ask_user (BTN-2138)', () => {
 
   it('carries the steps that park the task, since the prompt of a session started before the mode has none (BTN-2403)', async () => {
     const { text } = await ask({ questions: [question()] }, CHAIN, true)
-    expect(text).toContain(unattendedSteps('en'))
+    expect(text).toContain(STEPS)
     expect(text).toMatch(/Comment on the task:.*the question with its options[^]*question label[^]*move the task to Backlog/)
     expect(text).not.toMatch(/prompt|line above/i)
   })

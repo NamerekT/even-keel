@@ -6,7 +6,7 @@ import { CLAUDE } from '../claude/name.js'
 import { writeHandoffNote } from '../chain/handoff-notes.js'
 import { unattendedSteps } from '../chain/relay.js'
 import { CODEX } from '../codex/name.js'
-import { idPrefixOf, isPlain, ownerOf, readerIds } from '../config.js'
+import { idPrefixOf, ownerOf, readerIds } from '../config.js'
 import { home as dataHome, root } from '../locations.js'
 import { MemoryHub } from '../memory/git/hub.js'
 import { MemoryMcp } from '../memory/mcp.js'
@@ -37,6 +37,7 @@ import type { AccountsContext } from './accounts.js'
 import { pinnable } from '../machine/pins.js'
 import { missingModelOf } from './missing-models.js'
 import { hubRunSettings } from './run-levels.js'
+import { unattendedGitOf } from './unattended-git.js'
 
 /** The hub's memory repositories and its folders as their working copies (BTN-1646): one folder a project for now. */
 export function wireMemory(ctx: Pick<AccountsContext, 'db' | 'configStore' | 'homes' | 'stateDir' | 'hub' | 'getState' | 'machineLink'>): MemoryHub {
@@ -222,9 +223,9 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         attachmentLimit: () => ctx.configStore.current.attachmentLimit * 1024 * 1024,
         editedOf: (reader, task) => ctx.readerTasks.get(reader)?.find((each) => each.id === task)?.edited,
         writeNote: (note) => writeHandoffNote(ctx.db, note),
-        unattendedSteps: (project) => {
+        unattendedSteps: (project, task) => {
           const config = ctx.configStore.current
-          return config.unattended ? unattendedSteps(ctx.promptLanguage(project ?? undefined), project === null || !isPlain(config, project)) : null
+          return config.unattended ? unattendedSteps(ctx.promptLanguage(project ?? undefined), unattendedGitOf(config, project ?? undefined, task)) : null
         },
         log: (line) => console.log(line),
         // The machine link is wired after the packages; a machine's call comes only over it.
