@@ -42,12 +42,11 @@ function checkQuestion(value: unknown, at: string): string {
 /**
  * `ask_user`: nothing is kept here. The session's transcript holds the call, and its fold opens the question from a call
  * that was not refused (`AskCalls`), so a refusal is all this decides. `unattended` — the steps the refusal gives while
- * nobody is there (`TasksDeps.unattendedSteps`); `null` — the mode is off.
+ * nobody is there (`TasksDeps.unattendedSteps`); `null` — the mode is off, or a project chat, which has its person at the page.
  */
 export function askUser(args: Json, scope: TasksScope, unattended: string | null): string {
   if (scope.asks !== true) throw new EditRefused(`there is no tool ${ASK_USER_TOOL}: ask with your own question tool`)
   checkQuestions(args)
-  // The unattended rule is the chain's: a project chat has its person at the page.
-  if (unattended !== null && scope.task !== null) throw new EditRefused(unattendedRefusal(unattended))
+  if (unattended !== null) throw new EditRefused(unattendedRefusal(unattended))
   return QUESTION_ASKED
 }

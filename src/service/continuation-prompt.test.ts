@@ -41,8 +41,14 @@ describe('continuation prompts', () => {
     const { ctx } = setup()
     const plan = ctx.planFor('ABC-1', 'Start')
     expect(plan.prompt).toContain(instructions)
-    expect(plan.prompt).toContain(PROMPTS.en.unattended)
+    expect(plan.prompt).toContain(PROMPTS.en.unattended({ main: 'main', pullRequests: false }))
     expect(plan.model).toBe('sonnet')
+  })
+
+  it("gives the unattended rules the project's main branch and its PR mode (BTN-2406)", () => {
+    const { ctx, planning } = setup()
+    planning.configStore.current.settings = { 'project-1': { branch: 'dev', pullRequests: true } } as typeof planning.configStore.current.settings
+    expect(ctx.planFor('ABC-1', 'Start', 'project-1').prompt).toContain(PROMPTS.en.unattended({ main: 'dev', pullRequests: true }))
   })
 
   it('gives a project without git the unattended rules without git', () => {
@@ -50,7 +56,7 @@ describe('continuation prompts', () => {
     planning.configStore.current.settings = { 'project-1': { git: false } } as typeof planning.configStore.current.settings
     const plan = ctx.planFor('ABC-1', 'Start', 'project-1')
     expect(plan.prompt).toContain(PROMPTS.en.plain.unattended)
-    expect(plan.prompt).not.toContain(PROMPTS.en.unattended)
+    expect(plan.prompt).not.toContain('Do not merge the branch')
   })
 
   describe('the line about ask_user (BTN-2179)', () => {

@@ -82,6 +82,12 @@ export interface PlainTexts {
   unattended: string
 }
 
+/** What the unattended rules name of a project with git; `pullRequests` — the session does not merge, a finished task ends by its mark. */
+export interface UnattendedGit {
+  main: string
+  pullRequests: boolean
+}
+
 /** `main` in the texts is the project's main branch, whatever it is called. */
 export interface PromptTexts {
   resume: string
@@ -145,7 +151,7 @@ export interface PromptTexts {
   lastMessage: string
   /** The head of the user's chat message a `message` handover ends with (BTN-757). */
   userMessage: string
-  unattended: string
+  unattended: (git: UnattendedGit) => string
   /** The rules of a session that fixes a red main without a task; `reran` — Even Keel already reran the failed jobs once (BTN-846). */
   fixRules: (main: string, reran: boolean) => string
   /** What a session stopped for a red main is told when it goes on; `fixed` — main after the fix, `null` — the fix was skipped. */
@@ -341,14 +347,16 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     recentSteps: 'Последние шаги прошлой сессии:',
     lastMessage: 'Последнее сообщение прошлой сессии:',
     userMessage: USER_MESSAGE_HEAD.ru,
-    unattended: [
+    unattended: ({ main, pullRequests }) => [
       'Режим без присмотра: пользователь недоступен, на вопросы до утра никто не ответит. Это правило важнее правил навыков о вопросах и статусах и строки выше о вопросе пользователю.',
       '- Вопросов не задавай и ответа не жди: AskUserQuestion и `ask_user` не вызывай, ход вопросом не заканчивай.',
       '- Сделай в задаче всё, что можно сделать без ответа. Вопрос держит только ту часть, которую решает; остальное — код, тесты, документацию — доведи до конца.',
-      '- Вопрос с разумным вариантом по умолчанию тебя не держит: возьми вариант, который дешевле всего откатить, доведи задачу на нём и слей, а вопрос заведи отдельной задачей, как обычно.',
+      pullRequests
+        ? '- Вопрос с разумным вариантом по умолчанию тебя не держит: возьми вариант, который дешевле всего откатить, доведи задачу на нём и закончи ход, как велит режим PR, строкой `PULL REQUEST: .temp/pull-request.md`. Взятый вариант назови в описании pull request, а вопрос заведи отдельной задачей.'
+        : '- Вопрос с разумным вариантом по умолчанию тебя не держит: возьми вариант, который дешевле всего откатить, доведи задачу на нём и слей, а вопрос заведи отдельной задачей, как обычно.',
       '- Если без ответа задачу не закончить:',
       '  1. Доделай всё, что от ответа не зависит.',
-      '  2. Закоммить работу в ветку задачи так, чтобы git status был пуст: нужное — в коммит, временное — удали. Ветку в main не сливай.',
+      fill`  2. Закоммить работу в ветку задачи так, чтобы git status был пуст: нужное — в коммит, временное — удали. Ветку в ${main} не сливай.`,
       '  3. Комментарием к задаче: что сделано, что осталось, вопрос с вариантами ответа и что меняет каждый. Повесь на задачу ярлык вопроса (Question или Вопрос — какой уже есть в трекере).',
       '  4. Последним шагом, после последнего коммита, переведи задачу в Backlog: git-хук после коммита двигает задачу вперёд. Через полминуты проверь статус и, если хук его сдвинул, верни Backlog.',
       '  5. Закончи ход коротким отчётом. Следующую задачу Even Keel возьмёт сам, утром пользователь ответит в задаче или в этой сессии.',
@@ -537,14 +545,16 @@ export const PROMPTS: Record<Language, PromptTexts> = {
     recentSteps: 'Last steps of the previous session:',
     lastMessage: 'Last message of the previous session:',
     userMessage: USER_MESSAGE_HEAD.en,
-    unattended: [
+    unattended: ({ main, pullRequests }) => [
       'Unattended mode: the user is away, and nobody will answer a question until morning. This rule outranks what the skills say about questions and statuses, and the line above about a question to the user.',
       '- Ask nothing and wait for no answer: do not call AskUserQuestion or `ask_user`, do not end the turn with a question.',
       '- Do everything in the task that can be done without an answer. A question holds only the part it decides; finish the rest — code, tests, docs.',
-      '- A question with a sensible default does not hold you: take the option that is cheapest to undo, finish the task on it and merge, and file the question as its own task, as usual.',
+      pullRequests
+        ? "- A question with a sensible default does not hold you: take the option that is cheapest to undo, finish the task on it and end the turn as PR mode says, with the line `PULL REQUEST: .temp/pull-request.md`. Name the option you took in the pull request's description, and file the question as its own task."
+        : '- A question with a sensible default does not hold you: take the option that is cheapest to undo, finish the task on it and merge, and file the question as its own task, as usual.',
       '- If the task cannot be finished without an answer:',
       '  1. Finish everything that does not depend on the answer.',
-      '  2. Commit the work to the task branch so that git status is clean: what is needed goes into a commit, scratch is deleted. Do not merge the branch into main.',
+      fill`  2. Commit the work to the task branch so that git status is clean: what is needed goes into a commit, scratch is deleted. Do not merge the branch into ${main}.`,
       '  3. Comment on the task: what is done, what is left, the question with its options and what each would change. Put the question label on the task (Question or Вопрос — whichever the tracker already has).',
       '  4. As the last step, after the last commit, move the task to Backlog: a git hook moves the task forward after a commit. Check the status half a minute later and set Backlog again if the hook moved it.',
       '  5. End the turn with a short report. Even Keel takes the next task itself; in the morning the user answers in the task or in this session.',
