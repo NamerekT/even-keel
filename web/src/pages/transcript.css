@@ -712,7 +712,7 @@ button.tools__toggle:active {
   font-size: var(--text-14);
 }
 
-/* The clock's pill sits right after the lamp, as wide as "59m 59s": the action's text never moves on a tick (BTN-1427). */
+/* The clock's pill sits right after the drawing, as wide as "59m 59s": the action's text never moves on a tick (BTN-1427). */
 .transcript__turn-tip {
   flex: none;
 }

@@ -1,0 +1,278 @@
+/*
+ * The drawings of the chat's turn line (BTN-2373). Every period is --motion-turn or its half, the glint's own rhythm,
+ * so the two movements beside each other never drift apart. A drawing stands still in its base pose with reduced motion.
+ */
+.turn-drawings {
+  /* The middle of the small letters and of the clock's pill is a pixel under the row's. */
+  position: relative;
+  top: 1px;
+  display: grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.turn-drawing {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+  color: var(--lamp-working);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turn-drawing--leaving {
+  opacity: 0;
+}
+
+.turn-drawing > * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.turn-drawing__solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.turn-drawing__ring {
+  opacity: 0.8;
+  scale: 0.6;
+}
+
+.turn-drawing__ring + .turn-drawing__ring {
+  opacity: 0.3;
+  scale: 1;
+}
+
+.turn-drawing--scan > path {
+  opacity: 0.3;
+  transform: scaleY(0.5);
+}
+
+.turn-drawing--scan > path:nth-child(2) {
+  opacity: 1;
+  transform: none;
+}
+
+.turn-drawing--lines > path + path {
+  opacity: 0.4;
+}
+
+.turn-drawing--grid > :nth-child(n + 6) {
+  opacity: 0.25;
+}
+
+.turn-drawing--wave {
+  overflow: hidden;
+  mask: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turn-drawing {
+    animation: fade-in var(--motion-appear) ease-out;
+  }
+
+  .turn-drawing--leaving {
+    animation: turn-drawing-out var(--motion-appear) ease-out;
+  }
+
+  /* Rings on water: the next one starts when the last is half way out. */
+  .turn-drawing__ring {
+    animation: turn-ring var(--motion-turn) linear infinite var(--endless);
+  }
+
+  .turn-drawing__ring + .turn-drawing__ring {
+    animation-delay: calc(var(--motion-turn) / -2);
+  }
+
+  /* A light goes over the strokes and back: a stroke is the taller and brighter the nearer it is. */
+  .turn-drawing--scan > path {
+    animation: turn-scan-side calc(var(--motion-turn) / 2) ease-in-out infinite alternate var(--endless);
+  }
+
+  .turn-drawing--scan > path:nth-child(3) {
+    animation-name: turn-scan-middle;
+  }
+
+  .turn-drawing--scan > :is(:first-child, :last-child) {
+    animation-name: turn-scan-edge;
+  }
+
+  .turn-drawing--scan > :nth-child(n + 4) {
+    animation-direction: alternate-reverse;
+  }
+
+  .turn-drawing--lines > path {
+    animation: turn-line calc(var(--motion-turn) / 2) ease-in-out infinite var(--endless);
+  }
+
+  .turn-drawing--lines > path:nth-child(2) {
+    animation-delay: calc(var(--motion-turn) * -0.4);
+  }
+
+  .turn-drawing--lines > path:nth-child(3) {
+    animation-delay: calc(var(--motion-turn) * -0.3);
+  }
+
+  /* Three tiles and one free place: a tile moves into it every quarter. The tiles are alike, so the end is the beginning. */
+  .turn-drawing--tiles > rect {
+    animation: turn-tile-first var(--motion-turn) ease-in-out infinite var(--endless);
+  }
+
+  .turn-drawing--tiles > rect:nth-child(2) {
+    animation-name: turn-tile-second;
+  }
+
+  .turn-drawing--tiles > rect:nth-child(3) {
+    animation-name: turn-tile-third;
+  }
+
+  /* The dots light up one after another, then go out in the same order; the drawing comes in half full, not empty. */
+  .turn-drawing--grid > circle {
+    animation: turn-dot var(--motion-turn) linear calc(var(--motion-turn) * (var(--i) / 18 - 1.25)) infinite var(--endless);
+  }
+
+  .turn-drawing--wave > path {
+    animation: turn-wave calc(var(--motion-turn) / 2) linear infinite var(--endless);
+  }
+}
+
+@keyframes turn-drawing-out {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes turn-ring {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+
+  25% {
+    opacity: 0.9;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+@keyframes turn-scan-edge {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  45%,
+  to {
+    opacity: 0.3;
+    transform: scaleY(0.5);
+  }
+}
+
+@keyframes turn-scan-side {
+  from {
+    opacity: 0.55;
+    transform: scaleY(0.68);
+  }
+
+  33% {
+    opacity: 1;
+    transform: none;
+  }
+
+  60%,
+  to {
+    opacity: 0.3;
+    transform: scaleY(0.5);
+  }
+}
+
+@keyframes turn-scan-middle {
+  0%,
+  20%,
+  80%,
+  to {
+    opacity: 0.3;
+    transform: scaleY(0.5);
+  }
+
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes turn-line {
+  0%,
+  70%,
+  to {
+    opacity: 0.35;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes turn-tile-first {
+  15%,
+  75% {
+    transform: translateX(-7.6px);
+  }
+
+  90%,
+  to {
+    transform: translate(-7.6px, 7.6px);
+  }
+}
+
+@keyframes turn-tile-second {
+  0%,
+  25% {
+    transform: none;
+  }
+
+  40%,
+  to {
+    transform: translateY(-7.6px);
+  }
+}
+
+@keyframes turn-tile-third {
+  0%,
+  50% {
+    transform: none;
+  }
+
+  65%,
+  to {
+    transform: translateX(7.6px);
+  }
+}
+
+@keyframes turn-dot {
+  0%,
+  60%,
+  to {
+    opacity: 0.25;
+  }
+
+  10%,
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes turn-wave {
+  from {
+    transform: translateX(-8px);
+  }
+}

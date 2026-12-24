@@ -59,17 +59,17 @@ describe('the session glues no facts with a dot (BTN-1376)', () => {
 
   it("puts the turn's time in a grey pill before what it does, the start in its tip (BTN-1427)", () => {
     const since = '2026-11-21T12:00:00Z'
-    const markup = html(createElement(TurnRow, { doing: t.session.chat.thinking, elapsed: '23s', since }))
+    const markup = html(createElement(TurnRow, { drawing: 'rings', doing: t.session.chat.thinking, elapsed: '23s', since }))
     expect(markup).not.toContain('·')
     expect(markup).toMatch(/class="count-badge transcript__turn-time">23s</)
     expect(markup.indexOf('transcript__turn-time')).toBeLessThan(markup.indexOf(t.session.chat.thinking))
-    expect(markup.indexOf('lamp--working')).toBeLessThan(markup.indexOf('transcript__turn-time'))
+    expect(markup.indexOf('data-drawing="rings"')).toBeLessThan(markup.indexOf('transcript__turn-time'))
     expect(markup).toContain(t.session.chat.turnSince(formatLineTime(since)))
-    expect(html(createElement(TurnRow, { doing: t.session.chat.thinking, elapsed: null, since: null }))).not.toContain('transcript__turn-time')
+    expect(html(createElement(TurnRow, { drawing: 'rings', doing: t.session.chat.thinking, elapsed: null, since: null }))).not.toContain('transcript__turn-time')
   })
 
   it("gives the glint the words of the turn's action, whatever they hold (BTN-2244)", () => {
-    const markup = html(createElement(TurnRow, { doing: 'Running: grep "a" <b>', elapsed: null, since: null }))
+    const markup = html(createElement(TurnRow, { drawing: 'scan', doing: 'Running: grep "a" <b>', elapsed: null, since: null }))
     expect(markup).toContain('class="transcript__turn-text" data-text="Running: grep &quot;a&quot; &lt;b&gt;"')
   })
 
