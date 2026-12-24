@@ -34,17 +34,24 @@ let places: ChatPlaces
 let field: { [K in 'start' | 'open' | 'point' | 'quote' | 'attach']: ReturnType<typeof vi.fn> }
 const real = { ...tabWays }
 
+/** Whether the page is drawn from its markup (BTN-2369) or shown as a picture: a place is pointed at the same way in both. */
+const WAYS = [['in the mirror', true], ['on the picture', false]] as const
+const shownBy = (mirrors: boolean) => beforeEach(() => void (tabWays.mirrors = mirrors))
+/** What takes the pointer while a mode is on: over the mirror's frame a sheet of its own. */
+const surface = () => host.querySelector('.live-picture__pointing') ?? host.querySelector('canvas')!
+
 const does = (step: () => unknown) => act(async () => void (await step()))
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const press = (name: string) => does(() => button(name).click())
 const on = (name: string) => button(name).getAttribute('aria-pressed') === 'true'
 const pointer = (type: string, x: number, y: number, more: PointerEventInit = {}) =>
-  does(() => host.querySelector('canvas')!.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', ...more })))
+  does(() => surface().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', ...more })))
 const key = async (target: EventTarget = document.body, more: KeyboardEventInit = {}) => {
   const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...more })
   await does(() => target.dispatchEvent(event))
   return event
 }
+const settings = () => (window as unknown as { happyDOM: { settings: { enableIframePageLoading: boolean } } }).happyDOM.settings
 const snapshot = { state: null, link: 'live' }
 const source = { subscribe: () => () => {}, snapshot: () => snapshot } as unknown as LiveSource
 const mark = (id: string, n: number, ref = 'main'): FieldMark => ({ id, ref, anchor: PLACE.anchor, n, words: `Remark of ${id}` })
@@ -65,7 +72,9 @@ async function show() {
   await does(() => options.onState({ at: 'live' }))
   await tell({})
   const frame = { info: { width: 800, height: 600, scale: 1 }, jpeg: new Uint8Array([1]) }
-  await does(() => options.onFrame(frame))
+  const mirror = { head: { doc: 'd1', full: true, width: 800, height: 600, dark: true }, body: new Uint8Array([1]), assets: 'key' }
+  // It is drawn once the frame has started, which it does not here.
+  await does(() => (options.onMirror === undefined ? options.onFrame(frame) : void options.onMirror(mirror)))
   for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
   sent.length = 0
 }
@@ -90,6 +99,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(PICTURE)
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+  // Else happy-dom prints a page of text about every frame it does not load.
+  settings().enableIframePageLoading = true
+  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'get').mockReturnValue('about:blank')
   HTMLElement.prototype.setPointerCapture = () => {}
   HTMLElement.prototype.showPopover = () => {}
   HTMLElement.prototype.hidePopover = () => {}
@@ -99,6 +111,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  settings().enableIframePageLoading = false
   document.body.replaceChildren()
   Object.assign(tabWays, real)
   vi.useRealTimers()
@@ -107,7 +120,9 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-describe('the modes (BTN-2222)', () => {
+describe.each(WAYS)('the modes %s (BTN-2222)', (_, mirrors) => {
+  shownBy(mirrors)
+
   it('are greyed with the reason while the chat has no message field, and go out with it', async () => {
     await show()
     expect(button('Element').getAttribute('aria-disabled')).toBe('true')
@@ -167,7 +182,7 @@ describe('the modes (BTN-2222)', () => {
     await show()
     await give()
     await press('Element')
-    await does(() => host.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40, clientX: 100, clientY: 50 })))
+    await does(() => surface().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40, clientX: 100, clientY: 50 })))
     expect(sent).toMatchObject([{ kind: 'wheel', dy: 40 }])
   })
 
@@ -213,7 +228,9 @@ describe('the modes (BTN-2222)', () => {
   })
 })
 
-describe('the marks', () => {
+describe.each(WAYS)('the marks %s', (_, mirrors) => {
+  shownBy(mirrors)
+
   it('are asked of this tab only, and stand where the page says', async () => {
     await show()
     await give([mark('a', 1), mark('b', 2, 'docs'), mark('c', 3)])
@@ -261,7 +278,9 @@ describe('the marks', () => {
   })
 })
 
-describe('on a phone', () => {
+describe.each(WAYS)('on a phone %s', (_, mirrors) => {
+  shownBy(mirrors)
+
   it('the place is a quote in the field and a file, once the chat is uncovered', async () => {
     finger = true
     await show()

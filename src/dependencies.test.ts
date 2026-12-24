@@ -10,8 +10,8 @@ const RUNTIME_DIRS = ['src', 'tally/src', 'tally/bin', 'statusline', 'plugins']
 const SOURCE = /\.(ts|mjs|js)$/
 const NOT_RUNTIME = /\.test\.(ts|mjs)$|(^|[\\/])fixture\.ts$|\.fixture\.ts$|[\\/]e2e[\\/]/
 // Development packages that runtime folders may still load: only tests import `src/storage/memory.ts`, and the rule
-// hook runs from a clone's main checkout, never from the npm package.
-const DEV_ONLY: Record<string, string> = { vitest: 'src/storage/memory.ts', tsx: 'tally/bin/rule-hook.mjs' }
+// hook and the backup's worker as TypeScript run from a clone, never from the npm package.
+const DEV_ONLY: Record<string, readonly string[]> = { vitest: ['src/storage/memory.ts'], tsx: ['tally/bin/rule-hook.mjs', 'src/storage/backup-schedule.ts'] }
 // Packages whose install outweighs what the service takes from them.
 const TOO_HEAVY: Record<string, string> = { '@hcengineering/tracker': 'Huly web UI, ~49 MB and ~12,000 files, for 8 string ids' }
 // Installed into the data folder once a Huly profile needs them (`src/huly/client.ts`), never by the npm package.
@@ -37,6 +37,7 @@ function loadedPackages(root: string): Map<string, string> {
     /^\s*import\s+'([^']+)'/gm,
     /^\s*export\s+(?!type\b)[^'"()]*?from\s+'([^']+)'/gm,
     /\brequire\('([^']+)'\)/g,
+    /\bcreateRequire\([^)]*\)\.resolve\('([^']+)'\)/g,
     /\bimport\('([^']+)'\)/g,
   ]
   for (const file of RUNTIME_DIRS.flatMap((dir) => sources(join(root, dir)))) {
@@ -45,7 +46,7 @@ function loadedPackages(root: string): Map<string, string> {
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
         const name = packageOf(match[1])
-        if (name !== null && DEV_ONLY[name] !== path && !loaded.has(name)) loaded.set(name, path)
+        if (name !== null && !DEV_ONLY[name]?.includes(path) && !loaded.has(name)) loaded.set(name, path)
       }
     }
   }
