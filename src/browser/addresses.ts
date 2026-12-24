@@ -36,6 +36,8 @@ const within = (list: BlockList, ip: string): boolean => isIP(ip) !== 0 && list.
 const portOf = (url: URL): number => (url.port !== '' ? Number(url.port) : url.protocol === 'https:' || url.protocol === 'wss:' ? 443 : 80)
 const isLoopbackName = (host: string): boolean => host === 'localhost' || host.endsWith('.localhost')
 const isLoopback = (host: string): boolean => isLoopbackName(host) || within(loopback, host)
+/** An address of this machine that only it reaches. */
+export const isLoopbackAddress = (url: URL): boolean => isLoopback(hostOf(url))
 
 const thisHost = (): Set<string> => new Set(Object.values(networkInterfaces()).flatMap((each) => (each ?? []).map(({ address }) => address.replace(/%.*$/, '').toLowerCase())))
 
