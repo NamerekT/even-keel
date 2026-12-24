@@ -1,0 +1,6 @@
+{
+  "name": "even-keel-agent-bridge",
+  "private": true,
+  "type": "module",
+  "evenKeel": { "loadMark": true }
+}

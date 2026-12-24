@@ -51,12 +51,6 @@ A project chat pins the installs its session starts on, and lets them go when it
 
 To check, on the bench hub: start a project chat and have it call `tasks_list`; raise the `tasks` plugin's version so the hub installs it, with a chain task running on the old install; let that task reach Done; have the daemon bring the chat's process up again by itself, not through a message of Even Keel's, have the chat call `tasks_list` again and look in `state/packages.json` for its `chat-…` pin.
 
-## An own package installed by its switch (BTN-2223)
-
-Even Keel's own packages are listed before they are installed, and the switch installs them (`docs/packages/page.md`, "Even Keel's own packages are always listed"). Checked by unit tests on a marketplace in a temporary folder (`src/packages/own.test.ts`) and on the page's fake data. Assumed: on a running Even Keel the switch of a package with an npm server brings it up in the same row, and the project's next session has its tools; Remove puts the row back as "not installed", and a restart does not install it again.
-
-To check, on the bench hub: with `huly` or `github` not in the catalog, turn it on in one project, watch the row until its version shows, start a task there and see the server's tools in it; then Remove, restart the service and see the row off, with no folder of the package in `state/packages/`.
-
 ## The sessions' browser under a service and on macOS (BTN-2207)
 
 The `browser` package starts a headless Chromium on the session's machine (`docs/browser.md`). Its tests run on the real headless shell on Linux, and CI runs them on macOS too, from a plain process, not under a service; on Windows they pass from a terminal. Assumed: the browser starts under the Windows service (session 0) and under launchd; Chromium quits by itself when the service is killed with `Process.Kill()`, since its pipe to the service breaks, and what stays is ended by the next start through `state/browser/running/`; the page's row shows the download and clears once the engine is there; a session of each agent sees the tools and uses them, `tab_motion` and `tab_grid` (`docs/browser/motion.md`) with their sheets too, whose text a model can read.
@@ -89,9 +83,8 @@ To check, on the bench hub: have a session attach a file on a foreign site and a
 
 ## Packages changed in a live session (BTN-2319)
 
-A package turned on or off reaches the running sessions without a word to them (`docs/packages/gateway.md`, "A set that changes while the session lives"). Checked by unit tests, by a scenario of `src/e2e/chats.test.ts` with the scripted agent, and by probes of the CLIs on 2026-12-23: `setMcpServers` between turns and mid-turn, `list_changed` to a `--bg` session mid-turn, Codex and OpenCode with the next message. Assumed:
+A package turned on or off reaches the running sessions without a word to them (`docs/packages/gateway.md`, "A set that changes while the session lives"). Checked by unit tests, by a scenario of `src/e2e/chats.test.ts` with the scripted agent, and by probes of the CLIs on 2026-12-23: `setMcpServers` between turns and mid-turn, `list_changed` to a `--bg` session mid-turn, Codex and OpenCode with the next message. Live on 2026-12-24 ([verified](../verified/packages.md)) the switch reached Claude `--bg` sessions idle and mid-turn, Codex and OpenCode, on and off. Assumed:
 
-- a `--bg` session that sits idle hears `list_changed` as one mid-turn does;
 - the CLI opens a `GET` stream to a server whose `initialize` answer named no session id; if not, such a server changes with the next message;
 - `reloadPlugins` loads an added plugin's skills and hooks into a live SDK session and leaves the plugin's own MCP servers off, as at a start;
 - Copilot keeps its prompt cache over a change when its MCP tools are `deferred` (tool search, Claude models and new GPT ones), and loses it once per change otherwise.
@@ -100,4 +93,12 @@ The menu under a chat's `+` (BTN-2320) warns of the reread by the last assumptio
 
 If wrong, the session goes without the package's tools, or sees ones that answer "turned off", until its next start; a message after a stop of the session brings the current set.
 
-To check, on the bench hub: a Claude chat over `--bg`, idle, with a bridged server's package turned on, then off, and a question about its tools after each; the same mid-turn; one over the Agent SDK with a plugin package that has skills and a server; a Copilot chat on a paid plan, the cached tokens of the turn before and after a switch, and the price line in its `+` menu against them.
+To check, on the bench hub: a Claude chat over the Agent SDK with a plugin package that has skills and a server; a Copilot chat on a paid plan, the cached tokens of the turn before and after a switch, and the price line in its `+` menu against them.
+
+## A page opened in the sessions' browser without being told to (BTN-2398)
+
+With the `browser` package on, the server's `instructions` and the description of `tab_open` tell a session to open pages there (`docs/browser.md`, "The package"). Checked by a unit test: the text is sent and is under the length Claude Code cuts at. Assumed: a model follows it when the user says only "open this address"; it does so also with another plugin's browser among its tools; it still fetches a text to read with its usual tools and does not open a foreign site for it, which would wait for a person's yes.
+
+If wrong, the page opens in the system browser of the session's machine, or a card asks for a site the session only wanted to read. Tell the session to use its own browser, or write it into the project's instructions.
+
+To check, on the bench hub: a project chat with the package on, asked to open the address of a local site with no word of a browser, on Claude, Codex, OpenCode and Copilot: the page has to come by `tab_open`. Then the same with another plugin's browser on, and a question that needs a page of public documentation read.

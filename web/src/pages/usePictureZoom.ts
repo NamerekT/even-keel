@@ -31,7 +31,7 @@ const PAN_KEYS: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRig
 const spread = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /**
- * The viewer's zoom, as in a photo viewer (EKR-213): a click or a double tap zooms into a place and back, the wheel and
+ * The zoom of the viewer and of a picture's tab, as in a photo viewer (EKR-213): a click or a double tap zooms into a place and back, the wheel and
  * a pinch zoom around the pointer, a drag moves the zoomed picture. The zoom belongs to the viewer, not to an address or
  * a place in the list, so both may turn under a zoomed picture; whoever shows another picture calls `reset`.
  */
@@ -117,7 +117,8 @@ export function usePictureZoom(dialog: RefObject<HTMLElement | null>, stage: Ref
     const observer = new ResizeObserver(settle)
     observer.observe(stage.current)
     return () => observer.disconnect()
-  }, [stage, settle])
+    // `picture`: a tab has no stage while its file is gone.
+  }, [stage, settle, picture])
 
   // Not React's `onWheel`, which is passive: the page under the viewer would scroll, and a touchpad's pinch zoom it.
   useEffect(() => {

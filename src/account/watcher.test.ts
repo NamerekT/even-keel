@@ -177,6 +177,15 @@ describe('AccountWatcher.replaceApiKey (BTN-418)', () => {
     expect(organizations.get('work')).toBe('org-a')
   })
 
+  it.each([[true, OLD], [false, NEXT]])("leaves the folder's file alone when the agent took the key itself: %s (BTN-2327)", async (took, inFile) => {
+    const { accounts, homes, home, options } = await watcher(() => ({ state: 'ok' }))
+    const replaceKey = vi.fn(async () => took)
+    options.agentOf = (() => ({ authStatus: async () => API_STATUS, replaceKey })) as never
+    await accounts.replaceApiKey('work', NEXT)
+    expect(replaceKey).toHaveBeenCalledWith(home, NEXT)
+    expect(homes.apiKeyOf(home)).toBe(inFile)
+  })
+
   it('refuses a key of another organization and keeps the old one', async () => {
     const { accounts, homes, home } = await watcher((key) => (key === OLD ? { state: 'rejected' } : { state: 'ok', organization: 'org-b' }), { work: 'org-a' })
     await expect(accounts.replaceApiKey('work', NEXT)).rejects.toThrow(refusal('account.keyOtherOrganization'))

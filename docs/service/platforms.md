@@ -30,7 +30,7 @@ What both share:
 
 The commands are the events `Global\EvenKeel.Stop|Start|Quit` and `Stopped`: global, so `rebuild.ps1` over SSH, in another Windows session of the same user, reaches the host on the desktop. A stop for an update keeps the host and its icon for that reason: a host started from SSH would have no tray and end with the SSH session. Node held stopped, or started again by a start or **Restart**, begins its crash backoff anew.
 
-**The icon** is the page's `dist/web/icon-192.png` with a dot:
+**The icon** is the page's `dist/web/icon-192.png` with a dot (the sail alone is the desktop app's, [`desktop.md`](../desktop.md#the-window)):
 
 | Dot | When |
 | --- | --- |

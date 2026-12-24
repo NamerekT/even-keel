@@ -51,6 +51,9 @@ export function useTip<Anchor extends HTMLElement, Tip extends HTMLElement>(enab
     const stand = () => place(element, owner.getBoundingClientRect(), align)
     stand()
     const leave = keepBeside(owner, element, stand, () => setOpen(false))
+    // Its text may change while it is open, such as the microphone's on a refusal.
+    const resized = new ResizeObserver(stand)
+    resized.observe(element)
     // The tip may sit inside a chain block: a press on it must not start dragging the block.
     const hold = (event: PointerEvent) => event.stopPropagation()
     const away = (event: PointerEvent) => {
@@ -62,6 +65,7 @@ export function useTip<Anchor extends HTMLElement, Tip extends HTMLElement>(enab
       element.removeEventListener('pointerdown', hold)
       document.removeEventListener('pointerdown', away)
       leave()
+      resized.disconnect()
       if (element.matches(':popover-open')) element.hidePopover()
       openTips -= 1
       lastClosed = performance.now()

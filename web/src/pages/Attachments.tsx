@@ -25,10 +25,16 @@ interface Props {
   items: Attachment[]
   /** The built-in tracker's card, editable: each attachment with a record gets its delete button (BTN-773). */
   editor: CardEditor | null
+  /** Under the description, in a card of one column: the first six, the rest behind "N more" (BTN-2253). */
+  under?: boolean
 }
 
+/** Tiles shown under the description before "N more": two rows. */
+const FEW = 6
+
 /** Tiles under the task's facts, its name and size under each; a picture or a video opens in the viewer, any other file downloads. */
-export function Attachments({ task, items, editor }: Props) {
+export function Attachments({ task, items, editor, under = false }: Props) {
+  const [all, setAll] = useState(!under)
   const [open, setOpen] = useState<number | null>(null)
   const [removing, setRemoving] = useState<Attachment | null>(null)
   const shown = (item: Attachment) => item.missing !== true
@@ -38,12 +44,12 @@ export function Attachments({ task, items, editor }: Props) {
   })
 
   return (
-    <section className="task-card__block task-card__attachments">
+    <section className={under ? 'task-card__section' : 'task-card__block task-card__attachments'}>
       <h3 className="task-card__heading">
         {t.card.attachments} <span className="task-card__count">{items.length}</span>
       </h3>
       <ul className="tiles">
-        {items.map((item) => (
+        {(all ? items : items.slice(0, FEW)).map((item) => (
           <li key={item.id ?? item.file} className="tiles__item">
             <Tile item={item} onOpen={() => setOpen(media.findIndex((each) => each.url === item.url))} />
             <span className="tile__caption">
@@ -67,6 +73,11 @@ export function Attachments({ task, items, editor }: Props) {
           </li>
         ))}
       </ul>
+      {!all && items.length > FEW && (
+        <button type="button" className="task-card__ghost tiles__more" onClick={() => setAll(true)}>
+          {t.card.journal.more(items.length - FEW)}
+        </button>
+      )}
       {open !== null && <MediaViewer items={media} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
       {removing !== null && editor !== null && <RemoveAttachment task={task} item={removing} editor={editor} onClose={() => setRemoving(null)} />}
     </section>

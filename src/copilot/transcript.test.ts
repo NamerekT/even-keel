@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { outcomeText } from '../secret-requests/outcome.js'
 import { claudeCall, foldEvents, foldSubagents, patchCalls } from './transcript.js'
 
 /** Events as Copilot CLI 1.0.98 writes them into `session-state/<id>/events.jsonl`, trimmed to the fields read. */
@@ -180,6 +181,20 @@ describe('foldEvents', () => {
     ].join('\n')
     const ended = foldEvents(text, Infinity, true).feed.filter((line) => line.kind === 'tool').map((line) => line.ended)
     expect(ended).toEqual([{ failed: true, tail: 'Exit code 1\nTests  1 failed' }, { failed: false }])
+  })
+
+  it('says how a secret request ended, awaiting its answer until then or until the turn is cut off (BTN-2404)', () => {
+    const ask = call(2, 'call_1', 'plugin_secrets_secrets-secret_request', { name: 'photos-api-key', label: 'Photos API key', why: 'to read the album' })
+    const ended = (content: string, success = true) => event(9, 'tool.execution_complete', { toolCallId: 'call_1', success, result: { content } })
+    const secret = (events: string[], whole = true) => foldEvents([start, prompt, ask, ...events].join('\n'), Infinity, whole).feed[1]!.secret
+    const answer = outcomeText({ name: 'photos-api-key', outcome: 'given', scope: 'chat' })
+    expect(secret([])).toEqual({ name: 'photos-api-key', outcome: 'waiting' })
+    expect(secret([ended(answer)])).toEqual({ name: 'photos-api-key', outcome: 'given' })
+    expect(secret([ended(outcomeText({ name: 'photos-api-key', outcome: 'declined' }))])).toEqual({ name: 'photos-api-key', outcome: 'declined' })
+    expect(secret([ended('why is required', false)])).toBeUndefined()
+    expect(secret([event(5, 'abort', { reason: 'user initiated' })])).toBeUndefined()
+    expect(secret([event(5, 'user.message', { content: 'Go on.' })])).toBeUndefined()
+    expect(secret([ended(answer)], false)).toBeUndefined()
   })
 
   it('skips broken lines and events without a time', () => {

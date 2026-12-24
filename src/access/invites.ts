@@ -14,7 +14,7 @@ export const WAIT_MS = 25_000
  * when the invitation itself ends sooner: the answer that carried the token may have been lost (BTN-1664).
  */
 export const REISSUE_MS = 2 * 60_000
-/** How many invitations wait at once. */
+/** How many invitations of one person wait at once. */
 export const MAX_INVITES = 5
 /** How long an invitation stays in the table after it expired. */
 const KEPT_MS = 24 * 60 * 60_000
@@ -23,6 +23,7 @@ type State = 'waiting' | 'opened' | 'admitted' | 'declined' | 'cancelled' | 'use
 
 interface InviteRow {
   id: string
+  person_id: string
   created_by: string | null
   created_at: string
   expires_at: string
@@ -36,7 +37,7 @@ interface InviteRow {
   token_id: string | null
 }
 
-const COLUMNS = 'id, created_by, created_at, expires_at, state, claim_hash, opened_at, opened_device, opened_from, digits, decided_at, token_id'
+const COLUMNS = 'id, person_id, created_by, created_at, expires_at, state, claim_hash, opened_at, opened_device, opened_from, digits, decided_at, token_id'
 
 export interface InviteDeskOptions {
   clock?: () => Date
@@ -58,8 +59,9 @@ export interface JoinAnswer {
 
 /**
  * The invitations of a new device (BTN-1655, `docs/web/sign-in.md`): a device signed in makes a link, the first browser
- * that opens it claims it with a secret of its own, a person on any device signed in lets it in or declines it, and the
- * claiming browser alone collects the token. The table `device_invites` keeps only hashes of the link and the claim.
+ * that opens it claims it with a secret of its own, the same person on any device of theirs lets it in or declines it,
+ * and the claiming browser alone collects the token, that person's too. The table `device_invites` keeps only hashes of
+ * the link and the claim.
  */
 export class InviteDesk {
   private readonly waiters = new Map<string, Set<() => void>>()
@@ -70,27 +72,28 @@ export class InviteDesk {
     private readonly options: InviteDeskOptions = {},
   ) {}
 
-  async create(by: string | null): Promise<Omit<InviteMade, 'origins'>> {
+  /** An invitation of the person's own device; `by` — the device it was made on. */
+  async create(person: string, by: string | null): Promise<Omit<InviteMade, 'origins'>> {
     const now = this.now()
     await this.db.query('delete from device_invites where expires_at < $1', [new Date(now.getTime() - KEPT_MS).toISOString()])
-    if ((await this.live()).length >= MAX_INVITES) throw fail('auth.invitesFull', { count: MAX_INVITES })
+    if ((await this.live(person)).length >= MAX_INVITES) throw fail('auth.invitesFull', { count: MAX_INVITES })
     const secret = randomBytes(24).toString('base64url')
     const id = randomUUID()
     const expiresAt = new Date(now.getTime() + INVITE_MS).toISOString()
     await this.db.query(
       `insert into device_invites (id, person_id, link_hash, created_by, created_at, expires_at, state) values ($1, $2, $3, $4, $5, $6, 'waiting')`,
-      [id, this.book.person, hashOf(secret), by, now.toISOString(), expiresAt],
+      [id, person, hashOf(secret), by, now.toISOString(), expiresAt],
     )
     this.log(`access: an invitation of a new device was made; it lives until ${expiresAt}`)
     this.changed(id)
     return { id, secret, expiresAt }
   }
 
-  /** The invitations still waiting, for "Devices". */
-  async live(): Promise<InviteView[]> {
+  /** The person's invitations still waiting, for "Devices". */
+  async live(person: string): Promise<InviteView[]> {
     const { rows } = await this.db.query<InviteRow>(
-      `select ${COLUMNS} from device_invites where state in ('waiting', 'opened') and expires_at > $1 order by created_at, id`,
-      [this.now().toISOString()],
+      `select ${COLUMNS} from device_invites where person_id = $1 and state in ('waiting', 'opened') and expires_at > $2 order by created_at, id`,
+      [person, this.now().toISOString()],
     )
     return rows.map((row) => ({
       id: row.id,
@@ -143,8 +146,8 @@ export class InviteDesk {
    * "Let in": the claiming browser gets its token at its next ask, and the sign-in is on from now (BTN-1656). Whether
    * this turned it on.
    */
-  async admit(id: string): Promise<boolean> {
-    const row = await this.decide(id, 'admitted', ['opened'])
+  async admit(person: string, id: string): Promise<boolean> {
+    const row = await this.decide(person, id, 'admitted', ['opened'])
     this.log(`access: ${row.opened_device} (${row.opened_from}) was let in by an invitation`)
     const turned = await this.book.turnSignInOn()
     if (turned) {
@@ -163,23 +166,24 @@ export class InviteDesk {
     return count
   }
 
-  async decline(id: string): Promise<void> {
-    const row = await this.decide(id, 'declined', ['opened'])
+  async decline(person: string, id: string): Promise<void> {
+    const row = await this.decide(person, id, 'declined', ['opened'])
     this.log(`access: the invitation opened by ${row.opened_device} (${row.opened_from}) was declined`)
   }
 
   /** "Cancel": the link is dead, opened or not. */
-  async cancel(id: string): Promise<void> {
-    await this.decide(id, 'cancelled', ['waiting', 'opened'])
+  async cancel(person: string, id: string): Promise<void> {
+    await this.decide(person, id, 'cancelled', ['waiting', 'opened'])
     this.log('access: an invitation of a new device was cancelled')
   }
 
-  private async decide(id: string, to: State, from: readonly State[]): Promise<InviteRow> {
+  /** Somebody else's invitation answers as one that is gone. */
+  private async decide(person: string, id: string, to: State, from: readonly State[]): Promise<InviteRow> {
     const now = this.now().toISOString()
     const states = from.map((state) => `'${state}'`).join(', ')
     const { rows } = await this.db.query<InviteRow>(
-      `update device_invites set state = $2, decided_at = $3 where id = $1 and state in (${states}) and expires_at > $3 returning ${COLUMNS}`,
-      [id, to, now],
+      `update device_invites set state = $2, decided_at = $3 where id = $1 and person_id = $4 and state in (${states}) and expires_at > $3 returning ${COLUMNS}`,
+      [id, to, now, person],
     )
     if (rows[0] === undefined) throw fail('auth.inviteGone', {})
     this.changed(id)
@@ -220,7 +224,7 @@ export class InviteDesk {
     if (rows[0] === undefined) return gone
     await this.book.revoke(old)
     const device = row.opened_device!
-    const signedIn = await this.book.signIn({ device, address, keyMark: null, inviteId: row.id })
+    const signedIn = await this.book.signIn({ person: row.person_id, device, address, keyMark: null, inviteId: row.id })
     await this.db.query('update device_invites set token_id = $2 where id = $1', [row.id, signedIn.token.id])
     this.log(`access: ${device} (${address}) asked again for the sign-in its invitation gave, never used: a new token replaced it`)
     this.changed(row.id)
@@ -232,7 +236,7 @@ export class InviteDesk {
     // Another tab of the same browser collected it first.
     if (rows[0] === undefined) return { view: { state: 'gone' } }
     const device = row.opened_device!
-    const signedIn = await this.book.signIn({ device, address, keyMark: null, inviteId: row.id })
+    const signedIn = await this.book.signIn({ person: row.person_id, device, address, keyMark: null, inviteId: row.id })
     await this.db.query('update device_invites set token_id = $2 where id = $1', [row.id, signedIn.token.id])
     this.changed(row.id)
     return { view: { state: 'admitted', device }, signedIn }

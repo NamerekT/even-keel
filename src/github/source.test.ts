@@ -229,6 +229,13 @@ describe('github source', () => {
     ])
   })
 
+  it('among given tasks asks for a whole page of the open issues (BTN-2348)', async () => {
+    const { source, calls } = await connect([{ body: { data: { search: { edges: [{ node: issue(5), textMatches: [] }] } } } }])
+    await source.search!('ABC', 'login', 20, false, ['ABC-5'])
+    expect(calls[1]!.variables.q).toBe('repo:octo-org/abc is:issue is:open in:title "login"')
+    expect(calls[1]!.variables.first).toBe(100)
+  })
+
   it('asks nothing for an empty list', async () => {
     const { source, calls } = await connect([])
     expect(await source.tasks(['XYZ-1'])).toEqual([])

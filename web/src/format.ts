@@ -61,6 +61,9 @@ export function formatTokens(tokens: number): string {
 
 const TENTHS = localized((language) => new Intl.NumberFormat(language, { maximumFractionDigits: 1, useGrouping: false }))
 
+/** Seconds to a tenth in the page's language: "0,6 с" — how long an answer took. */
+export const formatTenths = (seconds: number): string => `${TENTHS().format(seconds)}\u00A0${t.units.second}`
+
 /** Tokens to a tenth of a thousand or a million in the page's language: "199,3k" — what a compaction saved (BTN-1703). */
 export function formatSavedTokens(tokens: number): string {
   if (tokens < 1_000) return String(tokens)

@@ -5,10 +5,13 @@ import '../pages/panelKinds.js'
 import { fileRef } from '../pages/feedFiles.js'
 import { FileTab } from '../pages/FileTab.js'
 import { TabFrame, type TabStatus } from '../pages/ChatSidePanel.js'
-import { openTab, NO_TABS, writeTabs, type ChatTab, type ChatTabs } from '../pages/chatTabs.js'
+import { t } from '../i18n/index.js'
+import { imageFrom } from '../pages/chatMedia.js'
+import { openTab, NO_TABS, writeTabs, type ChatTab, type ChatTabs, type TabMedia } from '../pages/chatTabs.js'
 import { tabViews, useOpenTab } from '../pages/useChatPanel.js'
 import { withEnglishContent } from './fakeEnglish.js'
 import { fakeLiveTab, isHtmlMode, isLiveMode } from './fakeLiveTab.js'
+import { session } from './fakeSessions.js'
 
 /** The chat whose tabs are seeded: ABC-5's. */
 const CHAT = 'ABC/ABC-5'
@@ -30,7 +33,27 @@ const LONG: ChatTab[] = [
   { kind: 'page', ref: 'http://localhost:4761/shelf', title: 'Полка' },
 ]
 
+const FAKE_SESSION = session('ABC-5', 0).sessionId
+/** A picture or a video of `fakeShare` as a tab, told by the same `ref` as its tile. */
+const sharedMedia = (index: number, name: string, kind: TabMedia['kind']): ChatTab => {
+  const ref = `${FAKE_SESSION}/share:toolu_fake_share/${index}`
+  return { kind: 'media', ref, title: name, media: [{ kind, name, ref, from: fileRef({ session: FAKE_SESSION, tool: 'toolu_fake_share', index, name }) }] }
+}
+const FILM = sharedMedia(2, 'chain-demo.webm', 'video')
+const GONE_FILM = sharedMedia(5, 'before.mp4', 'video')
+const SHOTS: TabMedia[] = Array.from({ length: 12 }, (_, index) => {
+  const tool = `toolu_fake_step_${index}`
+  return { kind: 'image', name: `project-add-step-${index + 1}-with-a-long-name-of-the-state.png`, ref: `${FAKE_SESSION}/tool:${tool}/0`, from: imageFrom(FAKE_SESSION, tool, 0) }
+})
+/** The last one opened is on view. */
+const MEDIA_MODES: Record<string, () => ChatTab[]> = {
+  media: () => [FILM, { kind: 'media', ref: `group/${SHOTS[0]!.ref}`, title: t.session.chat.beside.pictures(SHOTS.length), media: SHOTS }, sharedMedia(1, 'chain-dark.png', 'image')],
+  film: () => [sharedMedia(1, 'chain-dark.png', 'image'), FILM],
+  mediaGone: () => [FILM, GONE_FILM],
+}
+
 /**
+ * `?panel=media|film|mediaGone` (BTN-2387): the real tabs of a video, a group and a picture, with the last one on view.
  * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for a page, the real tab of a file (a stand-in in the states that are not `ready`) and ABC-5's chat with some open;
  * `live`, `person` and the rest of `fakeLiveTab` (BTN-2221) — the real tab of the browser over a made-up page, `html`, `htmlOffline` and `htmlLibraries` (BTN-2224) — an HTML in the isolated frame with the line over it. `english` — the made-up page and the tabs' names under `?content=en`. The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
  */
@@ -79,7 +102,7 @@ export function fillPanel(mode: string, english = false): void {
   const seed = english ? `${mode} en` : mode
   if (localStorage.getItem(MODE_KEY) === seed) return
   localStorage.setItem(MODE_KEY, seed)
-  const all = isHtmlMode(mode) ? [FILE, REPORT_TAB] : live ? [FILE, CART] : mode === 'many' ? [SHOP, ...LONG, FILE] : [FILE, SHOP]
+  const all = MEDIA_MODES[mode] !== undefined ? MEDIA_MODES[mode]() : isHtmlMode(mode) ? [FILE, REPORT_TAB] : live ? [FILE, CART] : mode === 'many' ? [SHOP, ...LONG, FILE] : [FILE, SHOP]
   const tabs = (english ? withEnglishContent(all) : all).reduce<ChatTabs>(openTab, NO_TABS)
   writeTabs(localStorage, CHAT, mode === 'shut' ? { ...tabs, open: false } : tabs)
 }

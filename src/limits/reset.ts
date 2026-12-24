@@ -9,8 +9,18 @@ const RESET_PATTERN =
 const RETRY_PATTERN =
   /try again at\s+(?:(?<month>[a-z]{3})[a-z]*\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?<year>\d{4}),?\s+)?(?<hour>\d{1,2}):(?<minute>\d{2})\s*(?<meridiem>[ap]m)/i
 
+/** A wait as `resetTimeOf` reads it back, for a refusal whose end came beside its text; whole minutes, rounded up, past the first. */
+export function withResetIn(text: string, at: string, resetsAt: string): string {
+  const wait = Date.parse(resetsAt) - Date.parse(at)
+  if (!(wait > 0) || resetTimeOf(text, at) !== null) return text
+  const minutes = Math.ceil(wait / 60_000)
+  const units: [number, string][] = wait < 60_000 ? [[Math.ceil(wait / 1000), 'second']] : [[Math.floor(minutes / 1440), 'day'], [Math.floor(minutes / 60) % 24, 'hour'], [minutes % 60, 'minute']]
+  const named = units.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}${count === 1 ? '' : 's'}`)
+  return `${text.trimEnd()}${/[.!?…]$/.test(text.trimEnd()) ? '' : '.'} The limit resets in ${named.join(' ')}.`
+}
+
 export function resetTimeOf(text: string, at: string): string | null {
-  const relative = /usage limit (?:reached|exceeded)\.?\s*It will reset in ((?:\d+\s+(?:days?|hours?|minutes?|seconds?)(?:\s+|,\s*|\s+and\s+)?)+)(?=\.|$)/i.exec(text)?.[1]
+  const relative = /(?:usage limit (?:reached|exceeded)\.?\s*It will reset|the limit resets) in ((?:\d+\s+(?:days?|hours?|minutes?|seconds?)(?:\s+|,\s*|\s+and\s+)?)+)(?=\.|$)/i.exec(text)?.[1]
   if (relative !== undefined) {
     const units: Record<string, number> = { day: DAY_MS, hour: 3_600_000, minute: 60_000, second: 1000 }
     const duration = [...relative.matchAll(/(\d+)\s+(day|hour|minute|second)s?/gi)].reduce((sum, match) => sum + Number(match[1]) * units[match[2]!.toLowerCase()]!, 0)

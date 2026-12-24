@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { DEFAULT_HOTKEYS, HOTKEY_ACTIONS, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
+import { defaultHotkeys, HOTKEY_ACTIONS, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { useBackdropClose } from '../ui/backdrop.js'
@@ -38,7 +38,7 @@ export function HotkeysDialog({ onClose }: { onClose: () => void }) {
   const save = (bindings: HotkeyBindings) => void send('hotkeys/save', { browser, bindings })
   const assign = (action: HotkeyAction, combo: string | null) => {
     const { [action]: _, ...rest } = own
-    save(combo === null || combo === DEFAULT_HOTKEYS[action] ? rest : { ...rest, [action]: combo })
+    save(combo === null || combo === defaultHotkeys(mac)[action] ? rest : { ...rest, [action]: combo })
   }
   const record = (action: HotkeyAction | null) => {
     setRecording(action)

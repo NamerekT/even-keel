@@ -54,17 +54,25 @@ describe('the lists of rules files', () => {
 describe('ruleExcludes', () => {
   const globalDir = () => join(root, '.claude')
   const folder = () => join(root, 'worktree')
+  const inWorktrees = (dir: string, file: string) => `${dir.replaceAll('\\', '/')}/.claude/worktrees/**/.claude/rules/${file}`
 
   it('names the file of its own place by exact paths: the global folder and the store, or the session\'s folder', () => {
     const excludes = ruleExcludes({ 'user:a.md': { on: false }, 'project:a.md': { on: true }, 'user:b.md': { strict: true } }, globalDir(), folder())
     expect(excludes).toEqual([join(globalDir(), 'rules', 'a.md'), join(linkedStore(globalDir(), 'rules'), 'a.md')])
-    expect(ruleExcludes({ 'project:ts/a.md': { on: false } }, globalDir(), folder())).toEqual([join(folder(), '.claude', 'rules', 'ts', 'a.md')])
+    expect(ruleExcludes({ 'project:ts/a.md': { on: false } }, globalDir(), folder())).toEqual([join(folder(), '.claude', 'rules', 'ts', 'a.md'), inWorktrees(folder(), 'ts/a.md')])
   })
 
   it('adds the real path of a linked folder', () => {
     put('worktree/.claude/README.md', 'x')
     put('elsewhere/a.md', 'Text.\n')
     symlinkSync(join(root, 'elsewhere'), join(folder(), '.claude', 'rules'), 'junction')
-    expect(ruleExcludes({ 'project:a.md': { on: false } }, globalDir(), folder())).toEqual([join(folder(), '.claude', 'rules', 'a.md'), join(root, 'elsewhere', 'a.md')])
+    expect(ruleExcludes({ 'project:a.md': { on: false } }, globalDir(), folder())).toEqual([join(folder(), '.claude', 'rules', 'a.md'), join(root, 'elsewhere', 'a.md'), inWorktrees(folder(), 'a.md')])
+  })
+
+  it('names a project\'s rule in the worktrees a session makes inside the folder, never the user\'s of the same name (BTN-2391)', () => {
+    const odd = join(root, 'repo (1) [a] {b}')
+    const excludes = ruleExcludes({ 'project:a.md': { on: false } }, globalDir(), odd)
+    expect(excludes).toEqual([join(odd, '.claude', 'rules', 'a.md'), inWorktrees(join(root, 'repo ?1? ?a? ?b?'), 'a.md')])
+    expect(ruleExcludes({ 'user:a.md': { on: false } }, globalDir(), odd).filter((path) => path.includes('*'))).toEqual([])
   })
 })

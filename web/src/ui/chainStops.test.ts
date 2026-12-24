@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChainBlock } from '../state.js'
 import { inOrder, withOrder } from './chainOrder.js'
-import { isTaskRow, placeAfter, placeAt, regrouped, stopGaps, stopMoves, withStops } from './chainStops.js'
+import { isTaskRow, placeAfter, placeAt, regrouped, stopGaps, stopMoves, taskNumbers, withStops } from './chainStops.js'
 
 const block = (id: string, milestone: string | null = 'v1', extra: Partial<ChainBlock> = {}): ChainBlock =>
   ({ id, open: true, locked: false, blockedBy: [], after: [], current: false, milestone, ...extra }) as ChainBlock
@@ -38,6 +38,11 @@ describe('withStops', () => {
     const shown = withStops(chain, [{ id: 's1', before: 'A-2', milestone: 'v1' }])
     expect(shown.filter(inOrder).map((each) => each.id)).toEqual(['A-1', 'stop:s1', 'A-2', 'A-3', 'A-4'])
     expect(shown.filter(isTaskRow).map((each) => each.id)).toEqual(['A-1', 'A-2', 'A-3', 'A-4'])
+  })
+
+  it('numbers the open tasks through the whole chain, past closed rows, stops and locked blockers', () => {
+    const shown = withStops([...chain, block('B-9', 'v2', { open: false, locked: true }), block('A-5', 'v2')], [{ id: 's1', before: 'A-2', milestone: 'v1' }])
+    expect([...taskNumbers(shown)]).toEqual([['A-1', 1], ['A-2', 2], ['A-3', 3], ['A-4', 4], ['A-5', 5]])
   })
 
   it('lays out with the order of a drop, the stop moved among the tasks', () => {

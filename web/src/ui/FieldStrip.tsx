@@ -24,9 +24,16 @@ export function FieldStrip({ line, fold = false, wide = false, children }: Field
   return (
     <div className={className}>
       {children}
-      <div className="field-strip__room" role={line?.tone === 'error' ? 'alert' : undefined}>
-        {line !== null && (line.tone === 'error' || line.tone === 'warn' ? <WholeText line={line} /> : <StripText key={line.tone} line={line} />)}
-      </div>
+      <StripRoom line={line} />
+    </div>
+  )
+}
+
+/** The strip alone, for a box that cannot hold its field: one that sticks while the strip scrolls away (the card's main facts). */
+export function StripRoom({ line }: { line: StripLine | null }) {
+  return (
+    <div className="field-strip__room" role={line?.tone === 'error' ? 'alert' : undefined}>
+      {line !== null && (line.tone === 'error' || line.tone === 'warn' ? <WholeText line={line} /> : <StripText key={line.tone} line={line} />)}
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
+import { addTab, closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
 
 const file = (ref: string, title = ref): ChatTab => ({ kind: 'file', ref, title })
 const page = (ref: string, title = ref): ChatTab => ({ kind: 'page', ref, title })
-const opened = (...tabs: ChatTab[]) => tabs.reduce(openTab, NO_TABS)
+const picture: ChatTab = { kind: 'media', ref: 's-1/sent:shot.png', title: 'shot.png', media: [{ kind: 'image', name: 'shot.png', ref: 's-1/sent:shot.png', from: 'sent/s-1/shot.png' }] }
+const opened = (...tabs: ChatTab[]) => tabs.reduce((now, tab) => openTab(now, tab), NO_TABS)
 const refs = (tabs: ChatTabs) => tabs.tabs.map((each) => each.ref)
 
 function memory(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
@@ -32,8 +33,23 @@ describe('opening a tab', () => {
     expect(tabs.open).toBe(true)
   })
 
+  it('a new one dropped between two goes there, and one already open keeps its place (BTN-2387)', () => {
+    const tabs = openTab(opened(file('a'), file('b')), file('c'), 1)
+    expect(refs(tabs)).toEqual(['a', 'c', 'b'])
+    expect(tabs.active).toBe(tabId(file('c')))
+    expect(refs(openTab(tabs, file('b'), 0))).toEqual(['a', 'c', 'b'])
+  })
+
   it('a page and a file of one address are two tabs', () => {
     expect(opened(file('a'), page('a')).tabs).toHaveLength(2)
+  })
+
+  it('one added quietly goes last and leaves the view, and one already there as it is (BTN-2390)', () => {
+    const now = { ...opened(file('a'), page('b')), active: tabId(file('a')), open: false }
+    const tabs = addTab(now, page('c'))
+    expect(refs(tabs)).toEqual(['a', 'b', 'c'])
+    expect([tabs.active, tabs.open]).toEqual([tabId(file('a')), false])
+    expect(addTab(tabs, page('b', 'B renamed'))).toBe(tabs)
   })
 })
 
@@ -64,6 +80,15 @@ describe('what a tab says of itself', () => {
     expect(retitle(next, tabId(page('main')), { title: 'New tab' }).tabs[0]).toEqual({ kind: 'page', ref: 'main', title: 'New tab' })
   })
 
+  it('keeps the pictures of a tab that tells only its title, and takes new ones (BTN-2387)', () => {
+    const now = opened(picture)
+    const id = tabId(picture)
+    expect(retitle(now, id, { title: 'after.png' }).tabs[0]?.media).toEqual(picture.media)
+    const media = [{ ...picture.media![0]!, from: 'image/s-1/call-2/0' }]
+    expect(retitle(now, id, { title: picture.title, media }).tabs[0]?.media).toEqual(media)
+    expect(retitle(now, id, { title: picture.title, media: picture.media })).toBe(now)
+  })
+
   it('the same again and a tab closed meanwhile change nothing', () => {
     expect(retitle(tabs, tabId(page('main')), { title: 'main' })).toBe(tabs)
     expect(retitle(tabs, tabId(page('gone')), { title: 'Cart' })).toBe(tabs)
@@ -71,6 +96,14 @@ describe('what a tab says of itself', () => {
 })
 
 describe('tabs kept in the browser', () => {
+  it('bring a picture back with its address, and not one with none (BTN-2387)', () => {
+    const storage = memory()
+    writeTabs(storage, 'one', opened(picture))
+    writeTabs(storage, 'two', opened({ ...picture, media: [] }))
+    expect(readTabs(storage, 'one', any).tabs).toEqual([picture])
+    expect(readTabs(storage, 'two', any)).toEqual(NO_TABS)
+  })
+
   it('come back for their chat alone', () => {
     const storage = memory()
     const tabs = opened(file('a'), page('b'))

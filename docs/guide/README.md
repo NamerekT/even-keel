@@ -16,12 +16,14 @@ The pages in the order a new installation meets them.
 | [Connecting a tracker](tracker-connect.md) | a tracker profile, what a session gets with and without the tracker's plugin |
 | [Several trackers](tracker-several.md) | one project reading several trackers, CI, token permissions |
 | [The page on other devices](remote.md) | answering from the phone, reaching the page from another machine, signing in |
+| [The desktop app](desktop.md) | for Windows: the page in a window of its own, the tray, notifications, updates |
 | [The service](service.md) | npm, a clone, Windows, Linux and macOS; [a machine of a hub](hub-machine.md) |
 | [The state in your own Postgres](postgres.md) | for those who run a Postgres server: the state database on it instead of the embedded one |
 | [Updating](updating.md) | from the page or by hand, plugins, stored state, going back; [uninstalling](uninstall.md) |
 | [The CLIs it depends on](clis.md) | what Even Keel relies on in each agent's CLI, and the checked versions |
 | [The chain](chain.md) | which tasks the chain takes, in what order and why one at a time, what happens to a task from its start to Done, unattended mode, projects without git, slots |
 | [Chat and questions](chat.md) | answering a session's question, the transcript, writing while a session works, the chat's commands, a secret a session asks for |
+| [Dictation](dictation.md) | the microphone of a chat: live through Google, a recording through any server you pick, the browser's own recognition, and where the sound goes |
 | [The browser tab beside the chat](browser-tab.md) | the page a session works on, live: taking it over, typing, files, on a phone |
 | [Project chats](project-chats.md) | a project's sessions without a task: starting one, its packages, renaming, the archive, going on in a new session |
 | [The page](page.md) | the project page and its legend, task cards, notices, the event log, the status screen, hotkeys, language and theme |

@@ -73,11 +73,37 @@ export function saidText(results: SpeechResultsLike): string {
   return parts.join(' ')
 }
 
-/** The field while dictating: the text it had before the press, then what was said, a space between them. */
-export function dictatedText(before: string, said: string): string {
-  if (said === '') return before
-  if (before === '' || /\s$/.test(before)) return before + said
-  return `${before} ${said}`
+/** Where in the field the words go: at the caret, over what was selected. */
+export interface Place {
+  before: string
+  selected: string
+  after: string
+}
+
+export function placeAt(text: string, start: number, end: number): Place {
+  return { before: text.slice(0, start), selected: text.slice(start, end), after: text.slice(end) }
+}
+
+/** The field's text in three pieces, the words between the other two; the gaps around them are in those two. */
+export interface Dictated {
+  before: string
+  words: string
+  after: string
+}
+
+const QUOTES = '"\'`«»„“”‚‘’'
+/** Nothing, a space, an opening bracket or an opening quote. A quote opens where a word could begin: `“` closes in German. */
+const OPEN_BEFORE = new RegExp(`(?:^|[\\s([{]|(?:^|[\\s([{])[${QUOTES}])$`)
+/** Nothing, a space, punctuation or a closing quote. A dot with a letter behind it begins a name, such as `.env`. */
+const CLOSED_AFTER = new RegExp(`^(?:$|\\s|[,;:!?…)\\]}]|\\.(?![\\p{L}\\p{N}])|[${QUOTES}](?:$|[\\s.,;:!?…)\\]}]))`, 'u')
+
+/**
+ * The field with what was said in its place: the one insertion of every way of dictation. The words come as they are,
+ * the case and the full stop too: a guess would spoil names and German nouns.
+ */
+export function dictated({ before, selected, after }: Place, said: string): Dictated {
+  if (said === '') return { before, words: selected, after }
+  return { before: OPEN_BEFORE.test(before) ? before : `${before} `, words: said, after: CLOSED_AFTER.test(after) ? after : ` ${after}` }
 }
 
 export type DictationProblem = 'blocked' | 'noMicrophone' | 'network' | 'silence' | 'failed'

@@ -1,6 +1,6 @@
 # A place of the page that a person points at (BTN-2222)
 
-A person points at an element or frames an area of a live tab ([live.md](live.md)) and writes a remark to it. This is the machine's half: what a place is, how its mark finds it again and what the agent reads. The modes, the marks and the remark's window are in [`live-tab.md`](../web/session-panel/live-tab.md#pointing-at-a-place), the blocks in [`turn.md`](../web/session-panel/turn.md#reply-blocks-on-a-computer).
+A person points at an element or frames an area of a live tab ([live.md](live.md)) and writes a remark to it. This is the machine's half: what a place is, how its mark finds it again and what the agent reads. The modes, the marks and the remark's window are in [`live-tab.md`](../web/session-panel/live-tab.md#pointing-at-a-place), the blocks in [`reply.md`](../web/session-panel/reply.md).
 
 | File | What is in it |
 | --- | --- |

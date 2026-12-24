@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_HOTKEYS } from '../../../src/hotkeys.js'
+import { defaultHotkeys } from '../../../src/hotkeys.js'
 import { DRAFT_COMBOS, refusalOf, type KeyPress } from './combo.js'
 import { storedDraft, writeDraft } from '../pages/settingsStore.js'
 import { draftKeyOf, draftTargetOf, pressDraftKey, type DraftKeys } from './draftKeys.js'
@@ -136,5 +136,5 @@ describe('pressDraftKey', () => {
 })
 
 it('keeps the forms’ keys from being taken by an action and names what holds them', () => {
-  for (const [key, combos] of Object.entries(DRAFT_COMBOS)) for (const combo of combos) expect(refusalOf(combo, 'chainRun', { ...DEFAULT_HOTKEYS })).toEqual({ kind: 'draft', key })
+  for (const [key, combos] of Object.entries(DRAFT_COMBOS)) for (const combo of combos) expect(refusalOf(combo, 'chainRun', { ...defaultHotkeys(false) })).toEqual({ kind: 'draft', key })
 })

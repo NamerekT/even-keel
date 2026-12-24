@@ -2,9 +2,11 @@ import { useState, type CSSProperties, type MouseEventHandler, type ReactNode } 
 import { t } from '../i18n/index.js'
 import { ArchiveFileIcon, FileIcon, FolderIcon, StartIcon, TableFileIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
+import { mediaTab } from './chatMedia.js'
 import { docKind, shortStem, splitName } from './fileTiles.js'
 import { firstFrame, InboxImage, InboxVideo } from './InboxImage.js'
 import type { Media } from './MediaViewer.js'
+import { useLift } from './useTileDrag.js'
 import './media.css'
 
 interface Props {
@@ -37,6 +39,8 @@ export function ThumbStack({ places, items, onOpen }: Props) {
   const [broken, setBroken] = useState<ReadonlySet<number>>(() => new Set())
   const loaded = places.filter((place) => !broken.has(place))
   const top = loaded[0]
+  const tab = loaded.length > 1 ? mediaTab(loaded.map((place) => items[place]!)) : null
+  const lift = useLift(tab === null ? null : { tab }, top === undefined ? '' : items[top]!.name, 'group')
   if (top === undefined) return null
   if (loaded.length === 1) return <Thumb item={items[top]!} onOpen={() => onOpen(top)} />
   const layers = loaded.slice(0, STACK_LAYERS)
@@ -45,7 +49,7 @@ export function ThumbStack({ places, items, onOpen }: Props) {
       type="button"
       className="thumb-stack"
       style={{ '--layers': layers.length } as CSSProperties}
-      title={items[top]!.name}
+      {...lift}
       aria-label={t.session.chat.openPictures(items[top]!.name, loaded.length)}
       onClick={() => onOpen(top)}
     >
@@ -56,6 +60,12 @@ export function ThumbStack({ places, items, onOpen }: Props) {
       ))}
     </button>
   )
+}
+
+/** `useLift` of one picture or video of the feed. */
+function useMediaLift(item: Media) {
+  const tab = mediaTab([item])
+  return useLift(tab === null ? null : { tab }, item.name)
 }
 
 /** The characters a name under a tile has room for, its extension included. */
@@ -179,13 +189,14 @@ export function InboxThumb({ item, onOpen, unnamed = false }: { item: Media; onO
   const [broken, setBroken] = useState<string | null>(null)
   const failed = broken === item.url
   const gone = failed && staleUrl === null
+  const lift = useMediaLift(item)
   const broke = () => setBroken(item.url)
   return (
     <span className="thumb-item">
       {gone ? (
         <GoneTile />
       ) : (
-        <button type="button" className="thumb" title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
+        <button type="button" className="thumb" {...lift} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
           {staleUrl !== null && <img src={staleUrl} alt="" decoding="async" />}
           {!failed && (item.inbox === true
             ? <InboxImage key={item.url} className={className} src={item.url} alt="" loading="lazy" decoding="async" onLoad={show} onGone={broke} />
@@ -209,6 +220,7 @@ export function VideoThumb({ item, onOpen, onBroken, caption }: { item: Media; o
   const [broken, setBroken] = useState<string | null>(null)
   const failed = broken === item.url && !ready
   const gone = failed && staleUrl === null && onBroken === undefined
+  const lift = useMediaLift(item)
   const frame = { muted: true, playsInline: true, preload: 'metadata', 'aria-hidden': true } as const
   const broke = () => {
     setBroken(item.url)
@@ -219,7 +231,7 @@ export function VideoThumb({ item, onOpen, onBroken, caption }: { item: Media; o
       {gone ? (
         <GoneTile />
       ) : (
-        <button type="button" className="thumb" title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
+        <button type="button" className="thumb" {...lift} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
           {staleUrl !== null && <video {...frame} src={firstFrame(staleUrl)} />}
           {!failed && (item.inbox === true
             ? <InboxVideo key={item.url} {...frame} className={className} src={firstFrame(item.url)} onLoadedMetadata={show} onGone={broke} />
@@ -236,13 +248,14 @@ export function VideoThumb({ item, onOpen, onBroken, caption }: { item: Media; o
 
 export function Thumb({ item, onOpen, fallback = null, onBroken }: { item: Media; onOpen: () => void; fallback?: ReactNode; onBroken?: () => void }) {
   const [broken, setBroken] = useState(false)
+  const lift = useMediaLift(item)
   if (broken) return fallback
   const broke = () => {
     setBroken(true)
     onBroken?.()
   }
   return (
-    <button type="button" className="thumb" title={item.name} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
+    <button type="button" className="thumb" {...lift} aria-label={t.session.chat.openPicture(item.name)} onClick={onOpen}>
       <img src={item.url} alt="" loading="lazy" decoding="async" onError={broke} />
     </button>
   )

@@ -116,6 +116,10 @@
   opacity: 0.8;
 }
 
+.tiles__more {
+  margin-top: var(--space-8);
+}
+
 /* Under each tile: its name on one line, its size (BTN-773). */
 .tiles__item {
   position: relative;
@@ -668,6 +672,13 @@ video.viewer__media {
 .viewer__open {
   grid-column: 3;
   justify-self: start;
+}
+
+.viewer__ways {
+  display: flex;
+  grid-column: 3;
+  justify-self: start;
+  gap: var(--space-8);
 }
 
 .viewer__step .icon {

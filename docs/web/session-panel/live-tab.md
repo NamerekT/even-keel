@@ -15,11 +15,15 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `LiveMarks.tsx` | the numbered marks and the frames over the picture, the pointer while a mode is on (`usePointing`) |
 | `LiveFiles.tsx` | the card of a file choice, the files the page gave |
 | `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
+| `useOpenedTabs.ts` | the tabs the session's pages open, put into the strip |
 | `PageCards.tsx` | the browser's calls in the feed |
 | `panelKinds.ts` | registers the kinds `page` and `file` |
 
 - **The chat of the tabs.** `TabHost` is `null` in a transcript that is only read: no `+`, no cards in the feed, a remembered tab says it is closed. The service refuses such a session too (`tabPlace`).
 - **Only the active tab is watched.** Another tab, a closed panel and a hidden window close the stream: the component goes, or `watchTab` sees the page hidden.
+- **A tab a page opened** (BTN-2390, [how the machine tells of it](../../browser/live.md#the-tabs-a-page-opens)) comes into the strip by itself, last. The panel goes to one the person's press opened; one the agent's step opened leaves the view alone. The first state after the tab is shown only adds, so a reload or a second window takes nobody away. A tab the agent opened by its own call stays a card in the feed.
+- **Closing a tab in the strip** closes it in the browser too (`tabWays.close`), which frees its place. The page remembers the ids it has put into the strip, so a tab does not come back while the browser closes it. One that never opened (`takeRefusal`) is only taken from the strip: under its name there may be a tab of the agent.
+- **A tab the page closed by itself** stays in the strip as closed, with **Open again**.
 - **The title** is the person's name for the tab, else the agent's own, else the page's title, else its host (`tabTitle`). `main`, `tab-2` and `popup-1` are no names. A name is written by a double click or F2, kept on the machine by the input `name`, and an empty one gives the tab back its title.
 - **An HTML file of the chat** (`ChatTab.file`, BTN-2217) is called by the file's name and has "Preview / Source" and the download in the row; once it goes to another address, it is a page like any other ([`media.md`](media.md#a-files-tile-and-tab)).
 - **The address** goes into `ChatTab.url`, so a tab closed on the machine opens again where it was. An address of this computer (`localhost`) opens in the person's browser only when the page itself is open by such a name and the session is on the hub's machine; otherwise the button is grey and its tip says why (`opensHere`).
@@ -36,7 +40,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 
 ## Pointing at a place
 
-BTN-2222. **Element** and **Area** in the row of controls let a person point at a place of the page and write a remark to it, a block over the message field ([`turn.md`](turn.md#reply-blocks-on-a-computer)). What the machine does is in [`places.md`](../../browser/places.md).
+BTN-2222. **Element** and **Area** in the row of controls let a person point at a place of the page and write a remark to it, a block over the message field ([`reply.md`](reply.md)). What the machine does is in [`places.md`](../../browser/places.md).
 
 - **While a mode is on no press reaches the page**; the wheel still scrolls it. An element is lit under the pointer and picked by a press, an area is framed from any corner; a frame under 4 px a side is a slip and picks nothing. The mode stays on for the next place.
 - **Escape turns the mode off** and closes neither the chat nor the panel. The remark's window, the address and a tab's name have an Escape of their own, which comes first (`OWN_ESCAPE`).
@@ -48,6 +52,7 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 ## Over the picture and under it
 
 - The consent for this tab ([`consent.md`](../../browser/consent.md)), the choice of files the page waits for and the address that did not open stand over the picture, one under another. The consent is in the chat too; an answer to either takes both away.
+- A tab the page opened past the limit of 8 is told in the same place as an address that did not open. **Show the open tabs** stands there while the strip lacks some of them, such as the agent's own: it adds them, so that there is something to close.
 - A date, time or colour field whose window opened in the page gets a card there with the same field: the calendar or the palette is the one of the person's own browser. It opens by itself where the browser allows it, otherwise by a press on the field.
 - The files the page gave stand in a row over the foot, the newest first.
 

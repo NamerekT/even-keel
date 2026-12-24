@@ -1,6 +1,6 @@
 import type { ChatChoice } from '../../../src/chats/model.js'
 import type { PackagesView } from '../../../src/state.js'
-import { projectGroups, shortName, type PackageGroup } from '../tools/packageGroups.js'
+import { groupTitle, projectGroups, shortName, type PackageGroup } from '../tools/packageGroups.js'
 
 /** A chat's own choice of packages over the project's set (BTN-1696): absent — as the level above has it. */
 export type OwnPackages = Record<string, boolean>
@@ -20,6 +20,11 @@ export interface ChatPackageRow {
   source: PackageSource
   /** What it would get without the chat's own value. */
   above: { enabled: boolean; source: Exclude<PackageSource, 'chat'> }
+}
+
+export interface ChatSwitchRow extends ChatPackageRow {
+  /** The title of its group in the catalog, where another row has the same label (BTN-2350). */
+  origin: string | null
 }
 
 export interface ChatPackageGroup extends Pick<PackageGroup, 'kind' | 'marketplace'> {
@@ -57,13 +62,18 @@ export function chatPackageGroups(view: PackagesView, project: string, own: OwnP
 
 /**
  * What an open chat may switch (BTN-2320): its installed packages with an MCP server and the built-in one, on first and
- * by name within each part. A package of skills alone is not here: the chat's `/` menu shows those.
+ * by name within each part, those of one name in the order of the catalog's groups. A package of skills alone is not
+ * here: the chat's `/` menu shows those.
  */
-export function chatSwitches(view: PackagesView, project: string, own: OwnPackages): ChatPackageRow[] {
+export function chatSwitches(view: PackagesView, project: string, own: OwnPackages): ChatSwitchRow[] {
   const shown = new Set(view.packages.filter((each) => each.builtIn || (each.installed && each.servers.length > 0)).map((each) => each.name))
-  return chatPackageGroups(view, project, own)
-    .flatMap((group) => group.rows)
+  const rows = chatPackageGroups(view, project, own)
+    .flatMap((group) => group.rows.map((row) => ({ ...row, origin: groupTitle(group) })))
     .filter((row) => shown.has(row.name))
+  const met = new Map<string, number>()
+  for (const { label } of rows) met.set(label, (met.get(label) ?? 0) + 1)
+  return rows
+    .map((row) => (met.get(row.label) === 1 ? { ...row, origin: null } : row))
     .sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.label.localeCompare(b.label))
 }
 
@@ -71,8 +81,8 @@ export function chatSwitches(view: PackagesView, project: string, own: OwnPackag
 export const heldOrder = (rows: readonly ChatPackageRow[]): string[] => rows.map((row) => row.name)
 
 /** The rows in the held order; one that came since stands at the end. */
-export function inOrder(rows: readonly ChatPackageRow[], order: readonly string[]): ChatPackageRow[] {
-  const place = (row: ChatPackageRow) => {
+export function inOrder<Row extends ChatPackageRow>(rows: readonly Row[], order: readonly string[]): Row[] {
+  const place = (row: Row) => {
     const at = order.indexOf(row.name)
     return at === -1 ? order.length : at
   }

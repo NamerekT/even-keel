@@ -1,0 +1,34 @@
+/* Settings → Dictation (BTN-2379). */
+.dictation-settings__browser,
+.dictation-settings__off {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+/* A card turned off: what that means, and the button that removes the key it keeps. */
+.dictation-settings__kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+}
+
+.dictation-settings__off {
+  flex: 1 1 260px;
+}
+
+.dictation-settings__kept > .button {
+  flex: none;
+}
+
+.dictation-settings__modes .segmented__item {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .dictation-settings__modes .segmented__item {
+    padding-inline: var(--space-8);
+  }
+}

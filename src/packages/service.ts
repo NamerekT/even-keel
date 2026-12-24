@@ -81,7 +81,7 @@ export interface PackagesDeps {
   /** Even Keel's own memory server, answered by the hub's gateway (BTN-1029). */
   memory?: LocalMcp
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
-  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'consents' | 'close'> }
+  browser?: { mcp: LocalMcp; host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'> }
   port: number
   log: (line: string) => void
   /** The view or what a project is held on changed. */
@@ -220,6 +220,11 @@ export class Packages {
   async openTab(tab: TabTarget, url: string | null): Promise<string> {
     if (this.deps.browser === undefined) throw fail('browser.noEngine', {})
     return this.deps.browser.host.openFor(tab, url)
+  }
+
+  /** Closes a tab for the person in this machine's browser (BTN-2390). */
+  async closeTab(tab: TabTarget): Promise<void> {
+    await this.deps.browser?.host.closeFor(tab)
   }
 
   installBrowser(): void {

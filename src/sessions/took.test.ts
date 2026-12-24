@@ -49,4 +49,9 @@ describe('feedFrom', () => {
       ended: { test: { failed: true, tail: 'Tests  1 failed' } },
     })
   })
+
+  it('adds the sessions the same calls turned out to write to (BTN-2400)', () => {
+    const peer = { way: 'to' as const, name: 'Docs', message: 'Hi.' }
+    expect(feedFrom([{ ...call('send', 0, 1_000), peer }, call('read', 0, 1_000), text(1)], 2).peers).toEqual({ send: peer })
+  })
 })

@@ -3,6 +3,7 @@ import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { Segmented } from '../stats/common.js'
 import '../tools/addPackage.css'
+import { groupTitle } from '../tools/packageGroups.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
@@ -81,7 +82,7 @@ export function ChatExtrasDialog({ project, own, onChange, onClose }: Props) {
           {groups.length === 0 && gone.length === 0 && <p className="add-package__empty">{text.none}</p>}
           {groups.map((group) => (
             <section key={`${group.kind}:${group.marketplace ?? ''}`} className="chat-extras__group">
-              <h3 className="chat-extras__head">{group.kind === 'own' ? t.packages.group.own : group.kind === 'mcp' ? t.packages.group.mcp : group.marketplace}</h3>
+              <h3 className="chat-extras__head">{groupTitle(group)}</h3>
               {group.rows.map((row) => (
                 <PackageRow key={row.name} row={row} onPick={(choice) => pick(row.name, choice)} />
               ))}

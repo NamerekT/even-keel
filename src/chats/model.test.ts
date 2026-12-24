@@ -113,6 +113,15 @@ describe('the state of a chat', () => {
     expect(stateOf(chat(), view({ asking: true }), false, NOW)).toBe('waiting')
   })
 
+  it('waits for the user while a secret request of it is open, its turn over or its cache cold (BTN-2397)', () => {
+    const asked = true
+    const over = view({ cache: { ttl: '5m', until: '2026-11-18T12:03:00.000Z' } })
+    expect(stateOf(chat(), over, false, NOW, asked)).toBe('waiting')
+    expect(stateOf(chat(), over, false, new Date(NOW.getTime() + 60 * 60_000), asked)).toBe('waiting')
+    expect(stateOf(chat(), view({ lamp: 'working' }), false, NOW, asked)).toBe('waiting')
+    expect(stateOf(chat({ archivedAt: '2026-11-18T11:00:00.000Z' }), over, false, NOW, asked)).toBe('archived')
+  })
+
   it('allows time for the first session report and still recognizes a missing cold session', () => {
     const last = { from: 'user' as const, text: 'Hello', at: NOW.toISOString() }
     expect(stateOf(chat({ last }), undefined, false, NOW)).toBe('starting')

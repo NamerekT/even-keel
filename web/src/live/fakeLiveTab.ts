@@ -1,4 +1,4 @@
-import type { FilesState, PagePicker, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
+import type { FilesState, OpenTab, PagePicker, PageState, TabCursor, TabInput } from '../../../src/browser/live.js'
 import type { Box, PlaceMark, PlaceSpot, TabPlace } from '../../../src/browser/place.js'
 import { NoticeError, notice, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
@@ -15,11 +15,21 @@ const SITE = 'http://localhost:4761'
 
 const DELIVERY = ['Самовывоз', 'Почта', 'Сегодня вечером', 'Завтра утром', 'Завтра днём', 'В выходные']
 
-const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [] }
+const EMPTY: PageState = { url: 'about:blank', title: '', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [], tabs: [] }
 const SHOP: PageState = { ...EMPTY, url: `${SITE}/cart`, title: 'Корзина — Магазин', back: true }
 /** The tab the HTML file of `fakeShare` opens in. */
 const REPORT = 'report'
 const REPORT_PAGE: PageState = { ...EMPTY, url: 'http://0f3a9c.localhost:4790/report.html', title: 'Отчёт' }
+
+/** The most tabs of a session, as in the service. */
+const TABS_EACH = 8
+const tabOf = (name: string, opener: OpenTab['opener'], path: string): OpenTab => ({ id: crypto.randomUUID(), name, opener, label: null, url: `${SITE}/${path}` })
+const FULL = notice('browser.popupFull', { limit: TABS_EACH })
+/** The tabs of a session whose page opens new ones (BTN-2390), by the mode. */
+const TABS: Record<string, () => OpenTab[]> = {
+  popups: () => [tabOf('main', null, 'cart')],
+  popupFull: () => [tabOf('main', null, 'cart'), tabOf('docs', null, 'guide'), ...Array.from({ length: TABS_EACH - 2 }, (_, index) => tabOf(`popup-${index + 1}`, null, `order/${index + 1}`))],
+}
 
 /** The left edge of what `paint` draws, and the width of its field. */
 const sideOf = (width: number): number => Math.max(16, width * 0.06)
@@ -64,6 +74,8 @@ const PAGES: Record<string, Partial<PageState>> = {
   date: { driver: 'person', picker: pickerOf('date') },
   suggest: { driver: 'person', picker: suggestionsOf('') },
   empty: EMPTY,
+  popups: {},
+  popupFull: { failed: FULL },
 }
 const OVER: Record<string, Notice> = {
   closed: notice('browser.tabClosed', { name: 'main' }),
@@ -108,10 +120,31 @@ export const isHtmlMode = (mode: string): boolean => mode.startsWith('html')
 /** What is painted and told, in English under `?content=en`. */
 let word = <T>(value: T): T => value
 
+/** The open tabs of `TABS`, told to the one watched. */
+let openTabs: OpenTab[] = []
+let tabsChanged = (_failed: Notice | null) => {}
+function setTabs(next: OpenTab[], failed: Notice | null = null): void {
+  openTabs = next
+  tabsChanged(failed)
+}
+function popUp(opener: 'agent' | 'person'): void {
+  if (openTabs.length >= TABS_EACH) return tabsChanged(FULL)
+  let number = 1
+  while (openTabs.some(({ name }) => name === `popup-${number}`)) number++
+  setTabs([...openTabs, tabOf(`popup-${number}`, opener, `order/${number}`)])
+}
+
 /** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
   if (english) word = withEnglishContent
+  openTabs = TABS[mode]?.() ?? []
+  tabWays.close = async (_session, name) => {
+    await wait(OPEN_MS)
+    setTabs(openTabs.filter((each) => each.name !== name))
+    return {}
+  }
+  if (mode === 'popups') setTimeout(() => popUp('agent'), STEP_MS)
   const over = OVER[mode]
   const lacksEngine = over?.code === 'browser.noEngine'
   // The other reasons are of the tab `main` alone.
@@ -190,8 +223,9 @@ function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: {
 
 function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onState }: TabWatchOptions): TabWatch {
   // A tab of the person's own is empty in any mode.
-  const own = tab === 'main' ? mode : tab === REPORT ? REPORT : 'empty'
-  let page: PageState = own === REPORT ? REPORT_PAGE : { ...SHOP, ...PAGES[own] }
+  const popup = tab === 'main' ? undefined : openTabs.find(({ name }) => name === tab)
+  const own = tab === 'main' || popup !== undefined ? mode : tab === REPORT ? REPORT : 'empty'
+  let page: PageState = own === REPORT ? REPORT_PAGE : { ...SHOP, ...PAGES[own], ...(popup !== undefined && { url: popup.url, back: false, failed: null }), tabs: openTabs }
   let files = FILES[own] ?? NO_FILES
   let size = { width: 800, height: 600 }
   let typed = ''
@@ -237,6 +271,8 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     tell({ cursor: cursor() })
   }, STEP_MS)
   onState({ at: 'opening' })
+  const changed = (failed: Notice | null) => tell({ tabs: openTabs, failed })
+  tabsChanged = changed
 
   const drives = () => {
     clearTimeout(quiet)
@@ -279,6 +315,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     else {
       drives()
       if (next.kind === 'mouse') dot = { x: next.x, y: next.y }
+      if (next.kind === 'mouse' && next.type === 'down' && openTabs.length > 0) popUp('person')
       if (next.kind === 'mouse' && next.type === 'down' && (own === 'list' || own === 'date')) {
         const opens = page.picker === null && next.y > 374 && next.y < 412
         tell({ picker: opens ? { ...pickerOf(own === 'list' ? 'select' : 'date'), id: `pick-${++picks}` } : null })
@@ -311,6 +348,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     retry: () => {},
     close: () => {
       closed = true
+      if (tabsChanged === changed) tabsChanged = () => {}
       clearTimeout(start)
       clearTimeout(quiet)
       clearInterval(steps)

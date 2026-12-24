@@ -6,6 +6,7 @@ import { fail } from '../notice/notice.js'
 import { databaseDirOf, filesDirOf } from '../storage/owner.js'
 import type { TaskFile } from '../tracker/source.js'
 import { SESSION_ATTACHMENTS_MB } from './model.js'
+import { pictureSize, SIZE_HEAD_BYTES } from './picture-size.js'
 import type { BuiltinFile, BuiltinStore, TaskKey } from './store.js'
 
 /** The folder of the attachments' bytes of the state folder's database (BTN-773). */
@@ -34,7 +35,11 @@ export interface NewFile {
 
 const SESSION_CEILING = SESSION_ATTACHMENTS_MB * 1024 * 1024
 
-const recordOf = (file: NewFile) => ({ name: file.name, type: file.type, size: file.bytes.length, sha256: createHash('sha256').update(file.bytes).digest('hex') })
+const pictureOf = (bytes: Uint8Array) => pictureSize(sniffedType(bytes.subarray(0, HEAD_BYTES)), bytes)
+
+const recordOf = (file: NewFile) => ({
+  name: file.name, type: file.type, size: file.bytes.length, sha256: createHash('sha256').update(file.bytes).digest('hex'), picture: pictureOf(file.bytes),
+})
 
 /**
  * The attachments of the built-in tracker's tasks: a record in the database, the bytes `files/<sha256>`, one copy for
@@ -71,12 +76,23 @@ export class BuiltinFiles {
   }
 
   async list(key: TaskKey, name = `${key.project}-${key.number}`): Promise<ListedFile[]> {
-    return (await this.store.files(key)).map((file) => {
+    const listed: ListedFile[] = []
+    for (const file of await this.store.files(key)) {
       const path = join(this.dir, file.sha256)
       const missing = !existsSync(path)
       if (missing) this.log(`builtin: ${name}: the attachment ${file.name} has no file ${file.sha256}`)
-      return { ...file, path, missing }
-    })
+      listed.push({ ...(missing || file.picture !== undefined ? file : await this.sized(file, path)), path, missing })
+    }
+    return listed
+  }
+
+  /** A file from before the sizes were kept: read once and kept (BTN-2255). One that cannot be read now is left for the next time. */
+  private async sized(file: BuiltinFile, path: string): Promise<BuiltinFile> {
+    const first = await head(path, SIZE_HEAD_BYTES).catch(() => undefined)
+    if (first === undefined) return file
+    const picture = pictureOf(first)
+    await this.store.sizeFiles(file.sha256, picture)
+    return { ...file, picture }
   }
 
   /**
@@ -189,11 +205,11 @@ const SVG_ROOT = /^﻿?\s*(?:<\?xml[^>]*\?>\s*)?(?:(?:<!--(?:[^-]|-(?!->))*-->|<
 /** Enough of a file for `sniffedType` to see past an SVG's declaration, comments and doctype. */
 const HEAD_BYTES = 4096
 
-async function head(path: string): Promise<Uint8Array> {
+async function head(path: string, length = HEAD_BYTES): Promise<Uint8Array> {
   const handle = await open(path, 'r')
   try {
-    const buffer = Buffer.alloc(HEAD_BYTES)
-    const { bytesRead } = await handle.read(buffer, 0, HEAD_BYTES, 0)
+    const buffer = Buffer.alloc(length)
+    const { bytesRead } = await handle.read(buffer, 0, length, 0)
     return buffer.subarray(0, bytesRead)
   } finally {
     await handle.close()

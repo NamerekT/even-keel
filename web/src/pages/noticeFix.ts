@@ -4,7 +4,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { fieldOf, type FieldError } from './settingsField.js'
 
 type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'machines' | 'ci'
-type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'database' | 'backup' | 'stats'
+type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' | 'page' | 'signIn' | 'machines' | 'dictation' | 'database' | 'backup' | 'stats'
 
 /**
  * Where the page fixes what a notice reports: a tab of a project's settings (`project` — the project a config error
@@ -44,6 +44,7 @@ export const PROFILES: NoticeFix = { to: 'shared', tab: 'trackers' }
 export const PROXY_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/hub-machine.md#behind-a-proxy'
 const PAGE: NoticeFix = { to: 'shared', tab: 'page' }
 const SIGN_IN: NoticeFix = { to: 'shared', tab: 'signIn' }
+const DICTATION: NoticeFix = { to: 'shared', tab: 'dictation' }
 const ACCOUNTS: NoticeFix = { to: 'accounts' }
 
 const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
@@ -54,6 +55,9 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'storage.backupCheckFailed': { to: 'shared', tab: 'backup' },
   'memory.mirrorPrivate': { to: 'shared', tab: 'backup' },
   'memory.mirrorBehind': { to: 'shared', tab: 'backup' },
+  'dictation.liveKey': DICTATION,
+  'dictation.refusedKey': DICTATION,
+  'dictation.off': DICTATION,
   'agent.copyMissing': { to: 'shared', tab: 'models' },
   'agent.copyFailed': { to: 'shared', tab: 'models' },
   'machines.copyMissing': { to: 'shared', tab: 'models' },
@@ -162,13 +166,14 @@ const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
 
 const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   chain: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit', 'chain'],
-  models: ['execution', 'cli', 'cliCheck', 'prompt', 'promptLanguage'],
+  models: ['execution', 'cli', 'cliCheck', 'claudeResets', 'prompt', 'promptLanguage'],
   launch: ['provider', 'accounts', 'profile', 'profiles'],
   sessions: ['hiddenSkills', 'browserRisky', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
   ci: ['ci', 'landingHold'],
   page: ['language', 'attachmentLimit'],
   signIn: ['allowedHosts'],
   machines: ['machinesAddress'],
+  dictation: [],
   database: [],
   backup: ['backupDir', 'backupKeep', 'backup', 'memoryMirror'],
   stats: ['stats'],

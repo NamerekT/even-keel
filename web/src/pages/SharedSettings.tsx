@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useDraftKeys } from '../hotkeys/draftKeys.js'
-import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { ProtectionSettings } from './ProtectionSettings.js'
 import { Link, useSearchParams } from 'react-router'
 import { machinePath } from '../machineColor.js'
@@ -10,6 +9,7 @@ import { EXECUTION_MODES } from '../../../src/agent/providers.js'
 import { CliSourceChoice } from '../layout/CliSource.js'
 import type { CliSource } from '../layout/cliLock.js'
 import { cliText } from '../layout/cliText.js'
+import { DEFAULT_RISKY, isRisky } from '../../../src/browser/risky.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { CI_KINDS, type CiKind } from '../../../src/ci/model.js'
 import { CLAUDE } from '../../../src/claude/name.js'
@@ -61,6 +61,7 @@ import { providerMap, providerName } from './settingsRun.js'
 import { GROUPS, keysOf, SECTIONS, type GroupId } from './sharedGroups.js'
 import { SHARED_ICONS } from './settingsIcons.js'
 import { HiddenSkills } from './HiddenSkills.js'
+import { RiskSwitch } from './RiskSwitch.js'
 import { RuleScopes } from './RuleScopes.js'
 import { ProviderCards } from './ProviderCards.js'
 import { HubAddressField } from './HubAddressField.js'
@@ -70,13 +71,16 @@ import { LaunchProfiles } from './LaunchProfiles.js'
 import { profileGroup, ProfileRules } from './ProfileRules.js'
 import { profileAddOf } from './pullFix.js'
 import { openTab, SHARED_SCOPE, useDraft, useTab } from './settingsStore.js'
-import { ListTable, RowsTable } from './settingsTable.js'
+import { RowsTable } from './settingsTable.js'
 import { invalidPending, TableDraft, validateTables } from './settingsTableDraft.js'
 import { SettingsNav } from './SettingsNav.js'
 import { SettingsProfiles } from './SettingsProfiles.js'
 import { ClassifierSettings } from './SettingsSecrets.js'
+import { DictationSettings } from './DictationSettings.js'
 import { SignInSettings } from './SignInSettings.js'
 import { TallySettings } from './TallyChoice.js'
+import { TagList } from './TagList.js'
+import { tagsOf } from './tagRows.js'
 import { StateDbSettings } from './StateDbSettings.js'
 import { NoticeSettings } from './NoticeSettings.js'
 import { BackupStatus } from './BackupStatus.js'
@@ -105,8 +109,6 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     busy: toggles.busy(command),
     onChange: (on: boolean) => toggles.set(command, on),
   })
-  // "Go on where a limit is left" turns on only through the warning on provider terms (BTN-996).
-  const [warning, setWarning] = useState(false)
   const saved = valuesOf(config.shared)
   const [current, setDraft] = useDraft(SCOPE, saved, same)
   const landing = useLanding(JSON.stringify(saved), SAVE_LANDING_MS)
@@ -148,7 +150,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   // In a container Codex's `sandbox` runs without its own sandbox: the container is it (EKR-165).
   const modeLabel = (mode: string) => (mode === 'sandbox' && state.updates.blocked === 'container' ? t.shared.sandboxContainer : (t.shared.modes[mode] ?? mode))
   const titleOf = (id: GroupId) => t.shared[id]
-  const hintOf: Partial<Record<GroupId, string>> = { ci: t.shared.ciNote, notices: noticeTexts().hint, notify: notifyTexts().hint }
+  const hintOf: Partial<Record<GroupId, string>> = { ci: t.shared.ciNote, dictation: t.dictation.hint, notices: noticeTexts().hint, notify: notifyTexts().hint }
   const groupTitle = (id: GroupId) => (
     <h2 id="settings-group" className="settings-page__group">
       {titleOf(id)}
@@ -241,6 +243,20 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
       <FieldNote error={errorOf(error)} />
     </SwitchField>
   )
+  // What may go against a provider's terms turns on only through a warning (BTN-996, BTN-2386).
+  const risky = (key: string, label: string, hint: string, warning: string) => (
+    <RiskSwitch
+      className={marks.box(key)}
+      label={label}
+      hint={hint}
+      checked={draft.edit[key] as boolean}
+      mark={marks.note(key)}
+      warning={{ title: t.shared.ownRiskTitle, text: warning, confirm: t.shared.ownRiskConfirm }}
+      onChange={(on) => edit(key, on)}
+    >
+      <FieldNote error={errorOf(key)} />
+    </RiskSwitch>
+  )
   const kinds = draft.edit.kinds as readonly CiKind[]
   const unguarded = !(draft.edit.guard as boolean)
   const handoffsOff = !(draft.edit.contextHandoffs as boolean)
@@ -291,32 +307,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             numberField('parallel', t.shared.parallel, wholeOf(text('parallel'), 1) === undefined || errorOf('parallel') !== null, t.shared.parallelHint)
           )}
           {/* Machines only for now (BTN-996): a switch of accounts on one machine is BTN-125's. */}
-          {severalMachines(state) && (
-            <SwitchField
-              className={marks.box('switchOnLimit')}
-              label={t.shared.switchOnLimit}
-              hint={t.shared.switchOnLimitHint}
-              checked={draft.edit.switchOnLimit as boolean}
-              mark={marks.note('switchOnLimit')}
-              onChange={(on) => (on ? setWarning(true) : edit('switchOnLimit', false))}
-            >
-              <FieldNote error={errorOf('switchOnLimit')} />
-            </SwitchField>
-          )}
-          {warning && (
-            <ConfirmDialog
-              title={t.shared.switchOnLimitTitle}
-              question={t.shared.switchOnLimitWarning}
-              confirm={t.shared.switchOnLimitConfirm}
-              cancel={t.common.cancel}
-              busy={false}
-              onConfirm={() => {
-                edit('switchOnLimit', true)
-                setWarning(false)
-              }}
-              onClose={() => setWarning(false)}
-            />
-          )}
+          {severalMachines(state) && risky('switchOnLimit', t.shared.switchOnLimit, t.shared.switchOnLimitHint, t.shared.switchOnLimitWarning)}
         </Section>
         <Section title={t.shared.sections.tasks}>
           {select(
@@ -420,6 +411,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             }}
           />
           {check('cliCheck', t.shared.cliCheck, t.shared.cliCheckHint)}
+          {risky('claudeResets', t.shared.claudeResets, t.shared.claudeResetsHint, t.shared.claudeResetsWarning)}
         </Section>
         <Section title={t.shared.sections.prompts}>
           <div className={marks.box('prompt')}>
@@ -476,18 +468,21 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           />
           {modesFailure}
           <div className={marks.box('hiddenSkills')}>
-            <FieldHead label={t.shared.hiddenSkills} hint={t.shared.hiddenSkillsHint} mark={marks.note('hiddenSkills')} />
-            <HiddenSkills state={state} value={text('hiddenSkills')} onChange={(value) => edit('hiddenSkills', value)} />
+            <FieldHead label={t.shared.hiddenSkills} hint={t.shared.hiddenSkillsHint} count={tagsOf(text('hiddenSkills')).length} mark={marks.note('hiddenSkills')} />
+            <HiddenSkills state={state} value={text('hiddenSkills')} invalid={errorOf('hiddenSkills') !== null} onChange={(value) => edit('hiddenSkills', value)} />
             <FieldNote error={errorOf('hiddenSkills')} />
           </div>
           <div className={marks.box('browserRisky')}>
-            <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} mark={marks.note('browserRisky')} />
-            <ListTable
+            <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} count={tagsOf(text('browserRisky')).length} mark={marks.note('browserRisky')} />
+            <TagList
               field="browserRisky"
               label={t.shared.browserRisky}
               value={text('browserRisky')}
               add={t.shared.browserRiskyAdd}
               empty={t.shared.browserRiskyEmpty}
+              factory={DEFAULT_RISKY}
+              finds={(word, label) => isRisky(label, [word])}
+              invalid={errorOf('browserRisky') !== null}
               onChange={(value) => edit('browserRisky', value)}
             />
             <FieldNote error={errorOf('browserRisky')} />
@@ -605,14 +600,15 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     signIn: () => (
       <Section title={t.shared.sections.addresses}>
         <div className={marks.box('allowedHosts')}>
-          <FieldHead label={t.shared.allowedHosts} hint={t.shared.allowedHostsHint} mark={marks.note('allowedHosts')} />
-          <ListTable
+          <FieldHead label={t.shared.allowedHosts} hint={t.shared.allowedHostsHint} count={tagsOf(text('allowedHosts')).length} mark={marks.note('allowedHosts')} />
+          <TagList
             field="allowedHosts"
             label={t.shared.allowedHosts}
             value={text('allowedHosts')}
             add={t.shared.allowedHostsAdd}
             empty={t.shared.allowedHostsEmpty}
             mono
+            invalid={errorOf('allowedHosts') !== null}
             onChange={(value) => edit('allowedHosts', value)}
           />
           <FieldNote error={errorOf('allowedHosts')} />
@@ -713,6 +709,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     notices: () => <NoticeSettings />,
     notify: () => <NotifySettings state={state} />,
     packages: () => <PackageCatalog state={state} />,
+    dictation: () => <DictationSettings state={state} />,
   }
 
   const draftForm = (titled: boolean, between = false) => (
@@ -771,8 +768,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             {ruled.length > 0 && <RuleScopes ruled={ruled} value={ruledOpen === undefined ? 'rules' : tab} dirty={dirty('rules')} onOpen={setOpen} />}
             {ruledOpen !== undefined ? <ProfileRules key={ruledOpen.id} state={state} profile={ruledOpen} /> : draftForm(false)}
           </section>
-        ) : open === 'trackers' || open === 'notify' || open === 'notices' || open === 'packages' || open === 'signIn' || open === 'database' || open === 'stats' ? (
-          // Every profile, notification, notice switch and package change is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device, the state database's place are applied on their own, beside the draft.
+        ) : keysOf(open).length === 0 || open === 'signIn' || open === 'stats' ? (
+          // Every profile, notification, notice switch, package change and dictation card is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device, the state database's place are applied on their own, beside the draft.
           <section key={open} className="settings__form settings-page__form" aria-labelledby="settings-group">
             {groupTitle(open)}
             {open === 'stats' ? (

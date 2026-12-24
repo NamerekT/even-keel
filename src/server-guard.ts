@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { deviceNameOf } from './access/device-name.js'
+import { NOBODY, ownerRights } from './access/rights.js'
 import { keyMarkOf } from './access/store.js'
 import { addressOf, deviceCookie, forwardedOf, guard, hostnameOf, hostRefusalPage, isOAuthCallback,oauthCallbackCookie, requestOverHttps, tokenForm, type GuardSettings, type Visitor } from './guard.js'
 import { oauthCallbackPage } from './profiles/oauth-response.js'
@@ -85,7 +86,9 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       response.setHeader('cache-control', 'no-store')
     }
     const probe = verdict.kind === 'probe' ? { probe: true } : {}
-    handle(request, response, { signedIn: verdict.kind === 'pass', device, address, ...probe }).catch((error: unknown) => {
+    // The owner key and this machine come without a device's token: they are the hub's owner.
+    const rights = verdict.kind !== 'pass' ? NOBODY : device === undefined || current.book === undefined ? ownerRights(current.book?.person ?? null) : current.book.rightsOf(device)
+    handle(request, response, { signedIn: verdict.kind === 'pass', device, rights, address, ...probe }).catch((error: unknown) => {
       if (!response.headersSent) response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(String(error))
     })

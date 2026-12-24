@@ -9,14 +9,18 @@ import { DICTATION_BODY_BYTES } from './dictation/transcribe.js'
 import { countDownload, downloadRunning } from './downloads.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
+import { lets, needOf } from './access/needs.js'
+import { ROLES } from './access/rights.js'
 import { accessRoute } from './access/routes.js'
-import { englishOf, fail, type Notice } from './notice/notice.js'
+import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
+import { isAppEndpoint } from './notify/webpush/devices.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
+import { DICTATION_SETUP_QUERIES, LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
 import { tabRoute } from './server-tab.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
@@ -39,14 +43,21 @@ export { answerOf } from './server-request.js'
 
 import type { ServerDeps } from './server-control.js'
 
-/** POST calls that answer with their own result rather than the state. */
-const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
+/** POST calls that answer with their own result rather than the state; each needs its action in `src/access/needs.ts`. */
+export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
   ...PROFILE_QUERIES,
   ...LAUNCH_QUERIES,
   ...BUILTIN_QUERIES,
+  ...DICTATION_SETUP_QUERIES,
   ...CHATS_QUERIES,
   'tasks/known': async ({ tasks }, body) => ({ tasks: await tasks.known(listOf({ order: body.tasks }, 'request.taskList')) }),
-  'tasks/search': ({ tasks }, body) => tasks.search(textOf(body.text, 'text'), optionalProjectOf(body) ?? null, body.descriptions === true),
+  'tasks/search': ({ tasks }, body) =>
+    tasks.search(
+      textOf(body.text, 'text'),
+      optionalProjectOf(body) ?? null,
+      body.descriptions === true,
+      Array.isArray(body.among) ? body.among.filter((each) => typeof each === 'string') : undefined,
+    ),
   'changelog/open': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'open' }),
   'changelog/draft': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'draft' }),
   'changelog/again': ({ changelog }, body) => changelog(projectOf(body), textOf(body.milestone, 'milestone'), { op: 'again' }),
@@ -116,6 +127,7 @@ const MAX_ANSWER_BYTES = 64 * 1024 * 1024
 const BODY_LIMITS: Record<string, number> = {
   '/api/session/answer': MAX_ANSWER_BYTES,
   '/api/dictation/transcribe': DICTATION_BODY_BYTES,
+  ...LIVE_BODY_LIMITS,
   ...BUILTIN_BODY_LIMITS,
   ...CHATS_BODY_LIMITS,
 }
@@ -163,10 +175,35 @@ export function createBlockedServer(deps: { guard: () => GuardSettings; publicDi
   })
 }
 
+/**
+ * The one check of rights (BTN-2299, `docs/web/rights.md`), ahead of every API route: whether the request may go on. A
+ * refused one is answered here; a route with no declared action is a 404 for the owner too.
+ */
+async function gate(deps: ServerDeps, request: IncomingMessage, response: ServerResponse, visitor: Visitor, url: URL): Promise<boolean> {
+  const path = url.pathname
+  const need = needOf(request.method ?? 'GET', path)
+  if (need === undefined) {
+    response.writeHead(404, { 'cache-control': 'no-store' }).end()
+    return false
+  }
+  try {
+    const body = () => readJsonBody(request, BODY_LIMITS[path] ?? MAX_BODY_BYTES)
+    if (await lets(visitor.rights, need, { path, query: url.searchParams, body }, deps.places)) return true
+  } catch (error) {
+    sendFailure(response, error)
+    return false
+  }
+  const notice = noticeOf(fail(ROLES.lead.has(need.action) ? 'auth.notAllowed' : 'auth.ownerOnly', {}))
+  sendJson(response, 403, { error: englishOf(notice), notice })
+  return false
+}
+
 async function route(deps: ServerDeps, request: IncomingMessage, response: ServerResponse, visitor: Visitor): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://localhost')
   const path = url.pathname
 
+  // A visitor not signed in has no rights to check: the sign-in's open routes and the 401 below take them.
+  if (visitor.signedIn && path.startsWith('/api/') && !(await gate(deps, request, response, visitor, url))) return
   if (await accessRoute(deps.access, request, response, visitor)) return
   if (visitor.probe === true && request.method === 'GET' && path === '/api/state') {
     sendJson(response, 200, updateProbeOf(deps.getState() as EvenKeelState, new Date()))
@@ -181,6 +218,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   if (request.method === 'GET' && path === '/api/profiles/oauth/callback') return oauthCallback(deps.profiles, url.searchParams, response)
 
   if (await tabRoute(deps, request, response, url, visitor.device?.id)) return
+  if (await liveDictationRoute(deps, request, response, path, visitor.device?.id)) return
 
   if (request.method === 'GET' && path === '/api/state') {
     sendJson(response, 200, deps.getState())
@@ -642,7 +680,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   }
 
   if (request.method === 'GET' && path === '/api/events') {
-    streamEvents(deps, response, visitor.device?.id)
+    streamEvents(deps, response, visitor.device?.id, url.searchParams.get('app'))
     return
   }
 
@@ -669,10 +707,14 @@ async function activeTimesOf(stats: ServerDeps['stats'], tasks: string[]): Promi
   }
 }
 
-/** Tagged by the device's token: signing the device out closes its stream (`EventHub.closeTagged`). */
-function streamEvents(deps: ServerDeps, response: ServerResponse, device: string | undefined): void {
+/**
+ * Tagged by the device's token: signing the device out closes its stream (`EventHub.closeTagged`). `app` — the id of the
+ * desktop app whose page this is: its pushes come by the same stream (`AppPushes`).
+ */
+function streamEvents(deps: ServerDeps, response: ServerResponse, device: string | undefined, app: string | null): void {
   const writer = eventWriter(response)
   const unsubscribe = deps.hub.join('state', deps.getState(), writer.write, writer.end, device)
   response.once('close', unsubscribe)
+  if (app !== null && isAppEndpoint(`app:${app}`) && deps.notify !== undefined) response.once('close', deps.notify.appOpened(app, writer.write))
 }
 

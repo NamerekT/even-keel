@@ -99,6 +99,25 @@ export function StartIcon() {
   )
 }
 
+/** Hold a video where it is: two bars. */
+export function PauseIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M5.5 3.5v9M10.5 3.5v9" />
+    </svg>
+  )
+}
+
+/** A video with its sound: a speaker with waves, or crossed out. */
+export function SoundIcon({ off = false }: { off?: boolean }) {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.5 6.25v3.5h2.25L8 12.5v-9L4.75 6.25z" />
+      <path d={off ? 'm10.5 6.25 3.5 3.5M14 6.25l-3.5 3.5' : 'M10.25 6a2.75 2.75 0 0 1 0 4M12 4.25a5.25 5.25 0 0 1 0 7.5'} />
+    </svg>
+  )
+}
+
 /** Stop the chain: a square. */
 export function StopIcon() {
   return (

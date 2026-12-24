@@ -138,7 +138,16 @@ async function* slice(body: AsyncIterable<Uint8Array>, start: number, end: numbe
   }
 }
 
-export async function readJsonBody(request: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
+const bodies = new WeakMap<IncomingMessage, Promise<Record<string, unknown>>>()
+
+/** The request's body, read once: the check of rights and the route's handler both ask for it (`gate` of `server.ts`). */
+export function readJsonBody(request: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
+  const body = bodies.get(request) ?? readBody(request, limit)
+  bodies.set(request, body)
+  return body
+}
+
+async function readBody(request: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of request as AsyncIterable<Buffer>) {

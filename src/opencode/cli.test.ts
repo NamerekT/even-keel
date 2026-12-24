@@ -9,7 +9,7 @@ import {
   hungEntry,
   parseModels,
   parseWriteAnswer,
-  pluginFiles,
+  projectServers,
   resolveOpenCodeBinary,
   sessionConfig,
   sessionOf,
@@ -21,6 +21,7 @@ import {
   writeArgs,
   writeConfig,
 } from './cli.js'
+import { pluginFiles } from './plugins.js'
 
 describe('turnArgs', () => {
   it('titles a new session with its task and resumes one by its id', () => {
@@ -33,6 +34,58 @@ describe('turnArgs', () => {
       'run', '--format', 'json', '-m', 'openai/gpt-example', '--variant', 'high', '--title', 'DEMO-1',
     ])
     expect(turnArgs({ name: 'DEMO-1', model: null, effort: 'max' }, 'ses_abc')).toEqual(['run', '--format', 'json', '--variant', 'max', '-s', 'ses_abc'])
+  })
+
+  it('writes the effort into the model on OpenCode 2, whose run has no --variant', () => {
+    expect(turnArgs({ name: 'DEMO-1', model: 'openai/gpt-example', effort: 'high' }, undefined, { major: 2 })).toEqual([
+      'run', '--format', 'json', '-m', 'openai/gpt-example#high', '--title', 'DEMO-1', '--standalone',
+    ])
+    expect(turnArgs({ name: 'DEMO-1', model: 'openai/gpt-example' }, 'ses_abc', { major: 2, ran: 'openai/other' })).toEqual([
+      'run', '--format', 'json', '-m', 'openai/gpt-example', '-s', 'ses_abc', '--standalone',
+    ])
+  })
+
+  it('without a model on OpenCode 2 puts the effort on the one the session ran on, and drops it when there is none', () => {
+    const start = { name: 'DEMO-1', model: null, effort: 'max' }
+    expect(turnArgs(start, 'ses_abc', { major: 2, ran: 'openai/gpt-example' })).toEqual(['run', '--format', 'json', '-m', 'openai/gpt-example#max', '-s', 'ses_abc', '--standalone'])
+    expect(turnArgs(start, undefined, { major: 2 })).toEqual(['run', '--format', 'json', '--title', 'DEMO-1', '--standalone'])
+    expect(turnArgs({ name: 'DEMO-1', model: null }, 'ses_abc', { major: 2, ran: 'openai/gpt-example' })).toEqual(['run', '--format', 'json', '-s', 'ses_abc', '--standalone'])
+  })
+})
+
+describe('projectServers', () => {
+  function folders() {
+    const home = mkdtempSync(join(tmpdir(), 'ek-opencode-servers-'))
+    const cwd = join(home, 'repo', '.claude', 'worktrees', 'demo-1')
+    mkdirSync(join(cwd, '.opencode'), { recursive: true })
+    return { home, cwd, write: (file: string, mcp: unknown) => writeFileSync(join(home, file), JSON.stringify({ mcp })) }
+  }
+
+  it('reads the names of both forms: beside each other, and under servers with a timeout next to them', () => {
+    const { home, cwd, write } = folders()
+    try {
+      write('repo/.claude/worktrees/demo-1/opencode.json', { 'local-db': { type: 'local', command: ['db'] }, off: { enabled: false } })
+      write('repo/.claude/worktrees/demo-1/.opencode/opencode.jsonc', { timeout: { startup: 10 }, servers: { docs: { type: 'remote', url: 'https://example.com' } } })
+      expect(projectServers(cwd, 1, home)).toEqual(['local-db', 'off', 'docs'])
+      write('repo/.claude/worktrees/demo-1/opencode.json', { servers: { type: 'local', command: ['a'] }, timeout: { type: 'local', command: ['b'] } })
+      write('repo/.claude/worktrees/demo-1/.opencode/opencode.jsonc', { timeout: 5000 })
+      expect(projectServers(cwd, 1, home)).toEqual(['servers', 'timeout'])
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('on OpenCode 2 also reads the folders above the worktree, up to the home folder, which is not the project', () => {
+    const { home, cwd, write } = folders()
+    try {
+      write('opencode.json', { own: { type: 'local', command: ['a'] } })
+      write('repo/opencode.json', { main: { type: 'local', command: ['b'] } })
+      write('repo/.claude/worktrees/demo-1/opencode.json', { tree: { type: 'local', command: ['c'] } })
+      expect(projectServers(cwd, 1, home)).toEqual(['tree'])
+      expect(projectServers(cwd, 2, home)).toEqual(['tree', 'main'])
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 })
 
@@ -100,6 +153,15 @@ describe('sessionConfig', () => {
       plugin_huly_huly: { type: 'remote', url: server.url, enabled: true },
     })
     expect(config.skills).toBeUndefined()
+  })
+
+  it("on OpenCode 2 turns the project's own servers off by policy, all but the names the gateway took", () => {
+    const own = { ...server, plugin: null }
+    const config = JSON.parse(sessionConfig({ mcp: [own] }, ['local-db', 'huly'], [], [], undefined, [], '/marks'))
+    expect(config.policies).toEqual([{ action: 'mcp.use', resource: 'local-db', effect: 'deny' }])
+    expect(config.mcp).toEqual({ huly: { type: 'remote', url: server.url, enabled: true } })
+    expect(JSON.parse(sessionConfig({}, ['local-db'], [], [], undefined, [], '/marks'))).not.toHaveProperty('policies')
+    expect(JSON.parse(sessionConfig({ mcp: [server] }, ['local-db'], []))).not.toHaveProperty('policies')
   })
 
   it("leaves the servers alone without packages and hands the plugins' skills folders", () => {
@@ -183,6 +245,28 @@ describe('a turn of its own', () => {
     for (const tool of ['edit', 'bash', 'webfetch', 'websearch', 'task', 'todowrite', 'skill', 'external_directory']) expect(config.permission[tool]).toBe('deny')
     expect(config.mcp).toEqual({ 'local-db': { enabled: false } })
     expect(config.experimental).toEqual({ continue_loop_on_deny: true })
+  })
+
+  it('on OpenCode 2 has no --pure and a server of its own; policies keep external plugins and every MCP server off', () => {
+    expect(writeArgs('openai/gpt-6.1-sol', 2)).toEqual(['run', '--standalone', '--format', 'json', '--title', 'Even Keel', '-m', 'openai/gpt-6.1-sol'])
+    const config = JSON.parse(writeConfig(['local-db'], 2))
+    expect(config.policies).toEqual([
+      { action: 'plugin.use', resource: '*', effect: 'deny' },
+      { action: 'mcp.use', resource: '*', effect: 'deny' },
+    ])
+    expect(config).not.toHaveProperty('mcp')
+    expect(JSON.parse(writeConfig(['local-db']))).not.toHaveProperty('policies')
+  })
+
+  it('allows OpenCode 2 only the reading tools, whatever others it has or brings', () => {
+    const config = JSON.parse(writeConfig(['local-db'], 2))
+    expect(Object.entries(config.permission)).toEqual([
+      ['*', 'deny'],
+      ['read', { '*': 'allow', '*.env': 'deny', '*.env.*': 'deny', '*.env.example': 'allow' }],
+      ['glob', 'allow'],
+      ['grep', 'allow'],
+    ])
+    expect(config).not.toHaveProperty('experimental')
   })
 
   it("answers with the last step's text and every step's tokens and cost", () => {
@@ -284,5 +368,16 @@ describe('resolveOpenCodeBinary', () => {
     expect(resolveOpenCodeBinary(env, undefined, machine('linux', placed, baseline))).toBe(placed)
     expect(resolveOpenCodeBinary(env, undefined, machine('linux', baseline))).toBe(baseline)
     expect(resolveOpenCodeBinary(env, undefined, machine('linux'))).toBe('opencode')
+  })
+
+  it('takes OpenCode 2 of `@opencode/cli`, before an opencode-ai left beside it', () => {
+    const modules = '/usr/local/lib/node_modules'
+    const env = { PATH: '/usr/local/bin' }
+    const inside = `${modules}/@opencode/cli/node_modules/@opencode/cli-linux-x64/bin/opencode`
+    const hoisted = `${modules}/@opencode/cli-linux-x64/bin/opencode`
+    const old = `${modules}/opencode-ai/bin/opencode.exe`
+    expect(resolveOpenCodeBinary(env, undefined, machine('linux', old, hoisted, inside))).toBe(inside)
+    expect(resolveOpenCodeBinary(env, undefined, machine('linux', old, hoisted))).toBe(hoisted)
+    expect(resolveOpenCodeBinary(env, undefined, machine('linux', old))).toBe(old)
   })
 })

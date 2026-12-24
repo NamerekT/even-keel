@@ -17,7 +17,7 @@ import type { Transport } from './transport.js'
 import type { AccountStatus, HeldKey, LoginBlock, PoolEntry } from './model.js'
 import type { SignInCopy, SignInIdentity } from './sign-in-check.js'
 
-export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'logout' | 'terminalLogin'>
+export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'logout' | 'terminalLogin' | 'undoLogin' | 'replaceKey'>
 
 export interface AppControl {
   list: () => AppAccount[]

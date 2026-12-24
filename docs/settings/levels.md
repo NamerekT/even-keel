@@ -191,11 +191,12 @@ goes into a group's draft; an empty field is not a removal ("Remove" is, or a cl
 | the page token `EVEN_KEEL_TOKEN` (the owner key, BTN-1619) | "Sign-in by key" on Sign-in and devices (`PageToken`, `web/src/pages/SettingsSecrets.tsx`) | `.env` |
 | Tally's Postgres (`TALLY_DB_*`, `TALLY_*_PASSWORD`) | "Your own Postgres" on Stats (`stats/tally`, `docs/stats.md`) | `.env` |
 | the state database's Postgres (`EVEN_KEEL_DB_*`, BTN-2163) | "Your own Postgres" on State database (`storage/server`), and the blocked page's form (`/api/storage`, `docs/storage/postgres.md`) | `.env`, applied at the restart the button makes |
-| Tally's classifier (`TALLY_LLM_URL`, `_KEY`, `_MODEL`, `_DICTATION_MODEL`) | "Span classifier" on Stats (`ClassifierSettings`, one "Save", `secrets/update`; a blank key keeps the saved one) | `.env` |
+| Tally's classifier (`TALLY_LLM_URL`, `_KEY`, `_MODEL`) | "Span classifier" on Stats (`ClassifierSettings`, one "Save", `secrets/update`; a blank key keeps the saved one) | `.env` |
+| dictation (`EVEN_KEEL_DICTATION_*`, `TALLY_LLM_DICTATION_MODEL`; BTN-1532, BTN-2379) | the two cards of Dictation (`DictationSettings.tsx`, `dictation/setup`: checked, then written at once); "Remove the key" of a card turned off (`secrets/remove`) | `.env` |
 | the badge's push secret `EVEN_KEEL_BADGE_SECRET` (BTN-915) | the badge's dialog (BTN-917) | `.env` |
 
 - **The catalog** — `secretCatalog` (`src/secrets/catalog.ts`) lists the `.env` variables of the table: Tally's, the
-  page token, the badge secret. `secrets/set`, `secrets/remove` and `secrets/update` (several at once, `null` removing
+  page token, dictation's, the badge secret. `secrets/set`, `secrets/remove` and `secrets/update` (several at once, `null` removing
   one) refuse a name not in it.
 - **Writing `.env`** — one line at a time (`upsertEnv`, `removeEnv`), comments and order kept, then `EnvFile.reload`
   applies it (BTN-130). A written key reaches new sessions at their start; a removed one marks the global folder's

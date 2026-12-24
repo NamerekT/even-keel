@@ -233,7 +233,7 @@ export function ownOf(raw: unknown): OwnValues {
 }
 
 export function sharedFormOf(body: Record<string, unknown>): SharedForm {
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates } = body
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates } = body
   if (language !== null && typeof language !== 'string') throw fail('request.required', { field: 'language' })
   if (prompt != null && typeof prompt !== 'string') throw fail('request.required', { field: 'prompt' })
   if (profile != null && typeof profile !== 'string') throw fail('request.required', { field: 'profile' })
@@ -272,6 +272,7 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     cliCheck: cliCheck === undefined ? false : switchOf(cliCheck, 'cliCheck'),
     // A page from before the switch sends none: off, as the default, so nothing is written.
     switchOnLimit: switchOnLimit === undefined ? false : switchOf(switchOnLimit, 'switchOnLimit'),
+    claudeResets: claudeResets === undefined ? false : switchOf(claudeResets, 'claudeResets'),
     ci: ci === undefined ? DEFAULT_CI : ciOf(ci),
     fillMilestone: fillMilestone === undefined ? false : switchOf(fillMilestone, 'fillMilestone'),
     // A page from before the switch (BTN-1582) sends none: on, as the default, so nothing is written.

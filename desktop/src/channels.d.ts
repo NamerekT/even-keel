@@ -1,0 +1,35 @@
+import type { EvenKeelApp } from '../../web/src/desktop/bridge.js'
+import type { Strip } from './rules.js'
+
+/** What the window's own page draws (`shell.cts`): the strip always, a screen under it while the hub's page is not there. */
+export interface ShellState {
+  screen: 'hub' | 'address' | 'connecting' | 'away'
+  strip: Strip
+  /** The strip's caption: the hub page's title. */
+  title: string
+  language: string
+  /** The address in the field and on the "does not answer" screen. */
+  address: string
+  failure: string | null
+  /** Whether "Open anyway" is offered over the failure. */
+  anyway: boolean
+  /** Whether there is a page to go back to from the address. */
+  cancel: boolean
+  /** The label of the update's button in the strip; `null` — none is ready. */
+  update: string | null
+  texts: Record<'menu' | 'addressTitle' | 'addressHint' | 'addressLabel' | 'connect' | 'connecting' | 'cancel' | 'openAnyway' | 'awayTitle' | 'awayHint' | 'retry' | 'otherAddress', string>
+}
+
+/** What the window's own page asks for. */
+export type ShellAsk =
+  | { do: 'connect'; address: string; anyway: boolean }
+  | { do: 'menu'; x: number; y: number }
+  | { do: 'retry' | 'cancel' | 'address' | 'update' | 'ready' }
+
+/** Handed to the hub page's preload on its command line. */
+export interface HubPageArgs {
+  hub: string
+  version: string
+  can: EvenKeelApp['can']
+  device: EvenKeelApp['device']
+}

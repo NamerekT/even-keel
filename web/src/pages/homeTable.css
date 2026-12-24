@@ -7,7 +7,7 @@
   --ptable-keel: 3px;
   display: grid;
   grid-template-columns:
-    minmax(170px, 1.1fr)
+    fit-content(clamp(170px, 20vw, 320px))
     minmax(96px, auto)
     minmax(300px, 3fr)
     minmax(150px, 0.9fr)
@@ -121,28 +121,35 @@
   --ptable-keel-color: color-mix(in srgb, var(--series) 55%, transparent);
 }
 
-.ptable__row--quiet > :not(.ptable__actions) {
+.ptable__row--quiet > :not(.ptable__actions, .ptable__top),
+.ptable__row--quiet > .ptable__top > * {
   opacity: 0.75;
 }
 
-.ptable__row--quiet:hover > * {
+.ptable__row--quiet:hover > *,
+.ptable__row--quiet:hover > .ptable__top > * {
   opacity: 1;
 }
 
+/* The project and its chip: two cells of the table's columns when wide, a line of their own when narrow. */
+.ptable__top {
+  display: contents;
+}
+
+/* Its least width is the first column's: the column grows from it to the longest name. */
 .ptable__project {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
+  min-width: 150px;
 }
 
+/* The link holds the name's quiet colour, so the dots of a cut name are as quiet; the key keeps its own. */
 .ptable__link {
   min-width: 0;
   overflow: hidden;
-  color: var(--fg);
-  font-family: var(--mono);
+  color: var(--fg-muted);
   font-size: var(--text-15);
-  font-weight: 600;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -191,11 +198,14 @@
   margin-left: -4px;
 }
 
+.ptable__key {
+  color: var(--fg);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
 .ptable__name {
   margin-left: 8px;
-  color: var(--fg-muted);
-  font-family: var(--font);
-  font-weight: 400;
 }
 
 .ptable__chain {
@@ -340,13 +350,21 @@
     column-gap: 12px;
   }
 
+  .ptable__top {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
   .ptable__project {
-    grid-column: 1;
+    flex: 1;
+    min-width: 0;
   }
 
   .ptable__chain {
-    grid-column: 2;
-    justify-content: flex-end;
+    flex: none;
   }
 
   .ptable__task {

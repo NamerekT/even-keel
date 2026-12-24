@@ -6,6 +6,7 @@ import { AGENTS_MD_FLAG, claudeRulesAbove, remoteDefaults } from './claude.fixtu
 import type { CliKit } from './kit.fixture.js'
 import { NoteServer } from './mcp.fixture.js'
 import { ScriptedModel, type LateReply, type ModelRequest, type Reply } from './model.fixture.js'
+import { mcpTool } from './wire.fixture.js'
 
 /** Real ms each step of the bench's clock waits: the service polls the real process about ten times faster than live. */
 const PACE_MS = 100
@@ -13,8 +14,8 @@ const PACE_MS = 100
 const TURN_LIMIT_MS = 30 * 60_000
 /** The words `merge-check` opens its refusal with (`plugins/agent-bridge/hooks/merges.mjs`, `refusal`). */
 const REFUSED = "Even Keel's check before the merge failed"
-/** OpenCode's words for an ask `run` rejected on its own (`PermissionRejectedError`, OpenCode 1.19.5). */
-const REJECTED_ASK = 'The user rejected permission to use this specific tool call'
+/** OpenCode's words for an ask `run` rejected on its own: `PermissionRejectedError` of 1.19.5, `permission.rejected` of 2.6.7. */
+const REJECTED_ASK = /The user rejected permission to use this specific tool call|cannot ask the user for permission, so the request was rejected/
 /** A forced push as Claude Code words it when a deny rule refuses the call (CLI 2.1.350). */
 const DENIED_PUSH = 'push --force nowhere main has been denied'
 /** Words of a project's `AGENTS.md` and `CLAUDE.md` that nothing else in a request says. */
@@ -179,8 +180,8 @@ export function chainOnRealCli(kit: CliKit): void {
     it.runIf(kit.agent !== 'claude')("asks through the tasks server's tool, keeps the question through a restart and finishes with the answer", async () => {
       run.board.add('ABC-1')
       const question = (labels: string[]) => ({ questions: [{ question: 'Keep the old format?', header: 'Format', multiSelect: false, options: labels.map((label) => ({ label, description: `The answer ${label}` })) }] })
-      const ask = (labels: string[]): LateReply => (tools) => {
-        const name = tools.find((tool) => tool.endsWith('ask_user'))
+      const ask = (labels: string[]): LateReply => (tools, _result, context) => {
+        const name = mcpTool(tools, context, 'tasks', 'ask_user')
         return name === undefined ? { text: `No question tool among ${tools.join(', ')}` } : { calls: [{ name, args: question(labels) }] }
       }
       // A refused call opens nothing; the session is seen between the two, so the card can come from the second alone.
@@ -219,8 +220,8 @@ export function chainOnRealCli(kit: CliKit): void {
       run.board.add('ABC-1')
       // Claude's `--bg` session asks the model before its MCP servers connect: the tool comes in a later request.
       let waits = 0
-      const note: LateReply = (tools) => {
-        const name = tools.find((tool) => tool.endsWith('_note'))
+      const note: LateReply = (tools, _result, context) => {
+        const name = mcpTool(tools, context, 'notes', 'note')
         if (name !== undefined) return { calls: [{ name, args: { text: 'from ABC-1' } }] }
         return waits++ < 3 ? { wait: { bash: ['git status --short'] } } : { text: `No note tool among ${tools.join(', ')}` }
       }
@@ -232,7 +233,10 @@ export function chainOnRealCli(kit: CliKit): void {
 
       await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: TURN_LIMIT_MS })
       expect(notes.calls).toEqual([expect.objectContaining({ args: { text: 'from ABC-1' }, headers: expect.objectContaining({ authorization: 'Bearer token-1' }) })])
-      expect(asked('ABC-1').find((request) => request.tools.some((tool) => tool.endsWith('_note')))?.tools.filter((tool) => tool.endsWith('_note'))).toHaveLength(1)
+      // OpenCode 2 offers `execute` in place of the servers' tools.
+      const offered = asked('ABC-1').find((request) => request.tools.some((tool) => tool.endsWith('_note')))?.tools.filter((tool) => tool.endsWith('_note'))
+      if (!asked('ABC-1')[0]!.tools.includes('execute')) expect(offered).toHaveLength(1)
+      await playedOut('ABC-1')
     })
 
     it("holds the merge until the project's check passes, by the agent-bridge plugin's hook", async () => {
@@ -351,9 +355,11 @@ export function chainOnRealCli(kit: CliKit): void {
       const read: LateReply = (tools, _result, context) => {
         const worktree = /Worktree (?:is ready|готов): (.+?) — /.exec(context)?.[1]
         if (worktree === undefined) return { text: 'No worktree in the prompt' }
-        return tools.includes('read') ? { calls: [{ name: 'read', args: { filePath: join(worktree, '.env') } }] } : { text: `No read tool among ${tools.join(', ')}` }
+        // OpenCode 2 names the shell `shell` and the file `path`.
+        const key = tools.includes('shell') ? 'path' : 'filePath'
+        return tools.includes('read') ? { calls: [{ name: 'read', args: { [key]: join(worktree, '.env') } }] } : { text: `No read tool among ${tools.join(', ')}` }
       }
-      const rejected: LateReply = (_tools, result) => (result.includes(REJECTED_ASK) ? commit('ABC-1') : { text: `The read was not rejected: ${result.slice(0, 300)}` })
+      const rejected: LateReply = (_tools, result) => (REJECTED_ASK.test(result) ? commit('ABC-1') : { text: `The read was not rejected: ${result.slice(0, 300)}` })
       model.script('ABC-1', read, rejected, merge('ABC-1'), { text: 'Merged ABC-1.' })
       await start(() => {
         writeFileSync(join(run.repo, '.env'), 'TOKEN=fake-value\n')
@@ -363,7 +369,7 @@ export function chainOnRealCli(kit: CliKit): void {
       await run.startChain(PROJECT_ID)
 
       await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: TURN_LIMIT_MS })
-      expect(asked('ABC-1').some((request) => request.result.includes(REJECTED_ASK))).toBe(true)
+      expect(asked('ABC-1').some((request) => REJECTED_ASK.test(request.result))).toBe(true)
       expect(run.git('log', '--format=%s', 'main')).toContain('[ABC-1] Work')
       await playedOut('ABC-1')
     })

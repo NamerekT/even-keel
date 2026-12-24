@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PackageCell, PackagesView, PackageView } from '../../../src/state.js'
+import { t } from '../i18n/index.js'
 import { chatPackageGroups, chatSwitches, fittingRows, goneChoices, heldOrder, inOrder, ownCount, pickedChoice, renewedChoice, toggled, withChoice } from './chatPackages.js'
 
 const pkg = (name: string, over: Partial<PackageView> = {}): PackageView => ({
@@ -111,6 +112,41 @@ describe('the switches of an open chat (BTN-2320)', () => {
     expect(toggled({}, row({}, 'browser'))).toEqual({ 'browser@even-keel': true })
     expect(toggled({ lint: true }, row({}, 'db'))).toEqual({ lint: true, db: false })
     expect(toggled({ db: false }, row({ db: false }, 'db'))).toEqual({})
+  })
+})
+
+describe('chatSwitches of the same name', () => {
+  const lines = (names: string[], cells: Record<string, PackageCell> = {}) => {
+    const found = view(
+      names.map((name) => pkg(name, { servers: ['mcp'] })),
+      { ...Object.fromEntries(names.map((name) => [name, cell(null, false)])), ...cells },
+    )
+    return chatSwitches({ ...found, marketplace: { name: 'even-keel', dir: '', known: true } }, 'p-1', {}).map((row) => [row.label, row.origin])
+  }
+
+  it('name their source as the catalog’s group does, in its order; a name met once has none', () => {
+    const expected = [
+      ['db', null],
+      ['github', 'Even Keel'],
+      ['github', 'acme'],
+      ['github', 'zeta'],
+      ['github', t.packages.group.mcp],
+    ]
+    expect(lines(['github', 'github@zeta', 'db@acme', 'github@acme', 'github@even-keel'])).toEqual(expected)
+    expect(lines(['github@even-keel', 'github@acme', 'db@acme', 'github@zeta', 'github'])).toEqual(expected)
+  })
+
+  it('name it where one of them is on and stands apart too', () => {
+    expect(lines(['github@acme', 'db', 'github@zeta'], { 'github@zeta': cell('on', true) })).toEqual([
+      ['github', 'zeta'],
+      ['db', null],
+      ['github', 'acme'],
+    ])
+  })
+
+  it('count only the packages of the list', () => {
+    const found = view([pkg('github@acme', { servers: ['github'] }), pkg('github@zeta')], { 'github@acme': cell(null, true), 'github@zeta': cell(null, true) })
+    expect(chatSwitches(found, 'p-1', {}).map((row) => row.origin)).toEqual([null])
   })
 })
 

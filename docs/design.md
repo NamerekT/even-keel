@@ -11,8 +11,9 @@ This file holds what every screen needs: the bar, the layout, the content and th
 | File | What is in it |
 | --- | --- |
 | [`tokens.md`](design/tokens.md) | Colour, type, space, radius and motion tokens, a component's own variables; the guards of `design.test.ts` and their baselines |
-| [`blocks.md`](design/blocks.md) | Cards, facts, nested groups, dividers; plaques, count badges, centring by letter height, the run label; bands, toasts, downloads; folds, the loader, modals, the wizard; command and code blocks; buttons, row actions, the ⋯ menu, close, targets; tips |
-| [`fields.md`](design/fields.md) | Setting, switch, segmented choice, provider choice, text area, secret and suggest fields; the "?" instead of a line under a field, the field strip, the error of a whole form |
+| [`blocks.md`](design/blocks.md) | Cards, facts, nested groups, dividers; plaques, count badges, centring by letter height, the run label; bands, toasts, downloads; folds, the loader, modals, the wizard; command and code blocks; buttons, row actions, the ⋯ menu, close, targets |
+| [`fields.md`](design/fields.md) | Setting, switch, segmented choice, provider choice, text area, secret and suggest fields, the tag list; the "?" instead of a line under a field, the field strip, the error of a whole form |
+| [`tips.md`](design/tips.md) | When a tip opens and closes, the "?" of a setting, an action button with help |
 
 **Before you change the chat** — its feed, its composer, or what stands over or beside them — read the whole of [`docs/web/session-panel/traps.md`](web/session-panel/traps.md) too: what moves the feed, what may shrink over a phone's keyboard, what a finger does not send.
 
@@ -54,7 +55,7 @@ Turned down, not to be copied:
   - a list of like things — tags;
   - a name built of parts — an icon and a name, a key a tag beside it.
 - **A tip of several facts** has each fact on a line of its own, "caption: value": `TipFacts` (`web/src/ui/TipFacts.tsx`, BTN-1379) draws a head, the captions and values as two columns (`.tip-facts`) and the notes a sentence a line — a limit's tip reads "5-hour limit", then "Resets in 1h 59m" and "Source /usage, just now"; a native `title` holds the same lines as "Caption: value" (`titleLines`, `Limits.tsx`).
-- **Long text goes into a tip**; a card holds what is read at a glance. Where a line runs short, only a name takes an ellipsis — on a chain row the model of the run label, never its provider or effort (Run label in [`blocks.md`](design/blocks.md)).
+- **Long text goes into a tip**; a card holds what is read at a glance. Where a line runs short, only a name takes an ellipsis — on a chain row the model of the run label, never its provider or effort (Run label in [`blocks.md`](design/blocks.md)). The browser paints the "…" in the colour of the box that cuts, not of the cut text: a line of a bright key and a quiet name has the quiet colour on the box and the bright one on the key's own element (`.ptable__link` and `.ptable__key`, BTN-2258).
 - **Time** (BTN-613) — a time before each line of a feed (Activity in the session panel and the session window) is "16:05": a 24-hour clock in every language, no seconds, no AM/PM, 11 px muted, written only on a line whose minute differs from the last written one (`formatLineTime`, `minuteMarks` in `web/src/format.ts`); the cell keeps its width on every line. A list of past things (the sessions of a task) shows today's by its time and an earlier day's by a short date, "Oct 30" (`formatStamp`). The full date with seconds is the tip of the time (`formatFullTime`), on every line, written or not. The chat keeps its own: the time since, written whole ("25 minutes ago", "Nov 23" past 7 days; `formatAgoLong`, `AgoTime`), in a message's foot or in the margin on pointing (BTN-1954, [turn.md](web/session-panel/turn.md#a-messages-foot)); only a turn's gap divider keeps its clock (`LineTime`). Any hour on the page is h23 (`clock24.test.ts`).
 - **Order by what the person looks for first**: the state and the problem at the top, details under them, settings and rare actions last.
 

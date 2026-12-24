@@ -91,9 +91,29 @@ export function escalated(cmd: string, platform: NodeJS.Platform = process.platf
 const SHELLS = new Map<string, (command: string) => Record<string, unknown>>([
   ['bash', (command) => ({ command, description: 'Scripted step' })],
   ['Bash', (command) => ({ command, description: 'Scripted step' })],
+  // OpenCode 2's.
+  ['shell', (command) => ({ command, description: 'Scripted step' })],
   ['exec_command', (cmd) => ({ cmd, ...escalated(cmd) })],
   ['shell_command', (command) => ({ command })],
 ])
+
+/**
+ * The MCP tool `tool` of the server whose name has `server` in it, as this request lets the model call it: one of the
+ * offered ones, or `<server>.<tool>` where OpenCode 2 only names the servers in the system prompt and calls their tools
+ * in a program of `execute` (`programOf`). `undefined` — the server is not there.
+ */
+export function mcpTool(tools: string[], context: string, server: string, tool: string): string | undefined {
+  const offered = tools.find((name) => name.endsWith(`_${tool}`))
+  if (offered !== undefined || !tools.includes('execute')) return offered
+  const name = context.match(/^- \w+$/gm)?.map((line) => line.slice(2)).find((each) => each.includes(server))
+  return name === undefined ? undefined : `${name}.${tool}`
+}
+
+/** A call of `<server>.<tool>` as OpenCode 2's model makes it: a program that returns the tool's answer. */
+function programOf({ name, args }: { name: string; args: Json }): { name: string; args: Json } {
+  if (!name.includes('.')) return { name, args }
+  return { name: 'execute', args: { code: `return await tools.${name}(${JSON.stringify(args)})` } }
+}
 
 /** The input tokens an answer reports unless its reply says otherwise. */
 export const SMALL_USAGE = 1000
@@ -111,7 +131,7 @@ function sendChat(answer: Answer, n: number, tokens: number, response: ServerRes
   const base = { id: `chatcmpl-${n}`, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: 'scripted' }
   const delta = 'text' in answer
     ? { role: 'assistant', content: answer.text }
-    : { role: 'assistant', tool_calls: answer.calls.map(({ name, args }, index) => ({ index, id: `call_${n}_${index}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) }
+    : { role: 'assistant', tool_calls: answer.calls.map(programOf).map(({ name, args }, index) => ({ index, id: `call_${n}_${index}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) }
   const data = (chunk: unknown) => response.write(`data: ${JSON.stringify(chunk)}\n\n`)
   data({ ...base, choices: [{ index: 0, delta, finish_reason: null }] })
   data({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'text' in answer ? 'stop' : 'tool_calls' }], usage: { prompt_tokens: tokens, completion_tokens: 20, total_tokens: tokens + 20 } })

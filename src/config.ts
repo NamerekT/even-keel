@@ -131,6 +131,8 @@ export interface EvenKeelConfig {
    * of the user's machines with limit left. Off by default, turned on behind a warning on provider terms.
    */
   switchOnLimit: boolean
+  /** Ask for Claude's limit resets under Claude Code's name (BTN-2386); off by default, turned on behind a warning. */
+  claudeResets: boolean
   /** Even Keel's setting rows the chain's switches write (`chain/unattended`, `chain/trim`), not the forms. */
   unattended: boolean
   trimTools: boolean
@@ -394,6 +396,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     setupPassed: shared.setupPassed as PassableStep[],
     cliCheck: shared.cliCheck as boolean,
     switchOnLimit: shared.switchOnLimit as boolean,
+    claudeResets: shared.claudeResets as boolean,
     unattended: shared.unattended as boolean,
     trimTools: shared.trimTools as boolean,
     homeShowTests: shared.homeShowTests as boolean,

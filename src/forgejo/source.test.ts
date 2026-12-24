@@ -145,6 +145,14 @@ describe('connectForgejo', () => {
     expect((await source.search!('id-app', 'APP-4', 20)).map((task) => task.id)).toEqual(['APP-4'])
   })
 
+  it('among given tasks asks for the open issues alone, and its limit does not cut them (BTN-2348)', async () => {
+    const { source } = await connect({
+      [`GET ${BASE}/issues?type=issues&state=open&q=login`]: { body: [issue({ number: 3, title: 'login one' }), issue({ number: 4, title: 'login two' })] },
+    })
+    const found = await source.search!('id-app', 'login', 1, false, ['APP-4'])
+    expect(found.map((task) => task.id)).toEqual(['APP-3', 'APP-4'])
+  })
+
   it('closes an open issue and leaves a closed one', async () => {
     const { source, calls } = await connect({
       [`GET ${BASE}/issues/1`]: { body: issue({ number: 1 }) },

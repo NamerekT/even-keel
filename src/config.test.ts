@@ -141,6 +141,12 @@ describe('parseConfig', () => {
     expect(() => parse({ projects: {}, cliCheck: 'yes' })).toThrow(/cliCheck/)
   })
 
+  it("takes the reading of Claude's limit resets as a switch, off by default (BTN-2386)", () => {
+    expect(parse({ projects: {} }).claudeResets).toBe(false)
+    expect(parse({ projects: {}, claudeResets: true }).claudeResets).toBe(true)
+    expect(() => parse({ projects: {}, claudeResets: 'yes' })).toThrow(/claudeResets/)
+  })
+
   it('takes the skills hidden from chain sessions as a list of names', () => {
     expect(parse({ projects: {}, hiddenSkills: [' loop ', 'init'] }).hiddenSkills).toEqual(['loop', 'init'])
     expect(parse({ projects: {}, hiddenSkills: [] }).hiddenSkills).toEqual([])

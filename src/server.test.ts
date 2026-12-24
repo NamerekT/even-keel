@@ -9,6 +9,7 @@ import { EventHub, formatEvent } from './events.js'
 import { guardHosts } from './guard.js'
 import { RULE, serverFixture, STANDARD } from '../test/server.fixture.js'
 import { textNotice } from './notice/notice.js'
+import type { NotifyControl } from './notify/control.js'
 
 const refusal = (text: string) => ({ error: text, notice: textNotice(text) })
 
@@ -411,6 +412,30 @@ describe('Even Keel HTTP server', () => {
     expect(text).toContain('event: state\ndata: {"chain":[]}\n\n')
     expect(text).toContain('event: ping\ndata: {"n":1}\n\n')
     controller.abort()
+  })
+
+  it('joins the stream of a desktop app to its pushes and leaves with it, an odd id gets the plain stream (BTN-2363)', async () => {
+    await close()
+    rmSync(publicDir, { recursive: true, force: true })
+    const apps: string[] = []
+    const appOpened = (app: string, write: (frame: string) => void) => {
+      apps.push(app)
+      write(formatEvent('appPush', { title: 'shop-app' }))
+      return () => void apps.push(`-${app}`)
+    }
+    ;({ hub, publicDir, calls, base, close } = await serverFixture({ notify: { appOpened } as unknown as NotifyControl }))
+    const app = '0b7f6a52-7a3e-4d5c-9a41-2f1f3f0f9a11'
+    const controller = new AbortController()
+    const reader = (await fetch(`${base}/api/events?app=${app}`, { signal: controller.signal })).body!.getReader()
+    let text = ''
+    while (!text.includes('event: appPush')) text += new TextDecoder().decode((await reader.read()).value)
+    expect(text.indexOf('event: state')).toBeLessThan(text.indexOf('event: appPush'))
+    controller.abort()
+    await expect.poll(() => apps).toEqual([app, `-${app}`])
+    const odd = new AbortController()
+    await (await fetch(`${base}/api/events?app=short`, { signal: odd.signal })).body!.getReader().read()
+    odd.abort()
+    expect(apps).toHaveLength(2)
   })
 
   const post = (path: string, body?: unknown) =>

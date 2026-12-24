@@ -47,7 +47,7 @@ function setup(ledgerEmail: string | null = JOHN, onChange: () => void = () => {
     now: () => new Date(), onChange, onError: (error: unknown) => { throw error },
     forget: vi.fn(), organizations: { forget: vi.fn() }, managementKeys: { forget: vi.fn() },
   } as unknown as AccountWatcherOptions
-  return { accounts: new AccountWatcher(options), home, credentials, config, signIn, logout, child }
+  return { accounts: new AccountWatcher(options), options, home, credentials, config, signIn, logout, child }
 }
 
 it('refuses a sign-in again as another account and puts the folder back as it was (EKR-183)', async () => {
@@ -65,6 +65,23 @@ it('refuses a sign-in again as another account and puts the folder back as it wa
   expect(logout).toHaveBeenCalledOnce()
   expect(existsSync(credentials)).toBe(false)
   expect(JSON.parse(readFileSync(config, 'utf8'))).toEqual({ oauthAccount: { emailAddress: JOHN, accountUuid: 'u-john' }, projects: {} })
+})
+
+it.each([
+  ['took the other sign-in back itself', async () => true, false],
+  ['failed to', async () => { throw new Error('locked') }, false],
+  ['has files to put back', async () => false, true],
+] as const)('signs the folder out after a refusal only when the agent %s (BTN-2327)', async (_name, undoLogin, signedOut) => {
+  const { accounts, options, home, signIn, logout, child } = setup()
+  const agent = options.agentOf(home)
+  options.agentOf = () => ({ ...agent, undoLogin })
+  options.onError = vi.fn()
+  await accounts.refresh()
+  accounts.renew(home.key)
+  signIn(JANE)
+  child.emit('close', 0)
+  await vi.waitFor(() => expect(accounts.view.login?.error?.code).toBe('account.otherSignIn'))
+  expect(logout).toHaveBeenCalledTimes(signedOut ? 1 : 0)
 })
 
 it('lets the folder own account sign in again', async () => {

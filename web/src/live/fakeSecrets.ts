@@ -8,7 +8,7 @@ const SET: Record<string, string> = { TALLY_DB_HOST: '100.64.0.1', TALLY_WRITER_
 /**
  * The `.env` keys of the stats and the page token: Tally's host, writer password and classifier address and key set,
  * the rest not. `?secrets=` adds `outer` — `TALLY_LLM_URL` from the service's environment (Settings → Stats), `pending`
- * — a removed profile key waits (Settings → Trackers and CI).
+ * — a removed profile key waits (Settings → Trackers and CI). Dictation's own are `fakeDictationSetup.ts`'s.
  */
 export function fakeSecrets(mode: string | null): SecretsView {
   return {

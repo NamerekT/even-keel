@@ -10,7 +10,7 @@ import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { secretInput } from '../ui/secret.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
-import { shortName, type PackageGroup, type PackageIssue } from './packageGroups.js'
+import { groupTitle, shortName, type PackageGroup, type PackageIssue } from './packageGroups.js'
 import { importOffers, keyLabel, passes, problemText, type Dismissed } from './packageView.js'
 import './packages.css'
 
@@ -117,7 +117,7 @@ export function problemTip(problem: PackageProblem): string {
 export function GroupBox({ group, count = group.packages.length, column, children, foot }: { group: PackageGroup; count?: number; column: string; children: ReactNode; foot?: ReactNode }) {
   const box = useRef<HTMLElement>(null)
   useHeightGlide(box, group.packages.length)
-  const title = group.kind === 'own' ? t.packages.group.own : group.kind === 'mcp' ? t.packages.group.mcp : group.marketplace
+  const title = groupTitle(group)
   return (
     <section ref={box} className="packages__group" aria-label={title ?? undefined}>
       <header className="packages__group-head">

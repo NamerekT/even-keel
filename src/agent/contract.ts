@@ -78,6 +78,11 @@ export interface AgentOptions {
    * network that comes and goes. `false` — not now, the call fails; never for a `hurried` one, which the chain waits on.
    */
   settle?: (hurried: boolean) => Promise<boolean>
+  /**
+   * Optional. Read at each `usage`: whether Claude's limit resets may be asked for under Claude Code's name (the
+   * `claudeResets` setting, BTN-2386); without it they are not.
+   */
+  claudeResets?: () => boolean
 }
 
 /** What a session is started or resumed with. */
@@ -315,6 +320,16 @@ export interface Agent {
    */
   terminalLogin?(home: AccountHome): string | undefined
   logout(home: AccountHome): Promise<void>
+  /**
+   * Optional. Takes back the sign-in the last `login` made in the folder, the one before it in use again, for an agent
+   * whose sign-ins are not files Even Keel could put back (OpenCode 2). `false` — this folder's are.
+   */
+  undoLogin?(home: AccountHome): Promise<boolean>
+  /**
+   * Optional. A new API key through the agent's CLI, for an agent that keeps keys where Even Keel does not write (OpenCode
+   * 2's database). `false` — the folder keeps its key in a file, and `AccountHomes.replaceApiKey` writes it.
+   */
+  replaceKey?(home: AccountHome, key: string): Promise<boolean>
   /** Optional. Whether the agent's CLI is found; without it, it is taken as there. */
   installed?(): boolean
   /** Optional. What the CLI's `--version` prints; without it the installed version is not compared with `checked`. */

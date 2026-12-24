@@ -20,6 +20,7 @@ import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { forgetRefusal, isFileSite, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 import { useLivePlaces, type PointMode } from './useLivePlaces.js'
+import { useOpenedTabs } from './useOpenedTabs.js'
 import './permission.css'
 import './liveTab.css'
 
@@ -34,7 +35,7 @@ export function LiveTab(props: TabViewProps) {
   return <Live key={host.session} {...props} host={host} />
 }
 
-function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: TabHostState }) {
+function Live({ tab, onClose, onTell, onRename, strip, host }: TabViewProps & { host: TabHostState }) {
   const { state } = useLive()
   const words = t.session.chat.live
   const { session } = host
@@ -103,6 +104,7 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
   const source = onFile && look === 'source'
   const file = useTabFile(tab.file?.ref, source)
   const openTab = useOpenTab()
+  const showAll = useOpenedTabs(page, strip)
   // The tab is named after the file, without its extension; the person's own name still wins.
   const title = onFile && file.source !== null && !page?.label ? file.source.name : tabTitle(tab.ref, page)
   const address = page === null ? tab.url ?? '' : shownAddress(page.url)
@@ -259,7 +261,19 @@ function Live({ tab, onClose, onTell, onRename, host }: TabViewProps & { host: T
           </FoldPresence>
           <FoldPresence>
             {page?.failed != null && (
-              <Band tone="error" className="live-tab__failed">
+              <Band
+                tone="error"
+                className="live-tab__failed"
+                // The tabs the agent opened by itself are not in the strip: without them there may be nothing to close.
+                {...(page.failed.code === 'browser.popupFull' &&
+                  showAll !== null && {
+                    action: (
+                      <button type="button" className="button button--small" onClick={showAll}>
+                        {words.showTabs}
+                      </button>
+                    ),
+                  })}
+              >
                 <span role="alert">{say(page.failed)}</span>
               </Band>
             )}

@@ -3,8 +3,6 @@ import { t } from '../i18n/index.js'
 import { tableTexts } from '../i18n/table.js'
 import { PlusIcon, TrashIcon } from '../ui/icons.js'
 import { Select } from '../ui/Select.js'
-import { SuggestField } from '../ui/SuggestField.js'
-import { linesText, rowsOf } from './settingsRows.js'
 import { addingRow } from './settingsAdding.js'
 import { pendingRow, type PendingRow } from './settingsDraft.js'
 import { useTableDraft } from './settingsTableDraft.js'
@@ -13,10 +11,6 @@ export interface Column {
   title: string
   /** What the empty cell of the adding row asks for. */
   placeholder: string
-  /** Offered while typing; any other value may still be typed. */
-  suggest?: readonly string[]
-  /** The suggestions are still read: the list opened meanwhile shows the loader (BTN-1257). */
-  reading?: boolean
   /** A pick from these instead of typing. */
   options?: readonly { value: string; label: string }[]
   /** Enter breaks the line instead of ending the cell. */
@@ -30,7 +24,7 @@ interface CellProps {
   column: Column
   value: string
   label: string
-  /** Values of the first column other rows hold: a pick or a suggestion never repeats them. */
+  /** Values of the first column other rows hold: a pick never repeats them. */
   taken: readonly string[]
   invalid?: boolean
   onChange: (value: string) => void
@@ -53,22 +47,6 @@ function Cell({ column, value, label, taken, invalid = false, onChange, onEnter 
         value={value}
         invalid={invalid}
         options={column.options.filter((option) => option.value === value || !taken.includes(option.value))}
-        onChange={onChange}
-      />
-    )
-  }
-  if (column.suggest !== undefined) {
-    return (
-      <SuggestField
-        className={className}
-        label={label}
-        invalid={invalid}
-        mono={column.mono}
-        value={value}
-        options={column.suggest.filter((each) => !taken.includes(each))}
-        loading={column.reading}
-        placeholder={onEnter === undefined ? undefined : column.placeholder}
-        onKeyDown={onKeyDown}
         onChange={onChange}
       />
     )
@@ -245,40 +223,5 @@ export function RowsTable({
         )}
       </table>
     </div>
-  )
-}
-
-/** A list field kept in the draft as lines, one row a line. */
-export function ListTable({
-  field,
-  label,
-  value,
-  add,
-  empty,
-  suggest,
-  reading,
-  mono = false,
-  onChange,
-}: {
-  field?: string
-  label: string
-  value: string
-  add: string
-  empty: string
-  suggest?: readonly string[]
-  reading?: boolean
-  mono?: boolean
-  onChange: (value: string) => void
-}) {
-  return (
-    <RowsTable
-      field={field}
-      encode={(rows) => linesText(rows.map((row) => row[0]!))}
-      label={label}
-      columns={[{ title: label, placeholder: add, suggest, reading, mono }]}
-      rows={rowsOf(value).map((row) => [row])}
-      empty={empty}
-      onChange={(rows) => onChange(linesText(rows.map((row) => row[0]!)))}
-    />
   )
 }

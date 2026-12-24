@@ -1,6 +1,8 @@
 import { isWebOrigin } from '../browser/sites.js'
-import { fail } from '../notice/notice.js'
+import { errorReason } from '../error-reason.js'
+import { fail, NoticeError } from '../notice/notice.js'
 import type { AskedSecretsControl } from '../server-control.js'
+import { LateAnswers } from '../secret-requests/late.js'
 import { SecretRequests } from '../secret-requests/requests.js'
 import type { ServiceContext } from '../service.js'
 import { projectLabel } from '../config.js'
@@ -27,6 +29,46 @@ export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
     changed: () => ctx.stateChanged(),
     log: (line) => console.log(line),
   })
+}
+
+type LateContext = Pick<ServiceContext, 'dispatcher' | 'machineLink' | 'projectChats' | 'secretRequests'>
+
+/** How often the late answers look at their sessions. */
+const LATE_CHECK_MS = 1_000
+
+/**
+ * Goes on with a session whose turn ended before its secret request was answered (BTN-2401, invariant 1, exception 6):
+ * a task's as the user's answer goes, kept for a skipped task's turn too, a project chat's as its message.
+ */
+export function wireLateAnswers(ctx: LateContext, midTurn: (owner: string) => boolean): LateAnswers {
+  const late = new LateAnswers({
+    session: (owner) => ctx.machineLink.sessions.liveView(owner),
+    midTurn,
+    catchUp: async () => ctx.machineLink.port.catchUp?.(true),
+    unclaimed: (id) => ctx.secretRequests.unclaimed(id),
+    taken: (id) => ctx.secretRequests.taken(id),
+    goOn: async ({ caller }, sessionId, prompt) => {
+      const { chat, task, project } = caller
+      const failed = (error: unknown): boolean => {
+        console.warn(`secrets: the session ${sessionId} did not go on: ${errorReason(error)}`)
+        return false
+      }
+      if (chat !== null) {
+        // A refusal has a notice and is tried again; anything else is a failed delivery.
+        return ctx.projectChats.secretAnswered(chat, sessionId, prompt).catch((error: unknown) => {
+          if (error instanceof NoticeError) throw error
+          return failed(error)
+        })
+      }
+      if (task === null) return false
+      // Throws at once when the answer is refused for now; its delivery fails later.
+      return ctx.dispatcher.answer(project, task, sessionId, null, prompt, { text: '', files: [] }).catch(failed)
+    },
+    log: (line) => console.log(line),
+  })
+  ctx.secretRequests.onAnswer = (answer) => void late.answered(answer)
+  setInterval(() => void late.check(), LATE_CHECK_MS).unref()
+  return late
 }
 
 /** The page's commands on the secrets: the log names a secret and its project, never a value. */

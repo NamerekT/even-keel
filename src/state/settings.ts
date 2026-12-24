@@ -259,6 +259,8 @@ export interface SharedForm {
   cliCheck: boolean
   /** A task not started yet goes to a machine with limit left (BTN-996); off by default, behind a warning. */
   switchOnLimit: boolean
+  /** Claude's limit resets are asked for under Claude Code's name (BTN-2386); off by default, behind a warning. */
+  claudeResets: boolean
   /** What a project without its own `ci` keys, `fillMilestone` or `landingHold` runs on. */
   ci: CiSettings
   fillMilestone: boolean

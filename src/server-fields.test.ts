@@ -59,6 +59,7 @@ const SHARED: Required<SharedForm> = {
   setupPassed: ['tracker'],
   cliCheck: true,
   switchOnLimit: true,
+  claudeResets: true,
   ci: CI,
   fillMilestone: true,
   landingHold: false,

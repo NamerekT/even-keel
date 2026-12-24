@@ -147,6 +147,14 @@ A record in `builtin_files` (step 32) and the bytes in `state/even-keel/files/<s
 - The body is read up to the setting `attachmentLimit` (MB, live); past it `builtin.fileTooLarge`. The page refuses a bigger file before sending it (`useUploads`). The service refuses a `content-length` past the limit unread; a body without one that passes it midway is read off to its end first, since a refusal amid the body leaves the browser waiting forever (BTN-1534).
 - `builtin/detach` (`task`, `file` — the record's id) deletes the record (`builtin.noFile` when there is none).
 
+### The size of a picture
+
+BTN-2255, `pictureSize` in `picture-size.ts`. The card gives a picture's `width` and `height`, so the page holds its place in a text before it loads (`docs/web/project-page/task-card.md`, "The text keeps its place").
+
+- Read from the file's header at the upload and kept in the record (step 104): PNG, JPEG (turned by its EXIF orientation, as browsers show it), GIF, WebP, BMP, and an SVG whose root has both sides in pixels.
+- A file from before the step is read at the first `list` of its task, its first 1 MB, and kept on every record of the same bytes; no task's version moves.
+- A file with no size of its own is kept as having none, so it is not read again; the page then holds the common place.
+
 ### The ceiling of a task
 
 What sessions attach to one task takes at most 100 MB together (`SESSION_ATTACHMENTS_MB`, BTN-2205), over the `attachmentLimit` of each file. `builtin_files.by_session` (step 98) tells a session's file from the rest: the page's uploads, an import's files and those from before the step are neither held by the ceiling nor counted toward it. Bytes the task already has, whoever attached them, take no more room, and a removed file frees its room.

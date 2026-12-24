@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { onWindowsChange, underWindow, watchWindows } from './windowStack.js'
+import { onWindowsChange, underWindow, watchWindows, windowOver } from './windowStack.js'
 
 let stop: () => void
 beforeEach(() => {
@@ -89,4 +89,11 @@ describe('endless animations under a modal window', () => {
     await settled()
     expect(heard).toHaveBeenCalledTimes(1)
   })
+})
+
+it('names the topmost window over another one, none over the top one or a closed one', async () => {
+  const card = await open()
+  const panel = await open(card)
+  const sheet = await open(panel)
+  expect([windowOver(card), windowOver(panel), windowOver(sheet), windowOver(add())]).toEqual([sheet, sheet, null, null])
 })

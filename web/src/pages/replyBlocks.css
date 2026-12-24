@@ -210,6 +210,18 @@
   color: var(--fg-muted);
 }
 
+/* At the left edge whatever stands at the right: the bin comes there with a saved reply. */
+.reply-editor__dictate {
+  margin-inline: calc(-1 * var(--space-8)) auto;
+}
+
+/* A finger's button is wider: its pill keeps the microphone where the round one had it. */
+@media (max-width: 760px) {
+  .reply-editor__dictate .chat__dictate--recording {
+    padding-left: var(--space-12);
+  }
+}
+
 .reply-editor__actions {
   display: flex;
   align-items: center;

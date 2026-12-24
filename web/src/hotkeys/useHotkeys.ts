@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import { ANYWHERE_ACTIONS, BROWSER_ID, resolvedHotkeys, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
 import { useLive } from '../live/context.js'
 import { comboOf, isMac, keysBlocked } from './combo.js'
@@ -40,7 +40,8 @@ export function useHotkeyLayout(): HotkeyLayout {
   const { state } = useLive()
   const browser = browserId()
   const own = state?.hotkeys?.[browser] ?? {}
-  return { browser, own, current: resolvedHotkeys(own), mac: isMac(navigator as Navigator & { userAgentData?: { platform?: string } }) }
+  const mac = isMac(navigator as Navigator & { userAgentData?: { platform?: string } })
+  return { browser, own, current: resolvedHotkeys(own, mac), mac }
 }
 
 /**
@@ -54,6 +55,32 @@ export function useDialogHotkey(action: HotkeyAction, run: () => void): (event: 
     event.preventDefault()
     run()
   }
+}
+
+/**
+ * An action of the window `element` stands in (`dictate`): runs `run` on its combination wherever the focus is, a field
+ * included, while that window is the top one and not folded away. `null` leaves the key to the browser.
+ */
+export function useWindowHotkey(action: HotkeyAction, element: RefObject<Element | null>, run: (() => void) | null): void {
+  const { current, mac } = useHotkeyLayout()
+  const combo = current[action]
+  const latest = useRef(run)
+  latest.current = run
+  const on = run !== null
+  useEffect(() => {
+    if (!on) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented || comboOf(event, mac) !== combo) return
+      const at = element.current
+      const top = [...document.querySelectorAll('dialog[open]')].at(-1)
+      if (at === null || at.closest('[inert]') !== null || (top !== undefined && !top.contains(at))) return
+      // A held key is taken too: its repeats are not the browser's either.
+      event.preventDefault()
+      if (!event.repeat) latest.current?.()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [combo, mac, on, element])
 }
 
 /**

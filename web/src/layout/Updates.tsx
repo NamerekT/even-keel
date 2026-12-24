@@ -95,8 +95,8 @@ function useUpdateToast(): ReactNode {
       actions={[
         { label: t.updates.open, onClick: openUpdateWindow },
         { label: t.updates.mute, onClick: () => hide('updates/mute') },
-        { label: t.updates.close, onClick: () => hide('updates/dismiss', { version: available.version }) },
       ]}
+      close={{ label: t.updates.close, onClick: () => hide('updates/dismiss', { version: available.version }) }}
     />
   )
 }
@@ -144,7 +144,6 @@ function useUpdateProgressToast(): ReactNode {
         )
       }
       body={t.updates.progressBody}
-      actions={[]}
     />
   )
 }
@@ -173,7 +172,8 @@ function useUpdateResultToast(): ReactNode {
       icon="/favicon.svg"
       title={resultTitle(result)}
       body={resultBody(result)}
-      actions={[...(result.step === null ? [] : [{ label: t.updates.details, onClick: openUpdateWindow }]), { label: t.updates.close, onClick: close }]}
+      actions={result.step === null ? [] : [{ label: t.updates.details, onClick: openUpdateWindow }]}
+      close={{ label: t.updates.close, onClick: close }}
     />
   )
 }

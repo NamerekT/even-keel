@@ -46,7 +46,7 @@ async function hubOf(
   const invites = new InviteDesk(db, book, { log: () => {}, waitMs: 50, changed: () => hub.broadcast('devices', { changedAt: Date.now() }) })
   const origins = await PageOrigins.load(db)
   const keyTries = new KeyTries({ log: () => {} })
-  const access = { book, passkeys: new PasskeyDesk(db, book.person), invites, openRate: new RateLimit(OPEN_CALLS, 60_000), keyTries, origins, key: () => key }
+  const access = { book, passkeys: new PasskeyDesk(db), invites, openRate: new RateLimit(OPEN_CALLS, 60_000), keyTries, origins, key: () => key }
   const deps = {
     hub,
     getState: extra.getState ?? (() => ({ fake: true })),
@@ -116,8 +116,8 @@ describe('the sign-in through a proxy on this machine', () => {
   it('lists a device signed out after the idle limit apart from the live ones, never one signed out by hand (BTN-1891)', async () => {
     const { send, book, db } = await hubOf()
     const cookie = cookieOf(await send('/api/auth/key', { body: { key: KEY } }))
-    const idle = await issueToken(db, { person: book.person, rights: 'owner', device: 'Edge on Windows', now: new Date(Date.now() - 1000) })
-    const byHand = await issueToken(db, { person: book.person, rights: 'owner', device: 'Firefox on Linux' })
+    const idle = await issueToken(db, { person: book.person, device: 'Edge on Windows', now: new Date(Date.now() - 1000) })
+    const byHand = await issueToken(db, { person: book.person, device: 'Firefox on Linux' })
     await revokeToken(db, idle.token.id, new Date(), 'idle')
     await revokeToken(db, byHand.token.id)
     const view = JSON.parse((await send('/api/auth/devices', { cookie, body: {} })).body) as DevicesView
@@ -195,7 +195,7 @@ describe('the sign-in through a proxy on this machine', () => {
       req.on('error', reject).end()
     })
     expect(await ended).toContain('event: state')
-    expect(book.devices()).toHaveLength(1)
+    expect(book.devices(book.person)).toHaveLength(1)
     expect((await send('/api/state', { cookie: phone })).status).toBe(401)
     expect((await send('/api/state', { cookie: laptop })).status).toBe(200)
   })
@@ -347,7 +347,7 @@ describe('a hub without the owner key: the first device let in turns the sign-in
     expect((await send('/api/state', { cookie: joined })).status).toBe(200)
     expect((await send('/api/state', { host: 'localhost' })).status).toBe(200)
     expect(JSON.parse((await send('/api/auth/devices', { cookie: joined, body: {} })).body)).toMatchObject({ keySet: false, signInOn: true })
-    expect(book.devices().map((each) => each.device)).toEqual(['Chrome on Android', 'Safari on iPhone'])
+    expect(book.devices(book.person).map((each) => each.device)).toEqual(['Chrome on Android', 'Safari on iPhone'])
   })
 
   it('stays on when every other device signs out, and turning it off signs every device out and opens the proxy name again', async () => {
@@ -358,7 +358,7 @@ describe('a hub without the owner key: the first device let in turns the sign-in
     expect((await send('/api/state')).status).toBe(401)
     const off = await send('/api/auth/sign-in/off', { cookie: joined, body: {} })
     expect(off.status).toBe(200)
-    expect(book.devices()).toEqual([])
+    expect(book.devices(book.person)).toEqual([])
     expect((await send('/api/state')).status).toBe(200)
   })
 
@@ -385,7 +385,7 @@ describe('a hub without the owner key: the first device let in turns the sign-in
     await send('/api/auth/invite/open', { body: { link: made.secret }, agent: ANDROID })
     const admit = await send('/api/auth/invites/admit', { host: 'localhost', body: { id: made.id } })
     expect(admit.headers['set-cookie']).toBeUndefined()
-    expect(book.devices()).toEqual([])
+    expect(book.devices(book.person)).toEqual([])
     expect((await send('/api/state')).status).toBe(401)
   })
 

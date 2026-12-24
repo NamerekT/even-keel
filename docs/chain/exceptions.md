@@ -46,6 +46,7 @@ Invariant 1: the dispatcher does not touch a session that has stopped. Below is 
      - the session is the one the user answered, and it waits on the same open question (`ask` id, or none for a question in plain text) — else `answer.moved` (the user answered through Remote Control, say);
      - it is not mid-turn (`answer.busy`; a plain message to a working session is the second write below);
      - launches are allowed and the limit is not spent (`chain.limitSpent`).
+   - **The answer to a secret request given after the turn ended** (BTN-2401): Even Keel goes on with the session and tells it the outcome, never the value. A task's goes through `Dispatcher.answer` under the conditions above, a project chat's as its message; Claude is left out ([secrets](../sessions/secrets.md#an-answer-after-the-turn)).
    - The answer to a permission dialog takes another path: the first write below.
 7. **A red main** with `ci.fixTask` off (BTN-115): the current task's session that is mid-turn in the lane that runs the fix (`MainFix.fixer`, BTN-995: with several lanes, only one) is stopped so that it does not work on a broken `main`, and continued with a message once the fix has landed. A session that waits for an answer is not stopped: a new message would wipe its open question. In detail — [`main-ci.md`](main-ci.md), "The fix session".
 8. **Feedback on a pull request** in PR mode (BTN-205): a review, a failed run or a conflict the poll found goes to the task's session only while it is not mid-turn, by `--resume` while warm, else by a handoff that carries it.

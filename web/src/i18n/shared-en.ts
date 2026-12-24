@@ -54,10 +54,15 @@ export const sharedEn = {
   switchOnLimit: 'Go on where a limit is left',
   switchOnLimitHint:
     "Off: when the account of a machine has spent its limit, the project waits there for the reset. On: a task not started yet goes to another machine whose account has limit left; a task already started stays on its machine. Every turn of a task this way is a line in the event log.",
-  switchOnLimitTitle: 'Turn on at your own risk',
+  ownRiskTitle: 'Turn on at your own risk',
+  ownRiskConfirm: 'Turn on',
+  claudeResets: "Show Claude's limit resets",
+  claudeResetsHint:
+    "On: Even Keel shows the limit resets Anthropic gave your Claude accounts, with their dates, and reminds you before one ends. To get the list it calls itself Claude Code. Off: it does not ask, and the resets already read are gone from the page within two hours. ChatGPT's resets are shown either way.",
+  claudeResetsWarning:
+    "Anthropic gives the list of resets only to Claude Code. Even Keel will ask for it under Claude Code's name, with the sign-in of each of your Claude accounts, on every machine, after each reading of the limits. Anthropic may see this as getting around its restriction and act against the account. Even Keel only reads the list and never presses a reset. The risk is on whoever turns it on.",
   switchOnLimitWarning:
     "The chains will go on on another of your own paid accounts while one has spent its limit. Anthropic's Consumer Terms say nothing of several accounts, but forbid circumventing systems or safeguards, and a usage limit can be read as one; in February 2026 people with several Max subscriptions were reported banned by abuse filters, some of the bans reversed later. A team where each person works on an account of their own does not need this switch. The risk is on whoever turns it on.",
-  switchOnLimitConfirm: 'Turn on',
   promptHint:
     "Added to the prompt of every new session of every project and agent, before the project's own prompt, which adds to it rather than replaces it. Passed as written; Markdown is fine — models read it as they read CLAUDE.md.",
   promptPlaceholder: 'Answer in English. Run the tests before every commit.',
@@ -83,17 +88,18 @@ export const sharedEn = {
   chatSessions: 'Live project chat sessions per machine',
   chatSessionsHint:
     'A project chat’s session is stopped once its cache goes cold, and a new chat past this number stops the machine’s chat idle the longest. A chat that works or waits for you is never stopped. A stopped chat stays in the list, and your next message resumes it in a few seconds.',
-  hiddenSkillsAdd: 'Add a skill',
+  hiddenSkillsAdd: 'Find or add a skill',
   browserRisky: 'Button words that ask you first',
   browserRiskyHint:
     "In the sessions' browser, a session's press on a button of a foreign site with one of these words waits for your answer in its chat, every time. A star at the end stands for any ending: pay* is also payment. A form or a request the list does not catch is still stopped once it is about to send. A project's own sites never ask.",
-  browserRiskyAdd: 'Add a word',
+  browserRiskyAdd: 'Find or add a word',
   browserRiskyEmpty: 'no words: only what is about to be sent asks',
   attachmentLimit: 'Attachment size limit, MB',
   attachmentLimitHint: 'The largest file a task Even Keel keeps itself takes, pasted or dropped into its description, and the largest a session attaches to a task of any tracker.',
   page: 'Interface',
   signIn: 'Sign-in and devices',
   machines: 'Machines',
+  dictation: 'Dictation',
   database: 'State database',
   backup: 'Backups',
   backupCopies: 'Copies',
@@ -118,7 +124,7 @@ export const sharedEn = {
   launch: 'Launch profiles',
   allowedHosts: 'Other names of the page',
   allowedHostsHint: 'Names besides loopback and EVEN_KEEL_HOST the page may be reached by, such as a proxy name.',
-  allowedHostsAdd: 'Add a name',
+  allowedHostsAdd: 'Find or add a name',
   allowedHostsEmpty: 'only this computer and the service’s own address',
   machinesAddress: 'Hub address for machines',
   machinesAddressHint:

@@ -95,6 +95,7 @@ export const FAKE_SHARED: SharedForm = {
   setupPassed: [],
   cliCheck: false,
   switchOnLimit: false,
+  claudeResets: false,
   allowedHosts: [],
   machinesAddress: null,
   memoryMirror: null,

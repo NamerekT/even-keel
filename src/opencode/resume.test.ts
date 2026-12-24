@@ -24,7 +24,7 @@ function setup(resume: string) {
     else { ${resume} }
   `)
   const registry = new TurnRegistry(cwd)
-  const cli = new OpenCodeCli(() => process.execPath, 1000, () => process.env, registry)
+  const cli = new OpenCodeCli(() => process.execPath, 1000, () => process.env, registry, undefined, { of: async () => 1 })
   const home = { key: 'example', dir: cwd, agent: 'opencode' as const, global: false }
   const start = { name: 'ABC-1', cwd, model: 'example/model', prompt: 'go on' }
   return { cli, home, start, registry }

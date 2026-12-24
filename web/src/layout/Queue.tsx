@@ -180,8 +180,8 @@ function listClass(dragging: boolean, landing: boolean): string {
 
 function ProjectLink({ state, project }: { state: EvenKeelState; project: string }) {
   return (
-    <Link to={projectPath(project)} className="queue__key">
-      <ProjectLabel project={project} nameClass="queue__name" />
+    <Link to={projectPath(project)} className="queue__project">
+      <ProjectLabel project={project} nameClass="queue__name" keyClass="queue__key" />
     </Link>
   )
 }

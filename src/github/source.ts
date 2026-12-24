@@ -390,7 +390,9 @@ export async function connectGithub(
       return { tasks: tasks.map((task) => (edits.has(task.id) ? { ...task, edited: edits.get(task.id)! } : task)), statuses: GITHUB_STATUSES.map((status) => status.name) }
     },
 
-    async search(project, text, limit, descriptions = false) {
+    async search(project, text, limit, descriptions = false, among) {
+      // Search cannot ask by number: among given tasks, a full page of the open issues.
+      const size = among ? PAGE : limit
       const repo = repoOf(project)
       const number = numberIn(text, repos.projectKey(project))
       const words = text.replace(/"/g, ' ').trim()
@@ -401,13 +403,13 @@ export async function connectGithub(
 }`
       type Edge = { textMatches?: { property: string; fragment: string }[] | null; node: GithubIssue | Record<string, never> }
       const data = await graphql<{ search: { edges: Edge[] }; repository?: { issue: GithubIssue | null } | null }>(query, {
-        q: `repo:${repo.owner}/${repo.name} is:issue in:${descriptions ? 'title,body' : 'title'} "${words}"`,
-        first: Math.min(PAGE, Math.max(1, limit)),
+        q: `repo:${repo.owner}/${repo.name} is:issue ${among ? 'is:open ' : ''}in:${descriptions ? 'title,body' : 'title'} "${words}"`,
+        first: Math.min(PAGE, Math.max(1, size)),
       })
       const exact = data.repository?.issue ?? null
       const found = data.search.edges.filter((edge): edge is Edge & { node: GithubIssue } => 'number' in edge.node && edge.node.number !== exact?.number)
       const fragmentOf = (edge: Edge) => (descriptions ? edge.textMatches?.find((match) => match.property === 'body')?.fragment : undefined)
-      return [...(exact === null ? [] : [{ node: exact }]), ...found].slice(0, limit).map((edge) => {
+      return [...(exact === null ? [] : [{ node: exact }]), ...found].slice(0, size).map((edge) => {
         const fragment = fragmentOf(edge)
         return { ...toTrackerTask(edge.node, repos, trusted), ...(fragment !== undefined && { description: fragment }) }
       })

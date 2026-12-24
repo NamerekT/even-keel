@@ -1,0 +1,129 @@
+/* A tile of the feed carried beside the chat (BTN-2387): its copy at the pointer, and the places it may be let go at. */
+
+.transcript__frame[data-lifting] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.transcript__frame[data-lifting],
+.transcript__frame[data-lifting] * {
+  cursor: grabbing;
+}
+
+[data-lifted]:not(.tile-ghost) {
+  opacity: 0.35;
+}
+
+.tile-ghost {
+  z-index: 20;
+  opacity: 0.92;
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--viewer-bg) 60%, transparent));
+  pointer-events: none;
+}
+
+.drop-zone {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  animation: fade-in var(--motion-fast) ease-out;
+}
+
+.drop-zone .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.drop-zone--over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 80%, var(--accent));
+  color: var(--fg);
+  font-size: var(--text-16);
+}
+
+/* Over the chat and its task panel, which is 4. */
+.drop-zone:is(.drop-zone--left, .drop-zone--right) {
+  top: calc(var(--chat-head) + var(--space-8));
+  bottom: var(--space-8);
+  z-index: 5;
+  width: 80px;
+  transition: width var(--motion-fast) ease-out;
+}
+
+.drop-zone--left {
+  left: var(--space-6);
+}
+
+.drop-zone--right {
+  right: var(--space-6);
+}
+
+.drop-zone--left .icon {
+  transform: scaleX(-1);
+}
+
+.drop-zone:is(.drop-zone--left, .drop-zone--right):not(.drop-zone--over) > span {
+  width: 56px;
+}
+
+.drop-zone.drop-zone--over:is(.drop-zone--left, .drop-zone--right) {
+  width: calc(50% - var(--space-6));
+}
+
+/* Over what a tab lays on its content, which is 3 at most, and under the small chat, which is 5. */
+.side-panel > .drop-zone--panel {
+  inset: calc(var(--chat-head) + var(--space-8)) var(--space-8) var(--space-8);
+  z-index: 4;
+  min-width: 0;
+}
+
+.drop-zone--panel:not(.drop-zone--over) {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+}
+
+.panel-tab--found {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--fg);
+}
+
+/* The place between the tabs: the strip cuts what stands past its ends. */
+:is(.panel-tab--before, .panel-tab--after)::before {
+  position: absolute;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  content: '';
+}
+
+.panel-tab--before::before {
+  left: -3px;
+}
+
+.panel-tab--before:first-child::before {
+  left: 0;
+}
+
+.panel-tab--after::before {
+  right: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone {
+    transition: none;
+    animation: none;
+  }
+}

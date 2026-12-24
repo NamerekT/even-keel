@@ -23,25 +23,33 @@ export interface Arrival {
   id: string
   /** The copy of the backlog row is still on its way to the block. */
   flying: boolean
+  /** The person asked to see it (`show`): the chain opens whatever hides the row. */
+  asked?: true
 }
 
-/** No copy flies: the row moves itself, the chain takes the whole screen, or nothing moves. */
+/** On a narrow screen the backlog covers the chain: neither a ghost nor a mark would be seen, and the page under it stays still. */
+function covered(moving: Moving): boolean {
+  return !moving.locked && isNarrow()
+}
+
+/** No copy flies: the row moves itself, or nothing moves. */
 function landsAtOnce(moving: Moving): boolean {
-  return moving.locked || isNarrow() || stillMotion()
+  return moving.locked || stillMotion()
 }
 
 /**
  * A backlog task's way into the chain: a ghost where it would stand while its button is pointed at or pressed,
  * then its row sliding out of the backlog, a copy entering from behind the side column to the block it became, and a mark on that block.
- * On a narrow screen the panel covers the chain, so it is closed instead of the flight. A locked blocker of the chain
- * has the same ghost and mark; its own row moves to the place instead of a flight (BTN-1642).
+ * On a narrow screen the panel covers the chain and stays open for the next task (BTN-2257): `onCovered` is told of the
+ * task that came, and `show` marks it in the chain later. A locked blocker of the chain has the same ghost and mark;
+ * its own row moves to the place instead of a flight (BTN-1642).
  */
-export function useArrival(state: EvenKeelState, project: string, blocks: ChainBlock[], closePanel: () => void) {
+export function useArrival(state: EvenKeelState, project: string, blocks: ChainBlock[], onCovered: (task: string) => void) {
   const [aimed, setAimed] = useState<string | null>(null)
   const [pointed, setPointed] = useState<string | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
   const [flight, setFlight] = useState<Moving | null>(null)
-  const [landed, setLanded] = useState<string | null>(null)
+  const [landed, setLanded] = useState<Omit<Arrival, 'flying'> | null>(null)
   const arrived = moving !== null && blocks.some((block) => block.id === moving.id && block.open)
 
   useEffect(() => {
@@ -50,11 +58,11 @@ export function useArrival(state: EvenKeelState, project: string, blocks: ChainB
       if (moving.settled) setMoving(null)
       return
     }
-    if (!moving.locked && isNarrow()) closePanel()
-    if (landsAtOnce(moving)) setLanded(moving.id)
+    if (covered(moving)) onCovered(moving.id)
+    else if (landsAtOnce(moving)) setLanded({ id: moving.id })
     else setFlight(moving)
     setMoving(null)
-  }, [moving, arrived, closePanel])
+  }, [moving, arrived, onCovered])
 
   // A pointer passing over the buttons on its way elsewhere does not shake the chain with ghosts.
   useEffect(() => {
@@ -72,14 +80,14 @@ export function useArrival(state: EvenKeelState, project: string, blocks: ChainB
     return () => clearTimeout(timer)
   }, [landed])
 
-  const ghost: Ghost | null = arrived ? null : ghostOf(state, project, moving?.id ?? pointed)
+  const ghost: Ghost | null = arrived || (moving !== null && covered(moving)) ? null : ghostOf(state, project, moving?.id ?? pointed)
   const arrival = arrivalOf()
 
   /** From the very render that brings the task: one without an arrival would fold the milestone the ghost opened and mount it anew. */
   function arrivalOf(): Arrival | null {
     if (flight !== null) return { id: flight.id, flying: true }
-    if (landed !== null) return { id: landed, flying: false }
-    return arrived ? { id: moving.id, flying: !landsAtOnce(moving) } : null
+    if (landed !== null) return { ...landed, flying: false }
+    return arrived && !covered(moving) ? { id: moving.id, flying: !landsAtOnce(moving) } : null
   }
 
   return {
@@ -89,7 +97,7 @@ export function useArrival(state: EvenKeelState, project: string, blocks: ChainB
     /** The backlog row that slides out: it stays hidden until the task arrives or the press comes to nothing. */
     leaving: moving !== null && !moving.locked ? moving.id : null,
     /** The task on its way from the backlog: its own flight marks it, the chain's entry motion must not. */
-    incoming: moving?.id ?? flight?.id ?? landed,
+    incoming: moving?.id ?? flight?.id ?? landed?.id ?? null,
     point: setAimed,
     /** `locked` — the task is a locked blocker of the chain, not a backlog row. */
     move: (id: string, title: string, locked = false) => {
@@ -99,7 +107,9 @@ export function useArrival(state: EvenKeelState, project: string, blocks: ChainB
     settle: (id: string) => setMoving((current) => (current?.id === id ? { ...current, settled: true } : current)),
     land: (id: string) => {
       setFlight((current) => (current?.id === id ? null : current))
-      setLanded(id)
+      setLanded({ id })
     },
+    /** Marks a task that is in the chain already and scrolls to it; the caller brings the chain into sight. */
+    show: (id: string) => setLanded({ id, asked: true }),
   }
 }

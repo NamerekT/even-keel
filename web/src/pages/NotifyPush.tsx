@@ -57,7 +57,7 @@ function PushCard({ channel, push }: { channel: NotifyChannel; push: PushChannel
       ) : (
         <div className="notify-push__here">
           <label htmlFor={id} className={on ? undefined : 'notify-push__off'}>
-            {text.thisBrowser}
+            {here.app ? text.thisApp : text.thisBrowser}
           </label>
           <Switch
             id={id}
@@ -119,7 +119,7 @@ function PushDevices({ channel, devices, here, onClose }: {
           {(mine !== undefined || others.length > 0) && (
             <ul className="notify-push__list">
               {mine !== undefined && here !== null && (
-                <DeviceRow name={<strong>{text.thisBrowser}</strong>} line={deviceLine(mine)}>
+                <DeviceRow name={<strong>{here.app ? text.thisApp : text.thisBrowser}</strong>} line={deviceLine(mine)}>
                   <button type="button" className="button button--small" disabled={here.busy} onClick={() => void here.disable()}>
                     {text.turnOff}
                   </button>
@@ -185,7 +185,7 @@ function CreatePush({ onClose }: { onClose: () => void }) {
           disabled={here.busy}
           onClick={() => void (able ? here.enable(null) : here.create()).then((done) => done && onClose())}
         >
-          {able ? text.createHere : text.createOnly}
+          {!able ? text.createOnly : here.app ? text.createHereApp : text.createHere}
         </button>
       </footer>
     </>

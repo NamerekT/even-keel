@@ -9,7 +9,7 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { RefreshIcon } from '../ui/icons.js'
-import { chatSwitches, heldOrder, inOrder, ownCount, toggled, type ChatPackageRow, type OwnPackages } from './chatPackages.js'
+import { chatSwitches, heldOrder, inOrder, ownCount, toggled, type ChatSwitchRow, type OwnPackages } from './chatPackages.js'
 import { packagesPrice } from './coldReply.js'
 import { Switch } from './settingsParts.js'
 import './chatPackageList.css'
@@ -22,7 +22,7 @@ export interface PackagesOwner {
 }
 
 export interface ChatPackages {
-  rows: ChatPackageRow[]
+  rows: ChatSwitchRow[]
   /** The chat has a choice of its own to drop. */
   chosen: boolean
   /** The tokens the next message rereads because of the change; `null` — it costs nothing. */
@@ -32,7 +32,7 @@ export interface ChatPackages {
   failed: ReadonlySet<string>
   /** The package whose change is on its way. */
   busy: string | null
-  toggle: (row: ChatPackageRow) => void
+  toggle: (row: ChatSwitchRow) => void
   reset: () => void
 }
 
@@ -123,12 +123,15 @@ export function ChatPackageList({ packages, className, ref }: { packages: ChatPa
   )
 }
 
-function PackageSwitch({ row, busy, failed, onToggle }: { row: ChatPackageRow; busy: boolean; failed: boolean; onToggle: () => void }) {
+function PackageSwitch({ row, busy, failed, onToggle }: { row: ChatSwitchRow; busy: boolean; failed: boolean; onToggle: () => void }) {
   const text = t.session.chat.attachMenu
   const own = row.enabled !== row.above.enabled
   const name = (
     <span className="chat-packages__name">
-      <span className="chat-packages__label">{row.label}</span>
+      <span className="chat-packages__title">
+        <span className="chat-packages__label">{row.label}</span>
+        {row.origin !== null && <span className="chat-packages__origin">{row.origin}</span>}
+      </span>
       {(own || failed) && (
         <span className="chat-packages__state">
           {own && <span className="chat-packages__own">{row.enabled ? text.onlyHere : text.offHere}</span>}
@@ -148,7 +151,7 @@ function PackageSwitch({ row, busy, failed, onToggle }: { row: ChatPackageRow; b
   return (
     <label className="chat-packages__row chat-packages__row--switch">
       {name}
-      <Switch checked={row.enabled} busy={busy} label={row.label} onChange={onToggle} />
+      <Switch checked={row.enabled} busy={busy} label={row.origin === null ? row.label : `${row.label}, ${row.origin}`} onChange={onToggle} />
     </label>
   )
 }

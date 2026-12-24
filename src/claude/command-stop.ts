@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { signal, signalable } from '../agent/process.js'
 import { Steps } from '../diagnostics/steps.js'
 import { commandProcesses, type CommandOutput, type CommandProcess, type CommandSnapshot, type CommandTarget } from './command-processes.js'
 import { isAlive } from './tree.js'
@@ -53,7 +54,7 @@ async function sweep(session: { sessionId: string; pid: number }, base: string, 
     const { processes, outputs } = await steps.time('the second look', async () => snapshotOf(await outputsOf(session.sessionId, base)))
     log(`sessions: ${session.sessionId}: after the stopped command ${id}: ${steps}`)
     const elsewhere = new Set(outputs.filter((each) => each.id !== id).flatMap(({ holders }) => holders))
-    const left = new Set((outputs.find((each) => each.id === id)?.holders ?? []).filter((pid) => !elsewhere.has(pid)))
+    const left = new Set((outputs.find((each) => each.id === id)?.holders ?? []).filter((pid) => signalable(pid) && !elsewhere.has(pid)))
     // A pid on the killed list that lives again belongs to someone else's new process.
     const dead = new Set(killed.filter((pid) => !processes.some((each) => each.pid === pid)))
     for (const { pid, ppid } of processes) if (dead.has(ppid)) left.add(pid)
@@ -70,13 +71,13 @@ async function sweep(session: { sessionId: string; pid: number }, base: string, 
 /** The shells first, all in one go; resolves once they are gone or had their time. */
 async function kill(pids: number[], steps = new Steps()): Promise<void> {
   await steps.time('the kill', async () => {
-    if (process.platform !== 'win32') return signal(pids, 'SIGTERM')
+    if (process.platform !== 'win32') return signalAll(pids, 'SIGTERM')
     // A pid that is gone already makes taskkill exit with an error while it kills the rest.
     await run('taskkill', ['/F', ...pids.flatMap((pid) => ['/PID', String(pid)])], { windowsHide: true }).catch(() => {})
   })
   await steps.time('the end of the rest', async () => {
     if ((await gone(pids)) || process.platform === 'win32') return
-    signal(pids, 'SIGKILL')
+    signalAll(pids, 'SIGKILL')
     await gone(pids)
   })
 }
@@ -88,14 +89,8 @@ async function goneOrGivenUp(pid: number, killing: Promise<void>): Promise<void>
   while (!over && isAlive(pid)) await delay(50)
 }
 
-function signal(pids: number[], name: NodeJS.Signals): void {
-  for (const pid of pids) {
-    try {
-      process.kill(pid, name)
-    } catch {
-      // already gone
-    }
-  }
+function signalAll(pids: number[], name: NodeJS.Signals): void {
+  for (const pid of pids) signal(pid, name)
 }
 
 async function gone(pids: number[]): Promise<boolean> {

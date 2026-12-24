@@ -228,17 +228,20 @@ export async function connectJira(settings: JiraSettings, timeoutMs: number, fet
 
     // `summary ~`, and `description ~` with the flag, not `text ~`: that one matches the comments too. A key goes by
     // bulkfetch beside it: JQL fails the whole query on a key Jira does not have.
-    async search(project, text, limit, descriptions = false) {
+    async search(project, text, limit, descriptions = false, among) {
       const key = keyOf(project)
       const number = numberIn(text, key)
       const words = JSON.stringify(text.replace(/["\\]/g, ' ').trim())
-      const where = descriptions ? `(summary ~ ${words} OR description ~ ${words})` : `summary ~ ${words}`
+      const matched = descriptions ? `(summary ~ ${words} OR description ~ ${words})` : `summary ~ ${words}`
+      // Not `key in (…)`: one key Jira no longer has would fail the whole query.
+      const where = among ? `${matched} AND statusCategory != Done` : matched
+      const size = among ? PAGE : limit
       const fields = descriptions ? [...TASK_FIELDS, 'description'] : TASK_FIELDS
       const [page, named] = await Promise.all([
-        api.rest<{ issues: JiraIssue[] }>('/search/jql', 'POST', { jql: `project = "${key}" AND ${where} ORDER BY updated DESC`, fields, maxResults: Math.min(PAGE, Math.max(1, limit)) }),
+        api.rest<{ issues: JiraIssue[] }>('/search/jql', 'POST', { jql: `project = "${key}" AND ${where} ORDER BY updated DESC`, fields, maxResults: Math.min(PAGE, Math.max(1, size)) }),
         number === null ? { issues: [] } : api.rest<{ issues: JiraIssue[] }>('/issue/bulkfetch', 'POST', { issueIdsOrKeys: [`${key}-${number}`], fields }),
       ])
-      const issues = [...named.issues, ...page.issues.filter((issue) => !named.issues.some((each) => each.key === issue.key))].slice(0, limit)
+      const issues = [...named.issues, ...page.issues.filter((issue) => !named.issues.some((each) => each.key === issue.key))].slice(0, size)
       const tasks = await converted(issues)
       return tasks.map((task, index) => (descriptions ? { ...task, description: adfToMarkdown(issues[index]!.fields.description) } : task))
     },

@@ -1,0 +1,35 @@
+/*
+ * A glint over what the session does (BTN-2244): the same words once more, brighter, seen through a slit that moves. The
+ * text under them stays as it is, so it is never dimmer, is selected as usual and keeps its ellipsis in every browser
+ * (a gradient clipped to the text loses it in Firefox).
+ *
+ * The slit crosses the words in sight, not the cut ones: 1.5 s over "Thinking", 2.5 s over a line as wide as the feed,
+ * then it is away until the period ends. A duration cannot follow a width in CSS, so the way does: with the period P
+ * and the width W, a way of 1.29 W + 422px takes P * (W + band) / way to leave the words. The end below is that way
+ * less the band it starts behind; a mask's percentage counts from W - band, which gives the other pixels.
+ */
+.transcript__turn-text {
+  --glint-band: 130px;
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .transcript__turn-text::after {
+    content: attr(data-text) / '';
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--fg);
+    opacity: 0.75;
+    pointer-events: none;
+    mask: linear-gradient(100deg, transparent, black, transparent) calc(0px - var(--glint-band)) 0 / var(--glint-band) 100% no-repeat;
+    animation: turn-glint var(--motion-glint) linear infinite var(--endless);
+  }
+}
+
+@keyframes turn-glint {
+  to {
+    mask-position: calc(129% + 460px) 0;
+  }
+}

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { TrackerView } from '../../../src/tracker/health.js'
 import { formatAgo } from '../format.js'
+import { enteredChain } from '../enteredChain.js'
 import { say, t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { useMachineFilter } from '../layout/MachineFilter.js'
@@ -50,11 +51,12 @@ import { ChatsChip, ChatsPanel } from './ChatsPanel.js'
 import { CardOverContext } from './ChatTaskRefs.js'
 import { useProjectChats } from './useProjectChats.js'
 import { FeedSwitch } from './FeedSwitch.js'
-import { chainCalls, feedView, parentBlocks, parentsTo } from '../parents.js'
+import { chainCalls, chainTo, feedView, parentBlocks, parentsTo } from '../parents.js'
 import { BUILTIN } from '../../../src/builtin/model.js'
 import { DEFAULT_RULES } from '../../../src/chain/rules.js'
 import { emptyMilestones } from '../ui/addGhost.js'
-import { withStops } from '../ui/chainStops.js'
+import { underWayFirst } from '../ui/chainOrder.js'
+import { taskNumbers, withStops } from '../ui/chainStops.js'
 import { stopStrip } from './ChainStop.js'
 import { RunStrip, type RunLine } from './RunStrip.js'
 import { useProjectMilestones } from './useProjectMilestones.js'
@@ -90,12 +92,16 @@ import { useHotkey } from '../hotkeys/useHotkeys.js'
 import { chunkOf } from '../ui/chunk.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { publishChats } from '../search/pageStore.js'
-import { cardAddress, OpenCard } from './OpenCard.js'
+import { describable } from '../search/remote.js'
+import { OpenCard, useCardAddress } from './OpenCard.js'
 import './project.css'
 
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
 const badgeDialogChunk = chunkOf(async () => (await import('./BadgeDialog.js')).BadgeDialog)
 const projectPackagesChunk = chunkOf(async () => (await import('../tools/ProjectPackages.js')).ProjectPackages)
+
+/** The backlog of a narrow screen covers the chain: a ghost under it would only scroll the page unseen. */
+const NO_AIM = () => {}
 
 export function Project({ state, project: key }: { state: EvenKeelState; project: string }) {
   const location = useLocation()
@@ -152,7 +158,17 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   useEffect(() => {
     if (focus !== '') document.getElementById(focus)?.scrollIntoView({ block: 'nearest' })
   }, [focus])
-  const arrival = useArrival(state, key, blocks, close)
+  const showEntered = useRef<(task: string) => void>(() => {})
+  const onCovered = useCallback(
+    (task: string) => enteredChain.set({ task, place: taskNumbers(underWayFirst(machineBlocks)).get(task), show: () => showEntered.current(task) }),
+    [machineBlocks],
+  )
+  const arrival = useArrival(state, key, blocks, onCovered)
+  showEntered.current = (task) => {
+    navigate(chainTo(location.search))
+    arrival.show(task)
+  }
+  useEffect(() => () => enteredChain.set(null), [key])
   // The stats know a project by its key (Tally), not by its id.
   const statsKey = state.projectKeys[key] ?? key
   const strip = useStrip(statsKey, projectSlot(state, key))
@@ -226,7 +242,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const feedFocus = focus === BACKLOG_HASH || focus === SETTINGS_HASH || chatsOpen || helpOpen || ciAt.open ? '' : focus
   const tracker = state.trackers.find((view) => view.projects.includes(key))
   const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key))
-  const { opened, open: openCard, close: closeCard } = cardAddress(location, navigate)
+  const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
   // A key in a chat's feed: the card over the chat, which stays open under it.
   const openCardOver = (task: string) => {
     openCard(task)
@@ -344,6 +360,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           )}
           {backlogOpen && (
             <BacklogPanel
+              project={key}
+              describes={describable(state, key)}
               tasks={backlog}
               runOf={(task) => taskRunLook(state, key, task)}
               works={backlogWorks}
@@ -351,7 +369,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
               links={links}
               onCard={openCard}
               onClose={close}
-              onPoint={arrival.point}
+              onPoint={narrow ? NO_AIM : arrival.point}
               leaving={arrival.leaving}
               onMove={(task) => arrival.move(task.id, task.title)}
               onSettled={arrival.settle}
@@ -412,7 +430,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           )}
         </LazyWindow>
       )}
-      {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} onChanged={() => setEdits((count) => count + 1)} />}
+      {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} fields={fields} onChanged={() => setEdits((count) => count + 1)} />}
     </section>
   )
   return <CardOverContext.Provider value={openCardOver}>{page}</CardOverContext.Provider>

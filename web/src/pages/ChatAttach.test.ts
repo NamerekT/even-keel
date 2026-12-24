@@ -108,6 +108,26 @@ it('sends the whole choice of the chat with a press, the list open and its rows 
   expect(names()).toEqual(['agent-bridge', 'tasks', 'browser', 'db'])
 })
 
+it('names the source of two packages of one name in the row and in the label of its switch', async () => {
+  const cells = packages.projects['p-1']!.cells
+  const plugin = { ...packages.packages[2]!, name: 'db@acme', kind: 'plugin' as const }
+  packages.packages.push(plugin)
+  cells[plugin.name] = cell(false)
+  try {
+    await render()
+    await openList()
+    expect(names()).toEqual(['agent-bridge', 'db', 'tasks', 'browser', 'db'])
+    expect([...host.querySelectorAll('.chat-packages__origin')].map((origin) => origin.textContent)).toEqual([t.packages.group.mcp, 'acme'])
+    expect(switchOf('db')).toBeNull()
+    expect(switchOf(`db, ${t.packages.group.mcp}`)!.getAttribute('aria-checked')).toBe('true')
+    expect(switchOf('db, acme')!.getAttribute('aria-checked')).toBe('false')
+    expect(switchOf('tasks')).not.toBeNull()
+  } finally {
+    packages.packages.pop()
+    delete cells[plugin.name]
+  }
+})
+
 it('has no switch for the built-in package', async () => {
   await render()
   await openList()

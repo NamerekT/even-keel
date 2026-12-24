@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AWAY_ASK, QUESTION_ASKED } from './ask-user.js'
+import { unattendedSteps } from '../chain/relay.js'
+import { AWAY_ASK,QUESTION_ASKED } from './ask-user.js'
 import type { TasksDeps, TasksScope } from './calls.js'
 import { MachineTasks, tasksPathOf, type MachineTasksDeps } from './machine.js'
 import { TasksMcp } from './server.js'
@@ -7,8 +8,11 @@ import { TasksMcp } from './server.js'
 const CHAIN: TasksScope = { project: 'p1', task: 'ABC-1', asks: true }
 const CHAT: TasksScope = { project: 'p1', task: null, asks: true }
 
+const STEPS = unattendedSteps('en', { main: 'dev', pullRequests: false })
+const stepsOf = (project: string | null, task: string | null) => (project === CHAIN.project && task === CHAIN.task ? STEPS : `no steps for ${project} ${task}`)
+
 const server = (unattended = false) =>
-  new TasksMcp({ db: undefined as never, readers: () => [], run: async () => undefined as never, modelOf: () => null, unattended: () => unattended } as unknown as TasksDeps, '1')
+  new TasksMcp({ db: undefined as never, readers: () => [], run: async () => undefined as never, modelOf: () => null, unattendedSteps: (...of: Parameters<typeof stepsOf>) => (unattended ? stepsOf(...of) : null) } as unknown as TasksDeps, '1')
 
 const option = (label: string) => ({ label, description: `About ${label}` })
 const question = (extra: Record<string, unknown> = {}) => ({ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [option('Red'), option('Blue')], ...extra })
@@ -46,17 +50,19 @@ describe('ask_user (BTN-2138)', () => {
     }
   })
 
-  it('refuses a chain session while nobody is there, with the rule of its prompt; a chat has its person', async () => {
+  it('refuses a chain session while nobody is there; a chat has its person', async () => {
     const refused = await ask({ questions: [question()] }, CHAIN, true)
     expect(refused.refused).toBe(true)
     expect(refused.text).toMatch(/unattended/i)
+    expect(refused.text).toMatch(/your turn is not over/i)
     expect(await ask({ questions: [question()] }, CHAT, true)).toEqual({ text: QUESTION_ASKED, refused: false })
   })
 
-  it('tells the refused session that its turn goes on and the task is parked before it ends (BTN-2197)', async () => {
+  it('carries the steps that park the task, since the prompt of a session started before the mode has none (BTN-2403)', async () => {
     const { text } = await ask({ questions: [question()] }, CHAIN, true)
-    expect(text).toMatch(/your turn is not over/i)
-    expect(text).toMatch(/comment.*question label.*Backlog.*before you end the turn/i)
+    expect(text).toContain(STEPS)
+    expect(text).toMatch(/Comment on the task:.*the question with its options[^]*question label[^]*move the task to Backlog/)
+    expect(text).not.toMatch(/prompt|line above/i)
   })
 
   it('is shown only on an address of an agent without its own question tool', async () => {

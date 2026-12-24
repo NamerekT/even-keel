@@ -1,3 +1,4 @@
+import { Agent, request, type IncomingMessage } from 'node:http'
 import { idPrefixOf, ownerOf } from '../config.js'
 import { errorReason } from '../error-reason.js'
 import type { McpAnswer, McpRequest } from '../link/protocol.js'
@@ -32,6 +33,8 @@ export interface HubMcpDeps {
   /** Every project of the hub, by id. */
   projects(): string[]
   log: (line: string) => void
+  /** `RELAY_TIMEOUT_MS` by default. */
+  timeoutMs?: number
 }
 
 const answerOf = (status: number): McpAnswer => ({ status, headers: {}, body: '' })
@@ -49,6 +52,7 @@ export class HubMcp {
    * brief (BTN-1325). Forgotten once the machine is admitted there again.
    */
   private readonly refused = new Set<string>()
+  private readonly agent = new Agent({ keepAlive: false })
 
   constructor(private readonly deps: HubMcpDeps) {}
 
@@ -91,11 +95,11 @@ export class HubMcp {
   }
 
   /** The hub's gateway's answer to the machine's request, read whole. */
-  async relay(machine: string, request: McpRequest): Promise<McpAnswer> {
-    const { scope, admitted } = await this.scopeOf(machine, request.path)
+  async relay(machine: string, asked: McpRequest): Promise<McpAnswer> {
+    const { scope, admitted } = await this.scopeOf(machine, asked.path)
     const key = `${machine}\u0000${scope}`
     if (!admitted) {
-      if (!this.refused.has(key)) this.deps.log(`link: machine ${machine} asked ${request.path}, a server of a project outside its pool: refused`)
+      if (!this.refused.has(key)) this.deps.log(`link: machine ${machine} asked ${asked.path}, a server of a project outside its pool: refused`)
       this.refused.add(key)
       return answerOf(403)
     }
@@ -103,18 +107,31 @@ export class HubMcp {
     const origin = this.deps.origin()
     if (origin === undefined) return answerOf(503)
     try {
-      const headers = { ...Object.fromEntries(Object.entries(request.headers).filter(([name]) => FORWARD.includes(name.toLowerCase()))), [MACHINE_HEADER]: machine }
-      const response = await fetch(`${origin}${request.path}`, { method: request.method, headers, body: request.body, signal: AbortSignal.timeout(RELAY_TIMEOUT_MS) })
+      const headers = { ...Object.fromEntries(Object.entries(asked.headers).filter(([name]) => FORWARD.includes(name.toLowerCase()))), [MACHINE_HEADER]: machine }
+      const response = await this.send(`${origin}${asked.path}`, asked, headers)
       const back: Record<string, string> = {}
       for (const name of BACK) {
-        const value = response.headers.get(name)
-        if (value !== null) back[name] = value
+        const value = response.headers[name]
+        if (typeof value === 'string') back[name] = value
       }
-      return { status: response.status, headers: back, body: await response.text() }
+      const chunks: Buffer[] = []
+      for await (const chunk of response) chunks.push(chunk as Buffer)
+      return { status: response.statusCode ?? 502, headers: back, body: Buffer.concat(chunks).toString('utf8') }
     } catch (error) {
-      this.deps.log(`link: the hub's MCP gateway did not answer ${request.path}: ${errorReason(error)}`)
+      this.deps.log(`link: the hub's MCP gateway did not answer ${asked.path}: ${errorReason(error)}`)
       return answerOf(502)
     }
+  }
+
+  /**
+   * Over `node:http`, not `fetch`: undici gives up on an answer whose headers take over 300 s whatever the signal says,
+   * and the gateway sends its headers with the whole answer (BTN-2397).
+   */
+  private send(url: string, { method, body }: McpRequest, headers: Record<string, string>): Promise<IncomingMessage> {
+    return new Promise((resolve, reject) => {
+      const signal = AbortSignal.timeout(this.deps.timeoutMs ?? RELAY_TIMEOUT_MS)
+      request(url, { method, headers, agent: this.agent, signal }, resolve).on('error', (error) => reject(signal.aborted ? signal.reason : error)).end(body)
+    })
   }
 
   /**

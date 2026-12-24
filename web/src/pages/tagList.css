@@ -1,0 +1,222 @@
+/* A list setting as tags over one field that finds and adds (TagList.tsx). */
+.tag-list {
+  --tag-height: 26px;
+  --field-height: 36px;
+
+  min-width: 0;
+  margin-top: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  scroll-margin-top: calc(var(--header-height) + var(--space-16));
+}
+
+.tag-list--invalid {
+  border-color: var(--lamp-error);
+}
+
+/* A search keeps the height, and what it finds stands at the field. */
+.tag-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+}
+
+.tag-list__tags > [hidden] {
+  display: none;
+}
+
+.tag-list__tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: var(--tag-height);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  font-size: var(--text-13);
+}
+
+.tag-list--mono .tag-list__tag {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+.tag-list__tag:hover {
+  border-color: var(--fg-muted);
+}
+
+.tag-list__tag--same,
+.tag-list__tag:has(.tag-list__edit) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.tag-list__tag:has(.tag-list__edit[aria-invalid='true']) {
+  border-color: var(--lamp-error);
+  box-shadow: 0 0 0 1px var(--lamp-error);
+}
+
+.tag-list__text {
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-2) 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  cursor: text;
+}
+
+.tag-list__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.tag-list__remove .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tag-list__remove:hover {
+  background: color-mix(in srgb, var(--lamp-error) 14%, transparent);
+  color: var(--lamp-error);
+}
+
+.tag-list__edit {
+  min-width: 40px;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 10px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  field-sizing: content;
+}
+
+.tag-list__empty {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  line-height: var(--tag-height);
+}
+
+.tag-list__more,
+.tag-list__add {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: var(--text-13) var(--font);
+  cursor: pointer;
+}
+
+.tag-list__more {
+  height: var(--tag-height);
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+}
+
+.tag-list__add {
+  flex: none;
+  height: calc(var(--field-height) - 8px);
+  margin-right: var(--space-4);
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+}
+
+.tag-list__more:hover,
+.tag-list__add:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.tag-list__add:disabled {
+  color: var(--fg-muted);
+  cursor: default;
+}
+
+.tag-list__text:focus-visible,
+.tag-list__remove:focus-visible,
+.tag-list__more:focus-visible,
+.tag-list__add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tag-list__foot {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+}
+
+.tag-list__foot:has(.tag-list__input:focus) {
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tag-list__foot > .icon {
+  flex: none;
+  margin-left: 10px;
+  color: var(--fg-muted);
+}
+
+.tag-list__input {
+  flex: 1;
+  min-width: 0;
+  height: var(--field-height);
+  padding: 0 var(--space-8);
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: var(--text-14) var(--font);
+}
+
+.tag-list--mono .tag-list__input {
+  font-family: var(--mono);
+  font-size: var(--text-13);
+}
+
+.tag-list__input::placeholder {
+  color: var(--fg-muted);
+  opacity: 0.8;
+}
+
+@media (max-width: 760px) {
+  .tag-list {
+    --tag-height: 32px;
+    --field-height: 44px;
+  }
+
+  .tag-list__remove {
+    width: 32px;
+    height: 30px;
+  }
+
+  /* The 16 px a touch screen gives a field cut the Russian prompt beside its button. */
+  .tag-list__input::placeholder {
+    font: var(--text-13) var(--font);
+  }
+}

@@ -35,17 +35,32 @@ const TALLY = [
   // The chat microphone's model on the same connection (BTN-1391), read by the service itself.
   'TALLY_LLM_DICTATION_MODEL',
 ]
+/** The Google key of the chat microphone's live dictation (BTN-1532), read by the service itself. */
+export const DICTATION_KEY = 'EVEN_KEEL_DICTATION_KEY'
+/**
+ * The choices of Settings → Dictation and its own server for recordings (BTN-2379), read by the service itself. They
+ * stand beside the key and not in the database: an address and its key change in one write. `way` is how that server
+ * takes sound, found by the check.
+ */
+export const DICTATION = {
+  liveMode: 'EVEN_KEEL_DICTATION_LIVE_MODE',
+  recordingMode: 'EVEN_KEEL_DICTATION_RECORDING_MODE',
+  url: 'EVEN_KEEL_DICTATION_RECORDING_URL',
+  key: 'EVEN_KEEL_DICTATION_RECORDING_KEY',
+  model: 'EVEN_KEEL_DICTATION_RECORDING_MODEL',
+  way: 'EVEN_KEEL_DICTATION_RECORDING_WAY',
+} as const
 /** The Postgres of the state database (BTN-2161), read by the service at its start. */
 export const STATE_DB = ['EVEN_KEEL_DB_HOST', 'EVEN_KEEL_DB_PORT', 'EVEN_KEEL_DB_NAME', 'EVEN_KEEL_DB_USER', 'EVEN_KEEL_DB_PASSWORD']
 export const PAGE_TOKEN = 'EVEN_KEEL_TOKEN'
-const PLAIN = /_(URL|WORKSPACE|EMAIL|HOST|PORT|NAME|USER|MODEL)$/
+const PLAIN = /_(URL|WORKSPACE|EMAIL|HOST|PORT|NAME|USER|MODEL|MODE|WAY)$/
 
 /** A name that does not say it holds an address or a login is taken for a secret. */
 export const isSecret = (name: string): boolean => !PLAIN.test(name)
 
 /**
- * The `.env` credentials the page's "Access" tab offers: Tally's, the state database's, the page token and the README
- * badge's push secret (BTN-915, read by the service itself), each once with all its readers. The
+ * The `.env` credentials the page's "Access" tab offers: Tally's, dictation's, the state database's, the page
+ * token and the README badge's push secret (BTN-915, read by the service itself), each once with all its readers. The
  * trackers' and the CIs' credentials are their profiles' (`src/profiles/`), not variables.
  */
 export function secretCatalog(): SecretSpec[] {
@@ -57,6 +72,7 @@ export function secretCatalog(): SecretSpec[] {
     return spec.readers
   }
   for (const name of TALLY) add(name, ['env']).tally = true
+  for (const name of [DICTATION_KEY, ...Object.values(DICTATION)]) add(name, ['env'])
   for (const name of STATE_DB) add(name, ['env'])
   add(PAGE_TOKEN, ['env']).page = true
   add(BADGE_SECRET, ['env'])

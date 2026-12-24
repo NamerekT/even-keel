@@ -593,4 +593,24 @@ export const STEPS: readonly string[] = [
     closed     boolean not null
   );
   `,
+  // The size a browser shows an attached picture at (BTN-2255, `docs/trackers/builtin.md`, "The size of a picture"),
+  // pixels. Null — not read yet, as on every file from before; 0 — read, and the file has none.
+  `
+  alter table builtin_files add column width integer;
+  alter table builtin_files add column height integer;
+  `,
+  // Several people on one hub (BTN-2299, `docs/web/rights.md`): whether a person owns the hub, and the role of one who
+  // does not in each project. Everybody from before is an owner. A device token has no rights of its own any more: it
+  // acts with its person's.
+  `
+  alter table people add column owner boolean not null default false;
+  update people set owner = true;
+  alter table access_tokens drop column rights;
+  create table project_roles (
+    person_id  text not null references people (id) on delete cascade deferrable initially deferred,
+    project_id text not null,
+    role       text not null check (role in ('viewer', 'participant', 'lead')),
+    primary key (person_id, project_id)
+  );
+  `,
 ]

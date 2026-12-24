@@ -22,6 +22,7 @@ The variables in `:root` of `web/src/styles.css`; never a hex or `rgb()` in a pa
 | Who bills an account's connection: the stripe of its group (Nested group in [`blocks.md`](blocks.md)), aliases of series hues so both themes follow | `--owner-anthropic`, `--owner-openai`, `--owner-openrouter`, `--owner-zen`, `--owner-github`, `--owner-aws`, `--owner-google`, `--owner-microsoft` |
 | A neutral share (models, entry points) | `--tone-1`…`--tone-6` |
 | A band | `--warn-bg`/`--warn-fg`, `--error-bg`/`--error-fg` |
+| The fill under a piece of text a search found (`FoundText`, the search bar), mixed from the accent | `--found-bg` |
 | The shadow of a menu or a tip over the page, of a dialog, of a side drawer, of a window's head with the feed scrolled under it | `--shadow-popover`, `--shadow-dialog`, `--shadow-drawer`, `--shadow-head` |
 | The shadow of a card on its way up over the others (the chats list), deeper in the dark theme | `--shadow-raised` |
 | The dimming and the blur behind every modal (Modal in [`blocks.md`](blocks.md)) | `--scrim`, `--scrim-blur` |
@@ -88,6 +89,8 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 | `--motion-spin` | 0.8 s | a spinner turning |
 | `--motion-sway` | 2.4 s | the loader's boat rocking; its sea at half of it |
 | `--motion-tick` | 2 s | the minute hand of a delivering message's clock; its hour hand at twelve times it |
+| `--motion-glint` | 4 s linear | from one glint over the chat's turn line to the next; the pass itself takes 1.5–2.5 s of it by the width (`turnGlint.css`, BTN-2244) |
+| `--motion-turn` | 4 s | one round of the turn line's drawing, or two of a quicker one: the glint's rhythm (`turnDrawing.css`, BTN-2373) |
 | `--motion-night` | 0.8 s | the night sky fading in and out with unattended mode |
 | `--motion-keyboard` | 0.36 s | the chat window going along with the iPhone's keyboard, on a curve of its own |
 

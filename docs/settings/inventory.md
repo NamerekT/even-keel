@@ -39,6 +39,7 @@ database's rows keep (BTN-199). A cell gives what the key is; how its feature be
 | `chatSessions` | G | — an integer ≥ 1: project chat sessions a machine keeps up (BTN-1653, `docs/sessions/project-chats.md`) | page, hand | 3 |
 | `cliCheck` | G | — the service runs the live CLI check on a new CLI version and weekly (BTN-569, `docs/releases.md`, "The automatic run in the service") | page, hand | false: it spends the account's limits |
 | `switchOnLimit` | G | — "Go on where a limit is left": a task not launched yet leaves a machine whose limit is spent for one with limit left (BTN-996, `docs/machines/pool.md`, "Past a limit"); on only through the warning on provider terms | page (shown with more than one machine), hand | false: switching to another of one's own paid accounts on a limit is at the user's risk |
+| `claudeResets` | G | — "Show Claude's limit resets": the list of resets is asked for under Claude Code's name (BTN-2386, `docs/sessions/resets.md`, "Claude"); on only through the warning on the account's risk | page, hand | false: the provider may object to the request |
 | `allowedHosts` | G | — | page, hand | `[]` |
 | `machinesAddress` | G | — "Hub address for machines": the name or IP, `:port` when another is forwarded; set — the hub listens on `EVEN_KEEL_MACHINES_PORT` (BTN-1242, `docs/machines/elsewhere.md`, "Machines elsewhere") | page, hand | `null`: machines do not connect |
 | `memoryMirror` | G | — "Mirror repository": the address git pushes each project's memory repository to; refused with spaces, a leading `-` or a password in it (BTN-1649, `docs/sessions/memory.md`, "The mirror") | page, hand | `null`: no mirror |
@@ -133,6 +134,11 @@ feed's profile in `feed_profiles`. `version` is the schema version of a file of 
   `TALLY_LLM_DICTATION_MODEL` (the chat microphone's model, BTN-1391; read by the service on each recording),
   `EVEN_KEEL_URL`: the collector's, which can run against an external Postgres. Tally's own file stays its own; its
   prices are reference data, already loaded into its `model_prices` table.
+- **Dictation** — `EVEN_KEEL_DICTATION_KEY` (BTN-1532) and `EVEN_KEEL_DICTATION_LIVE_MODE`, `_RECORDING_MODE`,
+  `_RECORDING_URL`, `_RECORDING_KEY`, `_RECORDING_MODEL`, `_RECORDING_WAY` (BTN-2379), read by the service on each
+  dictation. Only the two keys are secrets; the rest stands beside them and not in the database, since an address and its
+  key must change in one write: the old key must never meet a new address. An unwritten mode is no migration but a
+  rule (`liveModeOf`, `recordingModeOf` in `src/dictation/modes.ts`): what is set decides, as before the modes.
 - **State that sits among settings** — `updates.dismissed` (the version whose toast was closed) and `notices.dismissed`
   (a banner's "Got it": its id to the stamp of what it said, BTN-759), both in `service_state`; a package's catalog
   entry, installs and the task pins of `state/packages.json`; the account pool's sign-ins in `state/account.json`.

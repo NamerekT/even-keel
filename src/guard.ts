@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import type { KeyTries } from './access/key-tries.js'
+import type { Rights } from './access/rights.js'
 import type { AccessToken } from './access/store.js'
 import { hookRouteOf } from './link/hooks.js'
 import { fail } from './notice/notice.js'
@@ -38,7 +39,11 @@ export interface DeviceBook {
   find(secret: string): AccessToken | undefined
   /** Notes the token was used now from this address. */
   seen(token: AccessToken, address: string): void
-  /** Issues a device a token of its own; `keyMark` — signed in with the owner key. */
+  /** The hub's first owner: a request let in with no device's token acts as them. */
+  readonly person: string
+  /** What the token's person may do now. */
+  rightsOf(token: AccessToken): Rights
+  /** Issues a device a token of its own, the first owner's; `keyMark` — signed in with the owner key. */
   signIn(entry: { device: string; address: string; keyMark: string | null }): Promise<{ token: AccessToken; secret: string }>
   /** An invitation turned the sign-in on (BTN-1656): without the key a proxy's name is asked as with it. */
   signInOn(): boolean
@@ -132,6 +137,8 @@ export interface Visitor {
   /** `false` — a visit: the page's files and the sign-in routes only. */
   signedIn: boolean
   device: AccessToken | undefined
+  /** What the visitor may do (BTN-2299): the device's person's; the hub's owner's without a device; nothing on a visit. */
+  rights: Rights
   /** Where the request came from: a proxy's on this machine is the first `X-Forwarded-For`. */
   address: string
   /** The guard's `probe`: not signed in, answered with `updateProbeOf` alone. */

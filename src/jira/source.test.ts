@@ -175,6 +175,12 @@ describe('Jira task source', () => {
     expect(remaining()).toBe(0)
   })
 
+  it('among given tasks asks for a whole page of the tasks not Done (BTN-2348)', async () => {
+    const { source, calls } = await connect([{ body: { issues: [] } }, PRIORITIES])
+    await source.search!('project-id', 'login', 20, false, ['ABC-3'])
+    expect(calls[2]!.body).toMatchObject({ jql: 'project = "ABC" AND summary ~ "login" AND statusCategory != Done ORDER BY updated DESC', maxResults: 100 })
+  })
+
   it('passes both validator messages and field errors through a refused Done transition, then retries', async () => {
     const before = { body: { fields: { status: PROGRESS } } }
     const transitions = { body: { transitions: [{ id: '31', name: 'Finish', to: DONE }] } }

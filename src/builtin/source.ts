@@ -119,11 +119,17 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       const closed = all.filter((task) => !open(task.status) && task.milestone !== null && milestones.has(task.milestone.name.toLocaleLowerCase()))
       return { tasks: [...live, ...closed].map(trackerTask), statuses: BUILTIN_STATUSES.map((status) => status.name) }
     },
-    async search(project, text, limit, descriptions = false) {
-      const number = numberIn(text, places[project]?.key)
+    async search(project, text, limit, descriptions = false, among) {
+      const key = places[project]?.key
+      const number = numberIn(text, key)
       // A key (`ABC-12`) names one task; a bare number may be a piece of a description too.
       const wide = descriptions && (number === null || String(number) === text.trim())
-      const found = await store.search([project], number === null ? text : String(number), { limit, descriptions: wide })
+      const wanted = among && new Set(among.map((id) => numberIn(id, key)))
+      const found = await store.search([project], number === null ? text : String(number), {
+        limit: wanted?.size ?? limit,
+        descriptions: wide,
+        ...(wanted && { skip: (task) => !wanted.has(task.number) }),
+      })
       return found.map((task) => ({ ...trackerTask(task), ...(wide && { description: task.description }) }))
     },
     async closedPage(project, open, { after, limit, uncounted = [] }) {
@@ -213,7 +219,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
         history: await store.history(task),
         attachments: (await listed(task)).map((file) => ({
           file: file.sha256, id: file.id, name: file.name, type: file.type, size: file.size, url: null, path: file.path,
-          ...(file.missing ? { missing: true as const } : {}),
+          ...(file.missing ? { missing: true as const } : (file.picture ?? {})),
         })),
         subtasks: (await store.children(task)).map((child) => subtaskRef(trackerTask(child))),
         ...(descendants.length === 0 ? {} : { descendants: descendants.map((each) => ({ id: names.name(each), estimate: each.estimate })) }),

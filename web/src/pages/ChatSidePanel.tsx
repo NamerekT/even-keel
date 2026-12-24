@@ -2,17 +2,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { MAX_LABEL } from '../../../src/browser/live.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
-import { FileIcon, CloseIcon, ExpandIcon, PlusIcon, PrevIcon, ShrinkIcon, SidePanelIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
+import { FileIcon, CloseIcon, ExpandIcon, PhotoIcon, PlusIcon, PrevIcon, ShrinkIcon, SidePanelIcon, StackIcon, StartIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
 import { tabId, type ChatTab } from './chatTabs.js'
 import { useCornerDrag } from './cornerDrag.js'
-import { newTab, useTabHost } from './liveTabs.js'
+import { forgetRefusal, newTab, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
+import { DropZone, TileLiftContext, useTileDrag, type Carry } from './useTileDrag.js'
 
 /** A tab's content has its size for this long, ms: only then the tab hears of it. */
 const SIZE_MS = 150
@@ -53,8 +54,10 @@ export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: 
   useMiniFocus(frame, panel)
   useStrayEscape(panel)
   const drag = useCornerDrag(full, place.corner, (corner) => panel.setPlace({ ...place, corner }), '.session-window__body > .panel__head')
+  const { lift, carry } = useTileDrag(frame, panel, narrow)
 
   return (
+    <TileLiftContext.Provider value={lift}>
     <div
       ref={frame}
       className={`transcript__frame${there ? ' transcript__frame--paneled' : ''}${full ? ' transcript__frame--full' : ''}${folded ? ' transcript__frame--folded' : ''}`}
@@ -67,9 +70,11 @@ export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: 
         {children}
       </div>
       {there && !narrow && !full && <PanelEdge panel={panel} />}
-      {there && <SidePanel panel={panel} narrow={narrow} active={active} onClose={onClose} />}
+      {there && <SidePanel panel={panel} narrow={narrow} active={active} carry={shown ? carry : null} onClose={onClose} />}
       <ChatBubble panel={panel} news={news} />
+      {carry !== null && !shown && (['left', 'right'] as const).map((side) => <DropZone key={side} at={side} over={carry.target?.side === side} label={t.session.chat.beside.drop[side]} />)}
     </div>
+    </TileLiftContext.Provider>
   )
 }
 
@@ -152,14 +157,24 @@ function PanelEdge({ panel: { place, setPlace } }: { panel: ChatPanelState }) {
 
 const percent = (share: number) => String(Math.round(share * 100))
 
-function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: ChatTab; onClose: () => void }) {
+function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { active: ChatTab; carry: Carry | null; onClose: () => void }) {
   const text = t.session.chat.beside
   const View = tabViews[active.kind]
   const id = tabId(active)
   const [rename, setRename] = useState<((name: string) => void) | null>(null)
   const takeRename = useCallback((next: ((name: string) => void) | null) => setRename(() => next), [])
+  const host = useTabHost()
+  const close = (closed: string) => {
+    const tab = panel.tabs.find((each) => tabId(each) === closed)
+    panel.close(closed)
+    if (tab?.kind !== 'page' || host === null || host.session === '') return
+    // It never opened, and the browser may have the agent's own tab of that name.
+    if (takeRefusal(host.session, tab.ref) !== null) forgetRefusal(host.session, tab.ref)
+    else void tabWays.close(host.session, tab.ref).catch(() => {})
+  }
+  const strip = { has: (each: string) => panel.tabs.some((tab) => tabId(tab) === each), add: panel.add }
   const { side } = panel.place
-  const size = panel.full ? text.shrink : text.expand
+  const size =panel.full ? text.shrink : text.expand
   return (
     <aside className="side-panel" aria-label={text.panel} inert={panel.leaving}>
       <header className="side-panel__head">
@@ -169,7 +184,7 @@ function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: Ch
           </button>
         )}
         <div className="side-panel__strip">
-          <TabStrip panel={panel} active={id} rename={rename} />
+          <TabStrip panel={panel} active={id} rename={rename} carry={carry} onClose={close} />
           <NewTabButton panel={panel} />
         </div>
         {!narrow && (
@@ -197,8 +212,9 @@ function SidePanel({ panel, narrow, active, onClose }: PanelProps & { active: Ch
         )}
       </header>
       <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
-        {View !== undefined && <View key={id} tab={active} onClose={() => panel.close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} />}
+        {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
       </div>
+      {carry !== null && <DropZone at="panel" over={carry.target !== null} label={carry.there === null ? text.drop.panel : text.drop.there} />}
     </aside>
   )
 }
@@ -257,14 +273,33 @@ function TabNameField({ name, onDone }: { name: string; onDone: (name: string | 
   )
 }
 
+function iconOf({ kind, media }: ChatTab) {
+  if (kind !== 'media') return kind === 'page' ? WebPageIcon : FileIcon
+  if (media !== undefined && media.length > 1) return StackIcon
+  return media?.[0]?.kind === 'video' ? StartIcon : PhotoIcon
+}
+
+/** Scrolls the strip as little as shows the whole tab. */
+function bringTab(box: HTMLElement | null, selector: string): HTMLElement | null {
+  const item = box?.querySelector<HTMLElement>(selector) ?? null
+  if (box === null || item === null) return null
+  const left = item.offsetLeft
+  if (left < box.scrollLeft) box.scrollLeft = left
+  else if (left + item.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left + item.offsetWidth - box.clientWidth
+  return item
+}
+
 interface StripProps {
   panel: ChatPanelState
   active: string
   /** Gives the active tab a person's name; `null` — it takes none now. */
   rename: ((name: string) => void) | null
+  /** A tile carried over the page: the strip shows its place, or the tab that has it already. */
+  carry: Carry | null
+  onClose: (id: string) => void
 }
 
-function TabStrip({ panel, active, rename }: StripProps) {
+function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
   const [naming, setNaming] = useState<string | null>(null)
   const strip = useRef<HTMLDivElement>(null)
   /** The focus stood in the strip as a tab was closed: it goes to the tab that took its place. */
@@ -274,19 +309,23 @@ function TabStrip({ panel, active, rename }: StripProps) {
   useEffect(() => (strip.current === null ? undefined : sidewaysWheel(strip.current)), [])
 
   useLayoutEffect(() => {
-    const box = strip.current
-    const item = box?.querySelector<HTMLElement>('.panel-tab--on')
-    if (box == null || item == null) return
-    const left = item.offsetLeft
-    if (left < box.scrollLeft) box.scrollLeft = left
-    else if (left + item.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left + item.offsetWidth - box.clientWidth
+    const item = bringTab(strip.current, '.panel-tab--on')
+    if (item === null) return
     if (refocus.current) item.querySelector<HTMLElement>('[role=tab]')?.focus({ preventScroll: true })
     refocus.current = false
   }, [active, tabs.length])
 
+  const found = carry?.there ?? null
+  useLayoutEffect(() => {
+    if (found !== null) bringTab(strip.current, '.panel-tab--found')
+  }, [found])
+  const drop = carry?.target?.side === undefined ? carry?.target?.at : undefined
+  const mark = (id: string, index: number) =>
+    id === found ? ' panel-tab--found' : drop === index ? ' panel-tab--before' : drop === tabs.length && index === tabs.length - 1 ? ' panel-tab--after' : ''
+
   const close = (id: string) => {
     refocus.current = strip.current?.contains(document.activeElement) ?? false
-    panel.close(id)
+    onClose(id)
   }
   const onKeyDown = (event: KeyboardEvent) => {
     const now = tabs.findIndex((each) => tabId(each) === active)
@@ -303,14 +342,15 @@ function TabStrip({ panel, active, rename }: StripProps) {
 
   return (
     <div ref={strip} className="side-panel__tabs" role="tablist" aria-label={t.session.chat.beside.panel} onKeyDown={onKeyDown}>
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const id = tabId(tab)
         const on = id === active
+        const Icon = iconOf(tab)
         return (
           <div
             key={id}
             role="presentation"
-            className={`panel-tab${on ? ' panel-tab--on' : ''}`}
+            className={`panel-tab${on ? ' panel-tab--on' : ''}${mark(id, index)}`}
             onMouseDown={(event) => {
               // The middle button's scroll of the browser.
               if (event.button === 1) event.preventDefault()
@@ -344,7 +384,7 @@ function TabStrip({ panel, active, rename }: StripProps) {
                   onClick={() => panel.pick(id)}
                   onDoubleClick={() => on && rename !== null && setNaming(id)}
                 >
-                  {tab.kind === 'page' ? <WebPageIcon /> : <FileIcon />}
+                  <Icon />
                   <span className="panel-tab__title">{tab.title}</span>
                 </button>
               </Tipped>

@@ -4,17 +4,19 @@ import { useLocation, useMatch, useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useHotkey, useHotkeyLayout } from '../hotkeys/useHotkeys.js'
-import { language, say, t } from '../i18n/index.js'
+import { language, t } from '../i18n/index.js'
 import { useMachineFilter } from '../layout/MachineFilter.js'
 import { cardAddress } from '../pages/OpenCard.js'
 import { projectLabel, projectOfPath, projectPath } from '../state.js'
-import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon, TextIcon } from '../ui/icons.js'
+import { ChatIcon, ClockIcon, CloseIcon, GridIcon, ProjectsIcon, SearchIcon, ServerIcon, SlidersIcon, StackIcon } from '../ui/icons.js'
 import { grouped, markOf, needlesOf, ranked, type Hit, type Kind } from './match.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { FIRST, pickedIndex, stepped } from './picked.js'
 import { readRecent, usePageChats, withRecent, writeFound, writeRecent } from './pageStore.js'
 import { startAtTop } from './jump.js'
-import { describable, withRemote, type RemoteAnswer } from './remote.js'
+import { DescriptionsSwitch } from './DescriptionsSwitch.js'
+import { describable, withRemote } from './remote.js'
+import { TrackerLine } from './TrackerLine.js'
 import { useDescriptionsSwitch, useKeptFound, useRemoteTasks } from './useRemote.js'
 import { activeIds, changedIds, idleGroups, launchedIds } from './idle.js'
 import { hitsOf, inScope, scopeOf, SOURCES, type Scope } from './sources.js'
@@ -249,19 +251,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
             spellCheck={false}
             autoComplete="off"
           />
-          {describes && (
-            <button
-              type="button"
-              className="search__switch"
-              aria-pressed={descriptions}
-              aria-label={t.search.descriptions}
-              title={t.search.descriptions}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setDescriptions(!descriptions)}
-            >
-              <TextIcon />
-            </button>
-          )}
+          {describes && <DescriptionsSwitch on={descriptions} onChange={setDescriptions} title={t.search.descriptions} />}
           <kbd className="search__esc">Esc</kbd>
         </div>
         {scope?.kind !== 'settings' && (
@@ -408,27 +398,6 @@ function Snippet({ snippet, needles }: { snippet: string | null; needles: readon
       {!holds && <span className="search__where">{t.search.inDescription}</span>}
       {snippet !== null && marked(snippet, needles)}
     </span>
-  )
-}
-
-/** The trackers' line under the page's tasks: a spinner while the query waits, then why a tracker found nothing. */
-function TrackerLine({ remote }: { remote: RemoteAnswer }) {
-  if (remote.waiting) {
-    return (
-      <div className="search__wait" role="status">
-        <span className="search__spinner" aria-hidden="true" />
-        {t.search.searching}
-      </div>
-    )
-  }
-  return (
-    <>
-      {remote.notices.map((notice) => (
-        <div key={JSON.stringify(notice)} className="search__notice" role="status">
-          {say(notice)}
-        </div>
-      ))}
-    </>
   )
 }
 

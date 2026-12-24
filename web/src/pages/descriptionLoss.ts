@@ -2,7 +2,7 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
-/** What the visual editor would drop from a description: raw HTML, footnotes, pictures, or something else. */
+/** What the visual editor would drop from a description: raw HTML, footnotes, a picture inside a link or styled text, or something else. */
 export type PreviewLoss = 'html' | 'footnote' | 'image' | 'other'
 
 interface MdNode {
@@ -17,9 +17,10 @@ const KIND: Record<string, PreviewLoss> = {
   html: 'html',
   footnoteReference: 'footnote',
   footnoteDefinition: 'footnote',
-  image: 'image',
-  imageReference: 'image',
 }
+
+/** The editor sets no link and no style on a picture. */
+const STYLED = new Set(['link', 'strong', 'emphasis', 'delete'])
 
 /**
  * The text's tree as it reads, not as it is typed: positions, list looseness and the choice of markers (`*` or `-`,
@@ -45,7 +46,11 @@ function meaning(markdown: string): MdNode {
       const target = definitions.get(String(node.identifier))
       if (target !== undefined) return clean({ type: 'link', url: target.url, title: target.title, children: node.children })
     }
-    if (node.type === 'link' && out.title === undefined) out.title = null
+    if (node.type === 'imageReference') {
+      const target = definitions.get(String(node.identifier))
+      if (target !== undefined) return clean({ type: 'image', url: target.url, title: target.title, alt: node.alt })
+    }
+    if ((node.type === 'link' || node.type === 'image') && out.title === undefined) out.title = null
     if (node.children !== undefined) {
       const children: MdNode[] = []
       for (const child of node.children) {
@@ -62,10 +67,11 @@ function meaning(markdown: string): MdNode {
   return clean(tree)!
 }
 
-function kindsIn(node: MdNode, found: Set<PreviewLoss>): Set<PreviewLoss> {
+function kindsIn(node: MdNode, found: Set<PreviewLoss>, styled = false): Set<PreviewLoss> {
   const kind = KIND[node.type]
   if (kind !== undefined) found.add(kind)
-  node.children?.forEach((child) => kindsIn(child, found))
+  if (node.type === 'image' && styled) found.add('image')
+  node.children?.forEach((child) => kindsIn(child, found, styled || STYLED.has(node.type)))
   return found
 }
 

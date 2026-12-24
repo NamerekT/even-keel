@@ -58,6 +58,17 @@ export interface SecretRequestCard extends SecretAsk {
   forProject?: true
 }
 
+/** A request the person answered, for a session whose turn may have ended (`LateAnswers`, BTN-2401). */
+export interface SecretAnswer {
+  id: string
+  caller: SecretCaller
+  /** Every name the session asked for, those kept already too. */
+  results: SecretResult[]
+  forPackage: boolean
+  /** A call was held for it: the hub does not see one its agent has given up on. */
+  held: boolean
+}
+
 export interface SecretRequestsDeps {
   /** The chain runs unattended: a task's session has nobody to ask. */
   unattended: () => boolean
@@ -99,6 +110,8 @@ const keptAs = (available: KeptSecretView[], ask: SecretAsk, field: SecretField)
  */
 export class SecretRequests {
   private readonly requests = new Map<string, Request>()
+  /** Told of each answer as it is given; set once the sessions can be reached (`wireLateAnswers`). */
+  onAnswer?: (answer: SecretAnswer) => void
 
   constructor(private readonly deps: SecretRequestsDeps) {}
 
@@ -207,8 +220,26 @@ export class SecretRequests {
     request.outcomes = new Map(results.map((each) => [each.name, each]))
     request.at = this.now()
     for (const { name, outcome } of results) this.deps.log(`secrets: ${name} for ${whoOf(request.card)} ${outcome}`)
-    for (const wake of request.wake) wake()
+    const { card, names, kept, wake } = request
+    this.onAnswer?.({
+      id: card.id,
+      caller: { project: card.project, task: card.task, chat: card.chat },
+      results: names.map((name) => kept.find((each) => each.name === name) ?? request.outcomes!.get(name) ?? { name, outcome: 'declined' }),
+      forPackage: card.package !== undefined,
+      held: wake.size > 0,
+    })
+    for (const each of wake) each()
     this.deps.changed()
+  }
+
+  /** Whether the request's answer still waits for a call to take it. */
+  unclaimed(id: string): boolean {
+    return this.requests.get(id)?.outcomes !== undefined
+  }
+
+  /** The session got the answer another way: no later call is to take it. */
+  taken(id: string): void {
+    if (this.unclaimed(id)) this.requests.delete(id)
   }
 
   private until(request: Request, signal?: AbortSignal): Promise<void> {

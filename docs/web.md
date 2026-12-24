@@ -24,6 +24,7 @@ The area is split by subtopic, a file each in `docs/web/`: read this table, then
 | [`milestones.md`](web/milestones.md) | Milestone order; the built-in tracker's milestone table, components and labels |
 | [`transfers.md`](web/transfers.md) | Moving a project off the built-in tracker and onto it; the "Transfers" reports |
 | [`sign-in.md`](web/sign-in.md) | Sign-in to the page: who is asked, passkeys, the owner key, device tokens and their revoke |
+| [`rights.md`](web/rights.md) | People and what each may do: owners, roles by project, actions, the one check, declaring a new route |
 | [`setup.md`](web/setup.md) | The first run's setup: its steps, the wizard frame, where it stopped |
 | [`project-wizard.md`](web/project-wizard.md) | The project wizard: cards, the check, Claude Code's trust, a project without git, removal |
 | [`wizard-repository.md`](web/wizard-repository.md) | The wizard's repository field, clones and folders; the creation job and its window |

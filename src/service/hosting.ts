@@ -67,6 +67,8 @@ import { checkMoves } from '../chain/moves.js'
 import { profilesControl } from '../profiles/control.js'
 import { disabledNotice } from '../profiles/service.js'
 import { archiveOf, outsideArchiveOf, outsideOf, taskHistory } from './hosting-state.js'
+import { LiveDictations } from '../dictation/live.js'
+import { DictationSetup } from '../dictation/setup.js'
 import { Dictation } from '../dictation/transcribe.js'
 import { createMenuSource } from '../sessions/menuSource.js'
 import { withinWindow } from '../stats/checkpoint.js'
@@ -80,6 +82,7 @@ import { hulyClient } from '../huly/client.js'
 import { taskControl } from '../tracker/control.js'
 import { runsAsService } from '../updates/control.js'
 import type { ServiceContext } from '../service.js'
+import { placesOf, projectOfSession, type PlacesDeps } from './places.js'
 import { builtinControl, builtinPlaces } from '../builtin/control.js'
 import { BuiltinExports } from '../builtin/export.js'
 import { connectExportTarget } from '../tracker/export-target.js'
@@ -227,6 +230,16 @@ export { applyGuard, rebind, wireConfigStore } from './hosting-live.js'
 
 export function wireServer(ctx: HostingContext): import("http").Server<typeof import("http").IncomingMessage, typeof import("http").ServerResponse> {
   const transcripts = ctx.machineLink.transcripts
+  const placesDeps: PlacesDeps = {
+    readers: () => ctx.readers(),
+    configuredProject: ctx.configuredProject,
+    nowOf: (task) => ctx.formerNames.nowOf(task),
+    launches: () => ctx.launches,
+    nameOf: (sessionId) => ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.task,
+    chats: ctx.projectChats,
+    secrets: () => ctx.secretRequests.cards(),
+    consents: () => ctx.machineLink.consents.cards(),
+  }
   // A file the machine read, as the page's answer streams it: a large one by its parts, from the session's machine.
   const taskFileOf = (sessionId: string, file: CarriedFile | undefined, signal: AbortSignal | undefined): TaskFile | undefined =>
     file === undefined ? undefined : carriedTaskFile(file, (ref, offset, length) => transcripts.filePart(sessionId, ref, offset, length, signal))
@@ -402,6 +415,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     version: installed(root).version,
     now: () => Date.now(),
   })
+  const dictation = new Dictation(() => ctx.db)
   return createEvenKeelServer({
     cli: ctx.cliCopies,
     hulyClient,
@@ -711,6 +725,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       },
       show: (sessionId, file) => ctx.machineLink.showFile(sessionId, file),
       open: (sessionId, name, url) => ctx.machineLink.openTab(sessionId, name, url),
+      close: (sessionId, name) => ctx.machineLink.closeTab(sessionId, name),
       install: (sessionId) => ctx.machineLink.installBrowser(sessionId),
     },
     inboxFile: async (sessionId, name, signal) => taskFileOf(sessionId, await transcripts.inboxFile(sessionId, name, signal), signal),
@@ -763,9 +778,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       }
     },
     gates: (sessionId) => {
-      const run = handoffsOf(ctx.launches, sessionId)
-      const named = run === undefined ? ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)?.task : undefined
-      const project = run?.project ?? ctx.projectChats.projectOf(sessionId, isChatName(named) ? named : undefined)
+      const project = projectOfSession(placesDeps, sessionId)
       return project === undefined ? undefined : projectGates(ctx.configStore.current, project)
     },
     outsiderFiles: (sessionId, files) => {
@@ -832,8 +845,16 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     builtinExports,
     builtinImports,
     chats: ctx.projectChats,
+    places: placesOf(placesDeps),
     chatMenu: createMenuSource({ config: () => ctx.configStore.current, packages: ctx.packages, globalDir: ctx.homes.global.dir, trim: () => ctx.dispatcher.state.trimTools, git: runGit, branchOf: ctx.branchOf, chatPackages: (chat) => ctx.projectChats.packagesOf(chat) }),
-    dictation: new Dictation(() => ctx.db),
+    dictation,
+    dictationLive: new LiveDictations(() => ctx.db, dictation),
+    dictationSetup: new DictationSetup({
+      update: (values) => {
+        ctx.secrets.update(values)
+        console.log(`page: ${Object.keys(values).join(', ')} are written`)
+      },
+    }),
     backup: ctx.backups,
     configConflicts: ctx.memory,
     machines: ctx.machineLink.network,

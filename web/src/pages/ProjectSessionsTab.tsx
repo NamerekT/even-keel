@@ -24,7 +24,8 @@ import { standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
 import type { Value } from './settingsDraft.js'
 import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, ShareStrip, sharesOf, sharesText, SwitchField } from './settingsParts.js'
-import { ListTable } from './settingsTable.js'
+import { TagList } from './TagList.js'
+import { tagsOf } from './tagRows.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
@@ -175,8 +176,8 @@ export function ProjectSessionsTab({
           const key = list === 'own' ? 'browserOwn' : 'browserAllowed'
           return (
             <div key={key} className={marks.box(key)}>
-              <FieldHead label={t.settings.browser[list]} hint={t.settings.browser[`${list}Hint`]} mark={marks.note(key)} />
-              <ListTable field={key} label={t.settings.browser[list]} value={text(key)} add={t.settings.browser.add} empty={t.settings.browser[`${list}Empty`]} mono onChange={(value) => edit(key, value)} />
+              <FieldHead label={t.settings.browser[list]} hint={t.settings.browser[`${list}Hint`]} count={tagsOf(text(key)).length} mark={marks.note(key)} />
+              <TagList field={key} label={t.settings.browser[list]} value={text(key)} add={t.settings.browser.add} empty={t.settings.browser[`${list}Empty`]} mono invalid={errorOf(key) !== null} onChange={(value) => edit(key, value)} />
               {notes(key)}
             </div>
           )

@@ -232,6 +232,96 @@
   overflow-x: auto;
 }
 
+/* A picture in the text (`descriptionPicture.ts`). Lower than in the card: a tall screenshot would fill the whole box. */
+.description__picture {
+  --picture-height: 320px;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: var(--radius-small);
+  vertical-align: bottom;
+}
+
+.description__picture .markdown__picture {
+  display: block;
+}
+
+.description__picture .markdown__picture[width] {
+  width: min(var(--natural-width), var(--picture-height) * var(--ratio));
+}
+
+/* The box is as wide as its content, so the card's share of 100% comes to nothing here. */
+.description__picture .markdown__picture--loading:not([width]) {
+  width: 320px;
+}
+
+.description__picture-name {
+  display: none;
+  align-items: center;
+  gap: var(--space-6);
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-muted);
+  font-size: var(--text-13);
+}
+
+.description__picture-name svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.description__picture-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.description__picture--named .description__picture-name {
+  display: flex;
+}
+
+.description__picture.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A phone's editor is a few lines high: a thumbnail beside the name leaves room for the text. */
+@media (max-width: 760px) {
+  .description__picture:not(.description__picture--named) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    box-sizing: border-box;
+    padding: var(--space-2) var(--space-8) var(--space-2) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+    vertical-align: middle;
+  }
+
+  .description__picture:not(.description__picture--named) .markdown__picture {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-small);
+    object-fit: cover;
+  }
+
+  .description__picture:not(.description__picture--named) .description__picture-name {
+    display: flex;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .description__picture:not(.description__picture--named) .description__picture-name svg {
+    display: none;
+  }
+}
+
 .description__foot,
 .description__kept-head {
   display: flex;

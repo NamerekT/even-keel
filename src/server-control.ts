@@ -172,9 +172,9 @@ export interface TaskControl {
   known(tasks: string[]): Promise<string[]>
   /**
    * The search bar's tasks beyond the page (BTN-2085): one request to each tracker of `project`, or of every project for
-   * `null`; `descriptions` — the descriptions too (BTN-2096).
+   * `null`; `descriptions` — the descriptions too (BTN-2096); `among` — only these tasks (BTN-2348).
    */
-  search(text: string, project: string | null, descriptions?: boolean): Promise<TaskSearch>
+  search(text: string, project: string | null, descriptions?: boolean, among?: string[]): Promise<TaskSearch>
   /** Reads the project's tasks from its tracker now, out of turn. */
   refresh(project: string): Promise<void>
 }
@@ -344,6 +344,8 @@ export interface TallyControl {
 export interface ServerDeps {
   /** The page's sign-in, `/api/auth/*` (BTN-1619); without it those routes answer 404. */
   access?: AccessControl
+  /** Which project a request is about, for the check of a person's role in it (BTN-2299); without it only an owner passes there. */
+  places?: import('./access/needs.js').Places
   cli?: { download(agent: string, source: 'checked' | 'latest'): void; system(agent: string): void; checked(agent: string): void; check(): Promise<void> }
   /** The Huly client installed on demand (BTN-666): "Retry" after a failed install. */
   hulyClient?: { install(): void }
@@ -466,8 +468,12 @@ export interface ServerDeps {
    * `task` null — a project chat's, `chat` its id for its own choice of packages (BTN-1716). Without it, none.
    */
   chatMenu?: (project: string, task: string | null, chat: string | null, agent?: string) => Promise<import('./sessions/commands.js').MenuEntry[]>
-  /** The chat microphone's recordings to text through LiteLLM (BTN-1391); without it `dictation/transcribe` is refused. */
+  /** Settings → Dictation (BTN-2379); without it `dictation/setup` is refused and no models are listed. */
+  dictationSetup?: import('./server-dictation.js').DictationSetupRoutes
+  /** The chat microphone's recordings to text through a model (BTN-1391); without it `dictation/transcribe` is refused. */
   dictation?: Pick<import('./dictation/transcribe.js').Dictation, 'transcribe'>
+  /** Dictation whose words come as they are said, through Google (BTN-1532); without it its routes are refused. */
+  dictationLive?: import('./server-dictation.js').LiveDictationRoutes
   launches: () => unknown
   /**
    * What the state leaves out (BTN-1256): the whole event log, a task's every run and session, and a page of the

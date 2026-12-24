@@ -42,6 +42,7 @@ import { TabHost, useHostedTabs } from './liveTabs.js'
 import './panelKinds.js'
 import { ChatPanelOpen, useChatPanel } from './useChatPanel.js'
 import { fileName } from './feedLine.js'
+import { ChatMedia, focusMedia, mediaTab } from './chatMedia.js'
 import { ChatFiles, sentFile, sharedFile, type ChatFilesState } from './feedFiles.js'
 import { useOpenFile } from './useOpenFile.js'
 import { ChatPlaces, ChatPlacesLink } from './chatPlaces.js'
@@ -49,6 +50,7 @@ import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
 import { answeredAsks, type Echo } from './composerHold.js'
 import { MediaViewer } from './MediaViewer.js'
+import { withPeers } from './latePeers.js'
 import { limitStops, withLimitStops } from './limitStops.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
@@ -59,6 +61,7 @@ import { FootLine, HandoverLoader, TaskToggle, WindowTitle } from './TranscriptP
 import { useSignInEntry } from './SignInCard.js'
 import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnSession } from './turnPhase.js'
+import { turnDrawing } from './turnDrawings.js'
 import { TurnLine, turnLineShown, useTurnOver, useTurnPhase } from './TurnLine.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -276,7 +279,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     () =>
       transcriptMedia(
         all ?? [],
-        { image: (tool, index) => urls.current.imageUrl(holderOf(tool), tool, index), file: (name) => urls.current.sentFileUrl(holderOf(name), name), shared, local: localPictures.get },
+        { image: (tool, index) => urls.current.imageUrl(holderOf(tool), tool, index), file: (name) => urls.current.sentFileUrl(holderOf(name), name), shared, local: localPictures.get, holder: holderOf },
         t.session.chat.picture,
       ),
     [all, holderOf, shared, localPictures],
@@ -348,6 +351,13 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   useChatViewport(dialogRef, narrow)
   const project = chat?.project ?? task?.project
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
+  const viewBeside = (index: number) => {
+    const tab = mediaTab([media.items[index]!])
+    if (tab === null) return
+    side.open(tab)
+    setViewing(null)
+    focusMedia(dialogRef.current)
+  }
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
@@ -492,7 +502,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           }
         } else if (from === 0 || found.lines.length > 0 || found.took !== undefined || found.ended !== undefined) {
           count.current = from + found.lines.length
-          setLines((current) => (from === 0 || current == null ? found.lines : [...withEnded(withTook(current, found.took), found.ended), ...found.lines]))
+          setLines((current) => (from === 0 || current == null ? found.lines : [...withPeers(withEnded(withTook(current, found.took), found.ended), found.peers), ...found.lines]))
         }
         const queued = found?.turn?.queued
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
@@ -603,7 +613,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const placed = useMemo(() => ({ ...stops, inTurn }), [stops, inTurn])
   const turnLine = turnLineShown(phase) && (
     <CommandStopContext.Provider value={placed}>
-      <TurnLine phase={phase} command={command} call={called} />
+      <TurnLine phase={phase} drawing={turnDrawing(phase, lines ?? [], feedChecks)} command={command} call={called} />
     </CommandStopContext.Provider>
   )
 
@@ -631,6 +641,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       <TabHost.Provider value={tabHost}>
       <ChatFiles.Provider value={chatFiles}>
       <ChatPanelOpen.Provider value={side.open}>
+      <ChatMedia.Provider value={lines === undefined && error === null ? null : media.items}>
       <ChatPlacesLink.Provider value={places}>
       <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
         {panelShown && (
@@ -845,11 +856,12 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         </div>
       </ChatFrame>
       </ChatPlacesLink.Provider>
+      </ChatMedia.Provider>
       </ChatPanelOpen.Provider>
       </ChatFiles.Provider>
       </TabHost.Provider>
       {viewed >= 0 && (
-        <MediaViewer items={media.items} index={viewed} onIndex={view} onClose={() => setViewing(null)} />
+        <MediaViewer items={media.items} index={viewed} onIndex={view} onClose={() => setViewing(null)} onBeside={viewBeside} />
       )}
     </dialog>
   )

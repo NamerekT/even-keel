@@ -283,6 +283,10 @@ export const sessionEn = {
       /** `time` — how long it has recorded, `m:ss`. */
       recording: (time: string) => `Recording, ${time}: press to stop and transcribe`,
       transcribing: 'Transcribing the recording…',
+      /** Live dictation: the words come as they are said. */
+      opening: 'Turning the microphone on…',
+      live: (time: string) => `Listening, ${time}: press to stop`,
+      finishing: 'Writing the last words…',
     },
     drop: 'Drop the files to attach them',
     cold: {
@@ -384,6 +388,24 @@ export const sessionEn = {
       shrink: 'Back beside the chat',
       fold: 'Fold the chat into a bubble',
       unfold: 'Open the chat',
+      pictures: counted('picture', 'pictures'),
+      drop: {
+        left: 'Open on the left',
+        right: 'Open on the right',
+        panel: 'Open beside the chat',
+        there: 'Already open: go to its tab',
+        hint: (mod: string) => `Drag or ${mod}+click to open beside the chat`,
+        groupHint: (mod: string) => `Drag or ${mod}+click to open them all beside the chat`,
+        fileHint: 'Press or drag to open beside the chat',
+      },
+      media: {
+        unshowable: 'The browser cannot show this file',
+        play: 'Play',
+        pause: 'Pause',
+        mute: 'Turn the sound off',
+        unmute: 'Turn the sound on',
+        position: 'Position in the video',
+      },
       news: counted('new message', 'new messages'),
       waits: { question: 'A question waits for your answer', permission: 'A command waits for your permission', secret: 'A request for a secret waits for your answer', consent: 'The browser waits for your permission' },
     },

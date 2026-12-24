@@ -1,5 +1,5 @@
 import { StringDecoder } from 'node:string_decoder'
-import type { AccountWatcherOptions, Known, Running } from './watcher-options.js'
+import type { AccountAgent, AccountWatcherOptions, Known, Running } from './watcher-options.js'
 import { TerminalScreen } from '../terminal-screen.js'
 import { NO_SIGN_IN, SIGN_INS } from '../agent/providers.js'
 import { fail, notice, NoticeError, noticeOf, sameNotice, type Notice } from '../notice/notice.js'
@@ -560,7 +560,7 @@ export class AccountWatcher {
     if (known !== undefined && verdict.organization !== undefined && verdict.organization !== known) {
       throw fail('account.keyOtherOrganization', { agent: home.agent })
     }
-    this.options.homes.replaceApiKey(home, next)
+    if ((await this.options.agentOf(home).replaceKey?.(home, next)) !== true) this.options.homes.replaceApiKey(home, next)
     this.noteKey(key, verdict)
     await this.refresh()
   }
@@ -905,19 +905,32 @@ export class AccountWatcher {
 
   /**
    * Another account signed in to the folder (EKR-183): signed out, which also clears a Keychain item, and the folder's
-   * own sign-in files put back as they were. Signed in in a `renewal` folder, the folder itself was never touched.
+   * own sign-in files put back as they were. Signed in in a `renewal` folder, the folder itself was never touched. An
+   * agent that takes the sign-in back itself (`undoLogin`) is left to it, its failure included: signing the folder out
+   * would drop the account's own sign-in, which no file brings back there.
    */
   private async refusedOther(running: Running, own: NonNullable<Running['own']>): Promise<boolean> {
     const agent = this.options.agentOf(running.home)
     const at = running.renewal ?? running.home
     const refused = otherSignIn(own.identity, await agent.authStatus(at))
     if (refused === undefined) return false
-    await agent.logout(at).catch((error: unknown) => this.options.onError(error))
-    if (running.renewal === undefined) this.options.homes.putBackSignIn(own.copy)
+    if (!(await this.undone(agent, at))) {
+      await agent.logout(at).catch((error: unknown) => this.options.onError(error))
+      if (running.renewal === undefined) this.options.homes.putBackSignIn(own.copy)
+    }
     if (this.running === running) this.logEnd(`refused: another account signed in, the folder ${running.renewal === undefined ? 'put back' : 'kept'}`)
     this.fail(running, refused)
     void this.refresh()
     return true
+  }
+
+  private async undone(agent: AccountAgent, home: AccountHome): Promise<boolean> {
+    try {
+      return (await agent.undoLogin?.(home)) === true
+    } catch (error) {
+      this.options.onError(error)
+      return true
+    }
   }
 
   private logEnd(ending: string): void {

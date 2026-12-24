@@ -220,6 +220,38 @@ describe('SecretsMcp (BTN-2075)', () => {
   })
 })
 
+describe('onAnswer (BTN-2401)', () => {
+  it('tells of an answer with every name asked for and whether a call was held', async () => {
+    const { requests: r } = requests({ waitMs: 10_000, available: () => [{ name: 'mail-login', scope: 'project', owner: null, createdAt: '2026-01-01T00:00:00.000Z' }] })
+    const told = vi.fn()
+    r.onAnswer = told
+    const call = r.ask(chat, login)
+    await tick()
+    await r.give(r.cards()[0]!.id, { 'mail-password': 'fake-value' }, false)
+    expect(told).toHaveBeenCalledWith(expect.objectContaining({
+      caller: chat,
+      results: [{ name: 'mail-login', outcome: 'kept', scope: 'project' }, { name: 'mail-password', outcome: 'given', scope: 'chat' }],
+      forPackage: false,
+      held: true,
+    }))
+    expect(JSON.stringify(told.mock.calls)).not.toContain('fake-value')
+    expect(await call).toEqual(told.mock.calls[0]![0].results)
+  })
+
+  it('keeps an answer no call was held for until one takes it or the session is told', async () => {
+    const { requests: r } = requests()
+    const told = vi.fn()
+    r.onAnswer = told
+    await r.ask(chat, ask)
+    r.decline(r.cards()[0]!.id)
+    const { id, held } = told.mock.calls[0]![0]
+    expect([held, r.unclaimed(id)]).toEqual([false, true])
+    r.taken(id)
+    expect(r.unclaimed(id)).toBe(false)
+    expect(await r.ask(chat, ask)).toEqual(one('photos-api-key', 'waiting'))
+  })
+})
+
 describe('the wait of a secret request (BTN-2154)', () => {
   it("is 10 minutes, and the agent's call, the hub's relay and the link each outlast it", () => {
     expect(SECRET_WAIT_MS).toBe(10 * 60_000)

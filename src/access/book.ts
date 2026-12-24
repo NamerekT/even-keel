@@ -1,7 +1,8 @@
 import type { DeviceBook } from '../guard.js'
 import type { Db } from '../storage/database.js'
+import { People } from './people.js'
+import type { Rights } from './rights.js'
 import {
-  ensureOwner,
   hashOf,
   idleSignOuts,
   issueToken,
@@ -32,7 +33,7 @@ export const IDLE_SHOWN_MS = 30 * 24 * 60 * 60 * 1000
 
 export interface BookOptions {
   clock?: () => Date
-  /** The tokens just revoked: their devices' open streams close (`EventHub.closeTagged`). */
+  /** The tokens just revoked, or whose person's rights changed: their devices' open streams close (`EventHub.closeTagged`). */
   revoked?: (ids: string[]) => void
   /**
    * A token issued or revoked: the pages read "Sign-in and devices" anew (the `devices` event, BTN-1662). Not on a
@@ -61,13 +62,14 @@ export class AccessBook implements DeviceBook {
 
   private constructor(
     private readonly db: Db,
-    readonly person: string,
+    readonly people: People,
     private readonly options: BookOptions,
   ) {}
 
   static async load(db: Db, options: BookOptions = {}): Promise<AccessBook> {
-    const owner = await ensureOwner(db)
-    const book = new AccessBook(db, owner.id, options)
+    const people = await People.load(db)
+    const book = new AccessBook(db, people, options)
+    people.onChange((person) => book.rightsChanged(person))
     for (const { token, secretHash } of await liveTokens(db)) book.byHash.set(secretHash, token)
     book.on = (await signInOnSince(db)) !== null
     await book.expireIdle()
@@ -79,10 +81,19 @@ export class AccessBook implements DeviceBook {
     return token === undefined || this.idle(token) ? undefined : token
   }
 
-  /** The devices signed in, the newest sign-in first (BTN-1892); of one moment, the later issued first. */
-  devices(): AccessToken[] {
+  /** The hub's first owner: whom the owner key and this machine act as. */
+  get person(): string {
+    return this.people.owner
+  }
+
+  rightsOf(token: AccessToken): Rights {
+    return this.people.rightsOf(token.person)
+  }
+
+  /** The person's devices signed in, the newest sign-in first (BTN-1892); of one moment, the later issued first. */
+  devices(person: string): AccessToken[] {
     return [...this.byHash.values()]
-      .filter((token) => !this.idle(token))
+      .filter((token) => token.person === person && !this.idle(token))
       .reverse()
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   }
@@ -94,9 +105,9 @@ export class AccessBook implements DeviceBook {
     return count
   }
 
-  /** The devices `expireIdle` signed out within `IDLE_SHOWN_MS`, the latest first. */
-  signedOutIdle(): Promise<IdleSignOut[]> {
-    return idleSignOuts(this.db, new Date(this.now().getTime() - IDLE_SHOWN_MS + 1))
+  /** The person's devices `expireIdle` signed out within `IDLE_SHOWN_MS`, the latest first. */
+  signedOutIdle(person: string): Promise<IdleSignOut[]> {
+    return idleSignOuts(this.db, person, new Date(this.now().getTime() - IDLE_SHOWN_MS + 1))
   }
 
   seen(token: AccessToken, address: string): void {
@@ -112,9 +123,10 @@ export class AccessBook implements DeviceBook {
     this.write(`the sign-in of ${token.device} seen`, tokenSeen(this.db, token.id, { at: now, address }))
   }
 
-  async signIn(entry: { device: string; address: string; keyMark: string | null; passkeyHost?: string | null; inviteId?: string | null }): Promise<{ token: AccessToken; secret: string }> {
+  /** A device signed in as `person`; none named — as the hub's first owner. */
+  async signIn(entry: { person?: string; device: string; address: string; keyMark: string | null; passkeyHost?: string | null; inviteId?: string | null }): Promise<{ token: AccessToken; secret: string }> {
     const now = this.now()
-    const issued = await issueToken(this.db, { person: this.person, rights: 'owner', device: entry.device, keyMark: entry.keyMark, passkeyHost: entry.passkeyHost, inviteId: entry.inviteId, now })
+    const issued = await issueToken(this.db, { person: entry.person ?? this.person, device: entry.device, keyMark: entry.keyMark, passkeyHost: entry.passkeyHost, inviteId: entry.inviteId, now })
     await tokenSeen(this.db, issued.token.id, { at: now, address: entry.address })
     const token = { ...issued.token, seenAt: now.toISOString(), seenFrom: entry.address }
     this.byHash.set(hashOf(issued.secret), token)
@@ -129,14 +141,15 @@ export class AccessBook implements DeviceBook {
     return this.unpresented.has(id) && this.entryOf(id) !== undefined
   }
 
-  /** Whether the token was live. */
-  async revoke(id: string): Promise<boolean> {
-    return (await this.revokeWhere((token) => token.id === id)) > 0
+  /** Whether the token was live; with a `person` — and theirs. */
+  async revoke(id: string, person?: string): Promise<boolean> {
+    return (await this.revokeWhere((token) => token.id === id && (person === undefined || token.person === person))) > 0
   }
 
-  /** Signs out every device but this one; how many. */
-  revokeOthers(keep: string): Promise<number> {
-    return this.revokeWhere((token) => token.id !== keep)
+  /** Signs out every other device of this one's person; how many. */
+  async revokeOthers(keep: string): Promise<number> {
+    const person = this.entryOf(keep)?.[1].person
+    return person === undefined ? 0 : this.revokeWhere((token) => token.id !== keep && token.person === person)
   }
 
   /**
@@ -184,6 +197,23 @@ export class AccessBook implements DeviceBook {
     this.options.revoked?.(gone.map(([, token]) => token.id))
     this.options.changed?.()
     return gone.length
+  }
+
+  /**
+   * A removed person's tokens went with their row and leave the memory here. Whatever changed, the streams open with
+   * the old rights close: the browser opens them again and is checked anew.
+   */
+  private rightsChanged(person: string): void {
+    const theirs = [...this.byHash].filter(([, token]) => token.person === person)
+    if (theirs.length === 0) return
+    if (this.people.find(person) === undefined) {
+      for (const [hash, token] of theirs) {
+        this.byHash.delete(hash)
+        this.unpresented.delete(token.id)
+      }
+    }
+    this.options.revoked?.(theirs.map(([, token]) => token.id))
+    this.options.changed?.()
   }
 
   private idle(token: AccessToken): boolean {

@@ -309,6 +309,8 @@ export const chainEN: Messages['chain'] = {
     dragHint: 'Reorder by dragging a card, on a phone — after a long press.',
     dropRefused: (task: string) => `${task} stays where it was`,
     dropRefusedClose: 'Close',
+    entered: (task: string, place?: number) => (place === undefined ? `${task} is in the chain` : `${task} is in the chain, number ${place}`),
+    enteredShow: 'Show',
     lockedHint:
       'A lock instead of the state lamp marks a blocker outside the chain. Use “Move to Todo” in its number slot or change its status in the tracker. A blocker with a label the chain does not take must be completed by you.',
     readyRefused: (reason: string) => `Taking it into the chain would stop the chain: ${reason}`,
@@ -498,6 +500,7 @@ export const cardEN: Messages['card'] = {
     subtreeTimeTip: "The agent's active time on the task and every subtask at any depth, closed ones too; amber past one and a half estimates with subtasks.",
     actionHelp: 'What the button does',
     priorities: { urgent: 'urgent', high: 'high', medium: 'medium', low: 'low', none: 'none' },
+    fields: { title: 'Fields', close: 'Close the fields' },
     noMilestone: 'none',
     due: (date: string) => `due ${date}`,
     roles: {
@@ -564,6 +567,7 @@ export const cardEN: Messages['card'] = {
       next: 'Next',
       original: 'Open the file in a new tab',
       open: 'Open',
+      beside: 'Beside the chat',
       copyName: 'Click to copy the file name',
       zoom: 'Zoom in',
       whole: 'Fit',
@@ -632,9 +636,10 @@ export const cardEN: Messages['card'] = {
         blocked: {
           html: 'The description holds HTML the visual editor would drop, so it is edited as Markdown.',
           footnote: 'The description holds footnotes the visual editor would drop, so it is edited as Markdown.',
-          image: 'The description holds a picture the visual editor would drop, so it is edited as Markdown.',
+          image: 'The description holds a picture inside a link or styled text, which the visual editor would lose, so it is edited as Markdown.',
           other: 'The visual editor would change a part of the description, so it is edited as Markdown.',
         },
+        picture: 'Picture',
         placeholder: 'What the task is about. Agents read it as written',
         save: 'Save',
         saveTip: 'Ctrl+Enter saves, Esc leaves the editor',

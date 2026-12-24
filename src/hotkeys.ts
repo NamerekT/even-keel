@@ -4,17 +4,24 @@
  * `Mod` is Cmd on a Mac and Ctrl elsewhere; `Ctrl` is a Mac's Control, `Meta` the Windows key elsewhere.
  */
 
-export const HOTKEY_ACTIONS = ['chainRun', 'chatTask', 'search'] as const
+export const HOTKEY_ACTIONS = ['chainRun', 'chatTask', 'dictate', 'search'] as const
 export type HotkeyAction = (typeof HOTKEY_ACTIONS)[number]
 
-/** A browser's own combinations: only the actions it changed, the rest keep `DEFAULT_HOTKEYS`. */
+/** A browser's own combinations: only the actions it changed, the rest keep `defaultHotkeys`. */
 export type HotkeyBindings = Partial<Record<HotkeyAction, string>>
 
-/** `chatTask` toggles the chat window's task panel (BTN-891); `search` opens and closes the search bar (BTN-2084). */
-export const DEFAULT_HOTKEYS: Readonly<Record<HotkeyAction, string>> = { chainRun: 'Mod+Enter', chatTask: 'Mod+B', search: 'Mod+Period' }
+/**
+ * `chatTask` toggles the chat window's task panel (BTN-891), `dictate` the microphone of its field (BTN-2370); `search`
+ * opens and closes the search bar (BTN-2084).
+ */
+const DEFAULTS: Readonly<Record<HotkeyAction, string>> = { chainRun: 'Mod+Enter', chatTask: 'Mod+B', dictate: 'Mod+M', search: 'Mod+Period' }
+/** Cmd+M folds the window on a Mac. */
+const MAC_DEFAULTS: Readonly<Record<HotkeyAction, string>> = { ...DEFAULTS, dictate: 'Ctrl+M' }
+
+export const defaultHotkeys = (mac: boolean): Readonly<Record<HotkeyAction, string>> => (mac ? MAC_DEFAULTS : DEFAULTS)
 
 /** Actions that run while a person types in the chat field: Enter there sends or breaks the line, so they never take it. */
-export const TYPING_ACTIONS: readonly HotkeyAction[] = ['chatTask', 'search']
+export const TYPING_ACTIONS: readonly HotkeyAction[] = ['chatTask', 'dictate', 'search']
 
 /** Actions that run everywhere: in a field and over an open dialog, which hold the other actions back. */
 export const ANYWHERE_ACTIONS: readonly HotkeyAction[] = ['search']
@@ -66,6 +73,6 @@ export function hotkeyBindingsOf(raw: unknown): HotkeyBindings | null {
 }
 
 /** Every action's combination: the browser's own over the defaults. */
-export function resolvedHotkeys(own: HotkeyBindings | undefined): Record<HotkeyAction, string> {
-  return { ...DEFAULT_HOTKEYS, ...own }
+export function resolvedHotkeys(own: HotkeyBindings | undefined, mac: boolean): Record<HotkeyAction, string> {
+  return { ...defaultHotkeys(mac), ...own }
 }

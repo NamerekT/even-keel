@@ -1,7 +1,7 @@
 import type { BadgeAction } from '../badge/model.js'
 import type { BadgeStatus } from '../badge/status.js'
 import type { Notice } from '../notice/notice.js'
-import type { SecretLine } from '../secret-requests/outcome.js'
+import type { SecretHeard, SecretLine } from '../secret-requests/outcome.js'
 import type { UnansweredMail } from '../state.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
@@ -191,6 +191,8 @@ export interface Feed {
   took?: Record<string, number>
   /** `ended` of the same calls (`lateTook`), by call id. Absent — none. */
   ended?: Record<string, CallEnd>
+  /** `peer` of the same calls (`lateTook`), by call id: a message sent by a plain name is a session's only by its answer (BTN-2400). Absent — none. */
+  peers?: Record<string, PeerNote>
   /**
    * The shell commands that run, in the order of their calls, whatever line the read starts from: the ones the page can
    * stop. Absent — the agent's transcript is not read for them, so the page offers no stop.
@@ -270,4 +272,9 @@ export interface TranscriptSummary {
    * last row with no answer after it: the turn ended before the model took it. `null` — none; absent — the agent posts none.
    */
   unansweredMail?: UnansweredMail | null
+  /**
+   * The answers about secrets the model got, the last of each name, once the session named the tool (BTN-2401); absent —
+   * it never did, or the agent holds the call inside its turn, so its transcript is not read for them (all but Codex).
+   */
+  secretsHeard?: SecretHeard[]
 }

@@ -10,6 +10,7 @@ import type { TaskStatus } from '../../../src/tracker/model.js'
 import { CodeBlock } from '../ui/CodeBlock.js'
 import { CardPicture } from './CardPicture.js'
 import { remarkTaskRefs, taskRefParts } from './cardTaskRefs.js'
+import type { PictureSides } from './pictureSizes.js'
 import '../ui/markdown.css'
 
 export function StatusPill({ status }: { status: TaskStatus }) {
@@ -32,7 +33,13 @@ export function prefixesOf(state: PrefixSource | null): string[] {
   return [...prefixes].sort()
 }
 
-const localFilesOf = (attachments: Card['attachments']) => attachments.map((file) => file.url).filter((url) => url.startsWith('/api/tasks/'))
+/** The card's files the service gives, by address, each with its size when the tracker knows it. */
+type LocalFiles = [url: string, size: PictureSides | null][]
+
+const localFilesOf = (attachments: Card['attachments']): LocalFiles =>
+  attachments
+    .filter((file) => file.url.startsWith('/api/tasks/'))
+    .map(({ url, width, height }) => [url, width === undefined || height === undefined ? null : { width, height }])
 
 /**
  * `cardMarkdown` kept across renders while the prefixes and the card's files stay the same. Its renderers are the
@@ -43,18 +50,18 @@ export function useCardMarkdown(state: PrefixSource | null, onOpen: (task: strin
   const open = useRef(onOpen)
   open.current = onOpen
   const prefixes = prefixesOf(state).join('\n')
-  const files = localFilesOf(attachments).join('\n')
+  const files = JSON.stringify(localFilesOf(attachments))
   return useMemo(
-    () => markdownOf(new Set(prefixes.split('\n').filter(Boolean)), new Set(files.split('\n').filter(Boolean)), (task) => open.current(task)),
+    () => markdownOf(new Set(prefixes.split('\n').filter(Boolean)), new Map(JSON.parse(files) as LocalFiles), (task) => open.current(task)),
     [prefixes, files],
   )
 }
 
 export function cardMarkdown(state: PrefixSource | null, onOpen: (task: string) => void, attachments: Card['attachments']) {
-  return markdownOf(new Set(prefixesOf(state)), new Set(localFilesOf(attachments)), onOpen)
+  return markdownOf(new Set(prefixesOf(state)), new Map(localFilesOf(attachments)), onOpen)
 }
 
-function markdownOf(prefixes: Set<string>, localFiles: Set<string>, onOpen: (task: string) => void) {
+function markdownOf(prefixes: Set<string>, localFiles: Map<string, PictureSides | null>, onOpen: (task: string) => void) {
   const reference = (id: string, key?: number) => <button key={key} type="button" className="task-card__inline-ref" onClick={() => onOpen(id)}>{id}</button>
   const components: Components = {
     a: ({ href, children }) => {
@@ -71,7 +78,7 @@ function markdownOf(prefixes: Set<string>, localFiles: Set<string>, onOpen: (tas
       return <span>{children}</span>
     },
     img: ({ src, alt }) => typeof src === 'string' && localFiles.has(src)
-      ? <CardPicture src={src} alt={alt ?? ''} />
+      ? <CardPicture src={src} alt={alt ?? ''} size={localFiles.get(src) ?? undefined} />
       : (alt ? <span className="markdown__image">[{alt}]</span> : null),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   }

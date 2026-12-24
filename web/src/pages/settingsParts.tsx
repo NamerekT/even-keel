@@ -158,7 +158,8 @@ export function LevelChip({ text, tip }: { text: string; tip: string }) {
  * A setting's name and its help. `htmlFor` ties the name to its control; `soon` — a badge for a field that is fixed for
  * now: the version that will let it change; `mark` — the field's `Marks.note`.
  */
-export function FieldHead({ label, hint, htmlFor, soon, inherit, mark }: { label: string; hint?: string; htmlFor?: string; soon?: string; inherit?: Inheritance; mark?: ReactNode }) {
+/** `count` — how many values a list holds, a grey badge after its name; none for an empty one. */
+export function FieldHead({ label, hint, count = 0, htmlFor, soon, inherit, mark }: { label: string; hint?: string; count?: number; htmlFor?: string; soon?: string; inherit?: Inheritance; mark?: ReactNode }) {
   return (
     <span className="settings__head-row">
       {htmlFor === undefined ? (
@@ -169,6 +170,7 @@ export function FieldHead({ label, hint, htmlFor, soon, inherit, mark }: { label
         </label>
       )}
       {hint !== undefined && <HelpTip text={hint} />}
+      {count > 0 && <span className="count-badge">{count}</span>}
       {soon !== undefined && <span className="settings__soon">{soon}</span>}
       {inherit !== undefined && <Inherit {...inherit} />}
       {mark}

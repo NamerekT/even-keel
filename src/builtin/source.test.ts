@@ -56,6 +56,13 @@ describe('the built-in tracker as a task source', () => {
     expect(statuses).toContain('In Review')
   })
 
+  it('searches among the given tasks before it counts its limit (BTN-2348)', async () => {
+    for (let number = 1; number <= 25; number++) await store.create({ project: ABC, title: `Login ${number}` })
+    await store.create({ project: ABC, title: 'Spinner', description: 'the login form' })
+    const found = await source.search!(ABC, 'login', 20, true, ['ABC-24', 'ABC-26', 'XYZ-1'])
+    expect(found.map((task) => [task.id, task.description])).toEqual([['ABC-24', ''], ['ABC-26', 'the login form']])
+  })
+
   it('numbers a task past the other projects of its key and finds it by its id', async () => {
     expect(await source.create!({ project: ABC, title: 'One', description: '', priority: 'none', milestoneOf: null })).toBe('ABC-1')
     expect(await source.create!({ project: SECOND_ABC, title: 'Two', description: 'text', priority: 'none', milestoneOf: null })).toBe('ABC-2')
@@ -258,5 +265,13 @@ describe('the built-in tracker as a task source', () => {
     expect((await withFiles.card!('ABC-1')).attachments[0]?.missing).toBe(true)
     expect(await withFiles.brief('ABC-1')).toEqual({ title: 'With a picture', description: '' })
     expect((await source.card!('ABC-1')).attachments).toEqual([])
+  })
+
+  it('gives a picture on the card with its size, so the page holds its place (BTN-2255)', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'ek-source-')), 'files')
+    await store.create({ project: ABC, title: 'With a picture' })
+    const files = new BuiltinFiles(new BuiltinStore(db), dir, () => {})
+    await files.add({ project: ABC, number: 1 }, { name: 'a.svg', type: 'image/svg+xml', bytes: Buffer.from('<svg width="1600" height="900"/>') })
+    expect((await builtinSource(db, PLACES, dir).card!('ABC-1')).attachments).toMatchObject([{ name: 'a.svg', width: 1600, height: 900 }])
   })
 })

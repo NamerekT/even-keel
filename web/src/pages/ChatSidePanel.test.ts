@@ -6,7 +6,7 @@ import type { Ask } from '../../../src/sessions/ask.js'
 import { escapeFull, FoldChat, waitsIn, type ChatNews, type ChatWaits } from './ChatMini.js'
 import { ChatFrame, PanelToggle, TabFrame, watchSize, type TabStatus } from './ChatSidePanel.js'
 import type { ChatTab } from './chatTabs.js'
-import { TabHost, tabWays, type TabHostState } from './liveTabs.js'
+import { TabHost, tabWays, takeRefusal, type TabHostState } from './liveTabs.js'
 import { useTaskPanelOpen, type TaskPanelOpen } from './ChatTaskPanel.js'
 import { tabViews, useChatPanel, type ChatPanelState } from './useChatPanel.js'
 
@@ -455,6 +455,53 @@ describe('a tab of the browser in the strip (BTN-2221)', () => {
     expect(find('.view')?.textContent).toBe('tab-2')
     await stand(null)
     expect(find('.side-panel__add')).toBeNull()
+  })
+
+  describe('closed (BTN-2390)', () => {
+    const closed = vi.fn<typeof tabWays.close>()
+    const cross = () => does(() => find<HTMLButtonElement>('.panel-tab--on .panel-tab__close')!.click())
+    beforeEach(() => {
+      closed.mockReset()
+      closed.mockResolvedValue({})
+      vi.spyOn(tabWays, 'close').mockImplementation(closed)
+    })
+
+    it.each([
+      ['its cross', cross],
+      ['Delete', () => press('Delete')],
+      ['the middle button', () => does(() => find('.panel-tab--on')!.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true })))],
+    ])('is closed in the browser too by %s', async (_, close) => {
+      await close()
+      expect(closed.mock.calls).toEqual([['s-1', PAGE.ref]])
+    })
+
+    it('goes from the strip when the browser cannot be reached', async () => {
+      closed.mockRejectedValue(new Error('no way'))
+      await does(() => panel.open(FILE))
+      await does(() => panel.pick(`page:${PAGE.ref}`))
+      await cross()
+      expect(names()).toEqual(['order.ts'])
+    })
+
+    it('asks nothing of the browser for a file, in a transcript only read and before the session', async () => {
+      await does(() => panel.open(FILE))
+      await cross()
+      await stand(null)
+      await cross()
+      await stand({ ...HOST, session: '' })
+      await does(() => panel.open(PAGE))
+      await cross()
+      expect(closed).not.toHaveBeenCalled()
+    })
+
+    it('leaves alone the tab of the browser whose name one that did not open has', async () => {
+      vi.spyOn(tabWays, 'open').mockRejectedValueOnce(new Error('no way'))
+      await does(() => find<HTMLButtonElement>('.side-panel__add button')!.click())
+      expect(find('.view')?.textContent).toBe('tab')
+      await cross()
+      expect(closed).not.toHaveBeenCalled()
+      expect(takeRefusal('s-1', 'tab')).toBeNull()
+    })
   })
 })
 

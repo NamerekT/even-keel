@@ -7,7 +7,7 @@ import { LeakChoices } from './leaks/choices.js'
 import { SiteOffers } from './browser/site-offers.js'
 import { KeptSecrets } from './secret-requests/store.js'
 import { hubRunKey } from './link/identity.js'
-import { endSecretsOf, wireSecretRequests } from './service/secret-requests.js'
+import { endSecretsOf, wireLateAnswers, wireSecretRequests } from './service/secret-requests.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
@@ -494,7 +494,7 @@ await accessBook.keyIs(token)
 setInterval(() => void accessBook.expireIdle().catch((error: unknown) => console.warn(`access: the idle sweep failed: ${String(error)}`)), 24 * 60 * 60 * 1000).unref()
 const access: AccessControl = {
   book: accessBook,
-  passkeys: new PasskeyDesk(db, accessBook.person, { changed: devicesChanged }),
+  passkeys: new PasskeyDesk(db, { changed: devicesChanged }),
   // The invitations of new devices (BTN-1655): every change makes the pages read "Sign-in and devices" anew.
   invites: new InviteDesk(db, accessBook, { changed: devicesChanged }),
   openRate: new RateLimit(OPEN_CALLS, 60_000),
@@ -736,6 +736,7 @@ const { mailRelay, answerSession, giveBack: giveBackAnswer } = createChat({
   log: (line) => console.log(line),
   now: () => new Date(),
 })
+wireLateAnswers(context, (owner) => turnPort(owner).midTurn(owner))
 /** The chat's "Stop the command" (BTN-2129): only the page's route calls it. */
 const stopCommand = commandStops({
   sessions: () => machineLink.sessions.sessions(),

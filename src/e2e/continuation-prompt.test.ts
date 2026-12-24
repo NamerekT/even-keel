@@ -13,13 +13,14 @@ it('adds session instructions on launch and relay, but not to a chat reply after
   run.agent.script('ABC-1', ends({ ask: 'Keep the old format?' }), ends({ say: 'Ready for the next step.' }), commitAndMerge())
   const launches = () => run.agent.calls.filter((call) => call.kind === 'launch')
   const resumes = () => run.agent.calls.filter((call) => call.kind === 'resume')
+  const unattended = PROMPTS.en.unattended({ main: 'main', pullRequests: false })
   try {
     await run.start()
     await run.post('chain/unattended', { on: true })
     await run.startChain(PROJECT_ID)
     await run.until(() => run.service.sessions.some((view) => view.ask !== null), 'the question seen')
     expect(launches()[0]!.prompt).toContain(instructions)
-    expect(launches()[0]!.prompt).toContain(PROMPTS.en.unattended)
+    expect(launches()[0]!.prompt).toContain(unattended)
 
     await run.restart()
     await run.until(() => run.service.sessions.some((view) => view.ask !== null), 'the question restored')
@@ -28,13 +29,13 @@ it('adds session instructions on launch and relay, but not to a chat reply after
     await run.until(() => resumes().length === 1 && run.agent.sessionsOf('ABC-1')[0]?.status === 'idle' && run.service.agentStatus('ABC-1') !== 'busy', 'the resumed turn finished')
     expect(resumes()[0]!.prompt).toContain('готово')
     expect(resumes()[0]!.prompt).not.toContain(instructions)
-    expect(resumes()[0]!.prompt).not.toContain(PROMPTS.en.unattended)
+    expect(resumes()[0]!.prompt).not.toContain(unattended)
 
     await run.post('chain/restart', { project: PROJECT_ID, task: 'ABC-1' })
     await run.until(() => run.board.status('ABC-1') === 'Done', 'the new session merged')
     expect(launches()).toHaveLength(2)
     expect(launches()[1]!.prompt).toContain(instructions)
-    expect(launches()[1]!.prompt).toContain(PROMPTS.en.unattended)
+    expect(launches()[1]!.prompt).toContain(unattended)
   } finally {
     await run.stop()
   }

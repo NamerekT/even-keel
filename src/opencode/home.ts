@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AccountStatus } from '../account/model.js'
 import { vendorOf } from '../agent/model-slots.js'
 import { chatGptProfileOf } from '../limits/chatgpt.js'
+import { asAuthJson, credentialTable } from './credentials-v2.js'
 
 /**
  * An OpenCode account folder holds the four XDG folders OpenCode keeps its files in: `data` (`opencode/auth.json`, the
@@ -11,7 +12,7 @@ import { chatGptProfileOf } from '../limits/chatgpt.js'
  */
 const XDG = { XDG_DATA_HOME: 'data', XDG_CONFIG_HOME: 'config', XDG_STATE_HOME: 'state', XDG_CACHE_HOME: 'cache' } as const
 
-/** The user's own XDG folders as JSON, `null` for one not set: the session's commands get them back (`user-env-plugin.ts`). */
+/** The user's own XDG folders as JSON, `null` for one not set: the session's commands get them back (`user-env.ts`). */
 export const USER_XDG = 'EVEN_KEEL_USER_XDG'
 
 /**
@@ -26,7 +27,7 @@ export function openCodeEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.Proces
 
 /**
  * `openCodeEnv` for a project's setup and check commands (BTN-1864): the user's XDG folders back, one the user had not
- * set dropped, as `user-env-plugin.ts` does for the session's own commands; the account's folders are OpenCode's only.
+ * set dropped, as `user-env.ts` does for the session's own commands; the account's folders are OpenCode's only.
  */
 export function commandEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
   const env = openCodeEnv(base, dir)
@@ -40,6 +41,11 @@ export function commandEnv(base: NodeJS.ProcessEnv, dir: string): NodeJS.Process
 
 export function databaseFile(dir: string): string {
   return join(dir, 'data', 'opencode', 'opencode.db')
+}
+
+/** The bytes of a picture OpenCode 2 keeps out of its database. */
+export function blobFile(dir: string, hash: string): string {
+  return join(dir, 'data', 'opencode', 'blobs', hash)
 }
 
 export function authFile(dir: string): string {
@@ -81,6 +87,19 @@ export function replaceKey(dir: string, key: string): void {
   const provider = consoleKey(auth)?.provider ?? keyVendor(key)
   writeFileSync(authFile(dir), JSON.stringify({ ...credentials(auth), [provider]: { type: 'api', key } }, null, 2))
   authKept.delete(authFile(dir))
+}
+
+/**
+ * A key OpenCode 2 has taken into its table, into `auth.json` too when there is one, for a 1.x run in the folder later.
+ * The file keeps its time: the table stays the newer of the two (`readAuth`).
+ */
+export function mirrorKey(dir: string, key: string, provider: string): void {
+  const file = authFile(dir)
+  const stat = statSync(file, { throwIfNoEntry: false })
+  if (stat === undefined) return
+  writeFileSync(file, JSON.stringify({ ...credentials(authJson(dir)), [provider]: { type: 'api', key } }, null, 2))
+  utimesSync(file, stat.atime, stat.mtime)
+  authKept.delete(file)
 }
 
 /** Console keys have no distinct prefix; the saved provider, including legacy Zen, is authoritative. */
@@ -140,7 +159,18 @@ export function folderVendor(dir: string): string {
  */
 const authKept = new Map<string, { mtimeMs: number; size: number; text: string }>()
 
+/**
+ * The folder's credentials in the form of `auth.json`: the file or, once OpenCode 2 has run in the folder, its table
+ * (`credentials-v2.ts`), whichever changed last: a folder back on 1.x goes on with the file.
+ */
 export function readAuth(dir: string): string | undefined {
+  const table = credentialTable(databaseFile(dir))
+  if (table === undefined) return authJson(dir)
+  const file = statSync(authFile(dir), { throwIfNoEntry: false })
+  return file !== undefined && Math.floor(file.mtimeMs) > table.at ? authJson(dir) : asAuthJson(table)
+}
+
+function authJson(dir: string): string | undefined {
   const file = authFile(dir)
   try {
     const stat = statSync(file, { throwIfNoEntry: false })

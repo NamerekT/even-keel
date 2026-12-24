@@ -6,7 +6,10 @@ import { useNow } from '../layout/useNow.js'
 import { Tipped } from '../ui/Tipped.js'
 import { CommandStopContext, StopCommandButton } from './CommandStop.js'
 import { commandTitle } from './commandStops.js'
+import { TurnDrawing } from './TurnDrawing.js'
+import type { Drawing } from './turnDrawings.js'
 import { turnPhase, type TurnFacts, type TurnPhase } from './turnPhase.js'
+import './turnGlint.css'
 
 const TICK_MS = 1_000
 const TURN_OVER_MS = 500
@@ -52,8 +55,8 @@ type ShownPhase = Exclude<TurnPhase, { kind: 'delivering' }>
 /** A delivery with no start of the session is told by the mark under the message alone (BTN-1362). */
 export const turnLineShown = (phase: TurnPhase | null): phase is ShownPhase => phase !== null && phase.kind !== 'delivering'
 
-/** The current action and its ticking clock. `call` — the command the line names, when it can be stopped (`turnCall`). */
-export function TurnLine({ phase, command, call }: { phase: ShownPhase; command: { since: string; usual: number } | null; call: FeedLine | null }) {
+/** The current action, its drawing (`turnDrawing`) and its ticking clock. `call` — the command the line names, when it can be stopped (`turnCall`). */
+export function TurnLine({ phase, drawing, command, call }: { phase: ShownPhase; drawing: Drawing; command: { since: string; usual: number } | null; call: FeedLine | null }) {
   const now = useNow(TICK_MS)
   const { stopping } = useContext(CommandStopContext)
   const elapsed = phase.since === null ? null : formatElapsed(now.getTime() - Date.parse(phase.since))
@@ -72,19 +75,19 @@ export function TurnLine({ phase, command, call }: { phase: ShownPhase; command:
     ? t.session.chat.tools.runningUsual(formatClock(now.getTime() - Date.parse(command.since)), formatClock(command.usual * 1000))
     : undefined
   // No turn goes yet while the session starts: the pill has no tip that tells when it began.
-  return <TurnRow doing={doing} elapsed={elapsed} since={phase.kind === 'starting' ? null : phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} told />} />
+  return <TurnRow drawing={drawing} doing={doing} elapsed={elapsed} since={phase.kind === 'starting' ? null : phase.since} usual={usual} action={call !== null && <StopCommandButton line={call} told />} />
 }
 
 /**
- * The lamp, the turn's clock as a grey pill of a fixed width, then what the session does: the action's text always starts
+ * The action's drawing, the turn's clock as a grey pill of a fixed width, then what the session does: the action's text always starts
  * at one place, and a long one is cut, never the pill (BTN-1427). The pill's tip tells when the turn began. `action` —
  * the button at the right end, the stop of the running command (BTN-2129).
  */
-export function TurnRow({ doing, elapsed, since, usual, action }: { doing: string; elapsed: string | null; since: string | null; usual?: string; action?: ReactNode }) {
+export function TurnRow({ drawing, doing, elapsed, since, usual, action }: { drawing: Drawing; doing: string; elapsed: string | null; since: string | null; usual?: string; action?: ReactNode }) {
   const pill = elapsed === null ? null : <span className="count-badge transcript__turn-time">{elapsed}</span>
   return (
     <span className="transcript__turn">
-      <span className="lamp lamp--working" aria-hidden="true" />
+      <TurnDrawing drawing={drawing} />
       {pill !== null && since !== null ? (
         <Tipped inline focusable align="start" className="transcript__turn-tip" tip={t.session.chat.turnSince(formatLineTime(since))}>
           {pill}
@@ -93,7 +96,7 @@ export function TurnRow({ doing, elapsed, since, usual, action }: { doing: strin
         pill
       )}
       {usual !== undefined && <span className="transcript__turn-usual">{usual}</span>}
-      <span key={doing} className="transcript__turn-text">{doing}</span>
+      <span key={doing} className="transcript__turn-text" data-text={doing}>{doing}</span>
       {action}
     </span>
   )

@@ -55,6 +55,8 @@ A click on a task's title opens its card: the description and comments rendered 
 
 ![A task card: the Question label's warning above the description, To the backlog at the top of the side column, then the estimate, priority, the milestone pick, Launch, labels and attachments](images/task-card.webp)
 
+On a phone and in a narrow window the card opens with the description, and one line above it shows the priority, the milestone and the launch profile. Press that line to slide in the panel with all the fields and links. The panel stays open while you change things in it; close it with ✕, a press to the left of it or "back", and you are on the card again.
+
 A task number such as `ABC-12` in a description, comment or journal entry opens that task's card, for tasks of any project or feed in Even Keel. A number inside code, an address or a link's text stays as written.
 
 The milestone on the card is a pick: choosing another one moves the task there in the tracker at once, and the chain reorders. Tracker changes reach the page on the next poll, every 30 seconds; the refresh button in the project head reads the tracker now.
@@ -69,7 +71,9 @@ On GitHub and GitLab, which have no backlog status, the backlog is the open issu
 
 ### The backlog panel
 
-The backlog panel shows a task's provider and model next to its key when its card set them, and has a search field under its head: it keeps the tasks whose key, title, provider and model or milestone hold every word typed, and Escape clears it before it closes the panel. A long backlog shows its first 50 tasks and a **More** button for the next 50.
+The backlog panel shows a task's provider and model next to its key when its card set them, and has a search field under its head: it keeps the tasks whose key, title, provider and model or milestone hold every word typed, with the found words marked in the rows, and Escape clears it before it closes the panel. The switch at the field's right end, the same as in the search bar, also searches the tasks' descriptions: a task found by its description shows the matched piece under its title, or **in description** where the tracker gives no text. The tracker looks for what you typed as one phrase. A long backlog shows its first 50 tasks and a **More** button for the next 50.
+
+On a phone the panel covers the chain. After **Into the chain** it stays open with your search, so you can send several tasks in a row; a note at the bottom says which number the task took, and **Show** in it closes the panel and scrolls to the task.
 
 ### Outside the chain
 
@@ -108,6 +112,8 @@ What waits for you also gets a notification in the corner while the page is open
 - a task skipped in [unattended mode](chain.md#unattended-mode) because its session waits for you;
 - a carry that hit a conflict. It goes away once an agent is assigned to resolve it, and a conflict assigned automatically gets none; if you **Skip** that session while the conflict remains, the notification returns;
 - a task that left the chain with its work not committed or not merged.
+
+**Close** takes a notification away. On a phone or a tablet you can also swipe it to the left or to the right; start a little away from the edge of the screen, where a swipe means "Back".
 
 An error on a card says what to do, and where a setting, an access profile or an account fixes it, a button under it opens that place.
 
@@ -176,7 +182,7 @@ The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even
 - Ctrl+. (Cmd+. on a Mac) opens the search bar on any page, even while you type in a field or with a window open.
 - On a project page Ctrl+Enter (Cmd+Enter on a Mac) starts the chain, or resumes it from a pause; a running chain is left as it is.
 - A double click on a chain task opens its card.
-- Other keys do nothing while you type in a field or a window is open, except the chat's own: Ctrl+B (Cmd+B) opens and closes the task panel even while you type a reply, and it never takes Enter, which the reply box keeps.
+- Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. Neither can be set to Enter, which the reply box keeps.
 - In the settings and in a tracker's window Ctrl+S (Cmd+S) saves, like the save button, even while you type in a field; with a tracker's window open over the project settings it saves the window.
 - Ctrl+Z steps back the last field you changed in the open section, and Ctrl+Shift+Z (or Ctrl+Y) brings it back, until you save; in a text field they undo and redo the typing as usual. Undoing all the changes at once stays a button.
 

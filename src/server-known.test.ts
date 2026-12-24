@@ -28,7 +28,11 @@ describe('the search bar\'s tasks beyond the page (BTN-2085)', () => {
     expect((await post({ text: 'login', project: 'app' })).status).toBe(200)
     expect((await post({ text: 'login', project: null })).status).toBe(200)
     expect((await post({ text: 'login', project: 'app', descriptions: true })).status).toBe(200)
-    expect(search.mock.calls).toEqual([['login', 'app', false], ['login', null, false], ['login', 'app', true]])
+    expect((await post({ text: 'login', project: 'app', among: ['APP-1', 2, 'APP-3'] })).status).toBe(200)
+    expect(search.mock.calls).toEqual([
+      ['login', 'app', false, undefined], ['login', null, false, undefined], ['login', 'app', true, undefined],
+      ['login', 'app', false, ['APP-1', 'APP-3']],
+    ])
     expect((await post({ project: 'app' })).status).toBe(400)
   })
 })

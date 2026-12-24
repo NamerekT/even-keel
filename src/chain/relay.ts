@@ -6,7 +6,7 @@ import { WARM_CACHE_MS } from '../sessions/cache.js'
 import { fill } from '../sessions/prompt.js'
 import { messageNoteOf, type FeedLine } from '../sessions/transcript.js'
 import type { TaskBrief } from '../tracker/source.js'
-import { PROMPTS, type HandoffReason } from './prompts.js'
+import { PROMPTS, type HandoffReason, type UnattendedGit } from './prompts.js'
 
 export type { HandoffReason } from './prompts.js'
 
@@ -130,11 +130,21 @@ export function withPrompts(prompt: string, texts: { shared: string | null; proj
   return texts.project === null ? shared : `${shared}\n${PROMPTS[language].project(texts.project)}\n`
 }
 
-/** `git: false` — a project without git (BTN-961): the rules that park a task with no commit, branch or hook. */
-export function withUnattended(prompt: string, on: boolean, language: Language, git = true): string {
-  if (!on) return prompt
-  const text = PROMPTS[language]
-  return `${prompt}\n${git ? text.unattended : text.plain.unattended}\n`
+/** `git: null` — a project without git (BTN-961): the rules that park a task with no commit, branch or hook. */
+export function withUnattended(prompt: string, on: boolean, language: Language, git: UnattendedGit | null): string {
+  return on ? `${prompt}\n${unattendedRules(language, git)}\n` : prompt
+}
+
+const unattendedRules = (language: Language, git: UnattendedGit | null): string =>
+  git === null ? PROMPTS[language].plain.unattended : PROMPTS[language].unattended(git)
+
+/**
+ * The unattended rules without their first line, which points at the rest of the prompt: for the refusal of `ask_user`,
+ * whose session may have started before the mode was turned on and has no rules in its prompt (BTN-2403).
+ */
+export function unattendedSteps(language: Language, git: UnattendedGit | null): string {
+  const text = unattendedRules(language, git)
+  return text.slice(text.indexOf('\n') + 1)
 }
 
 /** Told to a session whose agent asks through the tasks server's `ask_user` (BTN-2179). */

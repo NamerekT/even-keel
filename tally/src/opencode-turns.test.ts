@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PROMPTS } from '../../src/chain/prompts.js'
+import { SampleDatabase } from '../../src/opencode/db-v2.fixture.js'
 import { databaseFile } from '../../src/opencode/home.js'
 import { openCodeTurns, openCodeTurnSources } from './opencode-turns.js'
 
@@ -93,5 +94,31 @@ describe('openCodeTurnSources', () => {
       { startUuid: 'msg_1', start: 'launch', startedAt: at(0), endedAt: at(40), replies: 1, askSeconds: 0, limited: false, cliSeconds: null },
     ])
     expect(await openCodeTurnSources([{ path: join(dir, 'missing.db'), account: 'opencode' }])).toEqual([])
+  })
+
+  it('reads a session moved to OpenCode 2 once, with the turns each version wrote', async () => {
+    const db = new SampleDatabase('v1', 'v2')
+    dirs.push(db.dir)
+    const model = { providerID: 'opencode', id: 'big-pickle' }
+    const step = (from: number, to: number) => ({ tokens, time: { created: ms(from), completed: ms(to) } })
+    db.session1('ses_a', ms(0))
+    db.message1('msg_1', 'ses_a', ms(0), { role: 'user' }, [{ type: 'text', text: 'DEMO-1' }])
+    db.message1('msg_2', 'ses_a', ms(1), { role: 'assistant', ...step(1, 5) })
+    db.session2('ses_a', ms(0))
+    db.session2('ses_b', ms(101), 'ses_a')
+    db.message2('msg_1', 'ses_a', 'user', ms(0), { text: 'DEMO-1' })
+    db.message2('msg_2', 'ses_a', 'assistant', ms(1), { model, ...step(1, 5) })
+    db.message2('msg_3', 'ses_a', 'user', ms(100), { text: PROMPTS.en.resume })
+    db.message2('msg_4', 'ses_a', 'assistant', ms(101), { model, ...step(101, 110) })
+    db.message2('msg_5', 'ses_b', 'user', ms(102), { text: 'explore' })
+    db.message2('msg_6', 'ses_b', 'assistant', ms(103), { model, ...step(103, 140) })
+    db.message2('msg_7', 'ses_a', 'assistant', ms(141), { model, error: { type: 'provider.rate-limit', message: 'Slow down', status: 429 } })
+
+    const sources = await openCodeTurnSources([{ path: db.file, account: 'opencode' }])
+    expect(sources.map(({ session }) => session)).toEqual(['ses_a'])
+    expect(await sources[0]!.read(true)).toEqual([
+      { startUuid: 'msg_1', start: 'launch', startedAt: at(0), endedAt: at(5), replies: 1, askSeconds: 0, limited: false, cliSeconds: null },
+      { startUuid: 'msg_3', start: 'resume', startedAt: at(100), endedAt: at(141), replies: 1, askSeconds: 0, limited: true, cliSeconds: null },
+    ])
   })
 })

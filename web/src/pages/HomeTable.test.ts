@@ -35,17 +35,18 @@ interface Chain {
   sessions?: object[]
   tracker?: object
   chain?: object
+  name?: string
 }
 
 const LIVE = { state: 'live', lastOkAt: null, error: null }
 
-function stateWith({ order = [], backlog = [], active = [], sessions = [], tracker = {}, chain = {} }: Chain): EvenKeelState {
+function stateWith({ order = [], backlog = [], active = [], sessions = [], tracker = {}, chain = {}, name }: Chain): EvenKeelState {
   return {
     projects: ['p-1'],
     projectKeys: { 'p-1': 'ABC' },
     projectLabels: { 'p-1': 'ABC' },
     projectNames: {},
-    config: { projects: { 'p-1': { color: 1 } }, shared: {}, trackers: [], feeds: {} },
+    config: { projects: { 'p-1': { color: 1, name } }, shared: {}, trackers: [], feeds: {} },
     profiles: { profiles: [{ id: 'main', name: 'Main profile' }] },
     chain: { active, queue: [], parallel: 1, skipped: {}, projects: { 'p-1': { order, waiting: [], backlog, error: null } }, ...chain },
     tasks: [...order, ...backlog].map((id) => task(id)),
@@ -129,6 +130,15 @@ describe("a press on a project's row (BTN-2110)", () => {
     await press('.notice-fix')
     expect(path).toBe('/')
   })
+})
+
+it("the project's key and its name are parts of their own: the link between them holds the dots' colour (BTN-2258)", async () => {
+  await render({ order: ['ABC-1'], name: 'Customer portal' })
+  const link = host.querySelector('.ptable__link')!
+  expect([...link.childNodes].map((part) => [(part as HTMLElement).className, part.textContent])).toEqual([
+    ['ptable__key', 'ABC'],
+    ['ptable__name', 'Customer portal'],
+  ])
 })
 
 describe('a row tells what the card tells (BTN-2234)', () => {

@@ -208,11 +208,13 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
 
     // One page of `search`; a named number by its own request beside it, since `search` does not match a number. The
     // relations are not read: the search bar shows the title, the status and the milestone.
-    async search(project, text, limit, descriptions = false) {
+    async search(project, text, limit, descriptions = false, among) {
       const path = pathOf(project)
       const key = projects.keyOf(project)
       const number = numberIn(text, key)
-      const query = new URLSearchParams({ search: text.trim(), in: descriptions ? 'title,description' : 'title', scope: 'all', state: 'all', order_by: 'updated_at', per_page: String(Math.min(100, Math.max(1, limit))) })
+      // Among given tasks: a full page of the open issues.
+      const size = among ? 100 : limit
+      const query = new URLSearchParams({ search: text.trim(), in: descriptions ? 'title,description' : 'title', scope: 'all', state: among ? 'opened' : 'all', order_by: 'updated_at', per_page: String(Math.min(100, Math.max(1, size))) })
       const [found, named] = await Promise.all([
         api.rest<GitlabIssue[]>(`${projectBase(path)}/issues?${query}`),
         number === null ? null : api.rest<GitlabIssue>(`${projectBase(path)}/issues/${number}`).catch((error: unknown) => {
@@ -220,7 +222,7 @@ export async function connectGitlab(settings: GitlabSettings, timeoutMs: number,
           throw error
         }),
       ])
-      const issues = [...(named === null ? [] : [named]), ...found.filter((issue) => issue.iid !== named?.iid)].slice(0, limit)
+      const issues = [...(named === null ? [] : [named]), ...found.filter((issue) => issue.iid !== named?.iid)].slice(0, size)
       const tasks = await convertedMany(issues, path, () => false)
       return tasks.map((task, index) => (descriptions ? { ...task, description: issues[index]!.description ?? '' } : task))
     },

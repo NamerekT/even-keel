@@ -61,6 +61,11 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         run: npm run typecheck
 
+      # The desktop app has packages of its own (docs/desktop.md); its unit tests run in `npm test` without them.
+      - if: steps.changes.outputs.code == 'true'
+        working-directory: desktop
+        run: npm ci --ignore-scripts && npm run typecheck
+
       # The browser's tests run on the real engine (docs/browser.md, "Tests").
       - if: steps.changes.outputs.code == 'true'
         run: npx playwright-core install chromium-headless-shell

@@ -93,10 +93,28 @@ export function callOf(tool, input) {
 /** Whether the call is one the standards look at at this moment: a read "after" it, an edit "before" it. */
 export const due = (moment, call) => call !== null && (moment === "after") === (call.kind === "read");
 
-/** The path relative to the repository's root, or null outside it. */
-export function inRoot(root, path) {
+/** The path relative to `root`, or null outside it. */
+function inRoot(root, path) {
   const rel = posix(isAbsolute(path) ? relative(root, path) : path);
   return rel === "" || rel.startsWith("../") || isAbsolute(rel) ? null : rel.replace(/^\.\//, "");
+}
+
+const WORKTREE = /^gitdir: .*[\\/]worktrees[\\/][^\\/]+\s*$/;
+
+/**
+ * Where a file of the session's folder `root` lies: `{ root, file }` — the working copy, and the path from its root,
+ * which the masks are read against; null outside the folder. A copy other than `root` is a worktree inside it: a chat
+ * enters one of its own while `CLAUDE_PROJECT_DIR` stays the folder it began in (BTN-2391). A submodule is no copy.
+ */
+export function placeOf(root, path) {
+  const file = inRoot(root, path);
+  if (file === null) return null;
+  const parts = file.split("/");
+  for (let depth = parts.length - 1; depth > 0; depth--) {
+    const copy = join(root, ...parts.slice(0, depth));
+    if (WORKTREE.test(readText(join(copy, ".git")) ?? "")) return { root: copy, file: parts.slice(depth).join("/") };
+  }
+  return { root, file };
 }
 
 function readText(file) {
@@ -132,11 +150,12 @@ export function standardsOn(moment, call, root, standards, marks) {
   if (!due(moment, call)) return null;
   const owed = new Map();
   for (const path of call.paths) {
-    const file = inRoot(root, path);
-    if (file === null) continue;
+    const place = placeOf(root, path);
+    if (place === null) continue;
+    const { file } = place;
     for (const standard of standards) {
       if (owed.has(standard.doc) || marks.has(standard.doc) || !guards(standard, file)) continue;
-      const text = readText(join(root, standard.doc));
+      const text = readText(join(place.root, standard.doc));
       if (text !== null) owed.set(standard.doc, { standard, file, text });
     }
   }

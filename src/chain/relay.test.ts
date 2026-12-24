@@ -15,6 +15,7 @@ import {
   relayStep,
   resumePrompt,
   startPrompt,
+  unattendedSteps,
   warmSince,
   withBrief,
   withMemory,
@@ -543,40 +544,87 @@ describe('withPrompts', () => {
 describe('withUnattended', () => {
   const prompt = 'ABC-1\n\n- Ветка: abc-1/task — не меняй её.\n'
 
+  const merges = { main: 'dev', pullRequests: false }
+  const pulls = { main: 'dev', pullRequests: true }
+
   it('appends the unattended rules in the prompt language when the mode is on', () => {
-    expect(withUnattended(prompt, true, 'ru')).toBe(`${prompt}\n${PROMPTS.ru.unattended}\n`)
-    expect(withUnattended(prompt, true, 'en')).toContain(PROMPTS.en.unattended)
+    expect(withUnattended(prompt, true, 'ru', merges)).toBe(`${prompt}\n${PROMPTS.ru.unattended(merges)}\n`)
+    expect(withUnattended(prompt, true, 'en', merges)).toContain(PROMPTS.en.unattended(merges))
   })
 
   it('keeps the prompt as it is when the mode is off', () => {
-    expect(withUnattended(prompt, false, 'ru')).toBe(prompt)
+    expect(withUnattended(prompt, false, 'ru', merges)).toBe(prompt)
   })
 
   it('tells the session to park the task instead of asking', () => {
     for (const language of ['ru', 'en'] as const) {
-      const text = PROMPTS[language].unattended
-      expect(text).toMatch(/AskUserQuestion.*`ask_user`/)
-      expect(text).toMatch(/Backlog/)
-      expect(text).toMatch(/git status/)
+      for (const git of [merges, pulls]) {
+        const text = PROMPTS[language].unattended(git)
+        expect(text).toMatch(/AskUserQuestion.*`ask_user`/)
+        expect(text).toMatch(/Backlog/)
+        expect(text).toMatch(/git status/)
+      }
+    }
+  })
+
+  it('names the main branch of the project, not a literal main (BTN-2406)', () => {
+    for (const git of [merges, pulls]) {
+      expect(PROMPTS.ru.unattended(git)).toContain('Ветку в dev не сливай')
+      expect(PROMPTS.en.unattended(git)).toContain('Do not merge the branch into dev')
+      for (const language of ['ru', 'en'] as const) expect(PROMPTS[language].unattended(git)).not.toMatch(/\bmain\b/)
+    }
+  })
+
+  it('finishes a task on the default option by a merge, in PR mode by the mark of a pull request (BTN-2406)', () => {
+    const line = (language: 'ru' | 'en', git: typeof merges) => PROMPTS[language].unattended(git).split('\n')[3]!
+    expect(line('ru', merges)).toContain('доведи задачу на нём и слей')
+    expect(line('en', merges)).toContain('finish the task on it and merge')
+    for (const language of ['ru', 'en'] as const) {
+      expect(line(language, merges)).not.toContain('PULL REQUEST')
+      expect(line(language, pulls)).toContain('`PULL REQUEST: .temp/pull-request.md`')
+      expect(line(language, pulls)).not.toMatch(/слей|merge/)
     }
   })
 
   it('gives a project without git rules that name no commit, branch or hook', () => {
     for (const language of ['ru', 'en'] as const) {
       const text = PROMPTS[language].plain.unattended
-      expect(withUnattended(prompt, true, language, false)).toBe(`${prompt}\n${text}\n`)
+      expect(withUnattended(prompt, true, language, null)).toBe(`${prompt}\n${text}\n`)
       expect(text).toMatch(/AskUserQuestion.*`ask_user`/)
       expect(text).toMatch(/Backlog/)
       expect(text).toMatch(/TASK DONE/)
       expect(text).not.toMatch(/commit|коммит|branch|ветк|hook|хук|merge|слей|слия|main|worktree/i)
       expect(text.split('\n').every((line) => line.trim() !== '')).toBe(true)
     }
-    expect(withUnattended(prompt, false, 'en', false)).toBe(prompt)
+    expect(withUnattended(prompt, false, 'en', null)).toBe(prompt)
   })
 
   it('outranks the line that lets a session end its turn with a question (EKR-105)', () => {
-    expect(PROMPTS.ru.unattended).toContain('строки выше о вопросе пользователю')
-    expect(PROMPTS.en.unattended).toContain('the line above about a question to the user')
+    expect(PROMPTS.ru.unattended(merges)).toContain('строки выше о вопросе пользователю')
+    expect(PROMPTS.en.unattended(merges)).toContain('the line above about a question to the user')
+  })
+
+  it('gives the steps alone, without the heading that points at the prompt, for the refusal of ask_user (BTN-2403)', () => {
+    for (const language of ['ru', 'en'] as const) {
+      for (const [git, whole] of [[merges, PROMPTS[language].unattended(merges)], [pulls, PROMPTS[language].unattended(pulls)], [null, PROMPTS[language].plain.unattended]] as const) {
+        const steps = unattendedSteps(language, git)
+        expect(whole.endsWith(`\n${steps}`)).toBe(true)
+        expect(steps).toMatch(/^- (Ask nothing|Вопросов не задавай)/)
+        expect(steps).not.toMatch(/the line above|строки выше/)
+      }
+    }
+  })
+})
+
+describe('the line about ask_user (BTN-2392)', () => {
+  it.each([
+    ['ru', /^Делай то, что просят, сразу.*только когда без (его )?решения/, /ask_user|инструмент|карточк/i],
+    ['en', /^Do what is asked right away.*only when you cannot go on without/, /ask_user|tool|card/i],
+  ] as const)('opens with the work and the condition of a question, the tool only after them, in %s', (language, condition, tool) => {
+    const [first, ...rest] = PROMPTS[language].askUser.split(/(?<=[.:]) /)
+    expect(first).toMatch(condition)
+    expect(first).not.toMatch(tool)
+    expect(rest.join(' ')).toContain('`ask_user`')
   })
 })
 

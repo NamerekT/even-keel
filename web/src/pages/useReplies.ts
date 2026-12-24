@@ -4,6 +4,7 @@ import { ChatFeed } from './chatFeed.js'
 import { ChatPlacesLink, type FieldMark } from './chatPlaces.js'
 import { quoteBlock } from './chatQuote.js'
 import type { CommandTextHandle } from './CommandText.js'
+import { dictated, placeAt } from './dictation.js'
 import { placeOf } from './quotePlace.js'
 import { isPlace, newBlockId, numbersOf, type PlaceBlock, type ReplyBlock, type TextBlock } from './replyBlocks.js'
 import type { Selected } from './SelectionReply.js'
@@ -34,6 +35,11 @@ interface Writing {
 
 const NONE: Replies = { blocks: [], onKeep: () => {}, onDrop: () => {} }
 
+function withSaid(reply: string, said: string): string {
+  const { before, words, after } = dictated(placeAt(reply, reply.length, reply.length), said)
+  return before + words + after
+}
+
 /**
  * The reply blocks over the field and the window one is written in (BTN-2218). Whatever closes the window keeps what was
  * typed; only the bin and the block's own ✕ drop it, and a new reply left with no words. The text goes to the draft as
@@ -55,6 +61,8 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
   }
   const blocksRef = useRef(blocks)
   blocksRef.current = blocks
+  /** The draft on view, by its `onKeep`: only its blocks are in `blocksRef`. */
+  const draft = useRef<Replies['onKeep'] | null>(null)
 
   const active = writing?.block ?? blocks.find((each) => each.id === pointed) ?? null
   const quotes = useMemo(() => blocks.filter((each): each is TextBlock => !isPlace(each)), [blocks])
@@ -81,7 +89,9 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
   useLayoutEffect(() => {
     // Another draft came under the open window: what it held went to its own.
     if (now.current !== null && now.current.keep !== onKeep) set(null)
+    draft.current = onKeep
     return () => {
+      draft.current = null
       going.current += 1
       save()
     }
@@ -187,6 +197,18 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
     /** No render: the window's field holds its own text. */
     type: (reply: string) => {
       if (now.current !== null) now.current.reply = reply
+    },
+    /**
+     * What was said into the window of `last` and came after it closed (BTN-2370): it goes to the end of that reply,
+     * which may be open again. A reply dropped or sent meanwhile does not come back.
+     */
+    late: (last: Writing, said: string) => {
+      const { id } = last.block
+      const open = now.current
+      if (open?.block.id === id) return set({ ...open, reply: withSaid(open.reply, said) })
+      const kept = blocksRef.current.find((each) => each.id === id)
+      if (last.keep === draft.current && last.saved !== null && kept === undefined) return
+      last.keep({ ...last.block, reply: withSaid(kept?.reply ?? last.reply, said) })
     },
     point: setPointed,
     close,

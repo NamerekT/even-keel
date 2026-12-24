@@ -12,7 +12,7 @@ This file holds only the rules and traps every session needs. How things are bui
 
 | Document | Area |
 | --- | --- |
-| `docs/chain.md` | the chain: order, worktrees and slots, cleanup after Done, invariant 1's exceptions, what the dispatcher owns, unattended mode, state files |
+| `docs/chain.md` | the chain: order, worktrees and slots, cleanup after Done, invariant 1's exceptions, unattended mode, state files |
 | `docs/storage.md` | the state database `state/even-keel/` (PGlite): owner, tables, schema steps, imports, backup, readers outside the service |
 | `docs/trackers.md` | the `src/tracker/` layer, the Huly, GitHub and Linear adapters, Claude Code plugins |
 | `docs/ci.md` | the `src/ci/` layer, the Forgejo and GitHub Actions adapters, polling |
@@ -22,16 +22,17 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/browser.md` | the sessions' headless browser: engine, tools, profile, passwords |
 | `docs/accounts.md` | account folders, sign-in and switching, the apps panel |
 | `docs/web.md` | the interface, translation and message codes, live config, `dev:fake` |
-| `docs/design.md` | how the page looks: tokens, the CSS test, shared blocks, the check of a screen |
+| `docs/design.md` | how the page looks: tokens, shared blocks, the check of a screen |
+| `docs/desktop.md` | the desktop app `desktop/`: bridge, installer |
 | `docs/settings.md` | every setting and its levels |
 | `docs/stats.md` | the `/stats` page |
 | `docs/badge.md` | the README badge and its Worker |
 | `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
-| `docs/tally.md` | the Tally collector and its database: sources, schema, views, rule versions |
+| `docs/tally.md` | the Tally collector and its database: sources, schema, views |
 | `docs/service.md` | the service on Windows, Linux and macOS |
 | `docs/releases.md` | branches, trackers, GitHub issues, releases and the CLI check |
 | `docs/tests.md` | how to write a test, the unit suite's speed |
-| `docs/guide/` | the public user guide behind the README |
+| `docs/guide/` | the public user guide |
 | `docs/unverified.md`, `docs/verified.md` | behaviour never checked live; the log of every live check |
 | `docs/posts/` | posts of Tally numbers with their `.sql`; drafts and author's notes stay out of the repo |
 

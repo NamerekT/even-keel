@@ -55,6 +55,8 @@ export interface ProjectChatsDeps {
   services: (machine: string) => Pick<MachineServices, 'chat' | 'chats'> | undefined
   /** The machine's sessions as the hub's mirror has them. */
   sessions: (machine: string) => SessionView[]
+  /** Whether a secret request of the chat is open on the page (BTN-2397). */
+  secretAsked: (chat: string) => boolean
   /** The machine's name as the page shows it, for a prompt that says where a transcript stayed. */
   machineName: (machine: string) => string
   /**
@@ -231,6 +233,11 @@ export class ProjectChats {
     return chat === undefined || chat.successor !== null ? undefined : chat.project
   }
 
+  /** The project of a chat, active or archived. */
+  async projectOfChat(id: string): Promise<string | undefined> {
+    return (await this.deps.store.find(id))?.project
+  }
+
   /** The active chats of every project with their machines, `null` before a chat's first session: whose pins still count (EKR-215). */
   placed(): { project: string; id: string; machine: string | null }[] {
     return this.deps.store.active().map(({ project, id, machine }) => ({ project, id, machine }))
@@ -344,14 +351,32 @@ export class ProjectChats {
     if (chat === undefined || chat.sessionId !== sessionId || chat.machine === null) return false
     const services = this.deps.services(chat.machine)
     if (services === undefined) return false
-    const went = await this.sendTo(services, chat.machine, chat, prompt, restart ? 'restart' : 'typed')
-    const now = this.deps.store.get(id)
-    if (went !== sessionId && now?.sessionId === sessionId) {
-      this.deps.store.put({ ...now, sessionId: went })
-      this.deps.changed()
-    }
+    await this.carryOn(services, chat.machine, chat, prompt, restart ? 'restart' : 'typed')
     this.deps.log(`chats: ${id}: the session ${sessionId} went on after a sign-in${restart ? ' in a new process' : ''}`)
     return true
+  }
+
+  /**
+   * Invariant 1, exception 6 (BTN-2401): the answer to a secret request given after the session's turn ended, in Even
+   * Keel's words the chat keeps none of. Throws while the session or its machine cannot take it; `false` — the chat is
+   * gone, archived or on another session now.
+   */
+  async secretAnswered(id: string, sessionId: string, prompt: string): Promise<boolean> {
+    const chat = this.deps.store.get(id)
+    if (chat === undefined || chat.sessionId !== sessionId || chat.machine === null) return false
+    const services = this.deps.services(chat.machine)
+    if (services === undefined) throw fail('chats.noMachine', {})
+    await this.carryOn(services, chat.machine, chat, prompt, 'typed')
+    return true
+  }
+
+  /** Even Keel's own words to the chat's session; the id it came up under is kept. */
+  private async carryOn(services: Pick<MachineServices, 'chats'>, machine: string, chat: ChatRecord, prompt: string, how: 'typed' | 'restart'): Promise<void> {
+    const went = await this.sendTo(services, machine, chat, prompt, how)
+    const now = this.deps.store.get(chat.id)
+    if (went === chat.sessionId || now === undefined || now.sessionId !== chat.sessionId) return
+    this.deps.store.put({ ...now, sessionId: went })
+    this.deps.changed()
   }
 
   /**
@@ -599,7 +624,7 @@ export class ProjectChats {
         await this.archive(chat.id, { anyway: true }).catch((error: unknown) => this.deps.log(`chats: ${chat.id} did not go to the archive: ${messageOf(error)}`))
         continue
       }
-      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now) === 'cold') await this.stopIdle(chat, 'its cache went cold')
+      if (!this.moving.has(chat.id) && this.linked(chat) && this.running(chat) && stateOf(chat, view, false, now, this.deps.secretAsked(chat.id)) === 'cold') await this.stopIdle(chat, 'its cache went cold')
       const title = await this.titleOf(chat)
       const last = lastMessageOf(view) ?? chat.last
       const pending = view !== undefined && view.feed.length > 0 ? null : chat.pending
@@ -800,7 +825,7 @@ export class ProjectChats {
   private cardOf(chat: ChatRecord): ChatCard {
     if (chat.archivedAt !== null) return cardOf(chat, undefined, this.starting.has(chat.id), this.deps.now())
     const view = this.viewOf(chat)
-    return cardOf(chat, view, this.starting.has(chat.id), this.deps.now(), this.deps.raised.chat(chat.id, view, chat.createdAt))
+    return cardOf(chat, view, this.starting.has(chat.id), this.deps.now(), this.deps.raised.chat(chat.id, view, chat.createdAt), this.deps.secretAsked(chat.id))
   }
 }
 

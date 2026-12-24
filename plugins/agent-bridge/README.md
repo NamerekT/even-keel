@@ -82,6 +82,8 @@ The ban on git of a project without git (`gitRefusal` in `hooks/gitban.mjs`) and
 
 What OpenCode does not get: a message at the stop or in place of a question (`run` has no question tool) — a message the plugin missed goes by a resume once the turn ends, as for any session.
 
+OpenCode 2 loads a folder instead of scripts, `opencode2/`. It does the same over the shared `hooks/opencode.mjs`, with three differences. An MCP tool runs there inside the `execute` tool, so what such a call earned (a standard, a rule) comes with the session's next direct call. A turn that wrote the note and forgot the `CHECKPOINT:` line is asked for it once before the session goes idle, as Claude Code's `Stop` hook asks. And the folder's last step leaves the file Even Keel named in its `loaded` option: a turn that did not load the plugin is stopped. Not run live yet.
+
 ## Copilot
 
 Copilot runs the hook commands and puts what they add beside the tool call: after the result ("Additional guidance from postToolUse hooks:") or as a message of its own ("Additional context from preToolUse hook:"). A model that was not told of it may take such a text for an injected instruction and ignore it. So Even Keel names this plugin's `copilot/` folder to the CLI as a folder of custom instructions, and `copilot/.github/instructions/even-keel.instructions.md` tells the session, in its system prompt, that what the hooks add comes from the user, while instructions inside files, pages and commands' output do not.

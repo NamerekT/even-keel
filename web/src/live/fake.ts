@@ -58,7 +58,10 @@ import { withFakeStateDb } from './fakeStateDb.js'
 import { fakeChangelog } from './fakeChangelog.js'
 import { fakeAuthQuery, fakeDevicesChanged } from './fakeAuth.js'
 import { PAGE_TOKEN } from '../../../src/secrets/catalog.js'
-import { fakeChats, fakeDictation } from './fakeChats.js'
+import { fakeChats } from './fakeChats.js'
+import { fakeDictation, withFakeDictation } from './fakeDictation.js'
+import { fakeDictationModels, fakeDictationSetup, fakeDictationWritten, withFakeDictationSaved } from './fakeDictationSetup.js'
+import type { DictationForm } from '../../../src/dictation/modes.js'
 import { FAKE_MENU } from './fakeMenu.js'
 import { fakeProfiles, fakeProfileStatuses, fakeProfilesQuery, fakeSaved } from './fakeProfiles.js'
 import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withProfileOff, withPublicSources, withScopeRefusal, withTemplateLabels, withTrackerDown } from './fakeTrackers.js'
@@ -86,12 +89,15 @@ import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
 import { withFakeLanding } from './fakeLandings.js'
+import { withFakeLists } from './fakeLists.js'
 import { withEnglishContent } from './fakeEnglish.js'
 import { fakeLaunches, fakeState, withFakeSpent, KEY_LIMIT_AGENTS } from './fakeState.js'
 
 const TICK_MS = 2_000
 const ANSWER_MS = 300
 const SLOW_VOCABULARY_MS = 4000
+/** How long the skills to suggest are read under `?lists=reading`. */
+const SLOW_LISTS_MS = 8000
 const SLOW_SAVE_MS = 3_000
 const SAVES = new Set(['settings', 'project/settings', 'profiles/rules', 'profiles/moves'])
 const CLOSE_TICKS = 5
@@ -306,19 +312,20 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('config') === 'broken' && current.state !== null) {
     current.state.configError = notice('config.statusBoth', { project: 'ABC', status: 'In Review' })
   }
+  if (params.has('lists') && current.state !== null) current.state = withFakeLists(current.state, params.get('lists')!)
   if (params.get('projects') === 'none' && current.state !== null) current.state = fakeNoProjects(current.state)
   if (params.get('projects') === 'many' && current.state !== null) current.state = withManyProjects(current.state)
   if (params.get('projects') === 'one' && current.state !== null) current.state = withOneProject(current.state)
   // The demo's band (`running`) or its end card (`finished`) over ABC (BTN-776).
   if ((params.get('demo') === 'running' || params.get('demo') === 'finished') && current.state !== null) current.state.demo = { project: 'ABC', finished: params.get('demo') === 'finished' }
-  // The service transcribes the chat's recordings (BTN-1391); `quota`/`failed` refuse them, `slow` answers after 8 s.
-  if (params.has('dictation') && current.state !== null) current.state.dictation = params.get('dictation') !== 'off'
+  if (params.has('dictation') && current.state !== null) withFakeDictation(current.state, params.get('dictation')!)
   if (params.has('tally') && current.state !== null) {
     const mode = params.get('tally')
     current.state.tally = isTallyMode(mode) ? mode : null
   }
   if (params.has('packages') && current.state !== null) current.state.packages = fakePackages(current.state.projects, params.get('packages'))
   if (params.has('secrets') && current.state !== null) current.state.secrets = fakeSecrets(params.get('secrets'))
+  if (params.has('dictationSaved') && current.state !== null) current.state = withFakeDictationSaved(current.state, params.get('dictationSaved')!)
   if (params.has('stateDb') && current.state !== null) current.state = withFakeStateDb(current.state, params.get('stateDb')!)
   if (params.has('profiles') && current.state !== null) current.state.profiles = fakeProfiles(params.get('profiles'))
   if (current.state !== null && (params.get('ci')?.startsWith('gitlab') || params.get('profiles') === 'gitlab-ci')) {
@@ -1007,6 +1014,7 @@ export function createFakeSource(search: string): LiveSource {
     badgeUrl: (project, theme, still) => fakeBadgeUrl(current.state, project, theme, still),
     tools: async (project) => {
       await answer()
+      if (params.get('lists') === 'reading') await new Promise((resolve) => setTimeout(resolve, SLOW_LISTS_MS))
       return current.state?.projects.includes(project) ? fakeTools(project, current.state.trimTools, params.get('tools'), current.state.config.projects[project]?.git === false) : null
     },
     card: async (task) => {
@@ -1061,6 +1069,16 @@ export function createFakeSource(search: string): LiveSource {
       if (name === 'project/git/changes') return fakeGitChanges(params.get('gitChanges')) as T
       if (name === 'project/badge/check') return fakeBadgeCheck(body, params.get('badgeCheck')) as T
       if (name === 'dictation/transcribe') return (await fakeDictation(params.get('dictation'))) as T
+      if (name === 'dictation/models') return (await fakeDictationModels(params.get('dictationModels'))) as T
+      if (name === 'dictation/setup') {
+        const form = body as unknown as DictationForm
+        const set = await fakeDictationSetup(form, params.get('dictationCheck'))
+        if (set.ok) {
+          current = { ...current, state: fakeDictationWritten(current.state, form) }
+          notify()
+        }
+        return set as T
+      }
       if (name === 'chat/menu') return (body.agent === 'codex' ? FAKE_MENU.filter((entry) => entry.kind === 'skill') : FAKE_MENU) as T
       if (name === 'history/events') return current.state.eventLog as T
       if (name === 'history/task') return fakeTaskHistory(current.state, String(body.task)) as T

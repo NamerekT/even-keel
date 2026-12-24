@@ -19,11 +19,20 @@ export interface StopWaits {
 }
 
 /**
+ * Whether `pid` names one process a signal may go to. For `kill` 0 is the caller's own group and -1 every process of
+ * the user; 1 is init, whose group is that same -1 and whose tree is the whole machine (BTN-2358).
+ */
+export function signalable(pid: number): boolean {
+  return Number.isSafeInteger(pid) && pid > 1
+}
+
+/**
  * Stops a detached turn and waits for its pid to go. A turn that outlives `termMs` after `SIGTERM` (one frozen by
  * `SIGSTOP`, EKR-64) gets `SIGKILL` to a fresh tree, but only while `stillOurs` confirms the pid is still the turn's
- * own (BTN-760). False when the pid outlived both waits or stopped being the turn's.
+ * own (BTN-760). False when the pid outlived both waits, stopped being the turn's or is not `signalable`.
  */
 export async function stopTree(pid: number, stillOurs: () => Promise<boolean>, waits: StopWaits): Promise<boolean> {
+  if (!signalable(pid)) return false
   const { termMs, killMs = KILL_TIMEOUT_MS, pollMs = STOP_POLL_MS } = waits
   await killTree(pid)
   if (await gone(pid, termMs, pollMs)) return true
@@ -47,6 +56,7 @@ async function gone(pid: number, timeoutMs: number, pollMs: number): Promise<boo
  * are found by parent from one snapshot taken right before the kill, and their groups are signalled too.
  */
 export async function killTree(pid: number, kind: NodeJS.Signals = 'SIGTERM'): Promise<void> {
+  if (!signalable(pid)) return
   if (process.platform === 'win32') {
     await run('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }).catch(() => undefined)
     return
@@ -61,6 +71,7 @@ export async function killTree(pid: number, kind: NodeJS.Signals = 'SIGTERM'): P
 
 /** The groups to signal and the descendants to signal alone: those sharing the service's own group. */
 export function treeTargets(table: ProcessRow[], root: number, self: number): { groups: number[]; pids: number[] } {
+  if (!signalable(root)) return { groups: [], pids: [] }
   const own = table.find((row) => row.pid === self)?.pgid
   const tree = table.filter((row) => row.pid === root)
   for (let i = 0; i < tree.length; i++) tree.push(...table.filter((row) => row.ppid === tree[i]!.pid))
@@ -92,7 +103,9 @@ async function processTable(): Promise<ProcessRow[] | undefined> {
   }
 }
 
-function signal(target: number, kind: NodeJS.Signals): boolean {
+/** Signals a process, or a group by its negative id. False when it is gone, not ours or not `signalable`. */
+export function signal(target: number, kind: NodeJS.Signals): boolean {
+  if (!signalable(Math.abs(target))) return false
   try {
     process.kill(target, kind)
     return true

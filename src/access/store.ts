@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import type { Db, Queryable } from '../storage/database.js'
-import type { Rights } from './rights.js'
+import type { Role } from './rights.js'
 
 /**
  * Who signs in to the page, in the state database (step 78, `docs/storage.md`): the people, each device's token and the
@@ -13,12 +13,14 @@ export interface Person {
   id: string
   name: string
   createdAt: string
+  /** Owns the hub: may do everything, in every project. */
+  owner: boolean
 }
 
+/** A device's sign-in: it acts with its person's rights (`People.rightsOf`). */
 export interface AccessToken {
   id: string
   person: string
-  rights: Rights
   /** The device as its browser and system name it. */
   device: string
   createdAt: string
@@ -52,12 +54,12 @@ interface PersonRow {
   id: string
   name: string
   created_at: string
+  owner: boolean
 }
 
 interface TokenRow {
   id: string
   person_id: string
-  rights: Rights
   device: string
   created_at: string
   seen_at: string | null
@@ -79,7 +81,8 @@ interface PasskeyRow {
   used_at: string | null
 }
 
-const TOKEN_COLUMNS = 'id, person_id, rights, device, created_at, seen_at, seen_from, revoked_at, key_mark, passkey_host, invite_id'
+const PERSON_COLUMNS = 'id, name, created_at, owner'
+const TOKEN_COLUMNS = 'id, person_id, device, created_at, seen_at, seen_from, revoked_at, key_mark, passkey_host, invite_id'
 const PASSKEY_COLUMNS = 'credential_id, person_id, public_key, counter, host, name, created_at, used_at'
 
 export const hashOf = (secret: string) => createHash('sha256').update(secret).digest('hex')
@@ -87,12 +90,11 @@ export const hashOf = (secret: string) => createHash('sha256').update(secret).di
 /** What a token signed in with the owner key keeps of it: enough to tell the key changed, never the key. */
 export const keyMarkOf = (key: string) => createHmac('sha256', key).update('even-keel-owner-key').digest('hex')
 
-const personOf = (row: PersonRow): Person => ({ id: row.id, name: row.name, createdAt: row.created_at })
+const personOf = (row: PersonRow): Person => ({ id: row.id, name: row.name, createdAt: row.created_at, owner: row.owner })
 
 const tokenOf = (row: TokenRow): AccessToken => ({
   id: row.id,
   person: row.person_id,
-  rights: row.rights,
   device: row.device,
   createdAt: row.created_at,
   seenAt: row.seen_at,
@@ -114,20 +116,30 @@ const passkeyOf = (row: PasskeyRow): Passkey => ({
   usedAt: row.used_at,
 })
 
-/** The owner, made at the first start of a database without people; every later start finds the same one. */
+/** The first owner, made at the first start of a database without one; every later start finds the same one. */
 export async function ensureOwner(db: Db, now = new Date()): Promise<Person> {
-  await db.query('insert into people (id, name, created_at) select $1, $2, $3 where not exists (select 1 from people)', [
+  await db.query('insert into people (id, name, created_at, owner) select $1, $2, $3, true where not exists (select 1 from people where owner)', [
     randomUUID(),
     OWNER_NAME,
     now.toISOString(),
   ])
-  const { rows } = await db.query<PersonRow>('select id, name, created_at from people order by created_at, id limit 1')
+  const { rows } = await db.query<PersonRow>(`select ${PERSON_COLUMNS} from people where owner order by created_at, id limit 1`)
   return personOf(rows[0]!)
+}
+
+/** Everybody, the earliest first. */
+export async function peopleOf(db: Queryable): Promise<Person[]> {
+  const { rows } = await db.query<PersonRow>(`select ${PERSON_COLUMNS} from people order by created_at, id`)
+  return rows.map(personOf)
+}
+
+export async function rolesOf(db: Queryable): Promise<{ person: string; project: string; role: Role }[]> {
+  const { rows } = await db.query<{ person_id: string; project_id: string; role: Role }>('select person_id, project_id, role from project_roles')
+  return rows.map((row) => ({ person: row.person_id, project: row.project_id, role: row.role }))
 }
 
 export interface NewToken {
   person: string
-  rights: Rights
   device: string
   keyMark?: string | null
   passkeyHost?: string | null
@@ -139,9 +151,9 @@ export interface NewToken {
 export async function issueToken(db: Db, fresh: NewToken): Promise<{ token: AccessToken; secret: string }> {
   const secret = randomBytes(32).toString('base64url')
   const { rows } = await db.query<TokenRow>(
-    `insert into access_tokens (id, person_id, rights, secret_hash, device, created_at, key_mark, passkey_host, invite_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `insert into access_tokens (id, person_id, secret_hash, device, created_at, key_mark, passkey_host, invite_id) values ($1, $2, $3, $4, $5, $6, $7, $8)
      returning ${TOKEN_COLUMNS}`,
-    [randomUUID(), fresh.person, fresh.rights, hashOf(secret), fresh.device, (fresh.now ?? new Date()).toISOString(), fresh.keyMark ?? null, fresh.passkeyHost ?? null, fresh.inviteId ?? null],
+    [randomUUID(), fresh.person, hashOf(secret), fresh.device, (fresh.now ?? new Date()).toISOString(), fresh.keyMark ?? null, fresh.passkeyHost ?? null, fresh.inviteId ?? null],
   )
   return { token: tokenOf(rows[0]!), secret }
 }
@@ -185,12 +197,12 @@ export interface IdleSignOut {
   signedOutAt: string
 }
 
-/** The devices signed out as idle at `since` or later, the latest first. */
-export async function idleSignOuts(db: Queryable, since: Date): Promise<IdleSignOut[]> {
+/** The person's devices signed out as idle at `since` or later, the latest first. */
+export async function idleSignOuts(db: Queryable, person: string, since: Date): Promise<IdleSignOut[]> {
   const { rows } = await db.query<{ id: string; device: string; seen_at: string; seen_from: string | null; revoked_at: string }>(
     `select id, device, coalesce(seen_at, created_at) as seen_at, seen_from, revoked_at from access_tokens
-     where revoke_reason = 'idle' and revoked_at >= $1 order by revoked_at desc, id`,
-    [since.toISOString()],
+     where person_id = $1 and revoke_reason = 'idle' and revoked_at >= $2 order by revoked_at desc, id`,
+    [person, since.toISOString()],
   )
   return rows.map((row) => ({ id: row.id, device: row.device, seenAt: row.seen_at, seenFrom: row.seen_from, signedOutAt: row.revoked_at }))
 }
@@ -224,9 +236,15 @@ export async function passkeyById(db: Queryable, credentialId: string): Promise<
   return rows[0] === undefined ? undefined : passkeyOf(rows[0])
 }
 
-/** Whether there was one to remove. */
-export async function removePasskey(db: Db, credentialId: string): Promise<boolean> {
-  const { affectedRows } = await db.query('delete from passkeys where credential_id = $1', [credentialId])
+/** Whether anybody has a passkey made on this host. */
+export async function passkeyMadeOn(db: Queryable, host: string): Promise<boolean> {
+  const { rows } = await db.query('select 1 from passkeys where host = $1 limit 1', [host])
+  return rows.length > 0
+}
+
+/** Whether the person had one to remove. */
+export async function removePasskey(db: Db, person: string, credentialId: string): Promise<boolean> {
+  const { affectedRows } = await db.query('delete from passkeys where credential_id = $1 and person_id = $2', [credentialId, person])
   return (affectedRows ?? 0) > 0
 }
 

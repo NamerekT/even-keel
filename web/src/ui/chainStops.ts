@@ -42,6 +42,11 @@ export function isTaskRow(block: ChainBlock): boolean {
   return block.open && !isOwnName(block.id) && !isStopName(block.id)
 }
 
+/** The numbers of the task rows, one run through the whole chain; the rows as the page orders them (`underWayFirst`). */
+export function taskNumbers(rows: readonly ChainBlock[]): Map<string, number> {
+  return new Map(rows.filter(isTaskRow).map((block, index) => [block.id, index + 1]))
+}
+
 /**
  * The place of the row at `at` of `order`, the open rows in their order: above the next task, or at the end of the
  * milestone above when it is the last of it. Between two milestones the row keeps to its own one, as `milestoneOf` gives it.

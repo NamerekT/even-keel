@@ -4,16 +4,19 @@ Keyboard actions of the page and the window that changes them (BTN-880).
 
 ## Actions
 
-The actions are the list `HOTKEY_ACTIONS` with their defaults `DEFAULT_HOTKEYS` in `src/hotkeys.ts`, shared by the server and the page. A new action is a name there, a `useHotkey(action, run)` call in the component that owns it, and its name and tip in `web/src/i18n/hotkeys-*.ts`.
+The actions are the list `HOTKEY_ACTIONS` with their defaults `defaultHotkeys(mac)` in `src/hotkeys.ts`, shared by the server and the page. A new action is a name there, a `useHotkey(action, run)` call in the component that owns it, and its name and tip in `web/src/i18n/hotkeys-*.ts`.
 
 | Action | Default | What it does |
 | --- | --- | --- |
 | `chainRun` | `Mod+Enter` | On a project page, the header button: `chain/start`, or `chain/resume` on a pause (`chainRunControl`, `web/src/hotkeys/actions.ts`). A running chain is left alone: never stopped or restarted. Other pages leave the key free. |
 | `chatTask` | `Mod+B` | In the chat window of a session with a task, opens and closes the task panel at the left (BTN-891, `docs/web/session-panel/panel.md`, "The chat's task panel"); on a narrow screen opens the full card over the chat. Works while typing in the reply field. |
 | `search` | `Mod+Period` | Opens and closes the search bar on any page (`docs/web/search.md`), from a field and over an open dialog. |
+| `dictate` | `Mod+M`, on a Mac `Ctrl+M` | Presses the microphone of a chat (BTN-2370, [`dictation.md`](session-panel/dictation.md#two-fields-one-microphone)): of the reply window while one is open, else of the message field, wherever the focus is. Cmd+M minimizes the window on a Mac, so the default there is another one. With no microphone on view the key is the browser's. |
 | — | double click | A double click on a chain row opens its card (`onCard`), unless it lands on one of the row's own controls (`ownControl` in `web/src/ui/press.ts`: a button, a field, a link, a counter that opens a list); a mouse down with `detail > 1` keeps the title from being selected. Not changeable. |
 
 `useHotkey` listens to `keydown` on `window` while its component is mounted and skips repeats and every key `keysBlocked` holds back (`web/src/hotkeys/combo.ts`): IME composing, focus in `input`, `textarea`, `select` or `contenteditable`, and any open `dialog` — the task card, the hotkeys window itself. An action of `ANYWHERE_ACTIONS` (`src/hotkeys.ts`; only `search`) skips `keysBlocked` and is held back only by IME composing or a press another listener already took (`defaultPrevented`, the hotkeys window recording a combination); it is in `TYPING_ACTIONS` too, so it never takes Enter. A dialog's own action is not a `useHotkey`: `useDialogHotkey(action, run)` returns a handler for the dialog's `onKeyDown`, which runs inside it, its fields included, and is held back only by IME composing. Such an action is listed in `TYPING_ACTIONS` (`src/hotkeys.ts`) and never takes Enter, which the chat field keeps for sending and new lines.
+
+`useWindowHotkey(action, element, run)` is for an action of the window its element stands in, wherever the focus is (`dictate`): it listens on `window`, a field included, and runs only while that window is the last dialog opened and the element is not inside `[inert]`. A `run` of `null` leaves the key to the browser. The repeats of a held key are taken from the browser too, but do nothing.
 
 ## Keys of a form with a draft
 
@@ -30,7 +33,7 @@ Ctrl+Z steps the latest step of the open section only: a form passes `parts`, ea
 
 ## Combinations
 
-A combination is text: modifiers in the order `Mod, Ctrl, Meta, Alt, Shift` and a key by `KeyboardEvent.code` (`KeyK` → `K`, `Digit1` → `1`), joined by `+`. `Mod` is Cmd on a Mac and Ctrl elsewhere, so one default fits both; a Mac's Ctrl stays `Ctrl`, Windows' Win key is `Meta`. The system comes from `navigator.userAgentData.platform`, else `navigator.platform` (`isMac`). `formatCombo` shows `⌘ Enter` with the symbols ⌃⌥⇧⌘ on a Mac and `Ctrl+Enter` (Win for `Meta`) elsewhere: nobody sees the word `Mod`.
+A combination is text: modifiers in the order `Mod, Ctrl, Meta, Alt, Shift` and a key by `KeyboardEvent.code` (`KeyK` → `K`, `Digit1` → `1`), joined by `+`. `Mod` is Cmd on a Mac and Ctrl elsewhere, so one default mostly fits both (`dictate` has a Mac's own); a Mac's Ctrl stays `Ctrl`, Windows' Win key is `Meta`. The system comes from `navigator.userAgentData.platform`, else `navigator.platform` (`isMac`). `formatCombo` shows `⌘ Enter` with the symbols ⌃⌥⇧⌘ on a Mac and `Ctrl+Enter` (Win for `Meta`) elsewhere: nobody sees the word `Mod`.
 
 ## The window
 

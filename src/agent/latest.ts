@@ -98,8 +98,8 @@ export class LatestCli {
 
   /** Readiness and failure are this class's: the version's copy only downloads and sweeps. */
   private pinned(version: string): PinnedCli {
-    const { dir, binary, fetch, log, onChange } = this.options
-    return new PinnedCli({ dir, version, binary, fetch: (into, progress) => fetch(version, into, progress), log, onReady: () => {}, onChange })
+    const { dir, binary, fetch, log, onChange, keep } = this.options
+    return new PinnedCli({ dir, version, binary, fetch: (into, progress) => fetch(version, into, progress), log, onReady: () => {}, onChange, keep })
   }
 }
 
@@ -107,13 +107,13 @@ export class LatestCli {
 export function latestCopyOf(
   { workDir, log, onCliChange, onCliProgress, onCliFailure }: Pick<AgentOptions, 'workDir' | 'log' | 'onCliChange' | 'onCliProgress' | 'onCliFailure'>,
   agent: string,
-  copy: Pick<LatestCliOptions, 'latest' | 'binary' | 'fetch'>,
+  copy: Pick<LatestCliOptions, 'latest' | 'binary' | 'fetch' | 'keep'>,
 ): LatestCli {
   return new LatestCli({ dir: join(workDir, 'cli', `${agent}-latest`), ...copy, log, onReady: onCliChange, onChange: onCliProgress ?? onCliChange, onFailure: onCliFailure })
 }
 
-/** The newest version folder of `dir` that holds its binary; unfinished downloads aside. */
-function newestIn(dir: string, binary: (folder: string) => string): string | null {
+/** The newest version folder of `dir` that holds its binary, of the versions `accepts` takes; unfinished downloads aside. */
+export function newestIn(dir: string, binary: (folder: string) => string, accepts: (version: string) => boolean = () => true): string | null {
   let entries
   try {
     entries = readdirSync(dir, { withFileTypes: true })
@@ -123,6 +123,7 @@ function newestIn(dir: string, binary: (folder: string) => string): string | nul
   const versions = entries
     .filter((entry) => entry.isDirectory() && !entry.name.endsWith(PARTIAL) && existsSync(binary(join(dir, entry.name))))
     .map((entry) => entry.name)
+    .filter(accepts)
     .sort(compareVersions)
   return versions.at(-1) ?? null
 }

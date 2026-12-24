@@ -3,8 +3,10 @@ import { AskCalls } from '../sessions/ask-call.js'
 import { mailIn } from '../sessions/mail.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
+import { withResetIn } from '../limits/reset.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, notice } from '../notice/notice.js'
+import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
   checkpointOf,
@@ -26,15 +28,19 @@ import {
 import type { UnansweredMail } from '../state.js'
 import { opencodeTtl } from './cache.js'
 import type { TurnError } from './cli.js'
+import { refusalOf } from './errors-v2.js'
 
 /**
  * An OpenCode session's transcript: the rows of tables `message` and `part` of `opencode.db` (OpenCode 1.18.25), each
  * with its JSON `data`. A message is the user's prompt or one step of the model's answer; its parts are the texts, the
  * tool calls (`state.status` `pending`, `running`, `completed`, `error`) and the step marks. A killed turn leaves its
- * tool part `running` and its message without `time.completed` for good (`docs/sessions/opencode.md`).
+ * tool part `running` and its message without `time.completed` for good (`docs/sessions/opencode.md`). The rows of
+ * OpenCode 2 come in the same shape (`db-v2.ts`) but for its own names of tools and their inputs.
  */
 export interface MessageRow {
   id: string
+  /** The place in the session, which OpenCode 2 keeps; 1.x orders by time. */
+  seq?: number
   at: number
   data: string
 }
@@ -58,18 +64,20 @@ const CREDIT_TEXT = /insufficient_quota|exceeded your current quota|credit balan
 const MODEL_REFUSAL = /is not supported when using Codex with a ChatGPT account/i
 const STAGE_RANK: Record<Stage, number> = { task: 0, recon: 1, edit: 2, test: 3, commit: 4, merge: 5 }
 
-/** OpenCode's own tools as Claude Code names them, with the input keys the feed reads. */
+/** OpenCode's own tools as Claude Code names them, with the input keys the feed reads: those of 1.x and of version 2. */
 const TOOLS: Record<string, { name: string; keys: Record<string, string> }> = {
   bash: { name: SHELL, keys: {} },
-  read: { name: 'Read', keys: { filePath: 'file_path' } },
-  edit: { name: 'Edit', keys: { filePath: 'file_path', oldString: 'old_string', newString: 'new_string' } },
-  write: { name: 'Write', keys: { filePath: 'file_path' } },
+  shell: { name: SHELL, keys: {} },
+  read: { name: 'Read', keys: { filePath: 'file_path', path: 'file_path' } },
+  edit: { name: 'Edit', keys: { filePath: 'file_path', path: 'file_path', oldString: 'old_string', newString: 'new_string' } },
+  write: { name: 'Write', keys: { filePath: 'file_path', path: 'file_path' } },
   glob: { name: 'Glob', keys: {} },
   grep: { name: 'Grep', keys: {} },
   webfetch: { name: 'WebFetch', keys: {} },
   websearch: { name: 'WebSearch', keys: {} },
-  skill: { name: 'Skill', keys: { name: 'skill' } },
+  skill: { name: 'Skill', keys: { name: 'skill', id: 'skill' } },
   task: { name: 'Task', keys: {} },
+  subagent: { name: 'Task', keys: { agent: 'subagent_type' } },
   todowrite: { name: 'TodoWrite', keys: {} },
 }
 const EDITS = new Set(['edit', 'write', 'patch', 'multiedit'])
@@ -85,7 +93,7 @@ export function foldSession(messages: MessageRow[], parts: PartRow[], feedSize =
   const fold = new SessionFold(feedSize, whole, results)
   const byMessage = new Map<string, PartRow[]>()
   for (const part of parts) byMessage.set(part.message, [...(byMessage.get(part.message) ?? []), part])
-  const ordered = [...messages].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+  const ordered = [...messages].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || a.at - b.at || a.id.localeCompare(b.id))
   const held = new Set(
     ordered.flatMap((message) => {
       const error = record(parse(message.data)?.error)
@@ -288,10 +296,16 @@ class SessionFold {
       const exit = state.exitCode ?? record(state.metadata)?.exit
       line.ended = callEnd(line.detail, state.status === 'error' || (typeof exit === 'number' && exit !== 0), output)
     }
-    if (this.whole && this.results) {
+    const open = last && (state.status === 'running' || state.status === 'pending')
+    if (this.whole) {
       const output = typeof state.output === 'string' ? state.output : typeof state.error === 'string' ? state.error : undefined
-      if (output !== undefined) line.result = output.trim()
-      line.input = input
+      if (this.results) {
+        if (output !== undefined) line.result = output.trim()
+        line.input = input
+      }
+      // A finished call may have no answer of its own (`nestedCalls`): it is not waiting, so it stays a plain call.
+      const secret = open || output !== undefined ? secretLineOf(name, input, open ? undefined : output) : undefined
+      if (secret !== undefined) line.secret = secret
     }
     if (state.status === 'completed') this.asks.called(typeof part.callID === 'string' ? part.callID : row.id, name, input, this.whole ? line : undefined)
     this.addAction(line)
@@ -303,7 +317,7 @@ class SessionFold {
     // the output itself is never read, so a tool that prints the mark from a file fakes no message.
     const mail = record(record(state.metadata)?.evenKeel)?.mail
     if (typeof mail === 'string') this.pushMail(at, mail)
-    if (last && (state.status === 'running' || state.status === 'pending')) this.turnTool = line.text
+    if (open) this.turnTool = line.text
     if (this.whole && state.status === 'error') {
       this.addFeed({ at, kind: 'failed', text: failureText(typeof state.error === 'string' ? state.error : ''), ...(typeof part.callID === 'string' ? { tool: part.callID } : {}) })
     }
@@ -318,10 +332,11 @@ class SessionFold {
   private pushError(at: string, error: Json): void {
     const brief = flatten(errorText(error), TEXT_LIMIT)
     const full = JSON.stringify(error)
-    const kind = MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full)) ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
+    const kind = MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) || refusalOf(error) === 'credit') ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
     const refused = /The '([^']+)' model is not supported/i.exec(full)?.[1]
     const diagnostic = kind === 'model' ? notice('chain.modelUnavailable', { model: this.model ?? (refused === undefined ? 'OpenAI' : `openai/${refused}`), agent: 'OpenCode' }) : error.evenKeelStreamError === true && kind === 'error' ? notice('opencode.streamError', {}) : undefined
-    const text = diagnostic === undefined ? brief : englishOf(diagnostic)
+    const resetsAt = record(error.data)?.resetsAt
+    const text = diagnostic !== undefined ? englishOf(diagnostic) : kind === 'limit' && typeof resetsAt === 'string' ? withResetIn(brief, at, resetsAt) : brief
     this.apiError = { kind, text, at, ...(diagnostic === undefined ? {} : { notice: diagnostic }) }
     this.addAction({ at, kind: 'error', text, ...(diagnostic === undefined ? {} : { notice: diagnostic }) })
   }
@@ -376,7 +391,7 @@ function sizeOf(tool: string, input: Json): EditSize | undefined {
 /** An API error of a step: `{ name, data: { message } }`; the message is often the provider's JSON answer as a string. */
 /** A 429, or OpenCode Zen's spent free allowance (`FreeUsageLimitError`) named anywhere in the answer, worded as it may be. */
 function limitError(error: Json): boolean {
-  return record(error.data)?.statusCode === 429 || LIMIT_TYPE.test(JSON.stringify(error))
+  return record(error.data)?.statusCode === 429 || refusalOf(error) === 'limit' || LIMIT_TYPE.test(JSON.stringify(error))
 }
 
 /**

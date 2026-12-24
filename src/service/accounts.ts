@@ -64,6 +64,7 @@ import { PassMemo } from '../pass-memo.js'
 import type { ServiceContext } from '../service.js'
 import { runKeyEnv } from '../secret-requests/run-key.js'
 import type { MachineContext } from './machine-context.js'
+import { unattendedGitOf } from './unattended-git.js'
 
 export { logStartupDialogs, wireContextWindows, wireMonitor, wireOwners } from './session-monitor.js'
 
@@ -203,6 +204,8 @@ export function wireRuntimes(ctx: MachineContext): Map<string, Agent> {
         language: () => ctx.configStore.current.language ?? ctx.promptLanguage(),
         onLimits: (key, reported, at) => ctx.limits.report(key, reported, at),
         settle: async (hurried) => (await ctx.claudeSignIn.ready(SETTLE_PATIENCE_MS)) || hurried || !ctx.claudeSignIn.shaky(),
+        // A hub from before the switch leaves the key out of a machine's brief: off.
+        claudeResets: () => ctx.configStore.current.claudeResets === true,
       }),
     ]),
   )
@@ -728,7 +731,7 @@ export type PlanContext = ChoiceContext & {
 /** The plan of a new session; unattended mode refuses a question, so its rules go in place of the line about `ask_user`. */
 export function wirePlanFor(ctx: PlanContext): (task: string, prompt: string, project?: string | undefined) => LaunchPlan {
   return (task: string, prompt: string, project = ctx.projectOf(task)): LaunchPlan => {
-    const git = project === undefined || !isPlain(ctx.configStore.current, project)
+    const git = unattendedGitOf(ctx.configStore.current, project, task)
     const choice = choiceHere(ctx, ctx.runOfTask(project, task), runOf(ctx, project))
     const language = ctx.promptLanguage(project)
     const unattended = ctx.unattended()

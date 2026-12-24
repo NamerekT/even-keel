@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n/index.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { useNarrow } from '../layout/useNarrow.js'
-import { CloseIcon, NextIcon, OpenOutIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
+import { CloseIcon, NextIcon, OpenOutIcon, PrevIcon, SidePanelIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
+import { HeldPicture, useHeld } from './HeldPicture.js'
 import { InboxImage } from './InboxImage.js'
 import { usePictureZoom } from './usePictureZoom.js'
 
@@ -15,6 +16,8 @@ export interface Media {
   url: string
   /** A file the user sent, given by the service only once the transcript names it (`InboxImage` retries it). */
   inbox?: boolean
+  /** What a tab beside the chat knows it by (`TabMedia`); absent — nothing to open it again with. */
+  tab?: { ref: string; from: string }
 }
 
 interface Props {
@@ -22,6 +25,8 @@ interface Props {
   index: number
   onIndex: (index: number) => void
   onClose: () => void
+  /** Moves the file on view into the chat's side panel (BTN-2387); absent — there is none. */
+  onBeside?: (index: number) => void
 }
 
 /**
@@ -30,13 +35,12 @@ interface Props {
  * dock held to the window's bottom, the file fitted into the stage above it, so they stand still for any file (BTN-1713).
  * A picture zooms over the whole room above the dock (EKR-213).
  */
-export function MediaViewer({ items, index, onIndex, onClose }: Props) {
+export function MediaViewer({ items, index, onIndex, onClose, onBeside }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closer = useRef<HTMLButtonElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const item = items[index]!
   const picture = item.kind === 'image'
-  const Picture = item.inbox ? InboxImage : 'img'
   const prev = index > 0 ? index - 1 : null
   const next = index < items.length - 1 ? index + 1 : null
   const counter = items.length > 1 ? `${index + 1} / ${items.length}` : null
@@ -70,21 +74,9 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
     return () => back?.focus()
   }, [back])
 
-  // A sent picture's address may turn while it is on view; the one on screen stays until the next has loaded (BTN-1425).
-  const [held, setHeld] = useState<{ name: string; url: string } | null>(null)
-  const [broken, setBroken] = useState<string | null>(null)
-  const stale = held !== null && held.name === item.name && held.url !== item.url && broken !== item.url
-
+  const held = useHeld(item.name, item.url)
   // The next address may hold the picture at another size.
-  useEffect(settle, [settle, held])
-
-  const pictureProps = {
-    alt: item.name,
-    className: zoom.glide ? 'viewer__media viewer__media--glide' : 'viewer__media',
-    style: { transform: zoom.transform },
-    draggable: false,
-    ...(!item.inbox && { onError: () => setBroken(item.url) }),
-  }
+  useEffect(settle, [settle, held.held])
 
   const zoomLabel = zoomed ? t.card.viewer.whole : t.card.viewer.zoom
 
@@ -116,16 +108,15 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
       <figure className="viewer__figure">
         <div ref={stage} className={picture ? 'viewer__stage viewer__stage--picture' : 'viewer__stage'} {...(picture && zoom.hands)}>
           {picture ? (
-            <>
-              {stale && <img {...pictureProps} src={held.url} />}
-              <Picture
-                key={item.url}
-                {...pictureProps}
-                src={item.url}
-                className={stale ? 'viewer__next' : pictureProps.className}
-                onLoad={() => setHeld({ name: item.name, url: item.url })}
-              />
-            </>
+            <HeldPicture
+              state={held}
+              url={item.url}
+              Picture={item.inbox ? InboxImage : 'img'}
+              alt={item.name}
+              className={zoom.glide ? 'viewer__media viewer__media--glide' : 'viewer__media'}
+              style={{ transform: zoom.transform }}
+              draggable={false}
+            />
           ) : (
             <video key={item.url} src={item.url} className="viewer__media" controls autoPlay playsInline />
           )}
@@ -163,10 +154,18 @@ export function MediaViewer({ items, index, onIndex, onClose }: Props) {
                   </button>
                 </div>
               )}
-              <a className="viewer__open" href={item.url} target="_blank" rel="noreferrer" title={t.card.viewer.original}>
-                <OpenOutIcon />
-                {t.card.viewer.open}
-              </a>
+              <div className="viewer__ways">
+                <a className="viewer__open" href={item.url} target="_blank" rel="noreferrer" title={t.card.viewer.original}>
+                  <OpenOutIcon />
+                  {t.card.viewer.open}
+                </a>
+                {onBeside !== undefined && item.tab !== undefined && (
+                  <button type="button" className="viewer__open" onClick={() => onBeside(index)}>
+                    <SidePanelIcon />
+                    {t.card.viewer.beside}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </figcaption>

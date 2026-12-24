@@ -53,7 +53,7 @@
 .account-who { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .account-who__name { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
 .account-who .accounts__email { flex: 0 1 auto; font-size: var(--text-14); }
-.account-row--unused .accounts__email { color: var(--fg-muted); }
+.account-row--unused :is(.accounts__email, .accounts__local) { color: var(--fg-muted); }
 .account-who .account-mark { flex: none; min-width: 24px; min-height: 24px; }
 .account-access .account-mark__agent { display: none; }
 .account-plan { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -76,7 +76,7 @@
 .account-row--machine.account-row--away:not(:has(> .account-row__button)):hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .account-row .account-away__sign { pointer-events: auto; }
 .account-row--away { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.account-row--away .accounts__email { color: var(--fg-muted); }
+.account-row--away :is(.accounts__email, .accounts__local) { color: var(--fg-muted); }
 .account-blocks--page .account-away { grid-column: 2 / -2; }
 .account-away__sign { justify-self: end; }
 .account-shared { color: var(--fg-muted); min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
