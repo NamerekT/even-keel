@@ -3,8 +3,8 @@
 // session has not had it; the marks of what was given are kept per session and forgotten at a compaction. A standard
 // with `shots` also holds the merge (in PR mode, the turn's PULL REQUEST mark) of a branch that changed its files until
 // `.temp/shot/` has pictures newer than the last such change and `.temp/<document>-check.md`, newer than the pictures,
-// answers every question of the document's section "The check". A standard is `{ doc, files, except, shots }`, the
-// masks relative to the repository's root.
+// answers every question of the document's section "The check"; without questions the pictures
+// are enough. A standard is `{ doc, files, except, shots }`, the masks relative to the repository's root.
 import { execFile } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -131,12 +131,12 @@ export function answersFile(standard) {
   return `.temp/${name.slice(0, name.length - extname(name).length) || name}-check.md`;
 }
 
-export function mergeNote(standard) {
+/** What the merge will want of a document with `shots`, `text` being the document; the answers only when it has questions. */
+export function mergeNote(standard, text) {
   if (!standard.shots) return "";
-  return (
-    `\n\nBefore the merge Even Keel wants, for the changed files of this ${standard.guards === undefined ? "standard" : "rule"}, shots in \`${SHOTS}/\` taken after the last change ` +
-    `and \`${answersFile(standard)}\` written after the shots, with each question of the document's section "The check" and its answer.`
-  );
+  const shots = `\n\nBefore the merge Even Keel wants, for the changed files of this ${standard.guards === undefined ? "standard" : "rule"}, shots in \`${SHOTS}/\` taken after the last change`;
+  if (checkQuestions(text).length === 0) return `${shots}.`;
+  return `${shots} and \`${answersFile(standard)}\` written after the shots, with each question of the document's section "The check" and its answer.`;
 }
 
 /**
@@ -166,7 +166,7 @@ export function standardsOn(moment, call, root, standards, marks) {
       call.kind === "read"
         ? `\`${file}\` falls under the project's standard \`${standard.doc}\`. Follow it in any change of such files; it is below, so there is no need to read it again.`
         : `Not yet: \`${file}\` falls under the project's standard \`${standard.doc}\`, which this session has not had. Read it below, plan the change by it, then make the edit again.`;
-    return `${lead}${mergeNote(standard)}\n\n<standard path="${standard.doc}">\n${text.trimEnd()}\n</standard>`;
+    return `${lead}${mergeNote(standard, text)}\n\n<standard path="${standard.doc}">\n${text.trimEnd()}\n</standard>`;
   });
   return call.kind === "read" ? { give: parts.join("\n\n") } : { deny: parts.join("\n\n") };
 }
@@ -265,6 +265,8 @@ function newestPicture(dir) {
   return newest;
 }
 
+const questionsOf = (root, standard) => checkQuestions(standard.text ?? readText(join(root, standard.doc)));
+
 /** What one standard still lacks before the merge, as lines; empty — nothing. */
 function lacking(root, standard, changed) {
   const files = changed.filter((file) => guards(standard, file));
@@ -273,7 +275,7 @@ function lacking(root, standard, changed) {
   const shot = newestPicture(join(root, SHOTS));
   if (shot === null) return [`no shots in \`${SHOTS}/\`: take them (\`npm run shot\` or the project's own way) of every screen the branch changed`];
   if (shot <= edited) return [`the shots in \`${SHOTS}/\` are older than the last change of ${files.map((file) => `\`${file}\``).join(", ")}: take them again`];
-  const questions = checkQuestions(standard.text ?? readText(join(root, standard.doc)));
+  const questions = questionsOf(root, standard);
   if (questions.length === 0) return [];
   const answers = answersFile(standard);
   const list = (missing) => missing.map((question) => `  - ${question}`).join("\n");
@@ -295,14 +297,16 @@ export async function standardsRefusal(root, main, standards, pull = false) {
   const diff = await git(root, ["diff", "--name-only", `${main}...HEAD`]);
   if (diff === null) return null;
   const changed = diff.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
-  const parts = checked.flatMap((standard) => lacking(root, standard, changed).map((line) => `- \`${standard.doc}\`: ${line}`));
-  if (parts.length === 0) return null;
+  const held = checked.map((standard) => ({ standard, lines: lacking(root, standard, changed) })).filter(({ lines }) => lines.length > 0);
+  if (held.length === 0) return null;
+  const parts = held.flatMap(({ standard, lines }) => lines.map((line) => `- \`${standard.doc}\`: ${line}`));
+  const asks = held.some(({ standard }) => questionsOf(root, standard).length > 0);
   const stopped = pull ? "keeps the branch from its pull request" : "stopped the merge";
   const again = pull ? "end the turn with the PULL REQUEST line again" : "merge again";
   return (
     `Even Keel's check of the project's standards ${stopped}: the branch changed files a standard or a rule guards, ` +
     "and its check is not done.\n\n" +
     parts.join("\n") +
-    `\n\nA "no" among the answers is fixed first, not noted. Then ${again}.\n`
+    (asks ? `\n\nA "no" among the answers is fixed first, not noted. Then ${again}.\n` : `\n\nThen ${again}.\n`)
   );
 }

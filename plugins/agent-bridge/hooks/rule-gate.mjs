@@ -76,7 +76,7 @@ function copiesOf(call, root) {
   }
   return [...copies];
 }
-const block = (rule, lead) => `${lead}${mergeNote(rule)}\n\n<rule path="${rule.doc}">\n${rule.text}\n</rule>`;
+const block = (rule, lead) => `${lead}${mergeNote(rule, rule.text)}\n\n<rule path="${rule.doc}">\n${rule.text}\n</rule>`;
 const refused = (rule, file) =>
   block(rule, `Not yet: \`${file}\` falls under the rule \`${rule.doc}\`, which this session has not had. Read it below, plan the change by it, then make the edit again.`);
 const given = (rule, file) =>
