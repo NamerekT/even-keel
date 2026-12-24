@@ -149,3 +149,11 @@ The questions about them were seen on Linux without a desktop, with a made-up ca
 **Check:** in a tab of the installed app open a page that tests the camera and the microphone, a map with "my location" and a call site; allow, load the page anew, change the answer with the right button on the page, then "Sign out of every site" and see the question again.
 
 If it is wrong: the site says the camera is blocked and there was no question, or the location never comes. "Open in your browser" over the site opens it where it works.
+
+## Large test runs waiting for each other on Windows (BTN-2428)
+
+A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.
+
+**Check:** in two worktrees start `npm test` a few seconds apart, and a single test file beside them. The second prints whose run it waits for, the small one goes at once. End the first with `taskkill /T /F`: the second starts within seconds.
+
+If it is wrong: a run fails at its start with an error of `run.json`, two large runs go together as before the queue, or one waits for nobody, 10 minutes at most.

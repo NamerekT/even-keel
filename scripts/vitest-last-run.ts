@@ -12,8 +12,8 @@ export interface RunError { name?: string, message: string, stack?: string, diff
 export interface RunTest { name: string, state: 'passed' | 'failed' | 'skipped' | 'pending', errors: RunError[], retries?: number }
 /** A test file: `errors` are its own, outside any test — an import that failed, a hook of a suite; `ms` — its import and tests. */
 export interface RunFile { file: string, errors: RunError[], tests: RunTest[], ms?: number }
-/** `ms` — the run from its start to its end, as vitest's "Duration". */
-export interface LastRun { reason: TestRunEndReason, files: RunFile[], unhandled: RunError[], ms?: number }
+/** `ms` — the run from its start to its end, as vitest's "Duration", without `queuedMs`, its wait for other large runs (`test/run-queue.ts`). */
+export interface LastRun { reason: TestRunEndReason, files: RunFile[], unhandled: RunError[], ms?: number, queuedMs?: number }
 
 const SLOWEST_FILES = 10
 
@@ -87,8 +87,8 @@ export function lastRunTail(run: LastRun, report: string): string[] {
 
 /**
  * The run's report file: the totals and every failure with its errors, so a failure is read without a rerun; `retried`,
- * when any test passed only on a retry, with the errors of its failed attempts; `durationMs` and the `slowest` files, so
- * a slower suite shows without a run of its own (BTN-1832).
+ * when any test passed only on a retry, with the errors of its failed attempts; `durationMs`, `queuedMs`
+ * when the run waited for its turn, and the `slowest` files, so a slower suite shows without a run of its own (BTN-1832).
  */
 export function lastRunReport(run: LastRun, finishedAt: string) {
   const { pending, ...sum } = totals(run)
@@ -99,6 +99,7 @@ export function lastRunReport(run: LastRun, finishedAt: string) {
     reason: run.reason,
     finishedAt,
     ...(run.ms !== undefined ? { durationMs: run.ms } : {}),
+    ...(run.queuedMs ? { queuedMs: run.queuedMs } : {}),
     totals: pending > 0 ? { ...sum, unfinished: pending } : sum,
     failed: failures(run),
     ...(retried.length > 0 ? { retried } : {}),
@@ -150,8 +151,10 @@ export class LastRunReporter implements Reporter {
 
   onTestRunEnd(modules: ReadonlyArray<TestModule>, unhandled: ReadonlyArray<SerializedError>, reason: TestRunEndReason): void {
     if (this.vitest === undefined) return
-    const ms = this.startedAt === undefined ? undefined : Math.round(performance.now() - this.startedAt)
-    const run: LastRun = { reason, files: modules.map(runFile), unhandled: unhandled.map(runError), ...(ms !== undefined ? { ms } : {}) }
+    // Absent when no global setup ran: a run without test files.
+    const queuedMs = this.vitest.getRootProject().getProvidedContext().queuedMs ?? 0
+    const ms = this.startedAt === undefined ? undefined : Math.round(performance.now() - this.startedAt - queuedMs)
+    const run: LastRun = { reason, files: modules.map(runFile), unhandled: unhandled.map(runError), ...(ms !== undefined ? { ms } : {}), queuedMs }
     const path = join(this.vitest.config.root, LAST_RUN_REPORT)
     try {
       mkdirSync(dirname(path), { recursive: true })

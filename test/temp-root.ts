@@ -1,5 +1,6 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeAtomic } from '../src/storage/atomic.js'
 
 /** Under the OS temp folder; the workstation's Defender exclusion names this exact folder (BTN-1316). */
 export const RUNS_FOLDER = 'even-keel-tests'
@@ -7,9 +8,24 @@ export const RUN_FILE = 'run.json'
 export const STALE_MS = 24 * 60 * 60 * 1000
 export const TEMP_KEYS = ['TEMP', 'TMP', 'TMPDIR'] as const
 
+/** A large run's place in the machine's queue (`test/run-queue.ts`); no ticket — it has only announced itself. */
+export interface QueuePlace {
+  ticket: number | null
+  began: number | null
+}
+
+/** `run.json`. A checkout from before the queue (BTN-2428) writes only the first two fields; a small run has no `queue`. */
 export interface RunMark {
   pid: number
   started: number
+  files?: number
+  folder?: string
+  queue?: QueuePlace
+}
+
+export interface LiveRun {
+  name: string
+  mark: RunMark
 }
 
 /** A run folder found by the sweep: its mark, when it was readable, and the folder's own time. */
@@ -33,24 +49,39 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
-function markOf(folder: string): RunMark | null {
+export function markOf(folder: string): RunMark | null {
   try {
     const mark = JSON.parse(readFileSync(join(folder, RUN_FILE), 'utf8')) as Partial<RunMark>
-    return Number.isInteger(mark.pid) && Number.isFinite(mark.started) ? { pid: mark.pid!, started: mark.started! } : null
+    return Number.isInteger(mark.pid) && Number.isFinite(mark.started) ? { ...mark, pid: mark.pid!, started: mark.started! } : null
   } catch {
     return null
   }
 }
 
-/** Removes what interrupted runs left in `base`; returns the names it removed. */
-export function sweepRuns(base: string, now = Date.now(), alive = pidAlive): string[] {
-  let names: string[]
+/** Whole or not at all: other runs read the mark while it changes, and one they cannot read would not count. */
+export function writeMark(folder: string, mark: RunMark): void {
+  writeAtomic(join(folder, RUN_FILE), JSON.stringify(mark))
+}
+
+function folders(base: string): string[] {
   try {
-    names = readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    return readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
   } catch {
     return []
   }
-  return names.filter((name) => {
+}
+
+/** The runs whose process is alive, by their marks. */
+export function liveRuns(base: string, now: number, alive: (pid: number) => boolean): LiveRun[] {
+  return folders(base).flatMap((name) => {
+    const mark = markOf(join(base, name))
+    return mark !== null && !isStale({ mark, modifiedMs: 0 }, now, alive) ? [{ name, mark }] : []
+  })
+}
+
+/** Removes what interrupted runs left in `base`; returns the names it removed. */
+export function sweepRuns(base: string, now = Date.now(), alive = pidAlive): string[] {
+  return folders(base).filter((name) => {
     const folder = join(base, name)
     try {
       if (!isStale({ mark: markOf(folder), modifiedMs: statSync(folder).mtimeMs }, now, alive)) return false
@@ -63,10 +94,10 @@ export function sweepRuns(base: string, now = Date.now(), alive = pidAlive): str
 }
 
 /** `<base>/<pid>-<6 chars>` with the run's mark; short, so deep PGlite and worktree paths stay under Windows' MAX_PATH. */
-export function createRunRoot(base: string, pid = process.pid, now = Date.now()): string {
+export function createRunRoot(base: string, mark: RunMark = { pid: process.pid, started: Date.now() }): string {
   mkdirSync(base, { recursive: true })
-  const root = mkdtempSync(join(base, `${pid}-`))
-  writeFileSync(join(root, RUN_FILE), JSON.stringify({ pid, started: now } satisfies RunMark))
+  const root = mkdtempSync(join(base, `${mark.pid}-`))
+  writeMark(root, mark)
   return root
 }
 

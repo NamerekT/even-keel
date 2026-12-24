@@ -488,6 +488,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 546 | [A second full test run refused](unverified/sessions.md#a-second-full-test-run-refused-btn-2423) | anyone whose Claude session starts a full test run while its first one runs in the background | the second run starts beside the first, or a needed run is refused; wait for the first or stop it | — |
 | 547 | [The two places of a project chat's `+` sheet on a real phone](unverified/page.md#the-two-places-of-a-project-chats--sheet-on-a-real-phone-btn-2413) | anyone who opens `+` in a project chat with several packages on a phone | the list scrolls inside the half-way sheet, the sheet jerks where the pull becomes a scroll, or sticks between its places; close it and press `+` again | BTN-2414 |
 | 548 | [The mirror of a live tab on real devices and sites](unverified/page.md#the-mirror-of-a-live-tab-on-real-devices-and-sites-btn-2369) | anyone who opens a page of the session's browser on a phone, in Safari, or behind a sign-in | letters are lost or doubled, the page jumps or zooms, pictures are missing, a large change is slow; press **Show as a picture** | BTN-2213 |
+| 549 | [Large test runs waiting for each other on Windows](unverified/platforms.md#large-test-runs-waiting-for-each-other-on-windows-btn-2428) | whoever runs this repository's tests on Windows or macOS | a run fails at its start, two large runs go together, or one waits 10 minutes for nobody | — |
 
 ### Waiting for the event / not checked by choice
 
