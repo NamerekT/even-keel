@@ -7,6 +7,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { CommandStopContext, StopCommandButton } from './CommandStop.js'
 import { commandTitle } from './commandStops.js'
 import { turnPhase, type TurnFacts, type TurnPhase } from './turnPhase.js'
+import './turnGlint.css'
 
 const TICK_MS = 1_000
 const TURN_OVER_MS = 500
@@ -93,7 +94,7 @@ export function TurnRow({ doing, elapsed, since, usual, action }: { doing: strin
         pill
       )}
       {usual !== undefined && <span className="transcript__turn-usual">{usual}</span>}
-      <span key={doing} className="transcript__turn-text">{doing}</span>
+      <span key={doing} className="transcript__turn-text" data-text={doing}>{doing}</span>
       {action}
     </span>
   )

@@ -68,6 +68,11 @@ describe('the session glues no facts with a dot (BTN-1376)', () => {
     expect(html(createElement(TurnRow, { doing: t.session.chat.thinking, elapsed: null, since: null }))).not.toContain('transcript__turn-time')
   })
 
+  it("gives the glint the words of the turn's action, whatever they hold (BTN-2244)", () => {
+    const markup = html(createElement(TurnRow, { doing: 'Running: grep "a" <b>', elapsed: null, since: null }))
+    expect(markup).toContain('class="transcript__turn-text" data-text="Running: grep &quot;a&quot; &lt;b&gt;"')
+  })
+
   it("gives the loader's time a cell of its own", () => {
     const markup = html(createElement(Loader, { phase: 'stay', label: t.session.chat.handing.boot, time: '0:12' }))
     expect(markup).not.toContain('·')

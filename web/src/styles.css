@@ -172,6 +172,8 @@
   --motion-spin: 0.8s;
   --motion-sway: 2.4s;
   --motion-tick: 2s;
+  /* From one glint over the chat's turn line to the next (BTN-2244). */
+  --motion-glint: 4s;
   /* The night sky of unattended mode coming and going in the header (BTN-1883). */
   --motion-night: 0.8s;
   /* The chat window going along with the iPhone's keyboard, by a film of its own movement. */
