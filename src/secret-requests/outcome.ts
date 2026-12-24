@@ -147,7 +147,7 @@ const LATE_OPENING =
 
 /** What a session gets when its request was answered after its turn ended (BTN-2401); `lateAnswerLine` reads it back. */
 export function lateAnswerText(results: readonly SecretResult[], forPackage = false): string {
-  return `${LATE_OPENING}\n${outcomesText(results, forPackage)}\nGo on from there.`
+  return `${LATE_OPENING}\n${outcomesText(results, forPackage)}\nThis is the call's whole answer: do not call secret_request for it again, go on from here.`
 }
 
 /** The feed's line of `lateAnswerText`, as the call's own would be; `undefined` — any other prompt. */
