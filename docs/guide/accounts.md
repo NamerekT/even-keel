@@ -183,6 +183,8 @@ Claude and ChatGPT sometimes give an account a reset you press yourself: a full 
 
 The dates come from the provider and may be missing: the line then has no date, and there is no reminder. No line at all means there are no resets or the provider did not tell of them; accounts of Claude Code on macOS never show them.
 
+Anthropic gives the list of resets only to Claude Code, so Even Keel asks for it under Claude Code's name, with the account's own sign-in, after each reading of the limits. It is the only request it makes that way.
+
 ## Subscription credits and extra usage
 
 Some plans let work go on past the included limit for money: usage credits, extra usage, paid requests. Even Keel shows what the provider reports and stops a chain session once it sees paid usage, so a chain does not spend money you did not mean to spend.

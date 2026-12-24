@@ -64,7 +64,6 @@ export const claude: AgentAdapter = {
     const system = () => resolveClaudeBinary(env())
     const onMachine = () => findBinary(system(), env())
     const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log, settle)
-    const resets = new ClaudeResets({ timeoutMs, log })
     const oauthShapes = new Map<string, OAuthShape>()
     const observeOAuth = async (home: AccountHome) => {
       const current = await readOAuthShape(home.dir)
@@ -102,11 +101,13 @@ export const claude: AgentAdapter = {
             onFailure: onCliFailure,
           })
     const ownVersion = () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_CLAUDE_BIN, version)
+    const runningVersion = async () => ownVersion() ?? cli.version(env()).then(cliVersionOf, () => null)
+    const resets = new ClaudeResets({ timeoutMs, log, version: runningVersion })
     const sdk = new SdkSessions({
       dir: join(workDir, CLAUDE_SDK),
       module: () => sdkCopy?.path(),
       bin,
-      version: async () => ownVersion() ?? cli.version(env()).then(cliVersionOf, () => null),
+      version: runningVersion,
       envOf,
       remote: remoteAt,
       unattended: () => unattended?.() ?? true,

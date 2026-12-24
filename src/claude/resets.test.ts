@@ -45,9 +45,9 @@ describe('ClaudeResets', () => {
   const log = vi.fn()
   const signIn = (expiresAt: number) =>
     writeFileSync(join(dir, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'fake-access', refreshToken: 'fake-refresh', expiresAt } }))
-  const reader = (answers: (() => Response)[]) => {
+  const reader = (answers: (() => Response)[], version: string | null = '9.8.7') => {
     const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => answers.shift()!())
-    return { fetchImpl, resets: new ClaudeResets({ timeoutMs: 1000, log, fetchImpl: fetchImpl as unknown as typeof fetch }) }
+    return { fetchImpl, resets: new ClaudeResets({ timeoutMs: 1000, log, version: async () => version, fetchImpl: fetchImpl as unknown as typeof fetch }) }
   }
   const answer = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status })
   const home = () => ({ key: 'work', dir })
@@ -59,13 +59,20 @@ describe('ClaudeResets', () => {
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-  it('asks with the account’s own sign-in under Even Keel’s name', async () => {
+  it('asks with the account’s own sign-in under the name of its Claude Code, the only client given the list', async () => {
     const { fetchImpl, resets } = reader([answer(SAMPLE)])
     expect((await resets.read(home(), AT))?.available).toBe(1)
     expect(fetchImpl.mock.calls[0]![0]).toBe(CLAUDE_RESETS_URL)
-    expect(fetchImpl.mock.calls[0]![1]).toMatchObject({ headers: { authorization: 'Bearer fake-access', 'user-agent': 'even-keel' } })
+    expect(fetchImpl.mock.calls[0]![1]).toMatchObject({ headers: { authorization: 'Bearer fake-access', 'user-agent': 'claude-cli/9.8.7 (external, cli)' } })
     expect(fetchImpl.mock.calls[0]![1]?.method).toBeUndefined()
     expect(log).not.toHaveBeenCalled()
+  })
+
+  it('does not ask while the version of Claude Code is not known: a made-up one would be a lie of its own', async () => {
+    const { fetchImpl, resets } = reader([], null)
+    expect(await resets.read(home(), AT)).toBeUndefined()
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(log.mock.calls).toEqual([['limits: the resets of work are not read: the version of Claude Code is not known']])
   })
 
   it('waits an hour after a refusal and logs only a change of the outcome', async () => {

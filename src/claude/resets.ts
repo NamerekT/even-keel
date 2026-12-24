@@ -49,7 +49,7 @@ export class ClaudeResets {
   private readonly pausedUntil = new Map<string, number>()
   private readonly outcome = new Map<string, string>()
 
-  constructor(private readonly options: { timeoutMs: number; log: (line: string) => void; fetchImpl?: typeof fetch }) {}
+  constructor(private readonly options: { timeoutMs: number; log: (line: string) => void; version: () => Promise<string | null>; fetchImpl?: typeof fetch }) {}
 
   async read(home: Pick<AccountHome, 'key' | 'dir'>, at: string): Promise<LimitResets | undefined> {
     const now = Date.parse(at)
@@ -68,9 +68,15 @@ export class ClaudeResets {
     return undefined
   }
 
+  /**
+   * Under the name of the Claude Code the account runs on: any other client is answered `eligible: false, "surface"`.
+   * The maintainer's decision, with what else was tried: `docs/sessions/resets.md`.
+   */
   private async ask(token: string, at: string): Promise<Reading> {
     try {
-      const headers = { authorization: `Bearer ${token}`, accept: 'application/json', 'anthropic-beta': 'oauth-2025-04-20', 'user-agent': 'even-keel' }
+      const version = await this.options.version()
+      if (version === null) return { kind: 'none', why: 'the version of Claude Code is not known' }
+      const headers = { authorization: `Bearer ${token}`, accept: 'application/json', 'anthropic-beta': 'oauth-2025-04-20', 'user-agent': `claude-cli/${version} (external, cli)` }
       const response = await (this.options.fetchImpl ?? fetch)(CLAUDE_RESETS_URL, { headers, signal: AbortSignal.timeout(this.options.timeoutMs) })
       if (!response.ok) return { kind: 'none', why: `the server answered ${response.status}` }
       return claudeResetsOf(await response.json(), at)
