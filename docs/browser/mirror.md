@@ -28,6 +28,7 @@ The frame's page is a `data:` address (`framePage`, `web/src/mirror/page.ts`), s
 - **The page's policy goes on into it.** A `data:` frame takes over the policy of the page around it, where `'self'` matches nothing in Safari and Firefox. So `pagePolicy` (`src/server-security.ts`) names the address of the assets by the request's host.
 - **The script is built apart** (`web/mirror-frame.plugin.ts`) as one classic file: a module would need an origin to be let in.
 - **The page's own scheme and device.** The person's browser may be a phone in a light theme, the page's is a headless one on a computer. `mirrorCss` answers the queries for the colour scheme, the hover, the pointer and less motion as the page's browser does.
+- **Scroll bars are hidden**, for the headless browser draws none and one here would make the page narrower. The price is a `textarea` without a width of its own: it comes out about 15 px narrower than in the page.
 
 ## Pictures, styles and fonts
 
