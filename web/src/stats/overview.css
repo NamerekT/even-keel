@@ -55,6 +55,11 @@
   min-width: 0;
 }
 
+/* Every section of a group may have nothing to show: the page's gap must not stand on both sides of the empty box. */
+.stats-page__group:empty {
+  display: none;
+}
+
 .stats-page__main > *,
 .stats-page__body > .projects {
   transition: opacity var(--motion-appear);

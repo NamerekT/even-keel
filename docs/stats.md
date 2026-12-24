@@ -54,6 +54,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
   tip) — and the baseline tile its within ×2 the same way.
 - **Groups.** Overview (tiles, chart, sources, "Limits by account"), "Rule changes", time and quality ("Time and
   estimates", "Checkpoint threshold"), then lists ("Tasks", "Stuck", "Steps"), with a larger gap between groups.
+  A group none of whose sections has anything to show takes no place (`.stats-page__group:empty`).
   - "Rule changes" starts open; the other foldable sections start closed (`folds.ts`). The saved browser choice
     (`localStorage`, `even-keel.stats.open`) wins, an empty saved list too; picking a chart mark opens "Rule changes".
   - Every disclosure is the shared `Fold`, which animates closing as well as opening. Long header explanations live in
