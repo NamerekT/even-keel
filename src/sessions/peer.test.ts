@@ -17,6 +17,9 @@ const midTurn = (prompt: string, origin: Record<string, unknown>) =>
   JSON.stringify({ type: 'attachment', timestamp: AT, attachment: { type: 'queued_command', prompt, commandMode: 'prompt', origin: { kind: 'peer', ...origin } } })
 const send = (input: Record<string, unknown>, id = 'toolu_send') =>
   JSON.stringify({ type: 'assistant', timestamp: AT, message: { id: 'm1', model: 'claude-opus-5-5', content: [{ type: 'tool_use', id, name: 'SendMessage', input }] } })
+/** The CLI's answer to a call as the transcript keeps it: JSON in the result's text, more of it in `toolUseResult`. */
+const answered = (answer: Record<string, unknown>, kept?: Record<string, unknown>, id = 'toolu_send') =>
+  user([{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text: JSON.stringify(answer) }] }], { toolUseResult: kept })
 const idle = (who: string) =>
   user(`[Cross-session idle notice] "${who}", which you asked to be notified about, is idle now — it finished a turn at 12:00. This is an automated notice from that session's harness, not a message from a person.`, { isMeta: true })
 
@@ -86,6 +89,58 @@ describe('messages between sessions (BTN-2216)', () => {
       expect(line?.peer).toBeUndefined()
       expect(line?.text).toBe('SendMessage a1b2c3')
     })
+  })
+
+  describe('a message sent by a plain name (BTN-2400)', () => {
+    const byName = { to: 'Docs', message: 'Hi.\n\nBye.', summary: 'Greeting', type: 'message', recipient: 'Docs', recipient_kind: 'name', content: 'Hi.\n\nBye.' }
+    const words = '“Greeting” → Docs (another Claude session on this machine; in that session\'s inbox, not yet read by its Claude — a [Cross-session delivery notice] follows if that session holds it)'
+    const peer = { way: 'to', name: 'Docs', message: 'Hi.\n\nBye.' }
+
+    it('is a session’s once the answer tells its message id', () => {
+      const answer = { success: true, message: '“Greeting” → Docs', msg_id: '67c71548' }
+      expect(read([send(byName), answered(answer)])).toEqual([expect.objectContaining({ kind: 'tool', tool: 'toolu_send', text: 'SendMessage Hi. Bye.', peer })])
+    })
+
+    it('is a session’s by the fields only the record keeps', () => {
+      const kept = { success: true, message: 'sent', sentToSession: 'session_01' }
+      expect(read([send(byName), answered({ success: true, message: 'sent' }, kept)])[0]?.peer).toEqual(peer)
+    })
+
+    it('is a session’s by the words of an answer without the fields', () => {
+      expect(read([send(byName), answered({ success: true, message: words })])[0]?.peer).toEqual(peer)
+    })
+
+    it('is a session’s in a summary too, its message in one line', () => {
+      expect(read([send(byName), answered({ success: true, message: words })], false)[0]).toMatchObject({ text: 'SendMessage Hi. Bye.', peer: { ...peer, message: 'Hi. Bye.' } })
+    })
+
+    it('stays an ordinary call until the answer comes', () => {
+      expect(read([send(byName)])[0]?.peer).toBeUndefined()
+    })
+
+    it('stays an ordinary call when a subagent took it', () => {
+      const lines = read([send(byName), answered({ success: true, message: 'Message queued for delivery to Docs at its next tool round.' })])
+      expect(lines).toHaveLength(1)
+      expect(lines[0]?.peer).toBeUndefined()
+      expect(lines[0]?.text).toBe('SendMessage Docs')
+    })
+
+    it('is a failed call when nobody has the name', () => {
+      const answer = { success: false, message: "No agent named 'Docs' is reachable.\nUse ListAgents to see everyone you can message." }
+      const lines = read([send(byName), answered(answer, { ...answer, display: 'Not sent' })])
+      expect(lines[0]?.peer).toBeUndefined()
+      expect(lines[1]).toMatchObject({ kind: 'failed', tool: 'toolu_send', text: answer.message })
+    })
+  })
+
+  it('marks a message to an address as failed when it was not delivered', () => {
+    const lines = read([send({ to: ADDRESS, message: 'Hello?' }), answered({ success: false, message: 'No session listens there.' })])
+    expect(lines).toMatchObject([{ kind: 'tool', peer: { way: 'to' } }, { kind: 'failed', tool: 'toolu_send', text: 'No session listens there.' }])
+  })
+
+  it('takes no other tool’s output for the answer to a message', () => {
+    const run = JSON.stringify({ type: 'assistant', timestamp: AT, message: { id: 'm1', model: 'claude-opus-5-5', content: [{ type: 'tool_use', id: 'toolu_send', name: 'Bash', input: { command: 'cat x.json' } }] } })
+    expect(read([run, answered({ success: false, message: 'x', msg_id: '1' })])).toHaveLength(1)
   })
 
   describe('an idle notice', () => {

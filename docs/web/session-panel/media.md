@@ -60,6 +60,7 @@ BTN-2216: a message another Claude session sent, and one this session sends, is 
 - **Always in view.** The row stands by itself: a message sent breaks a group of calls (`isCall` in `toolGroups.ts`), so no folded group hides it. "Reply" and the search for the user's last message do not take it for the user's words (`isReply`).
 - **Opening.** The whole row is the press; the message opens under it with its markup, and the start leaves the row. Opened, the row sticks to the feed's top like a call's line.
 - **A message not sent** has a red "failed" in its row and the error under the message (`failure` of the `line` entry of `feedEntries`).
+- **A message sent by a plain name** is an ordinary call until its answer says a session took it. The live window that got the line before the answer takes the session from `Feed.peers` of a later read, by call id and by the rule of `Feed.took` (`withPeers` in `web/src/pages/latePeers.ts`), and the call becomes the row (BTN-2400).
 - **A turn's end.** The CLI's notice that a session went idle is one row, "Session “X” ended its turn", that opens nothing.
 - **A turn's foot.** A message or a notice between turns begins one, so the agent's text before it takes the foot; one taken mid-turn (`FeedLine.midTurn`) does not.
 - **The Activity feed** shows the same row without the opening.

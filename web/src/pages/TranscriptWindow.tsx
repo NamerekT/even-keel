@@ -50,6 +50,7 @@ import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
 import { answeredAsks, type Echo } from './composerHold.js'
 import { MediaViewer } from './MediaViewer.js'
+import { withPeers } from './latePeers.js'
 import { limitStops, withLimitStops } from './limitStops.js'
 import { useLocalPictures } from './localPictures.js'
 import { isReply, observeMessages, sentFeed, shownLines, type FeedMark, type SentLine } from './sentLines.js'
@@ -501,7 +502,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           }
         } else if (from === 0 || found.lines.length > 0 || found.took !== undefined || found.ended !== undefined) {
           count.current = from + found.lines.length
-          setLines((current) => (from === 0 || current == null ? found.lines : [...withEnded(withTook(current, found.took), found.ended), ...found.lines]))
+          setLines((current) => (from === 0 || current == null ? found.lines : [...withPeers(withEnded(withTook(current, found.took), found.ended), found.peers), ...found.lines]))
         }
         const queued = found?.turn?.queued
         if (queued?.length) setSent(now => observeMessages(now, [], queued))

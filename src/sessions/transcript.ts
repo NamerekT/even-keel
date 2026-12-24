@@ -27,7 +27,7 @@ import {
   type Usage,
 } from './entry.js'
 import { pageCallOf } from './page-call.js'
-import { idleNotice, peerLine, peerMessage, PeerNames, sentToSession } from './peer.js'
+import { idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
 import { SHARE_TOOL, shareOf, type Share } from './share.js'
@@ -149,6 +149,8 @@ export class TranscriptFold {
   private readonly runningTools = new Map<string, string>()
   /** The tool of each call that has no result yet, by call id: an expired approval names it. */
   private readonly callTools = new Map<string, string>()
+  /** The messages sent by a plain name that have no answer yet, by call id: it tells a session from a subagent (BTN-2400). */
+  private readonly unsureSends = new Map<string, { line: FeedLine; sent: { to: string; message: string } }>()
   /** The calls whose approval the CLI stopped waiting for, the latest last (EKR-140). */
   private expiredApprovals: string[] = []
   /** The CLI's queue of messages for the session, in order; `line` — `null` for one that is not the user's. */
@@ -369,11 +371,9 @@ export class TranscriptFold {
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
-        const sent = sentToSession(block.name, input)
-        if (sent !== null) {
-          line.text = describeTool(block.name, { message: sent.message }, entry.cwd)
-          line.peer = this.peers.note('to', sent.to, feedText(sent.message, this.whole))
-        }
+        const sent = sentMessage(block.name, input)
+        if (sent?.toSession === true) this.markSent(line, block.name, sent)
+        else if (sent !== null && typeof block.id === 'string') this.unsureSends.set(block.id, { line, sent })
         const secret = this.whole ? secretLineOf(block.name, input) : undefined
         if (secret !== undefined) line.secret = secret
         // A call without a single question (input the CLI could not parse, BTN-304) is no question: an ordinary tool and its error.
@@ -421,12 +421,17 @@ export class TranscriptFold {
       this.runningTools.delete(block.tool_use_id)
       const name = this.callTools.get(block.tool_use_id)
       this.callTools.delete(block.tool_use_id)
+      const answer = sendAnswer(name, resultText(block.content), entry.toolUseResult)
+      const unsure = this.unsureSends.get(block.tool_use_id)
+      this.unsureSends.delete(block.tool_use_id)
+      if (unsure !== undefined && answer?.toSession === true) this.markSent(unsure.line, name!, unsure.sent)
+      const failed = block.is_error === true || answer?.failure !== undefined
       const expired = block.is_error === true && isExpiredApproval(block.content)
       if (expired) this.expiredApprovals = [...this.expiredApprovals, block.tool_use_id].slice(-EXPIRED_KEPT)
       // A question's error result is how a stop or a resume delivers its answer (BTN-220): the answer line tells the rest.
-      if (this.whole && block.is_error === true && block.tool_use_id !== this.openAsk?.id) {
+      if (this.whole && failed && block.tool_use_id !== this.openAsk?.id) {
         const at = entry.timestamp ?? ''
-        this.addFeed({ at, kind: 'failed', text: failureText(block.content), tool: block.tool_use_id, ...(expired && { expired: true as const }) })
+        this.addFeed({ at, kind: 'failed', text: failureText(answer?.failure ?? block.content), tool: block.tool_use_id, ...(expired && { expired: true as const }) })
         if (expired) this.addFeed({ at, kind: 'error', text: '', notice: notice('session.approvalExpired', { tool: name ?? '?' }) })
       }
     }
@@ -482,6 +487,7 @@ export class TranscriptFold {
     this.statusAsked = false
     this.runningTools.clear()
     this.callTools.clear()
+    this.unsureSends.clear()
     // A turn that was cut off leaves its calls without a result.
     for (const [tool, command] of this.commands) if (command.background === undefined) this.commands.delete(tool)
   }
@@ -607,6 +613,12 @@ export class TranscriptFold {
     const status = statusTextOf(line)
     this.badgeStatus = status === null ? null : { text: status, at }
     return withoutStatusLine(text)
+  }
+
+  /** Makes a call's line the message it sent another session. */
+  private markSent(line: FeedLine, tool: string, { to, message }: { to: string; message: string }): void {
+    line.text = describeTool(tool, { message }, undefined)
+    line.peer = this.peers.note('to', to, feedText(message, this.whole))
   }
 
   private addAction(line: FeedLine): void {

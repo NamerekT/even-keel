@@ -191,6 +191,8 @@ export interface Feed {
   took?: Record<string, number>
   /** `ended` of the same calls (`lateTook`), by call id. Absent — none. */
   ended?: Record<string, CallEnd>
+  /** `peer` of the same calls (`lateTook`), by call id: a message sent by a plain name is a session's only by its answer (BTN-2400). Absent — none. */
+  peers?: Record<string, PeerNote>
   /**
    * The shell commands that run, in the order of their calls, whatever line the read starts from: the ones the page can
    * stop. Absent — the agent's transcript is not read for them, so the page offers no stop.
