@@ -4,8 +4,9 @@ import { sessionBase } from '../agent/env.js'
 import { sharedMemory } from '../account/share.js'
 import { CLAUDE } from '../claude/name.js'
 import { writeHandoffNote } from '../chain/handoff-notes.js'
+import { unattendedSteps } from '../chain/relay.js'
 import { CODEX } from '../codex/name.js'
-import { idPrefixOf, ownerOf, readerIds } from '../config.js'
+import { idPrefixOf, isPlain, ownerOf, readerIds } from '../config.js'
 import { home as dataHome, root } from '../locations.js'
 import { MemoryHub } from '../memory/git/hub.js'
 import { MemoryMcp } from '../memory/mcp.js'
@@ -221,7 +222,10 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         attachmentLimit: () => ctx.configStore.current.attachmentLimit * 1024 * 1024,
         editedOf: (reader, task) => ctx.readerTasks.get(reader)?.find((each) => each.id === task)?.edited,
         writeNote: (note) => writeHandoffNote(ctx.db, note),
-        unattended: () => ctx.configStore.current.unattended,
+        unattendedSteps: (project) => {
+          const config = ctx.configStore.current
+          return config.unattended ? unattendedSteps(ctx.promptLanguage(project ?? undefined), project === null || !isPlain(config, project)) : null
+        },
         log: (line) => console.log(line),
         // The machine link is wired after the packages; a machine's call comes only over it.
         inPool: (machine, project) => ctx.machineLink.inPool(machine, project),

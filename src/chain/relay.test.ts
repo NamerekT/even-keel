@@ -15,6 +15,7 @@ import {
   relayStep,
   resumePrompt,
   startPrompt,
+  unattendedSteps,
   warmSince,
   withBrief,
   withMemory,
@@ -577,6 +578,17 @@ describe('withUnattended', () => {
   it('outranks the line that lets a session end its turn with a question (EKR-105)', () => {
     expect(PROMPTS.ru.unattended).toContain('строки выше о вопросе пользователю')
     expect(PROMPTS.en.unattended).toContain('the line above about a question to the user')
+  })
+
+  it('gives the steps alone, without the heading that points at the prompt, for the refusal of ask_user (BTN-2403)', () => {
+    for (const language of ['ru', 'en'] as const) {
+      for (const [git, whole] of [[true, PROMPTS[language].unattended], [false, PROMPTS[language].plain.unattended]] as const) {
+        const steps = unattendedSteps(language, git)
+        expect(whole.endsWith(`\n${steps}`)).toBe(true)
+        expect(steps).toMatch(/^- (Ask nothing|Вопросов не задавай)/)
+        expect(steps).not.toMatch(/the line above|строки выше/)
+      }
+    }
   })
 })
 

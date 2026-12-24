@@ -5,8 +5,8 @@ import { ASK_USER_TOOL, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS } from './asks.j
 export const QUESTION_ASKED =
   'The user sees the question now. End your turn: call no other tool and do not repeat the question in text. The answer comes as the next message of this session.'
 export const AWAY_ASK = `${QUESTION_ASKED} Even Keel's hub is unreachable right now, so the answer may take longer.`
-const UNATTENDED =
-  'Even Keel runs unattended: the user is away and nobody will answer. The question was not shown, so your turn is not over: only a question that was taken ends it. Do not repeat the call and do not ask in text. Go on by the unattended rules of your prompt: take a sensible default and finish the task. If the task cannot be finished without an answer, follow their steps for that, with the comment on the task, the question label and the move to Backlog, before you end the turn.'
+const unattendedRefusal = (steps: string) =>
+  `Even Keel runs unattended: the user is away and nobody will answer. The question was not shown, so your turn is not over: only a question that was taken ends it. Do not repeat the call. Go on now by these rules; they outrank what you were told before about questions and task statuses. Do not end the turn until the task is either finished or put off by the numbered steps, all of them.\n${steps}`
 
 type Json = Record<string, unknown>
 
@@ -41,12 +41,13 @@ function checkQuestion(value: unknown, at: string): string {
 
 /**
  * `ask_user`: nothing is kept here. The session's transcript holds the call, and its fold opens the question from a call
- * that was not refused (`AskCalls`), so a refusal is all this decides.
+ * that was not refused (`AskCalls`), so a refusal is all this decides. `unattended` — the steps the refusal gives while
+ * nobody is there (`TasksDeps.unattendedSteps`); `null` — the mode is off.
  */
-export function askUser(args: Json, scope: TasksScope, unattended: boolean): string {
+export function askUser(args: Json, scope: TasksScope, unattended: string | null): string {
   if (scope.asks !== true) throw new EditRefused(`there is no tool ${ASK_USER_TOOL}: ask with your own question tool`)
   checkQuestions(args)
   // The unattended rule is the chain's: a project chat has its person at the page.
-  if (unattended && scope.task !== null) throw new EditRefused(UNATTENDED)
+  if (unattended !== null && scope.task !== null) throw new EditRefused(unattendedRefusal(unattended))
   return QUESTION_ASKED
 }

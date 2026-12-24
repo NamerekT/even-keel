@@ -80,8 +80,11 @@ export interface TasksDeps extends RunChangeDeps {
   modelOf(project: string, task: string): string | null
   /** Keeps a session's handoff note (`writeHandoffNote`); absent — the hub keeps none (tests). */
   writeNote?(note: HandoffNote): Promise<NoteRefusal | null>
-  /** Unattended mode is on: a chain session may not ask (`ask_user`); absent — off. */
-  unattended?(): boolean
+  /**
+   * What a chain session of the project does instead of asking (`ask_user`) while unattended mode is on
+   * (`unattendedSteps`, `src/chain/relay.ts`); `null` or absent — the mode is off and it may ask.
+   */
+  unattendedSteps?(project: string | null): string | null
   /** The run of the project's task (`TaskRuns`), and its change; `null` — as the project says again. */
   runOf(project: string, task: string): TaskRun | undefined
   setRun(project: string, task: string, run: TaskRun | null): void
@@ -165,7 +168,7 @@ export class TasksTools {
       case HANDOFF_TOOL:
         return handoffWrite(args.required('text'), scope, this.deps.writeNote)
       case ASK_USER_TOOL:
-        return askUser(args.all(), scope, this.deps.unattended?.() === true)
+        return askUser(args.all(), scope, this.deps.unattendedSteps?.(scope.project) ?? null)
       default:
         throw new EditRefused(`there is no tool ${name}`)
     }

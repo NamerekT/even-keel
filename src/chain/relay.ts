@@ -137,6 +137,15 @@ export function withUnattended(prompt: string, on: boolean, language: Language, 
   return `${prompt}\n${git ? text.unattended : text.plain.unattended}\n`
 }
 
+/**
+ * The unattended rules without their first line, which points at the rest of the prompt: for the refusal of `ask_user`,
+ * whose session may have started before the mode was turned on and has no rules in its prompt (BTN-2403).
+ */
+export function unattendedSteps(language: Language, git = true): string {
+  const text = git ? PROMPTS[language].unattended : PROMPTS[language].plain.unattended
+  return text.slice(text.indexOf('\n') + 1)
+}
+
 /** Told to a session whose agent asks through the tasks server's `ask_user` (BTN-2179). */
 export function withAskUser(prompt: string, on: boolean, language: Language): string {
   return on ? `${prompt}\n${PROMPTS[language].askUser}\n` : prompt
