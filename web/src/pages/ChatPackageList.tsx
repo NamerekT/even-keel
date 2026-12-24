@@ -76,13 +76,20 @@ export function useChatPackages({ chat, session, onChanged }: PackagesOwner): Ch
   }
 }
 
+/** The height of a sheet down to the middle of the list's third row, px: the cut row says that more stands below. */
+export function thirdRowCut(sheet: HTMLElement): number | null {
+  const row = sheet.querySelectorAll<HTMLElement>('.chat-packages__rows > li')[2]
+  return row === undefined ? null : sheet.clientTop + row.offsetTop + row.offsetHeight / 2
+}
+
 /** "Packages in this chat": the rows keep the order they had as the list opened. On a phone the sheet around it scrolls. */
 export function ChatPackageList({ packages, className, ref }: { packages: ChatPackages; className?: string; ref?: Ref<HTMLElement> }) {
   const text = t.session.chat.attachMenu
   const [order] = useState(() => heldOrder(packages.rows))
   const list = useRef<HTMLUListElement>(null)
   const held = useRef<number | null>(null)
-  // The price line comes over rows a finger is on: the sheet scrolls by its height, so they stay under it.
+  // The price line comes over rows a finger is on: the sheet scrolls by its height, or grows by it where it is cut
+  // (`halfPlace`), so they stay under it.
   useLayoutEffect(() => {
     const sheet = list.current?.closest('.bottom-sheet')
     // The first look comes before the sheet is shown, with no layout yet.

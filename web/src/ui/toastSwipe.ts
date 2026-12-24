@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { motionMs, stillMotion } from './landing.js'
-import { letOut, SLOP, speedOf, type FingerPath } from './sheetMotion.js'
+import { letOut, SLOP, speedOf, type FingerPath } from './letGo.js'
 
 /** The strip at each side of the screen, px, where a swipe belongs to the phone: Safari's and Android's "Back". */
 const EDGE = 24

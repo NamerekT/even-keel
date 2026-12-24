@@ -27,6 +27,20 @@
   animation: fade-in var(--motion-appear) ease-out;
 }
 
+/* With two places its width must not change with them: the scrollbar's gutter is kept in both. */
+.bottom-sheet--peeks {
+  scrollbar-gutter: stable;
+}
+
+/* Cut half-way: a finger moves the sheet, never its scroll (`sheetMotion.ts`), and the cut row says that there is more. */
+.bottom-sheet[data-half] {
+  touch-action: pinch-zoom;
+}
+
+.bottom-sheet[data-half]::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
 /* On the way out, where `sheetMotion.ts` moves both the sheet and the dimming of the page behind. */
 .bottom-sheet[data-leaving] {
   pointer-events: none;

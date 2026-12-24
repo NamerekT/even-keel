@@ -1,18 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { motionMs, stillMotion } from './landing.js'
-
-/** How far a finger goes before it pulls a sheet or a toast, px: less is a tap, and more is already the browser's own scroll. */
-export const SLOP = 8
-/** The share of its size along the pull a panel is pulled by to close when let go. */
-const FAR = 1 / 3
-/** The speed of a flick that closes it from anywhere, px a ms, over the last moments of the pull: a lifting finger slows down. */
-const FLICK = 0.35
-const FLICK_MS = 100
-
-/** Whether a panel pulled `by` px out of its `size`, let go at `speed` px a ms the same way, closes rather than comes back. */
-export function letOut(by: number, speed: number, size: number): boolean {
-  return by > size * FAR || (by > 0 && speed > FLICK)
-}
+import { SLOP, speedOf, type FingerPath } from './letGo.js'
+import { halfPlace, placeAfter, type SheetPlace } from './sheetHalf.js'
 
 /** The length of the paused fade a finger moves along, ms: any would do. */
 const FADE = 1000
@@ -24,7 +13,7 @@ function shadeOf(sheet: HTMLElement): number {
 }
 
 /**
- * The dimmed page behind a pulled sheet. `follow` takes the share of its height the sheet is down by, 1 being off the
+ * The dimmed page behind a pulled sheet. `follow` takes the share of what shows of it at rest the sheet is down by, 1 being off the
  * screen; `settle` lets the dimming go from there to whole or to none along with the sheet let go.
  *
  * A paused animation and no variable in the stylesheet (BTN-2241): an inherited one restyles the whole sheet at each
@@ -38,8 +27,9 @@ function backdropShade(sheet: HTMLElement) {
   return {
     follow(down: number) {
       if (typeof sheet.animate !== 'function') return
-      share = Math.min(1, down)
+      share = Math.max(0, Math.min(1, down))
       if (held === null) {
+        if (share === 0) return
         held = fade(1, 0, { duration: FADE, fill: 'both' })
         held.pause()
       }
@@ -56,23 +46,22 @@ function backdropShade(sheet: HTMLElement) {
   }
 }
 
-/** Where the finger was along the pull, px, and when, ms. */
-export type FingerPath = { place: number; at: number }[]
-
 interface Pull {
   x: number
   y: number
-  by: number
-  /** The sheet's height as the pull began, px. */
-  height: number
   path: FingerPath
-  pulling: boolean
-}
-
-/** The finger's speed along the pull over the last `FLICK_MS` before `now`, 0 when it stood still by then. */
-export function speedOf(path: FingerPath, now: number): number {
-  const late = path.filter(({ at }) => now - at <= FLICK_MS)
-  return late.length < 2 ? 0 : (late.at(-1)!.place - late[0]!.place) / Math.max(1, now - late[0]!.at)
+  /** A pull up is the sheet's too: it stands half-way. */
+  raises: boolean
+  /** Set once the finger has gone past the slop. */
+  moves: {
+    /** How far below its whole place the sheet was less where the finger was, px. */
+    zero: number
+    /** How far below its whole place the sheet is, px. */
+    down: number
+    /** The half-way place below the whole one, px; 0 — it has none. */
+    half: number
+    height: number
+  } | null
 }
 
 /**
@@ -98,23 +87,40 @@ function scrolledDown(target: EventTarget | null, sheet: HTMLElement): boolean {
   return each.scrollTop > 0
 }
 
+/** How far down a transform, its own or an animation's, has the sheet now, px. */
+function shiftOf(sheet: HTMLElement): number {
+  return Number(/^matrix\(.*,\s*(-?[\d.e-]+)\)$/.exec(getComputedStyle(sheet).transform)?.[1] ?? 0)
+}
+
 /**
- * How a `BottomSheet` goes away: the returned `leave` slides it below the screen's edge from wherever it stands and then
+ * How a `BottomSheet` moves: the returned `leave` slides it below the screen's edge from wherever it stands and then
  * calls `onClose`, at once with reduced motion. A finger pulls the sheet down by any part of it while what is under the
  * finger is scrolled to its top: it follows the finger, closes when let go far enough or with a flick, and comes back
- * otherwise, or once a second finger touches it. The dimmed page behind follows too, the lighter the lower the sheet. The sheet carries `data-moved` once
- * pulled, so its opening does not play again, and `data-leaving` on the way out.
+ * otherwise, or once a second finger touches it. The dimmed page behind follows too, the lighter the lower the sheet.
+ * The sheet carries `data-moved` once moved, so its opening does not play again, and `data-leaving` on the way out.
+ *
+ * With `peek` (`halfPlace`) it opens half-way, and a pull up by any part opens it whole and goes on into its scroll; the
+ * dimming changes only below the half-way place. `refit` cuts it anew after its room has changed.
  */
-export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () => void): () => void {
+export function useSheetMotion(
+  ref: RefObject<HTMLElement | null>,
+  onClose: () => void,
+  peek?: (sheet: HTMLElement) => number | null,
+): { leave: () => void; refit: () => void } {
   const leaving = useRef(false)
   const close = useRef(onClose)
   close.current = onClose
+  const measure = useRef(peek)
+  measure.current = peek
   const shade = useRef<ReturnType<typeof backdropShade> | null>(null)
+  const stop = useRef(() => {})
+  const fit = useRef(() => {})
 
   const leave = () => {
     const sheet = ref.current
     if (leaving.current) return
     leaving.current = true
+    stop.current()
     if (!stillMotion()) shade.current?.settle('none')
     if (sheet === null) close.current()
     else slideOut(sheet, 'translateY(100%)', () => close.current())
@@ -124,60 +130,131 @@ export function useSheetMotion(ref: RefObject<HTMLElement | null>, onClose: () =
     const sheet = ref.current
     if (sheet === null) return
     let pull: Pull | null = null
+    let place: SheetPlace = measure.current === undefined ? 'whole' : 'half'
+    let glide: Animation | null = null
+    const half = halfPlace(sheet, () => measure.current?.(sheet) ?? null)
     const dimmed = (shade.current = backdropShade(sheet))
-    const putBack = () => {
-      const from = sheet.style.transform
+    const resting = () => !leaving.current && glide === null && (pull?.moves ?? null) === null
+
+    const refit = (fit.current = () => {
+      if (place === 'half' && resting()) half.cut()
+    })
+    const rest = () => {
+      glide = null
       sheet.style.transform = ''
-      dimmed.settle('whole')
-      if (!stillMotion() && typeof sheet.animate === 'function') {
-        sheet.animate([{ transform: from }, { transform: 'none' }], { duration: motionMs(sheet, '--motion-fast', 150), easing: 'ease-out' })
-      }
+      refit()
     }
+    /** Moves the sheet, laid out whole, to `down` px below its whole place from where its transform has it. */
+    const glideTo = (down: number) => {
+      const from = sheet.style.transform
+      sheet.style.transform = down === 0 ? '' : `translateY(${down}px)`
+      if (stillMotion() || typeof sheet.animate !== 'function') return rest()
+      const to = sheet.style.transform || 'none'
+      glide = sheet.animate([{ transform: from }, { transform: to }], { duration: motionMs(sheet, '--motion-fast', 150), easing: 'ease-out' })
+      glide.onfinish = rest
+    }
+    /** Stops the sheet where its way to a place has it. */
+    const caught = (stop.current = () => {
+      if (glide === null) return
+      const down = shiftOf(sheet)
+      glide.cancel()
+      glide = null
+      sheet.style.transform = `translateY(${down}px)`
+    })
+    const putBack = ({ half }: NonNullable<Pull['moves']>) => {
+      const down = place === 'half' ? half : 0
+      if (down > 0) sheet.scrollTop = 0
+      dimmed.settle('whole')
+      glideTo(down)
+    }
+    const begin = (from: number) => {
+      const cut = half.height()
+      const shown = sheet.offsetHeight
+      const down = shiftOf(sheet)
+      caught()
+      sheet.dataset.moved = ''
+      half.uncut()
+      const height = sheet.offsetHeight
+      return { zero: height - shown + down - from, down: 0, half: cut === null ? 0 : height - cut, height }
+    }
+
     const onStart = (event: TouchEvent) => {
       const finger = event.touches[0]
-      // A second finger mid-pull ends it.
-      if (!leaving.current && pull?.pulling === true) putBack()
+      const before = pull?.moves ?? null
       pull = null
-      if (leaving.current || event.touches.length !== 1 || finger === undefined || scrolledDown(event.target, sheet)) return
-      pull = { x: finger.clientX, y: finger.clientY, by: 0, height: 0, path: [{ place: finger.clientY, at: event.timeStamp }], pulling: false }
+      if (leaving.current) return
+      // A second finger mid-pull ends it.
+      if (before !== null) putBack(before)
+      if (event.touches.length !== 1 || finger === undefined || scrolledDown(event.target, sheet)) return
+      const raises = place === 'half' && half.height() !== null
+      pull = { x: finger.clientX, y: finger.clientY, path: [{ place: finger.clientY, at: event.timeStamp }], raises, moves: null }
     }
     const onMove = (event: TouchEvent) => {
       const finger = event.touches[0]
       if (leaving.current || pull === null || finger === undefined) return
-      const down = finger.clientY - pull.y
+      const by = finger.clientY - pull.y
       pull.path.push({ place: finger.clientY, at: event.timeStamp })
-      if (!pull.pulling) {
-        if (Math.abs(finger.clientX - pull.x) > SLOP || down < -SLOP) pull = null
-        if (pull === null || down < SLOP || !event.cancelable) return
-        pull.pulling = true
-        pull.height = sheet.offsetHeight
-        sheet.dataset.moved = ''
+      if (pull.moves === null) {
+        if (Math.abs(finger.clientX - pull.x) > SLOP || (by < -SLOP && !pull.raises)) pull = null
+        if (pull === null || Math.abs(by) < SLOP || !event.cancelable) return
+        pull.moves = begin(pull.y + Math.sign(by) * SLOP)
       }
       event.preventDefault()
-      pull.by = Math.max(0, down - SLOP)
-      sheet.style.transform = `translateY(${pull.by}px)`
-      dimmed.follow(pull.by / Math.max(1, pull.height))
+      const { moves } = pull
+      const to = moves.zero + finger.clientY
+      moves.down = Math.max(0, to)
+      sheet.style.transform = `translateY(${moves.down}px)`
+      // Past its whole place the finger goes on into the list, and back out of it.
+      if (moves.half > 0 && (to < 0 || sheet.scrollTop > 0)) sheet.scrollTop = Math.max(0, -to)
+      dimmed.follow((moves.down - moves.half) / Math.max(1, moves.height - moves.half))
     }
     const onEnd = (event: TouchEvent) => {
       const done = pull
       pull = null
-      if (leaving.current || done === null || !done.pulling) return
-      if (event.type === 'touchend' && letOut(done.by, speedOf(done.path, event.timeStamp), done.height)) {
-        leave()
-      } else putBack()
+      if (leaving.current || done === null || done.moves === null) return
+      const { down, half, height } = done.moves
+      if (event.type === 'touchend') {
+        const to = placeAfter({ from: place, down, speed: speedOf(done.path, event.timeStamp), half, height })
+        if (to === 'out') return leave()
+        if (half > 0) place = to
+      }
+      putBack(done.moves)
     }
+    // The browser scrolls the cut sheet to a row focused below the cut, by a keyboard or a screen reader, and a wheel does too.
+    const onScroll = () => {
+      if (place !== 'half' || !resting()) return
+      half.cut()
+      if (sheet.scrollTop <= 0) return
+      const top = () => sheet.firstElementChild!.getBoundingClientRect().top
+      const before = top()
+      place = 'whole'
+      sheet.dataset.moved = ''
+      half.uncut()
+      const down = before - top()
+      if (Math.abs(down) < 1) return
+      sheet.style.transform = `translateY(${down}px)`
+      glideTo(0)
+    }
+
     sheet.addEventListener('touchstart', onStart, { passive: true })
     // Not passive: a pull must not scroll or refresh the page under it.
     sheet.addEventListener('touchmove', onMove, { passive: false })
     sheet.addEventListener('touchend', onEnd)
     sheet.addEventListener('touchcancel', onEnd)
+    sheet.addEventListener('scroll', onScroll)
+    window.addEventListener('resize', refit)
+    const content = new ResizeObserver(refit)
+    if (sheet.firstElementChild !== null) content.observe(sheet.firstElementChild)
     return () => {
       sheet.removeEventListener('touchstart', onStart)
       sheet.removeEventListener('touchmove', onMove)
       sheet.removeEventListener('touchend', onEnd)
       sheet.removeEventListener('touchcancel', onEnd)
+      sheet.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', refit)
+      content.disconnect()
     }
   }, [])
 
-  return leave
+  return { leave, refit: () => fit.current() }
 }

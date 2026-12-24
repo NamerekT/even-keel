@@ -116,15 +116,17 @@ interface SheetProps {
   onClose: () => void
   /** What stands under the tiles. */
   children?: ReactNode
+  /** How much of the sheet shows as it opens, when it is taller (`BottomSheet`). */
+  peek?: (sheet: HTMLElement) => number | null
 }
 
-export function AttachSheet({ title, onPick, onClose, children }: SheetProps) {
+export function AttachSheet({ title, onPick, onClose, peek, children }: SheetProps) {
   const [reader] = useState(clipboardReader)
   const [reading, setReading] = useState(false)
   const [note, setNote] = useState<'empty' | 'denied' | null>(null)
   const text = t.session.chat.attachMenu
   return (
-    <BottomSheet title={title} className="attach-sheet" onClose={onClose}>
+    <BottomSheet title={title} className="attach-sheet" onClose={onClose} peek={peek}>
       {(leave) => {
         const take = (files: File[]) => {
           onPick(files)

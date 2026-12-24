@@ -43,8 +43,9 @@ const OVER_SHEET = 48
 /**
  * Holds a sheet of the screen's bottom on a phone's keyboard while one is up, no taller than the room over it (BTN-2247):
  * the keyboard covers the window's bottom without a word to the layout. With none the sheet's own CSS places it.
+ * `placed` is called each time its room was set.
  */
-export function standOnKeyboard(sheet: HTMLElement): () => void {
+export function standOnKeyboard(sheet: HTMLElement, placed?: () => void): () => void {
   const viewport = window.visualViewport
   if (viewport == null) return () => {}
   let timers: ReturnType<typeof setTimeout>[] = []
@@ -53,6 +54,7 @@ export function standOnKeyboard(sheet: HTMLElement): () => void {
     const up = window.innerHeight - (bottom - top) > 1
     sheet.style.bottom = up ? `${window.innerHeight - bottom}px` : ''
     sheet.style.maxHeight = up ? `${bottom - top - OVER_SHEET}px` : ''
+    placed?.()
   }
   const stopLooking = () => timers.forEach(clearTimeout)
   const lookAgain = () => {
