@@ -31,6 +31,12 @@ export interface SecretLine {
   kept?: string
 }
 
+/** When the model last got the answer about a secret (BTN-2401), by its transcript: given, declined or kept already. */
+export interface SecretHeard {
+  name: string
+  at: string
+}
+
 /** The names of a request's fields as a notification and the page's chat name them. */
 export const secretNames = (fields: readonly { name: string }[]): string => fields.map((field) => field.name).join(', ')
 
@@ -47,6 +53,8 @@ const OPENINGS: [string, SecretOutcome][] = [
   ['Even Keel already keeps the secret ', 'kept'],
   ['Not asked for ', 'similar'],
 ]
+/** An answer about a secret in a call's output, inside JSON of any depth too. */
+const HEARD = /(?:The user gave the secret|The user declined to give the secret|Even Keel already keeps the secret) \\*"([A-Za-z0-9._-]+)\\*"/g
 /** Room for the list of a `similar` answer, in characters. */
 const SIMILAR_ROOM = 1500
 
@@ -125,6 +133,29 @@ export function secretLineOf(tool: string, input: Record<string, unknown>, resul
   const asked = inputNames(input)
   if (!isSecretTool(tool) || asked.length === 0) return undefined
   if (result === undefined) return { name: asked.join(', '), outcome: 'waiting' }
+  return answerLine(asked, result)
+}
+
+/** The names whose answer a call's output holds, as the agent's transcript wrote it. */
+export function secretsHeardIn(output: unknown): string[] {
+  const text = typeof output === 'string' ? output : (JSON.stringify(output) ?? '')
+  return text.includes(' the secret ') ? [...new Set([...text.matchAll(HEARD)].map((match) => match[1]!))] : []
+}
+
+const LATE_OPENING =
+  'This is Even Keel, not the user typing: the answer to your secret_request came only now, after your turn had ended. Until now you had no answer, whatever you said about it.'
+
+/** What a session gets when its request was answered after its turn ended (BTN-2401); `lateAnswerLine` reads it back. */
+export function lateAnswerText(results: readonly SecretResult[], forPackage = false): string {
+  return `${LATE_OPENING}\n${outcomesText(results, forPackage)}\nThis is the call's whole answer: do not call secret_request for it again, go on from here.`
+}
+
+/** The feed's line of `lateAnswerText`, as the call's own would be; `undefined` — any other prompt. */
+export function lateAnswerLine(prompt: string): SecretLine | undefined {
+  return prompt.startsWith(LATE_OPENING) ? answerLine([], prompt.slice(LATE_OPENING.length)) : undefined
+}
+
+function answerLine(asked: string[], result: string): SecretLine | undefined {
   const found = new Map<SecretOutcome, string[]>()
   for (const line of result.split('\n')) {
     const outcome = OPENINGS.find(([opening]) => line.trimStart().startsWith(opening))?.[1]

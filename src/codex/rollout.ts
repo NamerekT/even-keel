@@ -5,7 +5,7 @@ import { describeTool, flatten, lineCount, type EditSize, type TranscriptImage }
 import { englishOf, notice } from '../notice/notice.js'
 import { AskCalls } from '../sessions/ask-call.js'
 import { callEnd } from '../sessions/checks.js'
-import { secretLineOf } from '../secret-requests/outcome.js'
+import { SECRET_TOOL, secretLineOf, secretsHeardIn } from '../secret-requests/outcome.js'
 import { mailIn } from '../sessions/mail.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
@@ -80,6 +80,8 @@ export class RolloutFold {
   private lastCallAt: string | null = null
   private endedTurn: string | null = null
   private rateLimits: RateLimits | undefined
+  /** By name, when the model last got an answer about the secret; `null` — it never named the tool. */
+  private secretsHeard: Map<string, string> | null = null
   private readonly asks = new AskCalls()
   private readonly mailSeen = new Set<number>()
   private readonly imagePaths = new Map<string, string>()
@@ -119,6 +121,7 @@ export class RolloutFold {
       this.pushMail(at, textOf(payload.content))
       return
     }
+    if (line.type === 'response_item') this.pushSecrets(at, payload)
     if (line.type === 'response_item' && this.whole) this.pushImages(at, payload)
     if (line.type !== 'event_msg') return
     if (payload.type === 'task_started') {
@@ -168,6 +171,7 @@ export class RolloutFold {
       workdir: this.workdir,
       model: this.model,
       effort: this.effort,
+      ...(this.secretsHeard !== null && { secretsHeard: [...this.secretsHeard].map(([name, heardAt]) => ({ name, at: heardAt })) }),
     }
   }
 
@@ -200,6 +204,18 @@ export class RolloutFold {
 
   private pushWindow(value: unknown): void {
     if (typeof value === 'number' && Number.isFinite(value) && value > 0) this.contextWindow = value
+  }
+
+  /**
+   * The model reads a finished call only from the output of its next poll, so an `McpToolCall` item alone does not tell
+   * that it heard the answer (BTN-2401).
+   */
+  private pushSecrets(at: string, payload: Record<string, unknown>): void {
+    if (payload.type === 'custom_tool_call' || payload.type === 'function_call') {
+      if ([payload.name, payload.input, payload.arguments].some((each) => typeof each === 'string' && each.includes(SECRET_TOOL))) this.secretsHeard ??= new Map()
+    } else if (this.secretsHeard !== null && (payload.type === 'custom_tool_call_output' || payload.type === 'function_call_output')) {
+      for (const name of secretsHeardIn(payload.output)) this.secretsHeard.set(name, at)
+    }
   }
 
   private pushImages(at: string, payload: Record<string, unknown>): void {

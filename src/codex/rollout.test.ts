@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { outcomeText } from '../secret-requests/outcome.js'
 import { limitsOfRollout, RolloutFold, rolloutSessionId, sessionLimitsOf } from './rollout.js'
 
 const CWD = 'C:\\repos\\example'
@@ -442,6 +443,26 @@ describe('RolloutFold', () => {
     const summary = fold(['not json', line('response_item', { type: 'message' }), item({ type: 'Reasoning' }), '']).summary()
     expect(summary.feed).toEqual([])
     expect(summary.firstActivityAt).toBeNull()
+  })
+})
+
+describe('secretsHeard (BTN-2401)', () => {
+  const answer = { content: [{ type: 'text', text: outcomeText({ name: 'photos-api-key', outcome: 'given', scope: 'chat' }) }] }
+  const call = line('response_item', { type: 'custom_tool_call', name: 'exec', input: 'const r = await tools.mcp__plugin_secrets_secrets__secret_request({name:"photos-api-key"}); text(r)' })
+  const running = line('response_item', { type: 'custom_tool_call_output', output: 'Script running with cell ID 3\nWall time 31.0 seconds\nOutput:\n' })
+  const finished = item({ type: 'McpToolCall', server: 'plugin_secrets_secrets', tool: 'secret_request', arguments: { name: 'photos-api-key' }, result: answer, status: 'completed' })
+  const polled = line('response_item', {
+    type: 'function_call_output',
+    output: [{ type: 'input_text', text: 'Script completed\nOutput:\n' }, { type: 'input_text', text: JSON.stringify(answer) }],
+  })
+
+  it('counts an answer once a poll brought it to the model, not when the call finished', () => {
+    expect(fold([call, running, finished]).summary().secretsHeard).toEqual([])
+    expect(fold([call, running, finished, polled]).summary().secretsHeard).toEqual([{ name: 'photos-api-key', at: JSON.parse(polled).timestamp }])
+  })
+
+  it('is absent for a session that never named the tool', () => {
+    expect(fold([running, polled]).summary().secretsHeard).toBeUndefined()
   })
 })
 

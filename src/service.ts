@@ -7,7 +7,7 @@ import { LeakChoices } from './leaks/choices.js'
 import { SiteOffers } from './browser/site-offers.js'
 import { KeptSecrets } from './secret-requests/store.js'
 import { hubRunKey } from './link/identity.js'
-import { endSecretsOf, wireSecretRequests } from './service/secret-requests.js'
+import { endSecretsOf, wireLateAnswers, wireSecretRequests } from './service/secret-requests.js'
 import { PasskeyDesk } from './access/passkeys.js'
 import { KeyTries } from './access/key-tries.js'
 import { RateLimit } from './access/rate.js'
@@ -736,6 +736,7 @@ const { mailRelay, answerSession, giveBack: giveBackAnswer } = createChat({
   log: (line) => console.log(line),
   now: () => new Date(),
 })
+wireLateAnswers(context, (owner) => turnPort(owner).midTurn(owner))
 /** The chat's "Stop the command" (BTN-2129): only the page's route calls it. */
 const stopCommand = commandStops({
   sessions: () => machineLink.sessions.sessions(),
