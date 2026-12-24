@@ -59,6 +59,7 @@ import { FootLine, HandoverLoader, TaskToggle, WindowTitle } from './TranscriptP
 import { useSignInEntry } from './SignInCard.js'
 import { isAgentText, turnEnds } from './turnEnds.js'
 import { turnSession } from './turnPhase.js'
+import { turnDrawing } from './turnDrawings.js'
 import { TurnLine, turnLineShown, useTurnOver, useTurnPhase } from './TurnLine.js'
 import { useFileDrop } from './useFileDrop.js'
 import { NoticeFixButton } from './FixButtons.js'
@@ -603,7 +604,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const placed = useMemo(() => ({ ...stops, inTurn }), [stops, inTurn])
   const turnLine = turnLineShown(phase) && (
     <CommandStopContext.Provider value={placed}>
-      <TurnLine phase={phase} command={command} call={called} />
+      <TurnLine phase={phase} drawing={turnDrawing(phase, lines ?? [], feedChecks)} command={command} call={called} />
     </CommandStopContext.Provider>
   )
 

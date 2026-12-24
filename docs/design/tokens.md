@@ -90,6 +90,7 @@ One duration per kind (BTN-112), the `--motion-*` tokens:
 | `--motion-sway` | 2.4 s | the loader's boat rocking; its sea at half of it |
 | `--motion-tick` | 2 s | the minute hand of a delivering message's clock; its hour hand at twelve times it |
 | `--motion-glint` | 4 s linear | from one glint over the chat's turn line to the next; the pass itself takes 1.5–2.5 s of it by the width (`turnGlint.css`, BTN-2244) |
+| `--motion-turn` | 4 s | one round of the turn line's drawing, or two of a quicker one: the glint's rhythm (`turnDrawing.css`, BTN-2373) |
 | `--motion-night` | 0.8 s | the night sky fading in and out with unattended mode |
 | `--motion-keyboard` | 0.36 s | the chat window going along with the iPhone's keyboard, on a curve of its own |
 
