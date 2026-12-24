@@ -233,6 +233,21 @@ describe("standardsRefusal", { timeout: slow }, () => {
     expect(await standardsRefusal(repo, "main", [design])).toBeNull();
   });
 
+  it("counts files not committed yet before a merge, new and changed, and only commits at a turn's end (EKR-256)", async () => {
+    const screens = { ...design, files: ["screens/**/*.tsx"] };
+    write(repo, "screens/New.tsx", "x", base + 5 * hour);
+    expect(await standardsRefusal(repo, "main", [screens])).toContain("`screens/New.tsx`");
+    expect(await standardsRefusal(repo, "main", [screens], true)).toBeNull();
+
+    git("add", ".");
+    expect(await standardsRefusal(repo, "main", [screens])).toContain("`screens/New.tsx`");
+    git("reset", "-q");
+    rmSync(join(repo, "screens"), { recursive: true });
+
+    write(repo, "src/a.ts", "c", base + 5 * hour);
+    expect(await standardsRefusal(repo, "main", [{ ...design, files: ["src/*.ts"] }])).toContain("`src/a.ts`");
+  });
+
   it("asks nothing of a standard without the merge check, and lets the merge go when git cannot tell", async () => {
     expect(await standardsRefusal(repo, "main", [{ ...design, shots: false }])).toBeNull();
     expect(await standardsRefusal(repo, "no-such-branch", [design])).toBeNull();

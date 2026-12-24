@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -128,8 +128,7 @@ describe("mergeRefusal", children, () => {
 
 describe("mergeRefusal of an outsider's task (BTN-1207)", children, () => {
   let repo;
-  // Two git children, not seven: under the full `npm test` seven in a row took over the hook's 10 s (BTN-1525).
-  // The check reads only commits and the current branch, so the commits go in through fast-import, with no working tree.
+  // Three git children, not seven: under the full `npm test` seven in a row took over the hook's 10 s (BTN-1525).
   beforeAll(() => {
     repo = taskRepo();
     const data = (text) => `data ${Buffer.byteLength(text)}\n${text}\n`;
@@ -140,6 +139,7 @@ describe("mergeRefusal of an outsider's task (BTN-1207)", children, () => {
       commit("refs/heads/main", "base", 1700000000, { "README.md": "app\n" }) +
       commit(`refs/heads/${branch}`, "task", 1700000001, { ".github/workflows/ci.yml": "on: push\n", "app.js": "1\n" }, "from refs/heads/main\n");
     execFileSync("git", ["fast-import", "--quiet"], { cwd: repo, input: stream });
+    execFileSync("git", ["reset", "-q", "--hard"], { cwd: repo });
   });
   afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
@@ -157,6 +157,35 @@ describe("mergeRefusal of an outsider's task (BTN-1207)", children, () => {
     expect(text).toContain("someone outside the project");
     expect(text).toContain("`.github/workflows/ci.yml`");
     expect(text).toContain("Do not merge it another way");
+  });
+
+  const commitAndMerge = `git add -A && git commit -m "Add hooks" && ${merge}`;
+
+  it("sends the files the same command is about to commit, their names as they are (EKR-256)", async () => {
+    const added = [".claude/settings.json", "package.json", "заметка.md"];
+    mkdirSync(join(repo, ".claude"));
+    for (const file of added) writeFileSync(join(repo, file), "{}\n");
+    writeFileSync(join(repo, "README.md"), "changed\n");
+    try {
+      let asked = [];
+      const held = async (files) => {
+        asked = files;
+        return files.filter((file) => file === "package.json");
+      };
+      expect(await mergeRefusal(commitAndMerge, repo, checkOf(true), undefined, held)).toContain("`package.json`");
+      expect([...asked].sort()).toEqual([...added, ".github/workflows/ci.yml", "README.md", "app.js"].sort());
+    } finally {
+      execFileSync("git", ["reset", "-q", "--hard"], { cwd: repo });
+      for (const file of [".claude", ...added.slice(1)]) rmSync(join(repo, file), { recursive: true });
+    }
+  });
+
+  it("wants the merge apart from a commit, whose files may not exist yet, without a hold (EKR-256)", async () => {
+    const text = await mergeRefusal(`echo {} > package.json && ${commitAndMerge}`, repo, checkOf(true), undefined, async () => []);
+    expect(text).toContain("on its own");
+    expect(text).not.toContain("End the turn");
+    expect(await mergeRefusal('git merge --no-edit -m "Merge the commit" abc-12/task', repo, checkOf(true), undefined, async () => [])).toBeNull();
+    expect(await mergeRefusal(commitAndMerge, repo, checkOf(false))).toBeNull();
   });
 
   it("lets the merge go when Even Keel holds none of the files, and never asks for a task of no outsider", async () => {
