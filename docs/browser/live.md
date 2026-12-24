@@ -54,7 +54,7 @@ BTN-2221: `Drive` (`src/browser/drive.ts`), `Person` (`person.ts`), `watchState`
 
 ## The tabs a page opens
 
-BTN-2390. A link with `target=_blank` and `window.open` both make a tab `popup-N` of the same session (`page.on('popup')`, `host.ts`).
+BTN-2390. A link with `target=_blank` and `window.open` both make a tab `popup-N` of the same session (`page.on('popup')`, `host.ts`). That event comes only once the new address answers, so the gate hears of the page from the browser itself (`Target.targetCreated`, `GateTab.opening`) and the agent's step waits for the tab, up to 10 s; one that has not come by then is told of as on its way (BTN-2411).
 
 - **`PageState.tabs`** is every open tab of the session, told with the state of whichever of them is watched and again at each change (`OwnerTabs`, `owner-tabs.ts`). An `id` is a tab's own, while a name is given again once its tab is closed.
 - **`opener`** says whose doing it was: `person` within the time a page's act counts as theirs (`persons`, `gate.ts`), otherwise `agent`, a page that did it by itself too; `null` for a tab no page opened.

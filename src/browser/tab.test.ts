@@ -1,6 +1,7 @@
 import { chromium, type Browser, type BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { site, testEngine, type Site } from './engine.fixture.js'
+import { NO_GATE } from './gate.js'
 import { Hidden } from './hidden.js'
 import { stepsOf } from './steps.js'
 import { addressOf, CHANGES_CHARS, LIST_CHARS, Tab } from './tab.js'
@@ -46,7 +47,7 @@ describe.skipIf(engine === undefined)('Tab', () => {
   let local: Site
   let tab: Tab
   const act = (...steps: unknown[]) => tab.act(stepsOf(steps))
-  const impatient = (ms: number) => (tab = new Tab('main', tab.page, new Hidden(), { stepMs: ms, snapshotMs: ms * 2, settleMs: ms, actMs: ms }))
+  const impatient = (ms: number) => (tab = new Tab('main', tab.page, new Hidden(), { stepMs: ms, snapshotMs: ms * 2, settleMs: ms, documentMs: ms, actMs: ms }))
   /** The ref of the line with `text`. */
   const refOf = async (text: string) => /\b(?:f\d+)?e\d+\b/.exec((await tab.look({ find: text })).split('\n')[1]!)![0]
 
@@ -76,6 +77,17 @@ describe.skipIf(engine === undefined)('Tab', () => {
     expect(text).toContain(`address: ${local.origin}/done?email=john%40example.com`)
     expect(text).toContain('a new page:')
     expect(text).toContain('heading "Thank you"')
+  })
+
+  it('says once that a tab the page opens does not come, and holds no later step for it', async () => {
+    const opening = new Set<string>()
+    tab = new Tab('main', tab.page, new Hidden(), { stepMs: 5_000, snapshotMs: 5_000, settleMs: 3_000, documentMs: 1_500, actMs: 10_000 }, { ...NO_GATE, opening })
+    await tab.open(`${local.origin}/`)
+    await tab.page.exposeFunction('late', () => void opening.add('T1'))
+    const started = Date.now()
+    expect((await act({ do: 'click', on: 'text=Add' })).text).toContain('the page is opening a new tab that has not come yet')
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1_500)
+    expect((await act({ do: 'hover', on: 'text=Add' })).text).toBe('nothing changed in the list')
   })
 
   it('answers with what changed, also when it comes a little later, not with the page', async () => {

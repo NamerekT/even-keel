@@ -49,6 +49,9 @@ const RELEASED_MS = 1_000
 const CURSOR_CHARS = 40
 const PRESSING_KEY = /(?:^|\+)(Enter|NumpadEnter|Space| )$/
 
+/** What was on its way before an action: requests, and new tabs by their target. */
+type Begun = ReadonlySet<Request | string>
+
 export interface Look {
   /** One part of the page, by its ref. */
   in?: string
@@ -124,7 +127,7 @@ export class Tab {
     readonly page: Page,
     private readonly hidden: Hidden,
     /** Shorter ones for tests of what never comes. */
-    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, actMs: ACT_MS },
+    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, documentMs: DOCUMENT_MS, actMs: ACT_MS },
     readonly guard: Guard = NO_GATE,
     /** None — the tab saves no download and takes no file of a person: a page of a grid. */
     files?: FileDeps,
@@ -196,7 +199,7 @@ export class Tab {
     await this.guard.ready
     await this.free()
     await this.drive.free()
-    const since = new Set(this.running)
+    const since = this.begun()
     const files = this.files.begun
     let failure: string | undefined
     this.guard.begin()
@@ -234,6 +237,7 @@ export class Tab {
       throw new BrowserRefused(`${this.shown(url)} did not open: ${failure}`)
     }
     await this.settle(since)
+    this.notCome(since)
     this.late()
   }
 
@@ -274,7 +278,7 @@ export class Tab {
   }
 
   private async steps(steps: Step[], ms: number): Promise<string | undefined> {
-    const since = new Set(this.running)
+    const since = this.begun()
     const deadline = Date.now() + ms - this.guard.heldMs()
     let stopped: string | undefined
     for (const [index, step] of steps.entries()) {
@@ -296,6 +300,7 @@ export class Tab {
       }
     }
     await this.settle(since)
+    this.notCome(since)
     this.guard.settled()
     // Refused after the last step was done, while the page settled.
     const refused = this.guard.refusal()
@@ -616,15 +621,29 @@ export class Tab {
     }
   }
 
-  /** Waits for what an action started: its requests, then a document that stopped changing. */
-  private async settle(since: ReadonlySet<Request>): Promise<void> {
+  /** What is on its way already: an action does not wait for it. */
+  private begun(): Begun {
+    return new Set([...this.running, ...this.guard.opening])
+  }
+
+  private opening(since: Begun): boolean {
+    return [...this.guard.opening].some((target) => !since.has(target))
+  }
+
+  /** Told of by its name once it comes (`note`). */
+  private notCome(since: Begun): void {
+    if (this.opening(since)) this.note('the page is opening a new tab that has not come yet: look at tab_list later')
+  }
+
+  /** Waits for what an action started: its requests and new tabs, then a document that stopped changing. */
+  private async settle(since: Begun): Promise<void> {
     const started = Date.now() - this.guard.heldMs()
     const waiting = () => [...this.running].filter((request) => !since.has(request))
-    const left = () => started + this.guard.heldMs() + (waiting().some((request) => request.isNavigationRequest() && request.frame() === this.page.mainFrame()) ? DOCUMENT_MS : this.limits.settleMs) - Date.now()
+    const left = () => started + this.guard.heldMs() + (this.opening(since) || waiting().some((request) => request.isNavigationRequest() && request.frame() === this.page.mainFrame()) ? this.limits.documentMs : this.limits.settleMs) - Date.now()
     while (left() > 0 && !this.closed) {
       await this.guard.whenFree()
       const calm = await within(this.page.evaluate(quiet(QUIET_MS, Math.max(left(), QUIET_MS))).then(() => true, () => false), left())
-      if (calm === true && waiting().length === 0) return
+      if (calm === true && waiting().length === 0 && !this.opening(since)) return
       if (calm !== true) await pause(POLL_MS / 2)
     }
   }

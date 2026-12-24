@@ -55,6 +55,8 @@ export interface Guard {
   /** The tab waits for a person from here on, until as many `release`. */
   hold(): void
   release(): void
+  /** The pages its page opened that are no tab yet: the library tells of one only once its address answers. */
+  readonly opening: ReadonlySet<string>
   /** How long the tab has waited for people in all. */
   heldMs(): number
   /** A step that may press something begins: what it sends is the agent's doing. */
@@ -85,6 +87,7 @@ export const NO_GATE: Guard = {
   whenFree: async () => {},
   hold: () => {},
   release: () => {},
+  opening: new Set(),
   heldMs: () => 0,
   begin: () => {},
   settled: () => {},
@@ -119,6 +122,7 @@ export class GateTab implements Guard {
   readonly once: Set<string>
   readonly asking = new Map<string, Promise<boolean>>()
   readonly cards = new Set<string>()
+  readonly opening = new Set<string>()
   actor: Actor | undefined
   target: string | undefined
   ready: Promise<void> = Promise.resolve()
@@ -264,7 +268,10 @@ export class Gate {
     const cdp = await context.browser()!.newBrowserCDPSession()
     const gate = new Gate(cdp, deps)
     cdp.on('Fetch.requestPaused', (paused) => void gate.paused(paused as Paused))
+    cdp.on('Target.targetCreated', ({ targetInfo }) => gate.created(targetInfo))
+    cdp.on('Target.targetDestroyed', ({ targetId }) => gate.came(targetId))
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+    await cdp.send('Target.setDiscoverTargets', { discover: true })
     return gate
   }
 
@@ -290,6 +297,17 @@ export class Gate {
 
   private onceOf(owner: TabOwner): string[] {
     return [...this.tabs].filter((each) => !each.closed && each.owner.task === owner.task && each.owner.chat === owner.chat).flatMap((each) => [...each.once])
+  }
+
+  /** The browser tells of a new page before the press that opened it is over. No session gets a page a grid's page opens. */
+  private created({ targetId, type, openerId }: { targetId: string; type: string; openerId?: string }): void {
+    const opener = type === 'page' && openerId !== undefined ? this.targets.get(openerId) : undefined
+    if (opener !== undefined && !opener.silent) opener.opening.add(targetId)
+  }
+
+  /** The page is a tab now, or is gone. */
+  private came(target: string): void {
+    for (const tab of this.tabs) tab.opening.delete(target)
   }
 
   private keep(tab: GateTab, page: Page): GateTab {
@@ -357,6 +375,7 @@ export class Gate {
       if (before?.leaving === true) tab.actor = undefined
       tab.target = targetInfo.targetId
       this.targets.set(targetInfo.targetId, tab)
+      this.came(targetInfo.targetId)
     } catch {
       // The page is gone.
     }

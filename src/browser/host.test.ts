@@ -51,7 +51,8 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
       '/': '<title>Start</title><h1>Start</h1>',
       '/in': (_req, res) => res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': ['kept=1; Max-Age=86400', 'session=1'] }).end('<h1>Signed in</h1>'),
       '/who': (req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<p>cookies: ${(req.headers.cookie ?? 'none').split('; ').sort().join(', ')}</p>`),
-      '/opens': '<title>Opens</title><a href="/" target="_blank" rel="opener">With opener</a><br><a href="/" target="_blank" rel="noopener">Without opener</a><br><a href="/polls">Polling</a>',
+      '/opens': '<title>Opens</title><a href="/" target="_blank" rel="opener">With opener</a><br><a href="/" target="_blank" rel="noopener">Without opener</a><br><a href="/polls">Polling</a><br><a href="/slow" target="_blank">Slow</a>',
+      '/slow': (_req, res) => void setTimeout(() => res.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Came late</h1>'), 1_000),
       '/polls': "<script>setInterval(() => fetch('/poll'), 30)</script>",
       '/poll': (_req, res) => (polls++, res.end()),
     })
@@ -173,6 +174,12 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     expect(text).toContain('the page opened a new tab: popup-1')
     expect(await browsers.look(ONE, 'popup-1', {})).toContain('heading "Start"')
     expect(await browsers.list(TWO)).toEqual([])
+  })
+
+  it('waits for a tab the page opened whose address answers late', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/opens`)
+    expect((await act(ONE, { do: 'click', on: 'text=Slow' })).text).toContain('the page opened a new tab: popup-1')
+    expect(await browsers.look(ONE, 'popup-1', {})).toContain('heading "Came late"')
   })
 
   it('closes a page no session can reach: one opened with Ctrl, Cmd on a Mac, is nobody’s popup', async () => {

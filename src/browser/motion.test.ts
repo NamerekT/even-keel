@@ -182,7 +182,7 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
 
   it('says in words what could not be done', async () => {
     await tab.open(`${local.origin}/smooth`)
-    tab = new Tab('main', tab.page, new Hidden(), { stepMs: 300, snapshotMs: 5_000, settleMs: 300, actMs: 10_000 })
+    tab = new Tab('main', tab.page, new Hidden(), { stepMs: 300, snapshotMs: 5_000, settleMs: 300, documentMs: 300, actMs: 10_000 })
     await expect(go({ start: stepsOf({ do: 'click', on: '#none' })[0] })).rejects.toThrow('the start (click #none) failed: the element was not found in time')
     expect(await go({ on: '#none' })).toMatchObject({ picture: undefined, text: expect.stringContaining('no pictures: #none was not on the page') })
     await tab.open(`${local.origin}/script`)
