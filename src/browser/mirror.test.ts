@@ -37,7 +37,7 @@ interface Node {
 }
 interface Event {
   type: number
-  data: { node?: Node; source?: number; tag?: string; payload?: { id: number; start: number; end: number }; text?: string; adds?: Array<{ node: Node }>; texts?: Array<{ value: string }> }
+  data: { node?: Node; source?: number; tag?: string; payload?: { id: number; start: number; end: number }; text?: string; adds?: Array<{ node: Node }>; attributes?: Array<{ id: number; attributes: Record<string, unknown> }>; texts?: Array<{ value: string }> }
 }
 const eventsOf = ({ body }: MirrorBatch): Event[] => JSON.parse(inflateSync(body).toString('utf8')) as Event[]
 const nodesOf = (node: Node): Node[] => [node, ...(node.childNodes ?? []).flatMap(nodesOf)]
@@ -57,6 +57,8 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
   let browsers: Browsers
   let seen: string[]
   let drive: ServerResponse | undefined
+  /** The pictures asked for and not given yet. */
+  let late: ServerResponse[]
 
   beforeAll(async () => {
     local = await site({
@@ -67,6 +69,8 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
       '/style.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
       '/pixel.png': (_req, res) => void res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL),
+      '/late': `${DRIVEN}<title>Late</title><img id="plain" loading="lazy" src="/late.png?plain" width="9" height="9"><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<img id="shaded" loading="lazy" src="/late.png?shaded" width="9" height="9">'</script>`,
+      '/late.png': (_req, res) => void late.push(res),
       '/secret.html': '<p>a page is no asset</p>',
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
       '/seen': (req, res) => {
@@ -80,6 +84,7 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
     dir = mkdtempSync(join(tmpdir(), 'even-keel-mirror-'))
     seen = []
     drive = undefined
+    late = []
     browsers = new Browsers({
       ...ALL_FREE,
       dir,
@@ -232,6 +237,15 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
     expect(picture!.type).toBe('image/png')
     expect(Buffer.from(picture!.body).equals(PIXEL)).toBe(true)
     expect(await channel.asset!(`${local.origin}/secret.html`)).toBeUndefined()
+  })
+
+  it('tells of a picture the page has only after the mirror began, in a shadow root too', async () => {
+    const { events, idOf } = await watched('/late')
+    await vi.waitFor(() => expect(late).toHaveLength(2), 5_000)
+    const sources = () => events().flatMap(({ data }) => data.attributes ?? []).flatMap(({ id, attributes }) => (typeof attributes.src === 'string' ? [[id, attributes.src]] : []))
+    expect(sources()).toEqual([])
+    for (const res of late) res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
+    await vi.waitFor(() => expect(sources().sort()).toEqual([[idOf('plain'), `${local.origin}/late.png?plain`], [idOf('shaded'), `${local.origin}/late.png?shaded`]].sort()), 5_000)
   })
 
   it('sends pictures only while a canvas is in view, and says where it is', async () => {

@@ -1,6 +1,6 @@
 # A session's tab live: the picture and a person's input (BTN-2208)
 
-A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. This is the way of the frames and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md).
+A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or, as the way to fall back to, a stream of pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md).
 
 ## Why a way of its own
 
@@ -12,12 +12,13 @@ The link's events and commands are numbered and kept until they are confirmed, i
 | --- | --- | --- |
 | browser → machine, `watchPage` (`src/browser/watch.ts`) | `Page.startScreencast` in a CDP session of its own, JPEG at quality 60 | `Input.*` one after another |
 | machine → hub, `httpsTabs` (`src/link/tab-line.ts`), `TabDoor` (`tab-door.ts`, `tab-server.ts`) | one post a frame to `/link/tab/frame`, over one connection kept open; the answer asks for the next | events of the answer to the machine's `/link/tab` |
-| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…` | `POST /api/tab/input` with `{watch, ack?, input?}` |
+| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…`, `&as=mirror` for the mirror | `POST /api/tab/input` with `{watch, ack?, drawn?, input?}` |
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.
 - **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
-- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch}` first on the page's leg, `{n, info}` with a picture, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch, assets}` first on the page's leg (`assets` is the key of [the mirror's pictures and styles](mirror.md#pictures-styles-and-fonts)), `{n, info}` with a picture, `{n, mirror}` with a batch of the mirror and `{mirror: null}` when the page cannot be mirrored, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice, and `{asset}` with a picture, a style or a font the hub asked for.
 - **The input and its check** are in `src/browser/tab-input.ts`, the shape of the page's state in `page-shape.ts`, apart from the records: the desktop app takes them for [its own tabs](../desktop/tabs.md) and must not bring in the notices. The rest of the code imports both through `live.ts`.
+- **What the viewers want** goes the other way: `cast` tells the machine whether pictures, the mirror or both are looked at, and `asset` asks for one of the page's files, which comes over connections of its own, so that a large picture holds up no press.
 - **A person's files** go beside the frames: `POST /api/tab/file` and `/api/tab/files` to the hub, `/link/tab/file` to a machine elsewhere, which fetches the bytes over a connection of its own once the channel told it of the file ([files.md](files.md)). They are lost with the channel, never sent again.
 
 ## One frame on the way
@@ -27,6 +28,8 @@ Each leg has one unconfirmed frame at most, and keeps only the newest of those t
 - The browser is confirmed at once: Chromium drops frames past a few unconfirmed ones, the last too.
 - The page confirms a frame with `ack` once it has drawn it (`onFrame` resolved). The hub takes the next one from the machine when some viewer took this one, or after `FRAME_WAIT_MS` (100 ms).
 - A viewer that confirms nothing for `ACK_MS` (20 s) is let go.
+
+A batch of the mirror goes the same way with `drawn` in the place of `ack`, but none of them is left out ([mirror.md](mirror.md#the-way-of-a-page)).
 
 ## No viewer, no stream
 
@@ -80,13 +83,13 @@ BTN-2316: `Picker` (`src/browser/picker.ts`), `openField`, `OFFERS` and `PICK` (
 
 ## The page's module
 
-`watchTab({session, tab, onFrame, onFiles, onPage, onPlace, onState})` gives `{input, give, retry, close}`; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+`watchTab({session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState})` gives `{input, give, retry, close}`; with `onMirror` it asks for the mirror, and `onFrame` then gets only the frames with a part that no markup shows; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 
 ## Measured
 
-2026-12-22, Windows, Node.js 26, the real headless shell, a page of 1280×800, the client `watchTab` in Node.js. From the click to the frame that shows it at the client, 60 clicks; the drawing on a screen is not in it.
+The picture beside the mirror: [mirror.md](mirror.md#measured). The picture alone, 2026-12-22, Windows, Node.js 26, the real headless shell, a page of 1280×800, the client `watchTab` in Node.js. From the click to the frame that shows it at the client, 60 clicks; the drawing on a screen is not in it.
 
 | Way | Click to frame, median | 95 % | Moving page | Traffic of it |
 | --- | --- | --- | --- | --- |

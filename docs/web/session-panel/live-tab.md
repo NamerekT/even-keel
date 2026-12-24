@@ -8,6 +8,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | --- | --- |
 | `LiveTab.tsx` | the tab: its watch, its states, the row of controls, the foot |
 | `LivePicture.tsx` | the picture on a canvas, the mouse, the fingers, the keyboard, the agent's cursor |
+| `LiveMirror.tsx` | the frame the page's markup is drawn in ([`mirror.md`](../../browser/mirror.md)) |
 | `liveInput.ts` | keys, clicks and typed text as the channel's input |
 | `LivePicker.tsx` | the page's open list (`PageList`), the card of a date, a time or a colour (`FieldCard`) |
 | `LiveSuggestions.tsx` | the suggestions of the page's field (`PageSuggestions`) |
@@ -39,7 +40,11 @@ In the desktop app `+` makes a tab of the app itself (`isAppTab`, BTN-2364): the
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
 - A tab whose site closed its own window leaves the strip.
 
-## The picture
+## The mirror and the picture
+
+The tab draws the page from its markup (BTN-2369, [`mirror.md`](../../browser/mirror.md)): the person scrolls it, selects in it and copies from it as in any page of their own browser. **Show as a picture** in the row of controls turns the whole tab to the stream of pictures and back, for a captcha or a page that looks broken; the choice holds for that tab until Even Keel's page is reloaded. A page that cannot be mirrored goes over to the picture by itself. A tab of the desktop app has no such button.
+
+In the mirror there are neither the copy button nor the phone's keyboard button: a selection is the person's own, and a tap on a field brings the keyboard up. What is said below of the two, of the field out of sight and of a finger is of the picture; the rest holds for both.
 
 - **The size.** The page takes the size of the panel's box once the edge is let go (`TabFrame`'s `onSize`). The foot names the size the page has, from its frames: a second window on the same tab may have set another, and the picture is then scaled down to fit, never up. The foot is there in every state, or the box would change its height and the page its size with it.
 - **The keyboard** goes to a text field out of sight, so that a paste, a copy, a composition and a phone's keyboard work as in any field. The field takes the focus with a press on the picture, and a blue frame shows it. Every key is the page's then, Escape too: Even Keel's own work again after Shift+Escape, which moves the focus to the tab's name.

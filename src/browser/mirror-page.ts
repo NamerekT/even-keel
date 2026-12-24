@@ -97,6 +97,8 @@ export const recording = (name: string): string => `(() => {
     delete attributes.sizes
     if (node.complete && node.currentSrc) attributes.src = node.currentSrc
     else if (node.loading === 'lazy' && !node.complete) delete attributes.src
+    // On the picture itself: out of a shadow root or a frame no such event comes.
+    if (!node.complete) node.addEventListener('load', loaded, { once: true })
     shown.set(node, attributes.src)
   }
   /** The elements with a shadow root: no selector reaches into them. */
@@ -247,7 +249,8 @@ export const recording = (name: string): string => `(() => {
   addEventListener('input', typed, true)
   addEventListener('focusin', focus, true)
   addEventListener('focusout', () => setTimeout(focus), true)
-  addEventListener('load', loaded, true)
+  // Not on the window, which hears of no loaded picture.
+  document.addEventListener('load', loaded, true)
   addEventListener('toggle', popover, true)
   const start = () => {
     stop = record({
@@ -299,7 +302,7 @@ export const recording = (name: string): string => `(() => {
       document.removeEventListener('selectionchange', caret, true)
       removeEventListener('input', typed, true)
       removeEventListener('focusin', focus, true)
-      removeEventListener('load', loaded, true)
+      document.removeEventListener('load', loaded, true)
       removeEventListener('toggle', popover, true)
       if (stop) stop()
       delete window[KEY]

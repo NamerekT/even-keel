@@ -19,6 +19,7 @@ const element = (tagName: string, attributes: Attributes) => rewrite()(FULL, { n
 describe('the events of a page made fit for its mirror', () => {
   it.each<[string, string, Attributes, Attributes]>([
     ['a picture is asked for through Even Keel', 'img', { src: 'a.png', alt: 'a' }, { src: `${HERE}a.png`, alt: 'a' }],
+    ['what the page has loaded does not wait for the scroll here too', 'img', { src: 'a.png', loading: 'lazy' }, { src: `${HERE}a.png` }],
     ['so is a style sheet', 'link', { rel: 'stylesheet', href: '/s.css', integrity: 'sha', crossorigin: '' }, { rel: 'stylesheet', href: '/asset?https://example.com/s.css' }],
     ['nothing else is fetched ahead', 'link', { rel: 'preload', href: '/x.js' }, { rel: 'preload' }],
     ['a link keeps its address: the person may copy it', 'a', { href: '/next', onclick: 'go()' }, { href: '/next' }],

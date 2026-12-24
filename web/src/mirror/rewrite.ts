@@ -58,6 +58,8 @@ function isDropped(tag: string, name: string, attributes: Attributes): boolean {
   if (name.startsWith('on') || name === 'autofocus' || name === 'integrity' || name === 'crossorigin' || name === 'nonce') return true
   if (FRAMES.has(tag)) return name === 'src' || name === 'srcdoc' || name === 'sandbox' || name === 'data'
   if (MEDIA.has(tag)) return name === 'src' || name === 'autoplay' || name.startsWith('rr_media')
+  // The page gives no address of a picture it has not loaded.
+  if (tag === 'img') return name === 'loading'
   if (tag === 'source') return name === 'src' || name === 'srcset'
   if (tag === 'script' || tag === 'noscript') return name === 'src'
   if (tag === 'meta') return name === 'http-equiv'
