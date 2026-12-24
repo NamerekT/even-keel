@@ -470,6 +470,8 @@ export interface ServerDeps {
   chatMenu?: (project: string, task: string | null, chat: string | null, agent?: string) => Promise<import('./sessions/commands.js').MenuEntry[]>
   /** The chat microphone's recordings to text through LiteLLM (BTN-1391); without it `dictation/transcribe` is refused. */
   dictation?: Pick<import('./dictation/transcribe.js').Dictation, 'transcribe'>
+  /** Dictation whose words come as they are said, through Google (BTN-1532); without it its routes are refused. */
+  dictationLive?: import('./server-dictation.js').LiveDictationRoutes
   launches: () => unknown
   /**
    * What the state leaves out (BTN-1256): the whole event log, a task's every run and session, and a page of the

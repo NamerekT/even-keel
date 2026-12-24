@@ -67,6 +67,7 @@ import { checkMoves } from '../chain/moves.js'
 import { profilesControl } from '../profiles/control.js'
 import { disabledNotice } from '../profiles/service.js'
 import { archiveOf, outsideArchiveOf, outsideOf, taskHistory } from './hosting-state.js'
+import { LiveDictations } from '../dictation/live.js'
 import { Dictation } from '../dictation/transcribe.js'
 import { createMenuSource } from '../sessions/menuSource.js'
 import { withinWindow } from '../stats/checkpoint.js'
@@ -413,6 +414,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     version: installed(root).version,
     now: () => Date.now(),
   })
+  const dictation = new Dictation(() => ctx.db)
   return createEvenKeelServer({
     cli: ctx.cliCopies,
     hulyClient,
@@ -843,7 +845,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     chats: ctx.projectChats,
     places: placesOf(placesDeps),
     chatMenu: createMenuSource({ config: () => ctx.configStore.current, packages: ctx.packages, globalDir: ctx.homes.global.dir, trim: () => ctx.dispatcher.state.trimTools, git: runGit, branchOf: ctx.branchOf, chatPackages: (chat) => ctx.projectChats.packagesOf(chat) }),
-    dictation: new Dictation(() => ctx.db),
+    dictation,
+    dictationLive: new LiveDictations(() => ctx.db, dictation),
     backup: ctx.backups,
     configConflicts: ctx.memory,
     machines: ctx.machineLink.network,

@@ -283,6 +283,10 @@ export const sessionEn = {
       /** `time` — how long it has recorded, `m:ss`. */
       recording: (time: string) => `Recording, ${time}: press to stop and transcribe`,
       transcribing: 'Transcribing the recording…',
+      /** Live dictation: the words come as they are said. */
+      opening: 'Turning the microphone on…',
+      live: (time: string) => `Listening, ${time}: press to stop`,
+      finishing: 'Writing the last words…',
     },
     drop: 'Drop the files to attach them',
     cold: {

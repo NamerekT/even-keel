@@ -133,6 +133,8 @@ feed's profile in `feed_profiles`. `version` is the schema version of a file of 
   `TALLY_LLM_DICTATION_MODEL` (the chat microphone's model, BTN-1391; read by the service on each recording),
   `EVEN_KEEL_URL`: the collector's, which can run against an external Postgres. Tally's own file stays its own; its
   prices are reference data, already loaded into its `model_prices` table.
+- **Live dictation's key** — `EVEN_KEEL_DICTATION_KEY` (BTN-1532): a secret, so `.env` and not the database; read by
+  the service on each dictation.
 - **State that sits among settings** — `updates.dismissed` (the version whose toast was closed) and `notices.dismissed`
   (a banner's "Got it": its id to the stamp of what it said, BTN-759), both in `service_state`; a package's catalog
   entry, installs and the task pins of `state/packages.json`; the account pool's sign-ins in `state/account.json`.

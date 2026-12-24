@@ -4,7 +4,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { secretInput } from '../ui/secret.js'
-import { CLASSIFIER, CLASSIFIER_FIELDS, classifierChanges, classifierDraft, classifierVariable, type ClassifierField } from './classifier.js'
+import { CLASSIFIER, CLASSIFIER_FIELDS, classifierChanges, classifierDraft, classifierVariable, isKeyField, type ClassifierField } from './classifier.js'
 import { Field, fieldId, Section } from './settingsParts.js'
 
 const hintOf = (text: string, name: string, outer: boolean) => [text, t.secrets.variable(name), outer ? t.secrets.outerHint : ''].filter((part) => part !== '').join(' ')
@@ -74,22 +74,29 @@ const LABELS: Record<ClassifierField, () => { label: string; hint: string }> = {
   key: () => ({ label: t.secrets.llmKey, hint: t.secrets.llmKeyHint }),
   model: () => ({ label: t.secrets.llmModel, hint: t.secrets.llmModelHint }),
   dictation: () => ({ label: t.secrets.llmDictation, hint: t.secrets.llmDictationHint }),
+  google: () => ({ label: t.secrets.googleKey, hint: t.secrets.googleKeyHint }),
 }
 
-/** Settings → Stats: Tally's span classifier and dictation's model, their four variables of `.env` saved with one button. */
+/**
+ * Settings → Stats: Tally's span classifier, dictation's model and Google key, their variables of `.env` saved with one
+ * button. The Google key has a "Remove" of its own: a blank field keeps it, and nothing else turns live dictation off.
+ */
 export function ClassifierSettings({ state }: { state: EvenKeelState }) {
-  const { send, sending, failure } = useCommand()
+  const save = useCommand()
+  const drop = useCommand()
+  const sending = save.sending || drop.sending
+  const failure = save.failure ?? drop.failure
   const { variables } = state.secrets
   const [draft, setDraft] = useState(() => classifierDraft(variables))
   const changes = classifierChanges(variables, draft)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (await send('secrets/update', { values: changes })) setDraft({ url: draft.url.trim(), key: '', model: draft.model.trim(), dictation: draft.dictation.trim() })
+    if (await save.send('secrets/update', { values: changes })) setDraft({ url: draft.url.trim(), key: '', model: draft.model.trim(), dictation: draft.dictation.trim(), google: '' })
   }
 
   const placeholder = (field: ClassifierField, set: boolean) =>
-    field === 'key' ? (set ? t.secrets.kept : t.secrets.unset) : field === 'model' || field === 'dictation' ? t.secrets.llmModelDefault : undefined
+    isKeyField(field) ? (set ? t.secrets.kept : t.secrets.unset) : field === 'model' || field === 'dictation' ? t.secrets.llmModelDefault : undefined
 
   return (
     <Section title={t.secrets.classifier} hint={t.secrets.classifierHint}>
@@ -109,7 +116,7 @@ export function ClassifierSettings({ state }: { state: EvenKeelState }) {
                 <input
                   id={id}
                   className="settings__text settings__text--mono"
-                  {...secretInput(field === 'key')}
+                  {...secretInput(isKeyField(field))}
                   value={draft[field]}
                   placeholder={placeholder(field, variable?.set ?? false)}
                   disabled={variable?.outer ?? true}
@@ -118,7 +125,15 @@ export function ClassifierSettings({ state }: { state: EvenKeelState }) {
                   onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
                 />
               }
-            />
+            >
+              {field === 'google' && variable?.set === true && !variable.outer && (
+                <div className="settings__line-extra">
+                  <button type="button" className="button button--small" disabled={sending} onClick={() => void drop.send('secrets/remove', { name: variable.name })}>
+                    {t.secrets.remove}
+                  </button>
+                </div>
+              )}
+            </Field>
           )
         })}
         <div className="settings__line-extra">

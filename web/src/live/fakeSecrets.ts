@@ -1,5 +1,5 @@
 import { fail } from '../../../src/notice/notice.js'
-import { secretCatalog } from '../../../src/secrets/catalog.js'
+import { DICTATION_KEY, secretCatalog } from '../../../src/secrets/catalog.js'
 import type { EvenKeelState, SecretsView } from '../../../src/state.js'
 import type { TallyMode } from '../../../src/stats/mode.js'
 
@@ -8,13 +8,13 @@ const SET: Record<string, string> = { TALLY_DB_HOST: '100.64.0.1', TALLY_WRITER_
 /**
  * The `.env` keys of the stats and the page token: Tally's host, writer password and classifier address and key set,
  * the rest not. `?secrets=` adds `outer` — `TALLY_LLM_URL` from the service's environment (Settings → Stats), `pending`
- * — a removed profile key waits (Settings → Trackers and CI).
+ * — a removed profile key waits (Settings → Trackers and CI), `google` — live dictation's key is set (Settings → Stats).
  */
 export function fakeSecrets(mode: string | null): SecretsView {
   return {
     variables: secretCatalog().map((spec) => {
       const outer = mode === 'outer' && spec.name === 'TALLY_LLM_URL'
-      const set = spec.name in SET
+      const set = spec.name in SET || (mode === 'google' && spec.name === DICTATION_KEY)
       return {
         ...spec,
         set,

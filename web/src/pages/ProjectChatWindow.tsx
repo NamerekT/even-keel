@@ -351,6 +351,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
       <SiteHintBanner hint={siteHint} waits={ask !== null || secret !== undefined || consent !== undefined || failure !== undefined || cutOffShown} />
       {!asking && (
         <ComposerBox
+          project={chat.project}
           command={command}
           menu={menu}
           text={text}

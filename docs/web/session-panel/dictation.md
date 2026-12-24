@@ -1,0 +1,54 @@
+# The chat: dictation
+
+The microphone of a chat field: `DictateButton` in `web/src/pages/DictateButton.tsx`. What a person does with it is in [the guide](../../guide/dictation.md). A press takes the first way that is there and not resting after a refusal: live through Google, a recording through LiteLLM, the browser's recognition.
+
+## The button
+
+- **Its look.** While it listens the button is `aria-pressed`, lit in `--accent` with a breathing icon; recording and live dictation widen it into a pill with the microphone in `--lamp-error` and the time (`chat__dictate--recording`); while the last words or the transcript are waited for a spinner stands in the icon's place (`chat__dictate--waiting`, disabled). An error leaves it amber with the reason and what to do in its tip.
+- **No tip on a touch screen** (`off` while `useCoarsePointer`, BTN-1898): a press there only opened "Stop dictating", and on an iPhone with the keyboard open it stood under the chat's head, far from the button.
+- **No button** where none of the three ways works: the page is not a secure context, or neither a Google key nor LiteLLM is set and the browser has no recognition of its own.
+
+## Live, through Google
+
+BTN-1532. On with `EVEN_KEEL_DICTATION_KEY` ("Google key" on Stats, the state's `dictationLive`), read on every press.
+
+**The way of the sound.** The page → the service → Gemini Transcribe Live over a WebSocket, so the key never reaches the browser. Between the page and the service it is plain HTTP, not a WebSocket: the guard, the rights (`hub.use`) and a signed-out device already work there, and `ws` is only a dev dependency.
+
+- `POST /api/dictation/live` (`src/server-dictation.ts`) answers with a stream of `LiveEvent` lines (`src/dictation/live-model.ts`): `start` with the dictation's id, `interim`, `final`, `recorded`, `stopped`, `end`. The end of the stream is the end of the dictation, on both sides.
+- `POST /api/dictation/audio` takes the sound under that id, from the same device only; `gone` in its answer says that the dictation is over. One post at a time keeps the order; what is said meanwhile goes with the next, ten seconds of sound at the most. A post that fails is not repeated: the dictation ends with `request.noAnswer`, and the text stays.
+
+**The microphone** (`web/src/live/microphone.ts`, `web/public/pcm-worklet.js`). An `AudioWorklet` cuts the sound into 100 ms pieces of 16 bit PCM, mono, 16 kHz. The button says "Turning the microphone on…" until the first sound really comes, so a first syllable is not lost; what is heard before Google is ready is held and goes after. A browser that refuses a microphone in an `AudioContext` of 16 kHz (Firefox) gets one of its own rate, and the worklet converts.
+
+**The models** (`LiveDictations` in `src/dictation/live.ts`). `gemini-transcribe-live-1`, and `gemini-3.5-transcribe-live` once it refuses, by the same protocol. The service holds the sound that no ready phrase covers yet and plays it to the next model, so what was said is not lost.
+
+- A refusal rests the model: a minute after a quota, five after anything else; a wrong key rests neither, since it is one for both. The rest belongs to the key, so a new key is tried at once.
+- With both refused and LiteLLM set the page gets `recorded`: the dictation goes on as a recording of what is not written yet, two minutes at the most, and its words come after the stop. The button's tip then adds why. Without LiteLLM the dictation ends with the notice, and the page works another way for as long as the model rests (`liveOffUntil`).
+- The setup names `customVocabulary`: `WORDS`, common terms of development, and the project's name and key from the page. Without it "worktree" came out as "work tree". The languages are left empty: they are heard. The mode is not sent: `VERBATIM` is the default, and `SMART` rewrites the text and obeys commands said in it.
+- `gemini-4-live`, `gemini-3.8-live` and `gemini-3.1-flash-live-preview` do not fit: their text comes only after a pause, and they answer what is said.
+
+**The text in the field** (`LiveText` in `web/src/pages/liveText.ts`, `useLiveDictation.ts`). `interim` brings the open phrase whole each time and replaces it, `final` settles it and opens the next. A person's edit is never overwritten: before the open phrase it is kept as it is; inside it, the words on view become the person's and only the ones said later are added, told apart by their count. The caret stays where the person put it.
+
+**The end.** A second press sends `audioStreamEnd` and waits for the ready phrase, 3 s with a phrase open and 1 s without; when it does not come the interim text stays. **Send** meanwhile is held until then (the form's `submit`), and is not sent at all when the dictation ended with a refusal other than `dictation.limit`, since words may be missing. The service stops by itself, telling the page `stopped`, at 9.5 minutes (Google ends a session at ten), after 30 s without any sound from the page, and at the two minutes of a recording. Another draft under the button, the message sent some other way or the field gone drops the dictation without the last words.
+
+**The log** has one line a dictation, never its text: the length of the sound, the model, the time to ready and to the last words, the tokens and the count of characters. A refusal is a line with Google's code and reason. The spend is in [`docs/tally/time.md`](../../tally/time.md#other-litellm-spend).
+
+## A recording through the classifier's LiteLLM
+
+BTN-1391; the state's `dictation`, `dictationSettings` read live.
+
+- **A press records** (`useRecording` in `web/src/pages/useRecording.ts`, the pure parts in `recording.ts`): `MediaRecorder` in `audio/webm;codecs=opus` or `audio/mp4` (Safari). A second press, two minutes (`MAX_RECORDING_MS`), sending or closing the chat stops it, and the sound goes in base64 to `POST /api/dictation/transcribe` (`Dictation` in `src/dictation/transcribe.ts`, `docs/tally.md`); the text is added after the field's like the browser's. Firefox and iOS get the button in this mode, since they record.
+- **The model's hint and the log** (BTN-1905): the body carries `languages` — the interface's language and `navigator.languages` — and `ms`, the recording's length by the page's clock (`recordingDetailsOf`, either left out when malformed). `speakerLanguages` turns the tags into English names by their primary subtags, once each, at most five, English always last, and the prompt names them as the languages to expect, "another may occur too", so a German phrase of a Russian speaker stays German. The prompt also forbids writing a part as a close language (Ukrainian for Russian) and dropping a part in another language. No setting: the browser's language list is the speaker's own. Every recording logs one line, never its text: `dictation: audio/mp4, 81234 bytes, 12.3 s, <model>, answered in 2.4 s, 87 chars`; a failure logs the same head with its reason and the wait.
+- **A refusal** is a notice code in the button's tip (`dictation.*`) and, for the quota, an hour of the browser's recognition, five minutes after another failure (`fallbackUntil`); an empty or too long recording keeps the model.
+
+## The browser's recognition
+
+BTN-1343, the pure parts in `web/src/pages/dictation.ts`: `SpeechRecognition` or `webkitSpeechRecognition`, no server part.
+
+- **Its language** is the browser's first one, region and all (`navigator.languages[0]`, `recognitionLanguage`), the page's language only when the browser names none (BTN-1898): the page's language may be the hub's configured one, and an English interface turned Russian speech into random English.
+- **A press** keeps the field's text and writes after it, a space between, every result as it comes, interim ones included (`saidText`, `dictatedText`). A second press, the recognizer's own end, typing into the field, sending and closing the chat stop it.
+- **Pointer kinds.** A fine pointer listens continuously, a touch screen stops at the first pause (Chrome on Android repeats phrases in a continuous session).
+- **Not there** in Firefox and on iOS (`speechRecognitionOf`). An iPhone or an iPad — `iPhone`/`iPad`/`iPod` in the user agent, or `MacIntel` with touch points for an iPad asking for the desktop page — has `webkitSpeechRecognition`, but on an iPhone it gave nothing for English speech (BTN-1898), and every iOS browser is WebKit with the same recognizer; the keyboard's own microphone dictates in the keyboard's language there.
+
+## dev:fake
+
+`?dictation=on` turns recordings on, `slow`, `quota` and `failed` answer late or refuse; `live` turns live dictation on without a real sound, with `liveSlow`, `liveQuota`, `liveRecorded` and `liveLimit` (`web/src/live/fakeDictation.ts`). `npm run shot` gives Chromium a fake microphone.

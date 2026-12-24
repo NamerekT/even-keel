@@ -66,6 +66,30 @@ describe('useTip dismissal', () => {
     await fire(document.body, 'pointerdown')
     expect(shown()).toBe(false)
   })
+
+  it('stands anew when its text grows while it is open, so the window does not cut it', async () => {
+    let grown = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        grown = callback
+      }
+      observe() {}
+      disconnect() {}
+    })
+    let height = 40
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, window.innerHeight - 100, 20, 40))
+    await press()
+    await press()
+    const top = () => Number.parseFloat(host.querySelector<HTMLElement>('[popover]')!.style.top)
+    expect(top()).toBe(window.innerHeight - 54)
+    height = 90
+    grown()
+    expect(top()).toBe(window.innerHeight - 196)
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  })
 })
 
 describe('openDelay', () => {

@@ -318,6 +318,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
       <SiteHintBanner hint={closed ? null : siteHint} waits={above} />
       {!asking && (
         <ComposerBox
+          project={project}
           command={command}
           menu={menu}
           text={text}

@@ -19,6 +19,7 @@ import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
 import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
+import { LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
 import { tabRoute } from './server-tab.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
@@ -124,6 +125,7 @@ const MAX_ANSWER_BYTES = 64 * 1024 * 1024
 const BODY_LIMITS: Record<string, number> = {
   '/api/session/answer': MAX_ANSWER_BYTES,
   '/api/dictation/transcribe': DICTATION_BODY_BYTES,
+  ...LIVE_BODY_LIMITS,
   ...BUILTIN_BODY_LIMITS,
   ...CHATS_BODY_LIMITS,
 }
@@ -214,6 +216,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
   if (request.method === 'GET' && path === '/api/profiles/oauth/callback') return oauthCallback(deps.profiles, url.searchParams, response)
 
   if (await tabRoute(deps, request, response, url, visitor.device?.id)) return
+  if (await liveDictationRoute(deps, request, response, path, visitor.device?.id)) return
 
   if (request.method === 'GET' && path === '/api/state') {
     sendJson(response, 200, deps.getState())

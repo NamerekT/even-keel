@@ -26,6 +26,16 @@ export function recordingType(supported: (type: string) => boolean): string {
   return TYPES.find(supported) ?? ''
 }
 
+export type MicrophoneProblem = 'blocked' | 'noMicrophone' | 'failed'
+
+/** Why the browser's microphone gave nothing, by the error of `getUserMedia`. */
+export function microphoneProblem(error: unknown): MicrophoneProblem {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'blocked'
+  if (name === 'NotFoundError' || name === 'NotReadableError' || name === 'OverconstrainedError') return 'noMicrophone'
+  return 'failed'
+}
+
 /** `m:ss` of a recording's length. */
 export function clockOf(ms: number): string {
   const seconds = Math.floor(ms / 1000)

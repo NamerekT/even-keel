@@ -471,6 +471,8 @@ export const en: Messages = {
     llmModelDefault: 'the default',
     llmDictation: 'Dictation model',
     llmDictationHint: 'The chat microphone sends its recordings here and the language is heard, not chosen; the sound goes to the model’s provider. Empty — a model other than the classifier’s, so that dictation does not eat its free quota.',
+    googleKey: 'Google key',
+    googleKeyHint: 'A key of the Gemini API from Google AI Studio: with it the chat microphone writes the words as you say them, in any language. The sound goes to Google; on the free tier Google may use it to improve its products, on a paid one it does not. Blank keeps the saved one. Without a key the recordings go to the Dictation model, or the browser listens.',
     pending: 'A removed key still reaches new sessions: the daemon of the global folder restarts once its live sessions end.',
     purpose: {
       HULY_URL: 'The address of the Huly server',
