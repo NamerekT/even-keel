@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilesState, FileUpload, PageState, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import { PICTURE, type Cast, type MirrorBatch } from '../browser/mirror-shape.js'
 import type { PickedPlace, PlaceMark } from '../browser/place.js'
 import { notice, type Notice } from '../notice/notice.js'
 import { ACK_MS, FRAME_WAIT_MS, TabWatches, type WatchedTab } from './tab-watches.js'
@@ -15,13 +16,16 @@ function tab(key = 'one') {
     typed: [] as TabInput[],
     given: [] as Array<FileUpload & { text: string }>,
     chosen: [] as string[][],
+    /** What was asked for of the tab, at its opening and since. */
+    casts: [] as Array<Cast | undefined>,
     sink: undefined as TabSink | undefined,
   }
   const watched: WatchedTab = {
     key,
     name: 'main',
-    open: async (sink) => {
+    open: async (sink, cast) => {
       seen.opened++
+      seen.casts.push(cast)
       seen.sink = sink
       return {
         input: (batch) => void seen.typed.push(...batch),
@@ -32,6 +36,8 @@ function tab(key = 'one') {
           return `file-${seen.given.length}`
         },
         choose: async (ask, ids) => void seen.chosen.push([ask, ...ids]),
+        cast: (next) => void seen.casts.push(next),
+        asset: async (url) => ({ type: 'image/png', body: Buffer.from(url) }),
         close: () => void seen.closed++,
       }
     },
@@ -281,5 +287,129 @@ describe('TabWatches', () => {
     await expect(watches.upload(id, 'phone', file, body('a'))).rejects.toMatchObject(gone)
     await expect(watches.choose(id, 'phone', 'one', [])).rejects.toMatchObject(gone)
     expect([seen.given, seen.chosen]).toEqual([[], []])
+  })
+})
+
+describe('the mirror of a watched tab (BTN-2369)', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  const batch = (name: string, { doc = 'd1', full = false, size = 0 } = {}): MirrorBatch => ({ doc, full, width: 800, height: 600, dark: true, body: Buffer.concat([Buffer.from(name), Buffer.alloc(size)]) })
+  const whole = (name: string, doc?: string) => batch(name, { full: true, ...(doc !== undefined && { doc }) })
+  const boxed = (name: string): TabFrame => ({ ...frame(name), info: { ...frame(name).info, boxes: [{ id: 1, box: { x: 0, y: 0, width: 1, height: 1 }, dx: 0, dy: 0 }] } })
+
+  /** A page that looks at the mirror and says at once that it has drawn, unless it is `slow`. */
+  async function mirrored(watches: TabWatches, watched: WatchedTab, { slow = false } = {}) {
+    const page = viewer()
+    const parts: string[] = []
+    const numbers: number[] = []
+    let assets = ''
+    let id = ''
+    const mirror = (n: number, next: MirrorBatch | null) => {
+      numbers.push(n)
+      parts.push(next === null ? 'none' : Buffer.from(next.body).toString().replace(/\0+$/, ''))
+      if (!slow) queueMicrotask(() => watches.take(id, undefined, { drawn: n }))
+    }
+    const start = (watch: string, key: string) => {
+      id = watch
+      assets = key
+      page.start(watch)
+    }
+    const leave = await watches.watch(watched, { ...page, start, mirror }, { mirror: true })
+    return { ...page, parts, assets: () => assets, leave, drew: () => watches.take(id, undefined, { drawn: numbers.at(-1)! }) }
+  }
+  const turn = () => vi.advanceTimersByTimeAsync(0)
+
+  it('takes no pictures of the tab, and gives every change in its order, one at a time', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await mirrored(watches, watched, { slow: true })
+    expect(seen.casts).toEqual([{ picture: false, mirror: false }, { picture: false, mirror: true, full: true }])
+    for (const next of [whole('page'), batch('a'), batch('b')]) await seen.sink!.mirror!(next)
+    expect(page.parts).toEqual(['page'])
+    page.drew()
+    expect(page.parts).toEqual(['page', 'a'])
+    page.drew()
+    expect(page.parts).toEqual(['page', 'a', 'b'])
+  })
+
+  it('tells the page whole for one who joins, and only to them', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const first = await mirrored(watches, watched)
+    await seen.sink!.mirror!(whole('page'))
+    const second = await mirrored(watches, watched)
+    expect(seen.casts.at(-1)).toEqual({ picture: false, mirror: true, full: true })
+    // A change on its way before the page was told whole is part of it.
+    await seen.sink!.mirror!(batch('a'))
+    await seen.sink!.mirror!(whole('page a'))
+    await seen.sink!.mirror!(batch('b'))
+    await turn()
+    expect([first.parts, second.parts]).toEqual([['page', 'a', 'b'], ['page a', 'b']])
+    await seen.sink!.mirror!(whole('next', 'd2'))
+    await turn()
+    expect([first.parts.at(-1), second.parts.at(-1)]).toEqual(['next', 'next'])
+  })
+
+  it('takes pictures only while somebody looks at them, and gives the mirror none but of a canvas', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const mirror = await mirrored(watches, watched)
+    const pictures = viewer()
+    const { leave } = await look(watches, watched, pictures)
+    expect(seen.casts.at(-1)).toEqual({ picture: true, mirror: true })
+    await seen.sink!.frame(frame('page'))
+    expect([mirror.got, pictures.got]).toEqual([[], ['page']])
+    leave()
+    expect(seen.casts.at(-1)).toEqual({ picture: false, mirror: true })
+    await seen.sink!.frame(boxed('canvas'))
+    expect(mirror.got).toEqual(['canvas'])
+  })
+
+  it('starts the mirror on a tab watched as a picture, and stops it after the last one', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    await look(watches, watched, viewer())
+    expect(seen.casts).toEqual([PICTURE])
+    const { leave } = await mirrored(watches, watched)
+    leave()
+    expect(seen.casts.slice(1)).toEqual([{ picture: true, mirror: true, full: true }, PICTURE])
+  })
+
+  it('drops what a slow viewer does not take, and tells it the page whole again', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await mirrored(watches, watched, { slow: true })
+    const asked = seen.casts.length
+    await seen.sink!.mirror!(whole('page'))
+    for (const name of ['a', 'b']) await seen.sink!.mirror!(batch(name, { size: 9 * 1024 * 1024 }))
+    expect(seen.casts.slice(asked)).toEqual([{ picture: false, mirror: true, full: true }])
+    await seen.sink!.mirror!(batch('c'))
+    await seen.sink!.mirror!(whole('page a b c'))
+    page.drew()
+    expect(page.parts).toEqual(['page', 'page a b c'])
+  })
+
+  it('says that the page cannot be mirrored, and lets go of a viewer that draws nothing', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await mirrored(watches, watched, { slow: true })
+    await seen.sink!.mirror!(null)
+    expect(page.parts).toEqual(['none'])
+    await seen.sink!.mirror!(whole('page'))
+    await vi.advanceTimersByTimeAsync(ACK_MS)
+    expect(page.ends).toMatchObject([{ code: 'browser.channelLost' }])
+    expect(seen.closed).toBe(1)
+  })
+
+  it('gives what the page shows only by the key of a tab watched now', async () => {
+    const watches = new TabWatches()
+    const { watched } = tab()
+    const page = await mirrored(watches, watched)
+    expect(page.assets().length).toBeGreaterThan(20)
+    expect(await watches.asset(page.assets(), 'a.png')).toEqual({ type: 'image/png', body: Buffer.from('a.png') })
+    expect(await watches.asset('', 'a.png')).toBeUndefined()
+    page.leave()
+    expect(await watches.asset(page.assets(), 'a.png')).toBeUndefined()
   })
 })

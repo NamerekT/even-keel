@@ -4,6 +4,7 @@ import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BIG, BIG_LIMIT, bytes, grown, hashOf } from '../browser/files.fixture.js'
 import type { FilesState, PageState, TabChannel, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { Cast, MirrorBatch } from '../browser/mirror-shape.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { createCertificate } from './cert.js'
 import { HubEnd } from './hub.js'
@@ -62,13 +63,18 @@ async function bench(openMs?: number) {
 
 /** The machine's tab: what was typed, whether it is closed, and the sink of its frames; `upload` — how it takes a file. */
 function machineTab(upload: TabChannel['upload'] = async () => 'f1') {
-  const seen = { typed: [] as TabInput[], closed: 0, sink: undefined as TabSink | undefined, chosen: [] as unknown[] }
+  const seen = { typed: [] as TabInput[], casts: [] as Cast[], closed: 0, sink: undefined as TabSink | undefined, chosen: [] as unknown[] }
   return {
     seen,
     watch: async (sink: TabSink): Promise<TabChannel> => {
       seen.sink = sink
       return {
         input: (batch) => void seen.typed.push(...batch),
+        cast: (next) => void seen.casts.push(next),
+        asset: async (url) => {
+          if (url === 'broken') throw new Error('no answer')
+          return url === 'none' ? undefined : { type: 'image/png', body: Buffer.from(url) }
+        },
         upload,
         choose: async (ask, files) => {
           if (ask !== 'a1') throw fail('browser.choiceGone', {})
@@ -138,6 +144,24 @@ describe('a watched tab over HTTPS', () => {
     expect(gone).toBe(false)
     take()
     await until(() => gone, 'the frame taken')
+  })
+
+  it('carries the mirror of the page in its order, what is wanted of the tab, and what the page shows (BTN-2369)', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    const mirrored: Array<MirrorBatch | null> = []
+    const channel = await tabs.open(machine, 'main', { ...page.sink, mirror: async (batch) => void mirrored.push(batch) }, (id) => httpsTabs(token)(id, tab.watch))
+    channel.cast!({ picture: false, mirror: true, full: true })
+    await until(() => tab.seen.casts.length === 1, 'the wish')
+    expect(tab.seen.casts).toEqual([{ picture: false, mirror: true, full: true }])
+    const head = { doc: 'd1', full: true, width: 800, height: 600, dark: true }
+    await tab.seen.sink!.mirror!({ ...head, body: Buffer.from('страница') })
+    await tab.seen.sink!.mirror!(null)
+    expect(mirrored.map((batch) => (batch === null ? null : { ...batch, body: Buffer.from(batch.body).toString() }))).toEqual([{ ...head, body: 'страница' }, null])
+    const given = await Promise.all(['a.png', 'none', 'broken', 'b.png'].map((url) => channel.asset!(url)))
+    expect(given.map((asset) => asset && [asset.type, Buffer.from(asset.body).toString()])).toEqual([['image/png', 'a.png'], undefined, undefined, ['image/png', 'b.png']])
+    channel.close()
+    expect(await channel.asset!('a.png')).toBeUndefined()
   })
 
   it('tells the hub why the tab is over', async () => {

@@ -173,6 +173,14 @@ describe('guard: Content-Type', () => {
     expect(post('/', 'text/plain')).toEqual({ kind: 'pass' })
   })
 
+  it('lets the frame of a mirrored tab ask for a picture of its page, with no origin and no sign-in (BTN-2369)', () => {
+    const asset = (request: Partial<GuardRequest>) => guard(open, fromNetwork({ url: '/api/tab/asset?k=key&u=x', origin: 'null', ...request }))
+    expect(asset({})).toEqual({ kind: 'pass' })
+    expect(asset({ method: 'POST' })).toMatchObject({ kind: 'refuse' })
+    expect(asset({ url: '/api/tab/assets?k=key' })).toMatchObject({ kind: 'refuse' })
+    expect(asset({ host: 'evil.example' })).toMatchObject({ kind: 'refuse', status: 403 })
+  })
+
   it("takes a tab's file only as the type a foreign page cannot send unasked", () => {
     expect(post('/api/tab/file?watch=w&name=a', 'application/octet-stream')).toEqual({ kind: 'pass' })
     for (const type of ['text/plain', 'image/png', undefined]) expect(post('/api/tab/file', type)).toMatchObject({ kind: 'refuse', status: 415 })

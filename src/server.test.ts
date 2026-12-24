@@ -68,6 +68,14 @@ describe('Even Keel HTTP server', () => {
     }
   })
 
+  it('names what a mirrored tab shows by the address of the page: its frame has no origin (BTN-2369)', async () => {
+    const policy = (await fetch(base + '/')).headers.get('content-security-policy')!
+    const { host } = new URL(base)
+    for (const kind of ['style-src', 'img-src', 'font-src']) expect(policy.split('; ').find((each) => each.startsWith(kind))).toContain(` http://${host}/api/tab/asset https://${host}/api/tab/asset`)
+    expect(policy).toContain("frame-src 'self' data:")
+    expect(policy.split('; ')).toContain("script-src 'self'")
+  })
+
   it.each(['/', '/api/state', '/nope.txt', '/api/nope', '/api/tasks/ABC-1/files/shot%201.png'])('disables content sniffing on %s', async (route) => {
     const response = await fetch(base + route)
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')

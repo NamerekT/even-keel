@@ -32,6 +32,8 @@ describe('what a route asks for (BTN-2299)', () => {
     expect(needOf('GET', '/api/sessions/s-1/transcript')).toMatchObject({ action: 'project.view', by: ['session'], from: 'path' })
     expect(needOf('GET', '/api/sessions/s-1/checkpoint')?.action).toBe('hub.hooks')
     expect(needOf('GET', '/api/sessions/s-1/unheard-of')).toBeUndefined()
+    // The frame of a mirrored tab comes with the key of its watch alone (BTN-2369).
+    expect(needOf('GET', '/api/tab/asset')?.action).toBe('self')
     expect(needOf('POST', '/api/builtin/attach')).toMatchObject({ action: 'project.work', by: ['task'], from: 'query' })
   })
 })

@@ -17,7 +17,6 @@ export interface Written {
   childNodes?: Written[]
 }
 interface Rules {
-  adds?: Array<{ rule: string }>
   replace?: string
   replaceSync?: string
 }

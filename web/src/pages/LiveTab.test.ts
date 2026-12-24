@@ -94,6 +94,7 @@ beforeEach(() => {
   }
   tabWays.open = open
   tabWays.install = install
+  tabWays.mirrors = false
   vi.stubGlobal('ResizeObserver', class {
     constructor(changed: () => void) {
       measured.push(changed)
@@ -119,6 +120,75 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.restoreAllMocks()
+})
+
+describe('the page drawn from its markup (BTN-2369)', () => {
+  const mirror = { head: { doc: 'd1', full: true, width: 800, height: 600, dark: true }, body: new Uint8Array([1]), assets: 'key' }
+  const frame = () => find<HTMLIFrameElement>('iframe.live-picture__mirror')
+  const asPicture = () => button('Show as a picture')
+  // The choice outlives the panel, so each test has a tab of its own.
+  const own = (ref: string): ChatTab => ({ ...TAB, ref })
+  const mirrored = async () => {
+    await does(() => last().options.onState({ at: 'live' }))
+    await does(() => last().options.onPage({ ...PAGE, selection: 'some text' }))
+    // Drawn once the frame says so, which here it never does.
+    await does(() => void last().options.onMirror!(mirror))
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+  }
+  const settings = () => (window as unknown as { happyDOM: { settings: { enableIframePageLoading: boolean } } }).happyDOM.settings
+  beforeEach(() => {
+    tabWays.mirrors = true
+    // Else happy-dom prints a page of text about every frame it does not load.
+    settings().enableIframePageLoading = true
+    vi.spyOn(HTMLIFrameElement.prototype, 'src', 'get').mockReturnValue('about:blank')
+  })
+  afterEach(() => void (settings().enableIframePageLoading = false))
+
+  it('stands in a frame of its own; a picture is asked for by the button, and the page again by the same one', async () => {
+    await show(own('one'))
+    await mirrored()
+    expect(frame()?.getAttribute('src')).toMatch(/^data:text\/html/)
+    expect(find('canvas')).toBeNull()
+    expect(asPicture()?.getAttribute('aria-pressed')).toBe('false')
+    // The person's own browser copies the text.
+    expect(button('Copy the selected text')).toBeUndefined()
+    await press('Show as a picture')
+    expect(watches).toHaveLength(2)
+    expect(watches[0]!.close).toHaveBeenCalled()
+    expect(last().options.onMirror).toBeUndefined()
+    await live()
+    expect(frame()).toBeNull()
+    expect(find('canvas')).not.toBeNull()
+    expect(asPicture()?.getAttribute('aria-pressed')).toBe('true')
+    await press('Show as a picture')
+    expect(last().options.onMirror).toBeDefined()
+  })
+
+  it('stays a picture where the person chose it, when the tab is opened again', async () => {
+    await show(own('two'))
+    await mirrored()
+    await press('Show as a picture')
+    await act(async () => root.render(null))
+    await show(own('two'))
+    expect(last().options.onMirror).toBeUndefined()
+    await act(async () => root.render(null))
+    await show(own('three'))
+    expect(last().options.onMirror).toBeDefined()
+  })
+
+  it.each([
+    ['the page cannot be mirrored', () => last().options.onMirror!(null)],
+    ['the frame does not start', () => vi.advanceTimersByTime(10_000)],
+  ])('is a picture when %s, and the button brings the page back', async (_, breaks) => {
+    await show(own('four'))
+    await mirrored()
+    await does(breaks)
+    expect(last().options.onMirror).toBeUndefined()
+    await live()
+    expect(asPicture()?.getAttribute('aria-pressed')).toBe('true')
+    await press('Show as a picture')
+    expect(last().options.onMirror).toBeDefined()
+  })
 })
 
 describe('what the browser opens outside the picture (BTN-2316)', () => {

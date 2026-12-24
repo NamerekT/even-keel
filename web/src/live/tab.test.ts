@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodeRecord, MAX_TEXT, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
 import type { PlaceAnchor } from '../../../src/browser/place.js'
 import { notice } from '../../../src/notice/notice.js'
-import { watchTab, type TabWatch, type TabWatchState } from './tab.js'
+import { watchTab, type TabWatch, type TabWatchOptions, type TabWatchState } from './tab.js'
 
 const down: TabInput = { kind: 'mouse', type: 'down', x: 1, y: 2, button: 'left' }
 const move = (x: number): TabInput => ({ kind: 'mouse', type: 'move', x, y: 0 })
@@ -18,8 +18,9 @@ interface Stream {
 /** The hub of the test: each watch opened, each post, and how a post is answered. */
 function hub() {
   const streams: Stream[] = []
-  const posts: Array<{ watch: string; ack?: number; input?: TabInput[] }> = []
+  const posts: Array<{ watch: string; ack?: number; drawn?: number; input?: TabInput[] }> = []
   const given: string[] = []
+  const paths: string[] = []
   const rules = { watch: undefined as (() => Response) | undefined, post: async () => Response.json({}), file: async () => Response.json({ file: `file-${given.length}` }) }
   const send = (async (path: string, init: RequestInit = {}) => {
     if (path.startsWith('/api/tab/file?')) {
@@ -40,10 +41,11 @@ function hub() {
       out.error(new DOMException('aborted', 'AbortError'))
     })
     streams.push(stream)
-    expect(path).toBe('/api/tab/watch?session=s1&tab=main')
+    expect(path).toMatch(/^\/api\/tab\/watch\?session=s1&tab=main(&as=mirror)?$/)
+    paths.push(path)
     return new Response(body)
   }) as typeof fetch
-  return { streams, posts, given, rules, send }
+  return { streams, posts, given, paths, rules, send }
 }
 
 describe('watchTab', () => {
@@ -77,7 +79,7 @@ describe('watchTab', () => {
     shown = next
     document.dispatchEvent(new Event('visibilitychange'))
   }
-  async function open(at: ReturnType<typeof hub>) {
+  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror'> = {}) {
     watch = watchTab({
       session: 's1',
       tab: 'main',
@@ -90,9 +92,10 @@ describe('watchTab', () => {
         drawn.push(new TextDecoder().decode(frame.jpeg))
         return draw(frame)
       },
+      ...more,
     })
     await settle()
-    at.streams[0]?.record({ watch: 'w1' })
+    at.streams[0]?.record({ watch: 'w1', assets: 'key' })
     await settle()
     return watch
   }
@@ -111,6 +114,40 @@ describe('watchTab', () => {
     await settle()
     expect(at.posts).toEqual([{ watch: 'w1', ack: 4 }])
     expect(names()).toEqual(['opening', 'live'])
+  })
+
+  it('asks for the mirror only where it is drawn, and confirms each part once it is (BTN-2369)', async () => {
+    const plain = hub()
+    await open(plain)
+    expect(plain.paths).toEqual(['/api/tab/watch?session=s1&tab=main'])
+    watch!.close()
+
+    const at = hub()
+    const parts: string[] = []
+    let done = () => {}
+    await open(at, {
+      onMirror: (part) => {
+        parts.push(part === null ? 'none' : `${part.assets} ${part.head.doc} ${new TextDecoder().decode(part.body)}`)
+        return new Promise((resolve) => (done = resolve))
+      },
+    })
+    expect(at.paths).toEqual(['/api/tab/watch?session=s1&tab=main&as=mirror'])
+    at.streams[0]!.record({ n: 1, mirror: { doc: 'd1', full: true, width: 800, height: 600, dark: true } }, 'page')
+    await settle()
+    expect(parts).toEqual(['key d1 page'])
+    expect(at.posts).toEqual([])
+    done()
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w1', drawn: 1 }])
+    // A canvas of the page comes as a picture of it, with numbers of its own.
+    at.streams[0]!.record({ n: 1, info }, 'canvas')
+    await settle()
+    expect(drawn).toEqual(['canvas'])
+    expect(at.posts[1]).toEqual({ watch: 'w1', ack: 1 })
+    at.streams[0]!.record({ mirror: null })
+    await settle()
+    expect(parts.at(-1)).toBe('none')
+    expect(at.posts).toHaveLength(2)
   })
 
   it('sends the input in order, one post at a time, the moves in between merged', async () => {
