@@ -134,8 +134,9 @@ BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `Des
 ### Pictures in the visual editor (BTN-2254)
 
 - A picture stands in its line as one piece: a click selects it (an outline in `--accent`), Backspace deletes it, a drag or a cut and paste moves it. The node keeps the picture's Markdown as typed and writes that back; a reference picture (`![alt][name]`) becomes an inline one, since the editor keeps no definitions.
-- It is at most 320 px high, lower than in the card, so that a tall screenshot does not fill the editor's box.
-- Its name with an icon stands in its place at 760 px and narrower, while the file uploads, when the file does not load, and for an address that is not a task's attachment (the page loads no other, as in the view).
+- It is at most 320 px high, lower than in the card, so that a tall screenshot does not fill the editor's box. While it loads with its size unknown, its place is the card's 320 × 180, no wider than the text (BTN-2378).
+- At 760 px and narrower a 40 px thumbnail beside its name stands in its place (BTN-2347, the user's choice): the whole picture would fill a phone's editor over the keyboard, and names alone do not tell several screenshots apart. The thumbnail holds its size from the start, so the load moves nothing.
+- Its name with an icon stands in its place while the file uploads, when the file does not load, and for an address that is not a task's attachment (the page loads no other, as in the view).
 - A web page's picture pasted into the text drops out: only the editor's own clipboard HTML (`data-source`) makes a node.
 
 ### Files in the description

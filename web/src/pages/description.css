@@ -249,6 +249,11 @@
   width: min(var(--natural-width), var(--picture-height) * var(--ratio));
 }
 
+/* The box is as wide as its content, so the card's share of 100% comes to nothing here. */
+.description__picture .markdown__picture--loading:not([width]) {
+  width: 320px;
+}
+
 .description__picture-name {
   display: none;
   align-items: center;
@@ -282,14 +287,38 @@
   outline-offset: 2px;
 }
 
-/* A phone's editor is a few lines high: the name leaves room for the text. */
+/* A phone's editor is a few lines high: a thumbnail beside the name leaves room for the text. */
 @media (max-width: 760px) {
-  .description__picture .markdown__picture {
-    display: none;
+  .description__picture:not(.description__picture--named) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    box-sizing: border-box;
+    padding: var(--space-2) var(--space-8) var(--space-2) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+    vertical-align: middle;
   }
 
-  .description__picture-name {
+  .description__picture:not(.description__picture--named) .markdown__picture {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-small);
+    object-fit: cover;
+  }
+
+  .description__picture:not(.description__picture--named) .description__picture-name {
     display: flex;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .description__picture:not(.description__picture--named) .description__picture-name svg {
+    display: none;
   }
 }
 
