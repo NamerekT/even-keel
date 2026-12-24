@@ -82,6 +82,18 @@ npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=1 <file> 
 - **A git repository** built the same way every time is `copyRepository` (`src/git/template.fixture.ts`): on Windows each git process is costly (BTN-1483). `quietGit()` (`src/memory/git/quiet-git.fixture.ts`) switches off auto maintenance, a third of the processes of a test that commits and pushes a lot (BTN-1836).
 - **Ready setups**: `setup()` of `src/chain/dispatcher.fixture.ts` for the chain, `setup()` of `src/chats/chats.fixture.ts` for project chats, `serverFixture` for the HTTP server, `testEngine` and `site` of `src/browser/engine.fixture.ts` for a real browser.
 
+## The tests of a change
+
+`npm run test:changed` (`scripts/test-changed.ts`) runs the unit tests a branch can break, before a merge into `dev`; CI runs the whole suite after the push, and a merge into `release/*` still waits for the whole `npm test`. It is on trial since 2026-12-24.
+
+- **What it compares**: the working tree, uncommitted and new files included, against the point where the branch left the main checkout's branch; in the main checkout itself, against its upstream. `npm run test:changed -- --base <ref>` names another base, any other option goes to vitest.
+- **What it runs**: `vitest related` on the changed files, so every test whose imports reach one of them, and every test that names a changed file or its folder by a relative path in its text (`readsChanged`, `scripts/changed-tests.ts`): the design rules, the documents' links and sizes, a plugin's `.mcp.json`. A test that finds its files another way is not seen: write the path relative to the test, `new URL('../docs/', import.meta.url)`.
+- **When it runs everything**: a change of `package.json`, `vitest.config.ts` or the global setup, or too many files for one command line. `src/notice/en.ts` reaches about two thirds of the suite.
+- **The setup files count for every test**, so `test/pglite.ts` and `test/shared-worker.ts` load product code by a path vitest does not see: with a plain import of `web/src/i18n`, one new phrase ran all 1,672 files instead of 231. A test in `scripts/changed-tests.test.ts` keeps it so.
+- The end-to-end folders stay out, as in `npm test`: name the files of the area yourself.
+
+A replay over the 276 full runs of 224 tasks of 2026-12-13…24: the median task needs about 250 of 1,671 test files. Of the 68 failures of a test file whose name the output kept, 51 were in the task's set. The 17 others look like timeouts under load and flaky tests; one of them, `src/browser/secret-step.test.ts` in BTN-2355, was not explained.
+
 ## The unit suite's speed (BTN-1856)
 
 Vitest gives each test file a worker of its own (`isolate`), and on Windows starting one costs ~190 ms as a process (forks, the default) and ~130 ms as a thread. So `npm test` and any run that names no end-to-end folder go on threads on Windows outside CI (`poolOf`, `scripts/vitest-scope.ts`): on a quiet 12-core machine 274 s against 299 s, medians of five and two runs. The scenarios of `src/e2e/` stay on forks: threads share one process's libuv pool, and a full run of the scenarios on them lost 29 of 190 to timeouts against 3 on forks. Linux, macOS and CI keep forks, where a process starts cheaply and nothing was measured.

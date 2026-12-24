@@ -6,6 +6,9 @@ import type { Database } from '../src/storage/database.js'
 import { copyTemplate } from './copy-template.js'
 import { newTestDatabase } from './postgres-server.js'
 
+// Not a literal in `import()`, or every test would depend on every server message (docs/tests.md, "The tests of a change").
+const POSTGRES = '../src/storage/postgres.ts'
+
 vi.mock('../src/storage/database.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/storage/database.js')>()
   const templates = inject('databaseTemplates')
@@ -13,7 +16,7 @@ vi.mock('../src/storage/database.js', async (importOriginal) => {
   const dumps = new Map<string, Blob>()
   // With `EVEN_KEEL_TEST_POSTGRES` every database a test makes in memory is one on that server (BTN-2161).
   const onPostgres = async (steps: readonly string[], before?: Parameters<typeof actual.openDatabase>[2]): Promise<PGlite> => {
-    const { PostgresDatabase } = await import('../src/storage/postgres.js')
+    const { PostgresDatabase } = await import(/* @vite-ignore */ POSTGRES) as typeof import('../src/storage/postgres.js')
     const current = steps.length === actual.STEPS.length && steps.every((step, index) => step === actual.STEPS[index])
     const { settings, drop } = await newTestDatabase(current ? postgresTemplate! : undefined)
     const db = await PostgresDatabase.open(settings, { log: console.error, fenced: () => {} })
