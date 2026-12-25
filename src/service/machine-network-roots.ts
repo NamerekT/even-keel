@@ -4,6 +4,7 @@ import type { MachineAbout, MachineRoot } from '../link/view.js'
 import { fail } from '../notice/notice.js'
 import { servicesOf } from './machine-network-accounts.js'
 import type { NetworkHost } from './machine-network-options.js'
+import { foldersOf } from './machine-network-pool.js'
 import { rootsInside, sameFolder } from './machine-roots.js'
 
 /** What the machine told after a change of its folders (`ROOTS_EVENT`): its report has it without the next handshake. */
@@ -42,12 +43,7 @@ export async function setMainFolder(host: NetworkHost, machine: string, folder: 
 /** Takes a folder off the machine's list; its disk is not touched. One that holds a connected project stays, turned off there or not. */
 export async function removeFolder(host: NetworkHost, machine: string, folder: string): Promise<void> {
   const { record, about, root } = await listed(host, machine, folder)
-  const { rows } = await host.options.db.query<{ project_id: string; folder: string | null }>('select project_id, folder from project_machines where machine_id = $1 order by project_id', [record.id])
-  const projects = rows.flatMap((row) => {
-    const at = host.folderOf(row.project_id, row.folder, about.root)
-    return at === undefined ? [] : [{ project: row.project_id, folder: at }]
-  })
-  const view = rootsInside(about, projects).find((each) => each.folder === root.folder)!
+  const view = rootsInside(about, await foldersOf(host, record.id)).find((each) => each.folder === root.folder)!
   if (view.main === true) throw fail('machines.folderMain', { folder: root.folder })
   if (view.holds.length > 0) throw fail('machines.folderHolds', { folder: root.folder, projects: view.holds.join(', ') })
   await keep(host, record.id, await (await servicesOf(host, machine)).roots.remove(root.folder))

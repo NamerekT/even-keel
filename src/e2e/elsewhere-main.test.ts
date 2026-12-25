@@ -42,7 +42,11 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     await run.post('packages/plugin', { plugin: 'tasks', marketplace: 'even-keel', project: PROJECT_ID })
     await run.until(() => run.service.packages.view().packages.some((each) => each.name === TASKS && each.installed), 'the tasks package installed on the hub')
     const machine = await elsewhere.join()
+    return { machine, job: await addSolo(solo, machine) }
+  }
 
+  /** The wizard's job that makes `solo` on the machine the project SOLO, done or failed. */
+  async function addSolo(solo: string, machine: string): Promise<StepJob> {
     await run.post('project/add', {
       repo: '', target: solo, branch: '', key: 'SOLO', name: 'Solo', tracker: 'builtin', trackerProject: '',
       profile: null, slot: 0, milestones: [], provider: null, main: machine, here: false,
@@ -52,7 +56,7 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
       job = run.service.getState().jobs?.find((each) => each.kind === 'project' && each.subject === solo)
       return job !== undefined && (job.done || job.failure !== null)
     }, `the project's job: ${JSON.stringify(job)}`, { step: 500, limitMs: 3 * 60_000 })
-    return { machine, job: job! }
+    return job!
   }
 
   it('takes a repository already there that Claude Code does not trust yet, and marks it (BTN-2438)', async () => {
@@ -65,6 +69,14 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     expect(job.steps[0]?.id).toBe('project')
     expect(job.steps.find((step) => step.id === `machine-enable@${machine}`)?.state).toBe('done')
     expect(elsewhere.context.claudeConfigs().map((file) => isTrusted(JSON.parse(readFileSync(file, 'utf8')), solo))).not.toContain(false)
+
+    // Removed, the project no longer takes the folder: it is added again as a new one (BTN-2410).
+    const projects = () => Object.entries(run.service.configStore.current.keys).filter(([, key]) => key === 'SOLO').map(([project]) => project)
+    const [removed] = projects()
+    await run.post('project/remove', { project: removed })
+    await run.until(() => !run.service.getState().jobs?.some((each) => each.subject === solo), 'the job gone with its project')
+    expect(await addSolo(solo, machine)).toMatchObject({ done: true, failure: null })
+    expect(projects()).toEqual([expect.not.stringMatching(removed!)])
   })
 
   it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {

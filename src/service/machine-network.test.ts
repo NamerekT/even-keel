@@ -154,6 +154,14 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     expect(await network.foldersOf(LAPTOP)).toEqual([{ project: ABC, folder: '/home/example/work/abc', enabled: false }])
   })
 
+  it('leaves the folder of a project removed from the settings out, its row kept (BTN-2410)', async () => {
+    const LAPTOP = '99999999-9999-4999-8999-999999999999'
+    const { db, network } = await started()
+    await db.query("insert into project_machines (project_id, machine_id, folder) values ('removed-project', $1, '/home/example/work/removed')", [LAPTOP])
+    expect((await network.foldersOf(LAPTOP)).map(({ project }) => project)).toEqual([ABC])
+    expect((await db.query("select folder from project_machines where project_id = 'removed-project'")).rows).toEqual([{ folder: '/home/example/work/removed' }])
+  })
+
   it("names the projects' folders on the machines elsewhere without a query, off the link and after a revoke too (EKR-260)", async () => {
     const LAPTOP = '99999999-9999-4999-8999-999999999999'
     const { db, network } = await started()

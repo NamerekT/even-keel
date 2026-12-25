@@ -10,7 +10,10 @@ import type { NetworkHost, PoolTarget } from './machine-network-options.js'
 import { outsideRoots } from './machine-roots.js'
 import { afterGreenOn, settingsColumn, settingsFromColumn } from './machine-settings.js'
 
-/** The projects of the machine's pool, each with its folder there and whether the machine takes its tasks. */
+/**
+ * The projects of the machine's pool, each with its folder there and whether the machine takes its tasks. A project
+ * removed from the settings keeps its rows (`docs/machines/pool.md`, "Two tables") but holds no folder (BTN-2410).
+ */
 export async function foldersOf(host: NetworkHost, machine: string): Promise<Array<{ project: string; folder: string; enabled: boolean }>> {
   const own = machine === host.options.own()
   const root = own ? null : ((await host.options.store.machine(machine))?.about?.root ?? null)
@@ -19,7 +22,9 @@ export async function foldersOf(host: NetworkHost, machine: string): Promise<Arr
     [machine],
   )
   return rows.flatMap((row) => {
-    const folder = own ? host.options.repoOf(row.project_id) : host.folderOf(row.project_id, row.folder, root)
+    const repo = host.options.repoOf(row.project_id)
+    if (repo === undefined) return []
+    const folder = own ? repo : host.folderOf(row.project_id, row.folder, root)
     return folder === undefined ? [] : [{ project: row.project_id, folder, enabled: row.enabled }]
   })
 }
