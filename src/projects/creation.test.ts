@@ -50,7 +50,7 @@ function deps(path: string | null, fields: Partial<CreationDeps> = {}, repo: Par
     folderOf: () => path ?? join(dir, 'own'),
     trustFiles: () => ['C:\\home\\.claude.json'],
     trust: (file, folder) => void seen.trusted.push(`${file} ${folder}`),
-    packages: { turnOnTasks: () => {}, installingOf: () => [], unready: () => [] },
+    packages: { turnOnTasks: () => {}, installingOf: () => [], briefed: async () => {}, unready: () => [] },
     wait: async () => {},
     ...fields,
   }
@@ -185,7 +185,7 @@ describe('creationPlan', () => {
 
   it("turns on the tasks package for the project as soon as its entry is written, before the packages' wait (BTN-1028)", async () => {
     const order: string[] = []
-    const made = deps(null, { packages: { turnOnTasks: (project) => void order.push(`tasks ${project}`), installingOf: () => (order.push('wait'), []), unready: () => [] } }, { root: 'D:\\shop' })
+    const made = deps(null, { packages: { turnOnTasks: (project) => void order.push(`tasks ${project}`), installingOf: () => (order.push('wait'), []), briefed: async () => {}, unready: () => [] } }, { root: 'D:\\shop' })
     await run(made, { ...base, repo: 'D:\\shop' })
     expect(order).toEqual(['tasks project-1', 'wait'])
   })
@@ -199,10 +199,28 @@ describe('creationPlan', () => {
 
   it('waits for the packages still installing, then fails on those only the user can make ready, the project kept', async () => {
     let asked = 0
-    const made = deps(null, { packages: { turnOnTasks: () => {}, installingOf: () => (asked++ < 2 ? ['tasks'] : []), unready: () => ['huly'] } }, { root: 'D:\\shop' })
+    const made = deps(null, { packages: { turnOnTasks: () => {}, installingOf: () => (asked++ < 2 ? ['tasks'] : []), briefed: async () => {}, unready: () => ['huly'] } }, { root: 'D:\\shop' })
     const { view } = await run(made, { ...base, repo: 'D:\\shop' })
     expect(asked).toBe(3)
     expect(view.failure).toEqual(expect.objectContaining({ code: 'job.packagesUnready', params: { packages: ['huly'] } }))
     expect(view.undoable).toBe(false)
+  })
+
+  it('checks the packages only once they are installed and the own machine has the brief that names the project (BTN-2465)', async () => {
+    const order: string[] = []
+    let briefed = false
+    const packages: CreationDeps['packages'] = {
+      turnOnTasks: () => {},
+      installingOf: () => (order.push('wait'), []),
+      briefed: async () => {
+        order.push('brief')
+        await new Promise((resolve) => setImmediate(resolve))
+        briefed = true
+      },
+      unready: () => (order.push('check'), briefed ? [] : ['linear']),
+    }
+    const { view } = await run(deps(null, { packages }, { root: 'D:\\shop' }), { ...base, repo: 'D:\\shop' })
+    expect(view.failure).toBeNull()
+    expect(order).toEqual(['wait', 'brief', 'check'])
   })
 })

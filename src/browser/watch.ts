@@ -5,6 +5,8 @@ import { Mirror } from './mirror.js'
 import { PICTURE, type Cast, type PageAsset } from './mirror-shape.js'
 import { Held, queueInput, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
 import { shortcutOf } from './shortcut.js'
+import { isShot, onShots } from './shots.js'
+import { within } from './wait.js'
 
 const QUALITY = 60
 /** An input the page does not take in this long no longer holds the next ones; the browser keeps their order. */
@@ -23,6 +25,9 @@ const BUSY_MS = 500
 const RESIZED_MS = 100
 /** At a fractional scale of the screen a native view is drawn up to a pixel off the size it was given. */
 const ROUNDED = 1
+const DRAWN = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))'
+/** A page out of sight draws nothing: it is not waited for longer. */
+const DRAWN_MS = 250
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'mirror' | 'ended'>
@@ -82,6 +87,9 @@ class WatchedPage implements PageChannel {
   private calms: NodeJS.Timeout | undefined
   private stills: NodeJS.Timeout | undefined
   private casting: Promise<void> = Promise.resolve()
+  /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
+  private shot = false
+  private readonly noShots: () => void
   /** How far the page moved what is pressed from where the mirror shows it; `null` — the press went to nothing. */
   private aside: { x: number; y: number } | null = { x: 0, y: 0 }
   private readonly onClose = () => this.end(notice('browser.tabClosed', { name: this.name }))
@@ -101,15 +109,19 @@ class WatchedPage implements PageChannel {
   ) {
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
+    this.noShots = onShots(page, (taking) => {
+      if (taking) this.shot = true
+      else void this.anew(true)
+    })
   }
 
   async start(cast: Cast): Promise<void> {
     this.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-      if (this.closed) return
+      if (this.closed || this.shot) return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
-      // A picture taken of a part of the page is a frame too, of that part's size: left as the last one it would stay in view.
+      // A picture taken past `shoot` is a frame too, of its part's size: left as the last one it would stay in view.
       const view = this.page.viewportSize() ?? this.sizeOf?.()
       if (view !== undefined && (Math.abs(width - view.width) > ROUNDED || Math.abs(height - view.height) > ROUNDED)) return
       this.pace()
@@ -180,10 +192,12 @@ class WatchedPage implements PageChannel {
     if (each === this.each && !again) return
     if (this.each > 0) await this.cdp.send('Page.stopScreencast')
     this.each = each
+    // Before the start: its frame may come ahead of the answer.
+    this.shot = isShot(this.page)
     if (each > 0 && !this.closed) await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: QUALITY, everyNthFrame: each })
   }
 
-  /** After a picture was taken Chromium may send no frame of a new size, and the last one stays: a stream begun anew sends one at once. */
+  /** After a picture was taken Chromium may send no frame of a new size, nor of a change, and the last one stays: a stream begun anew sends one at once. */
   private async resize(size: { width: number; height: number }): Promise<void> {
     if (!this.sized) await this.page.setViewportSize(size)
     await this.anew()
@@ -194,8 +208,14 @@ class WatchedPage implements PageChannel {
     if (!this.closed) this.stills = setTimeout(() => void this.anew(), RESIZED_MS)
   }
 
-  private anew(): Promise<void> {
-    if (!this.closed) this.casting = this.casting.then(() => this.frames(true)).catch(() => {})
+  private anew(drawn = false): Promise<void> {
+    if (this.closed) return this.casting
+    const begin = async () => {
+      // Until the page has drawn itself whole again, a stream begins with the picture of the part.
+      if (drawn && this.each > 0) await within(this.page.evaluate(DRAWN).catch(() => {}), DRAWN_MS)
+      await this.frames(true)
+    }
+    this.casting = this.casting.then(begin).catch(() => {})
     return this.casting
   }
 
@@ -213,6 +233,7 @@ class WatchedPage implements PageChannel {
     clearTimeout(this.stills)
     this.newest = undefined
     this.queue.length = 0
+    this.noShots()
     this.page.off('close', this.onClose)
     this.page.off('crash', this.onCrash)
     void this.letGo()

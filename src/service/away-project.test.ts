@@ -87,7 +87,7 @@ function depsOf(read: FolderRead) {
     folderOf: () => join(ownDir, 'solo'),
     trustFiles: () => ['/home/example/.claude.json'],
     trust: () => {},
-    packages: { turnOnTasks: () => {}, installingOf: () => [], unready: () => [] },
+    packages: { turnOnTasks: () => {}, installingOf: () => [], briefed: async () => {}, unready: () => [] },
     wait: async () => {},
   }
   const deps: AwayPlanDeps = {

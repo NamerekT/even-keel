@@ -522,6 +522,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
             // The own machine's brief names the new project only after the next send: the hub's config does now (EKR-195).
             turnOnTasks: (project) => ctx.packages.turnOnTasks(project, trackerServer(ctx.configStore.current, ctx.briefOn, project)),
             installingOf: (project) => ctx.packages.installingOf(project),
+            briefed: async () => ctx.machineLink.port.catchUp?.(),
             unready: (project) => ctx.packages.unready(project),
           },
         }

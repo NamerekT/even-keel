@@ -13,6 +13,7 @@ import { Person } from './person.js'
 import { IS_PICKED } from './pick-page.js'
 import { Places, type PlacePage } from './pick.js'
 import type { Box, NoShot } from './place.js'
+import { shoot } from './shots.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
 import { TabFiles, type FileDeps } from './tab-files.js'
@@ -403,7 +404,7 @@ export class Tab {
     await this.free()
     await this.collect()
     await this.unseen()
-    const shot = await this.picture(options)
+    const shot = await shoot(this.page, () => this.picture(options))
     // The page may have come to show it while the picture was taken.
     await this.unseen()
     return { ...shot, person: this.person.told() }
@@ -413,7 +414,7 @@ export class Tab {
   private async part(clip: Box): Promise<Buffer | NoShot> {
     const clear = () => this.unseen().then(() => true, () => false)
     if (!(await clear())) return 'secret'
-    const shot = await this.picture({ clip }).catch(() => undefined)
+    const shot = await shoot(this.page, () => this.picture({ clip })).catch(() => undefined)
     if (!(await clear())) return 'secret'
     return shot?.data ?? 'failed'
   }

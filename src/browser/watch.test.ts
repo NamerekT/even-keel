@@ -193,6 +193,21 @@ describe.skipIf(engine === undefined)('a watched tab', () => {
     await vi.waitFor(() => expect(ended).toEqual(['browser.tabClosed']), 5_000)
   })
 
+  it('never shows a picture taken of a part in the place of the page, and begins the stream anew after it', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    const { sink, frames } = fast()
+    const channel = await browsers.watch(ONE, 'main', sink)
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(0), 5_000)
+    for (let shots = 0; shots < 3; shots++) {
+      const before = frames.length
+      await browsers.shot(ONE, 'main', { on: '#b' })
+      // Of a page that stands still: Chromium itself may send nothing even of its next change.
+      await vi.waitFor(() => expect(frames.length).toBeGreaterThan(before), 5_000)
+    }
+    channel.close()
+    expect(new Set(frames.map(({ jpeg }) => jpeg.toString('base64'))).size).toBe(1)
+  })
+
   it('goes on showing the page after it moves to another site', async () => {
     await browsers.open(ONE, 'main', `${local.origin}/`)
     const { sink, frames } = fast()
