@@ -68,7 +68,38 @@ function draw(state: ShellState): void {
     if (state.screen === 'start') at('to-address').focus()
   }
   if (state.setup !== null) drawSetup(state.setup, last?.setup ?? null)
+  for (const screen of ['start', 'address']) drawFound(at(`${screen}-found`), state.found)
   last = state
+}
+
+/** The hubs come one by one while a person may be on one already: a line stays the same element, with its focus. */
+function drawFound(block: HTMLElement, found: ShellState['found']): void {
+  block.hidden = found === null
+  if (found === null) return
+  const [title, list, note] = block.children as unknown as [HTMLElement, HTMLElement, HTMLElement]
+  title.textContent = found.title
+  title.hidden = found.hubs.length === 0
+  while (list.children.length > found.hubs.length) list.lastElementChild!.remove()
+  found.hubs.forEach(({ address, source, mark, silent }, index) => {
+    const button = (list.children[index] as HTMLButtonElement | undefined) ?? list.appendChild(hubButton())
+    const [name, state, from] = button.children
+    button.value = address
+    name!.textContent = address
+    state!.textContent = mark
+    state!.className = silent ? 'hub-mark hub-mark--silent' : 'hub-mark'
+    from!.textContent = source
+  })
+  note.textContent = found.note
+  note.hidden = found.note === null
+}
+
+function hubButton(): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'choice hub'
+  button.append(document.createElement('strong'), document.createElement('span'), document.createElement('span'))
+  button.addEventListener('click', () => ask({ do: 'connect', address: button.value, anyway: false }))
+  return button
 }
 
 /** A press on the setup's screen, to the way that has drawn it. */

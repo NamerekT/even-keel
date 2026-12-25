@@ -1,4 +1,5 @@
 import { hostname } from 'node:os'
+import { pageOriginOf } from '../access/page-origin.js'
 import { heldLongToken } from '../account/longToken.js'
 import type { ConsentCard } from '../browser/consents.js'
 import { CLAUDE } from '../claude/name.js'
@@ -53,6 +54,7 @@ import { LOCAL_HEARTBEAT_MS, LocalTransport } from '../link/local.js'
 import { DatabaseMachineStore, MACHINE_DIR } from '../link/machine-store.js'
 import { bearerOf, type MachineEvent } from '../link/protocol.js'
 import type { HandoffSnapshot } from '../chain/snapshots.js'
+import { guardHosts } from '../guard.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { Assignments, fillPool } from '../machine/assignments.js'
 import { cannotRun } from '../machine/block-names.js'
@@ -319,6 +321,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       return undefined
     }
   }
+  const pageHere = () => pageOriginOf(ctx.access.origins.list(), guardHosts(ctx.listen.host, ctx.configStore.current.allowedHosts), ctx.listen)
   const briefOf = (folders: Record<string, string>, settings: Record<string, MachineProjectSettings> = {}, elsewhere?: string) => {
     const { routes, missing } = ctx.packageHub.owned()
     return hubBrief({
@@ -340,7 +343,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       tracker: (project) => trackerServer(ctx.configStore.current, ctx.briefOn, project),
       ...(elsewhere !== undefined ? { catalog: (projects: string[]) => ctx.packages.catalogFor(projects, routes), memory: () => memoryFolders.of(elsewhere), ownConfig: () => ownConfigs.has(elsewhere) } : {}),
       accounts: hubAccounts,
-      ...(elsewhere !== undefined && { links: () => linksOf(elsewhere), levels: () => runLevels.of(elsewhere) }),
+      ...(elsewhere !== undefined && { links: () => linksOf(elsewhere), levels: () => runLevels.of(elsewhere), page: pageHere }),
       keySalt,
       runKey: ctx.runKeySecret,
     })

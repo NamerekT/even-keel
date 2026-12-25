@@ -52,6 +52,17 @@
     .choice span { color: var(--muted); font-size: 13px; }
     .link { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--accent); font: 14px system-ui, 'Segoe UI', sans-serif; }
     .link:hover { text-decoration: underline; }
+    /* The hubs come one after another: under the rest, and from a fixed top, so that nothing moves under the hand. */
+    #screen-start, #screen-address { align-self: start; margin-top: clamp(0px, 12vh, 140px); }
+    .found { display: grid; gap: 10px; margin-top: 28px; }
+    .found h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .found p { font-size: 13px; }
+    .hubs { display: grid; gap: 8px; }
+    .hubs:empty { display: none; }
+    .hub { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 14px; }
+    .hub strong { font-size: 14px; overflow-wrap: anywhere; }
+    .hub span:last-child { grid-column: 1 / -1; overflow-wrap: anywhere; }
+    .choice .hub-mark--silent { color: var(--bad); }
     .choice--radio { grid-template-columns: auto 1fr; column-gap: 12px; }
     .choice--radio:has(:checked) { border-color: var(--accent); }
     .choice--radio:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -105,6 +116,7 @@
         <button id="to-setup" class="choice" type="button"><strong id="start-install"></strong><span id="start-install-hint"></span></button>
         <button id="to-docker" class="choice" type="button"><strong id="start-docker"></strong><span id="start-docker-hint"></span></button>
       </div>
+      <div id="start-found" class="found" hidden><h2></h2><div class="hubs"></div><p role="status"></p></div>
     </section>
     <section id="screen-setup" hidden>
       <h1 id="setup-title"></h1>
@@ -152,6 +164,7 @@
         <button id="address-install" class="link" type="button" hidden></button>
         <button id="address-docker" class="link" type="button" hidden></button>
       </form>
+      <div id="address-found" class="found" hidden><h2></h2><div class="hubs"></div><p role="status"></p></div>
     </section>
     <section id="screen-connecting" role="status" hidden>
       <h1 id="connecting-title"></h1>

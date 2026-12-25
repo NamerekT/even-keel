@@ -34,7 +34,7 @@ import { SHUTDOWN_MS, WORK_TICK_MS } from './service/defaults.js'
 import { assemblePollWorks } from './service/hub-bootstrap.js'
 import { laterTell } from './service/machine-context.js'
 import { assembleMachineHost, type MachineHost } from './service/machine-host.js'
-import { CONTACT_EVERY_MS, contactKeeper, holdInstallation, warmAheadOfStop } from './service/machine-process.js'
+import { CONTACT_EVERY_MS, contactKeeper, holdInstallation, keepPage, warmAheadOfStop } from './service/machine-process.js'
 import { wireMachineSide } from './service/machine-side.js'
 import type { Inboxes } from './sessions/inboxes.js'
 import { machinePermission } from './sessions/served.js'
@@ -173,10 +173,17 @@ const side = wireMachineSide(machine, {
   changed: (end) => {
     const online = end.status().state === 'online'
     keepContact(online, end.contact())
-    if (online && !wasOnline) void memory.online()
+    if (online && !wasOnline) {
+      void memory.online()
+      // A join writes the link file anew, and the brief after it may be the one kept from before, so `briefed` is silent.
+      if (machine.brief.held) keepPage(stateDir, machine.brief.whole.page, log)
+    }
     wasOnline = online
   },
-  briefed: () => void memory.apply(),
+  briefed: () => {
+    keepPage(stateDir, machine.brief.whole.page, log)
+    void memory.apply()
+  },
   tabs: httpsTabs(token),
   tunnels: httpsTunnels(token),
   alone: true,

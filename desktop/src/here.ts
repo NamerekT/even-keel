@@ -16,6 +16,7 @@ import { readRegistryValueAsync } from '../../src/windows-registry.js'
 import { SERVICE_KEY, serviceHomeOf } from '../../src/windows-service.js'
 import { connectionLost, REGISTRY_PING } from './connection.js'
 import { checkHub, type Get, type HubCheck } from './hub.js'
+import { siteOf } from './rules.js'
 import { run } from './run.js'
 import type { SetupDeps } from './setup.js'
 
@@ -23,13 +24,23 @@ export type Here =
   | { kind: 'none' }
   /** `start` — the command that starts it when it does not answer; `null` — not the app's to start. */
   | { kind: 'hub'; url: string; start: string[] | null }
-  | { kind: 'machine'; hub: string }
+  | ({ kind: 'machine' } & HubOfMachine)
   /** Another program holds the port Even Keel would take. */
   | { kind: 'taken'; port: number }
 
+/** The hub a machine works for. */
+export interface HubOfMachine {
+  /** Its name in the address for machines. */
+  hub: string
+  /** The address of its page, when the hub told the machine one. */
+  page?: string | undefined
+}
+
 export interface HereDeps {
   env: NodeJS.ProcessEnv
+  platform: NodeJS.Platform
   home: string
+  /** `null` — no such value, and none anywhere but on Windows. */
   registry(key: string, name: string): Promise<string | null>
   exists(path: string): boolean
   /** `null` — no such file. */
@@ -39,8 +50,14 @@ export interface HereDeps {
   taken(port: number): Promise<boolean>
 }
 
-/** `EVEN_KEEL_HOST`, `EVEN_KEEL_PORT` and the state folder as the service itself sees them: its `.env` under the environment. */
-const envOf = ({ env, read }: Pick<HereDeps, 'env' | 'read'>, data: string): NodeJS.ProcessEnv => ({ ...parseEnv(read(join(data, '.env')) ?? ''), ...env })
+/** All the app takes from an `.env`: the keys and tokens beside them are none of its business. */
+const TAKEN_OF_ENV = ['EVEN_KEEL_HOST', 'EVEN_KEEL_PORT', 'EVEN_KEEL_STATE_DIR']
+
+/** The address and the state folder as the service itself sees them: its `.env` under the environment. */
+function envOf({ env, read }: Pick<HereDeps, 'env' | 'read'>, data: string): NodeJS.ProcessEnv {
+  const file = parseEnv(read(join(data, '.env')) ?? '')
+  return { ...Object.fromEntries(TAKEN_OF_ENV.flatMap((name) => (file[name] === undefined ? [] : [[name, file[name]]]))), ...env }
+}
 
 /** A wrong port keeps the service from starting at all, so the usual address does as well. */
 function urlOf(env: NodeJS.ProcessEnv): string {
@@ -48,21 +65,39 @@ function urlOf(env: NodeJS.ProcessEnv): string {
   return 'url' in address ? address.url : localUrlOf(listenOf({}))
 }
 
-const dataOf = ({ env, home }: Pick<HereDeps, 'env' | 'home'>): string => env.EVEN_KEEL_DATA || dataDirOf(env, 'win32', home)
+const dataOf = ({ env, platform, home }: Pick<HereDeps, 'env' | 'platform' | 'home'>): string => env.EVEN_KEEL_DATA || dataDirOf(env, platform, home)
 
-export async function readHere(deps: HereDeps): Promise<Here> {
+/** The Even Keel installed on this computer, as its files say it, whether it runs or not. */
+export interface Installation {
+  /** Where its page is, or would be. */
+  url: string
+  /** It starts by itself, so it is there even when it does not answer. */
+  installed: boolean
+  /** What starts it at sign-in; `null` — nothing the app may run. */
+  start: string[] | null
+  /** The hub it works for as a machine; `null` — it is none. */
+  machine: HubOfMachine | null
+}
+
+export async function installationOf(deps: Pick<HereDeps, 'env' | 'platform' | 'home' | 'registry' | 'exists' | 'read'>): Promise<Installation> {
   const [run, service] = await Promise.all([deps.registry(RUN_KEY, RUN_VALUE), deps.registry(SERVICE_KEY, 'ImagePath')])
   const kept = run === null ? null : autostartOf(run)
   const autostart = kept !== null && deps.exists(kept.exe) ? kept : null
   const serviceHome = service === null ? null : serviceHomeOf(service)
   const data = autostart === null ? (serviceHome ?? dataOf(deps)) : (autostart.data ?? autostart.root)
   const env = envOf(deps, data)
-  const hub = hubOfMachine(deps.read(join(env.EVEN_KEEL_STATE_DIR ?? join(data, 'state'), LINK_FILE)))
-  if (hub !== null) return { kind: 'machine', hub }
+  return {
+    url: urlOf(env),
+    installed: autostart !== null || service !== null,
+    start: autostart === null ? null : autostartControl(autostart.exe, hostArgsOf(autostart)).start,
+    machine: hubOfMachine(deps.read(join(env.EVEN_KEEL_STATE_DIR ?? join(data, 'state'), LINK_FILE))),
+  }
+}
 
-  const url = urlOf(env)
-  if (autostart !== null) return { kind: 'hub', url, start: autostartControl(autostart.exe, hostArgsOf(autostart)).start }
-  if (service !== null) return { kind: 'hub', url, start: null }
+export async function readHere(deps: HereDeps): Promise<Here> {
+  const { url, installed, start, machine } = await installationOf(deps)
+  if (machine !== null) return { kind: 'machine', ...machine }
+  if (installed) return { kind: 'hub', url, start }
   // Started by hand from a terminal, or a container.
   const answer = await deps.ask(url)
   if (answer === 'ok' || answer === 'refusedName') return { kind: 'hub', url, start: null }
@@ -70,11 +105,12 @@ export async function readHere(deps: HereDeps): Promise<Here> {
   return answer !== 'unreachable' || (await deps.taken(port)) ? { kind: 'taken', port } : { kind: 'none' }
 }
 
-/** The name of the hub in the `machine-link.json` of a machine; `null` — this is none. */
-function hubOfMachine(file: string | null): string | null {
+/** The hub in the `machine-link.json` of a machine; `null` — this is none. */
+function hubOfMachine(file: string | null): HubOfMachine | null {
   if (file === null) return null
   try {
-    return new URL((JSON.parse(file) as { hub: string }).hub).hostname
+    const { hub, page } = JSON.parse(file) as { hub: string; page?: unknown }
+    return { hub: new URL(hub).hostname, page: typeof page === 'string' ? (siteOf(page) ?? undefined) : undefined }
   } catch {
     return null
   }
@@ -150,22 +186,23 @@ function isThere(path: string): boolean {
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+const computer = {
+  env: process.env,
+  platform: process.platform,
+  home: homedir(),
+  registry: async (key: string, name: string) => (process.platform === 'win32' ? ((await readRegistryValueAsync(key, name, QUERY_MS))?.value ?? null) : null),
+  exists: existsSync,
+  read,
+}
+
+export const readInstallation = (): Promise<Installation> => installationOf(computer)
+
 /** `get` — Electron's fetch, as the address screen uses it. */
 export function setupDeps(get: Get): SetupDeps {
-  const { env } = process
-  const home = homedir()
+  const { env } = computer
   return {
-    here: () =>
-      readHere({
-        env,
-        home,
-        registry: async (key, name) => (await readRegistryValueAsync(key, name, QUERY_MS))?.value ?? null,
-        exists: existsSync,
-        read,
-        ask: async (url) => (await checkHub(url, get)).kind,
-        taken: isTaken,
-      }),
-    url: () => urlOf(envOf({ env, read }, dataOf({ env, home }))),
+    here: () => readHere({ ...computer, ask: async (url) => (await checkHub(url, get)).kind, taken: isTaken }),
+    url: () => urlOf(envOf(computer, dataOf(computer))),
     node: async () => {
       await refreshWindowsPath()
       const version = async (path: string) => {

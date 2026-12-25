@@ -21,6 +21,7 @@ function computer({ run, service, files = {}, env = {}, answer = 'unreachable', 
   const asked: string[] = []
   const deps: HereDeps = {
     env,
+    platform: 'win32',
     home: HOME,
     registry: async (_key, name) => (name === 'EvenKeel' ? run : service) ?? null,
     exists: (path) => path in files,
@@ -65,6 +66,13 @@ describe.runIf(process.platform === 'win32')('readHere', () => {
     const files = { [EXE]: '', [join(DATA, 'state', 'machine-link.json')]: link }
     expect(await computer({ run: RUN, files }).here()).toEqual({ kind: 'machine', hub: 'box.example.com' })
     expect(await computer({ files, env: { LOCALAPPDATA: 'C:\\Users\\john\\AppData\\Local' } }).here()).toEqual({ kind: 'machine', hub: 'box.example.com' })
+  })
+
+  it("has the page of the machine's hub when the hub told it, and nothing else in that place", async () => {
+    const machine = (page: unknown) =>
+      computer({ files: { [join(DATA, 'state', 'machine-link.json')]: JSON.stringify({ hub: 'https://box.example.com:4749', page }) }, env: { LOCALAPPDATA: 'C:\\Users\\john\\AppData\\Local' } }).here()
+    expect(await machine('https://hub.example.ts.net:8443')).toEqual({ kind: 'machine', hub: 'box.example.com', page: 'https://hub.example.ts.net:8443' })
+    for (const page of ['file:///C:/x', 'box', 5]) expect(await machine(page)).toEqual({ kind: 'machine', hub: 'box.example.com' })
   })
 
   it('sees another program on the port', async () => {

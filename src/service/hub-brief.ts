@@ -51,6 +51,8 @@ export interface BriefSources {
   memory?: () => MemoryFolder[]
   /** The machine's "Own configuration" (BTN-1745); a machine elsewhere only, the own one reads the hub's store. */
   ownConfig?: () => boolean
+  /** The address of the hub's page by an outside name (BTN-2377), `null` — none known; a machine elsewhere only. */
+  page?: () => string | null
 }
 
 export type TrackerServer = { server: string; required: boolean; also?: string }
@@ -78,6 +80,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
   for (const project of projects) if (own[project] !== undefined && settings[project] !== undefined) settings[project] = settingsOnMachine(settings[project], own[project])
   const servers = Object.fromEntries(projects.flatMap((project) => (own[project]?.servers === undefined ? [] : [[project, own[project].servers]])))
   const chats = sources.chats?.()
+  const page = sources.page?.() ?? null
   const current: Record<string, string> = {}
   for (const chain of state.active) if (chain.current !== null && projects.includes(chain.project)) current[chain.current.task] = chain.project
   return {
@@ -107,6 +110,7 @@ export function hubBrief(sources: BriefSources): HubBrief {
     reports: byProject((project) => sources.reports.ofProject(project)),
     ...(sources.memory === undefined ? {} : { memory: sources.memory().filter((each) => Object.hasOwn(config.projects, each.project)) }),
     ...(sources.ownConfig?.() === true ? { ownConfig: true as const } : {}),
+    ...(page === null ? {} : { page }),
   }
 }
 

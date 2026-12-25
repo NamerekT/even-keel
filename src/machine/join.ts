@@ -18,6 +18,8 @@ export interface LinkFile {
   joinedAt: number
   /** When the hub was last heard; absent — not since the join. */
   contactAt?: number
+  /** The address of the hub's page (`HubBrief.page`), for the desktop app on this computer; absent — the hub told none. */
+  page?: string
 }
 
 /** The variable a test installation (a sandbox, a bench) is started with: it never joins a hub. */

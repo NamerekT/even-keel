@@ -115,8 +115,10 @@ function urlOf(text: string): URL | undefined {
   }
 }
 
+export const bareName = (hostname: string): string => hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '')
+
 /** A name that reaches only this machine, or no machine at all. */
 function localName(hostname: string): boolean {
-  const name = hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '')
+  const name = bareName(hostname)
   return name === 'localhost' || name.endsWith('.localhost') || name === '::1' || name === '::' || name === '0.0.0.0' || /^127\./.test(name)
 }

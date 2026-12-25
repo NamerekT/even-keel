@@ -60,6 +60,18 @@ export async function waitForJoin(stateDir: string, wait: { sleep?: (ms: number)
  */
 export const holdInstallation = (stateDir: string): Promise<Held | Claim> => holdFolder(databaseDirOf(stateDir))
 
+/** Keeps the address of the hub's page beside the link (BTN-2377): the desktop app on this computer offers it. */
+export function keepPage(stateDir: string, page: string | undefined, log: (line: string) => void): void {
+  const file = readLinkFile(stateDir)
+  if (file === undefined || file.page === page) return
+  const { page: _old, ...rest } = file
+  try {
+    writeLinkFile(stateDir, page === undefined ? rest : { ...rest, page })
+  } catch (error) {
+    log(`machine: the address of the hub's page was not written: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 /**
  * Writes when the hub was last heard into the link file `even-keel status` reads: at once when the link comes up, then
  * at most every `CONTACT_EVERY_MS` while it holds.

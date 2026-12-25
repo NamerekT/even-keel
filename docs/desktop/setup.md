@@ -14,7 +14,7 @@ The hub does not depend on the app. It is the ordinary install at sign-in ([`ser
 
 | File | What |
 | --- | --- |
-| `desktop/src/here.ts` | what this computer has: `readHere` (an Even Keel, a machine of a hub, a taken port), `findNode`; `setupDeps` holds the real commands |
+| `desktop/src/here.ts` | what this computer has: `readHere` (an Even Keel, a machine of a hub, a taken port) over `installationOf`, which [the search for hubs](search.md) reads too, `findNode`; `setupDeps` holds the real commands |
 | `desktop/src/setup.ts` | `LocalSetup`: the order of the steps, the retry, `nodeFailureOf` for winget's codes |
 | `desktop/src/steps.ts` | `Steps`: steps one after another and a retry from the failed one, for both ways to set up |
 | `desktop/src/run.ts` | a command with its output, an ending and a standard input |
@@ -31,10 +31,12 @@ The hub does not depend on the app. It is the ordinary install at sign-in ([`ser
 `readHere` looks before anything is installed, in this order:
 
 1. **The data folder**, from the `Run` value of the start at sign-in, else from the service's `ImagePath`, else the usual one. A `Run` value whose program is gone does not count.
-2. **`machine-link.json` in its state folder** — a machine of another hub. The app names the hub and offers to connect to it; it never makes a hub of a machine. The file left by a removed machine counts too.
+2. **`machine-link.json` in its state folder** — a machine of another hub. The app names the hub and offers to connect to it, by the address of its page when the hub [told the machine one](search.md#the-address-of-the-machines-hub); it never makes a hub of a machine. The file left by a removed machine counts too.
 3. **The `Run` value or the service** — a hub. The app offers to open it, and starts it when it does not answer (only the one at sign-in: a Windows service is the administrator's to start).
 4. **An answer at the address** of the data folder's `.env` — a hub started by hand or in a container.
 5. **Anything else on the port** — the app asks to close that program.
+
+Of the `.env` the app keeps the address and the state folder alone (`TAKEN_OF_ENV`): the keys beside them never reach its memory.
 
 With an address already set, the address screen has the link "Set it up on this computer", so the way stays open later.
 
