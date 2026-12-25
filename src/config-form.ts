@@ -12,6 +12,8 @@ import type { NotifySettings } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import { cleanRules } from './profiles/rules.js'
 import { ruleKey, rulePatched, ruleSwitchesOf, type RuleFilePatch, type RuleRef } from './projects/ruleFiles.js'
+import type { ReportSettings } from './reports/model.js'
+import { reportSettingsOf } from './reports/settings.js'
 import { profileOf, profilesOf } from './sessions/profiles.js'
 import { changesOf, type FormValue, type RowChange } from './settings/changes.js'
 import { sharedRows, withRows, writeRows } from './settings/file.js'
@@ -461,6 +463,13 @@ export function withNotifications(raw: unknown, settings: NotifySettings): Recor
 /** The raw config with the project's "Send" of notifications (BTN-123): on is the default and leaves no row. */
 export function withNotifyProject(raw: unknown, project: string, on: boolean): Record<string, unknown> {
   return withRows(raw, [on ? { op: 'unset', key: 'notify', project, qualifier: '' } : { op: 'set', key: 'notify', project, qualifier: '', value: false }])
+}
+
+/** The raw config with the project's reports (BTN-2430) written whole; off and otherwise the defaults, they leave no row. */
+export function withReports(raw: unknown, project: string, settings: ReportSettings): Record<string, unknown> {
+  const value = reportSettingsOf(settings)
+  const unset = !value.on && isDeepStrictEqual({ ...value, zone: null }, reportSettingsOf(undefined))
+  return withRows(raw, [unset ? { op: 'unset', key: 'reports', project, qualifier: '' } : { op: 'set', key: 'reports', project, qualifier: '', value }])
 }
 
 /**

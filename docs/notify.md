@@ -28,6 +28,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 | `resetEnds` | important | `eventLog.resetEnds`: a limit reset the person has not pressed ends within `resetDays`, then within a day; one for all the accounts whose resets end in the same minute ([`docs/sessions/resets.md`](sessions/resets.md#reminders-and-the-log)) | — |
 | `queueEmpty` | info | `eventLog.chainEnded`, written by `endLane` (`src/chain/step.ts`) instead of "chain stopped" for that end | — |
 | `update` | info | `eventLog.update`: `updates.available` names a release | — |
+| `report` | info | `eventLog.report`: a project's report of a day or a week came, one for all the projects whose reports came at once; at most the newest of each kind after a time off, and none is told of in the quiet hours, so the digest never holds one ([`docs/reports.md`](reports.md#at-most-two-notifications)). Turning the reports on adds the row to every channel | — |
 
 "Another account can take over" is an account of the same agent, not the active one, with no `switchProblem` and
 `exhaustedReset(limits) === null`.

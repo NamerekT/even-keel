@@ -529,6 +529,27 @@ describe('Dispatcher finishing a task it let go of', () => {
     expect(dispatcher.released('ABC')).toEqual([])
   })
 
+  it('records a closed task for the reports at once, and again with its lines once its machine is back (BTN-2430)', async () => {
+    let away = true
+    const lines = { added: 40, removed: 3, testAdded: 12, testRemoved: 0 }
+    const finish = (): FinishOutcome => {
+      if (away) throw fail('machine.away', { command: 'finish', task: 'ABC-1' })
+      return { warnings: [], syncError: null, lines, machine: 'pc' }
+    }
+    const { dispatcher, recorded } = setup({ finish })
+    dispatcher.setTasks('ABC', [task('ABC-1')])
+    dispatcher.start('ABC')
+    await dispatcher.idle()
+    dispatcher.setTasks('ABC', [task('ABC-1', done)])
+    await dispatcher.idle()
+    expect(recorded).toEqual([{ task: 'ABC-1', outcome: 'away' }])
+
+    away = false
+    dispatcher.setReleased('ABC', [task('ABC-1', done)])
+    await dispatcher.idle()
+    expect(recorded.at(-1)).toMatchObject({ task: 'ABC-1', outcome: { lines, machine: 'pc' } })
+  })
+
   it("cleans up after a released done task of a revoked machine, its sessions never to be read (BTN-1627)", async () => {
     const gone = new Set<string>()
     const { machines } = fakeMachines({ own: 1, pc: 1 }, { held: { 'ABC-1': 'pc' }, gone, width: { ABC: 2 } })

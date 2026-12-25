@@ -28,6 +28,7 @@ For contributors and coding agents. These documents are dense: they are written 
 | [stats.md](stats.md) | the statistics page, its server and URLs |
 | [badge.md](badge.md) | the README badge: state, drawing, pushes |
 | [notify.md](notify.md) | notifications to outside channels: events, settings, quiet hours, actions |
+| [reports.md](reports.md) | reports of a project's day and week: the schedule, the records, the notification, the page |
 | [tally.md](tally.md) | the statistics collector and its database: sources, schema, views |
 | [service.md](service.md) | the service on Windows, Linux and macOS |
 | [releases.md](releases.md) | branches, trackers, how a version is released |

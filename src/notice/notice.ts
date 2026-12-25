@@ -16,12 +16,23 @@ export interface NoticeExtras {
   items?: Notice[]
 }
 
+/** The codes whose text takes no values. */
+type BareCode = { [K in NoticeCode]: Parameters<(typeof en)[K]> extends [unknown] ? never : K }[NoticeCode]
+interface NoticeOf<K extends NoticeCode, P> {
+  code: K
+  params: P
+  detail?: string
+  cause?: Notice
+  items?: Notice[]
+}
+
 /**
  * Each code a plain object, `NoticeExtras` written out rather than `& NoticeExtras`: only object members give the checker
  * its shortcut by `code` when it narrows the union; with intersections a guard compared every code with every code,
- * ~15 s of the web typecheck (BTN-1832).
+ * ~15 s of the web typecheck (BTN-1832). The codes with no values are one member of it: past 1000 members the checker
+ * refuses to put a `Notice` together with anything else (TS2590, BTN-2430).
  */
-export type Notice = { [K in NoticeCode]: { code: K; params: NoticeParams<K>; detail?: string; cause?: Notice; items?: Notice[] } }[NoticeCode]
+export type Notice = { [K in Exclude<NoticeCode, BareCode>]: NoticeOf<K, NoticeParams<K>> }[Exclude<NoticeCode, BareCode>] | NoticeOf<BareCode, Record<string, never>>
 
 export function notice<K extends NoticeCode>(code: K, params: NoticeParams<K>, extras: NoticeExtras = {}): Notice {
   return withPlainDetail({ code, params, ...extras } as Notice)

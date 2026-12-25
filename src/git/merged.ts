@@ -74,7 +74,8 @@ export async function remotesOf(git: Git, repo: string): Promise<string[]> {
 
 export const remoteMain = (remote: string, main: string): string => `refs/remotes/${remote}/${main}`
 
-function madeOnBranch(subject: string): boolean {
+/** A record of a branch's reflog that is a commit made on it, not its creation, a reset or a catch-up with main. */
+export function madeOnBranch(subject: string): boolean {
   return !/^(branch|reset):/.test(subject) && !/Fast-forward$/.test(subject)
 }
 

@@ -8,6 +8,7 @@ import { samePath, shownUnder } from '../paths.js'
 import { taskRemote } from './push.js'
 import { requireStarted } from './setup.js'
 import { syncMain, type MergeCheck } from './sync.js'
+import { taskLines } from './task-lines.js'
 import type { FinishOutcome, Git, GitResult, TaskPlace } from './types.js'
 
 export type { FinishOutcome, Git, GitResult, TaskPlace }
@@ -216,6 +217,8 @@ export async function dropBranch(
   { force = false, remote: named, check }: BranchDrop = {},
 ): Promise<FinishOutcome> {
   let gone: string | null = null
+  const lines = branch === null ? null : await taskLines(git, repo, branch)
+  const counted = lines === null ? {} : { lines }
   if (branch !== null) {
     const deleted = await git(repo, ['branch', force ? '-D' : '-d', branch])
     if (deleted.code === 0) gone = branch
@@ -229,14 +232,14 @@ export async function dropBranch(
     if (warning !== null) warnings.push(warning)
   }
 
-  if (remotes.length === 0) return { warnings, syncError: null }
+  if (remotes.length === 0) return { warnings, syncError: null, ...counted }
   const syncError = await syncMain(git, repo, remotes, main, check)
-  if (syncError !== null) return { warnings, syncError }
+  if (syncError !== null) return { warnings, syncError, ...counted }
   const commit = await git(repo, ['rev-parse', '--verify', '--quiet', main])
   const tree = await git(repo, ['rev-parse', '--verify', '--quiet', `${main}^{tree}`])
   const known = commit.code === 0 && tree.code === 0 && commit.out.trim() !== '' && tree.out.trim() !== ''
   const pushed = known ? { main: { commit: commit.out.trim(), tree: tree.out.trim() } } : {}
-  return { warnings, syncError, ...pushed }
+  return { warnings, syncError, ...counted, ...pushed }
 }
 
 async function deleteOnRemote(git: Git, repo: string, remote: string, branch: string): Promise<Notice | null> {

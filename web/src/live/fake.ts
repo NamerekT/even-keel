@@ -47,6 +47,7 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
+import { fakeReportsQuery, withFakeReports } from './fakeReports.js'
 import { fakeStop } from './fakeStop.js'
 import { withStopsPlaced } from './fakeStops.js'
 import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
@@ -170,6 +171,7 @@ export function createFakeSource(search: string): LiveSource {
   if (current.state !== null) current.state.chain.active = current.state.chain.active.map((lane) => withFakeSpent(current.state!, lane))
   if (params.has('site') && current.state !== null) current.state = withFakeSite(current.state, params.get('site')!)
   if (params.has('badgeState') && current.state !== null) current.state = withFakeBadge(current.state, params.get('badgeState')!)
+  if (params.has('reportsState') && current.state !== null) current.state = withFakeReports(current.state)
   if (params.has('fillMilestone') && current.state !== null) current.state = withMilestonePreview(current.state, params.get('fillMilestone')!)
   if (params.has('landing') && current.state !== null) current.state = withFakeLanding(current.state, params.get('landing')!)
   if (params.get('models') === 'missing' && current.state !== null) {
@@ -1017,6 +1019,7 @@ export function createFakeSource(search: string): LiveSource {
     },
     onMachines: (listener) => network.on(listener),
     onDevices: (listener) => fakeDevicesChanged(listener),
+    onReports: () => () => {},
     checkpoint: async (sessionId) => {
       await answer()
       const view = current.state?.sessions.find((each) => each.sessionId === sessionId)
@@ -1072,6 +1075,8 @@ export function createFakeSource(search: string): LiveSource {
         notify()
         return saved.answer as T
       }
+      const reported = await fakeReportsQuery(current.state, name, body, params.get('reportsState'))
+      if (reported !== undefined) return reported as T
       if (name === 'project/branches') return fakeRepoBranches(current.state, String(body.project)) as T
       if (name === 'project/usual') return FAKE_USUAL as T
       if (name === 'project/checks') return fakeChecks(body, params.get('checks')) as T

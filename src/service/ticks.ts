@@ -3,6 +3,7 @@ import type { MachineContext } from './machine-context.js'
 import { SWEEP_EVERY_MS } from '../builtin/files.js'
 import { gitProjects } from '../config.js'
 import { englishOf, noticeOf } from '../notice/notice.js'
+import { REPORT_TICK_MS } from '../reports/reporter.js'
 import { KEEP_WARM_TICK_MS } from '../sessions/keepwarm.js'
 import { settleMail } from '../sessions/mailRelay.js'
 import { VACUUM_EVERY_MS, vacuumDatabase } from '../storage/vacuum.js'
@@ -19,6 +20,8 @@ export function startTicks(ctx: ServiceContext, machine: MachineContext, sweepFi
   setInterval(() => void ctx.keepWarm.check(), KEEP_WARM_TICK_MS).unref()
   setInterval(sweepFiles, SWEEP_EVERY_MS).unref()
   setInterval(() => ctx.writes.add('the vacuum', vacuumDatabase(ctx.db)), VACUUM_EVERY_MS).unref()
+  void ctx.reports.tick()
+  setInterval(() => void ctx.reports.tick(), REPORT_TICK_MS).unref()
   ctx.backups.start()
   setInterval(() => void ctx.cliChecks.check(), cliCheckService.CLI_CHECK_TICK_MS).unref()
   setInterval(() => void ctx.dispatcher.pollReviews().catch((error) => console.error(`review: the poll failed: ${englishOf(noticeOf(error))}`)), 60_000).unref()

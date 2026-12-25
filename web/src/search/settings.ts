@@ -6,6 +6,7 @@ import { t } from '../i18n/index.js'
 import { noticeTexts } from '../i18n/notice-choices.js'
 import { notifyTexts } from '../i18n/notify-texts.js'
 import { protectionMessages } from '../i18n/protection.js'
+import { reportTexts } from '../i18n/report-texts.js'
 import { severalMachines } from '../machineView.js'
 import type { GroupId as ProjectGroup } from '../pages/projectSettingsDraft.js'
 import { SHARE_KEYS } from '../pages/settingsParts.js'
@@ -65,6 +66,11 @@ const feedParts = (state: EvenKeelState) => [
   t.settings.milestones,
   ...(state.trackers.some((view) => view.kind === BUILTIN) ? [t.labels.sessions] : []),
 ]
+/** What the window of the report settings holds. */
+const reportParts = () => {
+  const text = reportTexts()
+  return [text.on, text.everyDay, text.everyWeek, text.what, ...Object.values(text.blocks).map(([label]) => label!)]
+}
 /** The project's place in each tracker, its label naming the tracker. */
 const trackerParts = (state: EvenKeelState) => [
   t.profiles.field,
@@ -206,6 +212,8 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('machines', 'width', () => t.pool.width, () => t.pool.widthHint, { when: severalMachines }),
   entry('machines', 'componentLanes', () => t.pool.componentLanes, () => t.pool.componentLanesHint, { when: severalMachines }),
   entry('notices', 'notify', () => notifyTexts().projectTitle, undefined, { parts: () => [notifyTexts().project] }),
+  // The schedule and the blocks are in the window "Set up" opens: found by their labels, landing on the row.
+  entry('notices', 'reports', () => reportTexts().title, () => reportTexts().setUpHint, { parts: reportParts }),
   ...PROJECT_KINDS.map(notice('notices' as const)),
 ]
 

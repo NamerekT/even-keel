@@ -112,6 +112,8 @@ export interface ProjectSettings {
   ownLeaks?: Partial<LeakNorms>
   /** Notifications of the project go out (BTN-123), read only: `notify/project` writes it; absent — they do. */
   notify?: boolean
+  /** The project's reports (BTN-2430), read only: `reports/settings` writes them; absent — off. */
+  reports?: import('../reports/model.js').ReportSettings
   /** The project's own `notices` entries (BTN-759) over Even Keel's, read only: `notices/mute` writes them; none — as shared. */
   notices?: Record<string, boolean>
   /**
