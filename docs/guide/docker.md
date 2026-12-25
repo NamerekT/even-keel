@@ -2,6 +2,8 @@
 
 The Even Keel image runs on Linux amd64 and arm64. Docker Compose starts the service and its agents as the `node` user (UID 1000). The commands on this page are for a Linux or macOS shell on the Docker host.
 
+On Windows with Docker Desktop the [desktop app](desktop.md#setting-it-up-in-docker) does the first start for you, with machines too.
+
 ## First start
 
 1. Save [compose.yaml](../../compose.yaml) in an empty folder on the Docker host, and run the commands in that folder.

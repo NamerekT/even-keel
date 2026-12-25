@@ -1,12 +1,13 @@
 # The desktop app
 
-An app for Windows that opens the page of your Even Keel in a window of its own, stays in the tray and notifies you with the browser closed. The page inside is the same one a browser shows and comes from your Even Keel, so everything in this guide holds for it. Even Keel itself is not inside the app: it runs on its own, on this computer or another one. If you have none yet, the app can [set it up on this computer](#setting-even-keel-up-on-this-computer).
+An app for Windows that opens the page of your Even Keel in a window of its own, stays in the tray and notifies you with the browser closed. The page inside is the same one a browser shows and comes from your Even Keel, so everything in this guide holds for it. Even Keel itself is not inside the app: it runs on its own, on this computer or another one. If you have none yet, the app can [set it up on this computer](#setting-even-keel-up-on-this-computer), in [Docker](#setting-it-up-in-docker) too.
 
 The app is not needed for anything: the page works in any browser, on a phone too.
 
 - [Installing](#installing)
 - [The first start](#the-first-start)
 - [Setting Even Keel up on this computer](#setting-even-keel-up-on-this-computer)
+- [Setting it up in Docker](#setting-it-up-in-docker)
 - [The window and the tray](#the-window-and-the-tray)
 - [Sites beside the chat](#sites-beside-the-chat)
 - [The session's tabs in the app](#the-sessions-tabs-in-the-app)
@@ -25,7 +26,7 @@ There is no app for macOS and Linux yet. There, and on a phone, the page can be 
 
 ## The first start
 
-The app asks what you want: **Connect to Even Keel**, one that works already, or **Set it up on this computer**.
+The app asks what you want: **Connect to Even Keel**, one that works already, **Set it up on this computer**, or **Set it up in Docker**. If you do not use Docker, take the second.
 
 To connect, type the address its page opens by in a browser: `localhost` for this computer, `box.example.com` or `192.168.1.10:4747` for another one. A link of an invitation works too.
 
@@ -58,6 +59,26 @@ Press **Set it up on this computer**. No terminal and no administrator account a
 - **If another program uses port 4747**, close it and press **Check again**.
 
 Even Keel then runs apart from the app: it goes on working with the app closed or removed. To remove it as well, see [Uninstall](uninstall.md).
+
+## Setting it up in Docker
+
+In Docker Even Keel lives apart from this computer's own programs and folders. Docker has to be here already: install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it, then press **Set it up in Docker**.
+
+First you choose:
+
+- **The hub alone**: it has the page and does the tasks itself. Enough to begin with.
+- **The hub and machines**: for several tasks of one project at the same time. One folder does one task of a project at a time, and each [machine](hub-machine.md) is one more folder. You pick from one to five.
+- **Folder for its files**: where the Compose files go. Later you can run `docker compose` there yourself.
+
+**Set up** downloads Even Keel, writes the files, starts it and connects the machines, with no code to compare. Then **Open Even Keel** opens its page, already signed in.
+
+- **The owner key** is in the file `.env` of that folder, in the line `EVEN_KEEL_TOKEN`. Another browser or a phone asks for it. Whoever has the key opens the page, so keep the file private.
+- **If Docker is not running**, or does not let your user in, the app says so. Put it right and press **Check again**.
+- **If another program uses port 4747 or 4749**, the app takes another one and tells you which.
+- **If the folder has Docker files already**, the app changes none of them. If they are an Even Keel's, **Start it** starts it as it is and connects the machines that are not connected yet. Otherwise choose another folder.
+- **If a step fails**, **Try again** goes on from the same step.
+
+Closing or removing the app does not stop Even Keel. After a restart of the computer it comes back together with Docker, so let Docker Desktop start when you sign in. Your repositories, the agents' programs and the updates work as on the page [Installing with Docker](docker.md#data-accounts-and-repositories).
 
 ## The window and the tray
 
