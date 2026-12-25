@@ -16,17 +16,8 @@ const root = document.createElement('div')
 document.body.append(root)
 const drawn = new Drawn(root, {
   scrolled: ({ id, x, y }) => tell({ t: 'input', input: { kind: 'scroll', id, x, y } }),
-  documents: (all, anew) => {
-    if (anew) wired = new WeakSet()
-    for (const each of all) {
-      if (wired.has(each)) continue
-      wired.add(each)
-      acts.wire(each)
-    }
-  },
+  written: (document) => acts.wire(document),
 })
-/** Written anew, a document has none of its listeners. */
-let wired = new WeakSet<Document>()
 const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac })
 
 const read = async (body: Uint8Array<ArrayBuffer>): Promise<Recorded[]> =>
