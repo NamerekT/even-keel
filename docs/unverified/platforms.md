@@ -232,7 +232,8 @@ A stopped hub was started from the app's list, also one whose containers were on
 
 - after a cold start of the computer the engine answers within 150 s;
 - where `docker desktop start` is missing (Docker Desktop before 4.37), `Docker Desktop.exe` lies in `Program Files` and starts from there;
-- a Docker Desktop that waits for the person (its terms, a sign-in, an update) ends in "Docker did not start" and not in an endless wait.
+- a Docker Desktop that waits for the person (its terms, a sign-in, an update) ends in "Docker did not start" and not in an endless wait;
+- after **Start Docker** the hubs still coming up say "Starting…" and then answer in their place (BTN-2507; seen with a container started by hand while Docker ran).
 
 **Check:** restart the computer with Docker Desktop's own start at sign-in off, open **Hub address…** and press **Start Docker**; once more with a Docker Desktop that shows its terms.
 

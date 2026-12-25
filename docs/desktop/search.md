@@ -7,6 +7,7 @@ Without a hub the app first looks for the hubs this computer knows of (BTN-2377)
 - [Where it looks](#where-it-looks)
 - [The list](#the-list)
 - [A stopped hub](#a-stopped-hub)
+- [A hub that is starting](#a-hub-that-is-starting)
 - [Docker that is not running](#docker-that-is-not-running)
 - [The address of the machine's hub](#the-address-of-the-machines-hub)
 
@@ -42,7 +43,7 @@ All at once, each address through `findHub`, the check of a typed one:
 
 - **The installation.** Its address from the `.env`, of which the app keeps `EVEN_KEEL_HOST`, `EVEN_KEEL_PORT` and `EVEN_KEEL_STATE_DIR` alone. An installed one (the start at sign-in, the service) is listed even when it does not answer, one started by hand only by its answer.
 - **Its machine role.** The process of a machine listens at the page's address as well, for its sessions' hooks, and has no page: only an answer of a hub counts there. In its place comes the hub of `machine-link.json`.
-- **Docker.** `docker ps --all --quiet`, then `docker container inspect` with a format that names six fields: the whole answer has the container's environment, and the owner key in it. A container counts by the image it was asked for (`.Config.Image`), since `docker ps` shows a bare id once a newer image has taken the tag. The port 4749 is left out; a port that is not 4747 inside counts only when a hub answers there.
+- **Docker.** `docker ps --all --quiet`, then `docker container inspect` with a format that names seven fields: the whole answer has the container's environment, and the owner key in it. A container counts by the image it was asked for (`.Config.Image`), since `docker ps` shows a bare id once a newer image has taken the tag. The port 4749 is left out; a port that is not 4747 inside counts only when a hub answers there.
 
 A container of our image that answers as no hub is a machine, and is left out. A later search drops the late answers of the one before.
 
@@ -64,6 +65,16 @@ A container that does not run is "Stopped", a calm mark and no failure. A press 
 - **What starts it:** `docker compose -p <project> start`, by the label of the container, so its machines come along. It needs no Compose files and takes a container that was only created. A container without a project is started by `docker start <name>`.
 - **The folder** of these commands is the root of the drive: Compose looks for files of a project in the folder it runs in and above it.
 - **Why it did not start** is under the list, the row says "Did not start": the port is taken, Docker is not running, the page does not answer yet, or Docker's own last line. With the port taken Docker may still have started the machines of the project.
+
+## A hub that is starting
+
+A container started less than 90 s ago (`PAGE_MS`, the limit of a start by a press) whose page does not answer yet is "Starting…", a calm mark. It stands among those that answer, for it is about to be one.
+
+- **Since when:** the later of `.State.StartedAt` and the moment **Start Docker** brought Docker up. The first covers a Docker Desktop started at sign-in; the second, a virtual machine whose clock is behind.
+- **The wait goes on after the search**, a question a second: the icon of "Search again" stands still, and a new search takes the wait over with the same limit. The first answer turns the line into an ordinary one in its place, and an answer of no hub takes it away.
+- **After the limit** it says "Does not answer" where it stands (`late`), so that no line moves under the hand with nobody searching. The next search folds it with the silent ones.
+- **A press** waits for the page and opens it, and starts nothing. In vain, it says so as a stopped one does.
+- A container whose page has an unusual port is asked the same way, and is listed only once it answers.
 
 ## Docker that is not running
 

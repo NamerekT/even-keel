@@ -68,7 +68,8 @@ export function searchScreenOf(view: SearchView, { hub, pressed, failed, setup }
     const end = (): HubEnd => {
       if (state === 'asked' || (pressed !== null && samePlace(address, pressed))) return { kind: 'wait' }
       if (failed !== null && samePlace(address, failed.address)) return mark(failed.why === null || failed.why.why === 'page' ? search.silent : search.notStarted, true)
-      if (state === 'silent') return mark(search.silent, true)
+      if (state === 'starting') return mark(search.starting)
+      if (state === 'silent' || state === 'late') return mark(search.silent, true)
       if (state === 'stopped') return mark(search.stopped)
       return here ? mark(search.current) : { kind: 'go' }
     }
@@ -78,12 +79,13 @@ export function searchScreenOf(view: SearchView, { hub, pressed, failed, setup }
       name: (here ? hub : address).replace(/^https?:\/\//, ''),
       from: source.kind === 'docker' ? source.name : search.source[source.kind],
       icon: ICONS[source.kind],
-      tip: [...(state === 'stopped' ? search.stoppedTip : search.tip[source.kind])],
+      tip: [...(state === 'stopped' ? search.stoppedTip : state === 'starting' ? search.startingTip : search.tip[source.kind])],
       end: end(),
     }
   }
-  const live = hubs.filter(({ state }) => state === 'answers' || state === 'asked')
-  const quiet = hubs.filter(({ state }) => state === 'silent' || state === 'stopped')
+  const isQuiet = ({ state }: HubSeen) => state === 'silent' || state === 'stopped'
+  const live = hubs.filter((each) => !isQuiet(each))
+  const quiet = hubs.filter(isQuiet)
   const none = hubs.length === 0
   return {
     waiting: waiting ? search.looking : null,

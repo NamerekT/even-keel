@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Installation } from './here.js'
 import type { HubFound } from './hub.js'
 import type { Told } from './run.js'
@@ -6,6 +6,9 @@ import { HubSearch, publishedBy, samePlace, type SearchView } from './search.js'
 
 const IMAGE = 'ghcr.io/namerekt/even-keel'
 const NONE: Installation = { url: 'http://127.0.0.1:4747', installed: false, start: null, machine: null }
+const NOW = Date.parse('2026-01-01T12:00:00Z')
+
+afterEach(() => void vi.useRealTimers())
 
 const at = (port: number, ip = '127.0.0.1') => [{ HostIp: ip, HostPort: String(port) }]
 const container = (name: string, page: number, over: Record<string, unknown> = {}) =>
@@ -82,7 +85,7 @@ describe('publishedBy', () => {
   })
 
   it('has a stopped one by the ports it was given, and none that publishes no page', () => {
-    expect(publishedBy(stopped('one', 4757))).toEqual([{ name: 'one', project: '', address: 'http://localhost:4757', running: false, usual: true }])
+    expect(publishedBy(stopped('one', 4757))).toMatchObject([{name: 'one', project: '', address: 'http://localhost:4757', running: false, usual: true }])
     for (const ports of [{}, null, { '4747/tcp': null }, { '4749/tcp': at(4749) }, { '4747/udp': at(4747) }]) expect(publishedBy(container('machine', 1, { ports }))).toEqual([])
   })
 })
@@ -270,6 +273,86 @@ describe('a search again', () => {
   })
 })
 
+describe('a container started just now', () => {
+  const [one, two] = ['http://localhost:4757', 'http://localhost:4767']
+  const begun = (name: string, page: number, secondsAgo: number, over: Record<string, unknown> = {}) =>
+    container(name, page, { startedAt: new Date(NOW - secondsAgo * 1000).toISOString().replace('Z', '123456Z'), ...over })
+
+  /** The search is over, and nothing of the time has passed. */
+  async function searched(world: World) {
+    vi.useFakeTimers({ now: NOW })
+    const all = computer(world)
+    const over = all.hubs()
+    await vi.advanceTimersByTimeAsync(0)
+    await over
+    return all
+  }
+
+  it('is shown as starting, and answers in its place by itself, once the search is over', async () => {
+    const world: World = { containers: [begun('one', 4757, 5), begun('two', 4767, 5)], answers: { [two]: 'ok' } }
+    const { search, list } = await searched(world)
+    expect(search.view.looking).toBe(false)
+    const places = list().map(([address]) => address)
+    expect(list().find(([address]) => address === one)).toEqual([one, 'one', 'starting'])
+    world.answers![one] = 'ok'
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(list()).toEqual(places.map((address) => [address, address === one ? 'one' : 'two', 'answers']))
+  })
+
+  it('is late once it has been up for the 90 s of a start, and asked no more', async () => {
+    const { list, asked } = await searched({ containers: [begun('one', 4757, 60)] })
+    await vi.advanceTimersByTimeAsync(28_000)
+    expect(list()).toEqual([[one, 'one', 'starting']])
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(list()).toEqual([[one, 'one', 'late']])
+    const { length } = asked
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toHaveLength(length)
+  })
+
+  it('does not answer at once when it is up for longer, or when nobody knows how long', async () => {
+    expect((await searched({ containers: [begun('one', 4757, 91), container('two', 4767, { startedAt: '' })] })).list().map(([, , state]) => state)).toEqual(['silent', 'silent'])
+  })
+
+  it('goes from the list when its answer is of no hub', async () => {
+    const world: World = { containers: [begun('one', 4757, 5)] }
+    const { list } = await searched(world)
+    world.answers = { [one]: 'notEvenKeel' }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(list()).toEqual([])
+  })
+
+  it('is listed only by its answer when its port is not the usual one of a page', async () => {
+    const world: World = { containers: [begun('one', 1, 5, { ports: { '5000/tcp': at(4757) } })] }
+    const { list } = await searched(world)
+    expect(list()).toEqual([])
+    world.answers = { [one]: 'ok' }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(list()).toEqual([[one, 'one', 'answers']])
+  })
+
+  it('is only waited for by a press, with nothing started', async () => {
+    const world: World = { containers: [begun('one', 4757, 5)] }
+    const { search, commands } = await searched(world)
+    const { length } = commands
+    const ended = vi.fn<(failure: unknown) => void>()
+    void search.start(search.view.hubs[0]!).then(ended)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(ended).not.toHaveBeenCalled()
+    world.answers = { [one]: 'refusedName' }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(ended).toHaveBeenCalledWith(null)
+    expect(commands).toHaveLength(length)
+  })
+
+  it('has the word about its page when a press has waited in vain', async () => {
+    const { search } = await searched({ containers: [begun('one', 4757, 5)] })
+    const over = search.start(search.view.hubs[0]!)
+    await vi.advanceTimersByTimeAsync(92_000)
+    expect(await over).toEqual({ why: 'page' })
+  })
+})
+
 describe('Docker started from the list', () => {
   const trouble = 'failed to connect to the docker API at npipe:////./pipe/docker_engine'
 
@@ -279,6 +362,24 @@ describe('Docker started from the list', () => {
     await search.startDocker()
     expect(search.view).toMatchObject({ docker: null, dockerStart: null })
     expect(list()).toEqual([['http://localhost:4757', 'one', 'answers']])
+  })
+
+  it('waits for its hubs from that moment, whatever clock Docker has, and a search again goes on with the same wait', async () => {
+    const world: World = { containers: [container('one', 4757)], trouble, dockerStarts: true }
+    const { search, hubs, list } = computer(world)
+    vi.useFakeTimers({ now: NOW })
+    const settled = async (over: Promise<unknown>) => {
+      await vi.advanceTimersByTimeAsync(0)
+      await over
+    }
+    await settled(hubs())
+    await settled(search.startDocker())
+    expect(list()).toEqual([['http://localhost:4757', 'one', 'starting']])
+    await vi.advanceTimersByTimeAsync(80_000)
+    await settled(search.look(true))
+    expect(list()).toEqual([['http://localhost:4757', 'one', 'starting']])
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(list()).toEqual([['http://localhost:4757', 'one', 'late']])
   })
 
   it('says that it did not start, until a search finds it there', async () => {
