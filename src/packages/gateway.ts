@@ -17,6 +17,7 @@ import { isCiUrl } from '../ci/mcp.js'
 import { isBrowserUrl } from '../browser/server.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
+import { HeldAnswer } from './held-answer.js'
 import { takeHeldPort } from './held-port.js'
 import { parseRoute } from './launch.js'
 import { LiveSet, type LiveSetDeps } from './live-set.js'
@@ -24,7 +25,7 @@ import type { ServerEntry } from './model.js'
 import { Bridge, stopProcess, type BridgeTiming } from './stdio-bridge.js'
 
 const IDLE_MS = 30 * 60_000
-/** The CLI's fetch (Bun) cuts a stream after ~5 min with no bytes: a comment keeps a bridge's GET stream alive (BTN-1543). */
+/** A CLI's fetch (Bun) cuts an answer after ~5 min with no bytes: a comment keeps alive a bridge's GET stream (BTN-1543) and a held call (BTN-2455). */
 const STREAM_PING_MS = 30_000
 const READY_TIMEOUT_MS = 60_000
 const READY_POLL_MS = 200
@@ -32,6 +33,7 @@ const READY_TRY_MS = 1_000
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 const FORWARD = ['accept', 'content-type', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']
 const BACK = ['content-type', 'mcp-session-id']
+const JSON_TYPE = { 'content-type': 'application/json' }
 
 /** A stdio server that can serve HTTP itself: one process for every session, on a port and token of the gateway's. */
 interface HttpMode {
@@ -90,7 +92,7 @@ export interface GatewayDeps {
   browser?: LocalMcp
   /** The sets of the Claude `--bg` sessions that change while they live (BTN-2319); only a machine's own gateway has them. */
   live?: Pick<LiveSetDeps, 'wants' | 'pathOf' | 'opened'>
-  /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
+  /** For tests: how often a bridge's GET streams and a held call get a keep-alive comment and how long a bridge lives with no request and no stream. */
   bridgeTiming?: BridgeTiming
 }
 
@@ -166,7 +168,7 @@ export class McpGateway {
   readonly live: LiveSet | undefined
 
   constructor(private readonly deps: GatewayDeps) {
-    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: deps.bridgeTiming?.pingMs ?? STREAM_PING_MS, ...deps.live, origin: () => this.origin })
+    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: this.pingMs,...deps.live, origin: () => this.origin })
   }
 
   /** From now on the servers holding keys and the tasks server are the hub's, reached over the link. */
@@ -319,26 +321,28 @@ export class McpGateway {
   private async relayed(req: IncomingMessage, res: ServerResponse, url: URL, label: string, hub: GatewayHub): Promise<void> {
     const method = req.method ?? 'GET'
     if (method === 'GET') return void res.writeHead(405, { allow: 'POST, DELETE' }).end()
+    let held: HeldAnswer | undefined
     try {
       const body = method === 'POST' ? (await readBody(req)).toString('utf8') : undefined
+      held = new HeldAnswer(req, res, body, this.pingMs)
       const headers = Object.fromEntries(FORWARD.flatMap((name) => (typeof req.headers[name] === 'string' ? [[name, req.headers[name]]] : [])))
       const answer = await hub.relay({ path: `${url.pathname}${url.search}`, method, headers, ...(body === undefined ? {} : { body }) })
       if (answer !== undefined) {
         const back = Object.fromEntries(Object.entries(answer.headers).filter(([name]) => BACK.includes(name.toLowerCase())))
-        return void res.writeHead(answer.status, back).end(answer.body)
+        return held.end(answer.status, back, answer.body)
       }
       const replies = body === undefined ? undefined : awayReplies(body)
-      if (replies === undefined) return void res.writeHead(503).end()
-      if (replies.length === 0) return void res.writeHead(202).end()
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(replies.length === 1 && !body!.trimStart().startsWith('[') ? replies[0] : replies))
+      if (replies === undefined) return held.end(503)
+      if (replies.length === 0) return held.end(202)
+      held.end(200, JSON_TYPE, JSON.stringify(replies.length === 1 && !body!.trimStart().startsWith('[') ? replies[0] : replies))
     } catch (error) {
       this.deps.log(`mcp gateway: ${label} through the hub: ${errorReason(error)}`)
-      if (!res.headersSent) res.writeHead(502)
-      res.end()
+      if (held === undefined) res.writeHead(502).end()
+      else held.end(502)
     }
   }
 
-  /** Streamable HTTP with JSON replies only: no stream to open (GET) and no MCP session to end (DELETE). */
+  /** Streamable HTTP with no stream to open (GET) and no MCP session to end (DELETE); a held call's answer is a stream (`HeldAnswer`). */
   private async local(req: IncomingMessage, res: ServerResponse, server: LocalMcp, scope: TasksScope): Promise<void> {
     if (req.method !== 'POST') return void res.writeHead(405, { allow: 'POST' }).end()
     let parsed: unknown
@@ -349,6 +353,7 @@ export class McpGateway {
     }
     const batch = Array.isArray(parsed)
     const messages = (batch ? (parsed as unknown[]) : [parsed]).filter((each): each is Record<string, unknown> => typeof each === 'object' && each !== null)
+    const held = new HeldAnswer(req, res, parsed, this.pingMs)
     const replies: Record<string, unknown>[] = []
     try {
       for (const message of messages) {
@@ -357,11 +362,10 @@ export class McpGateway {
       }
     } catch (error) {
       this.deps.log(`mcp gateway: tasks: ${errorReason(error)}`)
-      if (!res.headersSent) res.writeHead(500)
-      return void res.end()
+      return held.end(500)
     }
-    if (replies.length === 0) return void res.writeHead(202).end()
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(batch ? replies : replies[0]))
+    if (replies.length === 0) return held.end(202)
+    held.end(200, JSON_TYPE, JSON.stringify(batch ? replies : replies[0]))
   }
 
   /** One process per server and its settings: another value of a setting is another process. */
@@ -465,13 +469,24 @@ export class McpGateway {
       this.bridges.set(session, bridge)
       res.setHeader('mcp-session-id', session)
     }
-    const replies = await bridge.send(messages)
+    const held = new HeldAnswer(req, res, body, this.pingMs)
+    let replies: unknown[]
+    try {
+      replies = await bridge.send(messages)
+    } catch (error) {
+      held.end(502)
+      throw error
+    }
     if (replies.length === 0) {
-      res.writeHead(202).end()
+      held.end(202)
       return false
     }
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(body) ? replies : replies[0]))
+    held.end(200, JSON_TYPE, JSON.stringify(Array.isArray(body) ? replies : replies[0]))
     return true
+  }
+
+  private get pingMs(): number {
+    return this.deps.bridgeTiming?.pingMs ?? STREAM_PING_MS
   }
 }
 
