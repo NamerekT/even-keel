@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { SeededFiles, shufflesFiles } from './scripts/vitest-file-order.js'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
 import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
 import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
@@ -33,6 +34,8 @@ export default defineConfig(({ mode }) => {
       // On a 12-core workstation half the cores run `npm test` in 105 s; all of them in 90 s, but then tests that wait on
       // a child process (the SDK executor's socket, the CLI samples, a plugin hook) time out (2026-11-02). A CI runner keeps the default.
       maxWorkers: process.env.CI ? undefined : '50%',
+      // `--sequence.shuffle.files`: the macOS night and the hunt for a leak between files (docs/tests.md, "Sharing a worker").
+      ...(shufflesFiles(args) ? { sequence: { sequencer: SeededFiles } } : {}),
       // A file that mocks a module, and every end-to-end scenario, in a worker of its own; the rest share workers, which
       // saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [

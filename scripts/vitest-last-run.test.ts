@@ -54,6 +54,22 @@ describe('lastRunTail', () => {
     expect(tail[19]).toMatch(/^vitest: FAILED — 40 failed of 40 tests/)
   })
 
+  it('gives a red run in random order the command that repeats the order, and a green one nothing (BTN-2341)', () => {
+    const red: LastRun = { reason: 'failed', files: [file('src/a.test.ts', [failed('one')])], unhandled: [], seed: 412 }
+    expect(lastRunTail(red, REPORT).slice(0, -1)).toEqual([
+      'FAIL src/a.test.ts > one',
+      'ORDER random, seed 412; again: npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=412 (docs/tests.md, "Sharing a worker")',
+    ])
+    expect(lastRunTail({ reason: 'passed', files: [file('src/a.test.ts', [passed('one')])], unhandled: [], seed: 412 }, REPORT)).toHaveLength(1)
+  })
+
+  it('keeps to twenty lines with the order among them', () => {
+    const run: LastRun = { reason: 'failed', files: [file('src/a.test.ts', Array.from({ length: 40 }, (_, i) => failed(`t${i}`)))], unhandled: [], seed: 1 }
+    const tail = lastRunTail(run, REPORT)
+    expect(tail).toHaveLength(20)
+    expect(tail.at(-2)).toMatch(/^ORDER /)
+  })
+
   it('says an interrupted run is one, and a run without files', () => {
     expect(lastRunTail({ reason: 'interrupted', files: [file('src/a.test.ts', [passed('one')])], unhandled: [] }, REPORT).at(-1))
       .toMatch(/^vitest: INTERRUPTED — 1 passed of 1 test in 1 file/)
