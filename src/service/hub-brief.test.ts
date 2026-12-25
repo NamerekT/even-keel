@@ -52,6 +52,12 @@ describe('the hub brief', () => {
     expect(copy.levelsOf('project-1')).toEqual({})
   })
 
+  it("carries the address of the hub's page to a machine elsewhere, and none that is not known (BTN-2377)", () => {
+    expect(hubBrief(sources({ page: () => 'https://hub.example.com' })).page).toBe('https://hub.example.com')
+    expect(hubBrief(sources({ page: () => null }))).not.toHaveProperty('page')
+    expect(hubBrief(sources())).not.toHaveProperty('page')
+  })
+
   it('says "Own configuration" of a machine elsewhere only while it is on (BTN-1745)', () => {
     expect(hubBrief(sources({ ownConfig: () => true })).ownConfig).toBe(true)
     expect(hubBrief(sources({ ownConfig: () => false }))).not.toHaveProperty('ownConfig')

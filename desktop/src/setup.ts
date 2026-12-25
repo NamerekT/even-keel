@@ -1,7 +1,7 @@
 // Even Keel installed on this computer by the app (docs/desktop/setup.md): Node.js with winget, then the ordinary
 // `npm install --global even-keel` and `even-keel install`. What the steps do is theirs; here only their order.
 import { win32 } from 'node:path'
-import type { Here, NodeFound, NodeHere } from './here.js'
+import type { Here, HubOfMachine, NodeFound, NodeHere } from './here.js'
 import type { Ran, RunOptions } from './run.js'
 import { Steps, type StepsView } from './steps.js'
 
@@ -14,7 +14,7 @@ type Asked =
   /** The person decides about Node.js: `old` — the version there is, too old. */
   | { at: 'node'; old: string | null; winget: boolean }
   | { at: 'hub'; url: string }
-  | { at: 'machine'; hub: string }
+  | ({ at: 'machine' } & HubOfMachine)
   | { at: 'taken'; port: number }
 
 export type SetupView = { at: 'checking' } | StepsView<SetupStep, SetupFailure> | Asked
@@ -59,7 +59,7 @@ export class LocalSetup extends Steps<SetupStep, SetupFailure, Asked> {
     return this.alone(async () => {
       this.show({ at: 'checking' })
       const here = await this.deps.here()
-      if (here.kind === 'machine') return this.show({ at: 'machine', hub: here.hub })
+      if (here.kind === 'machine') return this.show({ at: 'machine', hub: here.hub, page: here.page })
       if (here.kind === 'taken') return this.show({ at: 'taken', port: here.port })
       if (here.kind === 'hub') {
         this.url = here.url

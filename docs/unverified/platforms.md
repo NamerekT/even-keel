@@ -218,6 +218,19 @@ The app from the sources set hubs up on one Windows 11 computer with Docker Desk
 
 If it is wrong: the screen says "Docker is not running" where the reason is another one, or a step fails with the output under **What the command printed**. The guide's [Docker page](../guide/docker.md) does the same by hand.
 
+## The page's address a hub tells its machine for the desktop app (BTN-2377)
+
+The app listed two hubs in Docker and the hub of its machine on one Windows 11 computer ([verified](../verified/platforms.md), [how](../desktop/search.md)). That hub was older than the change, so the app found it by the name of the link's address. Assumed:
+
+- a hub with the change sends `page` over a real link, and the machine keeps it in `machine-link.json`, after a new join too;
+- the address picked opens from the machine's computer, on a port of its own (`https://box.example.com:8443`) as well;
+- the hub installed on the computer itself is listed, running or stopped;
+- a user outside the group `docker-users` sees the line about the permission.
+
+**Check:** update a hub and its machine, open the hub's page by its outside name, and look at `page` in the machine's `machine-link.json`. Then open **Hub address…** in the app on that computer and press the row "This computer is its machine".
+
+If it is wrong: the row has the bare name or "does not answer" while the hub works. Type its address in the field above.
+
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
 A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.

@@ -6,6 +6,8 @@ import { dockerScreenOf, type DockerAct } from './docker-screen.js'
 import type { DockerSetup } from './docker.js'
 import { checkHub, findHub, isAway, type Get, type HubFound } from './hub.js'
 import { defaultStrip, opensIn, siteOf, staysInWindow, stripOf, type Strip } from './rules.js'
+import { foundScreenOf } from './search-screen.js'
+import type { HubSearch } from './search.js'
 import { boundsOn, deviceOf, placeToKeep, type Settings, type SettingsFile } from './settings.js'
 import type { Language } from './settings.js'
 import { setupScreenOf, type SetupAct } from './setup-screen.js'
@@ -44,6 +46,8 @@ export interface AppContext {
   setup: LocalSetup | null
   /** A hub in Docker on this computer; `null` where `setup` is. */
   docker: DockerSetup | null
+  /** The hubs this computer knows of, looked for anew each time a screen with them opens. */
+  search: HubSearch
 }
 
 /** A window of the app: its own page with the strip, and the hub's page in a view of its own right under it. */
@@ -168,9 +172,21 @@ export class AppWindow {
     if (this.screen === 'setup' && this.way === 'setup') void this.connect(url, false)
   }
 
+  /** Whether the screen has the hubs found on it. */
+  private get searches(): boolean {
+    return this.screen === 'start' || this.screen === 'address'
+  }
+
+  /** The search has found something, or is over. */
+  searchChanged(): void {
+    if (this.searches) this.draw()
+  }
+
   private show(screen: 'start' | 'setup' | 'address'): void {
     this.leave(screen)
-    this.draw()
+    // It draws the window itself, at once.
+    if (this.searches) void this.app.search.look()
+    else this.draw()
     this.window.webContents.focus()
   }
 
@@ -178,7 +194,7 @@ export class AppWindow {
     const { setup } = this.app
     if (setup === null) return
     if (act === 'site') return void shell.openExternal('https://nodejs.org/en/download')
-    if (act === 'hub') return this.askAddress(setup.view.at === 'machine' ? setup.view.hub : undefined)
+    if (act === 'hub') return this.askAddress(setup.view.at === 'machine' ? (setup.view.page ?? setup.view.hub) : undefined)
     if (act === 'back') return this.leaveSetup()
     if (act === 'begin') void setup.begin()
     if (act === 'node') void setup.installNode()
@@ -258,6 +274,7 @@ export class AppWindow {
       anyway: failure?.kind === 'elsewhere',
       cancel: hub !== null ? texts.cancel : setup !== null ? texts.back : null,
       install: hub !== null && setup !== null,
+      found: this.searches ? foundScreenOf(this.app.search.view, hub, texts) : null,
       setup: this.screen !== 'setup' ? null : this.way === 'docker' ? docker && dockerScreenOf(docker.view, texts) : setup && setupScreenOf(setup.view, texts),
       way: this.way,
       // Only these: the rest of the setup's texts are functions, which no message carries.

@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest'
+import type { Installation } from './here.js'
+import type { HubFound } from './hub.js'
+import type { Told } from './run.js'
+import { HubSearch, publishedBy, samePlace, type SearchView } from './search.js'
+
+const IMAGE = 'ghcr.io/namerekt/even-keel'
+const NONE: Installation = { url: 'http://127.0.0.1:4747', installed: false, start: null, machine: null }
+
+const at = (port: number, ip = '127.0.0.1') => [{ HostIp: ip, HostPort: String(port) }]
+const container = (name: string, page: number, over: Record<string, unknown> = {}) =>
+  JSON.stringify({ name: `/${name}`, image: `${IMAGE}:latest`, running: true, ports: { '4747/tcp': at(page), '4749/tcp': at(page + 2) }, bound: {}, ...over })
+const stopped = (name: string, page: number) => container(name, page, { running: false, ports: {}, bound: { '4747/tcp': at(page) } })
+
+interface World {
+  installation?: Partial<Installation>
+  /** The lines of the containers; `null` — no Docker on the computer. */
+  containers?: string[] | null
+  /** What `docker ps` says instead of an answer. */
+  trouble?: string
+  /** What is at an address; nothing else answers. */
+  answers?: Record<string, HubFound['kind']>
+}
+
+function computer({ installation = {}, containers = null, trouble, answers = {} }: World) {
+  const views: SearchView[] = []
+  const commands: string[][] = []
+  const asked: string[] = []
+  const told = (code: number, text: string): Told => ({ code, output: text, stdout: code === 0 ? text : '' })
+  const search: HubSearch = new HubSearch(
+    {
+      installation: async () => ({ ...NONE, ...installation }),
+      docker: async () => containers !== null,
+      run: async (args) => {
+        commands.push(args)
+        if (trouble !== undefined) return told(1, trouble)
+        return args[0] === 'ps' ? told(0, containers!.map((_, index) => `id${index}\n`).join('')) : told(0, containers!.join('\n'))
+      },
+      find: async (address) => {
+        asked.push(address)
+        const kind = answers[address] ?? 'unreachable'
+        const origin = address.includes('://') ? address : `https://${address}`
+        return (kind === 'badAddress' ? { kind } : { kind, origin, url: `${origin}/` }) as HubFound
+      },
+    },
+    () => views.push(search.view),
+  )
+  const hubs = async () => {
+    await search.look()
+    return search.view.hubs.map(({ address, source, silent }) => [address, source.kind === 'docker' ? source.name : source.kind, silent ? 'silent' : 'answers'])
+  }
+  return { search, hubs, views, commands, asked }
+}
+
+describe('publishedBy', () => {
+  it('takes the page of our containers alone, by any tag or digest', () => {
+    const lines = [container('one', 4747), container('two', 4757, { image: `${IMAGE}@sha256:ab` }), container('fork', 4767, { image: `${IMAGE}-fork` }), container('db', 4777, { image: 'postgres:18' }), '', 'not json']
+    expect(publishedBy(lines.join('\n')).map(({ name, address }) => [name, address])).toEqual([['one', 'http://localhost:4747'], ['two', 'http://localhost:4757']])
+  })
+
+  it('names the address the port is published on', () => {
+    const address = (ip: string) => publishedBy(container('one', 1, { ports: { '4747/tcp': at(5000, ip) } }))[0]?.address
+    for (const ip of ['', '0.0.0.0', '::', '127.0.0.1']) expect(address(ip), ip).toBe('http://localhost:5000')
+    expect(address('192.0.2.7')).toBe('http://192.0.2.7:5000')
+    expect(address('2001:db8::1')).toBe('http://[2001:db8::1]:5000')
+  })
+
+  it('has a stopped one by the ports it was given, and none that publishes no page', () => {
+    expect(publishedBy(stopped('one', 4757))).toEqual([{ name: 'one', address: 'http://localhost:4757', running: false, usual: true }])
+    for (const ports of [{}, null, { '4747/tcp': null }, { '4749/tcp': at(4749) }, { '4747/udp': at(4747) }]) expect(publishedBy(container('machine', 1, { ports }))).toEqual([])
+  })
+})
+
+it('knows one place under the names of this computer', () => {
+  expect(samePlace('http://127.0.0.1:4747', 'http://localhost:4747')).toBe(true)
+  expect(samePlace('http://[::1]:4747', 'http://localhost:4747')).toBe(true)
+  expect(samePlace('http://localhost:4747', 'http://localhost:4757')).toBe(false)
+  expect(samePlace('http://127.0.0.10:4747', 'http://localhost:4747')).toBe(false)
+})
+
+describe('HubSearch', () => {
+  it('shows two hubs in Docker and the hub of the machine, whose own process is none', async () => {
+    const { hubs } = computer({
+      installation: { installed: true, machine: { hub: 'box.example.com', page: 'https://hub.example.com' } },
+      containers: [container('one', 4757), container('two', 4767)],
+      answers: { 'http://127.0.0.1:4747': 'notEvenKeel', 'https://hub.example.com': 'ok', 'http://localhost:4757': 'ok', 'http://localhost:4767': 'refusedName' },
+    })
+    expect((await hubs()).sort()).toEqual([
+      ['http://localhost:4757', 'one', 'answers'],
+      ['http://localhost:4767', 'two', 'answers'],
+      ['https://hub.example.com', 'machine', 'answers'],
+    ])
+  })
+
+  it('has the installed hub whether it answers or not, and one started by hand only by its answer', async () => {
+    const url = 'http://127.0.0.1:5000'
+    expect(await computer({ installation: { url, installed: true }, answers: { [url]: 'ok' } }).hubs()).toEqual([[url, 'installed', 'answers']])
+    expect(await computer({ installation: { url, installed: true } }).hubs()).toEqual([[url, 'installed', 'silent']])
+    // Another program took its port.
+    expect(await computer({ installation: { url, installed: true }, answers: { [url]: 'notEvenKeel' } }).hubs()).toEqual([[url, 'installed', 'silent']])
+    expect(await computer({ answers: { 'http://127.0.0.1:4747': 'ok' } }).hubs()).toEqual([['http://127.0.0.1:4747', 'here', 'answers']])
+    for (const kind of ['notEvenKeel', 'elsewhere', 'unreachable'] as const) expect(await computer({ answers: { 'http://127.0.0.1:4747': kind } }).hubs()).toEqual([])
+  })
+
+  it("tries the machine's hub by its name when the hub told no page, and keeps one that does not answer", async () => {
+    const machine = { hub: 'box.example.com' }
+    expect(await computer({ installation: { machine }, answers: { 'box.example.com': 'ok' } }).hubs()).toEqual([['https://box.example.com', 'machine', 'answers']])
+    expect(await computer({ installation: { machine } }).hubs()).toEqual([['box.example.com', 'machine', 'silent']])
+    for (const kind of ['elsewhere', 'certificate'] as const) expect(await computer({ installation: { machine }, answers: { 'box.example.com': kind } }).hubs()).toEqual([['https://box.example.com', 'machine', 'answers']])
+  })
+
+  it('marks a hub in Docker that is stopped or does not answer yet, and asks a stopped one nothing', async () => {
+    const { hubs, asked } = computer({ containers: [stopped('one', 4757), container('two', 4767)] })
+    expect((await hubs()).sort()).toEqual([['http://localhost:4757', 'one', 'silent'], ['http://localhost:4767', 'two', 'silent']])
+    expect(asked).not.toContain('http://localhost:4757')
+  })
+
+  it('puts the stopped containers after the running ones, and names an address of both by the running one', async () => {
+    const { hubs } = computer({ containers: [stopped('old', 4757), stopped('off', 4767), container('new', 4757), container('two', 4777)], answers: { 'http://localhost:4777': 'ok' } })
+    expect((await hubs()).map(([, name]) => name)).toEqual(['new', 'two', 'off'])
+  })
+
+  it('leaves out what a container publishes without being a hub', async () => {
+    const other = container('two', 1, { ports: { '9000/tcp': at(9000), '5000/tcp': at(5000) } })
+    const { hubs } = computer({ containers: [container('machine', 4757), other], answers: { 'http://localhost:4757': 'notEvenKeel', 'http://localhost:5000': 'ok' } })
+    expect(await hubs()).toEqual([['http://localhost:5000', 'two', 'answers']])
+  })
+
+  it('has one line for one address, by the source that says most', async () => {
+    const answers = { 'http://127.0.0.1:4747': 'ok', 'http://localhost:4747': 'ok' } as const
+    expect((await computer({ containers: [container('one', 4747)], answers }).hubs()).map(([, source]) => source)).toEqual(['one'])
+    // A stopped container that had the port of the hub that answers there now.
+    expect((await computer({ installation: { installed: true }, containers: [stopped('one', 4747)], answers }).hubs()).map(([, ...rest]) => rest)).toEqual([['installed', 'answers']])
+  })
+
+  it('says that Docker could not be asked, and finds the rest', async () => {
+    const answers = { 'http://127.0.0.1:4747': 'ok' } as const
+    const world = (trouble: string) => computer({ containers: [], trouble, answers })
+    const { hubs, search } = world('failed to connect to the docker API at npipe:////./pipe/docker_engine')
+    expect(await hubs()).toHaveLength(1)
+    expect(search.view.docker).toBe('stopped')
+    const denied = world('permission denied while trying to connect to the docker API')
+    await denied.hubs()
+    expect(denied.search.view.docker).toBe('denied')
+    const without = computer({ answers })
+    await without.hubs()
+    expect(without.search.view.docker).toBeNull()
+    expect(without.commands).toEqual([])
+  })
+
+  it('asks Docker for no environment of a container: the owner key is in it', async () => {
+    const { hubs, commands } = computer({ containers: [container('one', 4757)] })
+    await hubs()
+    expect(commands.map(([first]) => first)).toEqual(['ps', 'container'])
+    expect(commands[1]!.join(' ')).toContain('--format')
+    expect(commands[1]!.join(' ')).not.toMatch(/\.Config\.Env|json \.Config\}|json \.\}/)
+  })
+
+  it('shows what is found while a slower place still says nothing', async () => {
+    const { views, hubs } = computer({ containers: [container('one', 4757)], answers: { 'http://localhost:4757': 'ok' } })
+    await hubs()
+    expect(views[0]).toEqual({ looking: true, hubs: [], docker: null })
+    expect(views.some(({ looking, hubs: seen }) => looking && seen.length === 1)).toBe(true)
+    expect(views.at(-1)?.looking).toBe(false)
+  })
+
+  it('drops the late answers of a search before the last one', async () => {
+    const held: (() => void)[] = []
+    let count = 0
+    const search: HubSearch = new HubSearch(
+      {
+        installation: async () => ({ ...NONE, url: `http://127.0.0.1:${++count}` }),
+        docker: async () => false,
+        run: async () => ({ code: 0, output: '', stdout: '' }),
+        find: async (address) => {
+          if (address.endsWith(':1')) await new Promise<void>((done) => held.push(done))
+          return { kind: 'ok', origin: address, url: address }
+        },
+      },
+      () => {},
+    )
+    const first = search.look()
+    await search.look()
+    held.forEach((done) => done())
+    await first
+    expect(search.view).toMatchObject({ looking: false, hubs: [{ address: 'http://127.0.0.1:2' }] })
+  })
+
+  it('ends even when a place cannot be read', async () => {
+    const search = new HubSearch({ installation: async () => Promise.reject(new Error('no')), docker: async () => Promise.reject(new Error('no')), run: async () => ({ code: 0, output: '', stdout: '' }), find: async () => ({ kind: 'badAddress' }) }, () => {})
+    await search.look()
+    expect(search.view.looking).toBe(false)
+  })
+})

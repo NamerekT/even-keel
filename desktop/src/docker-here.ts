@@ -1,4 +1,4 @@
-// The real commands and files of `DockerSetup`.
+// The real commands and files of `DockerSetup` and `HubSearch`.
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -8,9 +8,10 @@ import { findBinary } from '../../src/paths.js'
 import { refreshWindowsPath } from '../../src/windows-path.js'
 import { connectionLost } from './connection.js'
 import type { DockerDeps } from './docker.js'
-import { answersBy, isTaken, sleep } from './here.js'
-import type { Get } from './hub.js'
+import { answersBy, isTaken, readInstallation, sleep } from './here.js'
+import { findHub, type Get } from './hub.js'
 import { run } from './run.js'
+import type { SearchDeps } from './search.js'
 
 /** The registry of our image: any answer, a refusal too, says the connection is there. */
 const REGISTRY = 'https://ghcr.io/v2/'
@@ -47,15 +48,29 @@ export function writeNew(folder: string, files: Record<string, string>): void {
   }
 }
 
+async function there(): Promise<boolean> {
+  await refreshWindowsPath()
+  return findBinary('docker', process.env)
+}
+
+const runDocker: DockerDeps['run'] = (args, heard = () => {}, { limitMs, stop, ...options } = {}) =>
+  run(['docker', ...args], heard, { ...options, env: dockerEnv(process.env), stop: limitMs === undefined ? stop : AbortSignal.timeout(limitMs) })
+
+/** Docker Desktop holds a command while it starts. */
+const ASK_MS = 20_000
+
+export const searchDeps = (get: Get): SearchDeps => ({
+  installation: readInstallation,
+  docker: there,
+  run: (args) => runDocker(args, undefined, { limitMs: ASK_MS }),
+  find: (address) => findHub(address, get),
+})
+
 export function dockerDeps(get: Get, post: Post): DockerDeps {
   return {
     folder: join(homedir(), 'even-keel-docker'),
-    there: async () => {
-      await refreshWindowsPath()
-      return findBinary('docker', process.env)
-    },
-    run: (args, heard = () => {}, { limitMs, stop, ...options } = {}) =>
-      run(['docker', ...args], heard, { ...options, env: dockerEnv(process.env), stop: limitMs === undefined ? stop : AbortSignal.timeout(limitMs) }),
+    there,
+    run: runDocker,
     lost: (done) => connectionLost({ online: () => get(REGISTRY).then(() => true, () => false), sleep }, done),
     list: (folder) => (existsSync(folder) ? readdirSync(folder) : []),
     taken: async (port) => (await isTaken(port)) || (await isTaken(port, '::1')) || (await isRefused(port)),

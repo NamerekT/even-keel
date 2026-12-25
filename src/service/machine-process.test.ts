@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readLinkFile, writeLinkFile } from '../machine/join.js'
 import { databaseDirOf, readOwner } from '../storage/owner.js'
-import { CONTACT_EVERY_MS, contactKeeper, holdInstallation, joinedHub, machineOnly, waitForJoin } from './machine-process.js'
+import { CONTACT_EVERY_MS, contactKeeper, holdInstallation, joinedHub, keepPage, machineOnly, waitForJoin } from './machine-process.js'
 
 const LINK = { hub: 'https://hub.example.com:4750', machine: '11111111-1111-4111-8111-111111111111', root: '/home/example/projects', joinedAt: 1_000 }
 
@@ -51,6 +51,18 @@ describe('the process of a machine elsewhere', () => {
     expect(await holdInstallation(dir)).toMatchObject({ pid: process.pid })
     await held.release()
     expect(await readOwner(databaseDirOf(dir))).toBeNull()
+  })
+
+  it("keeps the address of the hub's page beside the link and the contact, and drops one the hub no longer tells (BTN-2377)", () => {
+    const dir = stateDir()
+    keepPage(dir, 'https://hub.example.com', () => {})
+    expect(readLinkFile(dir)).toBeUndefined()
+    writeLinkFile(dir, LINK)
+    keepPage(dir, 'https://hub.example.com', () => {})
+    contactKeeper(dir, () => {}, () => 10_000)(true, 10_000)
+    expect(readLinkFile(dir)).toEqual({ ...LINK, page: 'https://hub.example.com', contactAt: 10_000 })
+    keepPage(dir, undefined, () => {})
+    expect(readLinkFile(dir)).toEqual({ ...LINK, contactAt: 10_000 })
   })
 
   it('writes the last contact when the link comes up, then at most once a minute', () => {

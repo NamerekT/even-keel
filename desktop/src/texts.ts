@@ -1,5 +1,6 @@
 import { dockerEn, dockerRu } from './docker-texts.js'
 import type { HubFailure } from './hub.js'
+import type { HubSource } from './search.js'
 import type { Language } from './settings.js'
 import { setupEn, setupRu } from './setup-texts.js'
 import type { SiteThing } from './site-permissions.js'
@@ -19,6 +20,22 @@ const en = {
   awayHint: 'The app keeps trying and opens the page as soon as there is an answer.',
   retry: 'Try again',
   otherAddress: 'Another address',
+  found: {
+    title: 'Hubs found',
+    looking: 'Looking for hubs on this computer…',
+    source: {
+      installed: 'Installed on this computer',
+      here: 'Runs on this computer',
+      machine: 'This computer is its machine',
+    } satisfies Record<Exclude<HubSource['kind'], 'docker'>, string>,
+    inDocker: (name: string) => `In Docker here: ${name}`,
+    silent: 'does not answer',
+    current: 'open now',
+    docker: {
+      stopped: 'Docker is not running. If your hub is in it, start Docker and open this screen again.',
+      denied: 'Docker does not let you in, so a hub in it is not seen here. Its address can be typed.',
+    },
+  },
   updateReady: (version: string) => `Restart to update to ${version}`,
   updateLater: 'Later: it updates when you quit the app',
   failure: {
@@ -98,6 +115,22 @@ const ru: Texts = {
   awayHint: 'Приложение пробует само и откроет страницу, как только будет ответ.',
   retry: 'Повторить',
   otherAddress: 'Другой адрес',
+  found: {
+    title: 'Найденные хабы',
+    looking: 'Ищу хабы на этом компьютере…',
+    source: {
+      installed: 'Установлен на этом компьютере',
+      here: 'Работает на этом компьютере',
+      machine: 'Этот компьютер — его машина',
+    },
+    inDocker: (name) => `Здесь в Docker: ${name}`,
+    silent: 'не отвечает',
+    current: 'открыт сейчас',
+    docker: {
+      stopped: 'Docker не запущен. Если твой хаб в нём, запусти Docker и открой этот экран снова.',
+      denied: 'Docker тебя не пускает, поэтому хаб в нём здесь не виден. Его адрес можно ввести.',
+    },
+  },
   updateReady: (version) => `Перезапустить и обновить до ${version}`,
   updateLater: 'Позже: обновится, когда выйдешь из приложения',
   failure: {

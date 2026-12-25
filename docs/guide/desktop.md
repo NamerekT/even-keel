@@ -28,7 +28,9 @@ There is no app for macOS and Linux yet. There, and on a phone, the page can be 
 
 The app asks what you want: **Connect to Even Keel**, one that works already, **Set it up on this computer**, or **Set it up in Docker**. If you do not use Docker, take the second.
 
-To connect, type the address its page opens by in a browser: `localhost` for this computer, `box.example.com` or `192.168.1.10:4747` for another one. A link of an invitation works too.
+Under them the app lists the **hubs found**: the Even Keel installed on this computer, those in Docker here, and the one this computer is a [machine](hub-machine.md) of. Each row has the address and where it comes from. Press yours. A hub that is known but silent is marked **does not answer**: start it, then press the row. The app looks only at this computer, not at your network, and picks nothing for you.
+
+If yours is not in the list, press **Connect to Even Keel** and type the address its page opens by in a browser: `localhost` for this computer, `box.example.com` or `192.168.1.10:4747` for another one. A link of an invitation works too.
 
 If the app cannot open it, it says why:
 
@@ -40,7 +42,7 @@ If the app cannot open it, it says why:
 
 Then you sign in as [on any new device](remote.md#signing-in-on-a-new-device). In **Sign-in and devices** the app is listed as "Even Keel app on Windows", and you can sign it out there.
 
-To change the address later, press the sail in the window's top left corner and choose **Hub address…**.
+To change the address later, press the sail in the window's top left corner and choose **Hub address…**. The hubs found are listed there too.
 
 ## Setting Even Keel up on this computer
 

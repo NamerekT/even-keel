@@ -3,13 +3,14 @@ import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, sess
 import type { AppNotification } from '../../web/src/desktop/bridge.js'
 import { AgentEnd } from './agent-end.js'
 import type { AgentAsk, ShellAsk, TabsAsk } from './channels.js'
-import { dockerDeps, type Post } from './docker-here.js'
+import { dockerDeps, searchDeps, type Post } from './docker-here.js'
 import { DockerSetup } from './docker.js'
 import { setupDeps } from './here.js'
 import type { Get } from './hub.js'
 import { setApplicationMenu,showAppMenu, trayMenu, type MenuActions } from './menu.js'
 import { AppNotifications } from './notifications.js'
 import { mayUse, siteOf } from './rules.js'
+import { HubSearch } from './search.js'
 import { SettingsFile } from './settings.js'
 import { LocalSetup } from './setup.js'
 import { SiteTabs } from './site-tabs.js'
@@ -68,6 +69,7 @@ function start(): void {
     get,
     setup,
     docker,
+    search: new HubSearch(searchDeps(get), () => AppWindow.all.forEach((each) => each.searchChanged())),
     language,
     update: () => (updates.ready === settings.current.updateLater ? null : updates.ready),
     installUpdate: () => install(),

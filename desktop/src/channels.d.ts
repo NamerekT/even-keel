@@ -3,6 +3,7 @@ import type { Box } from '../../src/browser/place.js'
 import type { AppTab, AppTabCover, AppTabMark, EvenKeelApp } from '../../web/src/desktop/bridge.js'
 import type { DockerAct } from './docker-screen.js'
 import type { Strip } from './rules.js'
+import type { FoundScreen } from './search-screen.js'
 import type { SetupAct, SetupScreen } from './setup-screen.js'
 
 /** What the window's own page draws (`shell.cts`): the strip always, a screen under it while the hub's page is not there. */
@@ -22,6 +23,8 @@ export interface ShellState {
   cancel: string | null
   /** Whether the address screen offers to set Even Keel up here: the first screen, which does, comes only without a hub. */
   install: boolean
+  /** The hubs found, on the screens `start` and `address`; `null` — nothing to show. */
+  found: FoundScreen | null
   /** The screen `setup`; `null` — another one is shown. */
   setup: SetupScreen<SetupAct | DockerAct> | null
   /** Which way of setting up the screen is of: its presses go there. */
