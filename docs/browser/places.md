@@ -6,6 +6,7 @@ A person points at an element or frames an area of a live tab ([live.md](live.md
 | --- | --- |
 | `src/browser/place.ts` | the types, the check of what a page sent; the client reads it too |
 | `src/browser/pick-page.ts` | what runs in the page: `pick`, `placed`, `showPlace` |
+| `src/browser/where-page.ts` | what runs in the page to say where on it a place stands |
 | `src/browser/pick.ts` | `Places` of a tab: the inputs, the marks after the page moved, the ceilings, the passwords |
 | `src/sessions/page-note.ts` | a place in the message: written, read, and in plain words |
 
@@ -34,6 +35,18 @@ They go over the tab's channel with the rest of a person's input. None of them r
 - **Of an area**: what a person sees inside it, by at least half of its box — things to press and to fill, headings, pictures, texts — with nothing over it.
 - **Ceilings**: 400 characters of a text, 40 things and 2,000 characters of a list with the number left out, 50 marks.
 
+## Where it stands (BTN-2381)
+
+The picture of a button is the button alone, so the note says what is around it: up to four names, the nearest ones, outermost first, 60 characters each. No name, no line.
+
+- **The sources**: headings (`h1`–`h6`, `role="heading"`), `aria-labelledby` and `aria-label` of the blocks around, a `legend`, the label of the field that the place belongs to.
+- **A heading counts** when it stands before the place beside it or beside a block around it, and is of a higher level than the one already taken. A heading inside a neighbour block counts only when that block is there for the heading: a `header`, or a block with little else in it that does not look like the next one. The heading of the card before, of a `section` or of the menu names nothing outside it. **A wrong name is worse than none**, so what is in doubt is left out.
+- **A field's label** is told of what stands within three blocks of it, such as a button under the field, and only when those blocks hold no other field; the field of a search is none, what is under it is what it finds. The label of the field itself is in its `text`.
+- **A dialog ends the way up**: the page behind it says nothing of it. A frame does not.
+- **An area** gets what holds for everything in it; an empty one, what stands above its middle in the block under it.
+
+A picture with a margin around the element and a part of the page's tree were left out: both cost far more context, and the agent gets them itself from `tab_shot` and `tab_look` while the tab is open.
+
 ## How a mark finds its place
 
 The anchor (`PlaceAnchor`) holds one element, or for an area up to four: those that reach furthest to each side, and how far each edge of the area is from them. So a mark follows its content when the page scrolls, gets another width or is laid out anew.
@@ -58,6 +71,7 @@ tab: main
 page: Cart — Shop
 url: http://localhost:4761/cart
 view: 940x780, scrolled to 0,120
+where: Cart > Total
 on: #pay
 role: button
 text: Pay

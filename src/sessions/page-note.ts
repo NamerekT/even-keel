@@ -37,7 +37,7 @@ const wild = (text: string): string => text.replaceAll('&lt;', '<')
 const px = (value: number): string => String(Math.round(value) || 0)
 
 export function pageNote(n: number, { tab, place, shot }: PageNoteSource): string {
-  const { of, title, url, page, scroll, on, role, text, box, items, more, noShot } = place
+  const { of, title, url, page, scroll, on, role, text, box, items, more, noShot, where = [] } = place
   const line = (name: string, value: string | null) => (value === null || tame(value) === '' ? [] : [`${name}: ${tame(value)}`])
   const inside = items.length === 0 ? ['inside: nothing with a name or a text'] : ['inside:', ...items.map((item) => `- ${tame(item)}`), ...(more > 0 ? [`- and ${more} more`] : [])]
   return [
@@ -47,6 +47,7 @@ export function pageNote(n: number, { tab, place, shot }: PageNoteSource): strin
     ...line('page', title),
     ...line('url', url),
     `view: ${px(page.width)}x${px(page.height)}, scrolled to ${px(scroll.x)},${px(scroll.y)}`,
+    ...line('where', where.join(' > ')),
     ...(of === 'element' ? [...line('on', on), ...line('role', role), ...line('text', text)] : inside),
     `box: ${px(box.width)}x${px(box.height)} at ${px(box.x)},${px(box.y)}`,
     `picture: ${shot === null ? NO_PICTURE[noShot ?? 'failed'] : `${shot}, among the files of this message`}`,

@@ -214,6 +214,7 @@ function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: {
     scroll: { x: 0, y: scroll },
     page: size,
     box,
+    where: thing.role === 'document' ? [] : [word('Корзина')],
     on: area === undefined ? thing.on : null,
     role: area === undefined ? thing.role : '',
     text: area === undefined ? thing.name : '',
