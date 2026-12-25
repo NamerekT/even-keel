@@ -5,6 +5,8 @@ import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs }
 import { mapCalibration, type Calibration } from './calibration.js'
 import { SharesRefresh, type SharesRefreshOptions } from './shares-refresh.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
+import { CHECKPOINT } from './checkpoint-sql.js'
+import { AGENT_MISS, PERIOD_PARTS, agentRequests, type PeriodParts } from './period-sql.js'
 import { folderGroups, placeKey, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
 import type { ArchivedRow } from '../logbook/archive.js'
@@ -20,13 +22,14 @@ import type { StatsConfig } from '../state.js'
 import type { CompareQuery, CompareSettings, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './rules.js'
 
 const CACHE_MS = 60_000
+/** Medians over the whole history move slowly, take seconds to read, and the hook of every session asks for them (BTN-2432). */
+const CHECKPOINT_CACHE_MS = 10 * 60_000
 /** How long the stored attribution's mark is trusted before it is read again (BTN-2039). */
 const MARK_MS = 10_000
 /** How long the hook's checkpoint waits for Tally before it answers with the last measures read (BTN-1634). */
 export const CHECKPOINT_WAIT_MS = 300
 /** An error is kept only this long: a queue that overflowed once must not show the page a refusal for a minute. */
 const ERROR_CACHE_MS = 5_000
-const TOP_STUCK = 20
 /** The time to open one connection to Tally. */
 export const CONNECT_MS = 5_000
 const STATEMENT_MS = 20_000
@@ -49,20 +52,24 @@ export function readerPool(settings: ReaderSettings, Base: typeof pg.Client = pg
   return new pg.Pool({ ...settings, Client: Client as unknown as new () => pg.ClientBase, max: POOL_SIZE, connectionTimeoutMillis: QUEUE_MS, statement_timeout: STATEMENT_MS, idleTimeoutMillis: 60_000 })
 }
 
-const HISTORY = `${BASE}, local as (
-  select b.*, (b.at at time zone $3::text)::date as day from base b
+// Summed per session and day first: a session counts on its first day in the project, and finding that day among the
+// responses themselves sorted all of them (BTN-2432).
+const HISTORY = `${BASE}, sums as materialized (
+  select (b.at at time zone $3::text)::date as day, b.project, b.session_id, sum(b.cost) as cost, sum(sv.share) as share
+  from base b
+  left join seven sv on sv.message_id = b.message_id
+  group by 1, 2, 3
 ), firsts as (
   select day, project, count(*) as sessions
-  from (select distinct on (session_id, project) session_id, project, day from local order by session_id, project, at) f
+  from (select min(day) as day, project from sums group by session_id, project) f
   group by day, project
 )
-select to_char(l.day, 'YYYY-MM-DD') as day, l.project, coalesce(sum(l.cost), 0) as cost, sum(sv.share) as limit_share,
+select to_char(s.day, 'YYYY-MM-DD') as day, s.project, coalesce(sum(s.cost), 0) as cost, sum(s.share) as limit_share,
   coalesce(max(f.sessions), 0) as sessions
-from local l
-left join seven sv on sv.message_id = l.message_id
-left join firsts f on f.day = l.day and f.project = l.project
-group by l.day, l.project
-order by l.day, l.project`
+from sums s
+left join firsts f on f.day = s.day and f.project = s.project
+group by s.day, s.project
+order by s.day, s.project`
 
 const ACCOUNTS = `select distinct account from messages order by account`
 
@@ -119,180 +126,6 @@ from (
 ) f
 group by 1, 2`
 
-// $8 first day, $9 last day, both local and inclusive; $10 project labels or null for all.
-// The previous period is as long and ends the day before $8.
-const PERIOD = `${BASE}, bounds as (
-  select ($8::date)::timestamp at time zone $3::text as lo,
-    ($9::date + 1)::timestamp at time zone $3::text as hi,
-    ($8::date - ($9::date - $8::date + 1))::timestamp at time zone $3::text as prev
-), ranged as (
-  select b.*, b.at >= bounds.lo as cur
-  from base b, bounds
-  where b.at >= bounds.prev and b.at < bounds.hi and ($10::text[] is null or b.project = any($10::text[]))
-)`
-
-/**
- * Each request of an agent with the pause before it (BTN-1530): `from` gives the rows as `row` (`session_id`,
- * `agent_id`, `at`, `message_id`, `cost`) with their tokens as `m`, `keep` the columns kept. An agent's lifetime is an
- * hour when it ever wrote an hour's cache, five minutes otherwise.
- */
-function agentRequests(from: string, row: string, keep: string): string {
-  const agent = `partition by ${row}.session_id, ${row}.agent_id`
-  return `select ${keep}, ${row}.cost, m.cache_read, m.cache_write_5m + m.cache_write_1h as written,
-    ${row}.at - lag(${row}.at) over (${agent} order by ${row}.at, ${row}.message_id) as pause,
-    bool_or(m.cache_write_1h > 0) over (${agent}) as hour
-  from ${from}`
-}
-
-/** A cold agent: keep-warm warms only the session's cache, and after its lifetime the agent wrote more than it read. */
-const AGENT_MISS = `pause > case when hour then interval '1 hour' else interval '5 minutes' end and written > cache_read`
-
-const TOTALS = `${PERIOD}
-select r.cur, coalesce(sum(r.cost), 0) as cost, count(*) as messages, count(distinct r.session_id) as sessions,
-  count(distinct r.task) as tasks, count(*) filter (where r.cost is null) as unpriced, sum(sv.share) as limit_share,
-  coalesce(sum(r.cost) filter (where exists (
-    select 1 from spans sp
-    left join span_reasons sr on sr.span_id = sp.id
-    where sp.session_id = r.session_id and sp.agent_id = r.agent_id and r.at between sp.from_at and sp.to_at
-      and sr.reason is distinct from 'normal'
-  )), 0) as stuck_cost,
-  coalesce(sum(r.cost) filter (where r.task ~ '-(FIX|CARRY)(\\.[0-9]+)?$'), 0) as own_cost,
-  count(distinct r.task) filter (where r.task ~ '-FIX(\\.[0-9]+)?$') as fixes,
-  count(distinct r.task) filter (where r.task ~ '-CARRY(\\.[0-9]+)?$') as carries
-from ranged r
-left join seven sv on sv.message_id = r.message_id
-group by r.cur`
-
-const MODELS = `${PERIOD}
-select coalesce(${familyOf('r.model')}, 'other') as key, coalesce(sum(r.cost), 0) as cost
-from ranged r
-where r.cur
-group by 1
-order by cost desc`
-
-const ENTRYPOINTS = `${PERIOD}
-select case
-    when r.launch_reason is not null then 'chain'
-    when r.entrypoint = 'claude-vscode' then 'vscode'
-    when r.entrypoint = 'claude-desktop' then 'desktop'
-    when r.entrypoint in ('cli', 'sdk-cli') then 'cli'
-    else coalesce(r.entrypoint, 'other')
-  end as key,
-  coalesce(sum(r.cost), 0) as cost
-from ranged r
-where r.cur
-group by 1
-order by cost desc`
-
-const TASKS = `${PERIOD}, cur as (
-  select * from ranged where cur and task is not null
-), stuck as (
-  select t.task, count(distinct sp.id) as spans
-  from stuck_spans sp
-  join (select distinct session_id, task from cur) t on t.session_id = sp.session_id
-  cross join bounds
-  where sp.to_at >= bounds.lo and sp.from_at < bounds.hi and sp.reason is distinct from 'normal'
-  group by t.task
-), compacted as (
-  select t.task,
-    count(*) filter (where k.trigger = 'auto') as compacts_auto,
-    count(*) filter (where k.trigger is distinct from 'auto') as compacts_manual
-  from compactions k
-  join (select distinct session_id, task from cur) t on t.session_id = k.session_id
-  cross join bounds
-  where k.agent_id is null and k.at >= bounds.lo and k.at < bounds.hi
-  group by t.task
-), paid as (
-  -- The real spend on the key where Even Keel read one (BTN-860): only those sessions, so the view prices no other.
-  select p.message_id, p.paid from message_paid_stored p where p.session_id in (select session_id from key_spends where not shared)
-  order by p.message_id
-), warm as (
-  -- The keep-warm pings of the period (BTN-1413) of the sessions the period's filters left, with their weekly share.
-  select w.task, count(*) as pings, sum(w.cost) as cost, sum(ws.share) as share
-  from warm_ping_costs w
-  cross join bounds
-  left join seven ws on ws.message_id = w.ping_id
-  where w.at >= bounds.lo and w.at < bounds.hi and w.session_id in (select session_id from cur)
-  group by w.task
-), agent_requests as (
-  -- The earlier period's requests too: the pause before the period's first one of an agent.
-  ${agentRequests(`ranged r join messages m on m.message_id = r.message_id where r.agent_id <> '' and r.task is not null`, 'r', 'r.task, r.cur')}
-), agent_misses as (
-  select task, count(*) as misses, sum(cost) as cost from agent_requests where cur and ${AGENT_MISS} group by task
-), per_task as materialized (
-  -- The messages are summed per task before the task-level joins: joined per message, task_times and warm were
-  -- nested loops over every message of the period (40 s and more for BTN's week after Tally's step 23).
-  select c.task, min(c.project) as project,
-    sum(coalesce(pd.paid, c.cost)) as cost, sum(c.cost) as list_cost, count(pd.message_id) as paid_messages,
-    sum(sv.share) as share, count(sv.share) as shares,
-    count(distinct c.session_id) as sessions,
-    count(distinct c.session_id) filter (where c.launch_reason = 'relay') as relays,
-    count(distinct c.session_id) filter (where c.launch_reason = 'checkpoint') as checkpoints,
-    count(distinct c.session_id) filter (where c.launch_reason = 'restart') as restarts,
-    mode() within group (order by ${familyOf('c.model')}) as model
-  -- Supply ordered inputs for both message_id joins. For a single project Postgres can estimate only a few
-  -- messages and weekly shares, then rescan the shares for every message in the project.
-  from (select * from cur order by message_id) c
-  left join seven sv on sv.message_id = c.message_id
-  left join paid pd on pd.message_id = c.message_id
-  group by c.task
-)
-select p.task, p.project, t.title, t.status, t.url,
-  coalesce(p.cost, 0) + coalesce(w.cost, 0) as cost,
-  case when p.paid_messages > 0 then coalesce(p.list_cost, 0) + coalesce(w.cost, 0) end as price_estimate,
-  case when p.shares > 0 or w.share is not null then coalesce(p.share, 0) + coalesce(w.share, 0) end as limit_share,
-  w.cost as warm_cost, coalesce(w.pings, 0) as warm_pings,
-  am.cost as agent_miss_cost, coalesce(am.misses, 0) as agent_misses,
-  p.sessions, p.relays, p.checkpoints, p.restarts,
-  coalesce(st.spans, 0) as spans,
-  coalesce(cp.compacts_auto, 0) as compacts_auto,
-  coalesce(cp.compacts_manual, 0) as compacts_manual,
-  t.estimate_h, tt.active_s, tt.wait_s, tt.total_s, t.done, t.component, p.model
-from per_task p
-left join tasks t on t.task = p.task
-left join task_times tt on tt.task = p.task
-left join stuck st on st.task = p.task
-left join compacted cp on cp.task = p.task
-left join warm w on w.task = p.task
-left join agent_misses am on am.task = p.task
-order by cost desc, p.task`
-
-// Project chats (BTN-1233): sessions without a task, counted per project of their folder next to the tasks.
-const CHATS = `${PERIOD}, paid as (
-  select p.message_id, p.paid from message_paid_stored p where p.session_id in (select session_id from key_spends where not shared)
-)
-select c.project, count(distinct cs.chat) as chats, count(distinct c.session_id) as sessions,
-  coalesce(sum(coalesce(pd.paid, c.cost)), 0) as cost, sum(sv.share) as limit_share
-from ranged c
-join chat_sessions cs on cs.session_id = c.session_id
-left join seven sv on sv.message_id = c.message_id
-left join paid pd on pd.message_id = c.message_id
-where c.cur
-group by c.project
-order by cost desc, c.project`
-
-const PICKED = `${PERIOD}, sess as (
-  select session_id, min(project) as project from ranged where cur group by session_id
-), picked as (
-  select sp.*, sess.project
-  from stuck_spans sp
-  join sess on sess.session_id = sp.session_id
-  cross join bounds
-  where sp.to_at >= bounds.lo and sp.to_at < bounds.hi
-)`
-
-const WEEKS = `${PICKED}
-select to_char(date_trunc('week', p.to_at at time zone $3::text), 'YYYY-MM-DD') as week, p.reason, count(*) as spans
-from picked p
-group by 1, 2
-order by 1, 2`
-
-const STUCK = `${PICKED}
-select p.id, p.task, p.project, p.session_id, p.from_at, p.to_at, p.kinds, p.reason, p.note
-from picked p
-order by p.to_at desc
-limit ${TOP_STUCK}`
-
 const TASK_SESSIONS = `
 select c.session_id, coalesce(s.custom_title, s.ai_title) as title, s.launch_reason, mode() within group (order by c.model) as model,
   min(c.at) as first_at, max(c.at) as last_at, coalesce(sum(c.paid), 0) + coalesce(max(w.cost), 0) as cost,
@@ -338,78 +171,6 @@ order by last_at desc`
 const TASK_COMPONENT = `select component from tasks where task = $1::text`
 
 const ARCHIVED = `select l.at, r.raw from lines l join line_raws r on r.uuid = l.uuid where l.session_id = $1::text order by l.at`
-
-// $1 project keys. Requests are those of the main thread, numbered within the session; a successor is a
-// session started from a checkpoint note. The note is whatever a session spent from writing it to its end,
-// the recovery is what a successor spent before its first edit. A note is a write of the note file or a call of the
-// tasks server's handoff_write under any agent name of it (BTN-1240), as `isKept` in src/sessions/note.ts, or a text
-// that is a note (BTN-2124): `note` of its block in `session_activity`, set by the collector through `messageNoteOf`, or,
-// in a row kept before it did (BTN-2180), the head at the start of the text, which is flattened to one line there.
-const CHECKPOINT = `
-with own as (
-  select s.session_id, coalesce(s.launch_reason = 'checkpoint', false) as handed, split_part(st.task, '-', 1) as key
-  from sessions s
-  join session_tasks st on st.session_id = s.session_id
-  where split_part(st.task, '-', 1) = any($1::text[])
-), reqs as (
-  select c.session_id, c.message_id, c.cost, c.price_model,
-    c.input + c.cache_write_5m + c.cache_write_1h + c.cache_read as ctx,
-    row_number() over (partition by c.session_id order by c.at, c.message_id) as n
-  from message_costs_stored c
-  join own o on o.session_id = c.session_id
-  where c.agent_id is null and c.entrypoint is distinct from 'tally-classify'
-), marks as (
-  select r.session_id,
-    min(r.n) filter (where not t.kept and t.brief not like '%.temp/handoff%.md') as edit_n,
-    min(r.n) filter (where t.kept or t.brief like '%.temp/handoff%.md') as note_n
-  from (
-    select message_id, name, brief, name ~'(^|[_.])handoff_write$' as kept from tool_calls
-  ) t
-  join reqs r on r.message_id = t.message_id
-  where t.kept or t.name in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
-  group by r.session_id
-), said as (
-  select r.session_id, min(r.n) as note_n
-  from session_activity a
-  join reqs r on r.session_id = a.session_id and r.message_id = a.event->'message'->>'id'
-  where a.event->>'type' = 'assistant' and jsonb_typeof(a.event->'message'->'content') = 'array'
-    and exists (
-      select 1 from jsonb_array_elements(a.event->'message'->'content') b
-      where b->>'type' = 'text'
-        and (b->>'note' = 'true' or b->>'text' ~* '^(status:.*?)?(#{1,6} ?|[*_]{1,3})Handoff note([^a-z]|$)')
-    )
-  group by r.session_id
-), per as (
-  select o.session_id, o.key, o.handed,
-    max(r.ctx) as peak,
-    max(r.ctx) filter (where r.n = 15) as ctx15,
-    sum(r.cost) filter (where r.n < m.edit_n) as recovery,
-    sum(r.cost) filter (where r.n >= least(m.note_n, s.note_n)) as note,
-    (array_agg(r.price_model order by r.n))[1] as price_model
-  from own o
-  join reqs r on r.session_id = o.session_id
-  left join marks m on m.session_id = o.session_id
-  left join said s on s.session_id = o.session_id
-  group by o.session_id, o.key, o.handed
-), total as (
-  select key,
-    count(*) filter (where handed) as handoffs,
-    count(*) filter (where peak > 150000) as sessions,
-    percentile_cont(0.5) within group (order by ctx15) filter (where handed) as base,
-    percentile_cont(0.5) within group (order by recovery) filter (where handed) as recovery,
-    percentile_cont(0.5) within group (order by note) as note,
-    mode() within group (order by price_model) filter (where handed) as price_model
-  from per
-  group by key
-)
--- The row the model was priced by. One key may be in two sources, the order is Tally's price_rank (BTN-2228); inline,
--- so a database before step 36 reads too.
-select t.key, t.handoffs, t.sessions, t.base, t.recovery, t.note, (
-  select p.cache_read from model_prices p
-  where p.model = t.price_model
-  order by case p.source when 'config' then 1 when 'fixed' then 2 when 'catalogue' then 3 else 4 end limit 1
-) as cache_read
-from total t`
 
 interface Folders {
   dirs: string[]
@@ -538,14 +299,14 @@ export class StatsReader {
     return this.cached(key, async (pool) => {
       const extra = [query.from, query.to, query.projects]
       const plain = (sql: string, params: unknown[]) => pool.query<Row>(sql, params).then((result) => result.rows)
-      const [[totals, models, entrypoints, tasks, chats, weeks, stuck], coverage, windows, machines] = await Promise.all([
-        Promise.all([TOTALS, MODELS, ENTRYPOINTS, TASKS, CHATS, WEEKS, STUCK].map((sql) => this.query(pool, sql, query, extra))),
+      const [[parts], coverage, windows, machines] = await Promise.all([
+        this.query(pool, PERIOD_PARTS, query, extra) as Promise<unknown> as Promise<PeriodParts[]>,
         plain(COVERAGE, [query.tz, query.account]),
         plain(WINDOWS, [query.tz, query.account, query.from, query.to]),
         this.machinesIn(pool, query),
       ])
-      const rows = { totals: totals!, coverage, windows, models: models!, entrypoints: entrypoints!, tasks: tasks!, chats: chats!, weeks: weeks!, stuck: stuck! }
-      return { ...mapPeriod(query, rows, new Date()), machines }
+      const stuck = parts!.stuck.map((row) => ({ ...row, from_at: new Date(String(row.from_at)), to_at: new Date(String(row.to_at)) }))
+      return { ...mapPeriod(query, { ...parts!, stuck, coverage, windows }, new Date()), machines }
     })
   }
 
@@ -625,7 +386,7 @@ export class StatsReader {
           },
         ]),
       )
-    })
+    }, CHECKPOINT_CACHE_MS)
   }
 
   /** The spend in dollars of today and of 30 days by account folder key, for the accounts panel; an API account pays it from its key. */
@@ -770,7 +531,7 @@ export class StatsReader {
     return groups
   }
 
-  private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>): Promise<StatsAnswer<T>> {
+  private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>, keepMs = CACHE_MS): Promise<StatsAnswer<T>> {
     key = `${JSON.stringify([this.projects(), this.elsewhere(), this.statsConfig(), this.testProjects()])}|${key}`
     const now = Date.now()
     for (const [each, entry] of this.cache) if (now >= entry.until) this.cache.delete(each)
@@ -784,7 +545,7 @@ export class StatsReader {
       // A reader moved meanwhile (`setReader`) dropped this read: its answer is of the old database.
       if (this.flying.get(key) !== answer) return
       this.flying.delete(key)
-      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : CACHE_MS), answer: done })
+      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : keepMs), answer: done })
     })
     return answer
   }

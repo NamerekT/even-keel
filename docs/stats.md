@@ -247,7 +247,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - `GET /api/stats/checkpoints` — each configured project's threshold, source (`default`, `config`, `calibrated`) and
   sample. The folded "Checkpoint threshold" section follows estimates: only configured/calibrated projects have
   individual rows; default projects share one "others N — 200k default" line with their missing sample counts in a
-  tip. One query for all projects, ~0.5 s. The threshold's calculation, its settings (`stats.checkpointTokens`,
+  tip. One query for all projects, read at most every 10 minutes ("Speed and the cache"). The threshold's calculation, its settings (`stats.checkpointTokens`,
   `stats.checkpointShares`, `contextHandoffs`) and the hook are in `docs/sessions/checkpoint.md`, "Checkpoint
   threshold"; their levels in `docs/settings.md`.
 - `machine=<id>` on `history`, `period`, `steps`, `rules` and `compare` (BTN-1280) keeps one machine's sessions: a
@@ -256,9 +256,17 @@ The `/stats` page, its server and rule changes. The collector and the database t
 
 ### Speed and the cache
 
-- The whole history is read in ~0.7 s, `period` over 3 months in ~1.2 s (server, 61 thousand messages, 2026-10-09), so
-  Tally needs no per-day aggregate.
-- **The cache.** A response is cached for 60 s, an error for 5 s; the page refreshes it every 5 minutes. A second call
+- **One pass a read** (BTN-2432). Reads that gather the same responses belong in one statement: side by side they share
+  one server, and each pays for all of it. `period` is one statement, `PERIOD_PARTS` (`src/stats/period-sql.ts`): the
+  responses once, their sums per session, task and model once, every part from those sums. `history` sums per session
+  and day before it looks for a session's first day.
+- **The order on the page.** `/stats` reads `history` and `period` first; the steps, the rule marks and the checkpoint
+  thresholds are asked for once those two have answered. Another period or filter asks the steps after its `period`.
+- Measured on the live database (333 thousand responses, 30 days, the server at a load of ~6 on 4 cores, 2026-12-25), all
+  the reads of the page: `history` 8.3 s → 1.7 s, `period` 8.4 s → 2.7 s, the last section 16.2 s → 9.4 s. One at a
+  time: `history` 2.2 s → 1.2 s, `period` 5.0 s → 2.3 s, `checkpoints` 10.6 s → 6.3 s.
+- **The cache.** A response is cached for 60 s (the checkpoint measures for 10 minutes: medians of the whole history,
+  asked for by every session's hook), an error for 5 s; the page refreshes it every 5 minutes. A second call
   with the same key while the first is read waits for its answer instead of sending its own queries, so the badge and
   the page share one `period` (BTN-1178).
 - **A tab in the background does not read** (BTN-2151). `useStatsAnswer` reads again every 5 minutes only while the
@@ -269,7 +277,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **The reader's pool** (`readerPool` in `src/stats/reader.ts`, BTN-1178): 8 clients, 5 s to open a connection, 20 s
   `statement_timeout`, 30 s for a query to wait for a free client.
   - `pg-pool` has one `connectionTimeoutMillis` for both the connect and the queue wait, so the pool's value is the
-    queue wait and each client gets its own connect timeout; with one 5 s for both, a burst of `period` (ten queries
+    queue wait and each client gets its own connect timeout; with one 5 s for both, a burst of `period` (then ten queries
     of ~2 s each) beside `history` failed the queue's tail with "timeout exceeded when trying to connect" while Tally
     was alive.
   - The client wrapper copies `password` explicitly: `pg-pool` makes it non-enumerable, so a spread alone drops it and

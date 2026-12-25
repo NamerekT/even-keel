@@ -50,6 +50,19 @@ it('does not keep an error for the minute a good answer stays', async () => {
   expect(spends).toBe(2)
 })
 
+it('gathers the responses of a period once for all its parts (BTN-2432)', async () => {
+  const gathered: string[] = []
+  proxy.query = async (sql) => {
+    if (sql.includes('to_regclass')) return { rows: [{ present: false }] }
+    if (!sql.includes('project_base')) return { rows: [] }
+    gathered.push(sql)
+    return { rows: [{ totals: [], models: [], entrypoints: [], tasks: [], chats: [], weeks: [], stuck: [] }] }
+  }
+  const answer = await reader().period({ scope: 'all', account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-30', projects: null })
+  expect(answer.state).toBe('ok')
+  expect(gathered).toHaveLength(1)
+})
+
 describe("the hook's checkpoint over a slow Tally (BTN-1634)", () => {
   const MEASURE = { key: 'ABC', handoffs: 3, sessions: 10, base: 1, note: 2, recovery: 3, cache_read: 0.5 }
   let held: (() => void)[]
@@ -91,6 +104,9 @@ describe("the hook's checkpoint over a slow Tally (BTN-1634)", () => {
     await release()
     expect(await first).toMatchObject({ handoffs: 3 })
     MEASURE.handoffs = 4
+    vi.setSystemTime(Date.now() + 9 * 60_000)
+    expect(await stats.checkpoint('ABC')).toMatchObject({ handoffs: 3 })
+    expect(reads).toBe(1)
     vi.setSystemTime(Date.now() + 61_000)
     const second = stats.checkpoint('ABC')
     await vi.advanceTimersByTimeAsync(CHECKPOINT_WAIT_MS)
