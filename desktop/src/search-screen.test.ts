@@ -45,6 +45,13 @@ describe('the hubs found', () => {
     expect(screen({ hubs: off })).toMatchObject({ folded: null, quiet: [{}, {}] })
   })
 
+  it('has a starting one among those that answer, with a calm mark, and leaves it there when it never answered', () => {
+    const of = (state: HubSeen['state']) => screen({ hubs: [inDocker(4757, state), inDocker(4767), inDocker(4777, 'silent')] })
+    expect(of('starting').hubs[0]).toMatchObject({ name: 'localhost:4757', tip: search.startingTip, end: { kind: 'mark', label: search.starting, bad: false } })
+    expect(of('late').hubs[0]).toMatchObject({ name: 'localhost:4757', tip: search.tip.docker, end: bad(search.silent) })
+    for (const state of ['starting', 'late', 'answers'] as const) expect(of(state)).toMatchObject({ hubs: [{}, {}], quiet: [{}], folded: search.folded(1) })
+  })
+
   it('marks the hub the app is on, by the name its sign-in is kept under', () => {
     const { hubs } = screen({ hubs: [seen('http://127.0.0.1:4747'), inDocker(4757)] }, { hub: 'http://localhost:4747' })
     expect(hubs.map(({ address }) => address)).toEqual(['http://localhost:4747', 'http://localhost:4757'])

@@ -1,8 +1,8 @@
 // The hubs this computer knows of (docs/desktop/search.md): the one installed here, those in Docker and the one its
 // machine works for. Only this computer is looked at, never the network, and nothing is chosen for the person.
 import { IMAGE, MACHINES_PORT, PAGE_PORT } from './compose.js'
-import { troubleOf } from './docker.js'
-import type { Installation } from './here.js'
+import { PAGE_MS, troubleOf } from './docker.js'
+import { sleep, type Installation } from './here.js'
 import { startHub, type HubStartDeps, type HubStartFailure } from './hub-start.js'
 import type { HubFailure, HubFound } from './hub.js'
 import type { Told } from './run.js'
@@ -13,8 +13,12 @@ export type HubSource = { kind: 'installed' | 'here' | 'machine' } | { kind: 'do
 export interface HubSeen {
   address: string
   source: HubSource
-  /** `asked` — it is known of, and its answer is still waited for; `stopped` — its container is, and a press starts it. */
-  state: 'answers' | 'asked' | 'silent' | 'stopped'
+  /**
+   * `asked` — it is known of, and its answer is still waited for; `starting` — its container runs since a moment ago, and
+   * its page is waited for after the search too; `late` — that page never came, and the line stays where it stood until
+   * the next search; `stopped` — its container is, and a press starts it.
+   */
+  state: 'answers' | 'asked' | 'starting' | 'late' | 'silent' | 'stopped'
 }
 
 export interface SearchView {
@@ -50,6 +54,8 @@ export interface Published {
   project: string
   address: string
   running: boolean
+  /** By Docker's clock; 0 — not known. */
+  startedAt: number
   /** By the usual port of a page inside it; another one is a page only if it answers as one. */
   usual: boolean
 }
@@ -58,7 +64,7 @@ export interface Published {
  * Only these fields: the environment of a container has its owner key. `Config.Image` is the image as it was asked for,
  * while `docker ps` shows a bare id once a newer image has taken the tag.
  */
-const FORMAT = '{"name":{{json .Name}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"image":{{json .Config.Image}},"running":{{json .State.Running}},"ports":{{json .NetworkSettings.Ports}},"bound":{{json .HostConfig.PortBindings}}}'
+const FORMAT = '{"name":{{json .Name}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"image":{{json .Config.Image}},"running":{{json .State.Running}},"startedAt":{{json .State.StartedAt}},"ports":{{json .NetworkSettings.Ports}},"bound":{{json .HostConfig.PortBindings}}}'
 
 type Bindings = Record<string, { HostIp?: string; HostPort?: string }[] | null> | null
 
@@ -67,6 +73,7 @@ interface Container {
   project: string
   image: string
   running: boolean
+  startedAt: string
   ports: Bindings
   /** What a stopped one had, and will have again. */
   bound: Bindings
@@ -84,7 +91,7 @@ export function publishedBy(lines: string): Published[] {
     } catch {
       return []
     }
-    const { name, project, image, running, ports, bound } = container
+    const { name, project, image, running, startedAt, ports, bound } = container
     if (!isOurs(image)) return []
     return Object.entries((running ? ports : bound) ?? {}).flatMap(([port, places]) => {
       const inside = Number(/^(\d+)\/tcp$/.exec(port)?.[1])
@@ -92,7 +99,7 @@ export function publishedBy(lines: string): Published[] {
       if (!inside || inside === MACHINES_PORT || !Number(place?.HostPort)) return []
       const ip = place?.HostIp ?? ''
       const host = EVERYWHERE.includes(ip) ? 'localhost' : ip.includes(':') ? `[${ip}]` : ip
-      return [{ name: name.replace(/^\//, ''), project, address: `http://${host}:${place!.HostPort}`, running, usual: inside === PAGE_PORT }]
+      return [{ name: name.replace(/^\//, ''), project, address: `http://${host}:${place!.HostPort}`, running, startedAt: Date.parse(startedAt) || 0, usual: inside === PAGE_PORT }]
     })
   })
 }
@@ -116,11 +123,16 @@ const isHub = (kind: Answer): boolean => kind === 'ok' || kind === 'refusedName'
 /** The machine's hub may be anywhere: behind a sign-in of another site, or a certificate this computer does not trust. */
 const isThere = (kind: Answer): boolean => isHub(kind) || kind === 'elsewhere' || kind === 'certificate'
 
+/** Between two questions to a hub that is starting. */
+const POLL_MS = 1_000
+
 /** What a search says as it goes. */
 interface Tell {
   /** An address asked; `known` — there is a hub there for sure, whatever it answers. */
   ask(address: string, known: HubSource | null): Promise<HubFound>
   found(hub: HubSeen): void
+  /** The page of a container started just now, asked until it answers or `until` comes; the search does not wait for it. */
+  waitFor(hub: HubSeen, until: number): void
   show(change: Partial<SearchView>): void
 }
 
@@ -128,6 +140,8 @@ export class HubSearch {
   view: SearchView = NOTHING
   /** Counts the searches: an answer to an older one is late. */
   private turn = 0
+  /** When Docker came up by the person's press: its containers start after that. */
+  private dockerSince = 0
 
   constructor(
     private readonly deps: SearchDeps,
@@ -159,6 +173,7 @@ export class HubSearch {
         show({ hubs: withHub(this.view.hubs, hub, told) })
         told.push(hub.address)
       },
+      waitFor: (hub, until) => void this.awaitPage(hub, until, turn, tell.found),
     }
     this.show(again ? { looking: true, waiting: false } : { ...NOTHING, looking: true, waiting: true })
     const least = new Promise((done) => setTimeout(done, again ? 0 : this.wait.least))
@@ -172,9 +187,10 @@ export class HubSearch {
     show({ looking: false, waiting: false, hubs: this.view.hubs.filter(({ address }) => told.some((each) => samePlace(each, address))) })
   }
 
-  /** A stopped hub with its machines; `null` — its page answers. */
-  async start({ address, source }: HubSeen): Promise<HubStartFailure | null> {
+  /** A stopped hub with its machines, or the wait for one that is starting; `null` — its page answers. */
+  async start({ address, source, state }: HubSeen): Promise<HubStartFailure | null> {
     if (source.kind !== 'docker') return null
+    if (state === 'starting') return (await this.answerBy(address, Date.now() + PAGE_MS)) === 'unreachable' ? { why: 'page' } : null
     const failure = await startHub(this.deps, source, address)
     if (failure?.why === 'docker') this.show({ docker: 'stopped', dockerStart: null })
     return failure
@@ -183,8 +199,27 @@ export class HubSearch {
   async startDocker(): Promise<void> {
     if (this.view.dockerStart === 'now') return
     this.show({ dockerStart: 'now' })
-    if (await this.deps.startDocker()) await this.look(true)
-    else this.show({ dockerStart: 'failed' })
+    if (!(await this.deps.startDocker())) return this.show({ dockerStart: 'failed' })
+    this.dockerSince = Date.now()
+    await this.look(true)
+  }
+
+  private async awaitPage(hub: HubSeen, until: number, turn: number, found: Tell['found']): Promise<void> {
+    const kind = await this.answerBy(hub.address, until, () => turn === this.turn)
+    if (turn !== this.turn) return
+    if (isHub(kind)) return found({ ...hub, state: 'answers' })
+    const isIt = ({ address, state }: HubSeen) => state === 'starting' && samePlace(address, hub.address)
+    const { hubs } = this.view
+    this.show({ hubs: kind === 'unreachable' ? hubs.map((each) => (isIt(each) ? { ...each, state: 'late' } : each)) : hubs.filter((each) => !isIt(each)) })
+  }
+
+  /** The first answer there, or `unreachable` once `until` has come. */
+  private async answerBy(address: string, until: number, wanted: () => boolean = () => true): Promise<Answer> {
+    for (;;) {
+      const { kind } = await this.deps.find(address)
+      if (kind !== 'unreachable' || Date.now() >= until || !wanted()) return kind
+      await sleep(POLL_MS)
+    }
   }
 
   private show(change: Partial<SearchView>): void {
@@ -212,7 +247,7 @@ export class HubSearch {
     await Promise.all([page(), hubOfMachine()])
   }
 
-  private async lookInDocker({ ask, found, show }: Tell): Promise<void> {
+  private async lookInDocker({ ask, found, show, waitFor }: Tell): Promise<void> {
     if (!(await this.deps.docker())) return show({ docker: null, dockerStart: null })
     const listed = await this.deps.run(['ps', '--all', '--quiet', '--no-trunc'])
     show({ docker: listed.code === 0 ? null : (troubleOf(listed.output) ?? 'stopped'), dockerStart: null })
@@ -224,10 +259,15 @@ export class HubSearch {
     await Promise.all(
       published
         .filter(({ running }) => running)
-        .map(async ({ source, address, usual }) => {
+        .map(async ({ source, address, usual, startedAt }) => {
           const { kind } = await ask(address, usual ? source : null)
-          if (isHub(kind)) found({ address, source, state: 'answers' })
-          else if (kind === 'unreachable' && usual) found({ address, source, state: 'silent' })
+          if (isHub(kind)) return found({ address, source, state: 'answers' })
+          if (kind !== 'unreachable') return
+          // The clock of Docker's virtual machine may be ahead of this one.
+          const until = Math.max(Math.min(startedAt, Date.now()), this.dockerSince) + PAGE_MS
+          const starting = Date.now() < until
+          if (usual) found({ address, source, state: starting ? 'starting' : 'silent' })
+          if (starting) waitFor({ address, source, state: 'starting' }, until)
         }),
     )
     // Known at once, but a leftover may have had the port a running one has now, and is not what is looked for.

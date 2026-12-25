@@ -31,6 +31,7 @@ The app first looks for the Even Keels this computer knows of: the one installed
 **If it finds any**, it lists them. Each row has the address and where it comes from; rest the pointer on it to read where it runs. Press yours.
 
 - **Stopped**: it is in Docker and does not run. Press it, and the app starts it with its machines, waits and opens it. If it does not start, the reason is under the list.
+- **Starting…**: its Docker container has just come up. The mark goes by itself once it answers, within a minute and a half; press the row, and it opens then.
 - **Does not answer**: it is known but silent. Start it where it runs, then press the row.
 - **Docker is not running**: the app cannot see an Even Keel in it. Press **Start Docker**, and the app searches again by itself.
 - **Search again** looks once more, for one you have started meanwhile.

@@ -324,7 +324,7 @@ export class AppWindow {
     this.refuse(found)
   }
 
-  /** A line of the hubs found: a stopped one is started first. */
+  /** A line of the hubs found: a stopped one is started first, and one that is starting is waited for. */
   private async openFound(address: string): Promise<void> {
     if (this.pressed !== null) return
     const { hub } = this.app.settings.current
@@ -334,7 +334,7 @@ export class AppWindow {
     this.pressed = address
     this.failed = null
     this.draw()
-    const why = seen?.state === 'stopped' ? await this.app.search.start(seen) : null
+    const why = seen?.state === 'stopped' || seen?.state === 'starting' ? await this.app.search.start(seen) : null
     if (step !== this.step) return
     const found = why === null ? await findHub(address, this.app.get) : null
     if (step !== this.step || (found !== null && this.goTo(found, false))) return
