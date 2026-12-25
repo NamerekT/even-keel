@@ -1,4 +1,5 @@
 import type { Mail } from '../../../src/sessions/mail.js'
+import { ownWords } from '../../../src/sessions/own-words.js'
 import type { Draft } from './chatDraft.js'
 import { withoutShots, withShots, type ReplyBlock } from './replyBlocks.js'
 import { matchesUpload } from './sentLines.js'
@@ -52,7 +53,7 @@ export function recoverMail(draft: Draft, session: string, mail: Mail[]): Draft 
     changed = true
     restored.push(key)
     if (letter.fate !== 'returned') continue
-    texts.push(upload?.own?.text ?? upload?.text ?? letter.text)
+    texts.push(upload?.own?.text ?? ownWords(upload?.text ?? letter.text))
     if (upload) {
       const own = withShots(upload.own?.blocks ?? [], upload.files)
       blocks.push(...own.blocks)

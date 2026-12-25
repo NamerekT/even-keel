@@ -50,3 +50,11 @@ it('restores an upload remembered before BTN-1983 by its highest letter number',
   const older = { ...recovery, uploads: [{ ...recovery.uploads[0]!, afterMail: 3 }] }
   expect(recoverMail({ text: '', files: [], recovery: older }, 'session', [letter]).files).toEqual([])
 })
+
+it('gives a letter with pasted lines like ours back as they were pasted (BTN-2384)', () => {
+  const pasted = 'Files from the user:\n- /w/a.png'
+  const letter: Mail = { id: 1, sessionId: 'session', task: 'ABC-1', files: [], text: messageText(pasted, []), postedAt: '10:00', settledAt: '10:01',
+    event: null, reason: 'asked', fate: 'returned' }
+  expect(letter.text).not.toBe(pasted)
+  expect(recoverMail({ text: '', files: [] }, 'session', [letter]).text).toBe(pasted)
+})

@@ -1,7 +1,9 @@
 import type { Language } from '../language.js'
 import { fail } from '../notice/notice.js'
 import { commandPrompt } from './commandPrompt.js'
+import { guardWords } from './own-words.js'
 import { promptText } from './promptText.js'
+import { FILES_HEAD, FILES_HEADS, LEGACY_LOST, LOST_LINE, SERVICE_LINES } from './service-lines.js'
 
 export interface AskOption {
   label: string
@@ -50,8 +52,6 @@ export interface Reply {
 const LABEL_SEPARATOR = ', '
 
 interface AskTexts {
-  lost: string
-  files: string
   question: (count: number) => string
   how: (several: boolean) => string
   /** A journal's question (BTN-774): no comment answers it. */
@@ -65,8 +65,6 @@ interface AskTexts {
 
 const TEXTS: Record<Language, AskTexts> = {
   ru: {
-    lost: 'Вопрос, который ты задал через AskUserQuestion, потерялся при перезапуске сессии:',
-    files: 'Файлы от пользователя:',
     question: (count) => (count > 1 ? '**Сессия ждёт ответа на вопросы**' : '**Сессия ждёт ответа**'),
     how: (several) =>
       several
@@ -79,8 +77,6 @@ const TEXTS: Record<Language, AskTexts> = {
     expired: '**Вопрос истёк**: CLI перестал ждать ответа и сам отказал, вызов не выполнен. Сессия продолжает без него; ответ на вопрос выше ей уже не дойдёт.',
   },
   en: {
-    lost: 'The question you asked through AskUserQuestion was lost when the session restarted:',
-    files: 'Files from the user:',
     question: (count) => (count > 1 ? '**The session waits for answers**' : '**The session waits for an answer**'),
     how: (several) =>
       several
@@ -150,22 +146,33 @@ export function joinLabels(labels: string[]): string {
 /**
  * The prompt that resumes a stopped session with the user's reply: the `- "question" → answer` lines (a bare
  * `- "question"` for one left unanswered), the user's own words and the files. A question the CLI never saved is repeated, since the session no longer sees it. A chat command
- * from the page goes in expanded (`commandPrompt`), `note` — its task's handoff note. Throws on an empty reply.
+ * from the page goes in expanded (`commandPrompt`), `note` — its task's handoff note. The page guards the user's words
+ * itself (`guardWords`), as only it knows them from the places it adds. Throws on an empty reply.
  */
 export function replyPrompt(reply: Reply, ask: Ask | null, language: Language, note?: string): string {
-  const text = TEXTS[language]
   const answerOf = (question: AskQuestion) => (reply.answers[question.question] ?? '').trim()
   const answered = ask === null ? [] : ask.questions.filter((question) => answerOf(question) !== '')
-  const comment = reply.from === 'page' ? commandPrompt(reply.text.trim(), language, note) : reply.text.trim()
+  const comment = reply.from === 'page' ? commandPrompt(reply.text.trim(), language, note) : guardWords(reply.text.trim())
   if (answered.length === 0 && comment === '' && reply.files.length === 0) throw fail('answer.empty', {})
   const blocks: string[] = []
-  if (ask?.unsaved) blocks.push([text.lost, ...ask.questions.flatMap((question) => lostLines(question, answerOf(question)))].join('\n'))
+  if (ask?.unsaved) blocks.push([LOST_LINE[language], ...ask.questions.flatMap((question) => lostLines(question, answerOf(question)))].join('\n'))
   // A question left unanswered stays as its bare line, so the session knows it was skipped, not lost (BTN-1778).
   else if (answered.length > 0) blocks.push(ask!.questions.map((question) => givenLine(question, answerOf(question))).join('\n'))
-  if (comment !== '') blocks.push(comment)
-  if (reply.files.length > 0) blocks.push([text.files, ...reply.files.map((file) => `- ${file}`)].join('\n'))
+  if (comment !== '') blocks.push(ask !== null && startsAsAnswer(comment, ask) ? `\\${comment}` : comment)
+  if (reply.files.length > 0) blocks.push([FILES_HEAD[language], ...reply.files.map((file) => `- ${file}`)].join('\n'))
   return blocks.join('\n\n') + '\n'
 }
+
+const isAnswerTo = (line: string, ask: Ask): boolean =>
+  ask.questions.some(({ question }) => {
+    const head = `- "${oneLine(question)}"`
+    return line === head || line.startsWith(`${head} → `)
+  })
+
+const UNGUARDED = /^\\*/
+
+/** Whether the user's words start with what would be read back as their answer: such words go behind a backslash. */
+const startsAsAnswer = (words: string, ask: Ask): boolean => isAnswerTo(words.replace(UNGUARDED, '').split('\n')[0]!.trim(), ask)
 
 /** A lost question: its answer line and the descriptions of the options it chose, or the question alone when unanswered. */
 function lostLines(question: AskQuestion, answer: string): string[] {
@@ -210,28 +217,6 @@ export interface ReplyParts {
   files: string[]
 }
 
-/** The lines reply prompts carried before they were cut down to the answers (BTN-182): read back from old transcripts. */
-const LEGACY = {
-  intros: [
-    'Ответ пользователя со страницы Even Keel.',
-    'Ответ пользователя комментарием в трекере.',
-    "The user's reply from the Even Keel page.",
-    "The user's reply as a comment in the tracker.",
-  ],
-  asked: [
-    'Твой вызов AskUserQuestion выше остался без ответа в самом инструменте: сессию остановили и продолжили, чтобы передать ответ. Если вызов завершился ошибкой или прерыванием — это из-за остановки, ответ ниже.',
-    'Your AskUserQuestion call above got no answer in the tool itself: the session was stopped and resumed to pass the answer on. If the call ended in an error or an interruption, that is the stop; the answer is below.',
-  ],
-  /** Followed by the questions with numbered options, up to a blank line. */
-  lost: [
-    'Ты задал пользователю вопрос через AskUserQuestion. Чтобы передать ответ, сессию остановили и продолжили, а сообщение с вызовом CLI записать не успел: выше нет ни вызова, ни текста, который ты написал перед ним. Вот что ты спросил, ответ ниже.',
-    'You asked the user a question through AskUserQuestion. To pass the answer on, the session was stopped and resumed, and the CLI had not saved the message with the call: neither the call nor the text you wrote before it is in the conversation. Here is what you asked, the answer is below.',
-  ],
-  comments: ['Комментарий пользователя:', "The user's comment:"],
-}
-const SERVICE_LINES = new Set([...LEGACY.intros, ...LEGACY.asked, ...LEGACY.comments, ...Object.values(TEXTS).map((text) => text.lost)])
-const LEGACY_LOST = new Set(LEGACY.lost)
-const FILES_HEADS = new Set(Object.values(TEXTS).map((text) => text.files))
 const ANSWER_LINE = /^- "(.+)"(?: → (.*))?$/
 /** A file a Claude session got attached by the CLI (BTN-2102): `@"path"` in place of the bare path. */
 const MENTION = /^@"(.+)"$/
@@ -252,18 +237,19 @@ export function mapReplyFiles(prompt: string, line: (file: string) => string): s
 
 /**
  * The parts of a reply prompt, old or new: the answers to `ask` (to a lost question, which the transcript lacks, by
- * any answer line), the files and the rest as the user's own words. Answer lines count only once a question is known.
+ * any answer line), the files and the rest as the user's own words. The lines around the words are looked for only
+ * above them, and the answers end at a blank line: the same lines further down are what the user pasted (BTN-2384).
  */
 export function replyParts(prompt: string, ask: Ask | null): ReplyParts {
-  const lines = prompt.replace(/\r\n/g, '\n').split('\n')
-  const marked = lines.some((line) => SERVICE_LINES.has(line.trim()) || LEGACY_LOST.has(line.trim()))
-  const heads = ask?.questions.map((question) => `- "${oneLine(question.question)}"`) ?? []
-  const isAnswer = (line: string) => (ask === null ? marked && ANSWER_LINE.test(line) : heads.some((head) => line === head || line.startsWith(`${head} → `)))
-  const answers: AskAnswers = ask === null ? {} : answersIn(prompt, ask)
+  const given: string[] = []
   const files: string[] = []
   const kept: string[] = []
   let skipping: 'files' | 'answer' | 'asked' | 'asked-gap' | null = null
-  for (const line of lines) {
+  let above = true
+  let marked = false
+  let answered = false
+  const isAnswer = (line: string) => (ask === null ? marked && ANSWER_LINE.test(line) : isAnswerTo(line, ask))
+  for (const line of prompt.replace(/\r\n/g, '\n').split('\n')) {
     const bare = line.trim()
     if (skipping === 'files' && bare.startsWith('- ')) {
       const file = bare.slice(2)
@@ -277,15 +263,30 @@ export function replyParts(prompt: string, ask: Ask | null): ReplyParts {
       continue
     }
     skipping = null
-    if (LEGACY_LOST.has(bare)) skipping = 'asked-gap'
-    else if (FILES_HEADS.has(bare)) skipping = 'files'
-    else if (isAnswer(bare)) {
+    if (FILES_HEADS.has(bare)) skipping = 'files'
+    else if (bare === '') {
+      answered ||= given.length > 0
+      kept.push(line)
+    } else if (above && LEGACY_LOST.has(bare)) {
+      marked = true
+      skipping = 'asked-gap'
+    } else if (above && SERVICE_LINES.has(bare)) marked = true
+    else if (above && !answered && isAnswer(bare)) {
       skipping = 'answer'
-      const [, question, answer] = ANSWER_LINE.exec(bare)!
-      if (ask === null && answer !== undefined) answers[question!] = answer.trim()
-    } else if (!SERVICE_LINES.has(bare)) kept.push(line)
+      given.push(bare)
+    } else {
+      kept.push(above && bare.startsWith('\\') && isAnswer(bare.replace(UNGUARDED, '')) ? line.replace('\\', '') : line)
+      above = false
+    }
   }
-  return { answers, text: promptText(kept.join('\n')), files }
+  return { answers: ask === null ? answersOf(given) : answersIn(given.join('\n'), ask), text: promptText(kept.join('\n')), files }
+}
+
+function answersOf(lines: string[]): AskAnswers {
+  return Object.fromEntries(lines.flatMap((line): [string, string][] => {
+    const [, question, answer] = ANSWER_LINE.exec(line)!
+    return answer === undefined ? [] : [[question!, answer.trim()]]
+  }))
 }
 
 /**

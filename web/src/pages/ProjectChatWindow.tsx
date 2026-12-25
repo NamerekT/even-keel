@@ -4,6 +4,7 @@ import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { idleBeforePrompt } from '../../../src/sessions/boot.js'
 import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { guardWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { SessionView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
@@ -104,7 +105,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
       known={{ agent: chat.agent, model: chat.model, ...(chat.modelTitle === undefined ? {} : { modelTitle: chat.modelTitle }), effort: chat.effort, branch: project?.git ? (branch === undefined ? project.branch : branch.current) : null }}
       blank={chat.sessionId === null ? t.chats.window.blank : undefined}
       initialPrompt={(chat.state === 'starting' || chat.state === 'working') && chat.last?.from === 'user' ?
-        { kind: 'prompt', at: chat.last.at, text: chat.last.text } : undefined}
+        { kind: 'prompt', at: chat.last.at, text: guardWords(chat.last.text) } : undefined}
       rename={rename}
       accountQuiet={chatTone(chat.state) === 'idle'}
       onOtherAccount={() => onAct(chat, 'continue')}
@@ -256,7 +257,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const siteHint = parts.siteHint !== null && chat.packages?.[parts.siteHint.name] === true ? null : parts.siteHint
   // A first message the session never got goes again in place of the reply, which the server decides (EKR-200).
   const goOn = async () => {
-    const shown = chat.unsent === true && chat.last?.from === 'user' ? chat.last.text : CHAT_CUT_OFF_REPLY
+    const shown = chat.unsent === true && chat.last?.from === 'user' ? guardWords(chat.last.text) : CHAT_CUT_OFF_REPLY
     const { retract } = parts.onSent(sentLine(null, {}, shown, []), [], false)
     const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId, goOn: true }), false, true)
     if (ok) {
