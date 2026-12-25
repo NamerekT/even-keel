@@ -204,6 +204,8 @@ export class SiteTab {
     if (on) return this.park()
     this.parked?.end()
     this.parked = null
+    // Back before the person, it drops the theme of who watched it elsewhere.
+    void this.agent.tab?.tab.paint(null)
   }
 
   /** It is drawn out of sight: its place in the window is empty meanwhile. */

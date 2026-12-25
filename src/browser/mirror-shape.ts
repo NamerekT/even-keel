@@ -4,11 +4,15 @@
  */
 import type { Box } from './place.js'
 
-/** What the viewers of a tab want of it: `full` — the mirror whole once more, for one who joins or fell behind. */
+/**
+ * What the viewers of a tab want of it: `full` — the mirror whole once more, for one who joins or fell behind; `dark` —
+ * the theme of the page they look on, the one of who came or switched last (BTN-2441), none — the tab keeps its own.
+ */
 export interface Cast {
   picture: boolean
   mirror: boolean
   full?: boolean
+  dark?: boolean
 }
 
 export const PICTURE: Cast = { picture: true, mirror: false }

@@ -64,6 +64,14 @@ BTN-2390. A link with `target=_blank` and `window.open` both make a tab `popup-N
 - **`opener`** says whose doing it was: `person` within the time a page's act counts as theirs (`persons`, `gate.ts`), otherwise `agent`, a page that did it by itself too; `null` for a tab no page opened.
 - **Past the limit** (`TABS_EACH`, 8 a session) the new tab is closed at once. The agent hears it in its answer, the person as `PageState.failed` with `browser.popupFull`, on the tab whose page tried. It goes with the person's next act there or once a tab is closed, not with the key or the button let go.
 
+## The theme
+
+BTN-2441. A site answers `prefers-color-scheme` with the theme of the Even Keel page its tab is watched on, the system's resolved one when the choice there is the system's. The page says it as it connects (`?theme=dark|light`) and at each switch (`theme` of `POST /api/tab/input`); it goes on in `Cast.dark`, so a machine or an app older than this passes it by. `Browsers` sets it with `emulateMedia`, without a reload, and what was typed stays.
+
+- **Of two viewers** the one who came or switched last wins; one who leaves changes nothing (`TabWatches`), or the site would blink between the two.
+- **A tab nobody watches** takes the project's last theme: a new one, a popup, the agent's. The file `theme` in the profile keeps it over a restart; before the first viewer the site is light. So the agent's `tab_shot` is in that theme too, and `tab_grid` with `theme` shows either.
+- A site with no dark theme stays as it is: no colour is inverted.
+
 ## Who may look
 
 `tabPlace` (`src/service/tab-place.ts`) answers before the first frame, by the rule of the session's chat: the session is one Even Keel started, of a task not closed or of a project chat; otherwise `answer.closed` or `browser.noSession`. The request itself passes the page's guard. The input is taken only from the device that opened the watch. A device signed out loses its stream with its events (`EventHub.alongside`).
@@ -83,7 +91,7 @@ BTN-2316: `Picker` (`src/browser/picker.ts`), `openField`, `OFFERS` and `PICK` (
 
 ## The page's module
 
-`watchTab({session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState})` gives `{input, give, retry, close}`; with `onMirror` it asks for the mirror, and `onFrame` then gets only the frames with a part that no markup shows; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+`watchTab({session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState, dark})` gives `{input, give, theme, retry, close}`; with `onMirror` it asks for the mirror, and `onFrame` then gets only the frames with a part that no markup shows; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 

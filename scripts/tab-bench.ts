@@ -23,7 +23,8 @@ const caller = { project: 'bench', task: 'ABC-5' }
 
 const SHOP = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shop bench</title>
 <style>body{font:16px system-ui,sans-serif;margin:24px;background:#f6f5f1;color:#222}input,select,textarea,button{font:inherit;padding:6px 10px;margin:4px 0}
-label{display:block}#wide{height:1400px;background:linear-gradient(#e8f0ec,#c9dbd3)}#log{position:fixed;right:8px;top:8px;width:220px;font:12px monospace;white-space:pre-wrap}</style>
+label{display:block}#wide{height:1400px;background:linear-gradient(#e8f0ec,#c9dbd3)}#log{position:fixed;right:8px;top:8px;width:220px;font:12px monospace;white-space:pre-wrap}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#14211c;color:#e6e6e6}#wide{background:linear-gradient(#1b2b25,#10201a)}a{color:#8fd3bd}}</style>
 <h1>Shop</h1><p id="text">Lamp for the desk, 680, in stock.</p>
 <label>Name <input id="name"></label><label>Password <input id="password" type="password"></label>
 <label>Colour <select id="colour"><option>White<option>Black<option>Green</select></label>

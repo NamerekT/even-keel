@@ -9,7 +9,7 @@ import type { TabInput } from '../../../src/browser/tab-input.js'
  *
  * The app is built with what this file imports and without the service's packages: nothing here may lead to `src/notice/`.
  */
-export type AppAbility = 'notify' | 'tabs' | 'agentTabs'
+export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme'
 
 export interface AppNotification {
   title: string
@@ -122,6 +122,8 @@ export interface EvenKeelApp {
   readonly tabs?: AppTabs
   /** With the ability `agentTabs`. */
   readonly agentTabs?: AgentTabs
+  /** With the ability `theme`: the person's choice of the page's theme, which the app's own tabs take too (BTN-2441). */
+  theme?(choice: 'system' | 'light' | 'dark'): void
 }
 
 declare global {

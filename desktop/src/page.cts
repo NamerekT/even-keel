@@ -37,6 +37,7 @@ if (location.origin === args.hub) {
         agent({ do: 'list' })
       },
     },
+    theme: (choice) => ipcRenderer.send('page:theme', choice),
   }
   contextBridge.exposeInMainWorld('evenKeelApp', app)
 

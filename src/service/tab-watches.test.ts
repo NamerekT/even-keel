@@ -412,4 +412,25 @@ describe('the mirror of a watched tab (BTN-2369)', () => {
     page.leave()
     expect(await watches.asset(page.assets(), 'a.png')).toBeUndefined()
   })
+
+  it('asks for the theme of the page that came last or switched its own, and keeps it when one leaves (BTN-2441)', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const [one, two] = [viewer(), viewer()]
+    await watches.watch(watched, one, { dark: true })
+    const leave = await watches.watch(watched, two, { dark: false })
+    expect(seen.casts.map((cast) => cast?.dark)).toEqual([true, false])
+    leave()
+    expect(seen.casts).toHaveLength(2)
+    watches.take(one.ids[0]!, undefined, { dark: true })
+    watches.take(one.ids[0]!, undefined, { dark: true })
+    expect(seen.casts.slice(2)).toEqual([{ picture: true, mirror: false, dark: true }])
+  })
+
+  it('has the theme there before the first batch of the mirror', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    await watches.watch(watched, viewer(), { mirror: true, dark: true })
+    expect(seen.casts).toEqual([{ picture: false, mirror: false, dark: true }, { picture: false, mirror: true, full: true, dark: true }])
+  })
 })

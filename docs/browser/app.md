@@ -98,6 +98,7 @@ In a browser or on a phone the person of that app sees the tab live and works in
 - **The files the page gave** are on the app's computer and are not offered elsewhere.
 - **The marks of a chat** are kept apart by who watches (`Places`), so one who leaves takes only their own.
 - **While a picture of the tab goes elsewhere** the agent's pointer and the marks are not drawn in the site; the mirror needs no pictures for most pages, and then they stay.
+- **The theme** ([live.md](live.md#the-theme)). A tab of the app follows the app: its page tells the choice (`evenKeelApp.theme`, the ability `theme`) and the app sets `nativeTheme.themeSource`, for the sessions' tabs and the person's own alike. Only a tab out of sight takes the theme of who watches it elsewhere (`BrowsersDeps.paints`), and drops it on coming back into view; parked again, it has the app's until that viewer switches or another comes.
 
 ## What stands where
 

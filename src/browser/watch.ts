@@ -36,15 +36,17 @@ export interface WatchOptions {
   hidden?: Hidden
   /** `before` gives the page its size itself. */
   sized?: boolean
+  /** Gives the page the theme of who looks at it (`Cast.dark`), before anything is taken of it. */
+  paint?: (dark: boolean) => Promise<void>
 }
 
 /**
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false }: WatchOptions = {}): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, paint }: WatchOptions = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, paint)
   try {
     await watched.start(cast)
   } catch (error) {
@@ -85,6 +87,7 @@ class WatchedPage implements PageChannel {
     private readonly before: Before,
     private readonly hidden: Hidden | undefined,
     private readonly sized: boolean,
+    private readonly paint: WatchOptions['paint'],
   ) {
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
@@ -140,8 +143,9 @@ class WatchedPage implements PageChannel {
   private recast(next: Cast): Promise<void> {
     const done = this.casting.then(async () => {
       if (this.closed) return
-      const { full, ...want } = next
+      const { full, dark, ...want } = next
       this.want = want
+      if (dark !== undefined) await this.paint?.(dark)
       if (want.mirror && this.mirror === undefined) {
         const mirror = new Mirror(this.page, this.cdp, this.hidden, {
           batch: (batch) => this.sink.mirror?.(batch) ?? Promise.resolve(),

@@ -128,6 +128,11 @@ export class SiteTabs {
     return [...this.live].find(({ named }) => named?.tab === asked)?.tab.resized(size) ?? false
   }
 
+  /** `BrowsersDeps.paints`: one on view here follows the app's theme. */
+  paints(asked: Tab): boolean {
+    return [...this.live].find(({ named }) => named?.tab === asked)?.tab.rests ?? false
+  }
+
   /** The tabs of the sessions, by `agentTabId`. */
   agents(): string[] {
     return [...new Set([...this.live].filter(({ named }) => named !== null).map(({ tab }) => tab.id))]

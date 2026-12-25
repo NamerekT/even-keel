@@ -158,6 +158,7 @@ function start(): void {
     context: (place, downloads) => siteTabs.context(place, downloads),
     came: (tab) => siteTabs.came(tab),
     resize: (tab, size) => siteTabs.resize(tab, size),
+    paints: (tab) => siteTabs.paints(tab),
     list: (page) => sendList(page, siteTabs.agents()),
   })
 
@@ -194,6 +195,10 @@ function start(): void {
   ipcMain.on('page:tabs', (event, ask: TabsAsk) => fromHub(event) && siteTabs.handle(event.sender, ask))
   ipcMain.on('page:agent', (event, ask: AgentAsk) => fromHub(event) && agentEnd.handle(event.sender, ask))
   ipcMain.handle('page:tabs-sign-out', (event, project: unknown) => fromHub(event) && siteTabs.signOut(project))
+  // The app's own tabs answer a site with this one (BTN-2441).
+  ipcMain.on('page:theme', (event, choice: unknown) => {
+    if (fromHub(event) && (choice === 'system' || choice === 'light' || choice === 'dark')) nativeTheme.themeSource = choice
+  })
   ipcMain.on('page:language', (event, lang: unknown) => {
     if (!fromHub(event) || (lang !== 'en' && lang !== 'ru') || lang === settings.current.language) return
     settings.save({ language: lang })

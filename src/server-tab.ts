@@ -103,7 +103,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
           response.end()
         },
       },
-      { ...(device !== undefined && { device }), gone: gone.signal, mirror: search.get('as') === 'mirror' },
+      { ...(device !== undefined && { device }), gone: gone.signal, mirror: search.get('as') === 'mirror', ...darkOf(search.get('theme')) },
     )
     if (gone.signal.aborted) leave()
   } catch (error) {
@@ -112,15 +112,19 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
   }
 }
 
+/** The theme the page names; nothing for a page that names none. */
+const darkOf = (theme: unknown): { dark?: boolean } => (theme === 'dark' || theme === 'light' ? { dark: theme === 'dark' } : {})
+
 async function takeInput(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
-    const { watch, ack, drawn, input } = await readJsonBody(request, MAX_INPUT_BYTES)
+    const { watch, ack, drawn, theme, input } = await readJsonBody(request, MAX_INPUT_BYTES)
     const id = textOf(watch, 'watch')
     const batch = input === undefined ? undefined : inputsOf(input)
     if (input !== undefined && batch === undefined) throw fail('request.required', { field: 'input' })
     if (ack !== undefined && typeof ack !== 'number') throw fail('request.required', { field: 'ack' })
     if (drawn !== undefined && typeof drawn !== 'number') throw fail('request.required', { field: 'drawn' })
-    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...(batch !== undefined && { input: batch }) })
+    if (theme !== undefined && darkOf(theme).dark === undefined) throw fail('request.required', { field: 'theme' })
+    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...darkOf(theme), ...(batch !== undefined && { input: batch }) })
     sendJson(response, 200, taken ? {} : { gone: true })
   } catch (error) {
     sendFailure(response, error)

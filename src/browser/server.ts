@@ -70,7 +70,7 @@ export const BROWSER_TOOLS: ToolSpec[] = [
   },
   {
     name: 'tab_shot',
-    description: 'A picture of the visible part of the tab, for how it looks: it costs far more than the list.',
+    description: 'A picture of the visible part of the tab, for how it looks: it costs far more than the list. It is in the dark or light theme of the Even Keel page it was last watched on (light before that); both at once: tab_grid with theme.',
     inputSchema: {
       type: 'object',
       properties: { on: { type: 'string', description: 'only this element: a ref or a selector' }, full: { type: 'boolean', description: 'the whole page' }, tab: tabField },

@@ -45,6 +45,8 @@ The page is drawn by your own browser, so its text is sharp, and you scroll it a
 
 The page is as wide as the panel. Drag the panel's edge, and the page takes the new size once you let go, so a narrow panel shows how it looks on a phone.
 
+It is also in your theme: a site that has a dark one shows it while Even Keel is dark, and changes with it, keeping what you typed. A site without one stays as it is. The session sees the page in the same theme.
+
 A tab is called by the name you or the session gave it, or else by the page's title. Double-click the name, or press F2 on it, to give it your own; an empty name brings the title back.
 
 ## Taking the page over

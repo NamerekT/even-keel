@@ -51,6 +51,8 @@ export interface AgentTabsDeps {
   carry: CarryTab
   /** `BrowsersDeps.resize`. */
   resize(tab: Tab, size: { width: number; height: number }): boolean
+  /** `BrowsersDeps.paints`. */
+  paints(tab: Tab): boolean
   /** A tab has its name. */
   came(tab: AgentTab): void
   log(line: string): void
@@ -270,6 +272,7 @@ export class AgentTabs {
       engine: { ready: async () => '', want: () => {}, problem: () => undefined, installed: () => 'the app', close: async () => {} },
       context: (project, downloadsPath) => this.deps.context({ machine: id, project }, downloadsPath),
       resize: (tab, size) => this.deps.resize(tab, size),
+      paints: (tab) => this.deps.paints(tab),
       onTab: (caller, tab, tabs) => {
         const machine = this.machines.get(id)
         if (machine === undefined) return

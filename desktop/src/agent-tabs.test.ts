@@ -121,6 +121,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
         sizes.push(`${width}x${height}`)
         return takesSize
       },
+      paints: () => false,
       log: () => {},
     })
   })

@@ -41,7 +41,7 @@ function hub() {
       out.error(new DOMException('aborted', 'AbortError'))
     })
     streams.push(stream)
-    expect(path).toMatch(/^\/api\/tab\/watch\?session=s1&tab=main(&as=mirror)?$/)
+    expect(path).toMatch(/^\/api\/tab\/watch\?session=s1&tab=main(&as=mirror)?(&theme=(dark|light))?$/)
     paths.push(path)
     return new Response(body)
   }) as typeof fetch
@@ -79,7 +79,7 @@ describe('watchTab', () => {
     shown = next
     document.dispatchEvent(new Event('visibilitychange'))
   }
-  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror'> = {}) {
+  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror' | 'dark'> = {}) {
     watch = watchTab({
       session: 's1',
       tab: 'main',
@@ -148,6 +148,25 @@ describe('watchTab', () => {
     await settle()
     expect(parts.at(-1)).toBe('none')
     expect(at.posts).toHaveLength(2)
+  })
+
+  it("says the page's theme as it connects, and each switch of it (BTN-2441)", async () => {
+    const at = hub()
+    const tab = await open(at, { dark: true })
+    expect(at.paths).toEqual(['/api/tab/watch?session=s1&tab=main&theme=dark'])
+    tab.theme!(true)
+    tab.theme!(false)
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w1', theme: 'light' }])
+    at.streams[0]!.end()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(at.paths.at(-1)).toBe('/api/tab/watch?session=s1&tab=main&theme=light')
+    // Switched while connecting: told once the watch has its id.
+    at.posts.length = 0
+    tab.theme!(true)
+    at.streams[1]!.record({ watch: 'w2' })
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w2', theme: 'dark' }])
   })
 
   it('sends the input in order, one post at a time, the moves in between merged', async () => {
