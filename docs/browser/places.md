@@ -80,7 +80,7 @@ picture: page-1f0c….jpg, among the files of this message
 </page-note>
 ```
 
-An area has `inside:` with a line a thing in place of `on`, `role` and `text`. The page's words stand on one line each and with `<` as `&lt;`, so no text of a page can close the note. `noteParts` reads the notes back for the feed, `plainNotes` gives the person's words alone for a list of chats, a copy and a tip.
+An area has `inside:` with a line a thing in place of `on`, `role` and `text`. The page's words stand on one line each and with `<` as `&lt;`, so no text of a page can close the note. A `<page-note>` the person pasted stands behind a backslash and stays their text ([messages.md](../sessions/messages.md#the-reply-replyprompt-btn-182), BTN-2384). `noteParts` reads the notes back for the feed, `plainNotes` gives the person's words alone for a list of chats, a copy and a tip.
 
 ### An area of a picture or a video
 

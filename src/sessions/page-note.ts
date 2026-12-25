@@ -1,4 +1,5 @@
 import type { Box, TabPlace } from '../browser/place.js'
+import { ownWords } from './own-words.js'
 
 /**
  * A place of a browser page (BTN-2222), or of a picture or a video of the chat (BTN-2388), that a person points at, as
@@ -40,7 +41,7 @@ export const PERSONS_TAB = "the person's own, out of reach of your browser tools
 
 export type NotePart = { note: PageNote } | { text: string }
 
-const NOTE = /<page-note n="(\d+)"(?: shot="([^"]*)")?>\n([\s\S]*?)\n<\/page-note>/g
+const NOTE = /^<page-note n="(\d+)"(?: shot="([^"]*)")?>\n([\s\S]*?)\n<\/page-note>/gm
 
 const NO_PICTURE = { secret: 'none, a password was in view', failed: 'none, it could not be taken' }
 
@@ -86,12 +87,15 @@ export function pageNote(n: number, { tab, place, shot }: PageNoteSource): strin
   ].join('\n')
 }
 
-/** A message cut at its notes; the blank lines around one go with it. */
+/**
+ * A message cut at its notes, the rest in the person's words (`ownWords`); the blank lines around a note go with it.
+ * A note the person pasted is among their words.
+ */
 export function noteParts(message: string): NotePart[] {
   const parts: NotePart[] = []
   let from = 0
   const words = (to: number) => {
-    const text = message.slice(from, to)
+    const text = ownWords(message.slice(from, to))
     if (parts.length === 0 && to === message.length) parts.push({ text })
     else if (text.trim() !== '') parts.push({ text: text.replace(/^\n+|\n+$/g, '') })
   }
@@ -109,7 +113,7 @@ export function noteParts(message: string): NotePart[] {
 /** The message in the person's words, for where it is only told of: a list of chats, a copy, a tip. */
 export function plainNotes(message: string): string {
   const parts = noteParts(message)
-  if (!parts.some((part) => 'note' in part)) return message
+  if (!parts.some((part) => 'note' in part)) return ownWords(message)
   let text = ''
   let bare: string | null = null
   for (const part of parts) {

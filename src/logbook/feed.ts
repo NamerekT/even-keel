@@ -1,3 +1,4 @@
+import { ownWords } from '../sessions/own-words.js'
 import type { FeedExtras, FeedLine, SubagentFeed } from '../sessions/transcript.js'
 
 /** The most a find answer lists unless asked otherwise. */
@@ -33,9 +34,9 @@ export const ownLines = (lines: readonly FeedLine[]): FeedLine[] => lines.filter
 export function lineText(line: FeedLine): string {
   switch (line.kind) {
     case 'prompt':
-      return `you: ${line.text}`
+      return `you: ${ownWords(line.text)}`
     case 'answer': {
-      if (line.text.trim() !== '' || line.answers === undefined) return `you: ${line.text}`
+      if (line.text.trim() !== '' || line.answers === undefined) return `you: ${ownWords(line.text)}`
       const picked = Object.entries(line.answers.answers).map(([question, answer]) => `${question} → ${answer}`)
       return `you: ${picked.join('; ')}`
     }

@@ -68,7 +68,7 @@ const IDS: Record<Language, string> = {
   ru: 'Номер у сообщения — служебная метка Even Keel, а не счёт: номера идут не подряд, и пропуск в номерах не значит, что сообщение потерялось.',
 }
 
-const MARK = /<even-keel-message id="(\d+)">\n([\s\S]*?)\n<\/even-keel-message>/g
+const MARK = /^<even-keel-message id="(\d+)">\n([\s\S]*?)\n<\/even-keel-message>/gm
 
 /** The handoff note of a task (`noteFileOf`), for a `/handoff` among the messages; absent — the shared one. */
 export type NoteOf = (task: string) => string

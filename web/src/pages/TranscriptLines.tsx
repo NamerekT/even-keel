@@ -269,7 +269,7 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
     </div>
   ) : (
     <span className="transcript__plain bubble__text">
-      <RefText text={text} />
+      <RefText text={read} />
     </span>
   )
   return (

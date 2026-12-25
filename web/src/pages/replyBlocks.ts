@@ -1,5 +1,6 @@
 import { anchorOf, type TabPlace } from '../../../src/browser/place.js'
 import { mediaNote, pageNote, PERSONS_TAB, type MediaPlace } from '../../../src/sessions/page-note.js'
+import { guardWords } from '../../../src/sessions/own-words.js'
 import { isAppTab, isMedia, type TabMedia } from './chatTabs.js'
 import { quoteBlock } from './chatQuote.js'
 
@@ -84,9 +85,12 @@ export function withShots(blocks: readonly ReplyBlock[], files: readonly File[])
   return { blocks: whole, rest }
 }
 
-/** The message as the session gets it: the field's text, then each block as a quote or a place with its reply under it. */
+/**
+ * The message as the session gets it: the field's text, then each block as a quote or a place with its reply under it.
+ * The person's words are guarded, so a place in the message is always one the page put there.
+ */
 export function messageText(text: string, blocks: readonly ReplyBlock[]): string {
-  if (blocks.length === 0) return text
+  if (blocks.length === 0) return guardWords(text)
   const numbers = numbersOf(blocks)
   const head = (block: ReplyBlock) => {
     if (!isPlace(block)) return quoteBlock(block.quote) ?? ''
@@ -94,7 +98,7 @@ export function messageText(text: string, blocks: readonly ReplyBlock[]): string
     const shot = block.shot === undefined ? null : nameOf(block)
     return block.kind === 'media' ? mediaNote(n, block.on, shot) : pageNote(n, { tab: isAppTab(block.tab.ref) ? PERSONS_TAB : block.tab.ref, place: block.on, shot })
   }
-  return [text.trim(), ...blocks.flatMap((block) => [head(block), block.reply.trim()])].filter(Boolean).join('\n\n')
+  return [guardWords(text.trim()), ...blocks.flatMap((block) => [head(block), guardWords(block.reply.trim())])].filter(Boolean).join('\n\n')
 }
 
 /** The blocks of a stored draft; what is no whole block is left out. */
