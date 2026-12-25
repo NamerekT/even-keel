@@ -250,6 +250,8 @@ export class SiteTabs {
     return {
       action: 'allow',
       outlivesOpener: true,
+      // Its page is made before `openBy`, whose preferences come too late for this one.
+      overrideBrowserWindowOptions: { webPreferences: { nodeIntegrationInSubFrames: true } },
       createWindow: (options) => {
         const { webContents } = options as { webContents?: WebContents }
         return this.openBy(by, disposition === 'background-tab', webContents === undefined ? url : null, webContents).contents
@@ -294,6 +296,8 @@ export class SiteTabs {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      // Only the preload of `SiteSessions` in every frame, not Node: the pages are sandboxed.
+      nodeIntegrationInSubFrames: true,
       focusOnNavigation: false,
       // The session's code answers a dialog of the site, as on its machine; a native one would wait for the person.
       ...(agent && { disableDialogs: true, backgroundThrottling: false }),

@@ -59,6 +59,6 @@ it('keeps what the installer was made of in latest.yml', () => {
 })
 
 it('takes no test and no text of the service for a change of the app', () => {
-  const paths = ['desktop/src/main.ts', 'desktop/src/hub.test.ts', 'src/notice/en.ts', 'src/notice/en-notify.ts', 'src/notice/notice.ts', 'src/browser/engine.ts']
+  const paths = ['desktop/src/main.ts', 'desktop/src/hub.test.ts', 'desktop/src/site-passkeys.fixture.ts', 'src/notice/en.ts', 'src/notice/en-notify.ts', 'src/notice/notice.ts', 'src/browser/engine.ts']
   expect(paths.filter(isSource)).toEqual(['desktop/src/main.ts', 'src/notice/notice.ts', 'src/browser/engine.ts'])
 })

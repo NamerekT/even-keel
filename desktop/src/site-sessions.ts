@@ -107,6 +107,7 @@ export class SiteSessions {
 
   private guard(made: Session, project: string, addresses: Pick<Addresses, 'placeOf'>): void {
     made.setUserAgent(siteAgent(this.deps.agent()))
+    made.registerPreloadScript({ type: 'frame', filePath: join(import.meta.dirname, 'site.cjs') })
     made.setPermissionRequestHandler((contents, permission, answer, details) => {
       const things = thingsAsked(permission, 'mediaTypes' in details ? details.mediaTypes : [])
       const tab = this.deps.tabOf(contents)

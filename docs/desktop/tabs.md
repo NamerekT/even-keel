@@ -29,6 +29,7 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 | `site-tab.ts` | `SiteTab`: one site in a view, its state told as a watched tab of a session is, its places and pictures |
 | `stage.ts` | `Stage`: the hub's page and the tab on view in one window, which of them is on top, the mouse and the focus between them |
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
+| `site.cts` | the preload of every page and frame of a site: the answers about passkeys |
 | `mark-layer.ts` | what draws the marks inside the site |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
 | `agent-*.ts`, `parked.ts`, `presence.ts` and others | the sessions' tabs: [`browser/app.md`](../browser/app.md#what-stands-where) |
@@ -78,6 +79,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **Links of other programs**: only `mailto:` and `tel:` are handed to the system.
 - **`beforeunload`** asks in a dialog of the app.
 - **The user agent** is a plain Chromium's (`siteAgent`): some sign-ins refuse Electron's.
+- **Passkeys** (BTN-2446): the site's button opens the system's window, and the person confirms, in a session's tab too. The quiet request at load (`mediation: 'conditional'`), which in Chrome only hints at a passkey in the login field, is answered as not there (`isConditionalMediationAvailable`, `conditionalGet`), and one asked all the same waits until the site aborts it. Electron says it can and opens the window by itself instead, and the button then fails. The answers are changed by the preload `site.cts`, the only code of ours in the site's own world.
 
 ## Traps
 
@@ -90,6 +92,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **A quit destroys the window first and the sites in it after.** Whatever a site's end does then must not touch the window: the error opened Electron's box, and the process stayed behind it (BTN-2420). So `Stage` lets go of its views at `closed`.
 - **Before the person's answer `navigator.permissions.query` says `denied`**: the check handler knows only yes and no, never `prompt`. The use of a device comes as a request whatever the check said, so a site that simply asks works; one that looks at the state first may say "blocked" and never ask. The way round is "Open in your browser".
 - **Never answer the check with a yes before the person has.** With it WebRTC gives the site the computer's real addresses in its network instead of mDNS names, and the names of the audio devices are open to it.
+- **A preload reaches the frames of a site only with `nodeIntegrationInSubFrames`**, which gives a sandboxed page no Node. A popup takes it from `overrideBrowserWindowOptions` alone: its page is made before our `preferences`, and without it the popup's own page had the preload and its frames had not.
 - **A location needs a source.** On Linux the question works and the position does not come ("Failed to query location from network service"): Electron asks for a `GOOGLE_API_KEY`, which the app has not. Windows should take it from the system's own service ([not verified](../unverified/platforms.md#a-real-camera-microphone-and-location-in-the-apps-tabs-btn-2416)).
 
 ## Seeing it
