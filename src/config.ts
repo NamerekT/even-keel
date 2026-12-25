@@ -101,6 +101,8 @@ export interface EvenKeelConfig {
   hiddenSkills: string[]
   /** The words on a button of a foreign site that wait for a person's yes in the sessions' browser (`browser.risky`). */
   browserRisky: string[]
+  /** A foreign site waits for a person's yes before the sessions' browser opens it (`browser.askForeign`). */
+  browserAskForeign: boolean
   /** The prompt cache TTL of chain sessions (`promptCacheTtl`); null leaves the CLI's own choice. A project's own goes over it. */
   cacheTtl: CacheTtl | null
   /** The cache trial (BTN-1412, by hand): a numbered Claude chain task's lifetime is its number's variant (`trialTtl`), not `cacheTtl`. */
@@ -381,6 +383,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     promptLanguage: promptLanguage(shared),
     hiddenSkills: shared.hiddenSkills as string[],
     browserRisky: shared['browser.risky'] as string[],
+    browserAskForeign: shared['browser.askForeign'] as boolean,
     protection: shared.protection as Protection,
     cacheTtl: shared.cacheTtl as CacheTtl | null,
     cacheTrial: shared.cacheTrial as boolean,

@@ -33,7 +33,7 @@ A tab of a session may stand in the person's desktop app instead of the headless
 One whole call of a tool travels, never a single touch of the page:
 
 - **The machine**: `BrowserRoad` (`src/browser/road.ts`) on the session's machine asks the hub by the road of the gateway (`end.mcp`, path `/browser-app/<project>`), where the hub knows the machine and its projects.
-- **The hub**: `Apps` (`src/service/apps.ts`) remembers which app has the tab, by the machine, the task or chat, and the tab's name, so another session does not get it. It adds what the project allows: its sites, the risky words, unattended mode and Even Keel's own addresses.
+- **The hub**: `Apps` (`src/service/apps.ts`) remembers which app has the tab, by the machine, the task or chat, and the tab's name, so another session does not get it. It adds what the project allows: its sites, the question about foreign ones, the risky words, unattended mode and Even Keel's own addresses.
 - **The app**: `AgentTabs` (`desktop/src/agent-tabs.ts`) runs the same `src/browser/` code beside the tab: the steps, the lists, the gate, the consents and the hiding of passwords have no second copy.
 
 What goes along with it:

@@ -22,7 +22,7 @@ const state = {
   hotkeys: {},
   profiles: { profiles: [], kinds: [] },
   trackers: [{ projects: ['p-abc'], searches: true }, { projects: ['p-xyz'] }],
-  config: { feeds: {}, projects: { 'p-abc': { name: 'Storefront', repo: '/example/abc' }, 'p-xyz': { name: 'Warehouse', repo: '/example/xyz' } } },
+  config: { feeds: {}, shared: { browserAskForeign: false }, projects: { 'p-abc': { name: 'Storefront', repo: '/example/abc' }, 'p-xyz': { name: 'Warehouse', repo: '/example/xyz' } } },
 } as unknown as EvenKeelState
 
 const live = vi.hoisted(() => ({ read: vi.fn((_path: string, _params?: unknown, _options?: unknown): Promise<unknown> => new Promise(() => {})) }))
@@ -285,7 +285,7 @@ describe('what a press in the bar does (BTN-2296)', () => {
       taskPrefixes: { 'p-ses': 'SES' },
       tasks: [task('SES-1', 'p-ses', 'The session list')],
       sessions: [{ sessionId: 'session-1', task: 'SES-1', model: 'haiku', startedAt: '2026-12-22T10:00:00.000Z', lamp: 'done', ended: true }],
-      config: { feeds: {}, projects: {} },
+      config: { feeds: {}, shared: { browserAskForeign: false }, projects: {} },
     } as unknown as EvenKeelState)
     await searchKey(document.body)
     await type('ses')

@@ -14,6 +14,7 @@ const state = {
   machineNames: { pc: 'Workstation', 'machine-1': 'Example laptop', old: 'Example old laptop' },
   liveMachines: ['pc', 'machine-1'],
   ownMachine: 'pc',
+  config: { shared: { browserAskForeign: false } },
 } as unknown as EvenKeelState
 
 const ofMachine = (hit: Hit) => hit.id.startsWith('setting:machine:') || hit.id.includes(':machine.')
@@ -81,5 +82,14 @@ describe("the search finds a machine's fields (BTN-2094)", () => {
     expect(own.map((hit) => hit.id)).toEqual(['setting:p-abc:machine.folder', 'setting:p-abc:machine.pool', 'setting:p-abc:machine.git', 'setting:p-abc:machine.packages'])
     expect(machineHits({ current: 'p-abc' }).filter((hit) => hit.project === 'p-abc')).toEqual([])
     expect(machineHits({ machine: 'machine-1' }).filter((hit) => hit.project !== null)).toEqual([])
+  })
+})
+
+describe('the search finds the foreign sites of a project only while they are asked about (BTN-2447)', () => {
+  it.each([true, false])('the question on: %s', (browserAskForeign) => {
+    const asking = { ...state, config: { shared: { browserAskForeign } } } as unknown as EvenKeelState
+    const ids = settingSource.hits({ state: asking, chats: new Map(), current: 'p-abc' }).map((hit) => hit.id)
+    expect(ids.includes('setting:p-abc:browserAllowed')).toBe(browserAskForeign)
+    expect(ids).toContain('setting:p-abc:browserOwn')
   })
 })

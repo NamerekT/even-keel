@@ -73,6 +73,8 @@ export interface AppPresence {
 /** What the hub knows of a call's project that the app's browser needs. */
 export interface AppRules {
   rules: SiteRules
+  /** A hub of an earlier version sends none: off, as the default. */
+  askForeign?: boolean
   risky: readonly string[]
   unattended: boolean
   /** Even Keel's own addresses, which no tab opens: the app knows only the one it came by. */

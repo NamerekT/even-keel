@@ -54,7 +54,8 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     addresses,
     shownElsewhere: () => road.callers(),
     rules: (project) => ctx.configStore.current.settings[project]?.browser ?? { own: [], allowed: [] },
-    // A hub of an earlier version sends none.
+    // A hub of an earlier version sends neither.
+    askForeign: () => ctx.configStore.current.browserAskForeign === true,
     risky: () => ctx.configStore.current.browserRisky ?? DEFAULT_RISKY,
     unattended: () => ctx.brief.unattended,
     secret: ({ project, task, chat }, name, origin) => {

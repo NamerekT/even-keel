@@ -36,6 +36,18 @@ describe('a site allowed from the card', () => {
   })
 })
 
+describe('the question about foreign sites in the shared form', () => {
+  it('is off, is written when turned on beside the words, and leaves no key when off again', () => {
+    const raw = { projects: [], browser: { risky: ['pay'] } }
+    const base = sharedOf(raw)
+    expect(base.browserAskForeign).toBe(false)
+    const next = withSharedForm(raw, { ...base, browserAskForeign: true }, base)
+    expect(next.browser).toEqual({ risky: ['pay'], askForeign: true })
+    expect(sharedOf(next).browserAskForeign).toBe(true)
+    expect(withSharedForm(next, base, sharedOf(next)).browser).toEqual({ risky: ['pay'] })
+  })
+})
+
 describe('the words of a risky button in the shared form', () => {
   it('writes a changed list, and drops the key when it is the default again', () => {
     const raw = { projects: [] }

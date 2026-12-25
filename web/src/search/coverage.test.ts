@@ -29,8 +29,8 @@ import { settingSource } from './sources.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
-/** The fake states the settings are drawn on: the plain one and one with machines elsewhere (the pool's fields). */
-const VARIANTS = ['?delay=0', '?delay=0&machines=two'] as const
+/** The fake states the settings are drawn on: the plain one and one with machines elsewhere (the pool's fields) and the question about foreign sites on (their list). */
+const VARIANTS = ['?delay=0', '?delay=0&machines=two&askForeign=on'] as const
 const LANGUAGES: readonly Language[] = ['en', 'ru']
 
 let root: Root | undefined

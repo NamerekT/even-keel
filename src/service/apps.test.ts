@@ -23,7 +23,7 @@ describe('Apps', () => {
     changed = vi.fn()
     secret = vi.fn(async () => ({ kind: 'value', value: 'hunter2' }))
     apps = new Apps({
-      rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, risky: ['Pay'], unattended: true }),
+      rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, askForeign: true, risky: ['Pay'], unattended: true }),
       may: async (device, project) => device !== 'guest' || project === 'p2',
       secret: secret as never,
       changed,
@@ -83,7 +83,7 @@ describe('Apps', () => {
   it('gives the app the call whole, with what its browser needs of the project', async () => {
     const { calls } = appOf('a')
     await apps.call('m1', askOf('tab_open', { url: 'http://localhost' }))
-    expect(calls()).toMatchObject([{ machine: 'm1', scope: { project: 'p1', task: 'ABC-1' }, rules: { allowed: ['example.com'] }, risky: ['Pay'], unattended: true }])
+    expect(calls()).toMatchObject([{ machine: 'm1', scope: { project: 'p1', task: 'ABC-1' }, rules: { allowed: ['example.com'] }, askForeign: true, risky: ['Pay'], unattended: true }])
   })
 
   it('opens it where the person was last, and goes on with it there after they left', async () => {

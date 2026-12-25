@@ -211,6 +211,7 @@ export class AgentTabs {
       onChange: () => this.deps.say({ kind: 'cards', cards: [...this.machines.values()].flatMap((each) => each.browsers.consents.cards()) }),
       addresses: appAddresses(() => [...(this.deps.hub() === null ? [] : [this.deps.hub()!]), ...[...rules.values()].flatMap(({ closed }) => closed)]),
       rules: (project) => of(project)?.rules ?? { own: [], allowed: [] },
+      askForeign: () => [...rules.values()].at(-1)?.askForeign === true,
       risky: () => [...rules.values()].at(-1)?.risky ?? [],
       unattended: () => [...rules.values()].at(-1)?.unattended ?? false,
       secret: (owner, name, origin) => this.secret(id, owner, name, origin),

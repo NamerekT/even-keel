@@ -26,6 +26,8 @@ export interface GateDeps {
   consents: Consents
   /** Read at every request: a change of the settings applies at once. */
   rules: () => SiteRules
+  /** Whether a foreign site waits for a yes before it opens (`browser.askForeign`). */
+  askForeign: () => boolean
   words: () => readonly string[]
   unattended: () => boolean
   now: () => number
@@ -112,6 +114,8 @@ interface AgentStep {
   who: 'agent'
   until: number
   label?: string
+  /** The origin of the document it pressed in, a frame's too. */
+  pressed?: string
   /** The person has let this step send, or has refused it: asked once a step. */
   answer?: boolean
 }
@@ -292,7 +296,7 @@ export class Gate {
     const rules = this.deps.rules()
     const place = await this.deps.addresses.placeOf(url, rules)
     if (place === 'closed') return closedWhy(url)
-    return place === 'free' || covers([...rules.allowed, ...this.onceOf(owner)], url) ? undefined : silentWhy(`opening ${siteOf(url)}`)
+    return place === 'free' || !this.deps.askForeign() || covers([...rules.allowed, ...this.onceOf(owner)], url) ? undefined : silentWhy(`opening ${siteOf(url)}`)
   }
 
   private onceOf(owner: TabOwner): string[] {
@@ -331,6 +335,7 @@ export class Gate {
   async press(tab: GateTab, { names, url }: Pressed): Promise<void> {
     const label = names.find((each) => isRisky(each, this.deps.words()))
     const step = tab.actor?.who === 'agent' ? tab.actor : undefined
+    if (step !== undefined) step.pressed = url
     const shown = label ?? names[0]
     if (step !== undefined && shown !== undefined) step.label = shown.slice(0, LABEL_CHARS)
     if (label === undefined || (await this.deps.addresses.placeOf(url, this.deps.rules())) === 'free') return
@@ -405,12 +410,13 @@ export class Gate {
       return false
     }
     const document = main !== undefined
+    const asksToOpen = this.deps.askForeign()
     const sends = (document || paused.resourceType === 'Document' || paused.resourceType === 'XHR' || paused.resourceType === 'Fetch') && isSending(method, postData)
     if (document) {
       const { tab } = main
       // Nobody's window: no session can see it, so nobody can be asked for it.
       if (tab === undefined) return false
-      if (place === 'foreign' && !this.opened(tab, url)) {
+      if (place === 'foreign' && !this.opened(tab, url) && asksToOpen) {
         const step = agentStep(tab, this.deps.now())
         const allowed = await this.ask(tab, 'open', url, { ...(sends && { method }), ...(step?.label !== undefined && { label: step.label }) })
         if (sends && step !== undefined) step.answer = allowed
@@ -422,8 +428,23 @@ export class Gate {
     const step = tab === undefined ? undefined : agentStep(tab, this.deps.now())
     if (tab === undefined || step === undefined || step.answer === true) return true
     if (step.answer === false) return false
-    if ((await this.deps.addresses.placeOf(senderOf(paused.request.headers, tab, url), this.deps.rules())) === 'free') return true
+    // Nobody was asked about the site a form of an own page takes the tab to.
+    const unasked = document && place === 'foreign' && !asksToOpen
+    if (!unasked && (await this.deps.addresses.placeOf(senderOf(paused.request.headers, tab, url), this.deps.rules())) === 'free') return true
+    if (!asksToOpen && paused.resourceType !== 'Document' && !(await this.atHome(paused.request.headers, tab, step, url))) return true
     return (step.answer = await this.ask(tab, 'send', url, { method, ...(step.label !== undefined && { label: step.label }) }))
+  }
+
+  /**
+   * Whether what a page sends in the background goes to a site of its own: the page's, or that of the frame the step
+   * pressed in. The rest is counters and widgets, which every page calls on a press.
+   */
+  private async atHome(headers: Record<string, string>, tab: GateTab, { pressed }: AgentStep, url: string): Promise<boolean> {
+    const isWeb = (each: string | undefined): each is string => each !== undefined && /^https?:/.test(each)
+    const homes = [tab.page?.url(), pressed].filter(isWeb)
+    if (tab.page === undefined || homes.length === 0) return isSameSite(senderOf(headers, tab, url), undefined, url)
+    const page = tab.page
+    return (await Promise.all([...new Set(homes)].map(async (home) => isSameSite(home, await domainOf(page, home), url)))).includes(true)
   }
 
   /** Whether the site opens in the tab without a question: the person took it there, allowed it or let the project have it. */
@@ -529,6 +550,29 @@ function senderOf(headers: Record<string, string>, tab: GateTab, url: string): s
   const header = (name: string) => Object.entries(headers).find(([each]) => each.toLowerCase() === name)?.[1]
   const named = [header('origin'), header('referer'), tab.page?.url() ?? tab.parent?.page?.url()]
   return named.find((each) => each !== undefined && /^https?:/.test(each)) ?? url
+}
+
+/** `domain` — the registered one of `home`, as `example.co.uk`; without it only the same host or one under the other counts. */
+function isSameSite(home: string, domain: string | undefined, url: string): boolean {
+  const [from, to] = [new URL(home).hostname, new URL(url).hostname]
+  const under = (host: string, parent: string) => host === parent || host.endsWith(`.${parent}`)
+  return domain === undefined ? under(from, to) || under(to, from) : under(to, domain)
+}
+
+/** The registered domain of the page or of its frame of the address's origin, by the browser's own list of public suffixes; `undefined` — it has none, as `localhost` or an IP. */
+async function domainOf(page: Page, url: string): Promise<string | undefined> {
+  const { hostname, origin } = new URL(url)
+  const frame = page.frames().find((each) => URL.canParse(each.url()) && new URL(each.url()).origin === origin)
+  if (frame === undefined) return undefined
+  // Only a frame of a process of its own has a session; the others are in the tree of the page.
+  const session = await page.context().newCDPSession(frame).catch(() => page.context().newCDPSession(page))
+  try {
+    const { frameTree } = await session.send('Page.getFrameTree')
+    const all = (node: typeof frameTree): (typeof frameTree)['frame'][] => [node.frame, ...(node.childFrames ?? []).flatMap(all)]
+    return all(frameTree).find((each) => URL.canParse(each.url) && new URL(each.url).hostname === hostname)?.domainAndRegistry || undefined
+  } finally {
+    await session.detach().catch(() => {})
+  }
 }
 
 async function framesOf(page: Page): Promise<Set<string>> {

@@ -50,6 +50,7 @@ const SHARED: Required<SharedForm> = {
   promptLanguage: 'ru',
   hiddenSkills: ['example-skill'],
   browserRisky: ['launch'],
+  browserAskForeign: true,
   cacheTtl: '1h',
   contextHandoffs: false,
   keepWarm: 5,

@@ -20,7 +20,7 @@ export const GROUPS = [
   { id: 'chain', keys: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit'] },
   // The shared rules, together with a switch to the rules of each tracker profile, which are saved apart (BTN-66).
   { id: 'rules', keys: [...RULE_KEYS] },
-  { id: 'sessions', keys: ['protection', 'hiddenSkills', 'browserRisky', 'warn', 'danger', 'contextHandoffs', 'checkpointTokens', ...SHARE_KEYS, 'cacheTtl', 'keepWarm', 'chatSessions'] },
+  { id: 'sessions', keys: ['protection', 'hiddenSkills', 'browserAskForeign', 'browserRisky', 'warn', 'danger', 'contextHandoffs', 'checkpointTokens', ...SHARE_KEYS, 'cacheTtl', 'keepWarm', 'chatSessions'] },
   { id: 'ci', keys: ['guard', 'kinds', 'wait', 'recheck', 'fixTask', 'rerun', 'landingHold'] },
   // Notifications to outside channels (BTN-123) and the page's banners (BTN-759): each change applies at once, no draft.
   { id: 'notify', keys: [] },

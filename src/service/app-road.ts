@@ -58,6 +58,7 @@ export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], log: (li
       const config = ctx.configStore.current
       return {
         rules: config.settings[project]?.browser ?? { own: [], allowed: [] },
+        askForeign: config.browserAskForeign === true,
         risky: config.browserRisky ?? DEFAULT_RISKY,
         unattended: ctx.dispatcher.state.unattended,
         closed: keelUrls(config, [ctx.listen.port, listenOf(process.env).port, machinesPortOf(process.env)]),

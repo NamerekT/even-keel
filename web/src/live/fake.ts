@@ -91,7 +91,7 @@ import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
 import { withFakeLanding } from './fakeLandings.js'
-import { withFakeLists } from './fakeLists.js'
+import { withAskForeign, withFakeLists } from './fakeLists.js'
 import { withEnglishContent } from './fakeEnglish.js'
 import { fakeLaunches, fakeState, withFakeSpent, KEY_LIMIT_AGENTS } from './fakeState.js'
 
@@ -314,6 +314,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('config') === 'broken' && current.state !== null) {
     current.state.configError = notice('config.statusBoth', { project: 'ABC', status: 'In Review' })
   }
+  if (params.has('askForeign') && current.state !== null) current.state = withAskForeign(current.state)
   if (params.has('lists') && current.state !== null) current.state = withFakeLists(current.state, params.get('lists')!)
   if (params.get('projects') === 'none' && current.state !== null) current.state = fakeNoProjects(current.state)
   if (params.get('projects') === 'many' && current.state !== null) current.state = withManyProjects(current.state)

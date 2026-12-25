@@ -44,9 +44,10 @@ The first four are in **Settings** → **Launch profiles**, most of the others i
 | `protection` | every built-in group on | **Protection** in **Settings** → **Sessions** ([Protection setting](reference.md#protection-setting)) |
 | `trimTools` | `true` | **Trim the tools** in **Settings** → **Sessions**: chain sessions start without claude.ai's skills and plugins, and get the hidden skills only when named ([Lean sessions](sessions.md#lean-sessions)) |
 | `hiddenSkills` | `update-config`, `loop`, `schedule`, `init` and other built-in skills a chain session has no use for | **Hidden skills**: bundled skills that sessions under **Trim the tools** get only by `/name` |
+| `browser.askForeign` | `false` | **Ask before opening a foreign site**, shared only: `true` — a site that is neither the machine's nor the project's own waits for your answer before a session's browser opens it; what a session sends or presses there asks either way ([A site the session wants to open](chat.md#a-site-the-session-wants-to-open)) |
 | `browser.risky` | words such as `pay`, `send`, `delete` in English, German and Russian | **Button words that ask you first**, shared only: a press on a foreign site's button with one of them waits for your answer; `pay*` is any word that begins so ([A site the session wants to open](chat.md#a-site-the-session-wants-to-open)) |
 | `projects[].browser.own` | `[]` | **The project's own sites**: sessions open them in the browser, press and send there without asking, such as `staging.example.com`; subdomains are covered |
-| `projects[].browser.allowed` | `[]` | **Foreign sites that open** without asking; pressing and sending there still ask. **Allow for the project** on a card adds one |
+| `projects[].browser.allowed` | `[]` | **Foreign sites that open** without asking while `browser.askForeign` is on, without effect and hidden while it is off; pressing and sending there still ask. **Allow for the project** on a card adds one |
 
 ## Context, cache and handoffs
 

@@ -405,7 +405,8 @@ export const settingsEN: Messages['settings'] = {
     },
     browser: {
       title: "Sites in the sessions' browser",
-      hint: 'For the browser package. Addresses of the machine itself, such as localhost:3000, are always free, and any other site waits for your answer in the chat. Even Keel itself never opens there. A site covers its subdomains; changes apply at once.',
+      hint: (asks: boolean) =>
+        `For the browser package. Addresses of the machine itself, such as localhost:3000, are always free. ${asks ? 'Any other site waits for your answer in the chat' : 'Any other site opens too, and only sending, paying, deleting and publishing there wait for your answer in the chat'}. Even Keel itself never opens there. A site covers its subdomains; changes apply at once.`,
       own: "The project's own sites",
       ownHint: 'A test stand or a staging site, such as staging.example.com. A session opens them, presses and sends there without asking.',
       ownEmpty: "only the machine's own addresses",

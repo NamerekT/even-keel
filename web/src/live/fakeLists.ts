@@ -5,6 +5,9 @@ import { DEFAULT_HIDDEN_SKILLS } from '../../../src/tools/settings.js'
 
 const LONG_NAME = 'a-skill-of-the-documentation-and-integration-project-with-a-deliberately-long-name'
 
+/** `?askForeign=on` — a foreign site waits for a yes in the sessions' browser (BTN-2447), and a project shows the sites it opens. */
+export const withAskForeign = (state: EvenKeelState): EvenKeelState => ({ ...state, config: { ...state.config, shared: { ...state.config.shared, browserAskForeign: true } } })
+
 /** `?lists=none|long|refused` — the list fields of the settings, shown as tags (BTN-2357): empty; as long as they come, with own values and a long one; the host names refused. */
 export function withFakeLists(state: EvenKeelState, mode: string): EvenKeelState {
   const { shared, projects } = state.config

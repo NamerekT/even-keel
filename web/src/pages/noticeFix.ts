@@ -170,7 +170,7 @@ const SHARED_TABS: Record<Exclude<SharedTab, 'trackers'>, readonly string[]> = {
   chain: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit', 'chain'],
   models: ['execution', 'cli', 'cliCheck', 'claudeResets', 'prompt', 'promptLanguage'],
   launch: ['provider', 'accounts', 'profile', 'profiles'],
-  sessions: ['hiddenSkills', 'browserRisky', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
+  sessions: ['hiddenSkills', 'browserAskForeign', 'browserRisky', 'context', 'contextHandoffs', 'checkpointTokens', 'checkpointShares', 'cacheTtl', 'keepWarm', 'chatSessions'],
   ci: ['ci', 'landingHold'],
   page: ['language', 'attachmentLimit'],
   signIn: ['allowedHosts'],

@@ -242,6 +242,8 @@ export interface SharedForm {
   hiddenSkills: string[]
   /** The words on a button of a foreign site that wait for a person's yes in the sessions' browser (BTN-2209). */
   browserRisky: string[]
+  /** A foreign site waits for a person's yes before the sessions' browser opens it (BTN-2447); off by default. */
+  browserAskForeign: boolean
   cacheTtl: CacheTtl | null
   /** For every project without its own (BTN-255); `false` — no handoffs by context size. */
   contextHandoffs: boolean

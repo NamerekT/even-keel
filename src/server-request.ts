@@ -257,6 +257,8 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     hiddenSkills: linesOf(hiddenSkills, 'hiddenSkills'),
     // A page from before the browser's gate (BTN-2209) sends none: the default, so nothing is written.
     browserRisky: linesOf(body.browserRisky ?? DEFAULT_RISKY, 'browserRisky'),
+    // A page from before the switch sends none: off, as the default, so nothing is written.
+    browserAskForeign: body.browserAskForeign === undefined ? false : switchOf(body.browserAskForeign, 'browserAskForeign'),
     // A page from before the switch sends none: form and base then agree and nothing is written. `null` — the CLI decides.
     cacheTtl: (cacheTtl === undefined ? DEFAULT_CACHE_TTL : cacheTtl) as CacheTtl | null,
     // A page from before the switch sends none: on, as the default, so nothing is written.

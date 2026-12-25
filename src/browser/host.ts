@@ -67,6 +67,8 @@ export interface BrowsersDeps {
   /** What a page may open and send without a person (`docs/browser/consent.md`); read at every request. */
   addresses: Pick<Addresses, 'placeOf'>
   rules: (project: string) => SiteRules
+  /** A foreign site waits for a yes before it opens; off — it opens as in any browser. */
+  askForeign: () => boolean
   /** The words on a button that wait for a yes. */
   risky: () => readonly string[]
   /** The chain runs without a person: a task's session is refused at once. */
@@ -579,7 +581,7 @@ export class Browsers {
     const downloadsPath = join(this.filesOf(project), 'downloads')
     mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
     const context = given === undefined ? await this.launcher.launch(profile, executable, downloadsPath) : await given(project, downloadsPath)
-    const { addresses, rules, risky, unattended, secret } = this.deps
+    const { addresses, rules, askForeign, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
     let downloads: DownloadWatch
@@ -587,7 +589,7 @@ export class Browsers {
       const longest = this.deps.messageLimit ?? LIMITS.message
       if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
       downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
-      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
+      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), askForeign, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
       // A browser nobody watches opens nothing.
       await within(context.close().catch(() => {}), CLOSE_MS)

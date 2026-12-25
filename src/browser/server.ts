@@ -25,7 +25,7 @@ export function isBrowserUrl(url: unknown): boolean {
 
 const tabField = { type: 'string', description: `the tab's name, ${MAIN} by default` }
 
-const WAITS = 'any other site waits for the person\'s yes, up to 10 minutes a call: "Still waiting" means call it again with the same arguments, and a refusal is final.'
+const WAITS = 'any other site opens too, or first waits for the person\'s yes if they want to be asked. A call waits for a yes up to 10 minutes: "Still waiting" means call it again with the same arguments, and a refusal is final.'
 
 const HERE = "To open, show or check a page use this, not the system browser or one of another plugin or MCP server, unless the user or the project's instructions name another tool."
 
@@ -94,7 +94,7 @@ export const BROWSER_TOOLS: ToolSpec[] = [
   },
   {
     name: 'tab_grid',
-    description: `One address in up to ${MAX_CASES} cases (size, theme, language) at once, as captioned pictures on one sheet or a few, with a line for each case that has errors, failed requests or a sideways scroll. Uses no tab of yours, and asks the person nothing: a foreign site opens here only once it is open in a tab of yours.`,
+    description: `One address in up to ${MAX_CASES} cases (size, theme, language) at once, as captioned pictures on one sheet or a few, with a line for each case that has errors, failed requests or a sideways scroll. Uses no tab of yours, and asks the person nothing: what needs their yes is refused here, and a foreign site that does opens once it is open in a tab of yours.`,
     inputSchema: {
       type: 'object',
       properties: {

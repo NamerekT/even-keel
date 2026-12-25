@@ -171,9 +171,11 @@ export function ProjectSessionsTab({
           <KeptSecrets project={project} secrets={state!.keptSecrets![project]!} />
         </Section>
       )}
-      <Section title={t.settings.browser.title} hint={t.settings.browser.hint}>
+      <Section title={t.settings.browser.title} hint={t.settings.browser.hint(shared.browserAskForeign)}>
         {(['own', 'allowed'] as const).map((list) => {
           const key = list === 'own' ? 'browserOwn' : 'browserAllowed'
+          // Without the question the list changes nothing: it stays as saved, and shows only when the config refuses it.
+          if (list === 'allowed' && !shared.browserAskForeign && errorOf(key) === null) return null
           return (
             <div key={key} className={marks.box(key)}>
               <FieldHead label={t.settings.browser[list]} hint={t.settings.browser[`${list}Hint`]} count={tagsOf(text(key)).length} mark={marks.note(key)} />

@@ -93,6 +93,7 @@ export function configDefaults(projects: Record<string, string> = {}): EvenKeelC
       'send', 'submit', 'pay', 'buy', 'order', 'purchase', 'checkout', 'check out', 'donate', 'transfer', 'withdraw', 'delete', 'remove', 'erase', 'publish', 'post', 'tweet', 'sign', 'subscribe', 'confirm', 'book now', 'place bid',
       'senden', 'absenden', 'abschicken', 'versenden', 'zahlen', 'bezahl*', 'zahlungspflichtig*', 'kaufen', 'bestell*', 'spenden', 'überweis*', 'lösch*', 'entfern*', 'veröffentlich*', 'posten', 'unterschreib*', 'unterzeichn*', 'signieren', 'abonnieren', 'bestätig*', 'buchen',
     ],
+    browserAskForeign: false,
     parallel: 1,
     keepWarm: 2,
     chatSessions: 3,

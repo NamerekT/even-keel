@@ -85,6 +85,7 @@ export const FAKE_SHARED: SharedForm = {
   promptLanguage: 'en',
   hiddenSkills: ['update-config', 'keybindings-help', 'loop', 'schedule', 'init'],
   browserRisky: ['отправ*', 'оплат*', 'удал*', 'send', 'pay', 'delete', 'publish', 'sign'],
+  browserAskForeign: false,
   cacheTtl: null,
   contextHandoffs: true,
   keepWarm: 2,

@@ -58,6 +58,7 @@ export function fieldOf(notice: Notice, trackerKeys: string[]): FieldError | nul
   if (head === 'chain') return { project, field: `chain.${RULES.includes(String(params.key)) ? params.key : 'active'}` }
   if (head === 'commands') return { project, field: sub === 'check' || sub === 'afterGreen' ? sub : 'beforeStart' }
   if (head === 'ci') return { project, field: 'ci' }
+  if (head === 'browser' && sub === 'askForeign') return { project, field: 'browserAskForeign' }
   if (head === 'browser') return { project, field: sub === 'allowed' ? 'browserAllowed' : 'browserOwn' }
   if (head === 'stats' && sub === 'checkpointShares') return { project, field: 'checkpointShares' }
   const providers = head === undefined ? undefined : BY_PROVIDER[head]

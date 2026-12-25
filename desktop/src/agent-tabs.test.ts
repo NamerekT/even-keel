@@ -35,10 +35,11 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   let tabs: AgentTabs
   let calls = 0
 
+  let askForeign: boolean | undefined
   const RULES = { rules: { own: [], allowed: [] }, risky: [], unattended: false, closed: [] }
   const send = (down: Omit<Extract<AppDown, { kind: 'call' }>, keyof typeof RULES | 'id' | 'kind'>): Promise<Answer> => {
     const id = `call-${++calls}`
-    tabs.take({ kind: 'call', id, ...RULES, ...down })
+    tabs.take({ kind: 'call', id, ...RULES, ...(askForeign !== undefined && { askForeign }), ...down })
     return answered(id)
   }
   const answered = (id: string) =>
@@ -67,6 +68,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'even-keel-agent-tabs-'))
     ;[said, came, places, browsers] = [[], [], [], []]
+    askForeign = undefined
     tabs = new AgentTabs({
       dir: join(dir, 'tabs'),
       version: '1',
@@ -148,7 +150,18 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     expect(left).toEqual([])
   })
 
+  it('opens a foreign site without asking unless the hub says to ask', async () => {
+    // The name leads nowhere: what is looked at is whether the person is asked.
+    for (const off of [undefined, false]) {
+      askForeign = off
+      expect(textOf(await call('tab_open', { url: 'http://example.test/' }))).toContain('did not open')
+    }
+    expect(said.flatMap((each) => (each.kind === 'cards' ? each.cards : []))).toEqual([])
+  })
+
   it('asks the person through the hub, and goes on with the answer', async () => {
+    await call('tab_open', { url: `${local.origin}/` })
+    askForeign = true
     const opening = call('tab_open', { url: 'http://example.test/' })
     const card = await vi.waitFor(() => {
       const last = said.findLast((each): each is Extract<AppUp, { kind: 'cards' }> => each.kind === 'cards')

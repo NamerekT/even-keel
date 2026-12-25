@@ -393,6 +393,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!Array.isArray(value) || value.some((word) => typeof word !== 'string')) throw fail('config.browserRisky', {})
     return value.map((word: string) => word.trim()).filter((word) => word !== '')
   } },
+  { key: 'browser.askForeign', kind: 'boolean', scopes: ['global'], lands: ['browserAskForeign'], default: false, check: boolean('browser.askForeign') },
   // Chain sessions only (BTN-1401): `null`, the default — the CLI decides (BTN-1993); project chats are always on the hour (`machine-chats.ts`).
   { key: 'cacheTtl', kind: 'enum', scopes: ['global', 'project'], lands: ['cacheTtl', 'settings'], default: DEFAULT_CACHE_TTL, check: (value) => {
     if (value !== null && value !== '5m' && value !== '1h') throw fail('config.cacheTtl', { value: json(value) })

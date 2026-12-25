@@ -22,7 +22,7 @@ export function testEngine(): string | undefined {
 }
 
 /** A browser whose every address is the project's own; no secret is kept, and the sessions have no folder. */
-export const ALL_FREE = { folder: () => undefined, addresses: { placeOf: async () => 'free' as const }, rules: () => ({ own: [], allowed: [] }), risky: () => [], unattended: () => false, secret: async () => ({ kind: 'missing' as const }) }
+export const ALL_FREE = { folder: () => undefined, addresses: { placeOf: async () => 'free' as const }, rules: () => ({ own: [], allowed: [] }), askForeign: () => true, risky: () => [], unattended: () => false, secret: async () => ({ kind: 'missing' as const }) }
 
 export interface Site {
   origin: string

@@ -472,6 +472,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             <HiddenSkills state={state} value={text('hiddenSkills')} invalid={errorOf('hiddenSkills') !== null} onChange={(value) => edit('hiddenSkills', value)} />
             <FieldNote error={errorOf('hiddenSkills')} />
           </div>
+          {check('browserAskForeign', t.shared.browserAskForeign, t.shared.browserAskForeignHint)}
           <div className={marks.box('browserRisky')}>
             <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} count={tagsOf(text('browserRisky')).length} mark={marks.note('browserRisky')} />
             <TagList
