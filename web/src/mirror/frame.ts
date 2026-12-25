@@ -19,6 +19,8 @@ const drawn = new Drawn(root, {
   written: (document) => acts.wire(document),
 })
 const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac })
+/** For `scripts/mirror-check.ts`: the page's own handle of this name gives the same ids. */
+Object.assign(window, { [Symbol.for('even-keel.mirror')]: { idOf: (node: Node) => drawn.mirror.getId(node), nodeOf: (id: number) => drawn.mirror.getNode(id), document: () => drawn.document } })
 
 const read = async (body: Uint8Array<ArrayBuffer>): Promise<Recorded[]> =>
   (await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate'))).json()) as Recorded[]

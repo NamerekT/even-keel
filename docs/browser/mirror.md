@@ -30,6 +30,7 @@ The frame's page is a `data:` address (`framePage`, `web/src/mirror/page.ts`), s
 - **The page's own scheme and device.** The person's browser may be a phone in a light theme, the page's is a headless one on a computer. `mirrorCss` answers the queries for the colour scheme, the hover, the pointer and less motion as the page's browser does. The answers go into the styles of a whole document, so a page whose [theme](live.md#the-theme) changed tells itself whole anew, under a new `doc`.
 - **A frame of the page is told more than once**: when it appears and again when it has loaded, by the same id if the document is the same. The library does not draw a document it knows, so the mirror makes it forget the old one first (`Drawn.forget`); otherwise a frame recorded before its content came would stay empty. Each writing takes the listeners off the document, and `Drawn` tells of it so that they are put back.
 - **A component's own styles** (`adoptedStyleSheets`) the recorder tells only when the page puts a new list in place of the old one. Stencil and others add a sheet to the list they have, which gives no event at all. So the page compares the lists of its documents and shadow roots with what the mirror was last told (`styles` in `mirror-page.ts`): of those a batch draws in with that batch, of all twice a second. For one that differs it puts the same list back, and the recorder tells it. An emptied list the page tells itself, and a moved element counts as told of none, for the mirror draws it anew. The mirror gives an element its shadow root as soon as styles come for it, though the root is still empty (`Drawn.take`).
+- **A closed modal dialog is closed by the mirror itself** (`Drawn.shut`): the library only takes `open` off, and the browser would hold the unseen dialog modal, the whole page under it dead to a press. `close()` also gives the focus back to the field that had it, so while the keyboard is outside the mirror the page is `inert` for that call: the chat keeps it.
 - **Scroll bars are hidden**, for the headless browser draws none and one here would make the page narrower. The price is a `textarea` without a width of its own: it comes out about 15 px narrower than in the page.
 
 ## Pictures, styles and fonts
@@ -87,5 +88,38 @@ Only the last one is slower than the picture. Opening a page costs about 100 KB 
 - `scripts/tab-bench.ts` with `dev:fake` and `?panel=real` ([live-tab.md](../web/session-panel/live-tab.md#seeing-it)). The bench passes the check of rights by: a new route has to be tried in `needs.test.ts` as well.
 - `src/browser/mirror.test.ts` runs the recorder in the real headless shell, `web/src/mirror/frame.test.ts` the built frame in it: no script of the page runs, a press reaches the same element after the page has moved. The legs: `tab-watches.test.ts`, `tab-carrier.test.ts`, `server-tab.test.ts`, and the scenario `elsewhere-tabs`.
 - Playwright's `addInitScript` and `exposeFunction` in a page that holds the mirror make `evaluate` in the inner frame never return: use a host page and a script of its own, as `frame.test.ts` does.
+- `npm run mirror-check` after a change of the recorder or the drawing: it finds what the mirror lost or drew elsewhere, the next section.
 
 What no run has shown yet: [the mirror on real devices and sites](../unverified/page.md#the-mirror-of-a-live-tab-on-real-devices-and-sites-btn-2369).
+
+## Where the mirror lies: `mirror-check`
+
+`npm run mirror-check -- [name | address | own | sites] [--steps 12] [--jobs 4] [--out .temp/mirror-check]` opens a page in a tab of the session's browser and its mirror in the built frame, in a second browser. It hovers, presses, types and scrolls through the mirror as a person does, and after each step compares the two. Without a name it takes its own pages (`scripts/mirror-check-pages.ts`, one for each kind of top layer, frame, component and style changed by a script); `sites` are twelve public ones without a sign-in. A button that sends, pays or deletes is not pressed (`isRisky`).
+
+**One tab, two views.** The mirror draws that very tab, so both have the same advertisement and the same feed. The elements go by the recorder's ids, which both sides know through a handle on their `window`, `Symbol.for('even-keel.mirror')`, that only this script reads.
+
+**A line of the report** says the page, the step, what is wrong, the element, what the page has and what the mirror has, and names a picture: the page on the left, the mirror on the right. The same is in `report.json`.
+
+| Word | What it means |
+| --- | --- |
+| `lost`, `extra` | seen on one side only; the outermost element is named, not each one in it |
+| `size`, `place` | more than 4 px off; of a stretched block the innermost element of another size |
+| `layer` | open in the browser's top layer (`popover`, `dialog`, fullscreen) on one side only |
+| `covered` | something else is on top at two points or more of a grid of 40 px |
+| `scroll`, `text`, `state` | scrolled elsewhere, another text, another tick or value |
+| `untold` | the page has an element the recorder never told of |
+
+**What it leaves out:** colours, the content of a canvas and a video, frames of other sites, and whatever moves. Each step is looked at twice with 0.7 s between, once more when something is off, and only what repeats is told. A difference that stays is told at the step it came with.
+
+**Not an error of the mirror:** `closed` always differs, for no script reads into a closed shadow root. Any other line on an own page is a bug or a known one: look for its task first. A site may answer with a check of a human; its `<name>-open.png` shows what was looked at.
+
+**Two runs at once** need two `--out` folders: a run empties its own first.
+
+### What a check beside a person could use
+
+2026-12-25, Windows, 34 own pages and the 12 sites, the full comparison beside the two cheap parts of it (`timings` of `report.json`):
+
+- **The top layer** gave no false alarm on any site.
+- **The grid** by "another element is on top" counts 3 to 47% of the points on a page that is only 15 px off. By "on top at some points of the page and at none in the mirror" (`hidden` of `gridOf`) nothing stayed on 8 sites; on MDN, Tiptap and Wikipedia it showed real shifts of up to 11%. A dialog that closed and left the page dead gives 14 to 24%.
+- **While a page goes on to another**, up to all of the points differ: the mirror still draws the old document.
+- **The time.** Medians by site. Walking all the elements took up to 45 ms in the page and 75 in the mirror. The grid, with five questions a point at 640 points, held the page for 20 to 300 ms, on IKEA for 650 with nothing beside it, and the mirror for about as long.

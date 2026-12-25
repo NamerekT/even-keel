@@ -132,7 +132,7 @@ The native tabs of the desktop app were driven on one Windows 11 computer by eve
 - two displays of different scale, and the app after hours with several heavy sites;
 - the panel is drawn whole after a swap of the sides: once its head and the message field were half drawn for a moment, and later swaps were clean;
 - a Mac: the keys, the menu's copy and paste, the order of the views;
-- "Restart to update" with a site on view: the app ends and the installer starts it anew. Only the quit itself was seen, from the sources (BTN-2420).
+- "Restart to update" with a site on view: the app ends and the installer starts it anew. The quit itself was seen from the sources (BTN-2420), the whole restart only without a site ([verified](../verified/platforms.md)).
 
 **Check:** with the installed app over a real hub, work in a tab for a while by hand: sign in somewhere, drag the edge, open the project's menus over the tab, drop a file, write a remark to an element.
 
@@ -194,42 +194,36 @@ If it is wrong: the window opens by itself, or the button says that the sign-in 
 
 ## Even Keel set up from the desktop app with Windows' own permission question (BTN-2375)
 
-The whole way from the installer to the page's setup was run in Windows Sandbox ([verified](../verified/platforms.md), [how](../desktop/setup.md)). The sandbox has UAC off and no winget of its own, so winget was added by hand and a refusal was played by a stand-in that exits with winget's code. Assumed:
+The setup went through on a clean Windows 11 with UAC on, for an administrator and for an ordinary user, with a "No" and a second try ([verified](../verified/platforms.md), [how](../desktop/setup.md)). Assumed:
 
-- a "No" to the question of a real Windows gives one of the codes in `nodeFailureOf` (`0x8A15010C`, `0x800704C7`, or 1602 or 1223 in the text);
-- the question comes to the front, and does not wait unseen behind the app's window or only in the taskbar;
-- the setup works for a user who is not an administrator, who types another account's password there;
-- the winget that comes with Windows, never opened before on that account, installs without a question of its own.
+- the question comes to the front by itself, and does not wait unseen behind the app's window or only in the taskbar.
 
-**Check:** on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set up a new one**, then **On this computer**, answer "No" once, then **Try again** and "Yes". Once more as an ordinary user.
+**Check:** on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set up a new one**, then **On this computer**, touch nothing and look where the question comes up.
 
-If it is wrong: the step says only that Node.js is not installed, with winget's output under **What the command printed**. Press **Try again**, or install Node.js from nodejs.org and press **Check again**.
+If it is wrong: the step **Install Node.js** stands still until the person finds the question. Press its button that blinks in the taskbar.
 
 ## A hub in Docker set up from the desktop app elsewhere than the author's Docker Desktop (BTN-2376)
 
-The app from the sources set hubs up on one Windows 11 computer with Docker Desktop, its user allowed to use it and the image downloaded before ([verified](../verified/platforms.md), [how](../desktop/docker.md)). The folder's dialog was answered by a script. Assumed:
+The app set hubs up on one Windows 11 computer with Docker Desktop, its user allowed to use it: from the sources, and installed with a download cut in the middle, a folder chosen by hand and Windows containers ([verified](../verified/platforms.md), [how](../desktop/docker.md)). Assumed:
 
 - a user outside the group `docker-users` gets the words `troubleOf` takes for "no permission";
-- with Windows containers switched on, `docker version` answers `windows`;
-- a first download with its long output goes through, and a connection lost in the middle ends the step with the sentence about the connection: at once where Docker gives up with its own words (BTN-2469, all but `short read` are from the sources of containerd and Go), in about a minute where it stands still;
-- the system's own dialog gives the folder, a new one too;
-- the installed app does the same as the one from the sources;
+- a connection lost in the middle of the download ends the step with the sentence about the connection: at once where Docker gives up with its own words (BTN-2469, all but `short read` are from the sources of containerd and Go), in about a minute where it stands still;
 - the lines the app changes in our Compose files are the same in later releases.
 
-**Check:** on a computer with a fresh Docker Desktop press **Set up a new one**, then **In Docker**, choose a new folder by hand and two machines, and cut the network during the download once. Then switch Docker to Windows containers, and once more sign in as a user outside `docker-users`.
+**Check:** on a computer with a fresh Docker Desktop press **Set up a new one**, then **In Docker**, and cut the network during the download once. Once more sign in as a user outside `docker-users`.
 
 If it is wrong: the screen says "Docker is not running" where the reason is another one, or a step fails with the output under **What the command printed**. The guide's [Docker page](../guide/docker.md) does the same by hand.
 
 ## The page's address a hub tells its machine for the desktop app (BTN-2377)
 
-The app listed two hubs in Docker and the hub of its machine on one Windows 11 computer ([verified](../verified/platforms.md), [how](../desktop/search.md)). That hub was older than the change, so the app found it by the name of the link's address. Assumed:
+A hub sent its page's address over a real link, and the app opened that hub by its row on the machine's computer, by an outside name without a port ([verified](../verified/platforms.md), [how](../desktop/search.md)). Assumed:
 
-- a hub with the change sends `page` over a real link, and the machine keeps it in `machine-link.json`, after a new join too;
-- the address picked opens from the machine's computer, on a port of its own (`https://box.example.com:8443`) as well;
+- the machine gets the address after a new join too;
+- the address picked opens on a port of its own (`https://box.example.com:8443`) as well;
 - the hub installed on the computer itself is listed, running or stopped;
 - a user outside the group `docker-users` sees the line about the permission.
 
-**Check:** update a hub and its machine, open the hub's page by its outside name, and look at `page` in the machine's `machine-link.json`. Then open **Hub address…** in the app on that computer and press the row "This computer is its machine".
+**Check:** open the page of a hub by an outside name with a port, join a new machine to it, and look at `page` in the machine's `machine-link.json`. Then open **Hub address…** in the app on that computer and press the row "This computer is its machine". On a computer with a hub of its own open the same list, and once more with that hub stopped.
 
 If it is wrong: the row has the bare name or "does not answer" while the hub works. Press **Enter an address** and type it.
 

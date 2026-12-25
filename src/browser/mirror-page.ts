@@ -345,6 +345,10 @@ export const recording = (name: string): string => `(() => {
   }
   window[KEY] = {
     boxes,
+    /** For \`scripts/mirror-check.ts\`: the frame's own handle of this name gives the same ids. */
+    idOf: (node) => mirror.getId(node),
+    nodeOf: (id) => mirror.getNode(id),
+    document: () => document,
     /** Where the place of the element is now, scrolled into view when the page moved it out; \`null\` — it is gone. */
     at: (id, fx, fy) => {
       const node = mirror.getNode(id)
