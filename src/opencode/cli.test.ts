@@ -159,9 +159,19 @@ describe('sessionConfig', () => {
     const own = { ...server, plugin: null }
     const config = JSON.parse(sessionConfig({ mcp: [own] }, ['local-db', 'huly'], [], [], undefined, [], '/marks'))
     expect(config.policies).toEqual([{ action: 'mcp.use', resource: 'local-db', effect: 'deny' }])
-    expect(config.mcp).toEqual({ huly: { type: 'remote', url: server.url, enabled: true } })
+    expect(config.mcp).toEqual({ servers: { huly: { type: 'remote', url: server.url } } })
     expect(JSON.parse(sessionConfig({}, ['local-db'], [], [], undefined, [], '/marks'))).not.toHaveProperty('policies')
     expect(JSON.parse(sessionConfig({ mcp: [server] }, ['local-db'], []))).not.toHaveProperty('policies')
+  })
+
+  it("carries a server's own call timeout, one number on 1.x and the calls' own key on OpenCode 2 (BTN-2433)", () => {
+    const mcp = [server, { name: 'secrets', plugin: 'secrets', url: 'http://127.0.0.1:4748/mcp/secrets', timeout: 720_000 }]
+    const first = JSON.parse(sessionConfig({ mcp }, [], [])).mcp
+    expect(first.plugin_secrets_secrets.timeout).toBe(720_000)
+    expect(first.plugin_huly_huly).not.toHaveProperty('timeout')
+    const second = JSON.parse(sessionConfig({ mcp }, [], [], [], undefined, [], '/marks')).mcp.servers
+    expect(second.plugin_secrets_secrets.timeout).toEqual({ execution: 720_000 })
+    expect(second.plugin_huly_huly).not.toHaveProperty('timeout')
   })
 
   it("leaves the servers alone without packages and hands the plugins' skills folders", () => {
