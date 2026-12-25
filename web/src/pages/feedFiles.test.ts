@@ -31,7 +31,7 @@ it('gives the same file the same tab, its address built without its path', () =>
   const share = { caption: '', files: ['/srv/repo/.temp/a.md', 'out/b.html'], folder: '/srv/repo' }
   const file = sharedFile(share, 'call-1', 0, 's-1', urls)
   expect(file).toEqual({ ref: 'shared/s-1/call-1/0/a.md', name: 'a.md', url: '/s/s-1/call-1/0', path: '/srv/repo/.temp/a.md', sent: false })
-  expect(fileTab(file)).toEqual({ kind: 'file', ref: file.ref, title: 'a.md' })
+  expect(fileTab(file)).toEqual({ kind: 'file', ref: file.ref, title: 'a.md', path: '/srv/repo/.temp/a.md' })
   expect(sharedFile(share, 'call-1', 1, 's-1', urls).path).toBe('/srv/repo/out/b.html')
   // The line of the send knows the name alone, the transcript's the path.
   const path = 'C:\\repo\\.temp\\inbox\\build.log'

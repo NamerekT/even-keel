@@ -71,6 +71,16 @@ Most files share a worker with their neighbours ("The unit suite's speed" below)
 npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=1 <file> <file>
 ```
 
+**Red in the night of `macos.yml`** ([`ci/workflows.md`](ci/workflows.md#macos), BTN-2341). It runs the suite in a random order, another one each night, so a leak shows there before it fails somebody's task. The end of the failed step names the seed and this command:
+
+```sh
+npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=<N>
+```
+
+- **The seed repeats the order anywhere**: on any system, with any number of workers, and for any part of the files, since a file's place comes from the seed and its path alone (`SeededFiles`, `scripts/vitest-file-order.ts`). Vitest's own shuffle gave the same seed another order on each run.
+- **One worker**, because with several the split of the files between them depends on time. In one worker the red file meets every shared file that ran before it at night.
+- **To find the pair**, add the red file and a part of the folders to the command (`src/machine src/diagnostics/memory-stats.test.ts`): the order of what is left stays. Keep the half that is still red until two files remain. The whole suite in one worker is the slow way. A test that stays green in every part was not failed by a neighbour: look for a timeout.
+
 ## Time, processes, git and the database
 
 - **Wait for the fact, not for a pause.** `vi.waitFor` on the state, or the end of the process by its pid; a fixed 400 ms was enough on a quiet machine only (BTN-1592).

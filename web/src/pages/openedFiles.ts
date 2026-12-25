@@ -42,6 +42,12 @@ export const openedUrl = (ref: string): string | null => opened.get(ref)?.url ??
 export const canReopen = ({ ref, kind, file, media }: ChatTab): boolean =>
   !isOpened(ref) || opened.has(ref) || (kind === 'media' ? media?.some(({ from }) => !isOpened(from)) === true : file !== undefined)
 
+/** Whether the agent has what the tab shows, or gets it with `files`: until a file is sent only the person knows of it. */
+export function isAgents({ ref }: ChatTab, files: readonly File[]): boolean {
+  const each = opened.get(ref)
+  return each === undefined || each.sending !== 'no' || files.includes(each.file)
+}
+
 export function forgetOpened(ref: string): void {
   const url = opened.get(ref)?.url
   if (url != null) URL.revokeObjectURL(url)

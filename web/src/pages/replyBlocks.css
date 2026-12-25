@@ -39,6 +39,15 @@
     border-color var(--motion-fast);
 }
 
+/* The file's name and lines, then the words: room for both (BTN-2385). */
+.chat__reply--file {
+  max-width: min(320px, 100%);
+}
+
+.chat__reply--file .quote-from__name {
+  max-width: 140px;
+}
+
 .chat__reply--open {
   border-color: var(--accent);
 }
@@ -257,10 +266,12 @@
   }
 }
 
-::highlight(reply-quote) {
+::highlight(reply-quote),
+::highlight(file-quote) {
   background-color: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-::highlight(reply-quote-active) {
+::highlight(reply-quote-active),
+::highlight(file-quote-active) {
   background-color: color-mix(in srgb, var(--accent) 44%, transparent);
 }

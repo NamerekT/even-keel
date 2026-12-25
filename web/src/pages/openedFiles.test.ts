@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatTab } from './chatTabs.js'
-import { canReopen, forgetOpened, markSent, openedFile, openedTab, openedUrl, sentAs } from './openedFiles.js'
+import { canReopen, forgetOpened, isAgents, markSent, openedFile, openedTab, openedUrl, sentAs } from './openedFiles.js'
 
 const INBOX = '/srv/repo/.temp/inbox/'
 const made = (name: string) => {
@@ -40,6 +40,16 @@ describe("a file from the person's device (BTN-2382)", () => {
     const picture: ChatTab = { kind: 'media', ref: 'local/9/a.png', title: 'a.png', media: [{ kind: 'image', name: 'a.png', ref: 's-1/sent:a.png', from: 'sent/s-1/a.png' }] }
     expect(canReopen(picture)).toBe(true)
   })
+})
+
+it('is told of to the agent only with the message that brings it, and after', () => {
+  const { file, tab } = made('a.md')
+  expect([isAgents(tab, []), isAgents(tab, [new File(['x'], 'a.md')]), isAgents(tab, [file])]).toEqual([false, false, true])
+  markSent([file], true)
+  expect(isAgents(tab, [])).toBe(true)
+  markSent([file], false)
+  expect(isAgents(tab, [])).toBe(false)
+  expect(isAgents({ kind: 'page', ref: 'main', title: 'Cart' }, [])).toBe(true)
 })
 
 describe('what the feed calls it', () => {

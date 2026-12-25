@@ -32,6 +32,7 @@ import { encoded } from './fileCopy.js'
 import { ColdReplyDialog } from './ColdReplyDialog.js'
 import { coldReply } from './coldReply.js'
 import type { CommandTextHandle } from './CommandText.js'
+import { openTabNote, useTabOnView } from './openTabNote.js'
 import type { Selected } from './SelectionReply.js'
 import type { RepliesHandle } from './useReplies.js'
 import { useChatMenu } from './useChatMenu.js'
@@ -100,6 +101,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const secret = state?.secretRequests?.find((card) => card.project === project && card.task === task)
   const chat = ownerKey({ project, task, chat: null })
   const consent = useConsentShown(chat)
+  const tabOnView = useTabOnView()
   const draft = useChatDraft(owner, session.sessionId, mail)
   const { text, message, files, outgoing, setText, setFiles } = draft
   const sending = draft.sending || accept.sending
@@ -170,12 +172,13 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const submit = async (renew = false, given?: AskAnswers, fixed?: string) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
     const keep = asking || fixed !== undefined
+    const note = openTabNote(`${chat} ${session.sessionId}`, tabOnView(files), renew)
     // The reply's card stands in the feed before the server answers, so the question's panel and card never come back
     // in between; on `renew` the window shows the handover with the message instead (BTN-1281), and a kept answer stands
     // over the field, not in the feed: the session has not got it (BTN-2187).
     const show = () => {
       if (ask !== null) setPending(ask.id)
-      const words = fixed ?? (asking ? '' : message)
+      const words = fixed ?? (asking ? '' : note.line(message))
       const echo: Echo = renew
         ? { retract: onRenew(words.trim()), taken: () => {} }
         : keeps
@@ -192,8 +195,9 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
       project, task, sessionId: session.sessionId, ask: (kept === null ? ask : session.ask)?.id ?? null, answers, renew,
       text: fixed ?? message.text, files: fixed === undefined ? await Promise.all(message.files.map(encoded)) : [],
-    }), mailing, keep), draft.landing)
+    }), mailing, keep, note.line), draft.landing)
     if (!ok) return
+    note.told()
     setPicks((now) => now.map(() => NO_PICK))
     if (!keep) command.current?.sent()
     if (!midTurn && !renew && !keeps) sent.begin()

@@ -111,6 +111,31 @@ it('hides with a mouse while the feed has scrolled the selection away', async ()
   expect(place(await menuAt(new DOMRect(100, 10, 200, 22))).hidden).toBe(true)
 })
 
+it('has no menu for a selection that runs from the feed into the panel beside it (BTN-2385)', async () => {
+  const panel = document.body.appendChild(document.createElement('div'))
+  panel.textContent = 'const a = 1'
+  selected = [new DOMRect(20, 300, 300, 22)]
+  await act(async () => root.render(createElement(SelectionReply, { root: { current: feed }, target: () => () => undefined })))
+  const select = (from: Node, to: Node) => act(async () => {
+    document.getSelection()!.setBaseAndExtent(from, 0, to, 5)
+    document.dispatchEvent(new Event('selectionchange'))
+    await vi.advanceTimersByTimeAsync(300)
+  })
+  await select(feed.firstChild!, panel.firstChild!)
+  expect(document.querySelector('.selection-reply')!.textContent).toBe('')
+  await select(feed.firstChild!, feed.firstChild!)
+  expect(document.querySelector('.selection-reply')!.textContent).not.toBe('')
+})
+
+it('puts whose words they are over a finger\'s quote (BTN-2385)', () => {
+  const quote = vi.fn()
+  feed.innerHTML = '<ol><li data-at="2026-12-22T10:00:00.000Z" data-by="agent"><p>Run the tests</p></li></ol>'
+  const range = document.createRange()
+  range.selectNodeContents(feed.querySelector('p')!.firstChild!)
+  replyTarget({ quote }, feed)!({ text: 'Run the tests', range })
+  expect(quote.mock.calls[0]![0]).toMatch(/^Agent, .+:\n> Run the tests$/)
+})
+
 it('gives a mouse\'s selection to the reply\'s window and a finger\'s to the field as a quote', () => {
   const quote = vi.fn()
   const reply = vi.fn()

@@ -253,6 +253,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
+  places.onView = () => (side.shown ? side.active : null)
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
   useOpenChat(tabHost === null || side.folded ? null : appChat(tabHost))
   const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded, commands)
@@ -675,7 +676,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             </div>
           ) : null}
           {listed && <FeedEnd shown={away} news={news} onPress={toEnd} />}
-          {listed && <SelectionReply root={listRef} target={() => replyTarget(composerRef.current ?? {})} />}
+          {listed && <SelectionReply root={listRef} target={() => replyTarget(composerRef.current ?? {}, listRef.current)} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           <ChatFeed.Provider value={chatFeed}>
           {foot !== undefined ? (

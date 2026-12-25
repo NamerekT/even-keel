@@ -34,7 +34,7 @@ The feed follows by `feedPin.ts` alone: at its end it stays there, scrolled up i
 
 ## Tabs
 
-- **A tab** is `{ kind: 'page' | 'file' | 'media', ref, title, url?, file?, media? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
+- **A tab** is `{ kind: 'page' | 'file' | 'media', ref, title, url?, path?, file?, media? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
 - **Kept in this browser**: the tabs, the active one and whether the panel is open by chat (`even-keel.chat.tabs`, the last 50 chats; the key is `<project>/<task>`, or `chat:<id>` for a project chat), the side and the share for all chats (`even-keel.chat.panelPlace`).
 - **No active tab** (`active: null`) is the start screen, with an empty strip or with tabs in it; it is remembered like a tab.
 - **A closed active tab** gives its place to the next one, the last in the strip to the one before it; the last tab closed takes the panel with it, and the panel opens next on its start screen. The middle button and Delete close too. A closed `page` tab is closed in the session's browser as well ([`live-tab.md`](live-tab.md#the-parts)).
@@ -56,6 +56,10 @@ What a panel with no tab on view shows (BTN-2382): `PanelStart.tsx`, `panelStart
 - **Once sent** (`markSent` by the draft, `useSentTabs.ts` by the feed), the tab is told the feed's name of the file in `file` or `media`. A press on the file in the feed then goes to this tab (`openTab`), and a reload opens it from the service. The `ref` stays: another one would mount the tab anew and lose its place.
 - **Which file of the feed it is** goes by the name and by how many of that name the feed had before the send (`sentAs`), since the feed may have had one already.
 - **Not sent by a reload**, the tab is gone (`canReopen`), and the file is still in the message field.
+
+## What the agent knows of the panel
+
+The text of a file can be [replied to](reply.md#text-of-a-file) as the feed's can, and a message tells the agent [which tab is on view](reply.md#where-a-quote-is-from) when it changed (BTN-2385). `path` of a tab is only for that: where the file lies on the session's machine.
 
 ## A new kind of content
 

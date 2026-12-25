@@ -11,7 +11,8 @@ import { ChatFeed } from './chatFeed.js'
 import { sendsReply } from './chatKeys.js'
 import { ChatPlacesLink } from './chatPlaces.js'
 import { DictateButton, type DictateHandle } from './DictateButton.js'
-import { isPlace } from './replyBlocks.js'
+import { ChatSource, FileSource } from './QuoteFrom.js'
+import { isBeside, isPlace } from './replyBlocks.js'
 import { useFieldGlide } from './useFieldGlide.js'
 import { useObjectUrl } from './useObjectUrl.js'
 import type { RepliesState } from './useReplies.js'
@@ -32,7 +33,8 @@ interface Props {
  * The window a reply is written in, at its quote in the feed (BTN-2218); over the message box when the feed has no such
  * place. It does not live by the selection, which its field takes away with the focus, and stays while the feed scrolls.
  * It hangs by its edge at the quote and only the other one moves as the text grows (BTN-2277). A remark to a place of a
- * page (BTN-2222) or of a picture (BTN-2388) is written at that place, over the tab beside the chat.
+ * page (BTN-2222) or of a picture (BTN-2388) and a reply to the text of a file (BTN-2385) are written at their place, over
+ * the tab beside the chat.
  * A press outside, the focus gone elsewhere and Escape close it with the text kept. Keyed by the block.
  */
 export function ReplyEditor({ project, replies, reason }: Props) {
@@ -133,9 +135,10 @@ export function ReplyEditor({ project, replies, reason }: Props) {
   const kept = blocks.some((each) => each.id === writing.block.id)
   const words = t.session.chat.selection
   const { block } = writing
-  const onPage = isPlace(block)
+  const beside = isBeside(block)
   const moment = block.kind === 'media' ? block.on.at : undefined
-  const { window: label, placeholder } = block.kind === 'media' ? words.media : onPage ? words.place : words
+  const { window: label, placeholder } = block.kind === 'media' ? words.media : block.kind === 'place' ? words.place : block.kind === 'file' ? { ...words, window: words.file.window } : words
+  const from = block.kind === 'text' && block.place?.by !== undefined ? { by: block.place.by, at: block.place.at } : null
   const keys = (label: string, combo: string): ReactNode => (
     <>
       <span>{label}</span>
@@ -171,15 +174,17 @@ export function ReplyEditor({ project, replies, reason }: Props) {
         if (event.relatedTarget !== null && !own(event.relatedTarget) && !fromLayerAbove(element.current, event.relatedTarget)) replies.close()
       }}
     >
+      {from !== null && <ChatSource source={from} />}
+      {block.kind === 'file' && <FileSource quote={block.on} />}
       <div className="reply-editor__head">
         {replies.writingAt !== null && <span className="place-number">{replies.writingAt}</span>}
         <p className="reply-editor__quote">{block.quote}</p>
         {moment !== undefined && <span className="reply-editor__moment">{formatClock(moment * 1000)}</span>}
       </div>
-      {onPage && (lost === 'gone' || shot !== undefined) && (
+      {beside && (lost === 'gone' || shot !== undefined) && (
         <div className="reply-editor__lost">
           {shot !== undefined && <img src={shotUrl} alt={words.place.shot} />}
-          {lost === 'gone' && <p>{block.kind === 'media' ? words.media.lost : words.place.lost}</p>}
+          {lost === 'gone' && <p>{words[block.kind].lost}</p>}
         </div>
       )}
       <div ref={slot} className="reply-editor__field">
@@ -244,5 +249,5 @@ export function ReplyEditor({ project, replies, reason }: Props) {
     </div>
   )
   // A chat folded to a bubble would keep the window of a remark hidden inside itself.
-  return onPage ? createPortal(dialog, replies.root()) : dialog
+  return beside ? createPortal(dialog, replies.root()) : dialog
 }

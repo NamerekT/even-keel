@@ -93,7 +93,8 @@ BTN-2028, `SelectionReply` in `web/src/pages/SelectionReply.tsx`, the quote rule
 - **Where it goes under a finger.** At the field's last caret (the end while the field never had one): the line is cut at the caret, the text before stays above, then the quote, a blank line and an empty line for the answer with the caret on it, then the text after. One blank line separates the quote from the text above and from the answer, never two in a row, none at the very start. The focus goes back to the field, so the next quote lands under the answer typed so far.
 - **The scroll** (BTN-2125). `setSelectionRange` does not scroll a textarea, so after the insert `centreCaret` (`web/src/pages/caretScroll.ts`) puts the caret's line in the middle of the field, or as near as the draft's ends let: the quote stays in sight above it. The line's place is measured on a copy of the text laid out for a moment in the field's look (`.chat__mirror`). A phone's keyboard comes up after that and the field changes its height, so the scroll is set again at `KEYBOARD_SETTLE_MS` (`useChatViewport.ts`, the last at 800 ms) until the reader types, scrolls or taps in the field.
 - **Undo.** The insert is the smallest changed piece through `execCommand('insertText')`, so Ctrl+Z takes the whole quote back and the draft is saved as with typing; a browser without it gets the value set.
-- **In the feed** the user's message draws each run of `>` lines as a quote block (`quoteParts`, `bubble__quote` in `ask.css`).
+- **Whose words** (BTN-2385) stands on a line over the quote, on a phone as plain words such as "Agent, 16:46:". The same menu works on the text of a file beside the chat: [`reply.md`](reply.md#text-of-a-file).
+- **In the feed** the user's message draws each run of `>` lines as a quote block (`quoteParts`, `bubble__quote` in `ask.css`), with its author and time, or its file and lines, over it ([`reply.md`](reply.md#where-a-quote-is-from)).
 
 ## Task keys in the feed
 

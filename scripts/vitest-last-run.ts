@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Reporter, SerializedError, TestModule, TestRunEndReason, Vitest } from 'vitest/node'
+import { SeededFiles, repeatOrder } from './vitest-file-order.js'
 
 /** Where every vitest run of a working folder leaves its report, relative to the folder (each worktree has its own). */
 export const LAST_RUN_REPORT = '.temp/vitest-last.json'
@@ -12,8 +13,8 @@ export interface RunError { name?: string, message: string, stack?: string, diff
 export interface RunTest { name: string, state: 'passed' | 'failed' | 'skipped' | 'pending', errors: RunError[], retries?: number }
 /** A test file: `errors` are its own, outside any test — an import that failed, a hook of a suite; `ms` — its import and tests. */
 export interface RunFile { file: string, errors: RunError[], tests: RunTest[], ms?: number }
-/** `ms` — the run from its start to its end, as vitest's "Duration", without `queuedMs`, its wait for other large runs (`test/run-queue.ts`). */
-export interface LastRun { reason: TestRunEndReason, files: RunFile[], unhandled: RunError[], ms?: number, queuedMs?: number }
+/** `ms` — the run from its start to its end, as vitest's "Duration", without `queuedMs`, its wait for other large runs (`test/run-queue.ts`); `seed` — of a run in random file order. */
+export interface LastRun { reason: TestRunEndReason, files: RunFile[], unhandled: RunError[], ms?: number, queuedMs?: number, seed?: number }
 
 const SLOWEST_FILES = 10
 
@@ -69,7 +70,7 @@ function cut(lines: string[], room: number, what: string, report: string): strin
 /**
  * The last lines of a run: a line for each failed test (`FAIL file > suite > test`), each file broken outside its tests
  * and each unhandled error, then each test that passed only on a retry with its first failure (`RETRIED file > test:
- * Test timed out in …`), then the verdict — at most twenty lines, failures first, so `| tail -3` still names what failed.
+ * Test timed out in …`), the seed and the command that repeats a red random order, then the verdict — at most twenty lines, failures first, so `| tail -3` still names what failed.
  */
 export function lastRunTail(run: LastRun, report: string): string[] {
   const failed = [
@@ -79,10 +80,11 @@ export function lastRunTail(run: LastRun, report: string): string[] {
     ...run.unhandled.map(error => `ERROR unhandled ${error.name === undefined ? '' : `${error.name}: `}${firstLine(error.message)}`),
   ]
   const retried = passedOnRetry(run).map(test => `RETRIED ${test.file} > ${test.test}: ${firstLine(test.errors[0]?.message ?? '')}`)
-  const room = MAX_TAIL_LINES - 1
+  const order = run.seed === undefined || run.reason === 'passed' ? [] : [`ORDER random, seed ${run.seed}; again: ${repeatOrder(run.seed)} (docs/tests.md, "Sharing a worker")`]
+  const room = MAX_TAIL_LINES - 1 - order.length
   const shownFailed = cut(failed, room, 'failed', report)
   const shownRetried = cut(retried, room - shownFailed.length, 'passed only on a retry', report)
-  return [...shownFailed, ...shownRetried, verdict(run, report)]
+  return [...shownFailed, ...shownRetried, ...order, verdict(run, report)]
 }
 
 /**
@@ -154,7 +156,8 @@ export class LastRunReporter implements Reporter {
     // Absent when no global setup ran: a run without test files.
     const queuedMs = this.vitest.getRootProject().getProvidedContext().queuedMs ?? 0
     const ms = this.startedAt === undefined ? undefined : Math.round(performance.now() - this.startedAt - queuedMs)
-    const run: LastRun = { reason, files: modules.map(runFile), unhandled: unhandled.map(runError), ...(ms !== undefined ? { ms } : {}), queuedMs }
+    const { sequencer, seed } = this.vitest.config.sequence
+    const run: LastRun = { reason, files: modules.map(runFile), unhandled: unhandled.map(runError), ...(ms !== undefined ? { ms } : {}), queuedMs, ...(sequencer === SeededFiles ? { seed } : {}) }
     const path = join(this.vitest.config.root, LAST_RUN_REPORT)
     try {
       mkdirSync(dirname(path), { recursive: true })

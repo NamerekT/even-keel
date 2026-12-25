@@ -138,6 +138,12 @@ export const composerRu = {
       placeholder: 'Ваше замечание',
       lost: 'Файла уже нет.',
     },
+    file: {
+      window: 'Ответ на текст из файла',
+      lost: 'Этого текста в файле больше нет.',
+      over: (name: string, lines: string) => `Файл ${name}, строки ${lines}:`,
+    },
+    from: { agent: 'Агент', person: 'Вы', both: 'Вы и агент', feed: 'Чат' },
   },
   toEnd: {
     label: 'В конец',
