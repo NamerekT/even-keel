@@ -13,23 +13,25 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 
 ## Whose tab it is
 
-- **The `+` of the panel** makes a tab of the app when the page finds the ability `tabs` (`appTabs`). The tabs of the agent and the files of the chat stay pictures from the session's machine, and an app without `tabs` shows everything as a browser does.
+- **The `+` of the panel** makes a tab of the app when the page finds the ability `tabs` (`appTabs`). A tab of the agent is one from the session's machine until it is opened or moved here ([`browser/app.md`](../browser/app.md), BTN-2365); the files of the chat always are. An app without `tabs` shows everything as a browser does.
 - **The tab belongs to the app**, not to the page: it lives by its id, `app:` and random letters (`newAppTab`), which the strip keeps as its `ref`. A page loaded anew, by a new build of the hub too, asks to `open` the id it knows, and the app tells the state of the tab it has: the site is not loaded again and keeps its scroll.
 - **After a restart of the app** there is no such tab, and it opens at the address the page remembers (`ChatTab.url`).
 - **Out of sight it lives on**: another tab, a closed panel, a closed chat. Past 20 tabs the longest hidden one is closed (`toForget`), and its next showing opens it by its last address.
-- **The agent does not reach it.** A remark to a place of such a tab says so in its note (`PERSONS_TAB`) in place of a tab's name.
+- **The agent does not reach it**, unlike its own tab in the app: the bridge of its code is given only pages made for its session. A remark to a place of such a tab says so in its note (`PERSONS_TAB`) in place of a tab's name.
 - **Another hub** in the app's settings closes them all.
 
 ## The parts
 
 | File (`desktop/src/`) | What |
 | --- | --- |
-| `site-tabs.ts` | `SiteTabs`: every tab, the sessions of the projects, the closed addresses, popups, signing out |
+| `site-tabs.ts` | `SiteTabs`: every tab, popups, the pages' IPC |
+| `site-sessions.ts` | `SiteSessions`: the stores of sign-ins of the projects, the closed addresses, signing out |
 | `site-tab.ts` | `SiteTab`: one site in a view, its state told as a watched tab of a session is, its places and pictures |
 | `stage.ts` | `Stage`: the hub's page and the tab on view in one window, which of them is on top, the mouse and the focus between them |
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `mark-layer.ts` | what draws the marks inside the site |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
+| `agent-*.ts`, `parked.ts`, `presence.ts` and others | the sessions' tabs: [`browser/app.md`](../browser/app.md#what-stands-where) |
 
 | File (`web/src/`) | What |
 | --- | --- |
@@ -38,7 +40,7 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 | `desktop/cover.ts` | what of the page stands over the tab |
 | `pages/NativePicture.tsx` | the tab's place, in the stead of `LivePicture` |
 
-The app takes `src/browser/` for the inputs, the closed addresses, the hidden passwords and the places, so that a tab behaves the same on both sides. It is built without the service's packages: neither it nor `bridge.d.ts` may import `live.ts` or `src/notice/`, which is why `tab-input.ts` and `page-shape.ts` are apart from `live.ts`.
+The app takes `src/browser/` for the inputs, the closed addresses, the hidden passwords and the places, so that a tab behaves the same on both sides. For the sessions' tabs it brings the browser's code whole, with the packages it needs (`files` in `electron-builder.yml`). `bridge.d.ts` alone may import neither `live.ts` nor `src/notice/`, for the page is checked without Node's types: hence `tab-input.ts` and `page-shape.ts` apart from `live.ts`, and `app-name.ts` apart from `app-call.ts`.
 
 ## Over the tab and under it
 

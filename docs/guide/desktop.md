@@ -8,6 +8,7 @@ The app is not needed for anything: the page works in any browser, on a phone to
 - [The first start](#the-first-start)
 - [The window and the tray](#the-window-and-the-tray)
 - [Sites beside the chat](#sites-beside-the-chat)
+- [The session's tabs in the app](#the-sessions-tabs-in-the-app)
 - [Notifications](#notifications)
 - [Updates](#updates)
 - [When Even Keel does not answer](#when-even-keel-does-not-answer)
@@ -49,7 +50,7 @@ Links to other sites open in your usual browser. A link of the page that opens a
 
 In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page that runs on the session's machine. In the app the tabs you open yourself with **+** are different: the site runs right here, on your computer, as in any browser. Its lists, calendars, downloads and the right button are the usual ones, and `localhost` in its address is this computer.
 
-- **The session does not see these tabs.** It works in its own, which look the same as in a browser. To show it a place, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
+- **The session does not see these tabs.** It works in [its own](#the-sessions-tabs-in-the-app). To show it a place, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
 - **Sign-ins** are kept for each project apart and stay after the app is closed. The button **Sign out of every site** over the site forgets all of them for this project, together with what you let its sites use.
 - **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
@@ -59,6 +60,16 @@ When a site wants the camera, the microphone or your location, the app asks you:
 To change the answer, press the right button on the page and point at **Access to the camera**, **the microphone** or **your location**: choose **Allow**, **Deny** or **Ask next time**. The site gets the new answer when it asks again. A camera or a microphone that is on already stays on until you reload the page. If a site shows a menu of its own there, try another place on it; **Sign out of every site** forgets all the answers too, but with the sign-ins of the whole project.
 
 A site there cannot show notifications or share your screen. If you need that, or a site says the camera is blocked without asking you, press **Open in your browser** over the site.
+
+## The session's tabs in the app
+
+A tab of the session can stand in the app too, so that you and the session work in one real page. The session may run on another computer: `localhost` in its tab is still the computer the session runs on, so you see the site it works on.
+
+- **A new tab opens in the app by itself** while you are at it: the session's chat is open, the app's window is in front, and you touched the mouse or the keyboard in the last two minutes. Otherwise it opens on the session's machine, as in a browser. You can also tell the session where to open a page.
+- **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
+- **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
+- **From a browser or a phone** such a tab only says that it stands in the app. You can close it from there.
+- **If you quit the app**, or the computer falls asleep, the session is told that the tab is gone and opens the page on its own machine.
 
 ## Notifications
 

@@ -1,0 +1,110 @@
+# A session's tab in the desktop app
+
+A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same eight tools with the same answers ([browser.md](../browser.md)). The person's own tabs of the app, which no agent reaches, are in [`desktop/tabs.md`](../desktop/tabs.md).
+
+- [Where a tab opens](#where-a-tab-opens)
+- [The way of a call](#the-way-of-a-call)
+- [When the app goes away](#when-the-app-goes-away)
+- [Open here](#open-here)
+- [`localhost` of the machine](#localhost-of-the-machine)
+- [The bridge to one tab](#the-bridge-to-one-tab)
+- [Two pairs of hands](#two-pairs-of-hands)
+- [Out of sight](#out-of-sight)
+- [What stands where](#what-stands-where)
+- [Traps](#traps)
+- [Measured](#measured)
+
+## Where a tab opens
+
+`tab_open` has the parameter `where`: `app`, `machine`, or nothing, and then Even Keel decides (`notInApp`, `src/browser/app-call.ts`). The first line of the answer names the place and, for the machine, why.
+
+| `where` | In the app when |
+| --- | --- |
+| nothing | an app is connected, its computer is awake and unlocked, its window is in front, the mouse or the keyboard was touched in the last 2 minutes (`HERE_MS`), and the session's chat is open in it |
+| `app` | an app is connected, its computer awake and unlocked |
+| `machine` | never |
+
+- **The other tools go where the tab of that name lives.** `tab_list` names the tabs of both places. `tab_grid` always works on the machine.
+- **Two computers with the app**: the one whose person touched the mouse or the keyboard last, a locked one after the others (`Apps.nearest`). An app counts only if the person of its device may work in the project.
+- **Presence** (`desktop/src/presence.ts`): the app tells the hub of what changes the answer, and once a minute while the person is there. The page tells the app which chats are open (`useOpenChat`). Lock and sleep come from Electron's `powerMonitor`; the lock events exist on Windows and macOS only.
+
+## The way of a call
+
+One whole call of a tool travels, never a single touch of the page:
+
+- **The machine**: `BrowserRoad` (`src/browser/road.ts`) on the session's machine asks the hub by the road of the gateway (`end.mcp`, path `/browser-app/<project>`), where the hub knows the machine and its projects.
+- **The hub**: `Apps` (`src/service/apps.ts`) remembers which app has the tab, by the machine, the task or chat, and the tab's name, so another session does not get it. It adds what the project allows: its sites, the risky words, unattended mode and Even Keel's own addresses.
+- **The app**: `AgentTabs` (`desktop/src/agent-tabs.ts`) runs the same `src/browser/` code beside the tab: the steps, the lists, the gate, the consents and the hiding of passwords have no second copy.
+
+What goes along with it:
+
+- **The app's line** (`HubLine`, `src/server-app.ts`) is held by the app's main process with the sign-in of the hub's page: one long answer down, posts up. A page loaded anew does not break it.
+- **Files** go as base64 beside the call, 64 MB together (`CARRIED_LIMIT`): those of `attach` there, a page's downloads back into the session's folder. A download that ends after the answer comes with the next one.
+- **A consent** asked in the app joins the cards of the machines and is answered in the chat as any other. **A secret** is asked of the hub over the app's line and only for the sessions whose calls that app has had.
+
+## When the app goes away
+
+- **A line broken for up to 15 s** (`BACK_MS`) loses nothing: what the hub says meanwhile waits for it.
+- **Longer, or the app is closed**: the call in the middle is answered as lost. The agent is told that what the call did is not known, that it was not repeated, that the tab is gone and how to open its address on the machine.
+- **A call is never sent twice**, by any part of the way.
+- An app that comes back later than that is told so (`hello` with `fresh`) and closes the tabs of the sessions it still has. So does a change of the hub's address.
+
+## Open here
+
+The button **Open here** over a tab of the machine moves it into the app that shows the page. The page asks the hub (`POST /api/app/move`), the hub the machine, and the machine sends the tab by the road of the calls. It does not go as the result of the hub's command: that is written to the machine's disk, and the sign-in must not be.
+
+- The address opens anew in the app, and the tab on the machine closes: a site that renews its sign-in at every visit would close the other copy.
+- The next answer to the agent says so: the page was opened anew, the fields are empty, the old refs point at nothing. A step under way is not repeated.
+- **The sign-in of that one site** comes along (`leftOf`, `bringIn`, `src/browser/left-tab.ts`): the cookies its address is sent and the local storage of its origin, only where the app has none of its own for the site. The values go into no log and into no answer. A site that binds a sign-in to a device asks to sign in again.
+- There is no way back but the agent's own `tab_open` with `where: machine`. The button is not offered for a tab of a session's file, whose address ends with the tab.
+
+## `localhost` of the machine
+
+The dev server stands on the session's machine, so `localhost` in such a tab has to lead there, a WebSocket of its hot reload too.
+
+- Each project has a store of sign-ins per machine (`SiteSessions`), since two machines may have different sites on one port. A proxy in Electron is set for a whole store, not for a tab.
+- The proxy of that store (`LocalProxy`, `src/browser/local-proxy.ts`) listens on this computer and asks for a password only the app knows. `<-loopback>` in the bypass list is what makes Chromium give it `localhost`; with a PAC file that rule does nothing. All other sites open directly.
+- From the proxy one tunnel, HTTP/2 over a connection taken over by `Upgrade` (`src/browser/tunnel.ts`), goes to the hub and on to the machine ([`machines/link.md`](../machines/link.md)). The hub only joins two sockets.
+- **At the machine** `serveLocal` (`local-door.ts`) opens its own loopback and nothing else; Even Keel's ports are closed there as they are to the browser on it.
+- `0.0.0.0` and other names of "this computer" that Chromium does not give to the proxy are refused in the app: they would open the person's computer.
+
+## The bridge to one tab
+
+Playwright drives the tab through `BrowserBridge` (`src/browser/bridge.ts`), handed to `connectOverCDP` as an object: there is no port to find. The bridge answers for the browser by itself and passes on only the pages the app gave it, each through its own `webContents.debugger`. The hub's page and the person's tabs do not exist for it.
+
+## Two pairs of hands
+
+Who drives the tab is decided as on the machine ([live.md](live.md#who-drives-the-tab)). The person's presses here are the system's own, so `AgentSide` (`desktop/src/agent-side.ts`) tells them from the agent's and reports them to the same `Drive`.
+
+- The agent's pointer is drawn in the site while it works, and is taken out for its pictures. It has no label of the step, unlike the one on the page.
+- The agent's clicks and typing leave the keyboard where the person has it, in the chat.
+- A file field pressed by the person opens the system's dialog, not the card of the panel.
+- What a site may use ([`tabs.md`](../desktop/tabs.md#what-a-site-may-do)) is answered once a project, for the person's tabs and the sessions'. A `mailto:` or `tel:` link opens only on the person's own press.
+
+## Out of sight
+
+A hidden view is not drawn, and a picture of its page would never come. A tab nobody looks at therefore stands in a window of its own past the edge of the screen (`desktop/src/parked.ts`), one window a view. Steps, pictures and `tab_motion` work there, with the app's window minimized too.
+
+In a browser or on a phone such a tab says that it stands in the app, with **Close the tab** and **Check again**; there is no live picture of it yet.
+
+## What stands where
+
+| Files | What |
+| --- | --- |
+| `src/browser/`: `app-call.ts`, `app-name.ts`, `road.ts`, `left-tab.ts`, `bridge.ts`, `local-proxy.ts`, `local-door.ts`, `tunnel.ts` | what both sides share |
+| `src/service/`: `apps.ts`, `app-road.ts`; `src/server-app.ts` | the hub's side |
+| `src/link/tunnel.ts` | the tunnel of a machine elsewhere |
+| `desktop/src/`: `agent-*.ts`, `bridged-page.ts`, `hub-line.ts`, `hub-tunnel.ts`, `native-input.ts`, `parked.ts`, `presence.ts`, `site-sessions.ts` | the app's side |
+| `web/src/desktop/agentTabs.ts`, `web/src/pages/LiveTab.tsx` | the page: which tabs stand in this app, "Open here" |
+
+## Traps
+
+- **A page that has loaded nothing has no process**, and a command of the debugger to it hangs for ever: every page begins with a blank document (`begin`, `agent-pages.ts`).
+- **An HTTP/2 stream may be answered once.** A dev server that broke off its connection made the machine answer twice, and the error ended the whole service: every answer in `local-door.ts` asks first whether there was one.
+- **The app loads code the installer has to pack.** `src/browser/` brings packages of the root, and `files` in `electron-builder.yml` lists them by name; `desktop/src/package.test.ts` fails on one that is missing.
+- **Requests of a service worker** pass the closed addresses (`webRequest.onBeforeRequest`) but not the gate, so a site's worker is not asked about.
+- **`HubLine.id` is of one run of the app**: another run has none of the tabs.
+
+## Measured
+
+2026-12-25, Windows, one press in `tab_act`, the median of 12, the calls made at the gateway without a model: 192 ms in the browser of the session's machine, 189 ms in the app from a second machine joined to the hub, both on one computer. Almost all of it is the wait for the page to settle; a real network adds one trip from the machine through the hub to the app and back.

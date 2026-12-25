@@ -150,6 +150,22 @@ The questions about them were seen on Linux without a desktop, with a made-up ca
 
 If it is wrong: the site says the camera is blocked and there was no question, or the location never comes. "Open in your browser" over the site opens it where it works.
 
+## A session's tab in the desktop app away from one computer (BTN-2365)
+
+The app, the hub and a second machine joined to it all ran on one Windows 11 computer, the app from the sources ([verified](../verified/platforms.md)). Assumed:
+
+- over a real network, behind a proxy and over Tailscale the app's line and the tunnel to `localhost` stand for hours, and a click costs one trip more than the 189 ms measured;
+- a lock of the computer and its sleep are told to the hub, and the line comes back after the sleep;
+- with the window really in front, not said to be, a new tab opens in the app;
+- a real site stays signed in after **Open here**, or asks to sign in again and nothing worse;
+- the installed app does the same: its packed files were run by Electron from the sources, not by the installed program;
+- two computers with the app: the tab goes to the one touched last;
+- a Mac and Linux: the parked window past the screen's edge is still drawn, the agent's typing leaves the keyboard in the chat.
+
+**Check:** with the app on one computer and a session on another, ask it to open its dev server while the chat is before you, then lock the computer and ask again; move a tab of a site you are signed in to with **Open here**; leave the app overnight and ask in the morning.
+
+If it is wrong: the session's answer says where the tab is and why. Ask it to open the page on its machine: the tab is then a picture as in a browser.
+
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
 A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.

@@ -2,7 +2,7 @@
 
 `desktop/` (BTN-2363, the frame is BTN-2362) is an Electron app around the hub's page: a window with its own strip, the hub's address, a tray icon, notifications without a push service, an installer and updates. What a person sees is in [the guide](guide/desktop.md). Only Windows is built for now; the paths, menus and keys are written for macOS and Linux as well.
 
-The person's own tabs in the chat's side panel, sites in views of the app, are in [`desktop/tabs.md`](desktop/tabs.md).
+The person's own tabs in the chat's side panel, sites in views of the app, are in [`desktop/tabs.md`](desktop/tabs.md); a tab of a session that stands in the app, driven by the agent from any machine, in [`browser/app.md`](browser/app.md).
 
 - [The parts](#the-parts)
 - [The page and the app](#the-page-and-the-app)
@@ -84,6 +84,8 @@ Electron makes a shortcut `Electron.lnk` in the Start menu for a run from the so
 ## The installer
 
 `npm --prefix desktop run installer` builds `desktop/release/Even-Keel-Setup-<version>.exe` (NSIS, one click, for the current user, about 113 MB), its `.blockmap` and `latest.yml` (`desktop/electron-builder.yml`). It is not signed, and Windows warns about it; a paid signature is the maintainer's decision.
+
+Of the service's code the installer packs only what the app loads, by the `files` list of `electron-builder.yml`. `desktop/src/package.test.ts` fails when the list and the imports part, or when a package is missing in `desktop/package.json`.
 
 On a release tag the job `desktop` of `.github/workflows/publish.yml` builds it on `windows-latest` and puts the three files into the GitHub release of the tag. With no release yet it makes a draft ([`releases.md`](releases.md#a-release), step 11).
 

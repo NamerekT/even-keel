@@ -1,6 +1,6 @@
 # A session's tab live: the picture and a person's input (BTN-2208)
 
-A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or, as the way to fall back to, a stream of pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md).
+A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or, as the way to fall back to, a stream of pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md). A tab that stands in the desktop app has none of these legs: [`app.md`](app.md).
 
 ## Why a way of its own
 
