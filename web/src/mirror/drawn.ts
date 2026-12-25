@@ -365,7 +365,14 @@ export class Drawn {
 
   private place(id: number, { x, y }: Spot): void {
     const node = this.mirror.getNode(id)
-    if (!isElement(node) && !isDocument(node)) return void this.places.delete(id)
+    // A frame that went on to another document has it in the same one here: the place of the old is no place of the new.
+    if ((!isElement(node) && !isDocument(node)) || this.mirror.getId(node) !== id) return void this.places.delete(id)
+    if (isElement(node) && node === node.ownerDocument.scrollingElement) {
+      // It scrolls as its document, and the person's scroll goes by the document's id: kept by its own too, it would undo that.
+      const whole = this.mirror.getId(node.ownerDocument)
+      if (!this.places.has(whole)) this.places.set(whole, { x, y })
+      return
+    }
     if (isNear(spotOf(node), { x, y })) return
     const to = isDocument(node) ? node.defaultView : node
     const scroll = () => to?.scrollTo({ left: x, top: y, behavior: 'instant' })

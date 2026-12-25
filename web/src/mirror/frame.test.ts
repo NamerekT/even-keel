@@ -33,6 +33,13 @@ const sheet = (css) => { const made = new CSSStyleSheet(); made.replaceSync(css)
 const rooted = (id, html = '<p>words</p>') => { const at = document.getElementById(id); at.attachShadow({ mode: 'open' }).innerHTML = html; return at.shadowRoot }</script>
 <title>Components</title><div id="early"></div><div id="late"></div><div id="room"></div><script>rooted('early').adoptedStyleSheets.push(sheet('p{color:rgb(1, 2, 3)}')); rooted('late')</script>`
 
+/** A page that stands scrolled, with a scrolled block in it, before anything is recorded; on its own or in a frame. */
+const SCROLLED = `<script>if (window === top) new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Scrolled</title>
+<style>body{margin:0;height:5000px} #box{width:200px;height:100px;overflow:auto} #box p{height:900px}</style><div id="box"><p></p></div>
+<script>document.querySelector('#box').scrollTop = 60; scrollTo(0, 500)</script>`
+const FRAMED = (of: string) => `<!doctype html><script>new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Framed</title>
+<style>body{margin:0}</style><iframe src="${of}" style="width:700px;height:500px;border:0"></iframe>`
+
 /** Keeps what the frame says for the test to read: a function given to the page by the driver would hold up every frame that runs no scripts. */
 const LISTENER = `const said = []; let wake = () => {}
 addEventListener('message', (e) => { said.push(e.data); wake() })
@@ -65,6 +72,10 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/': PAGE,
       '/focused': FOCUSED,
       '/components': COMPONENTS,
+      '/scrolled': `<!doctype html>${SCROLLED}`,
+      '/scrolled-quirks': SCROLLED,
+      '/framed': FRAMED('/scrolled'),
+      '/framed-quirks': FRAMED('/scrolled-quirks'),
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
       '/seen': (req, res) => {
         seen.push(new URL(req.url!, real.origin).search.slice(1))
@@ -308,6 +319,52 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(() => expect(inputs().filter((each) => each.kind === 'scroll').at(-1)).toMatchObject({ x: 0, y: 700 }), 5_000)
     expect(await inner().evaluate('scrollY')).toBe(700)
     expect(inputs().some((each) => each.kind === 'wheel')).toBe(false)
+  })
+
+  describe('a page scrolled before it was recorded', () => {
+    const VIEW = `(document.querySelector('iframe')?.contentWindow ?? window)`
+    const at = () => inner().evaluate<number>(`${VIEW}.scrollY`)
+    const box = () => inner().evaluate<number>(`${VIEW}.document.querySelector('#box').scrollTop`)
+    /** Where the real page stands. */
+    const really = async () => {
+      const before = seen.length
+      run(`fetch('/seen?' + ${VIEW}.scrollY)`)
+      await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before), 5_000)
+      return Number(seen.at(-1))
+    }
+    const open = async (path: string) => {
+      const before = drive
+      run(`location.href = '${path}'`)
+      await vi.waitFor(() => expect(drive).not.toBe(before), 10_000)
+      await vi.waitFor(async () => expect(await at()).toBe(500), 10_000)
+    }
+    /** Turns the wheel and waits longer than the page's word is held off. */
+    const turned = async (dy: number) => {
+      await page.mouse.move(400, 300)
+      await page.mouse.wheel(0, dy)
+      await page.waitForTimeout(1_500)
+      return [await at(), await really()]
+    }
+
+    it.each(['/scrolled', '/scrolled-quirks', '/framed', '/framed-quirks'])('opens where it stands and goes with the wheel, told whole again too: %s', async (path) => {
+      await open(path)
+      expect(await box()).toBe(60)
+      expect(await turned(400)).toEqual([900, 900])
+      expect(await turned(-100)).toEqual([800, 800])
+      await joined()
+      await vi.waitFor(async () => expect(await at()).toBe(800), 5_000)
+      expect(await turned(400)).toEqual([1200, 1200])
+      expect(await box()).toBe(60)
+    })
+
+    it('goes with the wheel in a frame that went on to another document', async () => {
+      await open('/framed')
+      expect(await turned(400)).toEqual([900, 900])
+      run(`document.querySelector('iframe').src = '/scrolled-quirks'`)
+      await vi.waitFor(async () => expect(await at()).toBe(500), 5_000)
+      expect(await turned(300)).toEqual([800, 800])
+      expect(await turned(-200)).toEqual([600, 600])
+    })
   })
 
   describe('a long text field on a page that changes all the time', () => {
