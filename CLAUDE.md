@@ -76,7 +76,7 @@ The public documentation is `README.md`, `docs/guide/` and `LICENSE` (MIT). A ch
 
 ## Hosting
 
-One remote — `origin`, `github.com/NamerekT/even-keel` (public); the self-hosted Forgejo copy is a read-only pull mirror of it, never pushed to. `main`, `dev` and `release/*` are pushed only by `git sync` (a global alias: fetch, merge, push), never `git push origin <branch>`. Task branches are pushed by Even Keel alone.
+One remote — `origin`, `github.com/NamerekT/even-keel` (public); the self-hosted Forgejo copy is its read-only pull mirror. `main`, `dev` and `release/*` are pushed only by `git sync`, never `git push origin <branch>`. Even Keel pushes task branches; a session pushes its own (no force) only to run CI on it before the merge.
 
 Branches (`docs/releases.md`): `main` is the latest release and gets no commits of its own; the next version is built on `dev` (this checkout, `BTN`), fixes of the released one on `release/v<x.y>` (the clone `even-keel-github`, `EKR`), carried into `dev` by Even Keel. Both folders share one auto-memory: a memory that holds only for one branch or folder names it.
 

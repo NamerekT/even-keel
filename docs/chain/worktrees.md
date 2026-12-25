@@ -18,7 +18,7 @@ Every git call takes the main branch from the current config, so a change of `br
 
 ## Task branches on the remote (BTN-1270)
 
-A task's branch goes to the remote whatever the project's mode, so another machine can take the task over when its machine is gone ([machines](../machines/landings.md#a-machine-gone)). Sessions never push it; Even Keel does, on the machine that runs the task (`pushTaskBranch`, `src/git/push.ts`, through `pushOf` in `src/service/machine-chain.ts`):
+A task's branch goes to the remote whatever the project's mode, so another machine can take the task over when its machine is gone ([machines](../machines/landings.md#a-machine-gone)). Sessions are not asked to push it (one that does, as this repository allows for CI before a merge, only makes the next `onlyNew` push find nothing new); Even Keel does, on the machine that runs the task (`pushTaskBranch`, `src/git/push.ts`, through `pushOf` in `src/service/machine-chain.ts`):
 
 - at a handoff and a checkpoint (`relay`): once the previous session is stopped, from its folder, behind the next session's launch (the machine's `writes`), so a slow pre-push hook holds nothing;
 - at a stop of a task's session (`stop`: a red main interrupting it, extra usage held);
