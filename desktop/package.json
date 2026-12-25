@@ -28,6 +28,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@rrweb/record": "2.4.2",
     "electron-updater": "6.8.11",
     "playwright-core": "1.64.1"
   }

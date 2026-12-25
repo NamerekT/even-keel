@@ -90,7 +90,7 @@ Electron makes a shortcut `Electron.lnk` in the Start menu for a run from the so
 
 `npm --prefix desktop run installer` builds `desktop/release/Even-Keel-Setup-<version>.exe` (NSIS, one click, for the current user, about 113 MB), its `.blockmap` and `latest.yml` (`desktop/electron-builder.yml`). It is not signed, and Windows warns about it; a paid signature is the maintainer's decision.
 
-Of the service's code the installer packs only what the app loads, by the `files` list of `electron-builder.yml`. `desktop/src/package.test.ts` fails when the list and the imports part, or when a package is missing in `desktop/package.json`.
+Of the service's code the installer packs only what the app loads, by the `files` list of `electron-builder.yml`. `desktop/src/package.test.ts` fails when the list and the imports part, or when a package the code imports or only resolves (`createRequire(…).resolve('…')`) is missing in `desktop/package.json` or has another version than the service's. From the sources a missing one goes unseen: it is found in the root `node_modules`.
 
 On a release tag the job `desktop` of `.github/workflows/publish.yml` puts the three files into the GitHub release of the tag: built on `windows-latest`, or those of the release before when the app is the same. How it decides, the app's version and a failed job: [`releases.md`](releases.md#the-desktop-app).
 

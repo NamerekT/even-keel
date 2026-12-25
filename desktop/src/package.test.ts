@@ -22,5 +22,7 @@ it('has every package it loads, of the version the service has', () => {
   const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8')) as { dependencies: Record<string, string> }
   const [app, service] = [read('desktop/package.json'), read('package.json')]
   expect([...packages].sort()).toEqual(['electron', ...Object.keys(app.dependencies)].sort())
-  expect(app.dependencies['playwright-core']).toBe(service.dependencies['playwright-core']!.replace(/^\^/, ''))
+  const shared = Object.keys(app.dependencies).filter((name) => name in service.dependencies)
+  expect(shared).toContain('playwright-core')
+  expect(shared.map((name) => `${name} ${app.dependencies[name]}`)).toEqual(shared.map((name) => `${name} ${service.dependencies[name]!.replace(/^\^/, '')}`))
 })
