@@ -34,6 +34,7 @@ describe('links of the product to the documentation site', () => {
   })
 
   it('no link leads to the guide on GitHub', () => {
-    expect(sources.filter(({ text }) => text.includes('/blob/main/docs/')).map(({ file }) => file)).toEqual([])
+    const onGitHub = ['/blob/main/docs/', '/deploy/badge/README']
+    expect(sources.filter(({ text }) => onGitHub.some((part) => text.includes(part))).map(({ file }) => file)).toEqual([])
   })
 })

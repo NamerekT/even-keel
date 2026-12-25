@@ -376,7 +376,7 @@ the settings tab kept (`BadgeDialog.tsx`, lazy). Four cards, each change written
 - **Where to publish** — the switch `on`, the Worker address (`url`) and its name on the Worker (`slug`, the project
   key in lower case until one is given, `defaultSlug`), written on blur or Enter; the push secret through
   `secrets/set` (the page sees only whether it is set; one from outside `.env` disables the field); a link to
-  `deploy/badge/README.md` on GitHub. "Check" pushes the project's current state to the address and name in the
+  the guide's page on the documentation site (`DEPLOY_GUIDE`). "Check" pushes the project's current state to the address and name in the
   fields, saved or not, then reads the picture back (`checkBadge`, `src/badge/check.ts`); its answer is a band under
   the button (the codes below).
 - **What to show** — eight switches over `fields` (`BADGE_GROUPS` in `badgeParts.ts`): tasks in work and the action
@@ -415,7 +415,7 @@ The commands: `project/badge` `{ project, badge }` — `badge.url`/`badge.slug` 
 ## The Worker
 
 `deploy/badge/` is the Cloudflare Worker a user deploys for their badges (BTN-916): `src/worker.ts` (`handle`), KV bound
-as `BADGE`, the secret `BADGE_SECRET`. How to deploy and connect it is its own `README.md`, written for users.
+as `BADGE`, the secret `BADGE_SECRET`. How to deploy and connect it is `docs/guide/badge-worker.md`, written for users; the folder's `README.md` links that page and keeps the table of what the Worker answers. `npm run dev` in the folder runs the Worker locally, with `BADGE_SECRET=...` in `.dev.vars` as in `.dev.vars.example`.
 
 - `POST /push/<slug>` — the bearer secret, compared by SHA-256 digests; none set on the Worker refuses every push (401).
   The body (at most 64 KB) must be a state of version 1: `parseBadgeState` (`src/state.ts`) checks the type of every key

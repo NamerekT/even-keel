@@ -87,7 +87,7 @@ Estimates, statuses and components reach the audit only from Huly: for a project
 
 A project can show its chain in its README the way a CI badge shows a build: the tasks in work and what the agent is doing, the context fill, the chain as chips with the time each done task was closed (by your machine's clock), the milestone and the last 30 days' numbers. The milestone's card splits its tasks into done, queued for the agent and waiting for you; it shows no release date, since a milestone grows as work goes on.
 
-Even Keel pushes the project's state to a small Cloudflare Worker you deploy once for all your projects ([`deploy/badge`](../../deploy/badge/README.md)); the README shows the Worker's picture, so the page itself stays private.
+Even Keel pushes the project's state to a small Cloudflare Worker you deploy once for all your projects ([The badge's Worker](badge-worker.md)); the README shows the Worker's picture, so the page itself stays private.
 
 Set it up in the project's settings → **Repository** → **README badge**:
 

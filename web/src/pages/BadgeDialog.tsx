@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { BadgeCheck } from '../../../src/badge/check.js'
 import { BADGE_SECRET, type BadgeSettings } from '../../../src/badge/model.js'
+import { guideUrl } from '../../../src/docs-site.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
@@ -22,8 +23,8 @@ import '../tools/addPackage.css'
 import '../tools/packages.css'
 import './badgeDialog.css'
 
-/** How to deploy the Worker: its own README, written for users. */
-const DEPLOY_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/deploy/badge/README.md'
+/** How to deploy the Worker: its page of the guide. */
+const DEPLOY_GUIDE = guideUrl('badge-worker', 'the-badges-worker')
 /** The preview is drawn again no more often than this, however often the state comes. */
 const PREVIEW_MS = 5_000
 

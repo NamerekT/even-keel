@@ -45,6 +45,7 @@ The pages in the order a new installation meets them.
 | [Trackers](trackers.md) | how each tracker's statuses, links and comments map onto the chain, several trackers for one project |
 | [CI, pull requests and releases](ci.md) | a red main branch and its fix, a check without CI, PR mode, release branches, changelog drafts |
 | [Statistics and the README badge](stats.md) | what sessions cost and where they got stuck, time reports, the badge of a project's chain |
+| [The badge's Worker](badge-worker.md) | deploying the Cloudflare Worker that serves the badge, what it costs, connecting it and updating it |
 
 ## Safety
 
