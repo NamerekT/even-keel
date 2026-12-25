@@ -83,7 +83,7 @@ Unlike a browser, the app does not need HTTPS for this.
 
 ## Updates
 
-The app updates from the releases on GitHub. It downloads a new version by itself and then shows **Restart to update** in the top strip; it never restarts without your press. If you quit the app before that, the update is installed then. **Check for updates** is in the menu of the sail.
+The app updates from the releases on GitHub. It downloads a new version by itself and then shows **Restart to update** in the top strip; it never restarts without your press. The cross beside the button puts this version off: the strip does not offer it again. The update is then installed when you quit the app, or by **Restart to update** in the menu of the sail. **Check for updates** is in the menu of the sail.
 
 The app has a version of its own. Updating [Even Keel itself](updating.md) changes the page in the app at once and needs no new app.
 

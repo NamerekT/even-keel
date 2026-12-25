@@ -87,9 +87,13 @@ Electron makes a shortcut `Electron.lnk` in the Start menu for a run from the so
 
 Of the service's code the installer packs only what the app loads, by the `files` list of `electron-builder.yml`. `desktop/src/package.test.ts` fails when the list and the imports part, or when a package is missing in `desktop/package.json`.
 
-On a release tag the job `desktop` of `.github/workflows/publish.yml` builds it on `windows-latest` and puts the three files into the GitHub release of the tag. With no release yet it makes a draft ([`releases.md`](releases.md#a-release), step 11).
+On a release tag the job `desktop` of `.github/workflows/publish.yml` puts the three files into the GitHub release of the tag: built on `windows-latest`, or those of the release before when the app is the same. How it decides, the app's version and a failed job: [`releases.md`](releases.md#the-desktop-app).
 
-**Updates** (`src/updates.ts`): 15 s after the start and every 6 hours the app asks the latest published release for `latest.yml` and downloads a newer version in the background. Then the strip has a button, "Restart to update to …", and so have the menus. Nothing restarts by itself; a person who quits gets the update installed on the way out. What counts is `version` of `desktop/package.json`: a release with the same one updates nobody.
+**Updates** (`src/updates.ts`): 15 s after the start and every 6 hours the app asks the latest published release for `latest.yml` and downloads a newer version in the background. Then the strip has a button, "Restart to update to …", and so have the menus. Nothing restarts by itself; a person who quits gets the update installed on the way out. The cross beside the button puts the version off (`updateLater` in `app.json`): the strip does not offer it again, the menus do. What counts is the app's version in `latest.yml`, not the release's tag.
+
+Two settings keep the candidates apart. `allowPrerelease` is set to `false` in the code, since the updater turns it on by itself in an app of a version such as `0.3.0-rc.1`, which would then follow the candidates and miss the release. `detectUpdateChannel: false` keeps the candidate's file named `latest.yml`; otherwise that app asks every release for `rc.yml`.
+
+**No signature:** `win.verifyUpdateCodeSignature: false` in `electron-builder.yml` is needed from electron-updater 7, which refuses an unsigned update without it; with 6 it changes nothing. The first update after a download by hand takes the whole installer, the later ones only the changed parts.
 
 To try an update without a release: build a second installer with `-c.extraMetadata.version` higher and another `-c.directories.output`, serve that folder over http, and in the installed copy change `resources/app-update.yml` to `provider: generic` with that `url`.
 

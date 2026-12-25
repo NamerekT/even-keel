@@ -109,16 +109,15 @@ If it is wrong: the hub stays stopped after the button (start it by hand: the fo
 
 ## The desktop app from a GitHub release (BTN-2363)
 
-The installer was built, installed, updated and removed on one Windows 11 computer, the update served from a local folder ([verified](../verified/platforms.md)). The job `desktop` of `.github/workflows/publish.yml` ([`docs/desktop.md`](../desktop.md#the-installer)) runs only on a release tag and has not run yet. Assumed:
+The installer was built, installed, updated and removed on one Windows 11 computer, and updated from releases of a sandbox repository made by `npm run desktop-release` on a workstation ([verified](../verified/platforms.md)). The job `desktop` of `.github/workflows/publish.yml` ([`docs/desktop.md`](../desktop.md#the-installer)) runs only on a release tag and has not run yet. Assumed:
 
 - `windows-latest` builds the installer, and `gh` makes the draft and uploads the three files with the job's token;
-- publishing the draft makes the release the latest one, and an installed app finds `latest.yml` in it although the release's version is not the app's;
 - Windows lets a person run the unsigned installer after SmartScreen's warning, as the guide says;
 - the app is right on other scalings, on two displays and on Windows 10.
 
-**Check:** after the next release tag look at the draft's files, publish it, download the installer in a browser and go through the guide's page; at the release after that, with a higher version in `desktop/package.json`, wait for the button in the strip of the installed app.
+**Check:** after the next release tag look at the draft's files, publish it, download the installer in a browser and go through the guide's page; at the release after that look in the job's log at what it decided: the files of the release before, or a new version.
 
-If it is wrong: the release has no installer (the job's log says why; it can be re-run on the same tag), or the app says "Could not check for updates" and stays on its version: download the newer installer by hand and run it over the old one.
+If it is wrong: the release has no installer (the job's log says why; [what to do then](../releases.md#the-desktop-app)), and the installed app says "Could not check for updates" and stays on its version: download the newer installer by hand and run it over the old one.
 
 ## The app tabs under a real hand (BTN-2364)
 

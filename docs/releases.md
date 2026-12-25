@@ -54,7 +54,7 @@ The release is the user's: no session bumps the version, tags or publishes. A pa
 8. **The tag and `main`.** In the source's folder, without leaving its branch: `git sync`, `git tag v0.4.0`, `git push origin <source>:main v0.4.0`. `origin` takes it only as a fast-forward of its `main`; a refusal means `main` got a commit of its own: stop and find it. The global `pre-push` hook names the tasks of the pushed range as merged; they are closed already. GitHub's CI does not check this commit again if its workflows are green on the source (`docs/ci/workflows.md`, "A commit already green"): wait for the source's runs to end before this step, or `main` gets a full run of its own.
 9. **npm.** The tag's push publishes the npm packages of that version ("Publishing to npm" below): check that the workflow `Publish` went through and that `npm view even-keel version` and `npm view even-keel-badge version` name `0.4.0`.
 10. **A minor version's branch**: `git branch release/v0.4 v0.4.0`, `git push origin release/v0.4`; then `even-keel-github` is switched to it, and so is `EKR`'s `branch`.
-11. **The GitHub release** from the tag. The workflow `Publish` has already made it as a draft with the desktop app's installer in it ("The desktop app" below): write the notes there and publish that draft, never a second release of the tag. Drafts and prereleases are not offered to installed copies; a published release is, within 12 h. Publishing it closes the issues its tasks shipped ("Trackers" above).
+11. **The GitHub release** from the tag. The workflow `Publish` has already made it as a draft with the desktop app's installer in it ("The desktop app" below): check that the draft has `latest.yml`, write the notes there and publish that draft, never a second release of the tag. Drafts and prereleases are not offered to installed copies; a published release is, within 12 h. Publishing it closes the issues its tasks shipped ("Trackers" above).
 12. **The repository's description and topics** are settings, not files: no push changes them. If the README's top changed in this release, they are brought in line with it the same day (`gh repo edit NamerekT/even-keel --description … --add-topic …`), never before step 8, or they promise what `main` does not have yet.
 
 ## Publishing to npm
@@ -78,7 +78,23 @@ After both npm publishes succeed, the image job builds the same checkout for `li
 
 ### The desktop app
 
-Beside the image, the job `desktop` builds the Windows installer ([`desktop.md`](desktop.md#the-installer)) and uploads `Even-Keel-Setup-<version>.exe`, its `.blockmap` and `latest.yml` into the GitHub release of the tag, which it makes as a draft (a prerelease for a tag with a `-`) when there is none. Installed apps update from the latest published release, so a release without `latest.yml` leaves them unable to check. The app's version is its own, in `desktop/package.json`: raise it when `desktop/` changed since the last release. A failed job is re-run on the same tag; it replaces the files.
+Beside the image, the job `desktop` puts the Windows app into the GitHub release of the tag, which it makes as a draft (a prerelease for a tag with a `-`) when there is none: `Even-Keel-Setup-<version>.exe`, its `.blockmap` and `latest.yml`. It runs `npm run desktop-release -- <tag>` (`scripts/desktop-release.ts`). npm and the image do not wait for it.
+
+**A release always has the app; whether it is a new one is decided by its sources.** `latest.yml` keeps a digest of what its installer was made of (`evenKeelSource`): `desktop/` without the tests, the service's files the app loads and the icon, but not the service's English messages, which every release changes.
+
+- **The same as in the release before:** its three files are copied with their version, and an installed app is offered nothing. The release before is the newest lower tag that has the files, a draft too; candidates do not count.
+- **Changed:** a new installer. The app's version is its own, in `desktop/package.json`: raise it by hand only for a change worth a new minor. When nobody did, the job takes the version of the release before with the last number one higher, and the file stays as it is.
+- **A candidate** (`v0.6.0-rc.1`) with a changed app gets a version of its own, `0.3.0-rc.1`. Installed apps ask only the latest release and never see a prerelease; an app installed from a candidate moves to the release that follows it, not to the next candidate.
+
+**The app never gets a GitHub release of its own:** Even Keel looks for its own updates in the same list (`src/updates/watcher.ts`) and would take it for a new version.
+
+**When the job fails**, npm and the image are out already, and the release has no app: a new user finds no installer, and installed apps cannot check for updates until the files are there. So look at the job before publishing the draft; files can be added to a published release as well.
+
+1. **Run it again:** `gh run rerun <run id> --failed`. It finishes what is missing and leaves a complete set alone. To replace a complete set, delete `latest.yml` from the release first.
+2. **GitHub cannot build it:** on Windows, in a checkout of the tag after `npm ci`, `npm run desktop-release -- v0.6.0`, with `gh` signed in as someone who may write releases.
+3. **The app itself does not build:** `npm run desktop-release -- v0.6.0 --previous` puts the files of the release before. The fix goes into the next patch, which builds a new installer: the digest it compares with is still the old one.
+
+**What an update is trusted by.** The installer is not signed, so an installed app checks an update only against the hash in `latest.yml` of the same release. Whoever can write to the releases of this repository can give every installed app any program: that right, the accounts that have it and the workflows with `contents: write` are the whole protection until the installer is signed.
 
 ## Checking a CLI version
 
