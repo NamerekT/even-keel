@@ -4,6 +4,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { Tipped } from '../ui/Tipped.js'
 import { DownloadLine } from './Download.js'
+import { FileLine } from './Thumbs.js'
 
 /** The page waits for files, as after a press on its upload button: the person's own are chosen here (BTN-2211). */
 export function FileAskCard({ ask, onGive }: { ask: FileAsk; onGive: (files: File[]) => Promise<void> }) {
@@ -58,8 +59,16 @@ export function FileAskCard({ ask, onGive }: { ask: FileAsk; onGive: (files: Fil
   )
 }
 
+interface SavedFilesProps {
+  files: readonly SavedFile[]
+  session: string
+  tab: string
+  /** Set for a tab of the desktop app, which has the files itself. */
+  onSave?: (file: string) => void
+}
+
 /** What the page gave to be saved, the newest first; nothing while there is none. */
-export function SavedFiles({ files, session, tab }: { files: readonly SavedFile[]; session: string; tab: string }) {
+export function SavedFiles({ files, session, tab, onSave }: SavedFilesProps) {
   const words = t.session.chat.live
   if (files.length === 0) return null
   return (
@@ -68,7 +77,11 @@ export function SavedFiles({ files, session, tab }: { files: readonly SavedFile[
       <ul className="live-saved__files">
         {files.toReversed().map(({ id, name, failed }) => (
           <li key={id}>
-            {failed === undefined ? (
+            {failed === undefined && onSave !== undefined ? (
+              <button type="button" className="link-button share__line" aria-label={t.session.chat.share.download(name)} onClick={() => onSave(id)}>
+                <FileLine name={name} />
+              </button>
+            ) : failed === undefined ? (
               <DownloadLine name={name} url={`/api/tab/download?${new URLSearchParams({ session, tab, file: id })}`} />
             ) : (
               <Tipped inline focusable align="start" className="file-line" tip={words.notSaved[failed]}>

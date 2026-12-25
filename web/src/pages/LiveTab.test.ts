@@ -138,7 +138,7 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     window.evenKeelApp = {
       can: ['tabs', 'agentTabs'],
       agentTabs: { id: 'app-1', chats: note('chats'), onList: (list: typeof tell.list) => void (tell = { ...tell, list }) },
-      tabs: { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async () => true, onNews: (news: typeof tell.news) => void (tell = { ...tell, news }) },
+      tabs: { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), save: note('save'), signOut: async () => true, onNews: (news: typeof tell.news) => void (tell = { ...tell, news }) },
     } as unknown as EvenKeelApp
   })
   afterEach(async () => {
@@ -157,6 +157,18 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     expect(find('.native-picture')).not.toBeNull()
     expect(host.textContent).toContain('The agent drives the tab')
     expect(button('Open here')).toBeUndefined()
+  })
+
+  it('shows the files its page gave, and the app saves the one pressed', async () => {
+    await show()
+    await does(() => tell.list([ID]))
+    await does(() => tell.news(ID, page()))
+    expect(find('.live-saved')).toBeNull()
+    await does(() => tell.news(ID, { kind: 'files', saved: [{ id: 'f-1', name: 'report.pdf', size: 3 }, { id: 'f-2', name: 'backup.zip', size: 0, failed: 'tooLarge' }] }))
+    expect([...host.querySelectorAll('.live-saved .file-line__name')].map((each) => each.textContent)).toEqual(['backup.zip', 'report.pdf'])
+    expect(find('.live-saved a')).toBeNull()
+    await press('Download report.pdf')
+    expect(did.at(-1)).toEqual(['save', ID, 'f-1'])
   })
 
   it('says that the tab is closed when its session closes it, and stays in the strip', async () => {

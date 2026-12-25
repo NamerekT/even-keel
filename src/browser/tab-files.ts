@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -27,6 +27,8 @@ export interface FileDeps {
   downloads: DownloadWatch
   /** The largest file either way, in bytes. */
   limit: number
+  /** The session's folder is on another computer and the file soon leaves this one: the person's copy stays in `staging`. */
+  keeps?: boolean
 }
 
 interface Pending {
@@ -251,7 +253,7 @@ export class TabFiles {
     this.saving.set(work, name)
   }
 
-  private async save(download: Download, name: string, { folder, downloads, limit }: FileDeps): Promise<void> {
+  private async save(download: Download, name: string, { folder, downloads, limit, keeps, staging }: FileDeps): Promise<void> {
     const failed = (why: string, kind: NonNullable<SavedFile['failed']>) => {
       this.lines.push(`${JSON.stringify(name)} was not downloaded: ${why}`)
       this.saved.push({ id: randomUUID(), name, size: 0, failed: kind })
@@ -262,7 +264,11 @@ export class TabFiles {
       const to = folder()
       if (to === undefined) return failed(NO_FOLDER, 'broken')
       const file = await saveDownload(to, from, name)
-      this.saved.push({ id: randomUUID(), ...file })
+      const id = randomUUID()
+      const kept = join(staging, id)
+      // Without the copy the session has its file all the same.
+      const copied = keeps === true && !this.page.isClosed() && (await mkdir(staging, { recursive: true, mode: 0o700 }).then(() => copyFile(from, kept)).then(() => true, () => false))
+      this.saved.push({ id, ...file, ...(copied && { path: kept }) })
       this.lines.push(`downloaded ${[...DOWNLOADS, file.name].join('/')} in the session's folder, ${file.size} bytes`)
     } catch {
       failed("it could not be written into the session's folder", 'broken')

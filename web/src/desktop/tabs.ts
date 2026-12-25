@@ -31,14 +31,14 @@ export function hearAppTab(tabs: AppTabs, id: string, listener: Listener): () =>
   }
 }
 
-interface Options extends Pick<TabWatchOptions, 'tab' | 'onFrame' | 'onPage' | 'onPlace' | 'onState'> {
+interface Options extends Pick<TabWatchOptions, 'tab' | 'onFrame' | 'onFiles' | 'onPage' | 'onPlace' | 'onState'> {
   project: string
   /** Opened when the app has no such tab, as after its restart. */
   url: string
 }
 
 /** A tab of the app told as a tab of a session (`watchTab`). Of a frame there is only its size: the site is on the screen itself. */
-export function watchAppTab(tabs: AppTabs, { project, url, tab, onFrame, onPage, onPlace, onState }: Options): TabWatch {
+export function watchAppTab(tabs: AppTabs, { project, url, tab, onFrame, onFiles, onPage, onPlace, onState }: Options): TabWatch {
   let last = url
   const open = () => {
     onState({ at: 'live' })
@@ -50,9 +50,13 @@ export function watchAppTab(tabs: AppTabs, { project, url, tab, onFrame, onPage,
       void onFrame({ info: { ...news.size, scale: 1 }, jpeg: new Uint8Array() })
       onPage(news.page)
     }
+    // A choice of files is the system's dialog, which the app opens by itself.
+    if (news.kind === 'files') onFiles({ ask: null, saved: news.saved })
     if (news.kind === 'place') onPlace(news.picked, news.jpeg)
-    if (news.kind === 'gone') onState({ at: 'over', notice: notice(news.why === 'crashed' ? 'browser.tabCrashed' : 'browser.tabClosed', { name: tab }) })
+    if (news.kind !== 'gone') return
+    onFiles({ ask: null, saved: [] })
+    onState({ at: 'over', notice: notice(news.why === 'crashed' ? 'browser.tabCrashed' : 'browser.tabClosed', { name: tab }) })
   })
   open()
-  return { input: (next) => tabs.input(tab, next), give: () => Promise.resolve(), retry: open, close: stop }
+  return { input: (next) => tabs.input(tab, next), give: () => Promise.resolve(), save: (file) => tabs.save(tab, file), retry: open, close: stop }
 }

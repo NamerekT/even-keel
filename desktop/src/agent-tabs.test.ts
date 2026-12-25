@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -157,6 +157,18 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     const answer = await call('tab_act', { steps: [{ do: 'click', on: 'text=Report' }] })
     expect(textOf(answer)).toContain('downloaded .temp/downloads/report.txt')
     expect(answer.files).toEqual([{ path: '.temp/downloads/report.txt', data: Buffer.from('the report').toString('base64') }])
+  })
+
+  it('keeps a file of a page for the person until its tab closes, though the session has taken it', async () => {
+    await call('tab_open', { url: `${local.origin}/gives` })
+    await call('tab_act', { steps: [{ do: 'click', on: 'text=Report' }] })
+    const { files } = came[0]!.tab
+    const [file] = files.state().saved
+    expect(file).toMatchObject({ name: 'report.txt', size: 10 })
+    const { path } = files.savedAt(file!.id)!
+    expect(readFileSync(path, 'utf8')).toBe('the report')
+    await call('tab_close')
+    await vi.waitFor(() => expect(existsSync(path)).toBe(false))
   })
 
   it('opens a tab moved from the machine with its sign-in, and the next call waits for it', async () => {

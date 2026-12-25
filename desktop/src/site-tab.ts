@@ -112,6 +112,7 @@ export class SiteTab {
             this.changed()
             this.redraw()
           },
+          files: () => deps.tell(this.files()),
           layer: (on) => (this.layered ? this.evaluate(showLayer(on)) : Promise.resolve()),
           close: () => deps.close(),
         })
@@ -239,6 +240,7 @@ export class SiteTab {
   /** The whole state to a page that has just come. */
   tellAll(tell: (news: AppTabNews) => void): void {
     tell(this.news())
+    if (this.agent !== null) tell(this.files())
     tell({ kind: 'keys', on: this.contents.isFocused() })
   }
 
@@ -301,6 +303,10 @@ export class SiteTab {
       return
     }
     if (read.wrong !== 'empty') this.fail({ code: 'browser.badAddress', params: { address: typed.trim() } })
+  }
+
+  private files(): AppTabNews {
+    return { kind: 'files', saved: this.agent?.tab?.tab.files.state().saved ?? [] }
   }
 
   private news(): AppTabNews {

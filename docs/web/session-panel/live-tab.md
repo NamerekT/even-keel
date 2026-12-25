@@ -40,7 +40,7 @@ In the desktop app `+` makes a tab of the app itself (`isAppTab`, BTN-2364): the
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
 - A tab whose site closed its own window leaves the strip.
 
-**A tab of the session** may stand in the app too (BTN-2365, [`app.md`](../../browser/app.md)). The app tells the page which of them it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site itself in the place of the mirror, with the driver in the foot, and a consent over it while the chat is not seen. Closing it goes through the hub, so the agent hears of it.
+**A tab of the session** may stand in the app too (BTN-2365, [`app.md`](../../browser/app.md)). The app tells the page which of them it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site itself in the place of the mirror, with the driver in the foot, and a consent over it while the chat is not seen. Closing it goes through the hub, so the agent hears of it. The files its page gave stand in the same row over the foot; a press saves one through the app, not by a link ([`files.md`](../../browser/files.md#a-page-gives-a-file)).
 
 - **Open here** in the row of controls takes a tab of the machine into this app. Until the app tells of it the loader stands there; a refusal is a band over the page, which stays.
 - Anywhere else such a tab is the calm state `browser.inApp`: it stands in the app on a computer, **Close the tab**, **Check again**.

@@ -159,6 +159,7 @@ The app, the hub and a second machine joined to it all ran on one Windows 11 com
 - a real site stays signed in after **Open here**, or asks to sign in again and nothing worse;
 - the installed app does the same: its packed files were run by Electron from the sources, not by the installed program;
 - two computers with the app: the tab goes to the one touched last;
+- a press on a file in the row under the page opens the system's own save dialog over the window, and the file lands where the person says (BTN-2434: the dialog was answered by a script);
 - a Mac and Linux: the parked window past the screen's edge is still drawn, the agent's typing leaves the keyboard in the chat.
 
 **Check:** with the app on one computer and a session on another, ask it to open its dev server while the chat is before you, then lock the computer and ask again; move a tab of a site you are signed in to with **Open here**; leave the app overnight and ask in the morning.

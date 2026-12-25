@@ -58,7 +58,7 @@ beforeEach(async () => {
   did = []
   box = new DOMRect(500, 100, 800, 600)
   const note = (name: string) => (...args: unknown[]) => void did.push([name, ...args])
-  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
+  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), save: note('save'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
   window.evenKeelApp = { version: '1', can: ['tabs'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs }
   tabWays.watch = watch
   vi.stubGlobal('ResizeObserver', class {

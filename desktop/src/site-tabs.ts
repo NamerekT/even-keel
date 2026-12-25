@@ -73,6 +73,7 @@ export class SiteTabs {
     if (ask.do === 'place') this.place(from, live, ask.box === null ? null : boxOf(ask.box))
     if (ask.do === 'input') for (const input of inputsOf([ask.input]) ?? []) live.tab.input(input)
     if (ask.do === 'draw') live.tab.draw(marksOf(ask.marks), ask.under === null ? null : boxOf(ask.under))
+    if (ask.do === 'save' && typeof ask.file === 'string') void live.tab.agent?.save(ask.file)
     if (ask.do === 'close') {
       if (live.named === null) this.close(live)
       else live.named.close()

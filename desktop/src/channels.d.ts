@@ -36,6 +36,7 @@ export type TabsAsk =
   | { do: 'cover'; cover: AppTabCover }
   | { do: 'draw'; id: string; marks: readonly AppTabMark[]; under: Box | null }
   | { do: 'close'; id: string }
+  | { do: 'save'; id: string; file: string }
 
 /** `page:agent`: the calls of `AgentTabs`; `list` — the page wants the sessions' tabs now and at every change (`page:agent-list`). */
 export type AgentAsk = { do: 'chats'; chats: readonly string[] } | { do: 'list' }

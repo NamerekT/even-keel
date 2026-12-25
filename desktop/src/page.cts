@@ -25,6 +25,7 @@ if (location.origin === args.hub) {
       cover: (cover) => tabs({ do: 'cover', cover }),
       draw: (id, marks, under) => tabs({ do: 'draw', id, marks, under }),
       close: (id) => tabs({ do: 'close', id }),
+      save: (id, file) => tabs({ do: 'save', id, file }),
       signOut: (project) => ipcRenderer.invoke('page:tabs-sign-out', project),
       onNews: (listener) => void ipcRenderer.on('page:tabs-news', (_event, id: string, news: AppTabNews) => listener(id, news)),
     },

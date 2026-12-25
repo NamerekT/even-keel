@@ -623,6 +623,7 @@ export class Browsers {
       staging: join(this.filesOf(caller.project), 'uploads', randomUUID()),
       downloads: browser.downloads,
       limit: this.fileLimit,
+      keeps: this.deps.context !== undefined,
     })
     tab.usedAt = this.now()
     if (opener !== undefined) tab.openedBy = opener.persons ? 'person' : 'agent'

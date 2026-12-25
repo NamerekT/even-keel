@@ -29,6 +29,7 @@ A session gives files of its folder to a page and gets those a page gives; a per
 - **Limits**: 1 GiB a file (`SHARE_LIMIT`), told by its length or by what has come; 50 downloads a tab.
 - A foreign site's download is not asked about: the page was let in already.
 - **The person gets it** by `GET /api/tab/download?session&tab&file`, with the id from `saved`. It is always `application/octet-stream` and an attachment: a page's file is never shown on Even Keel's address. It comes from a machine elsewhere in parts, as a shared file does ([link.md](../machines/link.md), "The body limit"). A file the session has deleted is `browser.fileGone`.
+- **From a tab in the desktop app** (BTN-2434) there is no such address. The app tells its page the files (`AppTabNews`, `files`), and a press has it save one (`AppTabs.save`) through the system's dialog. The session's file leaves the person's computer with the agent's next answer, so `TabFiles` keeps a copy for the person until the tab closes (`keeps`). An app older than that tells nothing, and there is no row.
 
 ## A session's HTML as a tab
 

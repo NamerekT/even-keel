@@ -85,6 +85,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 
 - **An effect that returns a value breaks the page.** What `look` answers must not become an effect's cleanup: the page went blank after a remark, with the site still in its place.
 - **Chromium cuts no hole in a `::backdrop` with a `backdrop-filter`**, so the blur behind the chat's window is off while such a tab is on view.
+- **A new part of the panel around the tab needs a background of its own**: the panel is transparent while such a tab is on view, and the page under the chat shows through the part. Add it to the list at `[data-app-tab]` in `liveTab.css`.
 - **Adding a view again draws it anew** for a frame, so `Stage` touches only the view that changes its place.
 - **`focusOnNavigation` must be off**, or every navigation of a site takes the keyboard out of the chat.
 - **The view's background is white**, not transparent: a site with no colour of its own expects it.

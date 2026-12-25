@@ -49,6 +49,8 @@ export interface TabWatch {
   input(next: TabInput): void
   /** Gives the person's files to the page's choice `ask` of `onFiles`; none — cancels it. Throws the notice to show. */
   give(ask: string, files: readonly File[]): Promise<void>
+  /** Only of a tab of the desktop app, whose files have no address: the app saves one of `onFiles` where the person says. */
+  save?(file: string): void
   retry(): void
   close(): void
 }

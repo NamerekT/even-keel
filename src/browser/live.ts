@@ -4,11 +4,11 @@
  */
 import type { Notice } from '../notice/notice.js'
 import type { Cast, MirrorBatch, MirrorHead, PageAsset, PicturedBox } from './mirror-shape.js'
-import type { PageOf } from './page-shape.js'
+import type { PageOf, SavedFile } from './page-shape.js'
 import type { PickedPlace } from './place.js'
 import { BUTTON_BITS, type MouseButton, type TabInput } from './tab-input.js'
 
-export { PICKED_FIELDS, type OpenTab, type PagePicker, type PickOption, type TabCursor } from './page-shape.js'
+export { PICKED_FIELDS, type OpenTab, type PagePicker, type PickOption, type SavedFile, type TabCursor } from './page-shape.js'
 export { GOES, inputsOf, MAX_BATCH, MAX_LABEL, MAX_PICK, MAX_TEXT, type MouseButton, type OnElement, type TabInput, type TouchPoint } from './tab-input.js'
 
 const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks'])
@@ -47,14 +47,6 @@ export interface FileAsk {
   multiple: boolean
   /** The field's own `accept`: `image/*,.pdf`; empty — any file. */
   accept: string
-}
-
-/** A file the page gave, kept in the session's folder; `failed` — it was not saved: too large, or broken off. */
-export interface SavedFile {
-  id: string
-  name: string
-  size: number
-  failed?: 'tooLarge' | 'broken'
 }
 
 /** The files of a tab (BTN-2211, `docs/browser/files.md`): told whole at every change. */

@@ -326,7 +326,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         />
       }
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
-      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} {...(app !== null && { onSave: (file: string) => watch.current?.save?.(file) })} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
         {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={appId} shows={!blank} {...picturing} />}
@@ -571,16 +571,17 @@ interface FootProps {
   files: FilesState | null
   session: string
   tab: string
+  onSave?: (file: string) => void
 }
 
 /** Who drives the tab now, the size the page has, and the files it gave. Without a page it keeps its place: the picture's box must not change with it. */
-function Foot({ page, lost, asks, own, keys, size, files, session, tab }: FootProps) {
+function Foot({ page, lost, asks, own, keys, size, files, session, tab, onSave }: FootProps) {
   const words = t.session.chat.live
   const driver = page?.driver ?? null
   const now = lost ? 'lost' : asks ? 'asks' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
   return (
     <>
-      <SavedFiles files={files?.saved ?? []} session={session} tab={tab} />
+      <SavedFiles files={files?.saved ?? []} session={session} tab={tab} {...(onSave !== undefined && { onSave })} />
       <div className="live-foot" data-now={now}>
         {(page !== null || lost) && (
           <Tipped

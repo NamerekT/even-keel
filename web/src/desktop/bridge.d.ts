@@ -1,4 +1,4 @@
-import type { PageOf } from '../../../src/browser/page-shape.js'
+import type { PageOf, SavedFile } from '../../../src/browser/page-shape.js'
 import type { Box, PickedPlace } from '../../../src/browser/place.js'
 import type { TabInput } from '../../../src/browser/tab-input.js'
 
@@ -66,6 +66,8 @@ export type AppTabNotice =
 export type AppTabNews =
   /** Whole, at every change; `size` — of the tab in its own pixels. */
   | { kind: 'page'; page: PageOf<AppTabNotice>; size: { width: number; height: number } }
+  /** The files its page gave the session, oldest first: whole, at every change. An app that tells them has `AppTabs.save`. */
+  | { kind: 'files'; saved: SavedFile[] }
   | { kind: 'place'; picked: PickedPlace; jpeg: Uint8Array<ArrayBuffer> }
   /** The tab is no more: its page closed it, or it crashed. */
   | { kind: 'gone'; why: 'closed' | 'crashed' }
@@ -89,6 +91,8 @@ export interface AppTabs {
   /** `under` — the frame of what is pointed at, in the tab's own pixels. */
   draw(id: string, marks: readonly AppTabMark[], under: Box | null): void
   close(id: string): void
+  /** Saves a file of `files` where the person says, in the system's dialog. */
+  save(id: string, file: string): void
   /** Forgets the project's sign-ins and loads its tabs anew; whether the person agreed. */
   signOut(project: string): Promise<boolean>
   onNews(listener: (id: string, news: AppTabNews) => void): void

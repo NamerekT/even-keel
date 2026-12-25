@@ -69,6 +69,7 @@ A tab of the session can stand in the app too, so that you and the session work 
 - **A new tab opens in the app by itself** while you are at it: the session's chat is open, the app's window is in front, and you touched the mouse or the keyboard in the last two minutes. Otherwise it opens on the session's machine, as in a browser. You can also tell the session where to open a page.
 - **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
 - **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
+- **A file the page gave** goes to the session and shows in a row under the page. Press it to save it on your computer too; the row goes away with the tab.
 - **From a browser or a phone** such a tab only says that it stands in the app. You can close it from there.
 - **If you quit the app**, or the computer falls asleep, the session is told that the tab is gone and opens the page on its own machine.
 
