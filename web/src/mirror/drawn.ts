@@ -1,8 +1,8 @@
 import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
 import { CARET, FOCUS, POPOVER, type Caret, type MirrorHead, type Popover } from '../../../src/browser/mirror-shape.js'
-import { focusedIn, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
-import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Recorded, type Written } from './rewrite.js'
+import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
+import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Attributes, type Recorded, type Written } from './rewrite.js'
 
 /** The page tells back every scroll the person made here: the echo would pull it to where it was a moment ago. */
 const SCROLL_ECHO_MS = 1_000
@@ -57,6 +57,8 @@ export class Drawn {
   private settling: ReturnType<typeof setTimeout> | undefined
   /** What the library noted of each document told of: another note each time it writes the document. */
   private readonly notes = new WeakSet<object>()
+  /** The dialogs the event at hand tells open, and whether they are modal. */
+  private readonly dialogs = new Map<number, boolean>()
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
 
   constructor(
@@ -244,15 +246,22 @@ export class Drawn {
     if (isElement(wears) && !wears.shadowRoot) wears.attachShadow({ mode: 'open' })
     const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
     for (const { node } of added) if (node.type === DOCUMENT) this.forget(node.id)
-    if (type === CHANGE && source === Source.mutation) for (const { id, attributes } of data.attributes ?? []) if (attributes.open === null) this.shut(id)
-    this.insides.getCastFn(event, true)()
+    this.dialogs.clear()
     if (type === FULL) {
-      this.document.documentElement.classList.remove('rrweb-paused')
       const { left, top } = data.initialOffset ?? { left: 0, top: 0 }
       this.places.set(data.node!.id, { x: left, y: top })
       this.kept(data.node!)
     }
     for (const { node } of added) this.kept(node)
+    if (type === CHANGE && source === Source.mutation) {
+      for (const { id, attributes } of data.attributes ?? []) {
+        if (attributes.open === null) this.shut(id)
+        this.opens(id, attributes)
+      }
+    }
+    this.insides.getCastFn(event, true)()
+    if (type === FULL) this.document.documentElement.classList.remove('rrweb-paused')
+    for (const [id, modal] of this.dialogs) this.open(id, modal)
     return type === FULL || added.length > 0
   }
 
@@ -275,19 +284,48 @@ export class Drawn {
   /** The library only takes `open` off: the browser would hold the dialog modal still, unseen, and no press would reach the page under it. */
   private shut(id: number): void {
     const node = this.mirror.getNode(id)
-    if (!isElement(node) || node.localName !== 'dialog') return
-    const root = node.ownerDocument.documentElement
-    // Closing gives the focus back to the field that had it, out of the chat too; an inert page takes none.
-    const holds = !document.hasFocus() && !root.inert
-    if (holds) root.inert = true
-    ;(node as HTMLDialogElement).close()
-    if (holds) root.inert = false
+    if (isDialog(node)) this.quietly(node, () => node.close())
   }
 
-  /** Where the written elements were scrolled to. */
+  /** Takes the word of an open dialog from the library, which would open it with the focus going into it. */
+  private opens(id: number, attributes: Attributes): void {
+    const { rr_open_mode: mode } = attributes
+    if (mode === undefined) return
+    delete attributes.rr_open_mode
+    this.dialogs.set(id, mode === 'modal')
+  }
+
+  /** The library has set `open` already, and with it alone a dialog is not modal. */
+  private open(id: number, modal: boolean): void {
+    const node = this.mirror.getNode(id)
+    if (!isDialog(node) || !node.isConnected || node.matches(':modal') === modal) return
+    this.quietly(node, () => {
+      node.close()
+      if (modal) node.showModal()
+      else node.show()
+    })
+  }
+
+  /**
+   * Opening moves the focus into the dialog and closing gives it back to the field that had it, out of the chat too.
+   * What is inert takes none, and a modal dialog is not inert with its page: both are made so.
+   */
+  private quietly(dialog: HTMLDialogElement, act: () => void): void {
+    const still = document.hasFocus() ? [] : [dialog.ownerDocument.documentElement, dialog].filter((each) => !each.inert)
+    for (const each of still) each.inert = true
+    try {
+      act()
+    } finally {
+      for (const each of still) each.inert = false
+    }
+  }
+
+  /** Where the written elements were scrolled to, and which of them are open dialogs. */
   private kept(node: Written): void {
-    const { rr_scrollLeft: x, rr_scrollTop: y } = (node.attributes ?? {}) as { rr_scrollLeft?: number; rr_scrollTop?: number }
+    const attributes = node.attributes ?? {}
+    const { rr_scrollLeft: x, rr_scrollTop: y } = attributes as { rr_scrollLeft?: number; rr_scrollTop?: number }
     if (x !== undefined || y !== undefined) this.places.set(node.id, { x: x ?? 0, y: y ?? 0 })
+    this.opens(node.id, attributes)
     for (const each of node.childNodes ?? []) this.kept(each)
   }
 

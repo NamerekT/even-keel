@@ -203,6 +203,12 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await page.waitForTimeout(1_000)
     return focused()
   }
+  /** The person goes over to a chat beside the mirror. */
+  const chat = () => page.evaluate(`{ const chat = document.createElement('textarea'); chat.id = 'chat'; document.body.prepend(chat); chat.focus() }`)
+  const chatHas = async () => {
+    await page.waitForTimeout(1_000)
+    expect(await page.evaluate('document.activeElement.id')).toBe('chat')
+  }
   /** The page is told whole again, as for one more viewer. */
   const joined = async () => {
     await inner().evaluate('document.documentElement.dataset.old = "yes"')
@@ -299,7 +305,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   it('leaves the keyboard to the chat when the page is told whole again', async () => {
     await inner().locator('#word').click()
     await page.waitForTimeout(1_000)
-    await page.evaluate(`{ const chat = document.createElement('textarea'); chat.id = 'chat'; document.body.prepend(chat); chat.focus() }`)
+    await chat()
     await joined()
     await page.waitForTimeout(1_000)
     expect(await page.evaluate('document.activeElement.id')).toBe('chat')
@@ -538,11 +544,62 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await inner().locator('#word').click()
       await page.waitForTimeout(1_000)
       await opened()
-      await page.evaluate(`{ const chat = document.createElement('textarea'); chat.id = 'chat'; document.body.prepend(chat); chat.focus() }`)
+      await chat()
       run(`document.querySelector('#ask').close()`)
       await dialog().waitFor({ state: 'hidden' })
+      await chatHas()
+    })
+
+    describe('opened while the person writes in the chat', () => {
+      const closed = async () => {
+        run(`document.querySelector('#ask').close()`)
+        await dialog().waitFor({ state: 'hidden' })
+      }
+
+      it('leaves the keyboard there, and takes it once the person comes into it', async () => {
+        await closed()
+        await chat()
+        await opened()
+        await chatHas()
+        await dialog().locator('#close').click()
+        await dialog().waitFor({ state: 'hidden' })
+        await free()
+      })
+
+      it('leaves it there when the dialog comes with the whole page', async () => {
+        await chat()
+        await joined()
+        await vi.waitFor(async () => expect(await dialog().evaluate((each) => each.matches(':modal'), undefined, { timeout: 1_000 })).toBe(true), 5_000)
+        await chatHas()
+      })
+
+      it('leaves it there when the dialog is added open', async () => {
+        await closed()
+        await chat()
+        run(`{ const late = document.createElement('dialog'); late.id = 'late'; late.innerHTML = '<input>'; document.body.append(late); late.showModal() }`)
+        await vi.waitFor(async () => expect(await inner().locator('#late').evaluate((each) => each.matches(':modal'), undefined, { timeout: 1_000 })).toBe(true), 5_000)
+        await chatHas()
+      })
+
+      it('leaves it there when the dialog stays open but is modal no more', async () => {
+        await closed()
+        await inner().locator('#word').click()
+        await page.waitForTimeout(1_000)
+        await opened()
+        await chat()
+        run(`{ const ask = document.querySelector('#ask'); ask.close(); ask.show() }`)
+        await vi.waitFor(async () => expect(await dialog().evaluate((each) => each.matches('[open]:not(:modal)'))).toBe(true), 5_000)
+        await chatHas()
+      })
+    })
+
+    it('has the focus where the page has it while the keyboard is here', async () => {
+      run(`{ const ask = document.querySelector('#ask'); ask.close(); ask.insertAdjacentHTML('beforeend', '<input id="answer" autofocus>') }`)
+      await dialog().waitFor({ state: 'hidden' })
+      await inner().locator('#word').click()
       await page.waitForTimeout(1_000)
-      expect(await page.evaluate('document.activeElement.id')).toBe('chat')
+      await opened()
+      await vi.waitFor(async () => expect(await focused()).toBe('answer'), 5_000)
     })
   })
 

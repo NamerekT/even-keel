@@ -7,6 +7,7 @@ export type TextField = HTMLInputElement | HTMLTextAreaElement
 export const isElement = (node: unknown): node is Element => (node as Node | null)?.nodeType === 1
 export const isDocument = (node: unknown): node is Document => (node as Node | null)?.nodeType === 9
 export const isTextField = (node: unknown): node is TextField => isElement(node) && (node.localName === 'textarea' || (node.localName === 'input' && !NO_TEXT.has((node as HTMLInputElement).type)))
+export const isDialog = (node: unknown): node is HTMLDialogElement => isElement(node) && node.localName === 'dialog'
 export const isEditable = (node: unknown): node is HTMLElement => isElement(node) && (node as HTMLElement).isContentEditable === true
 export const isForeign = (node: Element): boolean => (node.localName === 'iframe' && (node as HTMLIFrameElement).dataset.foreign !== undefined) || node.localName === 'embed' || node.localName === 'object'
 
