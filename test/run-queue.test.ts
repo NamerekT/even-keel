@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isLargeRun, LARGE_RUN_FILES, MAX_WAIT_MS, takeTicket, waitForTurn } from './run-queue.js'
+import { HUNG_MS, isLargeRun,LARGE_RUN_FILES, MAX_WAIT_MS, takeTicket, waitForTurn } from './run-queue.js'
 import { createRunRoot, RUN_FILE, type RunMark } from './temp-root.js'
 
 const START = Date.parse('2026-12-24T12:00:00Z')
@@ -177,6 +177,41 @@ describe('two runs that start in the same second', () => {
     }))
     expect(together).toBe(1)
     expect(order).toEqual(roots.map((root) => basename(root)).sort())
+  })
+})
+
+describe('a run far past the length of any suite', () => {
+  it('holds nobody, though its process lives, and is named', async () => {
+    const pc = machine()
+    const hung = pc.large('/work/hung')
+    pc.pass(HUNG_MS + 1)
+    expect(await pc.wait()).toBe(0)
+    const time = new Date(START).toTimeString().slice(0, 8)
+    expect(pc.printed).toEqual([`vitest queue: not waiting for /work/hung, started ${time}, pid ${hung.pid}: it has run for over 30 min and counts as hung`])
+  })
+
+  it('lets go of the one that waits as soon as it is past it', async () => {
+    const pc = machine()
+    pc.large('/work/hung')
+    pc.pass(HUNG_MS - 5000)
+    expect(await pc.wait()).toBe(6000)
+    expect(pc.printed.filter((line) => line.includes('counts as hung'))).toHaveLength(1)
+  })
+
+  it('is told by its own time, without its wait in the line', async () => {
+    const pc = machine()
+    const other = pc.other({ files: 1600, folder: '/work/waited', queue: { ticket: START, began: START + 10 * MINUTE } })
+    pc.pass(HUNG_MS + MINUTE)
+    pc.at(HUNG_MS + 2 * MINUTE, other.end)
+    expect(await pc.wait()).toBe(MINUTE)
+  })
+
+  it('may be one that never got to its start, or an older checkout\'s', async () => {
+    const pc = machine()
+    pc.other({ files: 1600, folder: '/work/announced', queue: { ticket: null, began: null } })
+    pc.other({})
+    pc.pass(HUNG_MS + 1)
+    expect(await pc.wait()).toBe(0)
   })
 })
 
