@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium, type Browser, type Frame, type Page } from 'playwright-core'
+import { chromium, type Browser, type Frame, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
 import { Browsers, type Caller } from '../../../src/browser/host.js'
@@ -22,6 +22,9 @@ const PAGE = `<script>new EventSource('/run').onmessage = (e) => (0, eval)(e.dat
 <div id="room"></div><button id="one" onclick="fetch('/seen?one')">One</button><button id="two" onclick="fetch('/seen?two')">Two</button>
 <input id="word"><input id="secret" type="password"><a id="link" href="javascript:${encodeURIComponent(RUNS)}">Link</a>
 <script>if (window === top) document.body.dataset.script = 'the real one'; ${RUNS}</script><img src="/none.png" onerror="${RUNS.replaceAll('"', '&quot;')}">`
+
+/** A page whose field has the focus as soon as it is there. */
+const FOCUSED = '<title>Focused</title><input id="first"><script>document.querySelector("#first").focus()</script>'
 
 /** Keeps what the frame says for the test to read: a function given to the page by the driver would hold up every frame that runs no scripts. */
 const LISTENER = `const said = []; let wake = () => {}
@@ -51,6 +54,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     script = await buildMirrorFrame(null)
     real = await site({
       '/': PAGE,
+      '/focused': FOCUSED,
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
       '/seen': (req, res) => {
         seen.push(new URL(req.url!, real.origin).search.slice(1))
@@ -166,6 +170,77 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(async () => expect(await browsers.look(ONE, 'main', {})).toContain('"lamp"'), 5_000)
     run(`document.querySelector('#word').value = 'from the page'`)
     await vi.waitFor(async () => expect(await inner().locator('#word').inputValue()).toBe('from the page'), 10_000)
+  })
+
+  const focused = () => inner().evaluate(`(() => {
+    let at = document.activeElement
+    while (at.shadowRoot?.activeElement || at.contentDocument?.activeElement) at = at.shadowRoot?.activeElement || at.contentDocument.activeElement
+    return at.id || at.localName
+  })()`)
+  /** A press takes the focus here at once; what the page says of it is obeyed half a second later. */
+  const pressed = async (at: Locator) => {
+    await at.click()
+    await page.waitForTimeout(1_000)
+    return focused()
+  }
+  /** The page is told whole again, as for one more viewer. */
+  const joined = async () => {
+    await inner().evaluate('document.documentElement.dataset.old = "yes"')
+    channel.cast!({ picture: false, mirror: true, full: true })
+    await vi.waitFor(async () => expect(await inner().evaluate('document.documentElement?.dataset.old === undefined && document.body !== null')).toBe(true), 5_000)
+  }
+
+  it('keeps the focus in a field that had it before the page was recorded', async () => {
+    run(`location.href = '/focused'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Focused'), 10_000)
+    expect(await pressed(inner().locator('#first'))).toBe('first')
+  })
+
+  it('keeps the focus and the caret when another viewer joins', async () => {
+    await inner().locator('#word').click()
+    await page.keyboard.type('lamp')
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(1_000)
+    await joined()
+    await vi.waitFor(async () => expect(await focused()).toBe('word'), 5_000)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('#word').selectionStart`)).toBe(3), 5_000)
+    expect(await pressed(inner().locator('#word'))).toBe('word')
+  })
+
+  it('keeps the focus in a shadow root, from one of its fields to another too', async () => {
+    run(`document.querySelector('#room').attachShadow({ mode: 'open' }).innerHTML = '<input id="deep"><input id="deeper">'`)
+    await inner().locator('#deep').waitFor()
+    expect(await pressed(inner().locator('#deep'))).toBe('deep')
+    expect(await pressed(inner().locator('#deeper'))).toBe('deeper')
+    await joined()
+    expect(await pressed(inner().locator('#deeper'))).toBe('deeper')
+  })
+
+  it('keeps the focus in a frame of the page, from one of its fields to another too', async () => {
+    run(`{ const frame = document.createElement('iframe'); document.querySelector('#room').append(frame); frame.contentDocument.body.innerHTML = '<input id="in"><input id="further">' }`)
+    const field = (id: string) => inner().frameLocator('#room iframe').locator(id)
+    await field('#in').waitFor()
+    expect(await pressed(field('#in'))).toBe('in')
+    expect(await pressed(field('#further'))).toBe('further')
+    await joined()
+    await field('#further').waitFor()
+    await vi.waitFor(async () => expect(await focused()).toBe('further'), 5_000)
+    expect(await pressed(field('#further'))).toBe('further')
+  })
+
+  it('keeps the focus in a field the page adds and focuses at once', async () => {
+    run(`document.querySelector('#room').innerHTML = '<input id="new">'; document.querySelector('#new').focus()`)
+    await inner().locator('#new').waitFor()
+    expect(await pressed(inner().locator('#new'))).toBe('new')
+  })
+
+  it('leaves the keyboard to the chat when the page is told whole again', async () => {
+    await inner().locator('#word').click()
+    await page.waitForTimeout(1_000)
+    await page.evaluate(`{ const chat = document.createElement('textarea'); chat.id = 'chat'; document.body.prepend(chat); chat.focus() }`)
+    await joined()
+    await page.waitForTimeout(1_000)
+    expect(await page.evaluate('document.activeElement.id')).toBe('chat')
   })
 
   it('shows a password as dots of the same length, never itself', async () => {

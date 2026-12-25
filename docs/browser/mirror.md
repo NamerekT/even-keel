@@ -55,6 +55,7 @@ While the parts move fast (10 frames in half a second), every fourth frame of th
 - **A wheel or a finger the page handles itself**, such as a map, goes to the page. Any other swipe scrolls here, and a tap is sent once it has ended.
 - **The right button** opens the person's own browser menu, to copy a text or an address.
 - **Typing** goes to the page as keys. A phone's keyboard, a composition and a correction change the field right in the mirror, since a phone completes a word only in the field itself; what changed is sent as `caret`, the place in the page's field, and the text (`typing.ts`). While the person types, the page's older text does not undo theirs. Into an editor of the page (`contenteditable`) a phone types through a field out of sight, or the text would come twice.
+- **The focus** is the page's. A press takes it here at once, and half a second later the mirror puts it where the page last said it is (`Drawn.focus`), only while the person's keyboard is in the mirror and not in the chat. So the page must tell of every focus: it does after each whole document too, for a field that had it before gives no event when pressed, and it listens in each shadow root and frame by itself, since a step between two fields of one never reaches the window.
 - **Lists, dates and suggestions** are drawn by Even Keel as over the picture ([live.md](live.md#an-open-list-a-calendar-a-palette)); **Element**, **Area**, the marks, the agent's cursor and the consents stand over the mirror the same way.
 
 ## Passwords

@@ -105,6 +105,8 @@ export const recording = (name: string): string => `(() => {
   const hosts = new Set()
   const walk = (node) => {
     if (node.isShadowHost) hosts.add(mirror.getNode(node.id))
+    // A root made in an element that stood here already is told of by what is in it alone.
+    if (node.isShadow || node.type === 0) listen(mirror.getNode(node.id).getRootNode())
     if (node.attributes) picture(mirror.getNode(node.id), node.attributes)
     if (node.childNodes) for (const each of node.childNodes) walk(each)
   }
@@ -120,6 +122,10 @@ export const recording = (name: string): string => `(() => {
       whole = null
       tell(true, snapshot)
       for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
+      // The mirror has forgotten both with the old document, and a field that has the focus already tells of none.
+      stood = ''
+      focused = 0
+      focus()
       return
     }
     if (event.type === 3 && event.data.source === 0) {
@@ -131,6 +137,8 @@ export const recording = (name: string): string => `(() => {
       waits = true
       Promise.resolve().then(flush)
     }
+    // The element with the focus may have been one the recorder did not know yet.
+    if (focused === -1 && event.type === 3) focus()
   }
   const own = (tag, payload) => add({ type: 5, data: { tag, payload }, timestamp: Date.now() })
 
@@ -164,6 +172,17 @@ export const recording = (name: string): string => `(() => {
     stood = ''
     own(${JSON.stringify(FOCUS)}, { id: id > 0 ? id : 0 })
     caret()
+  }
+  const left = () => setTimeout(focus)
+  const gone = new AbortController()
+  /** Nothing of a frame reaches the window, nor does a step between two fields of one shadow root. */
+  const listen = (root) => {
+    if (!root || root === document) return
+    const { signal } = gone
+    root.addEventListener('focusin', focus, { capture: true, signal })
+    root.addEventListener('focusout', left, { capture: true, signal })
+    root.addEventListener('input', caret, { capture: true, signal })
+    if (root.nodeType === 9) root.addEventListener('selectionchange', caret, { capture: true, signal })
   }
   const popover = ({ target }) => {
     if (!target || !target.popover) return
@@ -248,7 +267,7 @@ export const recording = (name: string): string => `(() => {
   document.addEventListener('selectionchange', caret, true)
   addEventListener('input', typed, true)
   addEventListener('focusin', focus, true)
-  addEventListener('focusout', () => setTimeout(focus), true)
+  addEventListener('focusout', left, true)
   // Not on the window, which hears of no loaded picture.
   document.addEventListener('load', loaded, true)
   addEventListener('toggle', popover, true)
@@ -292,8 +311,6 @@ export const recording = (name: string): string => `(() => {
         doc = newDoc()
         events = []
       }
-      stood = ''
-      focused = 0
       try { record.takeFullSnapshot() } catch (error) { failed(error) }
     },
     stop: () => {
@@ -302,6 +319,8 @@ export const recording = (name: string): string => `(() => {
       document.removeEventListener('selectionchange', caret, true)
       removeEventListener('input', typed, true)
       removeEventListener('focusin', focus, true)
+      removeEventListener('focusout', left, true)
+      gone.abort()
       document.removeEventListener('load', loaded, true)
       removeEventListener('toggle', popover, true)
       if (stop) stop()

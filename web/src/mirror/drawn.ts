@@ -96,6 +96,7 @@ export class Drawn {
       this.focused = 0
       this.stands = undefined
     }
+    const had = document.hasFocus()
     let documents = full
     for (const event of events) {
       try {
@@ -109,6 +110,8 @@ export class Drawn {
     if (!this.stood && this.stands !== undefined) this.caret(this.stands)
     this.stood = true
     if (documents) this.told.documents(this.documents(), full)
+    // A frame of the page that held the keyboard takes it away with itself.
+    if (had && !document.hasFocus()) window.focus()
     this.settle()
     this.move()
   }
@@ -329,8 +332,9 @@ export class Drawn {
     const now = focusedIn(this.document)
     const wanted = this.focused === 0 ? null : this.mirror.getNode(this.focused)
     if (wanted === now || (wanted === null && (now === null || now === this.document.body))) return
-    if (isElement(wanted)) (wanted as HTMLElement).focus({ preventScroll: true })
-    else (now as HTMLElement | null)?.blur()
+    if (!isElement(wanted)) return void (now as HTMLElement | null)?.blur()
+    ;(wanted as HTMLElement).focus({ preventScroll: true })
+    if (this.stands !== undefined) this.caret(this.stands)
   }
 }
 
