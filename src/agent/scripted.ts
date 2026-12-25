@@ -437,7 +437,11 @@ export class ScriptedAgent implements Agent {
           body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
         })
         if (!response.ok) throw new Error(`script: ${server}/${name}: ${response.status}`)
-        const { result } = (await response.json()) as { result: { content: { text: string }[]; isError?: boolean } }
+        // A call the gateway held comes as an event stream (`HeldAnswer`): its one message is the last `data:` line.
+        const body = await response.text()
+        const events = response.headers.get('content-type')?.startsWith('text/event-stream') === true
+        const reply = events ? body.slice(body.lastIndexOf('data: ') + 'data: '.length) : body
+        const { result } = JSON.parse(reply) as { result: { content: { text: string }[]; isError?: boolean } }
         const text = result.content.map((each) => each.text).join('\n')
         if (result.isError === true) throw new Error(`script: ${server}/${name} refused: ${text}`)
         return text
