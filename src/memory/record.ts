@@ -11,6 +11,8 @@ export interface MemoryFact {
   /** One of `MEMORY_TYPES` when a session wrote it; a file of the hub's folder may carry anything. */
   type: string
   body: string
+  /** `description` is only the first line of a file without frontmatter. */
+  guessed?: true
 }
 
 /** The index of a memory folder, as the CLI loads it; never a record itself. */
@@ -42,19 +44,29 @@ export function memoryFile(fact: MemoryFact): string {
 
 /**
  * A file of the memory folder as a fact: the frontmatter's `name`, `description` and `type` (also under `metadata:`),
- * the rest as the body. A file without frontmatter is named by `stem` and described by its first line.
+ * the rest as the body. A value written as a block (`>`, `|`) is read whole, in one line. A file without frontmatter is
+ * named by `stem` and described by its first line, marked `guessed`.
  */
 export function parseMemoryFile(text: string, stem: string): MemoryFact {
   const normal = text.replace(/^﻿/, '').replace(/\r\n/g, '\n')
   const head = /^---\n([\s\S]*?)\n---\n?/.exec(normal)
   if (head === null) {
     const body = normal.trim()
-    return { name: stem, description: body.split('\n', 1)[0]?.replace(/^#+\s*/, '').trim() ?? '', type: 'project', body }
+    return { name: stem, description: body.split('\n', 1)[0]?.replace(/^#+\s*/, '').trim() ?? '', type: 'project', body, guessed: true }
   }
   const fields = new Map<string, string>()
-  for (const line of head[1]!.split('\n')) {
-    const match = /^\s*([A-Za-z_]+):\s*(.*)$/.exec(line)
-    if (match !== null && match[2] !== '' && !fields.has(match[1]!)) fields.set(match[1]!, unquote(match[2]!.trim()))
+  const lines = head[1]!.split('\n')
+  for (let at = 0; at < lines.length; at++) {
+    const match = /^\s*([A-Za-z_]+):\s*(.*)$/.exec(lines[at]!)
+    if (match === null) continue
+    let value = unquote(match[2]!.trim())
+    if (BLOCK_MARK.test(match[2]!)) {
+      const block: string[] = []
+      const indent = indentOf(lines[at]!)
+      while (at + 1 < lines.length && (lines[at + 1]!.trim() === '' || indentOf(lines[at + 1]!) > indent)) block.push(lines[++at]!)
+      value = oneLine(block.join('\n'))
+    }
+    if (match[2] !== '' && !fields.has(match[1]!)) fields.set(match[1]!, value)
   }
   return {
     name: fields.get('name') || stem,
@@ -62,6 +74,13 @@ export function parseMemoryFile(text: string, stem: string): MemoryFact {
     type: fields.get('type') ?? 'project',
     body: normal.slice(head[0].length).replace(/^\n+/, '').replace(/\n+$/, ''),
   }
+}
+
+/** The head of a YAML block value: `>` or `|`, then a `-` or `+` and an indent in any order, then only a comment. */
+const BLOCK_MARK = /^[>|](?:[+-][1-9]?|[1-9][+-]?)?\s*(?:\s#.*)?$/
+
+function indentOf(line: string): number {
+  return line.length - line.trimStart().length
 }
 
 function unquote(value: string): string {

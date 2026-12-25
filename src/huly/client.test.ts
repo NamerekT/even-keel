@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NoticeError } from '../notice/notice.js'
 import { HULY_CLIENT, HULY_CLIENT_OVERRIDES, HulyClient, hideWebStorage, type HulyClientDeps } from './client.js'
 
-const PATCHED = HULY_CLIENT_OVERRIDES['@hcengineering/text']
+const { '@hcengineering/text': TIPTAP, ...REST } = HULY_CLIENT_OVERRIDES
+const PATCHED = { ...TIPTAP, ...REST }
 
 const dirs: string[] = []
 
@@ -95,10 +96,13 @@ describe('HulyClient', () => {
     expect(huly.require('@hcengineering/core')).toEqual({ from: dir })
   })
 
-  it('reinstalls a folder whose Tiptap predates the patched one, as an install before BTN-698 left it', async () => {
+  it.each([
+    ['@tiptap/core', '2.27.3'],
+    ['domutils', '3.2.2'],
+  ])('reinstalls a folder whose %s predates the patched one, as an older Even Keel left it', async (name, version) => {
     const dir = tempDir()
     fakeInstall(dir)
-    writeFileSync(join(dir, 'node_modules', '@tiptap', 'core', 'package.json'), JSON.stringify({ name: '@tiptap/core', version: '2.27.3' }))
+    writeFileSync(join(dir, 'node_modules', ...name.split('/'), 'package.json'), JSON.stringify({ name, version }))
     const install = vi.fn(async (prefix: string) => fakeInstall(prefix))
     const huly = client({ dir, install })
     expect(codeOf(() => huly.require('@hcengineering/core'))).toBe('huly.clientInstalling')

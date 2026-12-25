@@ -20,6 +20,8 @@ The npm package does not carry the client either (BTN-666): it is ~19.5 MB in ~3
 
 On Tiptap 3, `@hcengineering/text`'s HTML conversion (`htmlToJSON`, `jsonToHTML`, the `html` format of `fetchMarkup`/`uploadMarkup`) throws in Node. Even Keel uses only the `markdown` format, which goes through `text-core` and `text-markdown` and never reaches Tiptap. A new `@hcengineering/*` version is checked against this: `src/dependencies.test.ts` fails when its `@tiptap/*` list has a package the override lacks, and `src/huly/client.test.ts` runs the real Markdown round trip. Drop the override once Huly moves to Tiptap 3.
 
+`domutils` is pinned in the same map and checked the same way: 3.x has no fix for GHSA-qx47-vpjg-465w, and Huly's `text-html` still takes `htmlparser2` 9, which asks for `^3`. The converters use only its `Parser`, never `domutils`. Drop the pin once Huly takes `htmlparser2` 11 or later.
+
 ## Projects and keys
 
 The project key is the Huly project identifier, unless the optional `huly` names another (BTN-172): then the key is only Even Keel's (`BTNR` with `huly: BTN`), the task ids are Huly's (`BTN-300`), and `connectHuly` looks the space up by the named identifier (`spaceOf`). The wizard picks the Huly project and offers its identifier as the key; a second project on it may keep that key (BTN-271, the page tells them apart by `projectLabel`) or take its own.

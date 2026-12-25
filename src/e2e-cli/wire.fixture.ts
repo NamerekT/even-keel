@@ -74,7 +74,7 @@ export function sideAnswer(side: Side, asked: Asked): string {
 export function shellCall(tools: string[], command: string): { name: string; args: Record<string, unknown> } | null {
   for (const name of tools) {
     const args = SHELLS.get(name)
-    if (args !== undefined) return { name, args: args(command) }
+    if (typeof args === 'function') return { name, args: args(command) }
   }
   return null
 }

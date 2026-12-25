@@ -4,6 +4,9 @@ import { reindex } from './reindex.js'
 
 const fact = (name: string, description: string): MemoryFact => ({ name, description, type: 'project', body: 'Body.' })
 
+/** A file without frontmatter, described by its first line. */
+const guess = (name: string, description: string): MemoryFact => ({ ...fact(name, description), guessed: true })
+
 const files = (...facts: MemoryFact[]) => new Map(facts.map((each) => [`${each.name}.md`, each]))
 
 describe('reindex', () => {
@@ -40,8 +43,21 @@ describe('reindex', () => {
     )
   })
 
-  it('drops the description of a linking line when the frontmatter has none', () => {
-    expect(reindex('- [a](a.md) — old\n', files(fact('a', '')))).toBe('- [a](a.md)\n')
+  it('keeps the text of a linking line when the frontmatter has no description', () => {
+    expect(reindex('- [a](a.md) — old\n- [b](b.md)\n', files(fact('a', ''), fact('b', '')))).toBe('- [a](a.md) — old\n- [b](b.md)\n')
+  })
+
+  it('gives the first line of a file without frontmatter only to a line without a text and to a new one', () => {
+    const text = '- [a](a.md) — never on Friday\n- [b](b.md)\n'
+    expect(reindex(text, files(guess('a', 'Deploy'), guess('b', 'Backup'), guess('c', 'Colours')))).toBe(
+      '- [a](a.md) — never on Friday\n- [b](b.md) — Backup\n- [c](c.md) — Colours\n',
+    )
+  })
+
+  it('of several lines of a file without a description keeps the one a person explained', () => {
+    expect(reindex('- [a](a.md)\n- [a](a.md) — why\n', files(fact('a', '')))).toBe('- [a](a.md) — why\n')
+    expect(reindex('- [a](a.md) — Deploy\n- [a](a.md) — why\n', files(guess('a', 'Deploy')))).toBe('- [a](a.md) — why\n')
+    expect(reindex('See [a](a.md)\n- [a](a.md) — why\n', files(fact('a', '')))).toBe('See [a](a.md)\n')
   })
 
   it('leaves a person’s line about a record as it is', () => {
