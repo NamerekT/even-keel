@@ -5,8 +5,9 @@ import { connect } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { McpRequest } from '../link/protocol.js'
 import { SecretsMcp } from '../secret-requests/mcp.js'
-import { awayReplies, hubOwned, McpGateway, refusal, shellQuoted, stopProcess, type BridgeTiming, type GatewayTarget } from './gateway.js'
+import { awayReplies, hubOwned, McpGateway, refusal, shellQuoted, type GatewayTarget } from './gateway.js'
 import { routeOf } from './launch.js'
+import { stopProcess, type BridgeTiming } from './stdio-bridge.js'
 
 /** A server's process gets only the base environment: the run's temp folder keeps its files out of the OS one (docs/storage.md, "Tests"). */
 const TEMP = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR }
