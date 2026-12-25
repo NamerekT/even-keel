@@ -103,4 +103,6 @@ picture of the area: area-1f0c….jpg, among the files of this message
 
 ## The picture of a part and the stream
 
-Taking a picture of a part of the page gives the screencast a frame of that part's size, and Chromium may then send no frame of the next new size. `watchPage` lets only frames of the page's own size through and starts the stream anew after each new size; otherwise the person could be left with the picture of a button, or with the old width, until the page changed.
+A picture of a part of the page disturbs the screencast in three ways (Chromium 156, BTN-2464): it sends a frame of that part's size; it sends the part blown up to the size of the page, with the page's own size in the metadata; and on a busy computer it may then send no frame of the page's next change or new size. The person would be left with a button as large as the page, or with an old page, until it changed once more.
+
+So every picture of a tab is taken through `shoot` (`src/browser/shots.ts`), a session's too. `watchPage` drops the frames from the start of a picture on; after the last of several it waits until the page has drawn itself (two animation frames, 250 ms at most) and starts the stream anew, which sends a frame at once. Without that wait the new stream itself may begin with the blown-up part. Frames of another size than the page's are dropped at any time, and the stream starts anew after each new size.

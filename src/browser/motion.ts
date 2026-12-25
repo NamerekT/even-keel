@@ -3,6 +3,7 @@ import { BrowserRefused } from './engine.js'
 import { factsOf, momentsOf, onOneClock, progressAt, wordsOf } from './motion-facts.js'
 import { at, calm, finish, HOLD, record, RELEASE, STOP, WATCH, type Seen } from './motion-page.js'
 import { drawSheets, roomFor, sheetsOf, type Cell } from './sheet.js'
+import { shoot } from './shots.js'
 import type { Step } from './steps.js'
 import { within } from './wait.js'
 
@@ -202,7 +203,7 @@ async function clocked(page: Page, seen: Seen, area: Area, span: number): Promis
     for (const moment of moments) {
       const time = seen.zero + moment
       await answered(page.evaluate(at(time)), ANSWER_MS)
-      const picture = await page.screenshot({ type: 'jpeg', quality: QUALITY, clip: area, timeout: ANSWER_MS })
+      const picture = await shoot(page, () => page.screenshot({ type: 'jpeg', quality: QUALITY, clip: area, timeout: ANSWER_MS }))
       const caption = [`${Math.round(moment)} ms`, ...seen.animations.slice(0, CAPTION_ANIMATIONS).map((each) => progressAt(each, time))]
       cells.push({ caption, picture, part: { x: 0, y: 0, width: area.width, height: area.height } })
     }
