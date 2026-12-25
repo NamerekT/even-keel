@@ -57,8 +57,10 @@ export function ReportSettingsWindow({ state, project, settings, busy, failure, 
               <div className="settings__nested">
                 <div className="settings__row">
                   <TimeField label={text.arrives} hint={zoneHint} value={day.at} disabled={!on} onChange={(at) => schedule({ day: { at } })} />
-                  <TimeField label={text.from} value={day.from} disabled={!on} onChange={(from) => schedule({ day: { from } })} />
-                  <TimeField label={text.to} value={day.to} disabled={!on} onChange={(to) => schedule({ day: { to } })} />
+                  <div className="settings__row">
+                    <TimeField label={text.from} value={day.from} disabled={!on} onChange={(from) => schedule({ day: { from } })} />
+                    <TimeField label={text.to} value={day.to} disabled={!on} onChange={(to) => schedule({ day: { to } })} />
+                  </div>
                 </div>
                 <p className="report-settings__covers">{covers === null ? text.last24 : text.covers(covers.from, covers.to)}</p>
               </div>
