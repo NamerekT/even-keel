@@ -101,7 +101,7 @@ Even Keel prepares a task's worktree itself (`.claude/worktrees/<key>-<number>` 
 
 ## Service
 
-Without the service: `npm install`, `npm run build`, `npm start`. On Windows — the sign-in start with a tray icon (`even-keel install`) or the service `EvenKeel` (`service/install.ps1`), one per machine; on Linux and macOS — `service/install.sh`. The log is `logs/even-keel.log`.
+Without the service: `npm install`, `npm run build`, `npm start`. Installing it on each system: `docs/service/platforms.md`. The log is `logs/even-keel.log`.
 
 ## Tests
 
