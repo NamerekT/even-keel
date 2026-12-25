@@ -81,7 +81,7 @@ function npm(command: string): void {
  * What makes the app another one. Not the English messages of the service: they come with a module the app loads, it
  * shows next to none of them, and every release changes some.
  */
-export const isSource = (path: string): boolean => !path.endsWith('.test.ts') && !/^src\/notice\/en[^/]*\.ts$/.test(path)
+export const isSource = (path: string): boolean => !/\.(?:test|fixture)\.ts$/.test(path) && !/^src\/notice\/en[^/]*\.ts$/.test(path)
 
 function sources(): string[] {
   const own = said('git', ['ls-files', 'desktop']).split('\n')

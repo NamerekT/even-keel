@@ -6,6 +6,7 @@ directories:
   output: release
 files:
   - dist/desktop/**
+  - "!dist/desktop/**/*.fixture.js"
   # Of the service only what the app loads: `src/package.test.ts` holds the list to it.
   - dist/src/ansi.js
   - dist/src/server-response.js

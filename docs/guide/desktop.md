@@ -52,6 +52,7 @@ In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page
 
 - **The session does not see these tabs.** It works in [its own](#the-sessions-tabs-in-the-app). To show it a place, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
 - **Sign-ins** are kept for each project apart and stay after the app is closed. The button **Sign out of every site** over the site forgets all of them for this project, together with what you let its sites use.
+- **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. The login field offers no passkey by itself, as Chrome's does.
 - **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
 

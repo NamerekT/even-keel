@@ -165,6 +165,18 @@ The app, the hub and a second machine joined to it all ran on one Windows 11 com
 
 If it is wrong: the session's answer says where the tab is and why. Ask it to open the page on its machine: the tab is then shown as in a browser.
 
+## A passkey in the app's tabs with a real person (BTN-2446)
+
+The real Electron ran the app's tabs with a made-up authenticator: the quiet request opens nothing, the button's gets its passkey ([how](../desktop/tabs.md#what-a-site-may-do)). Assumed:
+
+- on a sign-in page with passkeys the window of Windows Hello does not open by itself, opens once by the button, and the sign-in goes through;
+- the same in a session's tab when the agent presses the button, also while nobody looks at the tab and its window stands past the screen's edge;
+- a site that is told there is no quiet request still shows its button.
+
+**Check:** in a tab of the app open a sign-in page with a passkey, wait 10 s, press its button and confirm; then the same on GitHub or Google, and once with the agent pressing the button.
+
+If it is wrong: the window opens by itself, or the button says that the sign-in failed. Load the page anew and confirm the window that opens by itself, or press "Open in your browser" over the site.
+
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
 A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.
