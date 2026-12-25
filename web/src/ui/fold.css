@@ -22,12 +22,15 @@
   transition: transform var(--motion-fast) ease-out;
 }
 [aria-expanded='true'] > .ui-fold__caret { transform: rotate(0); }
+/* A notice sets `--fold-time` on itself by its height (`foldTime.ts`, BTN-2359); set here for each body, so that a fold
+   inside a tall notice does not inherit its time. */
 .ui-fold__body {
+  --fold-time: var(--motion-fold);
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   min-width: 0;
-  transition: grid-template-rows var(--motion-fold) ease-out, opacity var(--motion-fold) ease-out;
+  transition: grid-template-rows var(--fold-time) ease-out, opacity var(--fold-time) ease-out;
 }
 .ui-fold__body--open { grid-template-rows: 1fr; opacity: 1; }
 .ui-fold__clip { min-height: 0; min-width: 0; overflow: hidden; }
@@ -45,9 +48,9 @@
 .ui-fold-slot {
   margin-top: calc(-1 * var(--fold-gap, var(--space-16)));
   transition:
-    grid-template-rows var(--motion-fold) ease-out,
-    opacity var(--motion-fold) ease-out,
-    margin-top var(--motion-fold) ease-out;
+    grid-template-rows var(--fold-time) ease-out,
+    opacity var(--fold-time) ease-out,
+    margin-top var(--fold-time) ease-out;
 }
 .ui-fold-slot.ui-fold__body--open { margin-top: 0; }
 /* Room for the focus ring of a button at the slot's edge. */
