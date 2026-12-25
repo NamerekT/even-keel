@@ -9,7 +9,7 @@ import type { HubEnd } from '../link/hub.js'
 import type { RunLevelStore } from '../link/run-levels.js'
 import type { JoinRequests } from '../link/join-requests.js'
 import type { CredentialsAnswer, GitAnswer, GitRequest, HookAnswer, HookRequest, McpAnswer, McpRequest, TallyAnswer } from '../link/protocol.js'
-import type { MachineAbout, MachineProjectSettings, PoolServer, StateTooLarge, TakenFolder } from '../link/view.js'
+import type { MachineAbout, MachineProjectSettings, PoolServer, ProjectHome, StateTooLarge, TakenFolder } from '../link/view.js'
 import type { TabDoor } from '../link/tab-door.js'
 import type { TunnelDoor } from '../link/tunnel.js'
 import type { HubBrief } from '../machine/brief.js'
@@ -80,6 +80,8 @@ export interface MachineNetworkOptions {
   port: number
   /** The hub's folder of a project; `undefined` — no such project. */
   repoOf: (project: string) => string | undefined
+  /** Whether a folder is on the hub's disk (`homeOf`); absent — `existsSync`. */
+  exists?: (folder: string) => boolean
   allowedHosts: () => string[]
   /** `EVEN_KEEL_HOST`: offered when it is no loopback or wildcard address. */
   serviceHost: string
@@ -149,6 +151,7 @@ export interface NetworkHost {
   foreign(machine: string): Promise<MachineRecord>
   folderOf(project: string, folder: string | null, root: string | null): string | undefined
   folderOn(machine: string, project: string, root: string | null): Promise<string | undefined>
+  homeOf(project: string): ProjectHome | undefined
   holds(machine: string, project: string, owner: { machine: string; name: string } | undefined): Promise<boolean>
   brief(machine: string): Promise<void>
 }

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { isBranchName, readBranches } from '../git/branches.js'
 import type { Git } from '../git/types.js'
 import { fail, noticeOf } from '../notice/notice.js'
@@ -29,6 +31,8 @@ export interface BranchControlDeps {
   branch(project: string): string
   /** The project's key, which the config's refusal of a branch is placed by. */
   key(project: string): string
+  /** The hub has no folder of the project: it lives on a machine elsewhere (`MachineNetwork.homeOf`, BTN-2466); absent — it has. */
+  elsewhere?(project: string): boolean
   /** A task of the project is in hand or one of its sessions is mid-turn: the branch the chain merges into must hold. */
   busy(project: string): boolean
   /** Writes the project's `branch` key alone. */
@@ -73,8 +77,12 @@ export class BranchControl {
     return current !== undefined && current !== this.deps.branch(project)
   }
 
-  /** The checkout's branches for the settings' field; reading them notes the drift. */
-  async branches(project: string): Promise<RepoBranches> {
+  /** The checkout's branches for the settings' field; reading them notes the drift. `null` — the hub has no folder of the project. */
+  async branches(project: string): Promise<RepoBranches | null> {
+    if (this.away(project)) {
+      this.forget(project)
+      return null
+    }
     const read = await readBranches(this.deps.git, this.repoOf(project))
     if (read === null) throw fail('branch.noRepo', { project })
     this.note(project, read.current)
@@ -93,16 +101,20 @@ export class BranchControl {
 
   /**
    * The settings saved with another branch: the folders of the pool's machines elsewhere go there one by one, then the
-   * checkout in `repo`, then `write` saves the form; any refusal puts back the folders already moved.
+   * checkout in `repo`, then `write` saves the form; any refusal puts back the folders already moved. Of a project that
+   * lives on a machine elsewhere, a `repo` not on the hub's disk is passed over (BTN-2468).
    */
   async change<T>(project: string, repo: string, branch: string, write: () => T): Promise<T> {
-    if (!(await isBranchName(this.deps.git, repo, branch))) throw fail('config.branch', { where: `${this.deps.key(project)}.branch`, value: JSON.stringify(branch) })
+    // Asked in the home folder: git does not start in a `repo` that is not there, which would read as a bad name.
+    if (!(await isBranchName(this.deps.git, homedir(), branch))) throw fail('config.branch', { where: `${this.deps.key(project)}.branch`, value: JSON.stringify(branch) })
     // The chain merges a task in hand into the branch it started from: the branch holds until the task ends, moved or not.
     this.requireIdle(project)
+    // The save may name a clone just made here as `repo`, so the disk is asked besides the project's present folder.
+    const away = this.away(project) && !existsSync(repo)
     const moved = await this.moveMachines(project, branch)
     let result: T
     try {
-      result = await moveBranch(this.deps.git, repo, null, branch, write, project)
+      result = away ? write() : await moveBranch(this.deps.git, repo, null, branch, write, project)
     } catch (error) {
       await this.putBack(project, branch, moved)
       throw error
@@ -124,7 +136,7 @@ export class BranchControl {
       console.log(`page: the main branch of ${project} is now ${current}, the branch its folder on machine ${machine} stands on`)
       return
     }
-    const { current } = await this.branches(project)
+    const current = (await this.branches(project))?.current ?? null
     if (current === null) throw fail('branch.noRepo', { project })
     this.deps.write(project, current)
     this.note(project, current, current)
@@ -142,6 +154,8 @@ export class BranchControl {
       this.deps.changed()
       return
     }
+    // The drift was read before the folder went: there is nothing to put back.
+    if (this.away(project)) return this.forget(project)
     await moveBranch(this.deps.git, this.repoOf(project), null, branch, () => undefined, project)
     this.note(project, branch)
   }
@@ -183,6 +197,14 @@ export class BranchControl {
     const repo = this.deps.repo(project)
     if (repo === undefined) throw fail('config.unknownProject', { key: project })
     return repo
+  }
+
+  private away(project: string): boolean {
+    return this.deps.elsewhere?.(project) === true
+  }
+
+  private forget(project: string): void {
+    this.note(project, this.deps.branch(project))
   }
 
   private note(project: string, current: string | null, branch = this.deps.branch(project)): void {
