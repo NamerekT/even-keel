@@ -275,15 +275,9 @@ export const statsEN: Messages['stats'] = {
     },
     checkpoint: {
       title: 'Checkpoint threshold',
-      defaults: (count: number) => `Other projects: ${count} — 200k default`,
-      note: 'the context size at which a session is first asked to hand the task over',
-      sources: {
-        default: () => 'default',
-        config: () => 'set in the config',
-        calibrated: (sessions: number) => `from ${sessions} sessions of the project`,
-      },
-      waiting: (handoffs: number, sessions: number, needHandoffs: number, needSessions: number) =>
-        `Calibration starts at ${needHandoffs} handoffs and ${needSessions} sessions over 150k; the project has ${handoffs} and ${sessions}`,
+      spent: (tokens: string, count: number) => `After ${tokens} tokens read by a session: ${count} ${count === 1 ? 'project' : 'projects'}`,
+      pinned: 'of context, set in the settings',
+      note: 'When a session is first asked to hand the task over. Every request reads the whole context again; once these reads add up to the threshold, a fresh session is cheaper. A session whose context nears its window is asked earlier.',
     },
     steps: {
       title: 'Steps',

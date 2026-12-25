@@ -76,7 +76,7 @@ const switchText = (value: boolean | undefined) => (value === undefined ? '' : S
 export const switchOf = (text: string) => (text === '' ? undefined : text === 'true')
 /** The choice of the cache lifetime that leaves it to Claude Code, as against '' — as shared. */
 export const CLI_TTL = 'cli'
-/** Empty — calibrated; `undefined` — no token count. */
+/** Empty — by the tokens spent; `undefined` — no token count. */
 export const checkpointOf = (text: string): number | null | undefined => countFrom(text, 0)
 
 /** A standard as the editor holds it: the masks as typed, a comma between them. */

@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { noteIn } from "./handoff.mjs";
-import { markOf, nudge, planOf } from "./nudges.mjs";
+import { markOf, nudge, planOf, spentMarkOf } from "./nudges.mjs";
 
 export const STATE_DIR = join(tmpdir(), "claude-context-checkpoint");
 
@@ -21,17 +21,19 @@ export function contextOutput(hookEvent, text, env = process.env) {
   return { hookSpecificOutput: { hookEventName: hookEvent, additionalContext: text } };
 }
 
-function loadMark(sessionId) {
+/** The marks of the session's last nudge: of its context and of the tokens it has spent. */
+function loadMarks(sessionId) {
   try {
-    return JSON.parse(readFileSync(join(STATE_DIR, `${sessionId}.json`), "utf8")).mark ?? 0;
+    const { mark = 0, spent = 0 } = JSON.parse(readFileSync(join(STATE_DIR, `${sessionId}.json`), "utf8"));
+    return { mark, spent };
   } catch {
-    return 0;
+    return { mark: 0, spent: 0 };
   }
 }
 
-function saveMark(sessionId, mark) {
+function saveMarks(sessionId, marks) {
   mkdirSync(STATE_DIR, { recursive: true });
-  writeFileSync(join(STATE_DIR, `${sessionId}.json`), JSON.stringify({ mark }));
+  writeFileSync(join(STATE_DIR, `${sessionId}.json`), JSON.stringify(marks));
 }
 
 /** Even Keel's checkpoint answer for the session; null — Even Keel did not start it (404) or is not there. */
@@ -53,17 +55,18 @@ export async function chainSession(sessionId) {
 }
 
 /**
- * The nudge due after this tool call, or null: none is due, or Even Keel did not start the session. The mark of the
- * last nudge is kept per session in `claude-context-checkpoint/` under the system temp folder.
+ * The nudge due after this tool call, or null: none is due, or Even Keel did not start the session. The marks of the
+ * last nudge are kept per session in `claude-context-checkpoint/` under the system temp folder.
  */
 export async function checkpointNote(sessionId, env = process.env) {
   const answer = await askCheckpoint(sessionId);
   if (answer === null) return null;
   const plan = planOf(env, answer);
-  const mark = markOf(answer.context, plan);
-  const last = loadMark(sessionId);
-  if (mark !== last) saveMark(sessionId, mark);
-  return mark > last ? nudge(answer.context, last, plan) : null;
+  const now = { mark: markOf(answer.context, plan), spent: spentMarkOf(answer.spent, answer.context, plan) };
+  const last = loadMarks(sessionId);
+  if (now.mark !== last.mark || now.spent !== last.spent) saveMarks(sessionId, now);
+  if (now.mark <= last.mark && now.spent <= last.spent) return null;
+  return nudge(answer.context, Math.max(last.mark, last.spent), plan, answer.spent);
 }
 
 /**

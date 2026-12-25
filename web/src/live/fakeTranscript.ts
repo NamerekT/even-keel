@@ -1,7 +1,7 @@
 import type { CallIo } from '../../../src/sessions/callIo.js'
 import type { Feed, FeedLine } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState, SessionRecord, SessionView } from '../../../src/state.js'
-import type { SessionCheckpoint } from '../../../src/stats/checkpoint.js'
+import { DEFAULT_SHARES, sessionThreshold, spentOf, type SessionCheckpoint } from '../../../src/stats/checkpoint.js'
 import { fakeCalls, fakeManyShots, fakeOpenAsk, fakePastAsk, fakeShare, fakeShots } from './fakeChat.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import { ago, fakeFeed } from './fakeSessions.js'
@@ -186,8 +186,8 @@ export function fakeRecord(state: EvenKeelState, sessionId: string): SessionReco
   }
 }
 
-/** The thresholds the agent-bridge hook gets for a session: two thirds of its window, as a calibrated project might have. */
+/** The thresholds the agent-bridge hook gets for a session, as the service counts them, with nothing pinned. */
 export function fakeCheckpoint(view: SessionView): SessionCheckpoint {
-  const first = Math.round(((view.contextWindow ?? 200_000) * 2) / 3 / 1000) * 1000
-  return { project: 'example', task: view.task, handoffs: 0, first, source: 'calibrated', late: null, hard: null, context: view.contextTokens, note: '.temp/handoff.md' }
+  const threshold = sessionThreshold({ pinned: null, spent: spentOf(view.tokens), window: view.contextWindow, shares: DEFAULT_SHARES, agent: view.agent, compactAt: null })
+  return { project: 'example', task: view.task, handoffs: 0, ...threshold, context: view.contextTokens, note: '.temp/handoff.md' }
 }

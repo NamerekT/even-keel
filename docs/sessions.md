@@ -18,7 +18,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`protection.md`](sessions/protection.md) | Protection per agent; project rules for every agent; the merge check on Codex; project standards |
 | [`models.md`](sessions/models.md) | Run profiles, their editing and the run of a task; the model's prompt; model lists; the model a session shows; the context window and the auto-compaction window; prompts |
 | [`tools.md`](sessions/tools.md) | Session settings (`--settings`) and the "What sessions get" page |
-| [`checkpoint.md`](sessions/checkpoint.md) | The checkpoint threshold: the note and the mark, the thresholds, calibration; the note kept with Even Keel (`handoff_write`) |
+| [`checkpoint.md`](sessions/checkpoint.md) | The checkpoint threshold: the note and the mark, the tokens spent and the thresholds of the context; the note kept with Even Keel (`handoff_write`) |
 | [`memory.md`](sessions/memory.md) | The project memory: its repository, the hub's repositories, the mirror, the machines' copies, the `memory` MCP server; the global configuration shared into account folders (`~/.claude`) |
 | [`logbook.md`](sessions/logbook.md) | The `logbook` package: `session_find`, `session_read` and `sessions_list` over a past session's feed, its line numbers, where it answers, the handover's and the renewal's line instead of a transcript's path |
 | [`secrets.md`](sessions/secrets.md) | The `secrets` package: `secret_request`, the card over the chat's field, the feed line, the notification, the kept secrets' lifetime and where a value never goes |

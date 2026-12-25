@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { parseConfig } from '../config.js'
-import { CHECKPOINT_WAIT_MS, StatsReader } from './reader.js'
+import { StatsReader } from './reader.js'
 
 const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
 vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
@@ -50,6 +50,15 @@ it('does not keep an error for the minute a good answer stays', async () => {
   expect(spends).toBe(2)
 })
 
+it("tells the projects' checkpoint thresholds without a read of Tally", async () => {
+  proxy.query = async () => { throw new Error('no read expected') }
+  const stats = new StatsReader(settings, () => ({ ABC: 'C:/example', XYZ: 'C:/other' }), () => config, (project) => (project === 'XYZ' ? 180_000 : null))
+  expect(await stats.checkpoints()).toEqual({
+    state: 'ok',
+    data: [{ project: 'ABC', source: 'spent', tokens: 8_000_000 }, { project: 'XYZ', source: 'config', tokens: 180_000 }],
+  })
+})
+
 it('gathers the responses of a period once for all its parts (BTN-2432)', async () => {
   const gathered: string[] = []
   proxy.query = async (sql) => {
@@ -61,58 +70,4 @@ it('gathers the responses of a period once for all its parts (BTN-2432)', async 
   const answer = await reader().period({ scope: 'all', account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-30', projects: null })
   expect(answer.state).toBe('ok')
   expect(gathered).toHaveLength(1)
-})
-
-describe("the hook's checkpoint over a slow Tally (BTN-1634)", () => {
-  const MEASURE = { key: 'ABC', handoffs: 3, sessions: 10, base: 1, note: 2, recovery: 3, cache_read: 0.5 }
-  let held: (() => void)[]
-  let reads: number
-
-  beforeEach(() => {
-    held = []
-    reads = 0
-    MEASURE.handoffs = 3
-    proxy.query = async (sql) => {
-      if (sql.includes('to_regclass')) return { rows: [{ present: false }] }
-      reads++
-      await new Promise<void>((resolve) => held.push(resolve))
-      return { rows: [MEASURE] }
-    }
-  })
-
-  const release = async () => {
-    await vi.advanceTimersByTimeAsync(0)
-    for (const resolve of held.splice(0)) resolve()
-    await vi.advanceTimersByTimeAsync(0)
-  }
-
-  it('answers in CHECKPOINT_WAIT_MS with no measure while the first read is slow, and with the measure once it came', async () => {
-    vi.useFakeTimers()
-    const stats = reader()
-    const first = stats.checkpoint('ABC')
-    await vi.advanceTimersByTimeAsync(CHECKPOINT_WAIT_MS)
-    expect(await first).toMatchObject({ project: 'ABC', handoffs: 0, sessions: 0 })
-    await release()
-    expect(await stats.checkpoint('ABC')).toMatchObject({ handoffs: 3, sessions: 10 })
-    expect(reads).toBe(1)
-  })
-
-  it('answers the last measure at once while the expired one is read again', async () => {
-    vi.useFakeTimers()
-    const stats = reader()
-    const first = stats.checkpoint('ABC')
-    await release()
-    expect(await first).toMatchObject({ handoffs: 3 })
-    MEASURE.handoffs = 4
-    vi.setSystemTime(Date.now() + 9 * 60_000)
-    expect(await stats.checkpoint('ABC')).toMatchObject({ handoffs: 3 })
-    expect(reads).toBe(1)
-    vi.setSystemTime(Date.now() + 61_000)
-    const second = stats.checkpoint('ABC')
-    await vi.advanceTimersByTimeAsync(CHECKPOINT_WAIT_MS)
-    expect(await second).toMatchObject({ handoffs: 3 })
-    await release()
-    expect(await stats.checkpoint('ABC')).toMatchObject({ handoffs: 4 })
-    expect(reads).toBe(2)
-  })
 })

@@ -1,9 +1,18 @@
 // When the agent-bridge hook nudges and what it says: the thresholds from the environment, what Even Keel
-// answered about the session, and the mark a context size falls on.
+// answered about the session, and the marks a context size and the tokens spent fall on.
 import { NOTE_HEAD } from "./handoff.mjs";
 
-const DEFAULTS = { first: 200_000, step: 50_000, late: 250_000, lateStep: 25_000, hard: 300_000, maxHandoffs: 3 };
+const DEFAULTS = {
+  first: 200_000,
+  step: 50_000,
+  late: 250_000,
+  lateStep: 25_000,
+  hard: 300_000,
+  maxHandoffs: 3,
+  spentStep: 2_000_000,
+};
 const VARIABLES = {
+  spentStep: "CHECKPOINT_SPENT_STEP_TOKENS",
   first: "CHECKPOINT_FIRST_TOKENS",
   step: "CHECKPOINT_STEP_TOKENS",
   late: "CHECKPOINT_LATE_TOKENS",
@@ -20,6 +29,8 @@ const positive = (value) => (Number.isFinite(value) && value > 0 ? value : null)
  * A task that has had its handoffs is held: nothing below the hard threshold, since every further handoff
  * costs a recovery that the shorter context no longer pays back. A `source` of `off` — the project turned
  * handoffs by context off and leaves the context to the agent's own compaction: no nudge at any size.
+ * `spentLimit` is the tokens read in all the session is asked at, from a context of `spentFloor` on; null — it is asked
+ * by its context alone: a pinned threshold, or an Even Keel or a machine that does not count the tokens.
  */
 export function planOf(env, answer) {
   const plan = { ...DEFAULTS };
@@ -30,7 +41,16 @@ export function planOf(env, answer) {
   plan.held = plan.handoffs >= plan.maxHandoffs;
   if (plan.held) plan.first = Math.max(plan.first, plan.hard);
   plan.off = answer?.source === "off";
+  plan.spentLimit = positive(answer?.spentLimit);
+  plan.spentFloor = positive(answer?.spentFloor) ?? 0;
   return plan;
+}
+
+/** The mark of the tokens a session has read in all, 0 when they ask for nothing. */
+export function spentMarkOf(spent, context, plan) {
+  if (plan.off || plan.held || plan.spentLimit === null || positive(spent) === null) return 0;
+  if (context < plan.spentFloor || spent < plan.spentLimit) return 0;
+  return plan.spentLimit + Math.floor((spent - plan.spentLimit) / plan.spentStep) * plan.spentStep;
 }
 
 export function markOf(context, plan) {
@@ -54,9 +74,10 @@ const HOW =
   "for it and write no report besides it: Even Keel gives that message whole to a fresh session, which picks the " +
   "work up at a fraction of the cost.";
 
-/** `last` is the mark of the previous nudge, 0 when there was none. */
-export function nudge(context, last, plan) {
-  const size = `Context is now ~${Math.round(context / 1000)}k tokens, and every further turn re-reads all of it. `;
+/** `last` is the mark of the previous nudge, 0 when there was none; `spent` — the tokens read in all, null when not known. */
+export function nudge(context, last, plan, spent = null) {
+  const total = positive(spent) === null ? "" : `: ~${(spent / 1_000_000).toFixed(1)}M tokens read in this session so far`;
+  const size = `Context is now ~${Math.round(context / 1000)}k tokens, and every further turn re-reads all of it${total}. `;
   if (last > 0) {
     return (
       size +

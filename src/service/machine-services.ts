@@ -34,6 +34,7 @@ import { commandTarget } from '../sessions/stop-command.js'
 import { agentOfSession } from '../sessions/view-index.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
 import { sharedFile } from '../sessions/shareFile.js'
+import { spentOf } from '../stats/checkpoint.js'
 
 export type MachineServicesContext = Pick<MachineContext,
   | 'account'
@@ -165,7 +166,11 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         const feed = await feedOf(sessionId)
         return feed === undefined ? null : noteWritten(feed.lines)
       },
-      context: async (sessionId) => ({ context: (await ctx.monitor.contextOf(sessionId)) ?? null, compactAt: ctx.monitor.compactAtOf(sessionId) }),
+      context: async (sessionId) => {
+        const context = (await ctx.monitor.contextOf(sessionId)) ?? null
+        const tokens = ctx.monitor.tokensOf(sessionId)
+        return { context, compactAt: ctx.monitor.compactAtOf(sessionId), spent: tokens === undefined ? null : spentOf(tokens) }
+      },
     },
     chat: {
       post: async (task, sessionId, text, files) => void ctx.mailbox.post(task, sessionId, text, files),

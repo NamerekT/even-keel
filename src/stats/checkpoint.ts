@@ -1,60 +1,52 @@
-// The context size of the agent-bridge hook's first nudge for one project (BTN-86). A handoff pays off when the
-// cache reads it saves over the work left outweigh the note and the successor's recovery, so the threshold is
-// the successor's context plus the handoff's cost in cache reads of the work left. Only what does not depend
-// on the threshold itself is measured: the work left is a constant, or a higher threshold would shorten the
-// measured remainder and pull itself up.
+// When the agent-bridge hook asks a session for a handoff (BTN-86, BTN-2436): once the session has read
+// `SPENT_LIMIT` tokens in all, at its context's ceiling at the latest. Every request re-reads the whole context, so
+// the sum grows with both the context and the number of requests, and one number suits models that grow their context
+// by small steps and by large ones (`docs/sessions/checkpoint.md`, "Why the tokens spent").
 
 import { CLAUDE } from '../claude/name.js'
+import type { TokenTotals } from '../sessions/feed.js'
 import type { CheckpointShares } from '../state.js'
 
+/** The tokens a session has read in all its requests when it is first asked for a handoff. */
+export const SPENT_LIMIT = 8_000_000
+/** Below this context the tokens spent ask for nothing: a fresh session would start its work not much smaller. */
+export const SPENT_FLOOR = 150_000
+/** The context a session is asked at whatever it has spent, while its window is not known. */
+export const CONTEXT_CEILING = 300_000
+/** The context a session is asked at while the tokens it has spent are not known. */
 export const DEFAULT_FIRST = 200_000
-const MIN_FIRST = 150_000
-const MAX_FIRST = 250_000
-/** Requests still ahead of a session at the threshold: about the lower quartile of what was measured. */
-const WORK_LEFT = 40
-export const MIN_HANDOFFS = 20
-export const MIN_SESSIONS = 50
 
-export interface CheckpointMeasure {
-  /** Sessions started from a checkpoint note. */
-  handoffs: number
-  /** Sessions whose context went over 150k. */
-  sessions: number
-  /** Median context of a successor at its 15th request, tokens. */
-  base: number | null
-  /** Median spend of a session from writing the note to its end, $. */
-  note: number | null
-  /** Median spend of a successor before its first edit, $. */
-  recovery: number | null
-  /** Cache read price of the successors' model, $ per million tokens. */
-  cacheRead: number | null
-}
-
+/** What a project's sessions are first asked at, for the page: `spent` — tokens read in all, `config` — the pinned context size. */
 export interface CheckpointThreshold {
   project: string
-  first: number
-  source: 'default' | 'config' | 'calibrated'
-  handoffs: number
-  sessions: number
+  source: 'spent' | 'config'
+  tokens: number
 }
 
 /**
- * What the hook of one chain session gets: the project's threshold, how many handoffs the task has had, and the
+ * What the hook of one chain session gets: the session's thresholds, how many handoffs the task has had, and the
  * session's context, read by the agent's adapter so the hook reads no transcript; `null` — not known yet.
  */
 export interface SessionCheckpoint {
   project: string
   task: string
   handoffs: number
+  /** The context size of the first nudge; under `spent` — the ceiling for a session that has not spent its tokens yet. */
   first: number
   /**
-   * `window` — the project's threshold was lowered to fit the session's context window; `off` — the project turned
+   * `spent` — asked by the tokens spent; `config` — by the pinned context size; `default` — by the hook's own one, the
+   * tokens not known, and `window` — by that one lowered to fit the session's context window; `off` — the project turned
    * handoffs by context off (`contextHandoffs`, BTN-255) and the hook asks for none at any size.
    */
-  source: CheckpointThreshold['source'] | 'window' | 'off'
+  source: CheckpointThreshold['source'] | 'default' | 'window' | 'off'
   /** The hook's late and hard thresholds at most, from the session's window (BTN-259); `null` — the hook keeps its own. */
   late: number | null
   hard: number | null
+  /** The tokens the session has read so far; `null` — not known: a machine on an older version does not tell. */
+  spent: number | null
+  /** The tokens spent the session is first asked at, and the least context it is asked by them at; `null` — not by them. */
+  spentLimit: number | null
+  spentFloor: number | null
   context: number | null
   /** The note the hook asks the session for (`noteFileOf`): one of the task's own in a project without git (BTN-964). */
   note: string
@@ -86,11 +78,11 @@ const thousands = (tokens: number) => Math.floor(tokens / 1000) * 1000
 const shareOf = (window: number, percent: number) => thousands((window * percent) / 100)
 
 /**
- * The thresholds of one session: a default or calibrated one over the share of its window goes down to it, and
- * it, the late and the hard ones are capped by theirs and, for an agent whose compaction is measured, by that
- * point less the margin. One pinned in the settings stays as it is, past the window too, with the hook's own
- * later thresholds: whoever pinned it meant it. `compactAt` — where Even Keel set the session to compact (a Codex
- * session started with its profile's `window`), over the agent's measured gap.
+ * The context thresholds of one session: one not pinned over the share of its window goes down to it, and it, the late
+ * and the hard ones are capped by theirs and, for an agent whose compaction is measured, by that point less the margin.
+ * One pinned in the settings stays as it is, past the window too, with the hook's own later thresholds: whoever pinned
+ * it meant it. `compactAt` — where Even Keel set the session to compact (a Codex session started with its profile's
+ * `window`), over the agent's measured gap.
  */
 export function withinWindow(
   threshold: Pick<SessionCheckpoint, 'first' | 'source'>,
@@ -111,19 +103,32 @@ export function withinWindow(
   return { ...first, late: capped('late'), hard: capped('hard') }
 }
 
-function calibrated(measure: CheckpointMeasure): number | null {
-  const { base, note, recovery, cacheRead } = measure
-  if (measure.handoffs < MIN_HANDOFFS || measure.sessions < MIN_SESSIONS) return null
-  if (base === null || note === null || recovery === null || cacheRead === null || cacheRead <= 0) return null
-  const first = base + (note + recovery) / ((cacheRead / 1_000_000) * WORK_LEFT)
-  return Math.min(MAX_FIRST, Math.max(MIN_FIRST, Math.round(first / 1000) * 1000))
+/** All the tokens the model read over the session's requests; what it wrote is read again by the next request. */
+export const spentOf = (tokens: TokenTotals): number => tokens.input + tokens.cacheRead + tokens.cacheWrite
+
+export interface SessionFacts {
+  /** The number from the settings or the task's label, a context size; `null` — none, the tokens spent decide. */
+  pinned: number | null
+  spent: number | null
+  window: number | null
+  shares: CheckpointShares
+  agent: string | null
+  compactAt: number | null
 }
 
-/** `measure` is null when there are no statistics; `pinned` is the number from the config, which switches calibration off. */
-export function checkpointThreshold(project: string, measure: CheckpointMeasure | null, pinned: number | null): CheckpointThreshold {
-  const counts = { handoffs: measure?.handoffs ?? 0, sessions: measure?.sessions ?? 0 }
-  if (pinned !== null) return { project, first: pinned, source: 'config', ...counts }
-  const first = measure === null ? null : calibrated(measure)
-  if (first === null) return { project, first: DEFAULT_FIRST, source: 'default', ...counts }
-  return { project, first, source: 'calibrated', ...counts }
+/** What one session is asked for a handoff at. */
+export function sessionThreshold(
+  { pinned, spent, window, shares, agent, compactAt }: SessionFacts,
+): Pick<SessionCheckpoint, 'first' | 'source' | 'late' | 'hard' | 'spent' | 'spentLimit' | 'spentFloor'> {
+  if (pinned !== null || spent === null) {
+    const byContext = pinned === null ? { first: DEFAULT_FIRST, source: 'default' as const } : { first: pinned, source: 'config' as const }
+    return { ...withinWindow(byContext, window, shares, agent, compactAt), spent, spentLimit: null, spentFloor: null }
+  }
+  const ceiling = withinWindow({ first: window ?? CONTEXT_CEILING, source: 'spent' }, window, shares, agent, compactAt)
+  return { ...ceiling, source: 'spent', spent, spentLimit: SPENT_LIMIT, spentFloor: SPENT_FLOOR }
+}
+
+/** `pinned` — the context size from the settings; `null` — the tokens spent decide. */
+export function checkpointThreshold(project: string, pinned: number | null): CheckpointThreshold {
+  return pinned === null ? { project, source: 'spent', tokens: SPENT_LIMIT } : { project, source: 'config', tokens: pinned }
 }

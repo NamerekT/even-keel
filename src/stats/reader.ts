@@ -4,8 +4,7 @@ import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
 import { SharesRefresh, type SharesRefreshOptions } from './shares-refresh.js'
-import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
-import { CHECKPOINT } from './checkpoint-sql.js'
+import { checkpointThreshold, type CheckpointThreshold } from './checkpoint.js'
 import { AGENT_MISS, PERIOD_PARTS, agentRequests, type PeriodParts } from './period-sql.js'
 import { folderGroups, placeKey, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
@@ -22,12 +21,8 @@ import type { StatsConfig } from '../state.js'
 import type { CompareQuery, CompareSettings, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './rules.js'
 
 const CACHE_MS = 60_000
-/** Medians over the whole history move slowly, take seconds to read, and the hook of every session asks for them (BTN-2432). */
-const CHECKPOINT_CACHE_MS = 10 * 60_000
 /** How long the stored attribution's mark is trusted before it is read again (BTN-2039). */
 const MARK_MS = 10_000
-/** How long the hook's checkpoint waits for Tally before it answers with the last measures read (BTN-1634). */
-export const CHECKPOINT_WAIT_MS = 300
 /** An error is kept only this long: a queue that overflowed once must not show the page a refusal for a minute. */
 const ERROR_CACHE_MS = 5_000
 /** The time to open one connection to Tally. */
@@ -193,14 +188,12 @@ export class StatsReader {
   private readonly shares: SharesRefresh | null
   /** The stored attribution's mark as last read; `null` value — none stored. */
   private mark: { at: number; value: Promise<string | null> } | null = null
-  /** The checkpoint measures of the last read that came, for the hook while the next one is slow. */
-  private lastCheckpoint: Record<string, CheckpointMeasure> | undefined
 
   constructor(
     settings: ReaderSettings | string | Promise<ReaderSettings>,
     private readonly projects: () => Record<string, string>,
     private readonly statsConfig: () => StatsConfig,
-    /** The project's pinned checkpoint threshold, its own over the shared one; `null` — calibrated. */
+    /** The project's pinned checkpoint threshold, its own over the shared one; `null` — by the tokens spent. */
     private readonly pinnedOf: (project: string) => number | null = () => statsConfig().checkpointTokens,
     private readonly testProjects: () => string[] = () => [],
     /** The schema version of the build on disk: a database newer than this service but not than it asks for a restart. */
@@ -267,7 +260,6 @@ export class StatsReader {
     this.flying.clear()
     this.folders = null
     this.mark = null
-    this.lastCheckpoint = undefined
     void before?.then((pool) => (typeof pool === 'string' ? undefined : pool.end())).catch(() => {})
   }
 
@@ -343,50 +335,9 @@ export class StatsReader {
     })
   }
 
-  /** The checkpoint threshold of every tracked project, for the page. */
+  /** The checkpoint threshold of every tracked project, for the page: from the settings alone, no read of Tally. */
   async checkpoints(): Promise<StatsAnswer<CheckpointThreshold[]>> {
-    const answer = await this.checkpointMeasures()
-    if (answer.state !== 'ok') return answer
-    return { state: 'ok', data: this.keys.map((key) => checkpointThreshold(key, answer.data[key] ?? null, this.pinnedOf(key))) }
-  }
-
-  /**
-   * For the hook, so it never fails: without statistics the project runs on the default or the pinned number. `project`
-   * is its key, as Tally knows it; `pinned` — the session's own project's, where projects share the key. A read slower
-   * than `CHECKPOINT_WAIT_MS` (the cache expired, Tally far away) is not waited for: the hook gives up on Even Keel in
-   * 2 s, a machine's over the link sooner (BTN-1634), so the answer is the last measures read, and the read goes on into
-   * the cache.
-   */
-  async checkpoint(project: string, pinned: number | null = this.pinnedOf(project)): Promise<CheckpointThreshold> {
-    const pool = this.pool
-    const reading = this.checkpointMeasures().then((answer) => {
-      if (answer.state === 'ok' && this.pool === pool) this.lastCheckpoint = answer.data
-      return answer
-    })
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), CHECKPOINT_WAIT_MS)))
-    const answer = await Promise.race([reading, late]).finally(() => clearTimeout(timer))
-    const data = answer === undefined ? this.lastCheckpoint : answer.state === 'ok' ? answer.data : undefined
-    return checkpointThreshold(project, data?.[project] ?? null, pinned)
-  }
-
-  private checkpointMeasures(): Promise<StatsAnswer<Record<string, CheckpointMeasure>>> {
-    return this.cached('checkpoint', async (pool) => {
-      const { rows } = await pool.query<Row>(CHECKPOINT, [this.keys])
-      return Object.fromEntries(
-        rows.map((row): [string, CheckpointMeasure] => [
-          String(row.key),
-          {
-            handoffs: number(row.handoffs),
-            sessions: number(row.sessions),
-            base: maybe(row.base),
-            note: maybe(row.note),
-            recovery: maybe(row.recovery),
-            cacheRead: maybe(row.cache_read),
-          },
-        ]),
-      )
-    }, CHECKPOINT_CACHE_MS)
+    return { state: 'ok', data: this.keys.map((key) => checkpointThreshold(key, this.pinnedOf(key))) }
   }
 
   /** The spend in dollars of today and of 30 days by account folder key, for the accounts panel; an API account pays it from its key. */
@@ -531,7 +482,7 @@ export class StatsReader {
     return groups
   }
 
-  private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>, keepMs = CACHE_MS): Promise<StatsAnswer<T>> {
+  private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>): Promise<StatsAnswer<T>> {
     key = `${JSON.stringify([this.projects(), this.elsewhere(), this.statsConfig(), this.testProjects()])}|${key}`
     const now = Date.now()
     for (const [each, entry] of this.cache) if (now >= entry.until) this.cache.delete(each)
@@ -545,7 +496,7 @@ export class StatsReader {
       // A reader moved meanwhile (`setReader`) dropped this read: its answer is of the old database.
       if (this.flying.get(key) !== answer) return
       this.flying.delete(key)
-      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : keepMs), answer: done })
+      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : CACHE_MS), answer: done })
     })
     return answer
   }

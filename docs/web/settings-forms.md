@@ -81,7 +81,7 @@ A checkpoint share that Claude's own compaction brings down ([checkpoint](../ses
 
 - It follows the draft: the shares, the switch of the handoffs, the pinned threshold and the launch choice — its account's agent and the `window` of its launch profile (`launchSettings`).
 - With no window in the profile, the window is the largest one of the live Claude sessions the form speaks for (`liveClaudeWindow`): the project's own ones, or for the shared form those of projects without a launch profile or agent of their own. None live — no strip.
-- No strip where the calibration's ceiling (250k) or the plugin's own late and hard thresholds (250k, 300k) come first anyway, as with a 1M window; with handoffs off or a pinned threshold; and where the launch runs on an account of another agent.
+- No strip under the late and hard shares where the plugin's own thresholds (250k, 300k) come first anyway, as with a 1M window; the first share has none to come before (BTN-2436). No strip at all with handoffs off or a pinned threshold; and where the launch runs on an account of another agent.
 
 ## The launch choice
 

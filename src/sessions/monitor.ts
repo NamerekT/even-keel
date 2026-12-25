@@ -8,6 +8,7 @@ import { asksThroughTasks } from '../taskmcp/asks.js'
 import { backgroundWait, isLive, lampOf, sessionsByTask, steadyJobs, type AgentEntry, type JobIds } from './agents.js'
 import type { Ask } from './ask.js'
 import { WARM_CACHE_MS } from './cache.js'
+import type { TokenTotals } from './feed.js'
 import { ResumeHolds } from './holds.js'
 import { remoteLink } from './remote.js'
 import { TurnActivity } from './activity.js'
@@ -149,6 +150,11 @@ export class SessionMonitor {
     await this.readTail(tail).catch(this.options.onError)
     const summary = tail.summary()
     return summary.contextEstimated === true ? undefined : summary.contextTokens
+  }
+
+  /** The tokens a live session has used in all its requests, as of the last read; `undefined` — its transcript is not followed. */
+  tokensOf(sessionId: string): TokenTotals | undefined {
+    return this.tails.get(sessionId)?.summary().tokens
   }
 
   /** One read of a tail at a time: two at once would take the same lines twice. */

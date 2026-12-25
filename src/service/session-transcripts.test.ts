@@ -10,7 +10,7 @@ const readsOf = (machine: string): TranscriptReads => ({
   inboxFile: vi.fn(async () => ({ type: 'text/plain', data: machine })),
   sharedFile: vi.fn(async () => ({ type: 'text/plain', data: machine })),
   note: vi.fn(async () => machine),
-  context: vi.fn(async () => ({ context: machine === 'own' ? null : 120_000, compactAt: null })),
+  context: vi.fn(async () => ({ context: machine === 'own' ? null : 120_000, compactAt: null, spent: machine === 'own' ? null : 5_200_000 })),
 })
 
 describe('the hub reads a transcript on the machine of the session (BTN-1574)', () => {
@@ -35,7 +35,7 @@ describe('the hub reads a transcript on the machine of the session (BTN-1574)', 
     expect(await transcripts.inboxFile('far', 'shot.png')).toEqual({ type: 'text/plain', data: 'laptop' })
     expect(await transcripts.sharedFile('far', 'tool-2', 1, gone)).toEqual({ type: 'text/plain', data: 'laptop' })
     expect(await transcripts.note('far')).toBe('laptop')
-    expect(await transcripts.context('far')).toEqual({ context: 120_000, compactAt: null })
+    expect(await transcripts.context('far')).toEqual({ context: 120_000, compactAt: null, spent: 5_200_000 })
     for (const read of Object.values(own)) expect(read).not.toHaveBeenCalled()
     expect(laptop.image).toHaveBeenCalledWith('far', 'tool-1', 0, gone)
     expect(laptop.sharedFile).toHaveBeenCalledWith('far', 'tool-2', 1, gone)

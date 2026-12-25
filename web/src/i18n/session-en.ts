@@ -364,6 +364,7 @@ export const sessionEn = {
       modelPart: 'Model',
       account: 'Account',
       checkpoint: (tokens: string) => `Handoff from ${tokens}`,
+      checkpointSpent: (limit: string, now: string, context: string) => `Handoff after ${limit} tokens read, ${now} so far, or from ${context} of context`,
     },
     task: {
       show: 'Show the task',

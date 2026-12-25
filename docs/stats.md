@@ -14,7 +14,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
   setup, `/setup?step=stats` (`StatsStep` in `StatsSetup.tsx`; the whole setup on the first run, BTN-310,
   `docs/web/setup.md`), before the project wizard. It shows:
   - a picture of `/stats` (`web/public/stats-preview.png`, shot from `dev:fake`);
-  - what is collected, where, the room it takes, and that without stats the checkpoint threshold stays at 200k;
+  - what is collected, where and the room it takes;
   - the three modes as the account wizard's cards (`TallyChoice.tsx`): `off` and `local` apply at once; `server` is a
     second part with the connection fields (`&db=server`).
 - **Settings → Stats** has the same cards (`TallySettings`) above the stats fields: the mode in force is tagged "now",
@@ -244,10 +244,10 @@ The `/stats` page, its server and rule changes. The collector and the database t
   midnight (`day`) and over the last 30 days (`month`), by account folder key (BTN-342): the accounts whose limit
   nothing tells show them instead of limits (`docs/accounts.md`); fetched only while such an account is shown, every
   5 minutes.
-- `GET /api/stats/checkpoints` — each configured project's threshold, source (`default`, `config`, `calibrated`) and
-  sample. The folded "Checkpoint threshold" section follows estimates: only configured/calibrated projects have
-  individual rows; default projects share one "others N — 200k default" line with their missing sample counts in a
-  tip. One query for all projects, read at most every 10 minutes ("Speed and the cache"). The threshold's calculation, its settings (`stats.checkpointTokens`,
+- `GET /api/stats/checkpoints` — what each configured project's sessions are first asked for a handoff at: `source: "spent"` with
+  the tokens read (8M), or `"config"` with the pinned context size. It comes from the settings alone, without a read of
+  Tally (BTN-2436). The folded "Checkpoint threshold" section follows estimates: the projects by the tokens read share
+  one line, their names in its tip, and each pinned one has a row. The rule, its settings (`stats.checkpointTokens`,
   `stats.checkpointShares`, `contextHandoffs`) and the hook are in `docs/sessions/checkpoint.md`, "Checkpoint
   threshold"; their levels in `docs/settings.md`.
 - `machine=<id>` on `history`, `period`, `steps`, `rules` and `compare` (BTN-1280) keeps one machine's sessions: a
@@ -264,9 +264,9 @@ The `/stats` page, its server and rule changes. The collector and the database t
   thresholds are asked for once those two have answered. Another period or filter asks the steps after its `period`.
 - Measured on the live database (333 thousand responses, 30 days, the server at a load of ~6 on 4 cores, 2026-12-25), all
   the reads of the page: `history` 8.3 s → 1.7 s, `period` 8.4 s → 2.7 s, the last section 16.2 s → 9.4 s. One at a
-  time: `history` 2.2 s → 1.2 s, `period` 5.0 s → 2.3 s, `checkpoints` 10.6 s → 6.3 s.
-- **The cache.** A response is cached for 60 s (the checkpoint measures for 10 minutes: medians of the whole history,
-  asked for by every session's hook), an error for 5 s; the page refreshes it every 5 minutes. A second call
+  time: `history` 2.2 s → 1.2 s, `period` 5.0 s → 2.3 s. The last section's time was mostly the query of the checkpoint
+  thresholds (6.3 s alone), gone since BTN-2436.
+- **The cache.** A response is cached for 60 s, an error for 5 s; the page refreshes it every 5 minutes. A second call
   with the same key while the first is read waits for its answer instead of sending its own queries, so the badge and
   the page share one `period` (BTN-1178).
 - **A tab in the background does not read** (BTN-2151). `useStatsAnswer` reads again every 5 minutes only while the

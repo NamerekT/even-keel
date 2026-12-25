@@ -361,6 +361,7 @@ export const sessionRu = {
       modelPart: 'Модель',
       account: 'Аккаунт',
       checkpoint: (tokens: string) => `Передача с ${tokens}`,
+      checkpointSpent: (limit: string, now: string, context: string) => `Передача после ${limit} прочитанных токенов, сейчас ${now}, или с ${context} контекста`,
     },
     task: {
       show: 'Показать задачу',

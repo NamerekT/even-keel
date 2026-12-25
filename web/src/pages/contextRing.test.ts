@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionCheckpoint } from '../../../src/stats/checkpoint.js'
-import { checkpointMark, ringFacts } from './contextRing.js'
+import { handoffAsk, ringFacts } from './contextRing.js'
 
 const scale = { warn: 70, danger: 90 }
 
@@ -32,15 +32,22 @@ describe('ringFacts', () => {
   })
 })
 
-describe('checkpointMark', () => {
-  const found: SessionCheckpoint = { project: 'p', task: 'ABC-1', handoffs: 0, first: 180_000, source: 'calibrated', late: null, hard: null, context: null, note: '.temp/handoff.md' }
+describe('handoffAsk', () => {
+  const found: SessionCheckpoint = {
+    project: 'p', task: 'ABC-1', handoffs: 0, first: 288_000, source: 'spent', late: null, hard: null, spent: 5_200_000, spentLimit: 8_000_000, spentFloor: 150_000,
+    context: null, note: '.temp/handoff.md',
+  }
 
-  it('is the first threshold the hook asks for a handoff at', () => {
-    expect(checkpointMark(found)).toBe(180_000)
+  it('is the tokens the session has spent of its limit, and the context size it is asked at anyway', () => {
+    expect(handoffAsk(found)).toEqual({ context: 288_000, spent: { now: 5_200_000, limit: 8_000_000 } })
+  })
+
+  it('is the context size alone under a pinned threshold', () => {
+    expect(handoffAsk({ ...found, first: 180_000, source: 'config', spentLimit: null, spentFloor: null })).toEqual({ context: 180_000, spent: null })
   })
 
   it('is none when the project turned handoffs off or the chain did not start the session', () => {
-    expect(checkpointMark({ ...found, source: 'off' })).toBeNull()
-    expect(checkpointMark(null)).toBeNull()
+    expect(handoffAsk({ ...found, source: 'off' })).toBeNull()
+    expect(handoffAsk(null)).toBeNull()
   })
 })

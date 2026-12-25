@@ -36,6 +36,8 @@ export interface SessionContext {
   context: number | null
   /** Where Even Keel set the session to compact; `null` — the agent's own point. */
   compactAt: number | null
+  /** The tokens the session has read in all its requests (`spentOf`); `null` — as `context`; absent — a machine before BTN-2436. */
+  spent?: number | null
 }
 
 /**
