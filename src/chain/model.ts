@@ -1,6 +1,6 @@
 import type { CiVerdict, RedRun } from '../ci/verdict.js'
 import type { EventDraft } from '../event-log/model.js'
-import type { Changes } from '../git/types.js'
+import type { Changes, FinishOutcome } from '../git/types.js'
 import type { Language } from '../language.js'
 import type { MachinePort } from '../machine/port.js'
 import type { Notice } from '../notice/notice.js'
@@ -429,6 +429,8 @@ export interface DispatcherDeps {
   machine: MachinePort
   /** Hub: keep the task in the archive before its machine cleanup. */
   archiveClosed?: (project: string, task: string) => void
+  /** Hub: a closed task for the project's reports (BTN-2430), again when its machine, off the link at first, has cleaned up. */
+  recordClosed?: (project: string, task: string, outcome: FinishOutcome | 'away') => void
   /** Writes an entry of the event log: the chain that ran out of tasks (BTN-123); absent — none written. */
   event?: (draft: EventDraft) => void
   /** The projects of the config as it is now. */

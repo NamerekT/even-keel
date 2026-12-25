@@ -613,4 +613,66 @@ export const STEPS: readonly string[] = [
     primary key (person_id, project_id)
   );
   `,
+  // The reports of a project's day and week (BTN-2430, `docs/reports.md`), every time in ms. `report_tasks` — the tasks
+  // the chain closed: `lines`, JSON, what the branch wrote, null — not known; `pending` — its machine is off the link
+  // and has not said yet. `work_spans` — when a task's sessions worked. `limit_samples` — an account's windows as they
+  // changed. `limit_waits` — when a chain waited for an account's limit; `machine` '' — the hub's own. `reports` —
+  // `data`, JSON (`ReportData`); `notified_at` null — not told of yet. `report_marks` — up to which moment a project's
+  // reports of a kind are made.
+  `
+  create table report_tasks (
+    project_id text not null,
+    task       text not null,
+    title      text not null,
+    closed_at  bigint not null,
+    machine    text,
+    lines      text,
+    pending    boolean not null,
+    primary key (project_id, task)
+  );
+  create index report_tasks_closed on report_tasks (project_id, closed_at);
+  create table work_spans (
+    project_id text not null,
+    task       text not null,
+    from_ms    bigint not null,
+    to_ms      bigint not null,
+    primary key (project_id, task, from_ms)
+  );
+  create table limit_samples (
+    account      text not null,
+    limit_window text not null,
+    at           bigint not null,
+    used         double precision not null,
+    size         double precision,
+    unit         text not null,
+    resets_at    bigint,
+    primary key (account, limit_window, at)
+  );
+  create table limit_waits (
+    project_id text not null,
+    machine    text not null,
+    from_ms    bigint not null,
+    to_ms      bigint not null,
+    account    text not null,
+    primary key (project_id, machine, from_ms)
+  );
+  create table reports (
+    id          text primary key,
+    project_id  text not null,
+    kind        text not null check (kind in ('day', 'week')),
+    from_ms     bigint not null,
+    to_ms       bigint not null,
+    zone        text not null,
+    made_at     bigint not null,
+    notified_at bigint,
+    data        text not null,
+    unique (project_id, kind, from_ms, to_ms)
+  );
+  create table report_marks (
+    project_id text not null,
+    kind       text not null check (kind in ('day', 'week')),
+    upto       bigint not null,
+    primary key (project_id, kind)
+  );
+  `,
 ]

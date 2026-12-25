@@ -57,6 +57,7 @@ import * as hubBootstrap from './service/hub-bootstrap.js'
 import { wireLaunchProfiles } from './service/launch-profiles.js'
 import * as notifyService from './service/notify.js'
 import * as lifecycleService from './service/lifecycle.js'
+import { wireReports, type ReportsService } from './service/reports.js'
 import { startTicks } from './service/ticks.js'
 import { wireLinkedMachine, type LinkedMachine } from './service/machine-link.js'
 import { laterTell } from './service/machine-context.js'
@@ -183,6 +184,7 @@ const context = {
   get eventLog() { return eventLog },
   get raised() { return raised },
   get notify() { return notify },
+  get reports() { return reports },
   get envChanged() { return envChanged },
   get envFile() { return envFile },
   get envOf() { return envOf },
@@ -672,6 +674,8 @@ function syncProject(project: string): Promise<Notice | null> { return chainServ
 
 const machineLink = await wireLinkedMachine(context, machine)
 machineLinked = machineLink
+/** The reports of the projects' days and weeks (BTN-2430); the dispatcher tells them of every closed task. */
+const reports: ReportsService = wireReports(context)
 const dispatcher = await chainService.wireDispatcher(context, machineLink.port)
 await machineLink.start()
 // The project chats (BTN-1230): their sessions are found again by name after a restart, like the chain's.

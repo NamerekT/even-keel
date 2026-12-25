@@ -112,6 +112,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'readers'
   | 'refreshProject'
   | 'remotes'
+  | 'reports'
   | 'resumeIn'
   | 'resumeWith'
   | 'retryAfterLimit'
@@ -176,6 +177,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
   return new Dispatcher(await loadChainState(ctx.db), {
     machine,
     archiveClosed: ctx.archiveClosed,
+    recordClosed: (project, task, outcome) => ctx.reports.closed(project, task, outcome),
     event: (draft) => ctx.eventLog.add(draft),
     projects: () => Object.keys(ctx.configStore.current.projects),
     parallel: () => ctx.configStore.current.parallel,

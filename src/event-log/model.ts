@@ -18,6 +18,8 @@ export type EventPlace =
   | { view: 'tracker'; project: string; transfer?: string }
   | { view: 'packages'; project: string }
   | { view: 'accounts' }
+  /** The window of reports over the first one's project (BTN-2430): `reports` — their ids, one a project. */
+  | { view: 'report'; project: string; reports: string[] }
   /** The page of a machine elsewhere (BTN-1609). */
   | { view: 'machine'; machine: string }
 

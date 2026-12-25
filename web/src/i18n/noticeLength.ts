@@ -35,6 +35,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   'eventLog.limitHeld': { own: 'fix' },
   'eventLog.creditHeld': { own: 'fix' },
   'eventLog.limitStopped': { own: 'fix' },
+  'eventLog.report': { kind: 'week', reports: ['a', 'b'], from: '2026-12-28T08:00:00Z', to: '2027-01-04T08:00:00Z', zone: 'UTC' },
 }
 const paramsOf = (code: string): unknown => new Proxy({}, { get: (_, key) => (typeof key === 'string' ? SAMPLES[code]?.[key] : undefined) ?? stub })
 

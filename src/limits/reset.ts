@@ -59,12 +59,14 @@ export function resetTimeOf(text: string, at: string): string | null {
   }
 }
 
-function wallDate(utc: number, zone: string): { year: number; month: number; day: number } {
+/** The day of a moment by the clock of `zone`, `month` from 0. */
+export function wallDate(utc: number, zone: string): { year: number; month: number; day: number } {
   const parts = wallParts(utc, zone)
   return { year: parts.year, month: parts.month - 1, day: parts.day }
 }
 
-function wallToUtc(year: number, month: number, day: number, hour: number, minute: number, zone: string): number {
+/** The moment the clock of `zone` shows this day and time; `month` from 0, a day past the month's ends runs over. */
+export function wallToUtc(year: number, month: number, day: number, hour: number, minute: number, zone: string): number {
   const guess = Date.UTC(year, month, day, hour, minute)
   const first = guess - zoneOffset(guess, zone)
   return guess - zoneOffset(first, zone)

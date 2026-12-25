@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
+import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withReports, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig, runSettings } from './config.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
 
@@ -356,6 +356,21 @@ describe('withNotifyProject', () => {
     expect(off.projects).toEqual([abc({ notify: false })])
     expect(parseConfig(off).settings['id-abc']!.notify).toBe(false)
     expect(withNotifyProject(off, 'id-abc', true).projects).toEqual([abc()])
+  })
+})
+
+describe('withReports', () => {
+  it('writes the project\'s reports whole; off and as they come, they leave no row (BTN-2430)', () => {
+    const base = parseConfig({ projects: [abc()] }).settings['id-abc']!.reports!
+    const on = withReports({ projects: [abc()] }, 'id-abc', { ...base, on: true, zone: 'Europe/Kyiv' })
+    expect(parseConfig(on).settings['id-abc']!.reports).toEqual({ ...base, on: true, zone: 'Europe/Kyiv' })
+    expect(withReports(on, 'id-abc', { ...base, zone: 'Europe/Kyiv' }).projects).toEqual([abc()])
+  })
+
+  it('keeps what a person set while the reports are off', () => {
+    const base = parseConfig({ projects: [abc()] }).settings['id-abc']!.reports!
+    const off = { ...base, zone: 'Europe/Kyiv', week: { on: true, day: 5, at: '18:00' } }
+    expect(parseConfig(withReports({ projects: [abc()] }, 'id-abc', off)).settings['id-abc']!.reports).toEqual(off)
   })
 })
 

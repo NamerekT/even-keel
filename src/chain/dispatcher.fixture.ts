@@ -191,6 +191,7 @@ export function setup(options: SetupOptions = {}) {
   const saved: ChainState[] = []
   const journal: LaunchEntry[] = []
   const events: EventDraft[] = []
+  const recorded: { task: string; outcome: FinishOutcome | 'away' }[] = []
   /** The status moves asked for, `<when>/<task>`. */
   const moves: string[] = []
   /** What a read of the tracker out of turn (`refresh`) hands over, by project; none — the tracker does not answer. */
@@ -309,6 +310,7 @@ export function setup(options: SetupOptions = {}) {
     save: (state) => saved.push(structuredClone(state)),
     journal: (entry) => journal.push(entry),
     event: (draft) => events.push(draft),
+    recordClosed: (_project, task, outcome) => recorded.push({ task, outcome }),
     moveStatus: async (_project, id, when) => {
       moves.push(`${when}/${id}`)
       if (options.failMove) throw new Error(`tracker: could not move ${id}`)
@@ -352,6 +354,7 @@ export function setup(options: SetupOptions = {}) {
     saved,
     journal,
     events,
+    recorded,
     moves,
     clock,
     account,
