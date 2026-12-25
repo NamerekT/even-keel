@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { whilePressed } from '../live/press.js'
+import { Band } from '../ui/blocks.js'
 import { chunkOf } from '../ui/chunk.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { FoldSlot } from '../ui/Fold.js'
@@ -31,6 +32,7 @@ interface Failure {
  * The page a browser gets before it is in (BTN-1619, `docs/web/sign-in.md`): a passkey in one press, or the owner key;
  * after the key, the offer to add a passkey here. `entered` loads the page anew once the browser holds its cookie.
  * A passkey lives on the host name it was made on: with none for this one (`passkeyHere`), the button gives way to a line.
+ * In the desktop app a passkey not picked leads to an invitation: the app may not see one a browser saved (BTN-2470).
  * Where the browser has a camera, "Scan a QR" reads an invitation's code and opens its link in this window (BTN-1657).
  */
 export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet: boolean; passkeyHere: boolean; camera: boolean; post: AuthPost; entered: () => void }) {
@@ -39,6 +41,8 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
+  // Stays once shown: the next try opens the same dialog, and the hint stands in place of the line about an invitation.
+  const [inviteHint, setInviteHint] = useState(false)
   const keyId = useId()
   const passkeys = passkeysWork()
   const button = passkeys && passkeyHere
@@ -58,7 +62,12 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
     if (outcome === true) entered()
     else setFailure({ at: 'form', text: outcome === 'unsupported' ? t.signIn.unsupported : t.signIn.cancelled })
   }
-  const withPasskey = () => run('form', async () => ended(await signInWithPasskey(post)))
+  const withPasskey = () =>
+    run('form', async () => {
+      const outcome = await signInWithPasskey(post)
+      if (outcome === 'cancelled' && window.evenKeelApp !== undefined) setInviteHint(true)
+      else ended(outcome)
+    })
   const withKey = (event: FormEvent) => {
     event.preventDefault()
     if (key.trim() === '') return
@@ -79,6 +88,12 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
     </FoldSlot>
   )
 
+  const inviteGuide = (
+    <a href={INVITE_GUIDE} target="_blank" rel="noreferrer">
+      {t.signIn.noKeyAskLink}
+    </a>
+  )
+
   return (
     <main className="sign-in">
       <div className="sign-in__brand">
@@ -96,6 +111,15 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
             <p className="sign-in__state">{passkeys ? t.signIn.noPasskeyOnName : openedByIp() ? t.signIn.noPasskeyByIp : t.signIn.noPasskeyHere}</p>
           )}
           {band}
+          <FoldSlot>
+            {inviteHint && (
+              <Band tone="note">
+                <span role="status">
+                  {t.signIn.cancelledInApp} {inviteGuide}
+                </span>
+              </Band>
+            )}
+          </FoldSlot>
           {keySet && (
             <>
               {button && (
@@ -127,12 +151,13 @@ export function SignIn({ keySet, passkeyHere, camera, post, entered }: { keySet:
             </>
           )}
           {/* A hub without the key lets devices in only by invitation (BTN-1656). */}
-          <p className="sign-in__ask">
-            {t.signIn.noKeyAsk}{' '}
-            <a href={INVITE_GUIDE} target="_blank" rel="noreferrer">
-              {t.signIn.noKeyAskLink}
-            </a>
-          </p>
+          <FoldSlot>
+            {!inviteHint && (
+              <p className="sign-in__ask">
+                {t.signIn.noKeyAsk} {inviteGuide}
+              </p>
+            )}
+          </FoldSlot>
           {camera && (
             <button type="button" className="button sign-in__wide" disabled={busy} onClick={() => setScanning(true)}>
               <CameraIcon />

@@ -466,3 +466,9 @@ A tab of the session's browser is drawn from its markup by the person's own brow
 A tab of the session's browser answers a site with the theme of the Even Keel page it is watched on ([`live.md`](../browser/live.md#the-theme)). Seen in headless Chromium, and in a test in the real Electron for a tab out of sight and on view. Not seen: a phone that switches its system theme with the tab open, and the running desktop app, where the choice on the page must reach its own tabs through `nativeTheme`.
 
 **What to check:** open a site with a dark theme in a session's tab; switch the phone's system theme with **System** chosen, then in the desktop app choose **Dark** and **Light** over a tab open there, the system being the other one. The site changes each time without a reload. **If it is wrong:** the site keeps the old theme: reload the page of Even Keel, or open the site's address again.
+
+## A passkey not picked in the desktop app (BTN-2470)
+
+On the sign-in screen in the desktop app a closed passkey dialog gives a hint about an invitation in place of "No passkey was picked." ([`sign-in.md`](../web/sign-in.md)). Unit tests and headless Chromium with a stand-in app showed it. Assumed: closing the real dialog of Windows reaches the page as `NotAllowedError` after a second or with the focus lost, as in the check of 2026-12-25 that showed the old words.
+
+**What to check:** in the desktop app, signed out, press **Sign in with a passkey** and close Windows' window: the hint is there, in a neutral band. Do what it says with an invitation made in a browser: the app shows the two digits and is signed in after **Let in**. **If it is wrong:** the app shows other words; paste the invitation's link into **Hub address…** all the same.

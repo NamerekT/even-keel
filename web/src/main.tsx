@@ -231,7 +231,8 @@ async function realSignIn(): Promise<SignInProps | null> {
 
 /**
  * `dev:fake` shows the screen on `?signIn` (`?signIn=nokey` — no owner key on the hub, `?signIn=nopasskeys` — a browser
- * without passkeys, `?signIn=elsewhere` — passkeys made only on other names); signing in drops the parameter.
+ * without passkeys, `?signIn=elsewhere` — passkeys made only on other names, `?signIn=cancelled` — the passkey's dialog
+ * closed, `?signIn=app` — closed in the desktop app); signing in drops the parameter.
  */
 async function fakeSignIn(): Promise<SignInProps | null> {
   const search = new URLSearchParams(location.search)
@@ -243,6 +244,7 @@ async function fakeSignIn(): Promise<SignInProps | null> {
   }
   const keySet = search.get('signIn') !== 'nokey'
   const passkeyHere = search.get('signIn') !== 'elsewhere'
+  if (search.get('signIn') === 'app') window.evenKeelApp ??= { version: 'fake', can: [], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {} }
   search.delete('signIn')
   const rest = search.toString()
   return { keySet, passkeyHere, camera: await cameraHere(window), post, entered: () => location.replace(`${location.pathname}${rest === '' ? '' : `?${rest}`}`) }

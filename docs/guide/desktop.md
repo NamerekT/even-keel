@@ -50,6 +50,8 @@ If the app cannot open an address, it says why:
 
 Then you sign in as [on any new device](remote.md#signing-in-on-a-new-device). In **Sign-in and devices** the app is listed as "Even Keel app on Windows", and you can sign it out there.
 
+A passkey you saved in a browser may not show up in the app. Then sign in by an invitation: press **Invite a device** where you are signed in, copy the link and paste it into **Hub address…**, described below.
+
 To change the address later, press the sail in the window's top left corner and choose **Hub address…**. The app searches again and marks the one it is on **open now**; **Cancel** goes back to it.
 
 ## Setting Even Keel up on this computer

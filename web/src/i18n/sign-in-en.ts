@@ -15,6 +15,8 @@ export const signInEn: typeof signInRu = {
   offerAdd: 'Add a passkey',
   offerLater: 'Later',
   cancelled: 'No passkey was picked.',
+  cancelledInApp:
+    'A passkey saved in a browser may not show up here. Sign in by invitation: on a device that is signed in, open Settings → Sign-in and devices, press "Invite a device" and copy the link. Paste it into "Hub address…" of this app: the sail in the top left corner opens the menu.',
   unsupported: 'This browser cannot use passkeys: open the page in Safari or Chrome.',
   passkeys: 'Passkeys',
   passkeysHint: 'A passkey works only on the name the page was opened by when it was added.',

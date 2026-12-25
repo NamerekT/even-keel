@@ -505,6 +505,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 564 | [A small and a big file sent in one call](unverified/sessions.md#a-small-and-a-big-file-sent-in-one-call-btn-2393) | anyone with Remote Control whose Claude session sends files, one of them over Claude Code's upload limit | the session says it cannot confirm the big file; it is in the chat all the same | — |
 | 565 | [A session asleep until its own alarm](unverified/sessions.md#a-session-asleep-until-its-own-alarm-btn-2462) | anyone whose Claude session sets itself an alarm (`CronCreate`, `ScheduleWakeup`) and ends its turn, unattended mode above all | the session shows as waiting for an answer and its task is skipped after the quiet minutes; answer it in the chat | — |
 | 566 | [Docker Desktop started from the desktop app](unverified/platforms.md#docker-desktop-started-from-the-desktop-app-btn-2467) | anyone who presses **Start Docker** in the desktop app | the strip says that Docker did not start, or keeps saying "Starting…"; start Docker Desktop by hand and press **Search again** | BTN-2366 |
+| 567 | [A passkey not picked in the desktop app](unverified/page.md#a-passkey-not-picked-in-the-desktop-app-btn-2470) | anyone who closes Windows' passkey dialog on the sign-in screen of the desktop app | the old "No passkey was picked." stands there, or the words lead nowhere; paste an invitation's link into **Hub address…** | BTN-2366 |
 
 ### Waiting for the event / not checked by choice
 
