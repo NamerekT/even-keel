@@ -228,14 +228,13 @@ If it is wrong: the row has the bare name or "does not answer" while the hub wor
 
 ## Docker Desktop started from the desktop app (BTN-2467)
 
-A stopped hub was started from the app's list, also one whose containers were only created and one whose port was taken ([verified](../verified/platforms.md), [how](../desktop/search.md#docker-that-is-not-running)). **Start Docker** brought a closed Docker Desktop up in about 20 s on a computer at work, and the search repeated by itself. Assumed:
+A stopped hub was started from the app's list, also one whose containers were only created, one whose port was taken and one of `docker run` without a Compose project ([verified](../verified/platforms.md), [how](../desktop/search.md#docker-that-is-not-running)). **Start Docker** brought a closed Docker Desktop up in about 20 s on a computer at work, and the search repeated by itself. Assumed:
 
 - after a cold start of the computer the engine answers within 150 s;
 - where `docker desktop start` is missing (Docker Desktop before 4.37), `Docker Desktop.exe` lies in `Program Files` and starts from there;
-- a Docker Desktop that waits for the person (its terms, a sign-in, an update) ends in "Docker did not start" and not in an endless wait;
-- a stopped container without a Compose project is started by `docker start` (a unit test only).
+- a Docker Desktop that waits for the person (its terms, a sign-in, an update) ends in "Docker did not start" and not in an endless wait.
 
-**Check:** press the row of a stopped container of `docker run` in **Hub address…**. Then restart the computer with Docker Desktop's own start at sign-in off, open **Hub address…** and press **Start Docker**; once more with a Docker Desktop that shows its terms.
+**Check:** restart the computer with Docker Desktop's own start at sign-in off, open **Hub address…** and press **Start Docker**; once more with a Docker Desktop that shows its terms.
 
 If it is wrong: the strip says that Docker did not start, or keeps saying "Starting…". Start Docker Desktop by hand and press **Search again**.
 
