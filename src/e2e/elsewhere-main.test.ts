@@ -124,6 +124,21 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     expect(await run.answer('project/branches', { project })).toBeNull()
     expect(run.log.join('\n')).not.toMatch(/were not read/)
 
+    // Another main branch moves the machine's folder alone (BTN-2468), saved in the settings or taken from the folder.
+    const form = () => run.service.configStore.view().projects[project]!
+    const save = (branch: string) => ({ project, ...form(), branch, base: form() })
+    expect(await run.refused('project/settings', save('bad..name'))).toMatchObject({ code: 'config.branch' })
+    await run.post('project/settings', save('next'))
+    expect(form().branch).toBe('next')
+    expect(git(solo, 'symbolic-ref', '--short', 'HEAD')).toBe('next')
+    git(solo, 'switch', '-q', 'main')
+    const drift = () => run.service.getState().machineDrift?.[project]?.[machine]
+    await run.until(() => drift()?.current === 'main', `the machine's folder off the branch: ${JSON.stringify(drift())}`)
+    await run.post('project/branch/adopt', { project, machine })
+    expect(form().branch).toBe('main')
+    expect(git(solo, 'symbolic-ref', '--short', 'HEAD')).toBe('main')
+    expect(existsSync(hubFolder)).toBe(false)
+
     // A clone made in its place is a folder of the hub's like any other.
     git(elsewhere.root, 'clone', '-q', solo, hubFolder)
     expect((await pool()).home).toBeUndefined()

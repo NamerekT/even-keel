@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync,rmSync, writeFileSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -269,7 +269,7 @@ describe('BranchControl drift', { timeout: 30_000 }, () => {
 
 describe('BranchControl with machines elsewhere (BTN-1567)', { timeout: 60_000 }, () => {
   /** Two machines of the pool, each with its clone of the project; their side of the link is `branchHere` called directly. */
-  async function pooled(online: Record<string, boolean> = {}) {
+  async function pooled(online: Record<string, boolean> = {}, elsewhere: () => boolean = () => false) {
     const folders: Record<string, string> = { m1: join(top, 'm1'), m2: join(top, 'm2') }
     for (const folder of Object.values(folders)) {
       await cp(repo, folder, { recursive: true })
@@ -284,6 +284,7 @@ describe('BranchControl with machines elsewhere (BTN-1567)', { timeout: 60_000 }
       repo: () => repo,
       branch: () => branch,
       key: () => 'ABC',
+      elsewhere,
       busy: () => false,
       write: (_project, next) => {
         writes.push(next)
@@ -365,5 +366,68 @@ describe('BranchControl with machines elsewhere (BTN-1567)', { timeout: 60_000 }
     expect(await head()).toBe('local')
     expect(await headOf('m1')).toBe('local')
     expect(await headOf('m2')).toBe('local')
+  })
+
+  describe('of a project the hub has no folder of (BTN-2468)', () => {
+    async function away(online: Record<string, boolean> = {}) {
+      const bench = await pooled(online, () => true)
+      rmSync(repo, { recursive: true, force: true })
+      return bench
+    }
+
+    it('moves the folders of the machines and writes the key, the missing hub folder left alone', async () => {
+      const { branches, save, headOf, writes } = await away()
+      await save('next')
+      expect(await headOf('m1')).toBe('next')
+      expect(await headOf('m2')).toBe('next')
+      expect(writes).toEqual(['next'])
+      expect(existsSync(repo)).toBe(false)
+      expect(branches.view()).toEqual({})
+    })
+
+    it("makes a machine's branch the project's", async () => {
+      const { branches, checkouts, folders, headOf, writes } = await away()
+      await gitIn(folders.m2!, 'switch', '-q', 'local')
+      checkouts.m2 = 'local'
+      await branches.adopt('p1', 'm2')
+      expect(await headOf('m1')).toBe('local')
+      expect(writes).toEqual(['local'])
+    })
+
+    it('still refuses a name git does not take, and says a machine is offline rather than blame the name', async () => {
+      const { save, writes } = await away({ m2: false })
+      await expect(save('bad..name')).rejects.toMatchObject({ notice: notice('config.branch', { where: 'ABC.branch', value: '"bad..name"' }) })
+      await expect(save('next')).rejects.toMatchObject({ notice: notice('branch.machineOffline', { project: 'p1', name: 'M2' }) })
+      expect(writes).toEqual([])
+    })
+
+    it('puts the machines back when the write fails', async () => {
+      const { branches, headOf } = await away()
+      const refused = branches.change('p1', repo, 'next', () => {
+        throw new Error('the config would not parse')
+      })
+      await expect(refused).rejects.toThrow('the config would not parse')
+      expect(await headOf('m1')).toBe('main')
+      expect(await headOf('m2')).toBe('main')
+    })
+
+    it('moves a clone the same save names as the hub folder', async () => {
+      const { branches, folders, headOf } = await away()
+      const clone = join(top, 'clone')
+      await cp(folders.m1!, clone, { recursive: true })
+      await branches.change('p1', clone, 'local', () => undefined)
+      expect(await gitIn(clone, 'symbolic-ref', '--short', 'HEAD')).toBe('local')
+      expect(await headOf('m1')).toBe('local')
+    })
+
+    it('forgets the drift of a hub folder that is gone, with nothing to put back', async () => {
+      const { branches } = await pooled({}, () => !existsSync(repo))
+      await git('switch', '-q', 'local')
+      await branches.refresh('p1')
+      expect(branches.view()).toEqual({ p1: { branch: 'main', current: 'local' } })
+      rmSync(repo, { recursive: true, force: true })
+      await branches.restore('p1')
+      expect(branches.view()).toEqual({})
+    })
   })
 })
