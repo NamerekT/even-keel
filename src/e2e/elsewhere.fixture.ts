@@ -143,7 +143,7 @@ export class Elsewhere {
     let side: MachineSide | undefined
     let context: MachineContext | undefined
     let served: MachineHost | undefined
-    const receiver = new HookReceiver({ forward: async (request) => side?.end.hook(request), account: () => context?.account.view ?? null, permission: machinePermission(() => served), log })
+    const receiver = new HookReceiver({ forward: async (request) => side?.hook(request), account: () => context?.account.view ?? null, permission: machinePermission(() => served), log })
     await receiver.start(await freePort())
     // The machine's sessions ask it, as a real one's do at `EVEN_KEEL_URL`: it answers a permission poll itself, the rest goes to the hub.
     this.run.hooks.set(this.dir, () => receiver.address)
