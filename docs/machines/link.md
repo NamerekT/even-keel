@@ -140,7 +140,7 @@ A refused command is reported as the event `command.refused` with its number, ty
 ## The stores
 
 - **Hub:** the state database, step 51 — `machines` and `machine_commands`, step 52 — `project_machines` and `machine_tasks`, step 55 — `machines.invite_expires`, `joined_at` and `about` (`docs/storage.md`), through `DatabaseHubStore` and `Assignments`.
-- **Machine:** a PGlite database of its own in `state/machine/` (`MACHINE_STEPS`, opened by `openMachineDatabase`, numbered like the state database's and never edited once merged). The link's tables: `outbox` (the unsent events), `commands` (the numbers taken, with the newest `KEPT_COMMANDS` finished ones), `consents` and `identity` (the connection token, and after a `join` the hub's address as `hub`); the folders of projects are `project_roots`. It is not in the backups: lost or out of step with the state database, it is made anew with a new own machine. The later steps' tables: `seam.md`, "The machine's stores".
+- **Machine:** a PGlite database of its own in `state/machine/` (`MACHINE_STEPS`, opened by `openMachineDatabase`, for the running machine through `runMachineDatabase`, which also vacuums it ([`database.md`](../storage/database.md#vacuum-srcstoragevacuumts)); numbered like the state database's and never edited once merged). The link's tables: `outbox` (the unsent events), `commands` (the numbers taken, with the newest `KEPT_COMMANDS` finished ones), `consents` and `identity` (the connection token, and after a `join` the hub's address as `hub`); the folders of projects are `project_roots`. It is not in the backups: lost or out of step with the state database, it is made anew with a new own machine. The later steps' tables: `seam.md`, "The machine's stores".
 
 ## Tests
 

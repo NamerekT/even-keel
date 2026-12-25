@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { memoryStats } from '../diagnostics/memory-stats.js'
-import { inTransaction, openDatabase, type Queryable } from '../storage/database.js'
+import { inTransaction, openDatabase, type Queryable, type Writes } from '../storage/database.js'
+import { compactDatabase, databaseBytes, VACUUM_EVERY_MS, vacuumDatabase } from '../storage/vacuum.js'
 import type { MachineEvent } from './protocol.js'
 
 /** A project the machine agreed to serve and a folder of it: a command is run only inside these. */
@@ -198,6 +199,20 @@ export const MACHINE_DIR = 'machine'
 export async function openMachineDatabase(dataDir: string | undefined): Promise<PGlite> {
   const db = await openDatabase(dataDir, MACHINE_STEPS)
   memoryStats.watch('machine', db)
+  return db
+}
+
+/** An empty machine database is about 8 MB: under this a compaction gives back too little for its second of every start. */
+const COMPACT_FROM_BYTES = 32e6
+
+/**
+ * The machine's database for the process that runs the machine, the hub's own or one elsewhere: a grown one is compacted
+ * before anything reads it, and it is vacuumed every hour, since every event leaves a dead row in `outbox` (BTN-2488).
+ */
+export async function runMachineDatabase(dataDir: string, writes: Pick<Writes, 'add'>, log: (line: string) => void): Promise<PGlite> {
+  const db = await openMachineDatabase(dataDir)
+  if ((await databaseBytes(db) ?? 0) >= COMPACT_FROM_BYTES) await compactDatabase(db, log, "the machine's database")
+  setInterval(() => writes.add("the vacuum of the machine's database", vacuumDatabase(db)), VACUUM_EVERY_MS).unref()
   return db
 }
 

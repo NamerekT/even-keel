@@ -1,10 +1,12 @@
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
-import { afterEach, describe, expect, it } from 'vitest'
-import { databaseVersion } from '../storage/database.js'
-import { DatabaseMachineStore, KEPT_COMMANDS, MACHINE_STEPS, openMachineDatabase, storedToken, storeToken } from './machine-store.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { databaseVersion, Writes } from '../storage/database.js'
+import { VACUUM_EVERY_MS } from '../storage/vacuum.js'
+import { DatabaseMachineStore, KEPT_COMMANDS, MACHINE_STEPS, openMachineDatabase, runMachineDatabase, storedToken, storeToken } from './machine-store.js'
 
 describe("the machine's own database", { timeout: 120_000 }, () => {
   let db: PGlite | undefined
@@ -100,5 +102,50 @@ describe("the machine's own database", { timeout: 120_000 }, () => {
     expect(await store.unfinishedCommands()).toEqual([4])
     expect(await store.commandReceived(4, 5)).toBe(false)
     expect(await store.consents()).toEqual([{ project: 'project-a', folder: 'C:/repos/a' }])
+  })
+
+  it('does not compact a small database at a start (BTN-2488)', async () => {
+    const lines: string[] = []
+    const folder = mkdtempSync(join(tmpdir(), 'even-keel-machine-'))
+    folders.push(folder)
+    db = await runMachineDatabase(folder, new Writes((line) => lines.push(line)), (line) => lines.push(line))
+    expect(lines).toEqual([])
+  })
+
+  it('gives the space of the events taken back at a start and reuses it every hour (BTN-2488)', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'even-keel-machine-'))
+    folders.push(folder)
+    // Random, so that the database does not compress it: the dead rows of a turn take about 50 MB.
+    const payload = randomBytes(180_000).toString('base64')
+    const churn = async (store: DatabaseMachineStore) => {
+      let last = 0
+      for (let turn = 0; turn < 200; turn++) last = (await store.appendEvent('example.idle', turn, payload)).seq
+      await store.dropEvents(last)
+    }
+    const outboxSize = async () => Number((await db!.query<{ bytes: string }>("select pg_total_relation_size('outbox') as bytes")).rows[0]!.bytes)
+    await churn(await opened(folder))
+    const bloated = await outboxSize()
+    await db!.close()
+
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const lines: string[] = []
+      const writes = new Writes((line) => lines.push(line))
+      db = await runMachineDatabase(folder, writes, (line) => lines.push(line))
+      expect(lines).toEqual([expect.stringMatching(/^storage: the machine's database was compacted in \d+ ms, [\d.]+ MB → [\d.]+ MB$/)])
+      expect(await outboxSize()).toBeLessThan(bloated / 4)
+
+      const store = new DatabaseMachineStore(db)
+      const hour = async () => {
+        await churn(store)
+        await vi.advanceTimersByTimeAsync(VACUUM_EVERY_MS)
+        await writes.settled()
+        return outboxSize()
+      }
+      for (let hours = 0; hours < 3; hours++) expect(await hour()).toBeLessThan(bloated / 4)
+      expect(lines).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

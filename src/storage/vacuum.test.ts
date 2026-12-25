@@ -32,7 +32,7 @@ onPglite('compacting gives the dead rows back and counts the live ones', { timeo
   const bloated = await sizeOf(db)
   const lines: string[] = []
   await compactDatabase(db, (line) => lines.push(line))
-  expect(lines).toEqual([expect.stringMatching(/^storage: the database was compacted in \d+ ms$/)])
+  expect(lines).toEqual([expect.stringMatching(/^storage: the database was compacted in \d+ ms, [\d.]+ MB → [\d.]+ MB$/)])
   expect(await sizeOf(db)).toBeLessThan(bloated / 4)
   expect((await db.query<{ reltuples: number }>("select reltuples from pg_class where relname = 'chain_lists'")).rows[0]!.reltuples).toBe(40)
 })

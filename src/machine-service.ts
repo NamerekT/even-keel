@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { listenOf, mcpPortOf } from './config.js'
 import { stopOnSignals } from './diagnostics/stop.js'
 import { runGit } from './git/run.js'
-import { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storedHub } from './link/machine-store.js'
+import { DatabaseMachineStore, MACHINE_DIR, runMachineDatabase, storedHub } from './link/machine-store.js'
 import { httpsTransport } from './link/machine-transport.js'
 import { httpsTabs } from './link/pinned-tabs.js'
 import { parseToken } from './link/protocol.js'
@@ -52,7 +52,8 @@ if (!('release' in held)) {
   console.error(`machine: another process (pid ${held.pid}) runs this installation; this one starts nothing`)
   process.exit(1)
 }
-const machineDb = await openMachineDatabase(join(stateDir, MACHINE_DIR))
+const writes = new Writes((text) => console.warn(text))
+const machineDb = await runMachineDatabase(join(stateDir, MACHINE_DIR), writes, log)
 const line = await storedHub(machineDb)
 const token = line === undefined ? undefined : parseToken(line)
 if (token === undefined) {
@@ -80,7 +81,6 @@ const version = installed(root).version
 const head = source === 'git' ? await headOf(root) : null
 const build = readBuild(root)
 const commit = runningCommit(head, build, !import.meta.url.endsWith('.ts'))
-const writes = new Writes((text) => console.warn(text))
 const tell = laterTell()
 // There is no page here: the sessions' hooks ask this receiver at the page's port, and it carries them to the hub's page.
 let linked: Pick<MachineSide, 'end' | 'hook'> | undefined

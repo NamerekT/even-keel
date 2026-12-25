@@ -80,7 +80,7 @@ import { loadBrowserHotkeys } from './storage/browser-hotkeys.js'
 import { Writes } from './storage/database.js'
 import { keptDatabase } from './storage/owner.js'
 import { stateValue } from './storage/service-state.js'
-import { MACHINE_DIR, openMachineDatabase } from './link/machine-store.js'
+import { MACHINE_DIR, runMachineDatabase } from './link/machine-store.js'
 import { turnPortOf, type TurnReads } from './machine/page.js'
 import { importMachineStores } from './machine/state.js'
 import { VACUUM_EVERY_MS,vacuumDatabase } from './storage/vacuum.js'
@@ -406,7 +406,7 @@ const intakeEntries = ((await stateValue(db, 'intake')) as IntakeEntry[] | undef
 /** By project, the issue templates that put its intake label on (BTN-1130); filled by the intake's ticks. */
 const intakeTemplateHits: Record<string, TemplateHit[]> = {}
 /** The machine's own database (`docs/machines/seam.md`, "The machine's stores"): closed by the machine link. */
-const machineDb = await openMachineDatabase(join(stateDirOf(), MACHINE_DIR))
+const machineDb = await runMachineDatabase(join(stateDirOf(), MACHINE_DIR), writes, (line) => console.log(line))
 if (await importMachineStores(machineDb, db, new Date())) console.log('machine: the account limits, account settings and CLI copies moved into the machine database')
 /** The tasks the merge closer closed and the commits main had of their branches then (BTN-689). */
 const mergeMarks = new MergeMarks(await loadMergeMarks(db), (mark) => writes.add(`the close of ${mark.task}`, saveMergeMark(db, mark)))

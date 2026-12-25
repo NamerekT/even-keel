@@ -5,7 +5,7 @@ import type { Database } from './database.js'
 // unless the owner asks (BTN-952, `docs/storage/database.md`, "Vacuum"). A Postgres server vacuums itself: nothing is
 // run there (BTN-2161).
 
-/** How often the running service vacuums the state database. */
+/** How often a running process vacuums a database it owns. */
 export const VACUUM_EVERY_MS = 60 * 60_000
 
 type Log = (line: string) => void
@@ -29,9 +29,26 @@ export async function vacuumDatabase(db: Database, log: Log = console.warn): Pro
 
 /**
  * Rewrites every table without its dead rows and counts the live ones for the planner. It locks each table and takes
- * about a second on a bloated database: for the start, before the service reads anything.
+ * a second or two even on gigabytes of dead rows: for the start, before anything reads the database. `what` names it in the log.
  */
-export async function compactDatabase(db: Database, log: Log = console.warn): Promise<void> {
+export async function compactDatabase(db: Database, log: Log = console.warn, what = 'the database'): Promise<void> {
   const from = performance.now()
-  if (await run(db, ['vacuum full', 'analyze'], log)) log(`storage: the database was compacted in ${Math.round(performance.now() - from)} ms`)
+  const before = await databaseBytes(db)
+  if (!(await run(db, ['vacuum full', 'analyze'], log))) return
+  const after = await databaseBytes(db)
+  const size = before === null || after === null ? '' : `, ${megabytes(before)} → ${megabytes(after)}`
+  log(`storage: ${what} was compacted in ${Math.round(performance.now() - from)} ms${size}`)
+}
+
+const megabytes = (bytes: number): string => `${(bytes / 1e6).toFixed(1)} MB`
+
+/** The size of the database's files without the write-ahead log; `null` — a Postgres server, or it could not be read. */
+export async function databaseBytes(db: Database): Promise<number | null> {
+  if (!(db instanceof PGlite)) return null
+  try {
+    const { rows } = await db.query<{ bytes: string }>('select pg_database_size(current_database()) as bytes')
+    return Number(rows[0]!.bytes)
+  } catch {
+    return null
+  }
 }
