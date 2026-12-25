@@ -1,8 +1,8 @@
 import type { SessionTail } from '../agent/contract.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import type { TranscriptSummary } from '../sessions/transcript.js'
-import type { TurnError } from './cli.js'
 import { sessionRows, sessionStamp } from './db.js'
+import type { TurnError } from './errors-v2.js'
 import { foldSession } from './transcript.js'
 import { modelTitle, withTitle } from './window.js'
 
