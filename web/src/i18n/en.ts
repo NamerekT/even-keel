@@ -607,7 +607,6 @@ export const en: Messages = {
       'What is collected: every 5 minutes, the sessions’ transcripts — tokens, cost, models, turns, commands, rule files and the raw lines.',
       'Where it is kept: in a built-in database in Even Keel’s state folder or in your own Postgres. It goes nowhere else.',
       'How much room: about a third of the transcripts. On a live install, 1.13 GB of database for 3.1 GB of transcripts, 944 MB of it the raw lines.',
-      'Without stats the checkpoint threshold stays at 200k tokens: there is nothing to tune it by.',
       'Until you choose, nothing is installed or collected. The choice can be changed any time in Settings → Stats; turning stats off deletes no data.',
     ],
     modes: { off: 'No stats', local: 'Local database', server: 'Your own Postgres' },

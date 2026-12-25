@@ -589,7 +589,7 @@ let tally = newTally()
 /** What `tally` runs on (`tallyKey`), and the restarts in turn: the page and `.env` may change it at once. */
 let tallyRuns = tallyKey(tallyMode(), process.env)
 let tallyRestarts = Promise.resolve()
-/** The project's pinned checkpoint threshold, its own over the shared one; `null` — calibrated. */
+/** The project's pinned checkpoint threshold, its own over the shared one; `null` — by the tokens spent. */
 const pinnedCheckpoint = hubBootstrap.assemblePinnedCheckpoint(context)
 // Tally knows a project by its key: projects that share one are one project of the stats, on the first one's repository.
 const stats = statsService.wireStats(context)

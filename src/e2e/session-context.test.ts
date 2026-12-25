@@ -43,12 +43,12 @@ describe('a finished session context window', { timeout: scaled(60_000) }, () =>
     const { host, port } = run.service.listen
     const checkpoint = () => fetch(`http://${host}:${port}/api/sessions/${sessionId}/checkpoint`).then((response) => response.json())
     try {
-      expect(await checkpoint()).toMatchObject({ first: 200_000, late: null, hard: null })
+      expect(await checkpoint()).toMatchObject({ first: 300_000, source: 'spent', late: null, hard: null, spentLimit: 8_000_000 })
     } finally {
       windowReady.open()
     }
     await run.until(() => run.service.sessions.some((view) => view.contextWindow === 250_000), 'the session window observed')
-    expect(await checkpoint()).toMatchObject({ first: 173_000, late: 173_000, hard: 173_000 })
+    expect(await checkpoint()).toMatchObject({ first: 173_000, source: 'spent', late: 173_000, hard: 173_000 })
     gate.open()
     await run.until(() => run.board.status('ABC-1') === 'Done', 'the task done')
     await run.until(() => run.agent.isGone(sessionId), 'the session finished')

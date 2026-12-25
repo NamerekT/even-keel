@@ -65,6 +65,14 @@ it('gives no context between a compaction and the next answer, though the page s
   expect(await r.monitor.contextOf('s1')).toBe(72_000)
 })
 
+it('adds up what every request has read, across a compaction too (BTN-2436)', async () => {
+  const r = await rig(answer('m1', 35_000), answer('m2', 211_000), BOUNDARY)
+  r.write(answer('m3', 72_000))
+  await r.monitor.contextOf('s1')
+  expect(r.monitor.tokensOf('s1')).toMatchObject({ input: 318_000 })
+  expect(r.monitor.tokensOf('unknown')).toBeUndefined()
+})
+
 it('never reads one transcript twice at once', async () => {
   const r = await rig(answer('m1', 35_000))
   r.write(answer('m2', 90_000))

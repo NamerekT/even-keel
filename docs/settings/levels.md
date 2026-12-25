@@ -62,8 +62,8 @@ BTN-994: a machine elsewhere of a project's pool may have values of its own in t
   `cacheTtl`, `fillMilestone`. `prompt` too (BTN-338): one instruction for every project and agent, which no agent's
   own global rules file (`~/.claude/CLAUDE.md`, Codex's `AGENTS.md`) carries to the others, and the project's added
   after it.
-- **`stats.checkpointTokens` at the project and the task** — the calibration it turns off is per project; turning the
-  handoffs by context off is its own switch, `contextHandoffs` (BTN-255), not a pin.
+- **`stats.checkpointTokens` at the project and the task** — a pin is for one project's or one task's work, the rule by the
+  tokens read suits the rest; turning the handoffs by context off is its own switch, `contextHandoffs` (BTN-255), not a pin.
 - **No window setting** — the session's context window is the one its agent reports (BTN-187, BTN-1354,
   `docs/sessions/models.md`).
 - **No built-in excluded label** — a list is replaced whole, so a default list silently stopped applying to a project

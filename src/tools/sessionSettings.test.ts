@@ -90,7 +90,7 @@ describe('chain auto-compaction window', () => {
     const args = contextArgs('opus', await settingsFor('ABC-1', 'C:/example'))
     expect(JSON.parse(args[args.indexOf('--settings') + 1]!)).toHaveProperty('autoCompactWindow', 300_000)
     const measured = (window: string) => parseContextWindow(JSON.stringify({ result: `**Tokens:** 1k / ${window} (1%)` }))
-    const threshold = { first: 250_000, source: 'calibrated' as const }
+    const threshold = { first: 250_000, source: 'spent' as const }
     expect(withinWindow(threshold, measured('250k'), undefined, 'claude')).toMatchObject({ first: 173_000, late: 173_000, hard: 173_000 })
     expect(withinWindow(threshold, measured('300k'), undefined, 'claude')).toMatchObject({ first: 216_000, late: 223_000, hard: 223_000 })
   })

@@ -15,8 +15,6 @@ The last step of the first start's setup asks whether you want it — no stats, 
 
 - Switch it on or off any time in **Settings** → **Stats**: it applies at once, and turning it off deletes no data.
 - The history includes the existing account folders, the global Claude Code and Codex folders too, even if you have not added those accounts in Even Keel.
-- Without stats the handoff threshold (**Checkpoint threshold** in the settings) stays at 200k tokens instead of being calibrated ([Handoffs](sessions.md#handoffs)).
-
 ### What is counted
 
 - **Stuck spans.** A span where a session got stuck gets a reason: with `TALLY_LLM_URL`, `TALLY_LLM_KEY` and `TALLY_LLM_MODEL` set ([Reference](reference.md)), a model behind your LiteLLM proxy — by default Gemini on its free tier — classifies it. Spend while stuck and the stuck tasks leave out the spans it marked `normal` (a false alarm); spans without a reason or marked `other` still count. The span lists keep every span with its reason.

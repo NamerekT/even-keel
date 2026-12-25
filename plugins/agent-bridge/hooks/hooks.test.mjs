@@ -100,6 +100,19 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     expect((await run("context-checkpoint.mjs", toolUse(session))).stdout).toBe("");
   });
 
+  it("nudges by the tokens the session has read, once per step of them (BTN-2436)", async () => {
+    const session = sessionOf();
+    const answer = (context, spent) => ({ ...checkpoint(context), first: 288_000, source: "spent", spent, spentLimit: 8_000_000, spentFloor: 150_000 });
+    const nudgeAt = async (context, spent) => {
+      answers.set(`/api/sessions/${session}/checkpoint`, answer(context, spent));
+      return (await run("context-checkpoint.mjs", toolUse(session))).stdout;
+    };
+    expect(await nudgeAt(180_000, 7_900_000)).toBe("");
+    expect(JSON.parse(await nudgeAt(180_000, 8_100_000)).hookSpecificOutput.additionalContext).toMatch(/~8\.1M tokens read/);
+    expect(await nudgeAt(182_000, 8_300_000)).toBe("");
+    expect(await nudgeAt(190_000, 10_100_000)).not.toBe("");
+  });
+
   it("stays silent for a session Even Keel did not start, or whose context it does not know", async () => {
     const session = sessionOf();
     expect(await run("context-checkpoint.mjs", toolUse(session))).toEqual({ code: 0, stdout: "" });

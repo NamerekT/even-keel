@@ -100,7 +100,7 @@ export interface ProjectSettings {
   protection?: Protection
   /** The agent-bridge hook asks for handoffs by context size (BTN-255), the shared one filled in; `false` — the agent's own compaction keeps the context. */
   contextHandoffs: boolean
-  /** The agent-bridge hook's first threshold for the project, the shared one filled in; `null` — calibrated. */
+  /** The agent-bridge hook's first threshold for the project, a context size, the shared one filled in; `null` — by the tokens spent. */
   checkpointTokens: number | null
   /** The shares of the session's window the checkpoint thresholds come at, at most; each the shared one unless the project has its own. */
   checkpointShares: CheckpointShares
@@ -181,7 +181,7 @@ export interface StatsConfig {
   moves: Record<string, string>
   /** A folder group costing less than this in all goes to Other on /stats. */
   otherBelow: number
-  /** The agent-bridge hook's first threshold for every project without its own; null leaves it to the calibration. */
+  /** The agent-bridge hook's first threshold for every project without its own, a context size; null leaves it to the tokens spent. */
   checkpointTokens: number | null
   /** The shares of the session's window the checkpoint thresholds come at, for every project without its own. */
   checkpointShares: CheckpointShares

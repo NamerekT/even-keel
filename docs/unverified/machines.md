@@ -376,14 +376,6 @@ Assumed: a real machine elsewhere going off the link and back turns the row's di
 
 Seen on 2026-11-26 ([verified/machines.md](../verified/machines.md)): one task pinned to machine-1 by name through the tasks server ran there while the hub was free. To check, on the benches: a project of the bench hub with machine-1 in its pool and width 2, three ready tasks; pin the first to machine-1 from the card and the second to the hub; see each start only on its machine, the third on whichever is free. Then stop machine-1's service with a fourth task pinned to it: the row's machine-1 tag dims, its tip says the machine is not on the link, the hub goes on; start it and see the task launch there.
 
-## The checkpoint hook of a machine elsewhere over a slow Tally (BTN-1634)
-
-`docs/sessions/checkpoint.md`, the calibration line. The hub's `/checkpoint` waited for Tally whenever its one-minute cache expired, past the link's 1.8 s, and the machine's log had `link: a hook's request GET /api/sessions/<id>/checkpoint did not get through: socket hang up` about once a minute per working session (2026-11-23…24, the hub on a server). Now the hub answers from the last measures after `CHECKPOINT_WAIT_MS`, and a late answer is logged as `no answer from the hub in 1800 ms`. Unit tests (`src/stats/reader-cache.test.ts`, `src/link/carrier.test.ts`) cover both; the hub's real Tally and the real distance were not run.
-
-Assumed: Tally's read and the context read through the machine's link are what kept the answer late, and nothing else on the route takes over a second. If not, the machine's log keeps lines for `/checkpoint`, now with "no answer from the hub in 1800 ms".
-
-To check, once the hub and the machine run this version: the machine's log through an hour of a working session has no `did not get through` line for `/checkpoint` outside the hub's restarts.
-
 ## A chat message mid-turn to a session elsewhere (BTN-1633)
 
 `docs/machines/pool.md`, "The mirror" (the chat paragraph). The page's mailbox and a reply's `listens`, steering and live view read the session's machine's mirror, the hub's own mailbox laid over it; a reply's steer, inbox and files go to that machine, its mailbox rows stay on the hub, whose page its hooks ask. Unit tests (`src/machine/page.test.ts`, `src/chain/answer-inbox.test.ts`) and one end-to-end case (`src/e2e/elsewhere.test.ts`: a message mid-turn reaches the mail hook) cover it; the scripted agent has no inbox socket.

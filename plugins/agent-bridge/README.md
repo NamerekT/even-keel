@@ -6,7 +6,7 @@ Context handoffs keep long sessions cheap. Every turn re-reads the whole context
 
 The hooks work in Even Keel's chain sessions of Claude Code and Codex, and of OpenCode through a plugin of its own (see [OpenCode](#opencode)): they read no transcript and ask Even Keel, which reads every agent's (`EVEN_KEEL_URL`, by default `http://127.0.0.1:4747`). A session Even Keel did not start, or no Even Keel at all, and they stay silent.
 
-After every tool call the hook asks Even Keel for the size of the main thread's context. When it passes **200k tokens**, again every **50k** after that and every **25k** past **250k**, the hook tells the session how big the context is and asks it to make a checkpoint: write `.temp/handoff.md` at the root of the working tree (what is done, what is left, hypotheses, what was ruled out, the files that matter, the exact next command) and end its turn with the line
+After every tool call the hook asks Even Keel how many tokens the session has read over all its requests and how big the main thread's context is. Once the session has read **8M tokens**, again every **2M** after that, and also when its context nears the window, the hook tells the session how big the context is and asks it to make a checkpoint: write `.temp/handoff.md` at the root of the working tree (what is done, what is left, hypotheses, what was ruled out, the files that matter, the exact next command) and end its turn with the line
 
 ```
 CHECKPOINT: .temp/handoff.md
@@ -18,11 +18,11 @@ The first nudge lets the session pick the moment: before a loop of checks or the
 
 Sessions sometimes write the note and then close the turn with a report, without the line. A second hook, on `Stop`, catches that: if the last line of the last message is not the mark and Even Keel says `.temp/handoff.md` was written or edited among the last three tool calls of the turn (`/api/sessions/<id>/note`), it sends the session back to reply with the line alone. It asks once per stop, so a session that still refuses is let go.
 
-The first threshold is a matter of money, not of the window. A handoff is not free: the old session writes the note, and the new one reads the code again before its first edit, writing it into the cache at forty times the price of re-reading it — on our tasks about a dollar together. Asked for at 150k, most handoffs cost more than the shorter context saved; hence 200k.
+The first threshold is a matter of money, not of the window. A handoff is not free: the old session writes the note, and the new one reads the code again before its first edit, writing it into the cache at forty times the price of re-reading it — on our tasks about a dollar together. Every request re-reads the whole context, so the tokens read in all say when that dollar is worth paying, for a model that grows its context by small steps as for one that grows it by large ones. Under a context of 150k they ask for nothing: a fresh session would not be much smaller.
 
-Along with the context, Even Keel gives two more things for a session of a chain:
+Along with the context, Even Keel gives more for a session of a chain:
 
-- **the project's threshold** — calibrated from the project's own statistics once it has enough handoffs, or pinned with `stats.checkpointTokens` in Even Keel's config; the `/stats` page shows the number and where it comes from;
+- **the tokens it has read and when to ask by them** — or a context size pinned with `stats.checkpointTokens` in Even Keel's config, which goes instead. Where the tokens are not known, the hook asks at **200k** of context, again every **50k** and every **25k** past **250k**;
 - **how many handoffs the task has had** — after the third the hook stays silent until the context reaches **300k**: on tasks handed over again and again most handoffs lose money;
 - **the late and hard thresholds the session's context window allows** — 85 % and 95 % of it unless Even Keel's `stats.checkpointShares` says otherwise: on a small window the hook takes them in place of 250k and 300k, so every nudge still comes before the agent compacts the context on its own. Where Even Keel knows that point, every threshold, the one of a task held after three handoffs included, stays 45k short of it (173k on a 250k window of Claude Code), on a small window a quarter of the way. The hook keeps the lower of the two, so a share never lifts a threshold past the hook's own.
 
@@ -102,7 +102,8 @@ Keep `.temp/` in the project's `.gitignore`, or the note ends up in a commit.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `CHECKPOINT_FIRST_TOKENS` | `200000` | context size of the first nudge; a calibrated or pinned threshold from Even Keel outranks it |
+| `CHECKPOINT_SPENT_STEP_TOKENS` | `2000000` | a new nudge every this many tokens the session has read past the first one by them |
+| `CHECKPOINT_FIRST_TOKENS` | `200000` | context size of the first nudge; a threshold from Even Keel outranks it |
 | `CHECKPOINT_STEP_TOKENS` | `50000` | a new nudge every this many tokens after the first |
 | `CHECKPOINT_LATE_TOKENS` | `250000` | from this context size on, nudges come more often |
 | `CHECKPOINT_LATE_STEP_TOKENS` | `25000` | a new nudge every this many tokens past `CHECKPOINT_LATE_TOKENS` |
@@ -112,4 +113,4 @@ Keep `.temp/` in the project's `.gitignore`, or the note ends up in a commit.
 
 Put them into the environment the sessions run with. Set the first nudge well below the size where the CLI compacts the context. A step that would land less than a late step before `CHECKPOINT_LATE_TOKENS` is skipped, so two nudges do not come one right after the other.
 
-The hook remembers the last nudge per session in `claude-context-checkpoint/` under the system temp folder. After a compaction drops the context below the first threshold, the next nudge counts as the first again.
+The hook remembers the last nudge per session, by the context and by the tokens read, in `claude-context-checkpoint/` under the system temp folder. After a compaction drops the context below the first threshold, the next nudge counts as the first again.
