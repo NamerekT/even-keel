@@ -21,6 +21,8 @@ const BUSY_FRAMES = 10
 const BUSY_MS = 500
 /** A panel dragged wider changes the size of its page many times: the stream begins anew once it is still. */
 const RESIZED_MS = 100
+/** At a fractional scale of the screen a native view is drawn up to a pixel off the size it was given. */
+const ROUNDED = 1
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'mirror' | 'ended'>
@@ -31,11 +33,18 @@ type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChanne
 /** Told of each input in its turn, right before the page gets it; `true` — the page does not get it. */
 type Before = (input: TabInput) => Promise<boolean>
 
+interface Size {
+  width: number
+  height: number
+}
+
 export interface WatchOptions {
   cast?: Cast
   hidden?: Hidden
   /** `before` gives the page its size itself. */
   sized?: boolean
+  /** The size of the page where the library does not know it: its `viewportSize()` is `null` for a page it did not size. */
+  sizeOf?: () => Size | undefined
   /** Gives the page the theme of who looks at it (`Cast.dark`), before anything is taken of it. */
   paint?: (dark: boolean) => Promise<void>
 }
@@ -44,9 +53,9 @@ export interface WatchOptions {
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, paint }: WatchOptions = {}): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint }: WatchOptions = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, paint)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint)
   try {
     await watched.start(cast)
   } catch (error) {
@@ -87,6 +96,7 @@ class WatchedPage implements PageChannel {
     private readonly before: Before,
     private readonly hidden: Hidden | undefined,
     private readonly sized: boolean,
+    private readonly sizeOf: WatchOptions['sizeOf'],
     private readonly paint: WatchOptions['paint'],
   ) {
     page.on('close', this.onClose)
@@ -100,8 +110,8 @@ class WatchedPage implements PageChannel {
       if (this.closed) return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
       // A picture taken of a part of the page is a frame too, of that part's size: left as the last one it would stay in view.
-      const view = this.page.viewportSize()
-      if (view !== null && (Math.round(width) !== view.width || Math.round(height) !== view.height)) return
+      const view = this.page.viewportSize() ?? this.sizeOf?.()
+      if (view !== undefined && (Math.abs(width - view.width) > ROUNDED || Math.abs(height - view.height) > ROUNDED)) return
       this.pace()
       void this.framed({ info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') })
     })

@@ -123,6 +123,11 @@ export class SiteTabs {
     this.tellList()
   }
 
+  /** `BrowsersDeps.sizeOf` of the sessions' tabs. */
+  sizeOf(asked: Tab): { width: number; height: number } | undefined {
+    return [...this.live].find(({ named }) => named?.tab === asked)?.tab.size
+  }
+
   /** `BrowsersDeps.resize` of the sessions' tabs. */
   resize(asked: Tab, size: { width: number; height: number }): boolean {
     return [...this.live].find(({ named }) => named?.tab === asked)?.tab.resized(size) ?? false
