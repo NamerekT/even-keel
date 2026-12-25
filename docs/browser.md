@@ -48,6 +48,7 @@ Seen on 2026-12-22 in an image of this build, as its user `node`: the engine dow
 - **With the service.** `Packages.close()` closes every browser; one that does not close in 5 s is killed with everything under it (`killBrowser`: `taskkill /T` on Windows, the descendants elsewhere). A service that was killed leaves nobody to do so: Chromium quits when its pipe to the service breaks, and for one that did not, the pid and start time in `state/browser/running/` let the next start end it, only on a sure match of both. A download at work is ended too.
 - **The sandbox.** The first launch asks for Chromium's own; where the system refuses it (a container, a Linux that forbids unprivileged user namespaces) the browser runs without it, and the log says so once. A page then has only the renderer's own limits between it and the service's user; a foreign site opens only after a person's yes, but that says nothing of what the site does to the renderer.
 - **The environment** is `sessionBase`, without the credentials of the service.
+- **No socket.** A Windows machine under load may have none to give for a moment, and the browser says `ERR_NO_BUFFER_SPACE` (seen in two large test runs, BTN-2451). Nothing was sent then, so `Tab.open` opens the address up to three times, half a second apart. A step that leads to another page and the address a person writes are not tried again.
 
 ### The pipe
 

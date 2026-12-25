@@ -21,6 +21,9 @@ import { pause, within } from './wait.js'
 const STEP_MS = 5_000
 const OPEN_MS = 30_000
 const ERROR_PAGE_MS = 1_000
+/** A busy Windows has no socket to give for a moment (BTN-2451): nothing was sent, so the address is opened again. */
+const NO_SOCKET = 'ERR_NO_BUFFER_SPACE'
+const SOCKET_MS = 500
 const SNAPSHOT_MS = 10_000
 const FRAME_MS = 2_000
 /** The page counts as settled after this long without a change and with no request of the action's left. */
@@ -260,16 +263,16 @@ export class Tab {
         }
         const interrupted = /interrupted by another navigation/.test(String(error))
         failure = interrupted ? 'another address opened meanwhile' : /Timeout/.test(String(error)) ? `no answer in ${OPEN_MS / 1000} s` : reasonOf(error)
-        if (!interrupted) break
+        // The browser's own error page comes a moment after the failure and would interrupt the next address.
+        if (failure.startsWith('ERR_')) await this.page.waitForURL(/^chrome-error:/, { waitUntil: 'commit', timeout: ERROR_PAGE_MS }).catch(() => {})
+        if (!interrupted && failure !== NO_SOCKET) break
         // An attempt made at once would be interrupted by the one before it.
-        await pause(POLL_MS * 2)
+        await pause(interrupted ? POLL_MS * 2 : SOCKET_MS)
       }
     }
     this.guard.settled()
     if (failure !== undefined) {
       this.seen = undefined
-      // The browser's own error page comes a moment after the failure and would interrupt the next address.
-      if (failure.startsWith('ERR_')) await this.page.waitForURL(/^chrome-error:/, { waitUntil: 'commit', timeout: ERROR_PAGE_MS }).catch(() => {})
       throw new BrowserRefused(`${this.shown(url)} did not open: ${failure}`)
     }
     await this.settle(since)

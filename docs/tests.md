@@ -92,7 +92,7 @@ npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=1 <file> 
 - **The setup files count for every test**, so `test/pglite.ts` and `test/shared-worker.ts` load product code by a path vitest does not see: with a plain import of `web/src/i18n`, one new phrase ran all 1,672 files instead of 231. A test in `scripts/changed-tests.test.ts` keeps it so.
 - The end-to-end folders stay out, as in `npm test`: name the files of the area yourself.
 
-A replay over the 276 full runs of 224 tasks of 2026-12-13…24: the median task needs about 250 of 1,671 test files. Of the 68 failures of a test file whose name the output kept, 51 were in the task's set. The 17 others look like timeouts under load and flaky tests; one of them, `src/browser/secret-step.test.ts` in BTN-2355, was not explained.
+A replay over the 276 full runs of 224 tasks of 2026-12-13…24: the median task needs about 250 of 1,671 test files. Of the 68 failures of a test file whose name the output kept, 51 were in the task's set. The 17 others look like timeouts under load and flaky tests; one of them, `src/browser/secret-step.test.ts` in BTN-2355, was Windows with no socket to give (`ERR_NO_BUFFER_SPACE`), which `Tab.open` tries again since BTN-2451.
 
 ## Large runs wait for each other (BTN-2428)
 
