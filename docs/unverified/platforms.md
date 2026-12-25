@@ -233,7 +233,7 @@ If it is wrong: the row has the bare name or "does not answer" while the hub wor
 
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
-A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.
+A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live, on Windows a wait of the full 10 minutes and a hung run passed by ([verified](../verified/platforms.md)). Not seen on Windows and macOS: two runs seconds apart, a small one beside them, and a killed one. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.
 
 **Check:** in two worktrees start `npm test` a few seconds apart, and a single test file beside them. The second prints whose run it waits for, the small one goes at once. End the first with `taskkill /T /F`: the second starts within seconds.
 

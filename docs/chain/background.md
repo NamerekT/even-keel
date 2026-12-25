@@ -24,6 +24,7 @@ A `NO CHANGES:` mark ([`cleanup.md`](cleanup.md), "Nothing to merge") says the w
 - **The listing.** `ps` before the stop, since an orphan there no longer leads back to its dead parent; on Windows `Get-CimInstance Win32_Process` alongside the stop, since it takes 1–2 s and Windows keeps an orphan's `ParentProcessId`.
 - **The kill** takes only live pids, all at once: a `taskkill` costs ~0.5 s even on a dead one, and most exit with the session.
 - **A listing that fails** or outruns its 15 s limit logs `sessions: listing the processes under pid … timed out|failed after … ms` (BTN-924: an empty tree in silence once left the folder held after Done). On Windows a failed first listing is taken again once the session's process has exited (`leftoversAfterStop`: orphans still name the dead parent, a creation-time filter keeps a reused pid's processes out); when that fails too, `sessions: <session> stopped, but its process tree could not be listed` says what may still hold the folder. The stop goes on either way. The 15 s stays: the listing takes 0.4 s idle and up to 1.8 s during a full `npm test`.
+- **What it misses on Windows** (BTN-2457): a script started from Git Bash, `npm` too, comes through a process that exits at once, so its parent is not in the listing and the walk down the tree never reaches it. An `npm run` with its output in a file of its own outlives the stop and holds the folder.
 - **Orphans** of a session that died before the cleanup are found by their environment: [`cleanup.md`](cleanup.md), "Orphaned processes".
 
 ## Stopping one command
