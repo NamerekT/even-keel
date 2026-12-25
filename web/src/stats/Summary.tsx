@@ -188,7 +188,7 @@ export function Checkpoints({ thresholds, projects, fold }: { thresholds: Checkp
   const spent = shown.filter((each) => each.source === 'spent')
   return (
     <Section title={t.stats.checkpoint.title} fold={fold} help={t.stats.checkpoint.note} aside={<span className="stats-section__count">{shown.length}</span>}>
-      {spent[0] !== undefined && <Tipped focusable tip={spent.map((each) => each.project).join(', ')}>
+      {spent[0] !== undefined && <Tipped focusable inline align="start" tip={spent.map((each) => each.project).join(', ')}>
         <span className="checkpoints__defaults">{t.stats.checkpoint.spent(formatTokens(spent[0].tokens), spent.length)}</span>
       </Tipped>}
       {pinned.length > 0 && <ul className="checkpoints">

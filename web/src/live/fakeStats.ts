@@ -88,9 +88,9 @@ export function fakeCheckpoints(mode: string | null): StatsAnswer<CheckpointThre
       state: 'ok',
       data: [
         { project: 'ABC', source: 'spent', tokens: SPENT_LIMIT },
-        { project: 'DEMO', source: 'config', tokens: 180_000 },
+        { project: 'DEMO', source: 'spent', tokens: SPENT_LIMIT },
         { project: 'XYZ', source: 'spent', tokens: SPENT_LIMIT },
-        { project: 'OPS', source: 'spent', tokens: SPENT_LIMIT },
+        { project: 'OPS', source: 'config', tokens: 215_000 },
       ],
     }
   )
