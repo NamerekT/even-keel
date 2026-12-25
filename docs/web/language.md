@@ -12,6 +12,8 @@ The page language, the translation of server messages, and how a message a perso
 
 The page translates its own chrome (`web/src/i18n/`, `ru.ts` is the source of the type, `en.ts` equals it) and server messages: pause reasons, cleanup, config, sign-in and command errors arrive as a code with values (`{ code, params, detail, cause, items }`, `src/notice/notice.ts`). The English text and the list of codes are in `src/notice/en.ts`, the Russian in `web/src/i18n/notices-ru.ts`, and the page builds the text with `say()`. A new code is an entry in both files; the type checks that the sets are equal.
 
+There are over 1000 codes, each a member of the `Notice` union, and TypeScript refuses to reduce a union that long: an array of a `Notice` and other objects, such as a hook's dependencies, fails with TS2590 ("too complex to represent"), often in a file the new code has nothing to do with. Write the array `as const`: a tuple reduces nothing.
+
 ## Errors in the page's words (BTN-297)
 
 - A message a person reads names a setting by its label on the page, says what to do and, where the page has a place for it, gives a button there; paths of the config (`projects[0].branch`, `ABC.chain.active`) stay in the log and `config-import`. A test keeps paths out of them and out of the `wizard.*` texts.

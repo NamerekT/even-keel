@@ -704,9 +704,8 @@ export const en = {
   'task.pastBacklog': (p: { task: string }) => `${p.task} is no longer in a backlog status`,
   'task.cannotAnswer': (p: { task: string }) => `the tracker of ${p.task} takes no comments: write the answer in the tracker, then press "Into the chain"`,
   'task.notAsking': (p: { task: string }) => `${p.task} no longer waits for an answer: it was answered or moved meanwhile, and nothing was written`,
-  'task.answerFailed': (p: { task: string }) => `nothing was changed, try again: the answer was not written to ${p.task}`,
-  'task.answerKept': (p: { task: string }) =>
-    `the answer is on ${p.task} as a comment, press the button again and it will not be written twice; the task did not get back into the chain`,
+  'task.answerFailed': (p: { task: string }) => `the answer was not written to ${p.task}, and nothing else was changed`,
+  'task.answerKept': (p: { task: string }) => `the answer is on ${p.task} as a comment and will not be written twice, but the task is not back in the chain`,
   'task.cannotMoveMilestone': (p: { task: string }) => `the tracker of ${p.task} cannot change its milestone`,
   'tracker.noProject': (p: { project: string }) => `no connected tracker serves the project ${p.project}`,
   'search.rateLimited': (p: { tracker: string; minutes?: number }) =>

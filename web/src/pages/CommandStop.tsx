@@ -65,7 +65,8 @@ export function useCommandStops(sessionId: string, commands: RunningCommand[] | 
     )
   }, [sessionId, release])
   const calls = useMemo(() => stoppableCalls(commands, { live: session.live, turning: session.turning }), [commands, session.live, session.turning])
-  return useMemo(() => ({ calls, stopping, stop, failure }), [calls, stopping, stop, failure])
+  // A tuple: an array of a `Notice` and other objects makes the checker reduce a union of over 1000 members, TS2590.
+  return useMemo(() => ({ calls, stopping, stop, failure }), [calls, stopping, stop, failure] as const)
 }
 
 /**

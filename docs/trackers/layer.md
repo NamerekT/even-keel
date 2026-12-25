@@ -64,7 +64,7 @@ Huly, Linear, Jira and the built-in tracker have them. `ready` moves a task of t
 
 The page never calls them directly. `POST /api/task/ready` ("Into the chain") and `POST /api/task/unready` ("To the backlog") also put on or take off the chain's required label through `relabel`, so a tracker with no backlog status (GitHub, GitLab, Forgejo) gets both buttons by label alone (`docs/chain/entry.md`, "Entry into the chain"). The service puts the new state of the task into the chain at once, without waiting for a poll. Whether the adapter has `ready`, `unready` and `relabel` is carried in `trackers[]` of the state, so the buttons stand right in the backlog panel and the chain.
 
-### `task/answer`
+### The answer to a question
 
 `POST /api/task/answer` with `{ task, text }` (BTN-2431, `TaskControl.answer` in `src/tracker/control.ts`) answers a question left in the task and puts it back into the chain. It needs `comment` and `relabel`, which every adapter has, and goes in this order:
 

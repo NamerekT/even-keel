@@ -125,7 +125,7 @@ A built-in task's changes (BTN-1112, `CardChanges.tsx`, `cardChanges.css`, `jour
 
 ### The answer to a question (BTN-2431)
 
-`CardAnswer.tsx`, `cardAnswer.css`, in every tracker. The command behind it is in `docs/trackers/layer.md`, "`task/answer`". The fake is `?asking=backlog|failed|kept` (`docs/web/fake-states.md`).
+`CardAnswer.tsx`, `cardAnswer.css`, in every tracker. The command behind it is in `docs/trackers/layer.md`, "The answer to a question". The fake is `?asking=backlog|failed|kept` (`docs/web/fake-states.md`).
 
 - **When.** The card is `answerable`: a question label on a task outside the chain that nothing else keeps out. A band at the top of the card says it waits; "Answer" scrolls to the field and focuses it. The question's own callout and the one about the required label are not shown beside it.
 - **The field** stands under the comments' heading, over the newest entry, which is usually the question. In a built-in task's journal it takes the note field's place. Enter is a new line and Ctrl+Enter sends: unlike a note, an answer starts a session.
