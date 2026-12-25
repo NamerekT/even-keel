@@ -232,7 +232,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       return store.relabel(await must(id), change)
     },
     async comment(id, body) {
-      return store.comment(await must(id), 'service', body)
+      return store.comment(await must(id), author.by === 'person' ? 'person' : 'service', body)
     },
     journal: true,
     asPerson: () => builtinSource(db, places, filesDir, { by: 'person', model: null }),

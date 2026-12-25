@@ -89,6 +89,35 @@ describe('a task that leaves the chain and comes back', { timeout: scaled(60_000
     expect(run.service.launches).toEqual(expect.arrayContaining([expect.objectContaining({ task: 'ABC-1', reason: 'relay', cause: 'returned', previous: first!.sessionId })]))
   })
 
+  it('writes the answer of the card once though the label was refused, and gives the task to a session that reads it (BTN-2431)', async () => {
+    run.board.add('ABC-1')
+    run.board.add('ABC-2')
+    const gate = new Gate()
+    const labelled: Turn = async (turn) => {
+      run.board.label(turn.task, 'ui', 'Question')
+      return askedInComment(turn)
+    }
+    run.agent.script('ABC-1', labelled, commitAndMerge('ABC-1.txt'))
+    run.agent.script('ABC-2', parked(gate, commitAndMerge('ABC-2.txt')))
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => launches().some((call) => call.task === 'ABC-2'), 'ABC-1 left the chain and ABC-2 launched')
+
+    run.board.refuseRelabel = 'Forbidden'
+    expect(await run.refused('task/answer', { task: 'ABC-1', text: 'The second one.' })).toMatchObject({ code: 'task.answerKept', params: { task: 'ABC-1' } })
+    expect(run.board.status('ABC-1')).toBe('Backlog')
+    run.board.refuseRelabel = null
+    await run.post('task/answer', { task: 'ABC-1', text: 'The second one.' })
+    expect(run.board.commentsOf('ABC-1')).toEqual(['Which of the two layouts?', 'The second one.'])
+    expect(run.board.labels('ABC-1')).toEqual(['ui'])
+    expect(run.board.status('ABC-1')).toBe('Todo')
+    gate.open()
+
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(launches().map((call) => call.task)).toEqual(['ABC-1', 'ABC-2', 'ABC-1'])
+    expect(launches()[2]!.prompt).toContain('comments after the question')
+  })
+
   it('hands a skipped task back to a new session in the same folder after Unskip', async () => {
     run.board.add('ABC-1')
     run.board.add('ABC-2')

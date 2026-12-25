@@ -2,14 +2,14 @@ import type { ModelNames } from '../agent/models-dev.js'
 import { changedAfterEntry, missingLabel, requiredOn, type ChainRules } from '../chain/rules.js'
 import { englishOf, fail, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import type { TaskControl } from '../server.js'
-import { cardOf } from './card.js'
+import { cardOf, isAnswered, movesOf } from './card.js'
 import { KNOWN_LIMIT, knownTasks } from './known.js'
 import type { LabelChange } from './labels.js'
 import type { TrackerLink } from './link.js'
 import type { Tracker } from './source.js'
 import type { ReaderTasks } from './readers.js'
 import { searchTasks, type SearchDeps } from './search.js'
-import { toTask, type TaskStatus } from './model.js'
+import { isQuestionLabel, toTask, type Task, type TaskStatus } from './model.js'
 import { keptRun, runProfile, type RunSettings } from '../sessions/launch.js'
 import type { ProfileFields } from '../sessions/profiles.js'
 import { taskRunOf, type TaskRun } from '../sessions/runs.js'
@@ -69,6 +69,23 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
     }
   }
 
+  /** The missing entry label on, then out of the backlog status; `listed` — the task as the chain knows it, if it does. */
+  const enter = (link: TrackerLink, task: string, rules: ChainRules, listed: Task | undefined): Promise<{ labels?: string[]; status?: TaskStatus | null }> => {
+    const label = listed === undefined ? null : missingLabel(rules, listed)
+    // Over a text changed since the label (BTN-1124) the label comes off first: a new putting is the person's new word.
+    const again = label !== null && listed !== undefined && changedAfterEntry(rules, listed) ? requiredOn(rules, listed) : []
+    return link.page(async (tracker) => {
+      if (again.length > 0 && tracker.relabel !== undefined) await relabeled(link, tracker, task, { add: [], remove: again })
+      const labels = label === null || tracker.relabel === undefined ? undefined : await relabeled(link, tracker, task, { add: [label], remove: [] })
+      const status = await tracker.ready?.(task)
+      if (labels === undefined && (status ?? null) === null) {
+        if (label !== null || tracker.ready === undefined) throw fail('task.cannotReady', { task })
+        throw fail('task.pastBacklog', { task })
+      }
+      return { ...(labels !== undefined && { labels }), ...(status !== undefined && { status }) }
+    })
+  }
+
   // The service puts the task's new state in at once. A read when the reader has one, not a patch: a task entering the chain
   // takes the milestone `fillMilestone` gives it.
   const settle = async (reader: string, task: string, moved: { labels?: string[] | undefined; status?: TaskStatus | null | undefined }): Promise<void> => {
@@ -93,8 +110,7 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       return link.page(async (tracker) => {
         if (tracker.card === undefined) return undefined
         const [card, milestones] = await Promise.all([tracker.card(task), tracker.milestones?.(task) ?? null])
-        const can = { ready: tracker.ready !== undefined, unready: tracker.unready !== undefined, relabel: tracker.relabel !== undefined }
-        return cardOf(card, rulesOf(project!, task), can, milestones)
+        return cardOf(card, rulesOf(project!, task), movesOf(tracker), milestones)
       })
     },
     file: async (named, file) => {
@@ -110,21 +126,47 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       const link = linkOf(project, task)
       if (link === undefined) throw fail('task.noTracker', { task })
       const reader = readerFor(project!, task)
-      const listed = readerTasks.get(reader)?.find((each) => each.id === task)
-      const label = listed === undefined ? null : missingLabel(rulesOf(project!, task), listed)
-      // Over a text changed since the label (BTN-1124) the label comes off first: a new putting is the person's new word.
-      const again = label !== null && listed !== undefined && changedAfterEntry(rulesOf(project!, task), listed) ? requiredOn(rulesOf(project!, task), listed) : []
-      const moved = await link.page(async (tracker) => {
-        if (again.length > 0 && tracker.relabel !== undefined) await relabeled(link, tracker, task, { add: [], remove: again })
-        const labels = label === null || tracker.relabel === undefined ? undefined : await relabeled(link, tracker, task, { add: [label], remove: [] })
-        const status = await tracker.ready?.(task)
-        if (labels === undefined && (status ?? null) === null) {
-          if (label !== null || tracker.ready === undefined) throw fail('task.cannotReady', { task })
-          throw fail('task.pastBacklog', { task })
+      return settle(reader, task, await enter(link, task, rulesOf(project!, task), readerTasks.get(reader)?.find((each) => each.id === task)))
+    },
+    // The comment goes first: a session may start the moment the task is back, and it reads the answer there (BTN-2431).
+    answer: async (task, text) => {
+      const answer = text.trim()
+      if (answer === '') throw fail('request.required', { field: 'text' })
+      const project = configuredProject(task)
+      const link = linkOf(project, task)
+      if (link === undefined) throw fail('task.noTracker', { task })
+      const rules = rulesOf(project!, task)
+      const reader = readerFor(project!, task)
+      const read = await link.page(async (tracker) =>
+        tracker.card === undefined || tracker.comment === undefined ? null : { raw: await tracker.card(task), can: movesOf(tracker) },
+      )
+      if (read === null) throw fail('task.cannotAnswer', { task })
+      const { raw, can } = read
+      const card = cardOf(raw, rules, can)
+      const written = isAnswered(raw, answer)
+      // Neither a question nor a way in is left. After its own answer that is a repeat that came late, and all is done.
+      if (!card.answerable && !card.ready) {
+        if (written) return
+        throw fail('task.notAsking', { task })
+      }
+      if (!written) {
+        try {
+          await link.page(async (tracker) => tracker.comment!(task, answer))
+        } catch (error) {
+          throw fail('task.answerFailed', { task }, { cause: noticeOf(error) })
         }
-        return { labels, status }
-      })
-      return settle(reader, task, moved)
+      }
+      try {
+        const questions = raw.labels.filter(isQuestionLabel)
+        const labels = questions.length === 0 ? raw.labels : await link.page(async (tracker) => relabeled(link, tracker, task, { add: [], remove: questions }))
+        // Read anew without the question: an entry label it still lacks shows only now, where the question kept it out.
+        const listed = readerTasks.get(reader)?.find((each) => each.id === task)
+        const left = cardOf({ ...raw, labels }, rules, can).ready
+        const moved = left ? await enter(link, task, rules, listed && toTask({ ...listed, labels, status: raw.status })) : {}
+        await settle(reader, task, { labels, ...moved })
+      } catch (error) {
+        throw fail('task.answerKept', { task }, { cause: noticeOf(error) })
+      }
     },
     // "To the backlog": the mirror of `ready`, for a task no live session works on (invariant 1).
     unready: async (task) => {

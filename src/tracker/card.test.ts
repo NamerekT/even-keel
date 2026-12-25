@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { APPROVAL_LABEL, DEFAULT_RULES } from '../chain/rules.js'
 import { cardOf, cardSubtree, type TrackerCard, type TrackerMoves } from './card.js'
 
-const ALL: TrackerMoves = { ready: true, unready: true, relabel: true }
-const NONE: TrackerMoves = { ready: false, unready: false, relabel: false }
+const ALL: TrackerMoves = { ready: true, unready: true, relabel: true, comment: true }
+const NONE: TrackerMoves = { ready: false, unready: false, relabel: false, comment: false }
 
 const raw = (fields: Partial<TrackerCard> = {}): TrackerCard => ({
   id: 'ABC-1',
@@ -58,6 +58,22 @@ describe('cardOf', () => {
     expect(cardOf(raw(todo), DEFAULT_RULES, { ...NONE, relabel: true }).unready).toBe(false)
     expect(cardOf(raw({ ...todo, labels: ['Agent'] }), rules, { ...NONE, relabel: true }).unready).toBe(true)
     expect(cardOf(raw({ status: { name: 'Closed', category: 'Won' }, labels: ['Agent'] }), rules, ALL).unready).toBe(false)
+  })
+
+  it('takes an answer to a question only on a task outside the chain that the answer brings back (BTN-2431)', () => {
+    const answerable = (fields: Partial<TrackerCard>, rules = DEFAULT_RULES, can = ALL) => cardOf(raw(fields), rules, can).answerable
+    const todo = { status: { name: 'Todo', category: 'ToDo' as const } }
+    expect(answerable({ labels: ['question'] })).toBe(true)
+    expect(answerable({ labels: ['UI'] })).toBe(false)
+    expect(answerable({ ...todo, labels: ['Question'] })).toBe(false)
+    expect(answerable({ status: { name: 'Closed', category: 'Won' }, labels: ['Question'] })).toBe(false)
+    // The question label itself keeps the task out, or the entry label is missing.
+    expect(answerable({ ...todo, labels: ['Question'] }, { ...DEFAULT_RULES, excludedLabels: ['question'] })).toBe(true)
+    expect(answerable({ ...todo, labels: ['Question'] }, { ...DEFAULT_RULES, requiredLabels: ['Agent'] }, { ...ALL, ready: false })).toBe(true)
+    // Another label keeps it out: the answer would not bring it back.
+    expect(answerable({ labels: ['Question', 'Manual'] }, { ...DEFAULT_RULES, excludedLabels: ['Manual', 'Question'] })).toBe(false)
+    expect(answerable({ labels: ['Question'] }, DEFAULT_RULES, { ...ALL, comment: false })).toBe(false)
+    expect(answerable({ labels: ['Question'] }, DEFAULT_RULES, { ...ALL, relabel: false })).toBe(false)
   })
 
   it('names the required labels when the task has none of them', () => {

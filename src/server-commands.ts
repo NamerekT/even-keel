@@ -115,6 +115,7 @@ export const COMMANDS: Record<string, Command> = {
   'chain/refresh': ({ tasks }, body) => tasks.refresh(projectOf(body)),
   'task/ready': ({ tasks }, body) => tasks.ready(taskOf(body)),
   'task/unready': ({ tasks }, body) => tasks.unready(taskOf(body)),
+  'task/answer': ({ tasks }, body) => tasks.answer(taskOf(body), textOf(body.text, 'text')),
   'task/labels': ({ tasks }, body) => tasks.relabel(taskOf(body), { add: labelList(body.add, 'add'), remove: labelList(body.remove, 'remove') }),
   'task/run': ({ tasks }, body) => tasks.setRun(taskOf(body), body),
   'task/milestone':({ tasks }, body) => tasks.moveMilestone(taskOf(body), body.milestone === null ? null : textOf(body.milestone, 'milestone')),

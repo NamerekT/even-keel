@@ -70,6 +70,7 @@ const POSTS: Record<string, Declared> = {
 
   'task/ready': ['project.work', 'task'],
   'task/unready': ['project.work', 'task'],
+  'task/answer': ['project.work', 'task'],
   'task/labels': ['project.work', 'task'],
   'task/run': ['project.work', 'task'],
   'task/milestone': ['project.work', 'task'],

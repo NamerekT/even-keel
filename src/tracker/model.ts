@@ -121,6 +121,8 @@ export function runLabelText({ provider, model }: RunLabel): string {
 
 export const QUESTION_LABELS = ['Question', 'Вопрос']
 
+export const isQuestionLabel = (label: string): boolean => QUESTION_LABELS.some((each) => each.toLocaleLowerCase() === label.trim().toLocaleLowerCase())
+
 /**
  * The label of a task about a defect (EKR-205, any defect since BTN-2279). Tally counts such a task as a follow-up of the task it
  * relates to — keep in step with the label test of its `task_followups` (`tally/src/migrations/10-rework-label.sql`),

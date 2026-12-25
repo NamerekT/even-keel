@@ -164,6 +164,8 @@ export interface TaskControl {
   ready(task: string): Promise<void>
   /** "To the backlog": the mirror of `ready`, refused for a task with a live session. */
   unready(task: string): Promise<void>
+  /** "Answer, into the chain" (BTN-2431): the answer as a comment, the question label off, then `ready`; repeated after a failure, it does what is left. */
+  answer(task: string, text: string): Promise<void>
   relabel(task: string, change: LabelChange): Promise<void>
   /** What the task's sessions run on, kept by Even Keel (`TaskRuns`): the command's fields, checked here; nothing set — as its project says. */
   setRun(task: string, run: Record<string, unknown>): Promise<void>

@@ -1,7 +1,8 @@
 import { milestoneComparator } from '../chain/order.js'
-import { entryLabels, missingLabel, requiredOn, sameName, type ChainRules } from '../chain/rules.js'
+import { entryLabels, excludes, missingLabel, requiredOn, sameName, type ChainRules } from '../chain/rules.js'
 import type { TaskChange } from './history.js'
-import { QUESTION_LABELS, type MilestonePick, type TaskMilestone, type TaskPriority, type TaskStatus, type TrackerTask } from './model.js'
+import { isQuestionLabel, type MilestonePick, type TaskMilestone, type TaskPriority, type TaskStatus, type TrackerTask } from './model.js'
+import type { Tracker } from './source.js'
 
 /** A task in full for its card on the page (`TaskSource.card`). `description` and comment texts are Markdown. */
 export interface TrackerCard {
@@ -136,6 +137,8 @@ export interface TaskCard extends Omit<TrackerCard, 'labels' | 'attachments' | '
   ready: boolean
   /** "To the backlog" has something to do: move the `ToDo` or `Active` task back, or take the required labels off. */
   unready: boolean
+  /** The task stands outside the chain under a question, and "Answer, into the chain" brings it back (BTN-2431). */
+  answerable: boolean
   /** The labels the chain requires when the task has none of them; empty otherwise. */
   requires: string[]
   /** What the card's milestone can be changed to, in the chain's order; `null` — the tracker cannot move a task. */
@@ -175,6 +178,40 @@ export interface TrackerMoves {
   ready: boolean
   unready: boolean
   relabel: boolean
+  /** The tracker takes a comment, so an answer can be written from the card. */
+  comment: boolean
+}
+
+export const movesOf = (tracker: Pick<Tracker, 'ready' | 'unready' | 'relabel' | 'comment'>): TrackerMoves => ({
+  ready: tracker.ready !== undefined,
+  unready: tracker.unready !== undefined,
+  relabel: tracker.relabel !== undefined,
+  comment: tracker.comment !== undefined,
+})
+
+type Entry = Pick<TrackerCard, 'status' | 'labels' | 'outsider'>
+
+const readyOf = (raw: Entry, rules: ChainRules, can: TrackerMoves): boolean =>
+  (can.ready && raw.status.category === 'UnStarted') || (can.relabel && missingLabel(rules, raw) !== null)
+
+/** The words alone: Huly and Jira keep a comment as their own markup and give its Markdown back spelled another way. */
+const wordsOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '') || text.trim()
+
+/**
+ * The answer is on the task already, its last comment: a repeat after a failure must not write it twice (BTN-2431).
+ * Only the last one counts, since a later question may get the same words.
+ */
+export function isAnswered(card: Pick<TrackerCard, 'comments'>, text: string): boolean {
+  const last = card.comments.reduce<TaskComment | undefined>((newest, each) => (newest === undefined || each.at >= newest.at ? each : newest), undefined)
+  return last !== undefined && wordsOf(last.text) === wordsOf(text)
+}
+
+/** Without its question the task must have nothing else that keeps it out: the answer would promise a chain it does not enter. */
+function answerableOf(raw: Entry, rules: ChainRules, can: TrackerMoves): boolean {
+  const { category } = raw.status
+  if (!can.comment || !can.relabel || category === 'Won' || category === 'Lost' || !raw.labels.some(isQuestionLabel)) return false
+  const answered = { ...raw, labels: raw.labels.filter((label) => !isQuestionLabel(label)) }
+  return !excludes(rules, answered) && (excludes(rules, raw) || readyOf(raw, rules, can))
 }
 
 export function cardOf(raw: TrackerCard, rules: ChainRules, can: TrackerMoves, milestones: MilestonePick | null = null): TaskCard {
@@ -192,7 +229,8 @@ export function cardOf(raw: TrackerCard, rules: ChainRules, can: TrackerMoves, m
       ...each,
       url: each.url ?? `/api/tasks/${encodeURIComponent(raw.id)}/files/${encodeURIComponent(each.file)}`,
     })),
-    ready: (can.ready && category === 'UnStarted') || (can.relabel && missingLabel(rules, raw) !== null),
+    ready: readyOf(raw, rules, can),
+    answerable: answerableOf(raw, rules, can),
     unready: (can.unready && (category === 'ToDo' || category === 'Active')) || (can.relabel && open && requiredOn(rules, raw).length > 0),
     requires: required ? entry : [],
     milestones: milestones === null ? null : { ...milestones, choices: [...milestones.choices].sort(milestoneComparator(milestones.choices)) },
@@ -204,6 +242,6 @@ function roleOf(label: string, rules: ChainRules, entry: string[]): LabelRole | 
   const listed = (names: string[]) => names.some((name) => sameName(name, label))
   if (listed(rules.excludedLabels)) return 'excluded'
   if (listed(entry)) return 'required'
-  if (listed(QUESTION_LABELS)) return 'question'
+  if (isQuestionLabel(label)) return 'question'
   return null
 }

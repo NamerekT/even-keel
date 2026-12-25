@@ -56,6 +56,13 @@ describe('the built-in tracker as a task source', () => {
     expect(statuses).toContain('In Review')
   })
 
+  it('signs a comment of the page as the person and one of its own as Even Keel (BTN-2431)', async () => {
+    const id = await source.create!({ project: ABC, title: 'First', description: '', priority: 'none', milestoneOf: null })
+    await source.comment!(id, 'Asked')
+    await source.asPerson!().comment!(id, 'Answered')
+    expect((await source.card!(id)).comments.map((each) => [each.text, each.journal?.by])).toEqual([['Asked', 'service'], ['Answered', 'person']])
+  })
+
   it('searches among the given tasks before it counts its limit (BTN-2348)', async () => {
     for (let number = 1; number <= 25; number++) await store.create({ project: ABC, title: `Login ${number}` })
     await store.create({ project: ABC, title: 'Spinner', description: 'the login form' })
