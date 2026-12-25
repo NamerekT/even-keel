@@ -29,9 +29,10 @@ export interface AppContext {
   icon: string | undefined
   get: Get
   language(): Language
-  /** The version downloaded and waiting for a restart. */
+  /** The version the strip offers a restart for. */
   update(): string | null
   installUpdate(): void
+  updateLater(): void
   menu(window: AppWindow, at: { x: number; y: number }): void
   /** The hub changed: the other windows show the old one. */
   hubChanged(by: AppWindow): void
@@ -153,6 +154,7 @@ export class AppWindow {
     if (ask.do === 'ready') return this.draw()
     if (ask.do === 'menu') return this.app.menu(this, { x: ask.x, y: ask.y })
     if (ask.do === 'update') return this.app.installUpdate()
+    if (ask.do === 'later') return this.app.updateLater()
     if (ask.do === 'retry') return void this.tryAgain()
     if (ask.do === 'address') return this.askAddress()
     if (ask.do === 'cancel') return this.cancelAddress()
@@ -178,6 +180,7 @@ export class AppWindow {
       texts: {
         menu: texts.menu, addressTitle: texts.addressTitle, addressHint: texts.addressHint, addressLabel: texts.addressLabel, connect: texts.connect, connecting: texts.connecting,
         cancel: texts.cancel, openAnyway: texts.openAnyway, awayTitle: texts.awayTitle, awayHint: texts.awayHint, retry: texts.retry, otherAddress: texts.otherAddress,
+        updateLater: texts.updateLater,
       },
     }
     this.window.webContents.send('shell:state', state)

@@ -26,6 +26,8 @@ export interface Settings {
   color: string | null
   /** The person was told that the closed window stays in the tray. */
   toldTray: boolean
+  /** The version put off in the strip: not offered there again. */
+  updateLater: string | null
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -45,6 +47,7 @@ function settingsFrom(value: unknown): Settings {
     language: kept.language === 'en' || kept.language === 'ru' ? kept.language : null,
     color: typeof kept.color === 'string' ? (stripOf(kept.color)?.color ?? null) : null,
     toldTray: kept.toldTray === true,
+    updateLater: typeof kept.updateLater === 'string' ? kept.updateLater : null,
   }
 }
 

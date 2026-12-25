@@ -21,10 +21,14 @@ electronLanguages: [en-US, ru]
 win:
   target: nsis
   icon: ../web/public/icon-512.png
+  # The installer is not signed: from electron-updater 7 an update is refused without this.
+  verifyUpdateCodeSignature: false
 nsis:
   oneClick: true
   perMachine: false
   artifactName: Even-Keel-Setup-${version}.${ext}
+# A candidate's file is latest.yml too: with a channel of its own (rc.yml) it would look for that one in every release.
+detectUpdateChannel: false
 # Only writes latest.yml and the address the app asks for updates; the workflow uploads the files itself.
 publish:
   provider: github

@@ -11,10 +11,10 @@ describe('SettingsFile', () => {
   it('starts without a hub and keeps what it is told', () => {
     const path = file()
     const settings = new SettingsFile(path)
-    expect(settings.current).toMatchObject({ hub: null, bounds: null, maximized: false, toldTray: false })
-    settings.save({ hub: 'https://hub.example.com', bounds: { x: 1, y: 2, width: 800, height: 600 } })
+    expect(settings.current).toMatchObject({ hub: null, bounds: null, maximized: false, toldTray: false, updateLater: null })
+    settings.save({ hub: 'https://hub.example.com', bounds: { x: 1, y: 2, width: 800, height: 600 }, updateLater: '0.3.0' })
     const again = new SettingsFile(path).current
-    expect(again).toMatchObject({ hub: 'https://hub.example.com', bounds: { x: 1, y: 2, width: 800, height: 600 } })
+    expect(again).toMatchObject({ hub: 'https://hub.example.com', bounds: { x: 1, y: 2, width: 800, height: 600 }, updateLater: '0.3.0' })
     expect(again.device).toBe(settings.current.device)
   })
 

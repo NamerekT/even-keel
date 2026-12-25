@@ -1,29 +1,10 @@
-import { globSync, readFileSync } from 'node:fs'
-import { builtinModules } from 'node:module'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { loadedByDesktop } from '../../scripts/desktop-files.js'
 
 const ROOT = join(import.meta.dirname, '..', '..')
-const at = (path: string) => relative(ROOT, path).split(sep).join('/')
-
-/** What the app loads when it runs: its own files from the repository's root, and the packages. */
-function loaded(entries: string[]): { files: Set<string>; packages: Set<string> } {
-  const [files, packages] = [new Set<string>(), new Set<string>()]
-  const walk = (file: string) => {
-    if (files.has(at(file))) return
-    files.add(at(file))
-    const text = readFileSync(file, 'utf8')
-    const named = [...text.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?'([^']+)'/gm), ...text.matchAll(/\b(?:import|require)\('([^']+)'\)/g)].map(([, from]) => from!)
-    for (const from of named) {
-      if (from.startsWith('.')) walk(resolve(dirname(file), from.replace(/\.js$/, '.ts')))
-      else if (!from.startsWith('node:') && !builtinModules.includes(from)) packages.add(from)
-    }
-  }
-  for (const entry of entries) walk(join(ROOT, entry))
-  return { files, packages }
-}
-
-const { files, packages } = loaded(['desktop/src/main.ts', ...globSync('desktop/src/*.cts', { cwd: ROOT }).map((path) => path.split(sep).join('/'))])
+const { files, packages } = loadedByDesktop()
 
 /** The lines under `files:` of the installer's settings. */
 const packed = [.../^files:\r?\n((?: {2}(?:-|#) .*\r?\n)+)/m.exec(readFileSync(join(ROOT, 'desktop/electron-builder.yml'), 'utf8'))![1]!.matchAll(/^ {2}- (.*?)\r?$/gm)].map(([, line]) => line!)

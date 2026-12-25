@@ -16,6 +16,7 @@ const en = {
   retry: 'Try again',
   otherAddress: 'Another address',
   updateReady: (version: string) => `Restart to update to ${version}`,
+  updateLater: 'Later: it updates when you quit the app',
   failure: {
     badAddress: () => 'This is not an address. It looks like hub.example.com or http://192.168.1.10:4747.',
     unreachable: (host: string) => `Nothing answers at ${host}. Check the address and that Even Keel is running there.`,
@@ -91,6 +92,7 @@ const ru: Texts = {
   retry: 'Повторить',
   otherAddress: 'Другой адрес',
   updateReady: (version) => `Перезапустить и обновить до ${version}`,
+  updateLater: 'Позже: обновится, когда выйдешь из приложения',
   failure: {
     badAddress: () => 'Это не адрес. Он выглядит как hub.example.com или http://192.168.1.10:4747.',
     unreachable: (host) => `По адресу ${host} никто не отвечает. Проверь адрес и что Even Keel там запущен.`,

@@ -21,6 +21,8 @@ export class Updates {
     if (!packaged) return
     const { autoUpdater } = updater
     autoUpdater.logger = null
+    // Set by itself in a candidate, which would then follow the candidates and miss the release they led to.
+    autoUpdater.allowPrerelease = false
     autoUpdater.on('update-downloaded', ({ version }) => {
       this.ready = version
       this.changed()

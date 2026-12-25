@@ -17,16 +17,16 @@ export interface ShellState {
   anyway: boolean
   /** Whether there is a page to go back to from the address. */
   cancel: boolean
-  /** The label of the update's button in the strip; `null` — none is ready. */
+  /** The label of the update's button in the strip; `null` — none is ready, or it was put off. */
   update: string | null
-  texts: Record<'menu' | 'addressTitle' | 'addressHint' | 'addressLabel' | 'connect' | 'connecting' | 'cancel' | 'openAnyway' | 'awayTitle' | 'awayHint' | 'retry' | 'otherAddress', string>
+  texts: Record<'menu' | 'addressTitle' | 'addressHint' | 'addressLabel' | 'connect' | 'connecting' | 'cancel' | 'openAnyway' | 'awayTitle' | 'awayHint' | 'retry' | 'otherAddress' | 'updateLater', string>
 }
 
 /** What the window's own page asks for. */
 export type ShellAsk =
   | { do: 'connect'; address: string; anyway: boolean }
   | { do: 'menu'; x: number; y: number }
-  | { do: 'retry' | 'cancel' | 'address' | 'update' | 'ready' }
+  | { do: 'retry' | 'cancel' | 'address' | 'update' | 'later' | 'ready' }
 
 /** `page:tabs`: the calls of `AppTabs` but `signOut`, which is answered. */
 export type TabsAsk =

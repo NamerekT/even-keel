@@ -19,7 +19,9 @@ function draw(state: ShellState): void {
   at('caption').textContent = state.title
   at('menu').setAttribute('aria-label', texts.menu)
   at('update').textContent = state.update
-  at('update').hidden = state.update === null
+  at('updating').hidden = state.update === null
+  at('later').title = texts.updateLater
+  at('later').setAttribute('aria-label', texts.updateLater)
 
   for (const screen of ['address', 'connecting', 'away']) at(`screen-${screen}`).hidden = state.screen !== screen
   at('address-title').textContent = texts.addressTitle
@@ -63,6 +65,7 @@ window.addEventListener('DOMContentLoaded', () => {
   at('retry').addEventListener('click', () => ask({ do: 'retry' }))
   at('other').addEventListener('click', () => ask({ do: 'address' }))
   at('update').addEventListener('click', () => ask({ do: 'update' }))
+  at('later').addEventListener('click', () => ask({ do: 'later' }))
   at('menu').addEventListener('click', () => {
     const { left, bottom } = at('menu').getBoundingClientRect()
     ask({ do: 'menu', x: Math.round(left), y: Math.round(bottom) })

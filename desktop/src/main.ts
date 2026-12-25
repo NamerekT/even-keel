@@ -55,8 +55,12 @@ function start(): void {
     icon: dev ? join(import.meta.dirname, '..', '..', '..', '..', '..', 'web', 'public', 'icon-512.png') : undefined,
     get: (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) }),
     language,
-    update: () => updates.ready,
+    update: () => (updates.ready === settings.current.updateLater ? null : updates.ready),
     installUpdate: () => install(),
+    updateLater: () => {
+      settings.save({ updateLater: updates.ready })
+      refresh()
+    },
     menu: (window, at) => showAppMenu(actions(), window, at),
     hubChanged: (by) => {
       for (const each of AppWindow.all) if (each !== by && !each.main) each.window.close()

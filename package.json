@@ -46,6 +46,7 @@
     "dev:web": "vite --config web/vite.config.ts",
     "dev:fake": "vite --config web/vite.config.ts --mode fake",
     "desktop": "tsx scripts/desktop.ts",
+    "desktop-release": "tsx scripts/desktop-release.ts",
     "build": "npm run build:machine && tsc -p web/tsconfig.json && vite build --config web/vite.config.ts",
     "build:machine": "tsc -p tsconfig.json && tsx scripts/copy-assets.ts",
     "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
