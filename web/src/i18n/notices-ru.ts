@@ -305,7 +305,6 @@ export const noticesRu: NoticeTexts = {
     `Репозиторий в ${p.folder} стоит ${p.current === null ? 'на отсоединённом HEAD' : `на ${p.current}`}, а не на основной ветке проекта ${p.branch}, и в нём есть незакоммиченные изменения: закоммитьте или отложите их там и нажмите «Повторить» — Even Keel переключит его сам`,
   'pool.switchFailed': (p) =>
     `Репозиторий в ${p.folder} не перешёл ${p.current === null ? '' : `с ${p.current} `}на основную ветку проекта ${p.branch}: переключите его там руками и нажмите «Повторить»`,
-  'pool.untrusted': (p) => `Claude Code на машине не доверяет ${p.folder}: запустите там claude в этой папке один раз, примите диалог и нажмите «Повторить»`,
   'pool.packagesInstalling': (p) => `Пакеты проекта на машине ещё ставятся (${p.names}): нажмите «Повторить» через минуту`,
   'pool.packagesUnready': (p) => `Пакеты проекта на машине не готовы (${p.names}): откройте пакеты проекта, доведите их и нажмите «Повторить»`,
   'pool.packagesNoTracker': (p) =>
@@ -455,7 +454,7 @@ export const noticesRu: NoticeTexts = {
   'claude.untrusted': (p) => `Claude Code не доверяет папке ${p.folder}. Выполните команду и нажмите «Проверить и продолжить»`,
   'claude.trustWriteFailed': (p) =>
     p.file === undefined ? `Не удалось сохранить доверие Claude Code к ${p.folder}. Исправьте .claude.json аккаунта и нажмите «Проверить и продолжить»`
-    : `Не удалось сохранить доверие Claude Code: ${p.reason === 'invalid' ? `файл ${p.file} повреждён` : `нет доступа к ${p.file}`}. Исправьте и нажмите «Проверить и продолжить»`,
+    : `Не удалось сохранить доверие Claude Code: ${p.reason === 'invalid' ? `файл ${p.file} повреждён` : `нет доступа к ${p.file}`}. Исправьте и нажмите «${p.retry === true ? 'Повторить' : 'Проверить и продолжить'}»`,
   'claude.resumeFailed': (p) => `не удалось продолжить ${p.task} в ${p.cwd}`,
   'claude.notShown': (p) => `${p.task} запущена, но не появилась в claude agents`,
   'claude.resumedNotShown': (p) => `${p.task} продолжена, но не появилась в claude agents`,

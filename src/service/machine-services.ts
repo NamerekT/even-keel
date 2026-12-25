@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import type { HandoffSession } from '../chain/relay.js'
-import { trustFolder } from '../claude/trust.js'
+import { trustInJob } from '../claude/trust.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import { credentialedRemote, withCredentials } from '../git/credentials.js'
 import { cloner, runRemoteGit, type Clone } from '../git/remote-run.js'
@@ -107,6 +107,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
   const mailOf = (sessionId: string) => deliveredMail(ctx.mailbox.delivered(sessionId), ctx.configStore.current.language ?? ctx.promptLanguage(), ctx.taskNote)
   // A file over the link's limit goes as a handle the hub reads a part at a time (EKR-230).
   const shelf = fileShelf()
+  const trust = (folder: string) => trustInJob(ctx.claudeConfigs(), folder)
   const fileOf = (type: string, path: string, limit?: number) => shelf.file(type, path, limit)
   /** The session's own file alone, whatever it is a copy of. */
   const feedOf = (sessionId: string) => ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0))
@@ -201,7 +202,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       check: (step, spec) => {
         // The right to push is checked with the token the chain's pushes get (BTN-1541).
         const git = withCredentials(deps.git ?? runGit, (_folder, urls) => ctx.tell.credentials(spec.project, urls))
-        return checkFolderStep({ git, claudeConfigs: () => ctx.claudeConfigs().map(readJson), packages: ctx.packages }, step, spec)
+        return checkFolderStep({ git, trust, packages: ctx.packages }, step, spec)
       },
       clone: async (spec, source, others) => {
         cloneTarget(spec.folder)
@@ -216,7 +217,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         })
         await addRemotes(deps.git ?? runGit, spec.folder, others)
         // A folder Even Keel made is trusted by it, as a project the wizard clones.
-        if (spec.claude) for (const file of ctx.claudeConfigs()) trustFolder(file, spec.folder)
+        if (spec.claude) trust(spec.folder)
       },
       addRemotes: (spec) => completeRemotes(deps.git ?? runGit, spec.folder, spec.remotes),
       probe: (spec) => probeFolder(deps.git ?? runGit, spec.folder, spec.remotes),
@@ -225,7 +226,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       init: async (spec) => {
         await initFolder(deps.git ?? runGit, spec.folder, spec.branch)
         // A folder Even Keel made a repository is trusted by it, as a clone it makes; again on a retry.
-        if (spec.claude) for (const file of ctx.claudeConfigs()) trustFolder(file, spec.folder)
+        if (spec.claude) trust(spec.folder)
       },
     },
     chats: deps.chats ?? noChats,

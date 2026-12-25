@@ -275,7 +275,6 @@ export const en = {
     `The repository in ${p.folder} stands ${p.current === null ? 'on a detached HEAD' : `on ${p.current}`}, not on the project's main branch ${p.branch}, and has uncommitted changes: commit them or put them aside there, then Retry, and Even Keel switches it`,
   'pool.switchFailed': (p: { folder: string; branch: string; current: string | null }) =>
     `The repository in ${p.folder} could not go ${p.current === null ? '' : `from ${p.current} `}to the project's main branch ${p.branch}: switch it there by hand, then Retry`,
-  'pool.untrusted': (p: { folder: string }) => `Claude Code on the machine does not trust ${p.folder}: start claude in that folder there once, accept the dialog, then Retry`,
   'pool.packagesInstalling': (p: { names: string }) => `The project's packages are still installing on the machine (${p.names}): Retry in a minute`,
   'pool.packagesUnready': (p: { names: string }) => `The project's packages are not ready on the machine (${p.names}): open the project packages and finish them, then Retry`,
   'pool.packagesNoTracker': (p: { server: string }) =>
@@ -448,9 +447,10 @@ export const en = {
   'claude.untrusted': (p: { task: string; folder: string; platform: string; user: string; service?: boolean; recovery?: ClaudeRecovery; script?: string }) =>
     `Claude Code does not trust ${p.folder}. Run the command and press Check again and resume`,
   // `file` and `reason` came with EKR-87; a pause written before it has only the folder.
-  'claude.trustWriteFailed': (p: { folder: string; file?: string; reason?: 'access' | 'invalid' }) =>
+  // `retry` — a step of a job (BTN-2438): its window has Retry, not a pause's button.
+  'claude.trustWriteFailed': (p: { folder: string; file?: string; reason?: 'access' | 'invalid'; retry?: boolean }) =>
     p.file === undefined ? `Could not save Claude Code trust for ${p.folder}. Fix the account's .claude.json and press Check again and resume`
-    : `Could not save Claude Code trust: ${p.reason === 'invalid' ? `${p.file} is damaged` : `no access to ${p.file}`}. Fix it and press Check again and resume`,
+    : `Could not save Claude Code trust: ${p.reason === 'invalid' ? `${p.file} is damaged` : `no access to ${p.file}`}. Fix it and press ${p.retry === true ? 'Retry' : 'Check again and resume'}`,
   'claude.resumeFailed': (p: { task: string; cwd: string; recovery?: ClaudeRecovery }) => `claude: could not resume ${p.task} in ${p.cwd}`,
   'claude.notShown': (p: { task: string }) => `claude: ${p.task} was started but did not show up in claude agents`,
   'claude.resumedNotShown': (p: { task: string }) => `claude: ${p.task} was resumed but did not show up in claude agents`,
