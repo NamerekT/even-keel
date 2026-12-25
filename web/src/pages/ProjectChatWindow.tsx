@@ -39,7 +39,8 @@ import type { Selected } from './SelectionReply.js'
 import type { RepliesHandle } from './useReplies.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { useChatMenu } from './useChatMenu.js'
-import { TranscriptWindow, type WindowFoot } from './TranscriptWindow.js'
+import { TranscriptWindow } from './TranscriptWindow.js'
+import type { WindowFoot } from './transcriptProps.js'
 
 const NO_MAIL: SessionMail = { listens: false, steers: false, mail: [] }
 

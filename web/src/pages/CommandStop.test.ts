@@ -7,7 +7,8 @@ import type { FeedLine, Turn } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { LOADER_MS } from '../ui/loaderPhase.js'
-import { TranscriptWindow, type ChatTarget } from './TranscriptWindow.js'
+import { TranscriptWindow } from './TranscriptWindow.js'
+import type { ChatTarget } from './transcriptProps.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 Object.defineProperties(HTMLElement.prototype, {

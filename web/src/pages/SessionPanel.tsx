@@ -46,7 +46,7 @@ import { feedKeys } from './feedKeys.js'
 import { useFeedPin } from './feedPin.js'
 import './facts.css'
 
-import type { WindowTask } from './TranscriptWindow.js'
+import type { WindowTask } from './transcriptProps.js'
 import { fromLayerAbove } from '../ui/layers.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { transcriptWindowChunk } from './chunks.js'
