@@ -54,7 +54,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const own = isAppTab(tab.ref) && project !== undefined
   /** The app the tab stands in. */
   const app = own || inApp !== null ? appTabs() : null
-  const place = inApp ?? tab.ref
+  const appId = inApp ?? tab.ref
   const [at, setAt] = useState<TabWatchState>({ at: 'opening' })
   const [page, setPage] = useState<PageState | null>(null)
   const [files, setFiles] = useState<FilesState | null>(null)
@@ -118,7 +118,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     }
     // A site that closes its window closes the tab, as in any browser.
     const onState = (state: TabWatchState) => (own && state.at === 'over' && state.notice.code === 'browser.tabClosed' ? shut.current() : setAt(state))
-    const opened = app === null ? tabWays.watch(options) : watchAppTab(app, { ...options, tab: place, onState, project: project ?? '', url: wanted.current })
+    const opened = app === null ? tabWays.watch(options) : watchAppTab(app, { ...options, tab: appId, onState, project: project ?? '', url: wanted.current })
     watch.current = opened
     if (sized.current !== null) opened.input({ kind: 'size', ...sized.current })
     return () => {
@@ -328,7 +328,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
-        {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={place} shows={!blank} {...picturing} />}
+        {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={appId} shows={!blank} {...picturing} />}
         <div className="live-tab__over">
           <FoldPresence>
             {notMoved !== null && (

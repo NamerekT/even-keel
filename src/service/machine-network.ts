@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import type { Duplex } from 'node:stream'
-=======
 import type { Cast } from '../browser/mirror-shape.js'
->>>>>>> dev
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { TabDoor } from '../link/tab-door.js'

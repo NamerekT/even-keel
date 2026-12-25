@@ -123,7 +123,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-<<<<<<< HEAD
 describe('a tab of the session and the desktop app (BTN-2365)', () => {
   const ID = 'agent:ABC/ABC-5/main'
   const move = vi.fn<typeof tabWays.move>()
@@ -195,7 +194,9 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     expect(find('[role=alert]')).toBeNull()
     await press('Check again')
     expect(last().retry).toHaveBeenCalled()
-=======
+  })
+})
+
 describe('the page drawn from its markup (BTN-2369)', () => {
   const mirror = { head: { doc: 'd1', full: true, width: 800, height: 600, dark: true }, body: new Uint8Array([1]), assets: 'key' }
   const frame = () => find<HTMLIFrameElement>('iframe.live-picture__mirror')
@@ -262,7 +263,6 @@ describe('the page drawn from its markup (BTN-2369)', () => {
     expect(asPicture()?.getAttribute('aria-pressed')).toBe('true')
     await press('Show as a picture')
     expect(last().options.onMirror).toBeDefined()
->>>>>>> dev
   })
 })
 

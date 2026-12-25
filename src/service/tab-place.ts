@@ -19,13 +19,9 @@ export interface TabPlaceDeps {
   own: () => string
   /** The machine the session is or was on; `undefined` — none known. */
   machineOf: (sessionId: string) => Promise<string | undefined>
-<<<<<<< HEAD
-  watchOwn: (tab: TabTarget, sink: TabSink) => Promise<TabChannel>
+  watchOwn: (tab: TabTarget, sink: TabSink, cast?: Cast) => Promise<TabChannel>
   /** Whether the tab stands in a person's desktop app (BTN-2365): its picture is there alone. */
   inApp: (machine: string, tab: TabTarget) => boolean
-=======
-  watchOwn: (tab: TabTarget, sink: TabSink, cast?: Cast) => Promise<TabChannel>
->>>>>>> dev
   elsewhere: {
     connected(machine: string): boolean
     record(machine: string): Promise<{ name: string; about: MachineAbout | null } | undefined>
