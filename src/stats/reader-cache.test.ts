@@ -58,3 +58,16 @@ it("tells the projects' checkpoint thresholds without a read of Tally", async ()
     data: [{ project: 'ABC', source: 'spent', tokens: 8_000_000 }, { project: 'XYZ', source: 'config', tokens: 180_000 }],
   })
 })
+
+it('gathers the responses of a period once for all its parts (BTN-2432)', async () => {
+  const gathered: string[] = []
+  proxy.query = async (sql) => {
+    if (sql.includes('to_regclass')) return { rows: [{ present: false }] }
+    if (!sql.includes('project_base')) return { rows: [] }
+    gathered.push(sql)
+    return { rows: [{ totals: [], models: [], entrypoints: [], tasks: [], chats: [], weeks: [], stuck: [] }] }
+  }
+  const answer = await reader().period({ scope: 'all', account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-30', projects: null })
+  expect(answer.state).toBe('ok')
+  expect(gathered).toHaveLength(1)
+})
