@@ -33,8 +33,8 @@ export default defineConfig(({ mode }) => {
       // On a 12-core workstation half the cores run `npm test` in 105 s; all of them in 90 s, but then tests that wait on
       // a child process (the SDK executor's socket, the CLI samples, a plugin hook) time out (2026-11-02). A CI runner keeps the default.
       maxWorkers: process.env.CI ? undefined : '50%',
-      // A file that mocks a module, and every end-to-end scenario, in a worker of its own; the rest share workers, which
-      // saves a worker's start a file (docs/tests.md, "The unit suite's speed").
+      // A file that mocks a module or runs on happy-dom, and every end-to-end scenario, in a worker of its own; the rest
+      // share workers, which saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [
         { resolve, test: { ...project, name: 'isolated', include: isolated } },
         { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },

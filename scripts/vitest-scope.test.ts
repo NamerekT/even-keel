@@ -62,7 +62,14 @@ describe('needsIsolation', () => {
     expect(needsIsolation('src/e2e-trackers/linear.test.ts', '')).toBe(true)
   })
 
-  it('lets a file without module mocks share a worker', () => {
+  it('keeps a test of the page in a worker of its own (BTN-2340)', () => {
+    // In two pieces: Vitest reads the environment from any place of the source, this file's too.
+    const environment = (name: string) => `// @vitest-${'environment'} ${name}\nimport { it } from 'vitest'`
+    expect(needsIsolation('web/src/a.test.ts', environment('happy-dom'))).toBe(true)
+    expect(needsIsolation('web/src/a.test.ts', environment('node'))).toBe(false)
+  })
+
+  it('lets a file without module mocks and without a page share a worker', () => {
     expect(needsIsolation('src/a.test.ts', "vi.spyOn(Date, 'now'); vi.stubGlobal('fetch', fetch); vi.fn()")).toBe(false)
     expect(needsIsolation('src/a.test.ts', "// vi.mock is not used here: the module takes a reader\nconst mocked = vi.mocked(read)")).toBe(false)
     expect(needsIsolation('src/e2e-fixtures.test.ts', '')).toBe(false)
