@@ -3,6 +3,8 @@ import { act, createElement, useEffect, type DialogHTMLAttributes, type Syntheti
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ask } from '../../../src/sessions/ask.js'
+import type { LiveSource } from '../live/connection.js'
+import { LiveProvider } from '../live/context.js'
 import { escapeFull, FoldChat, waitsIn, type ChatNews, type ChatWaits } from './ChatMini.js'
 import { ChatFrame, PanelToggle, TabFrame, watchSize, type TabStatus } from './ChatSidePanel.js'
 import { tabId, type ChatTab } from './chatTabs.js'
@@ -24,12 +26,16 @@ let observed: (() => void)[] = []
 
 const onClose = vi.fn()
 
-function Window({ chat, narrow, news }: { chat: string; narrow: boolean; news?: ChatNews }) {
-  panel = useChatPanel(chat, narrow)
+const snapshot = { state: null, link: 'live' }
+const source = { subscribe: () => () => {}, snapshot: () => snapshot } as unknown as LiveSource
+
+function Window({ chat, narrow, news, starts = false }: { chat: string; narrow: boolean; news?: ChatNews; starts?: boolean }) {
+  panel = useChatPanel(chat, narrow, starts)
   const head = createElement('header', { className: 'panel__head' }, createElement('button', { className: 'title' }), createElement(PanelToggle, { panel, narrow }), panel.full && createElement(FoldChat, { panel }))
   const field = createElement('div', { className: 'chat__row' }, createElement('textarea'))
   const frame = createElement(ChatFrame, { panel, narrow, news, onClose, children: createElement('div', { className: 'session-window__body' }, head, field) })
-  return createElement('dialog', { open: true, onKeyDown: (event) => escapeFull(event, panel), onCancel: (event: SyntheticEvent<HTMLElement>) => escapeFull(event, panel) } as DialogHTMLAttributes<HTMLElement>, frame)
+  const dialog = createElement('dialog', { open: true, onKeyDown: (event) => escapeFull(event, panel), onCancel: (event: SyntheticEvent<HTMLElement>) => escapeFull(event, panel) } as DialogHTMLAttributes<HTMLElement>, frame)
+  return createElement(LiveProvider, { source, children: dialog })
 }
 
 const show = (chat = 'ABC/ABC-5', narrow = false, news?: ChatNews) => act(async () => root.render(createElement(Window, { chat, narrow, news })))
@@ -80,7 +86,7 @@ afterEach(async () => {
 })
 
 describe('the side panel of a chat (BTN-2219)', () => {
-  it('has no button and no panel while there is nothing to show', async () => {
+  it('has no button and no panel while a chat only read has nothing to show', async () => {
     await show()
     expect(find('.chat__panel-toggle')).toBeNull()
     expect(find('.side-panel')).toBeNull()
@@ -457,7 +463,17 @@ describe('the task panel beside it', () => {
 describe('a tab of the browser in the strip (BTN-2221)', () => {
   const HOST: TabHostState = { session: 's-1', chat: 'ABC/ABC-5', onHub: true }
   const renamed = vi.fn()
-  const stand = (host: TabHostState | null = HOST) => act(async () => root.render(createElement(TabHost.Provider, { value: host }, createElement(Window, { chat: 'ABC/ABC-5', narrow: false }))))
+  const stand = (host: TabHostState | null = HOST) => act(async () => root.render(createElement(TabHost.Provider, { value: host }, createElement(Window, { chat: 'ABC/ABC-5', narrow: false, starts: host !== null }))))
+  /** One more tab by the start screen. */
+  const give = async (url: string) => {
+    await does(() => find<HTMLButtonElement>('.side-panel__add button')!.click())
+    const address = find<HTMLInputElement>('.panel-start__address input')!
+    await does(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(address, url)
+      address.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await does(() => address.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  }
   const field = () => find<HTMLInputElement>('.panel-tab__field')
   const type = async (name: string, key: string) => {
     await does(() => find('[role=tab][aria-selected=true]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true })))
@@ -497,10 +513,13 @@ describe('a tab of the browser in the strip (BTN-2221)', () => {
     expect(field()).toBeNull()
   })
 
-  it('opens anew by its own button, which a transcript only read has not', async () => {
+  it('opens anew by the address given after "+", which a transcript only read has not (BTN-2382)', async () => {
     const open = vi.spyOn(tabWays, 'open').mockResolvedValueOnce('tab-2')
     await does(() => find<HTMLButtonElement>('.side-panel__add button')!.click())
-    expect(open).toHaveBeenCalledWith('s-1')
+    expect([names(), picked(), find('.view')]).toEqual([['Shop'], undefined, null])
+    expect(open).not.toHaveBeenCalled()
+    await give('example.com')
+    expect(open.mock.calls).toEqual([['s-1', { url: 'example.com' }]])
     expect(names()).toEqual(['Shop', 'New tab'])
     expect(find('.view')?.textContent).toBe('tab-2')
     await stand(null)
@@ -546,7 +565,7 @@ describe('a tab of the browser in the strip (BTN-2221)', () => {
 
     it('leaves alone the tab of the browser whose name one that did not open has', async () => {
       vi.spyOn(tabWays, 'open').mockRejectedValueOnce(new Error('no way'))
-      await does(() => find<HTMLButtonElement>('.side-panel__add button')!.click())
+      await give('example.com')
       expect(find('.view')?.textContent).toBe('tab')
       await cross()
       expect(closed).not.toHaveBeenCalled()

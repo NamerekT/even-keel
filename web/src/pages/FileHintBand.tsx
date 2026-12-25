@@ -8,6 +8,7 @@ import { FoldPresence } from '../ui/Fold.js'
 import { CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useBrowserSwitch } from './browserOffer.js'
+import type { ChatTab } from './chatTabs.js'
 import { closeHint, fileHint, hintMark, useClosedHints, type FileHint } from './fileHint.js'
 import { keepRefusal, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
@@ -22,14 +23,15 @@ const ENGINE_MS = 5_000
 export function FileHintBand({ tab, onClose }: Pick<TabViewProps, 'tab' | 'onClose'>) {
   const host = useTabHost()
   if (host === null || host.session === '' || tab.file === undefined) return null
-  return <Hint key={host.session} tab={tab} path={tab.file.path} host={host} onClose={onClose} />
+  return <Hint key={host.session} tab={tab} file={tab.file} host={host} onClose={onClose} />
 }
 
-function Hint({ tab, path, host: { session, project }, onClose }: Pick<TabViewProps, 'tab' | 'onClose'> & { path: string; host: TabHostState }) {
+/** `file.ref` is not the tab's own `ref` for a file opened from the person's device (BTN-2382). */
+function Hint({ tab, file, host: { session, project }, onClose }: Pick<TabViewProps, 'tab' | 'onClose'> & { file: NonNullable<ChatTab['file']>; host: TabHostState }) {
   const { state } = useLive()
   const openTab = useOpenTab()
   const closed = useClosedHints()
-  const [refusal, setRefusal] = useState<Notice | null>(() => takeRefusal(session, tab.ref))
+  const [refusal, setRefusal] = useState<Notice | null>(() => takeRefusal(session, file.ref))
   const hint = fileHint(state?.packages, project, refusal)
   const mark = hint === null ? null : hintMark(project!, hint)
   const shown = hint !== null && !closed.includes(mark!)
@@ -40,15 +42,15 @@ function Hint({ tab, path, host: { session, project }, onClose }: Pick<TabViewPr
     if (asking.current) return
     asking.current = true
     try {
-      const page = await tabWays.open(session, { file: path })
+      const page = await tabWays.open(session, { file: file.path })
       if (!here.current) return
-      openTab({ kind: 'page', ref: page, title: tab.title, file: { ref: tab.ref, path } })
+      openTab({ kind: 'page', ref: page, title: tab.title, file })
       onClose()
     } catch (error) {
       const why = noticeOf(error)
       // The service restarts or the machine is away for a moment: what was known of the browser still holds.
       if (!why.code.startsWith('browser.') || why.code === 'browser.machineOffline') return
-      keepRefusal(session, tab.ref, why)
+      keepRefusal(session, file.ref, why)
       if (here.current) setRefusal(why)
     } finally {
       asking.current = false

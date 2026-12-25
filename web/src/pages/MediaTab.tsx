@@ -11,6 +11,7 @@ import { HeldPicture, useHeld } from './HeldPicture.js'
 import { firstFrame } from './InboxImage.js'
 import { LiveMarks } from './LiveMarks.js'
 import type { Media } from './MediaViewer.js'
+import { openedUrl } from './openedFiles.js'
 import type { TabViewProps } from './useChatPanel.js'
 import { useMediaLoad, type MediaLoad } from './useMediaLoad.js'
 import { useMediaPlaces } from './useMediaPlaces.js'
@@ -31,6 +32,8 @@ function useTabMedia({ tab, onTell }: Pick<TabViewProps, 'tab' | 'onTell'>) {
   const live = useLive()
   const feed = useContext(ChatMedia)
   const kept = tab.media ?? NOTHING
+  /** The page holds a picture opened from the person's device itself (BTN-2382), before it is sent and after. */
+  const [own] = useState(() => openedUrl(tab.ref))
   const found = kept.map(({ ref }) => feed?.find((each) => each.tab?.ref === ref))
   const now = kept.map((each, index) => {
     const item = found[index]
@@ -41,11 +44,11 @@ function useTabMedia({ tab, onTell }: Pick<TabViewProps, 'tab' | 'onTell'>) {
     if (changed) onTell?.({ title: now.length === 1 ? now[0]!.name : tab.title, media: now })
   })
   return {
-    known: feed !== null,
+    known: feed !== null || own !== null,
     items: now.map((each, index) => {
       const service = mediaUrl(each.from, live)
       const item: Partial<Media> = found[index] ?? {}
-      return { ...each, url: item.url ?? service, service, waits: item.inbox === true || item.url?.startsWith('blob:') === true }
+      return { ...each, url: own ?? item.url ?? service, service, waits: item.inbox === true || item.url?.startsWith('blob:') === true }
     }),
   }
 }

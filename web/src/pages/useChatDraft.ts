@@ -7,11 +7,18 @@ import { draftKey, draftOfCopy, isBlank, readDraft, withBlocks, writeDraft, type
 import { draftCopyOf, keepDraftCopy } from './draftText.js'
 import { inMemory, unreadable } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
+import { markSent } from './openedFiles.js'
 import { isPlace, messageText, shotsOf, type ReplyBlock } from './replyBlocks.js'
 
 export interface DraftOwner {
   project: string
   task: string
+}
+
+/** What came of files given to the draft. */
+export interface Attached {
+  added: File[]
+  unread: string[]
 }
 
 const open = new Map<string, ChatDraft>()
@@ -155,15 +162,17 @@ class ChatDraft {
   setFiles = (change: (now: File[]) => File[]) => this.edit({ ...this.state.draft, files: change(this.state.draft.files) })
   /**
    * `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead.
-   * A name the page gave after a moment does not repeat one already in the field (`distinctNames`).
+   * A name the page gave after a moment does not repeat one already in the field (`distinctNames`). Answers with the
+   * draft's own copies and the names of those not read.
    */
-  attach = async (more: File[]) => {
+  attach = async (more: File[]): Promise<Attached> => {
     const { files, unread } = await inMemory(more)
     const { failure, ...rest } = this.state.draft
     // A new attach answers the last refusal to read a file: that one goes.
     const kept = failure?.code === 'file.unreadable' || failure?.code === 'file.gone' ? rest : this.state.draft
     const added = distinctNames(files, kept.files.map((file) => file.name))
     this.edit({ ...kept, files: [...kept.files, ...added], ...(unread.length > 0 && { failure: unreadable(unread) }) })
+    return { added, unread }
   }
   /** The refusal of the last send is closed; the text it put back stays. */
   dismissFailure = () => {
@@ -240,6 +249,7 @@ class ChatDraft {
     const repeat = this.unsure !== undefined && sameMessage(this.unsure.message, message) ? this.unsure.sendId : undefined
     const sendId = repeat ?? newSendId()
     this.unsure = undefined
+    markSent(message.files, true)
     const sent = { text: wordsOf(message), files: outgoingOf(message.files, message.blocks ?? NO_BLOCKS) }
     if (keep) this.update(this.state.draft, true)
     else {
@@ -253,6 +263,7 @@ class ChatDraft {
       this.update(this.state.draft, false)
       return true
     } catch (reason) {
+      markSent(message.files, false)
       const next = this.state.draft
       const unanswered = noticeOf(reason).code === 'request.noAnswer'
       const failure = unanswered ? notice('chats.noAnswer', {}) : noticeOf(reason)

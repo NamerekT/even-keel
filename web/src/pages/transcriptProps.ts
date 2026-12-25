@@ -125,6 +125,10 @@ export interface TranscriptWindowProps {
   panelKey?: string
   /** The project whose packages a project chat's session gets; a task's is its own. */
   packagesOf?: string
+  /** A project chat's own choice of packages over its project's. */
+  packages?: Record<string, boolean>
+  /** A `foot` that takes no message: an archived project chat, where the person opens no tabs of their own (BTN-2382). */
+  readOnly?: boolean
   /** The machine of a project chat's session; a task's is known by its runs. */
   machine?: string
 }

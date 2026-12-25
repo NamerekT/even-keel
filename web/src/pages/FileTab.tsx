@@ -10,6 +10,7 @@ import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind } from './fee
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { useDownload } from './Download.js'
 import { FileHintBand } from './FileHintBand.js'
+import { openedFile } from './openedFiles.js'
 import type { TabViewProps } from './useChatPanel.js'
 import { useFileStart, type FileRead } from './useFileStart.js'
 import './liveTab.css'
@@ -23,14 +24,17 @@ const TAB_BYTES: Record<FileKind, number> = { text: 524_288, code: 524_288, othe
 const SHOWN_CHARS = 524_288
 const COPIED_MS = 2_000
 
-/** A file of the chat by the `ref` of its tab: what it is called, its address now, and what has been read of it. */
-export function useTabFile(ref: string | undefined, wanted = true) {
+/**
+ * A file of the chat by the `ref` of its tab: what it is called, its address now, and what has been read of it. `own` —
+ * one the page holds itself, opened from the person's device (BTN-2382): it has no address.
+ */
+export function useTabFile(ref: string | undefined, wanted = true, own: File | null = null) {
   const live = useLive()
   const [attempt, setAttempt] = useState(0)
-  const source = useMemo(() => (ref === undefined ? null : parseFileRef(ref)), [ref])
-  const url = source === null ? null : fileUrl(source, live)
+  const source = useMemo(() => (own !== null ? { name: own.name } : ref === undefined ? null : parseFileRef(ref)), [ref, own])
+  const url = source === null || !('session' in source) ? null : fileUrl(source, live)
   const kind = fileKind(source?.name ?? '')
-  const read = useFileStart(url, attempt, { bytes: wanted ? TAB_BYTES[kind] : null, cache: 'no-store' })
+  const read = useFileStart(own ?? url, attempt, { bytes: wanted ? TAB_BYTES[kind] : null, cache: 'no-store' })
   return { source, url, kind, read, again: () => setAttempt((now) => now + 1) }
 }
 
@@ -44,9 +48,10 @@ export function fileStatus(read: FileRead, again: () => void): TabStatus {
 /** A file of the chat the page shows by itself, with no browser on the session's machine (BTN-2217). */
 export function FileTab({ tab, onClose }: TabViewProps) {
   const words = t.session.chat.file
-  const { source, url, kind, read, again } = useTabFile(tab.ref)
+  const [own] = useState(() => openedFile(tab.ref))
+  const { source, url, kind, read, again } = useTabFile(tab.file?.ref ?? tab.ref, true, own)
   const [look, setLook] = useState<FileLook>('preview')
-  if (source === null || url === null) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
+  if (source === null || (url === null && own === null)) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
   const start = read.is === 'read' ? read.start : null
   const raw = !hasSource(kind) || look === 'source'
   return (
@@ -58,7 +63,7 @@ export function FileTab({ tab, onClose }: TabViewProps) {
           {hasSource(kind) && <LookSwitch look={look} onLook={setLook} />}
           <span className="file-tools__room" />
           {start !== null && start.text !== '' && <CopyText text={start.text} whole={start.whole} />}
-          {read.is !== 'gone' && <DownloadButton name={source.name} url={url} />}
+          {url !== null && read.is !== 'gone' && <DownloadButton name={source.name} url={url} />}
         </>
       }
       foot={start !== null && <CutLine start={start} raw={raw} />}

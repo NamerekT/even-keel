@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { motionMs, stillMotion } from '../ui/landing.js'
-import { addTab, closeTab, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
+import { addTab, closeTab, openTab, readTabs, retitle, startTab, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
+import { canReopen } from './openedFiles.js'
 import { readPlace, writePlace, type PanelPlace } from './panelSplit.js'
 
 /** `--motion-appear` when the page's cannot be read, ms. */
@@ -26,7 +27,8 @@ export type TabView = ComponentType<TabViewProps>
  */
 export const tabViews: Partial<Record<TabKind, TabView>> = {}
 
-const shows = (kind: TabKind) => tabViews[kind] !== undefined
+const shows = ({ kind }: ChatTab) => tabViews[kind] !== undefined
+const returns = (tab: ChatTab) => shows(tab) && canReopen(tab)
 
 /** Opens a tab beside the chat, or goes to the one already open; from anywhere in the chat's window. */
 export const ChatPanelOpen = createContext<(tab: ChatTab) => void>(() => {})
@@ -36,7 +38,10 @@ export interface ChatPanelState {
   /** Whose panel it is: `<project>/<task>`, `chat:<id>` for a project chat, `session:<id>` with neither. */
   chat: string
   tabs: ChatTab[]
+  /** `null` — the start screen is on view (BTN-2382), or there is nothing to show at all. */
   active: ChatTab | null
+  /** The person may open tabs here: the panel opens with none too, on its start screen. */
+  starts: boolean
   /** The panel is on view: beside the chat, or over all of it on a phone. */
   shown: boolean
   /** Closed and going out: it stays on the page for the length of the motion. */
@@ -53,14 +58,18 @@ export interface ChatPanelState {
   pick: (id: string) => void
   tell: (id: string, what: TabNews) => void
   show: (shown: boolean) => void
+  /** Brings the start screen on view. */
+  start: () => void
+  /** Whether it is still the panel of `chat`: the window may show another by the end of a wait. */
+  isOf: (chat: string) => boolean
   expand: (full: boolean) => void
   fold: (folded: boolean) => void
   setPlace: (place: PanelPlace) => void
 }
 
-/** The side panel of `chat`: its tabs and the panel's place, both kept in this browser. */
-export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
-  const [kept, setKept] = useState(() => ({ chat, now: readTabs(localStorageOrNone(), chat, shows) }))
+/** The side panel of `chat`: its tabs and the panel's place, both kept in this browser. `starts` — `ChatPanelState.starts`. */
+export function useChatPanel(chat: string, narrow: boolean, starts = false): ChatPanelState {
+  const [kept, setKept] = useState(() => ({ chat, now: readTabs(localStorageOrNone(), chat, returns) }))
   const [place, setPlaceState] = useState(() => readPlace(localStorageOrNone()))
   // The chat a phone's panel covers: a chat opens as a chat, its tabs a press away.
   const [covers, setCovers] = useState<string | null>(null)
@@ -68,9 +77,9 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
   const [leaving, setLeaving] = useState<string | null>(null)
   const [mini, setMini] = useState<{ chat: string; folded: boolean } | null>(null)
   const current = useRef(kept)
-  if (current.current.chat !== chat) current.current = { chat, now: readTabs(localStorageOrNone(), chat, shows) }
+  if (current.current.chat !== chat) current.current = { chat, now: readTabs(localStorageOrNone(), chat, returns) }
   const { now } = current.current
-  const shown = now.tabs.length > 0 && (narrow ? covers === chat : now.open)
+  const shown = (now.tabs.length > 0 || starts) && (narrow ? covers === chat : now.open)
   const full = shown && !narrow && mini?.chat === chat
   // Shut or on a phone's width, the panel comes back beside the chat.
   useEffect(() => {
@@ -88,14 +97,23 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
     }
     return {
       open: (tab: ChatTab, at?: number) => {
-        if (!shows(tab.kind)) return
+        if (!shows(tab)) return
         change((each) => openTab(each, tab, at))
         setCovers(current.current.chat)
       },
       add: (tab: ChatTab) => {
-        if (shows(tab.kind)) change((each) => addTab(each, tab))
+        if (shows(tab)) change((each) => addTab(each, tab))
       },
-      close: (id: string) => change((each) => closeTab(each, id)),
+      close: (id: string) => {
+        change((each) => closeTab(each, id))
+        // On a phone too the last tab takes the panel with it.
+        if (current.current.now.tabs.length === 0 && !current.current.now.open) setCovers(null)
+      },
+      start: () => {
+        change(startTab)
+        setCovers(current.current.chat)
+      },
+      isOf: (chat: string) => current.current.chat === chat,
       pick: (id: string) => change((each) => ({ ...each, active: id })),
       tell: (id: string, what: TabNews) => change((each) => retitle(each, id, what)),
       change,
@@ -108,7 +126,7 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
   }
 
   const last = useRef<{ chat: string; shown: boolean; tabs: ChatTab[]; active: ChatTab | null }>({ chat, shown: false, tabs: [], active: null })
-  const active = now.tabs.find((each) => tabId(each) === now.active) ?? null
+  const active = now.tabs.find((each) => tabId(each) === now.active) ?? (starts ? null : (now.tabs[0] ?? null))
   const goes = last.current.shown && last.current.chat === chat && !shown && !narrow && !stillMotion()
   useEffect(() => {
     if (shown) last.current = { chat, shown, tabs: now.tabs, active }
@@ -127,6 +145,7 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
     chat,
     tabs: out && now.tabs.length === 0 ? last.current.tabs : now.tabs,
     active: out && active === null ? last.current.active : active,
+    starts,
     shown,
     leaving: out,
     full,
@@ -138,6 +157,8 @@ export function useChatPanel(chat: string, narrow: boolean): ChatPanelState {
     pick: actions.pick,
     tell: actions.tell,
     show,
+    start: actions.start,
+    isOf: actions.isOf,
     expand: (next) => setMini(next ? { chat, folded: false } : null),
     fold: (next) => setMini({ chat, folded: next }),
     setPlace: (next) => {

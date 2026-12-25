@@ -9,6 +9,7 @@ const sentence = (parts: string[]) => {
   const text = parts.filter((part) => part !== '').join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+const quoted = (names: string[]) => names.map((name) => `“${name}”`).join(', ')
 
 export const sessionEn = {
   launches: {
@@ -390,6 +391,22 @@ export const sessionEn = {
       fold: 'Fold the chat into a bubble',
       unfold: 'Open the chat',
       pictures: counted('picture', 'pictures'),
+      /** The start screen of the panel (BTN-2382). */
+      start: {
+        title: 'Open beside the chat',
+        site: 'Site',
+        go: 'Open',
+        noSession: 'A site opens here after the first message of this chat.',
+        noBrowser: 'The browser is off in this project, so no site opens here.',
+        files: 'Files',
+        filesHelp: 'A file you open goes into the message field too: the agent gets it with your next message. Taken out of the field before that, it stays in its tab for you alone.',
+        fromComputer: 'Open from the computer',
+        fromDevice: 'Open from this device',
+        empty: 'This chat has no files yet.',
+        unread: (names: string[]) => `Could not read ${quoted(names)}: ${names.length === 1 ? 'the file has' : 'the files have'} moved or ${names.length === 1 ? 'is' : 'are'} locked. Pick ${names.length === 1 ? 'it' : 'them'} again.`,
+        unshown: (names: string[]) =>
+          `The page cannot show ${quoted(names)}. ${names.length === 1 ? 'The file is' : 'The files are'} in the message field: the agent gets ${names.length === 1 ? 'it' : 'them'} with your next message.`,
+      },
       drop: {
         left: 'Open on the left',
         right: 'Open on the right',

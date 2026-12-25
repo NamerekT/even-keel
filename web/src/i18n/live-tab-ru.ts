@@ -5,7 +5,7 @@ const named = (verb: string) => (name: string | null) => (name === null ? verb :
 
 /** The live tab of the browser beside the chat (BTN-2221). */
 export const liveTabRu: typeof liveTabEn = {
-  add: 'Новая вкладка браузера',
+  add: 'Открыть сайт или файл',
   untitled: 'Новая вкладка',
   rename: 'Имя вкладки',
   renameTip: 'Двойной клик меняет имя вкладки',

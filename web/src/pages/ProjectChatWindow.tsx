@@ -97,6 +97,8 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
       oneTalk
       panelKey={`chat:${chat.id}`}
       packagesOf={chat.project}
+      packages={chat.packages}
+      readOnly={archived}
       machine={chat.machine}
       sessionId={chat.sessionId}
       account={chat.account}
@@ -224,7 +226,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   useImperativeHandle(parts.handle, () => ({
-    attach: (more: File[]) => void attach(more),
+    attach,
     ...(asking ? {} : {
       quote: (block: string) => command.current?.quote(block),
       reply: (selected: Selected) => replies.current?.open(selected),

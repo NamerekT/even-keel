@@ -30,7 +30,9 @@ import { useSiteHint } from './siteHint.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts } from './ChatStatus.js'
 import { chatEdits } from './chatEdits.js'
 import { escapeFull, FoldChat, waitsIn } from './ChatMini.js'
-import { ChatFrame, PanelToggle } from './ChatSidePanel.js'
+import { ChatFrame, PanelToggle, togglePanel } from './ChatSidePanel.js'
+import { PanelStartContext, type PanelStartState } from './startFiles.js'
+import { useSentTabs } from './useSentTabs.js'
 import { appChat, useOpenChat } from '../desktop/agentTabs.js'
 import { TabHost, useHostedTabs } from './liveTabs.js'
 import './panelKinds.js'
@@ -81,7 +83,7 @@ const POLL_MS = 5_000
 const FOLD_MS = 160
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, packagesOf, machine }: TranscriptWindowProps) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, packagesOf, packages, readOnly = false, machine }: TranscriptWindowProps) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -215,6 +217,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const scale = chat?.scale ?? state?.context ?? null
   // The checks the session ran (BTN-1304), in the side panel's tab and as a chip of the last one under the field.
   const canCheck = chat !== undefined || foot !== undefined
+  /** The person writes here, so they open tabs of their own too (BTN-2382). */
+  const starts = canCheck && !readOnly && task?.closed !== true
   const feedChecks = useFeedChecks(canCheck ? (task?.project ?? chat?.project) : undefined, lines)
   const working = (chat?.session ?? ownSession) === undefined ? turn?.tool != null : turnSession(chat?.session, ownSession, false) !== null
   const runs = useMemo(
@@ -234,7 +238,12 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // the button opens the full card over the chat, which shows again when it closes, and the chip opens the checks.
   useChatViewport(dialogRef, narrow)
   const project = chat?.project ?? task?.project
-  const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow)
+  const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow, starts)
+  useSentTabs(side, { session: sessionId, lines: all, media, files })
+  const panelStart = useMemo<PanelStartState>(
+    () => ({ lines: all ?? [], media, files, attach: async (more) => (await composerRef.current?.attach(more)) ?? { added: [], unread: [] }, ...(packages !== undefined && { packages }) }),
+    [all, media, files, packages],
+  )
   const viewBeside = (index: number) => {
     const tab = mediaTab([media.items[index]!])
     if (tab === null) return
@@ -289,6 +298,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     onCard?.(key)
   }
   const onHotkey = useDialogHotkey('chatTask', toggleTask)
+  const onPanelHotkey = useDialogHotkey('chatPanel', () => togglePanel(side, dialogRef.current))
   const owner: DraftOwner | null = task?.project === undefined ? null : { project: task.project, task: task.key }
 
   useLayoutEffect(() => {
@@ -505,7 +515,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   return (
     <dialog
       ref={dialogRef}
-      className={`session-window transcript${openedEmpty ? ' transcript--new' : ''}${chat === undefined ? '' : ' transcript--chat'}${(hasPanel || side.tabs.length > 0) && !narrow ? ' transcript--sided' : ''}${panel ? ' transcript--task' : ''}${paneled ? ' transcript--paneled' : ''}`}
+      className={`session-window transcript${openedEmpty ? ' transcript--new' : ''}${chat === undefined ? '' : ' transcript--chat'}${(hasPanel || starts || side.tabs.length > 0) && !narrow ? ' transcript--sided' : ''}${panel ? ' transcript--task' : ''}${paneled ? ' transcript--paneled' : ''}`}
       aria-label={t.session.transcriptDialog(sessionId.slice(0, 8))}
       onClose={(event) => {
         event.stopPropagation()
@@ -518,6 +528,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
         if (event.key === 'Escape') event.stopPropagation()
         escapeFull(event, side)
         onHotkey(event)
+        onPanelHotkey(event)
       }}
       onCancel={(event) => escapeFull(event, side)}
       onClick={(event) => event.stopPropagation()}
@@ -526,6 +537,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       <TabHost.Provider value={tabHost}>
       <ChatFiles.Provider value={chatFiles}>
       <ChatPanelOpen.Provider value={side.open}>
+      <PanelStartContext.Provider value={panelStart}>
       <ChatMedia.Provider value={lines === undefined && error === null ? null : media.items}>
       <ChatPlacesLink.Provider value={places}>
       <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
@@ -607,8 +619,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               </a>
             )}
             {narrow && <ChatUsageButton facts={facts} scale={scale} {...(sheetCheck === undefined ? {} : { check: sheetCheck })} />}
-            <PanelToggle panel={side} narrow={narrow} />
             {headMenu}
+            <PanelToggle panel={side} narrow={narrow} />
             {side.full ? (
               <FoldChat panel={side} />
             ) : (
@@ -742,6 +754,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       </ChatFrame>
       </ChatPlacesLink.Provider>
       </ChatMedia.Provider>
+      </PanelStartContext.Provider>
       </ChatPanelOpen.Provider>
       </ChatFiles.Provider>
       </TabHost.Provider>
