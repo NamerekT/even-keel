@@ -131,8 +131,7 @@ The native tabs of the desktop app were driven on one Windows 11 computer by eve
 - copy and paste, a Cyrillic layout and an input method work in the site while the page is under it;
 - two displays of different scale, and the app after hours with several heavy sites;
 - the panel is drawn whole after a swap of the sides: once its head and the message field were half drawn for a moment, and later swaps were clean;
-- a Mac: the keys, the menu's copy and paste, the order of the views;
-- "Restart to update" with a site on view: the app ends and the installer starts it anew. The quit itself was seen from the sources (BTN-2420), the whole restart only without a site ([verified](../verified/platforms.md)).
+- a Mac: the keys, the menu's copy and paste, the order of the views.
 
 **Check:** with the installed app over a real hub, work in a tab for a while by hand: sign in somewhere, drag the edge, open the project's menus over the tab, drop a file, write a remark to an element.
 
@@ -229,14 +228,14 @@ If it is wrong: the row has the bare name or "does not answer" while the hub wor
 
 ## Docker Desktop started from the desktop app (BTN-2467)
 
-A stopped hub was started from the app's list, also one whose containers were only created and one whose port was taken ([verified](../verified/platforms.md), [how](../desktop/search.md#docker-that-is-not-running)). The strip came with Docker Desktop really closed, but the button was not pressed then: its start was played by a wrong `DOCKER_HOST` put right again. Assumed:
+A stopped hub was started from the app's list, also one whose containers were only created and one whose port was taken ([verified](../verified/platforms.md), [how](../desktop/search.md#docker-that-is-not-running)). **Start Docker** brought a closed Docker Desktop up in about 20 s on a computer at work, and the search repeated by itself. Assumed:
 
-- `docker desktop start` brings a closed Docker Desktop up and ends with 0 once the engine answers, within 150 s after a cold start of the computer;
-- where that command is missing (Docker Desktop before 4.37), `Docker Desktop.exe` lies in `Program Files` and starts from there;
+- after a cold start of the computer the engine answers within 150 s;
+- where `docker desktop start` is missing (Docker Desktop before 4.37), `Docker Desktop.exe` lies in `Program Files` and starts from there;
 - a Docker Desktop that waits for the person (its terms, a sign-in, an update) ends in "Docker did not start" and not in an endless wait;
 - a stopped container without a Compose project is started by `docker start` (a unit test only).
 
-**Check:** quit Docker Desktop, open **Hub address…** in the app, press **Start Docker** and wait: the search repeats by itself and lists the hubs in Docker. Then the same with a container of `docker run` that is stopped: press its row.
+**Check:** press the row of a stopped container of `docker run` in **Hub address…**. Then restart the computer with Docker Desktop's own start at sign-in off, open **Hub address…** and press **Start Docker**; once more with a Docker Desktop that shows its terms.
 
 If it is wrong: the strip says that Docker did not start, or keeps saying "Starting…". Start Docker Desktop by hand and press **Search again**.
 
