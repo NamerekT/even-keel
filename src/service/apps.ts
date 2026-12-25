@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { callerKey, callerOfScope, notInApp, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp } from '../browser/app-call.js'
+import { callerKey, callerOfScope, notInApp, scopeOf, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp, type KeptTabs } from '../browser/app-call.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Caller } from '../browser/host.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
@@ -29,6 +29,8 @@ export interface AppsDeps {
   may(device: string | undefined, project: string): Promise<boolean>
   /** Whether both devices are one person's: the sign-ins of an app's tabs are theirs alone. */
   same(device: string | undefined, viewer: string | undefined): boolean
+  /** Whether the machine has the project's sessions. */
+  works(machine: string, project: string): Promise<boolean>
   /** A kept secret for a tab of a session (`docs/browser/secrets.md`). */
   secret(ask: Extract<AppUp, { kind: 'secret' }>): Promise<SecretAnswer>
   /** `cards()` changed. */
@@ -88,7 +90,7 @@ export class Apps {
     app.line?.close()
     app.line = line
     app.live = live
-    line.send({ kind: 'hello', fresh })
+    line.send({ kind: 'hello', fresh, keeps: true })
     for (const each of app.waiting.splice(0)) line.send(each)
     const joined = app
     return () => {
@@ -112,6 +114,9 @@ export class Apps {
       }
       case 'answer':
         app.calls.get(up.id)?.done(up)
+        return true
+      case 'tabs':
+        void this.kept(app, up.tabs)
         return true
       case 'cards':
         app.cards = up.cards.filter((card) => [...app.callers].some((each) => each.endsWith(`\0${card.project}/${card.task ?? card.chat ?? ''}`)))
@@ -138,20 +143,20 @@ export class Apps {
     return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files, ...(ask.here !== undefined && { here: ask.here }) })
   }
 
-  /** The person takes a tab of the machine into their app ("Open here"). */
-  async move(machine: string, { app: id, scope, name, left, here }: AppMove): Promise<AppAnswer> {
+  /** The person takes a tab of the machine into their app ("Open here"), or opens a new one there. */
+  async move(machine: string, { app: id, scope, name, left, lasts, here }: AppMove): Promise<AppAnswer> {
     const caller = callerOfScope(scope)
     const key = `${machine}\0${callerKey(caller)}`
     const app = this.apps.get(id)
     if (app === undefined || !(await this.deps.may(app.device, caller.project))) return { at: 'machine', why: 'away', tabs: this.namesOf(key) }
-    return this.run(app, key, machine, scope, { kind: 'move', name, left, ...(here !== undefined && { here }) })
+    return this.run(app, key, machine, scope, { kind: 'move', name, left, ...(lasts === true && { lasts }), ...(here !== undefined && { here }) })
   }
 
   /** The person closes a tab of an app from elsewhere; `false` — it stands in none. */
   closeFor(machine: string, { name, ...caller }: TabTarget): boolean {
     const app = this.tabs.get(`${machine}\0${callerKey(caller)}`)?.get(name)
     if (app === undefined) return false
-    this.say(this.apps.get(app), { kind: 'close', machine, scope: { project: caller.project, task: caller.task ?? null, ...(caller.chat !== undefined && { chat: caller.chat }) }, name })
+    this.say(this.apps.get(app), { kind: 'close', machine, scope: scopeOf(caller), name })
     return true
   }
 
@@ -166,12 +171,23 @@ export class Apps {
     return this.tabs.get(`${machine}\0${callerKey(caller)}`)?.has(name) === true
   }
 
+  /** The names of the caller's tabs in the apps. */
+  names(machine: string, caller: Caller): string[] {
+    return this.namesOf(`${machine}\0${callerKey(caller)}`)
+  }
+
+  /** Whether the tab stands in another app than `id`; one that is away may have quit, and its name is free. */
+  holdsBeside(id: string, machine: string, { name, ...caller }: TabTarget): boolean {
+    const holder = this.tabs.get(`${machine}\0${callerKey(caller)}`)?.get(name)
+    return holder !== undefined && holder !== id && this.apps.get(holder)?.line !== undefined
+  }
+
   /** The tab that stands in an app, for the person of that app elsewhere; `undefined` — it is not for this one, or the app cannot show it. */
   tabFor(machine: string, { name, ...caller }: TabTarget, viewer: string | undefined): { app: string; open(sink: TabSink, cast?: Cast): Promise<TabChannel> } | undefined {
     const key = `${machine}\0${callerKey(caller)}`
     const app = this.apps.get(this.tabs.get(key)?.get(name) ?? '')
     if (app === undefined || !app.live || !this.deps.same(app.device, viewer)) return undefined
-    const scope: TasksScope = { project: caller.project, task: caller.task ?? null, ...(caller.chat !== undefined && { chat: caller.chat }) }
+    const scope = scopeOf(caller)
     return {
       app: app.id,
       open: (sink, cast) =>
@@ -248,6 +264,20 @@ export class Apps {
     if (tabs.size === 0) this.tabs.delete(key)
     else this.tabs.set(key, tabs)
     return { at: 'app', reply: told.reply, tabs: [...tabs.keys()], files: told.files }
+  }
+
+  /** The tabs the person opened go on where this hub, or an app away for long, had lost them. An app's word on whose they are is checked: they lead to a machine's `localhost`. */
+  private async kept(app: App, tabs: readonly KeptTabs[]): Promise<void> {
+    for (const { machine, scope, names } of tabs) {
+      const caller = callerOfScope(scope)
+      if (!(await this.deps.works(machine, caller.project)) || !(await this.deps.may(app.device, caller.project)) || this.apps.get(app.id) !== app) continue
+      const key = `${machine}\0${callerKey(caller)}`
+      app.callers.add(key)
+      const known = this.tabs.get(key) ?? new Map<string, string>()
+      for (const name of names) if (!known.has(name)) known.set(name, app.id)
+      if (known.size > 0) this.tabs.set(key, known)
+      this.say(app, { kind: 'rules', machine, project: caller.project, ...this.deps.rulesOf(caller.project) })
+    }
   }
 
   private async list(key: string, machine: string, ask: AppAsk, ids: string[]): Promise<AppAnswer> {

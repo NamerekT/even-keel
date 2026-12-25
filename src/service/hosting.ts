@@ -729,7 +729,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         return { ...taskFileOf(sessionId, file, signal)!, name }
       },
       show: (sessionId, file) => ctx.machineLink.showFile(sessionId, file),
-      open: (sessionId, name, url) => ctx.machineLink.openTab(sessionId, name, url),
+      open: (sessionId, name, url, into) => ctx.machineLink.openTab(sessionId, name, url, into),
       close: (sessionId, name) => ctx.machineLink.closeTab(sessionId, name),
       install: (sessionId) => ctx.machineLink.installBrowser(sessionId),
     },

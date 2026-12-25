@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
-import type { AppDown, AppUp } from './browser/app-call.js'
+import type { AppDown, AppUp, KeptTabs } from './browser/app-call.js'
 import { MAX_RECORD_BYTES } from './browser/live.js'
 import { acceptTunnel, asksTunnel, refuseTunnel } from './browser/tunnel.js'
 import type { EventHub } from './events.js'
@@ -41,7 +41,7 @@ export interface AppRoutes {
   live(app: string, device: string | undefined): { door: TabDoor; machine: string } | undefined
 }
 
-const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret'])
+const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret', 'tabs'])
 
 function upOf(body: Record<string, unknown>): AppUp {
   const { kind } = body
@@ -50,6 +50,7 @@ function upOf(body: Record<string, unknown>): AppUp {
     && (kind !== 'presence' || (typeof body.idleMs === 'number' && Array.isArray(body.chats)))
     && (kind !== 'answer' || (typeof body.id === 'string' && Array.isArray(body.tabs) && Array.isArray(body.files)))
     && (kind !== 'cards' || Array.isArray(body.cards))
+    && (kind !== 'tabs' || (Array.isArray(body.tabs) && body.tabs.every((each: Partial<KeptTabs> | null) => typeof each?.machine === 'string' && typeof each.scope?.project === 'string' && Array.isArray(each.names))))
     && (kind !== 'secret' || ['id', 'machine', 'project', 'name', 'origin'].every((field) => typeof body[field] === 'string'))
   if (!whole) throw fail('request.required', { field: 'kind' })
   return body as unknown as AppUp

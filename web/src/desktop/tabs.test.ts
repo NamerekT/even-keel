@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TabWatchState } from '../live/tab.js'
 import type { AppTabNews, AppTabs } from './bridge.js'
-import { hearAppTab, newAppTab, watchAppTab } from './tabs.js'
+import { hearAppTab, watchAppTab } from './tabs.js'
 
 const PAGE = { url: 'https://example.com/', title: 'Example', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [], tabs: [] }
 const page: AppTabNews = { kind: 'page', page: PAGE, size: { width: 800, height: 600 } }
@@ -25,7 +25,7 @@ function watched() {
   const told: unknown[] = []
   const states: TabWatchState[] = []
   const watch = watchAppTab(tabs, {
-    project: 'p-1', url: 'https://example.com/', tab: 'app:1',
+    project: 'p-1', tab: 'app:1',
     onFrame: (frame) => void told.push(['frame', frame.info.width, frame.info.height]),
     onPage: (now) => void told.push(['page', now.title]),
     onFiles: ({ ask, saved }) => void told.push(['files', ask, ...saved.map(({ name }) => name)]),
@@ -38,7 +38,7 @@ function watched() {
 describe('watching a tab of the app', () => {
   it('opens it, and is live at once', () => {
     const { did, states } = watched()
-    expect(did).toEqual(['listens', 'open [{"id":"app:1","project":"p-1","url":"https://example.com/"}]'])
+    expect(did).toEqual(['listens', 'open [{"id":"app:1","project":"p-1","url":""}]'])
     expect(states).toEqual([{ at: 'live' }])
   })
 
@@ -93,10 +93,4 @@ it('listens to the app once, however many tabs there are', () => {
   tell('app:1', { kind: 'leave' })
   expect(did).toEqual(['listens'])
   expect(heard).toEqual(['first', 'second', 'second'])
-})
-
-it('names every new tab anew, as the app takes it', () => {
-  const [one, two] = [newAppTab(), newAppTab()]
-  expect(one).toMatch(/^app:[\w-]{8,64}$/)
-  expect(one).not.toBe(two)
 })

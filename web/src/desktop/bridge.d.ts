@@ -35,12 +35,12 @@ export interface AppAnswer {
   notification: AppNotification
 }
 
-/** A tab of the desktop app itself, a native view the page leaves room for (`docs/desktop/tabs.md`). `id` — the page's own, for good. */
+/** A session's tab in the desktop app, a native view the page leaves room for (`docs/desktop/tabs.md`). `id` — as `agentTabId` makes it. */
 export interface AppTab {
   id: string
   /** The project's GUID: its sign-ins are apart from another project's. */
   project: string
-  /** Opened when the app has no such tab yet; empty — an empty tab. */
+  /** For an app from before BTN-2473, which made a tab of its own here; empty now. */
   url: string
 }
 
@@ -82,7 +82,7 @@ export type AppTabNews =
 
 /** Every box is in the CSS pixels of the hub's page. */
 export interface AppTabs {
-  /** Tells the tab's state at once, and makes the tab first when there is none. */
+  /** Tells the tab's state at once; `gone` when there is none. */
   open(tab: AppTab): void
   input(id: string, input: TabInput): void
   /** Where the tab stands; `null` — it is not on view, and lives on. */

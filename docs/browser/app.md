@@ -1,6 +1,6 @@
 # A session's tab in the desktop app
 
-A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same eight tools with the same answers ([browser.md](../browser.md)). The person's own tabs of the app, which no agent reaches, are in [`desktop/tabs.md`](../desktop/tabs.md).
+A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same eight tools with the same answers ([browser.md](../browser.md)). A tab the person opened there with `+` is such a tab too, from its first moment (BTN-2473). The view itself, whose tab it is and what a site may do are in [`desktop/tabs.md`](../desktop/tabs.md).
 
 - [Where a tab opens](#where-a-tab-opens)
 - [The way of a call](#the-way-of-a-call)
@@ -25,7 +25,7 @@ A tab of a session may stand in the person's desktop app instead of the headless
 | `app` | an app is connected, its computer awake and unlocked |
 | `machine` | never |
 
-- **The other tools go where the tab of that name lives.** `tab_list` names the tabs of both places. `tab_grid` always works on the machine.
+- **The other tools go where the tab of that name lives.** `tab_list` names the tabs of both places, and a call to a tab the machine knows nothing of asks the hub: the person may have opened it in the app a moment ago. `tab_grid` always works on the machine.
 - **Two computers with the app**: the one whose person touched the mouse or the keyboard last, a locked one after the others (`Apps.nearest`). An app counts only if the person of its device may work in the project.
 - **Presence** (`desktop/src/presence.ts`): the app tells the hub of what changes the answer, and once a minute while the person is there. The page tells the app which chats are open (`useOpenChat`). Lock and sleep come from Electron's `powerMonitor`; the lock events exist on Windows and macOS only.
 
@@ -48,7 +48,7 @@ What goes along with it:
 - **A line broken for up to 15 s** (`BACK_MS`) loses nothing: what the hub says meanwhile waits for it.
 - **Longer, or the app is closed**: the call in the middle is answered as lost. The agent is told that what the call did is not known, that it was not repeated, that the tab is gone and how to open its address on the machine.
 - **A call is never sent twice**, by any part of the way.
-- An app that comes back later than that is told so (`hello` with `fresh`) and closes the tabs of the sessions it still has. So does a change of the hub's address.
+- An app that comes back later than that is told so (`hello` with `fresh`) and closes the tabs the agents opened. Those the person opened go on, and the app names them to the hub ([`tabs.md`](../desktop/tabs.md#whose-tab-it-is)); a hub from before BTN-2473 does not take them (`hello` without `keeps`), and they close too. A change of the hub's address closes all of them.
 
 ## Open here
 
@@ -63,15 +63,17 @@ The button **Open here** over a tab of the machine moves it into the app that sh
 
 The dev server stands on the session's machine, so `localhost` in such a tab has to lead there, a WebSocket of its hot reload too.
 
-- Each project has a store of sign-ins per machine (`SiteSessions`), since two machines may have different sites on one port. A proxy in Electron is set for a whole store, not for a tab.
-- The proxy of that store (`LocalProxy`, `src/browser/local-proxy.ts`) listens on this computer and asks for a password only the app knows. `<-loopback>` in the bypass list is what makes Chromium give it `localhost`; with a PAC file that rule does nothing. All other sites open directly.
-- From the proxy one tunnel, HTTP/2 over a connection taken over by `Upgrade` (`src/browser/tunnel.ts`), goes to the hub and on to the machine ([`machines/link.md`](../machines/link.md)). The hub only joins two sockets.
+- A project has one store of sign-ins for all its machines (`SiteSessions`), and a proxy in Electron is set for a whole store, not for a tab. So the proxy of the store (`LocalProxy`, `src/browser/local-proxy.ts`) tells by the request whose `localhost` it is for: the app puts the machine of the tab on each one (`MACHINE_HEADER`), and the header ends at the proxy.
+- What cannot say its machine goes to the one whose tab asked that address last: HTTPS, where the proxy sees no header, and a service worker. An encrypted connection the browser keeps for one machine is closed when a tab of another asks the same address.
+- **Two machines with one port have one `localhost`** for the cookies and the storage, as two sites on one computer do. Their answers are kept apart in the browser's cache (`vary`).
+- The proxy listens on this computer and asks for a password only the app knows. `<-loopback>` in the bypass list is what makes Chromium give it `localhost`; with a PAC file that rule does nothing. All other sites open directly.
+- From the proxy one tunnel a machine, HTTP/2 over a connection taken over by `Upgrade` (`src/browser/tunnel.ts`), goes to the hub and on to the machine ([`machines/link.md`](../machines/link.md)). The hub only joins two sockets.
 - **At the machine** `serveLocal` (`local-door.ts`) opens its own loopback and nothing else; Even Keel's ports are closed there as they are to the browser on it.
 - `0.0.0.0` and other names of "this computer" that Chromium does not give to the proxy are refused in the app: they would open the person's computer.
 
 ## The bridge to one tab
 
-Playwright drives the tab through `BrowserBridge` (`src/browser/bridge.ts`), handed to `connectOverCDP` as an object: there is no port to find. The bridge answers for the browser by itself and passes on only the pages the app gave it, each through its own `webContents.debugger`. The hub's page and the person's tabs do not exist for it.
+Playwright drives the tab through `BrowserBridge` (`src/browser/bridge.ts`), handed to `connectOverCDP` as an object: there is no port to find. The bridge answers for the browser by itself and passes on only the pages the app gave it, each through its own `webContents.debugger`. The hub's page and the tabs of other sessions do not exist for it.
 
 ## Two pairs of hands
 
@@ -80,7 +82,7 @@ Who drives the tab is decided as on the machine ([live.md](live.md#who-drives-th
 - The agent's pointer is drawn in the site while it works, and is taken out for its pictures. It has no label of the step, unlike the one on the page.
 - The agent's clicks and typing leave the keyboard where the person has it, in the chat.
 - A file field pressed by the person opens the system's dialog, not the card of the panel.
-- What a site may use ([`tabs.md`](../desktop/tabs.md#what-a-site-may-do)) is answered once a project, for the person's tabs and the sessions'. A `mailto:` or `tel:` link opens only on the person's own press.
+- What a site may use ([`tabs.md`](../desktop/tabs.md#what-a-site-may-do)) is answered once a project, for all its tabs. A `mailto:` or `tel:` link opens only on the person's own press.
 
 ## Out of sight
 
@@ -98,7 +100,7 @@ In a browser or on a phone the person of that app sees the tab live and works in
 - **The files the page gave** are on the app's computer and are not offered elsewhere.
 - **The marks of a chat** are kept apart by who watches (`Places`), so one who leaves takes only their own.
 - **While a picture of the tab goes elsewhere** the agent's pointer and the marks are not drawn in the site; the mirror needs no pictures for most pages, and then they stay.
-- **The theme** ([live.md](live.md#the-theme)). A tab of the app follows the app: its page tells the choice (`evenKeelApp.theme`, the ability `theme`) and the app sets `nativeTheme.themeSource`, for the sessions' tabs and the person's own alike. Only a tab out of sight takes the theme of who watches it elsewhere (`BrowsersDeps.paints`), and drops it on coming back into view; parked again, it has the app's until that viewer switches or another comes.
+- **The theme** ([live.md](live.md#the-theme)). A tab of the app follows the app: its page tells the choice (`evenKeelApp.theme`, the ability `theme`) and the app sets `nativeTheme.themeSource`, for all its tabs. Only a tab out of sight takes the theme of who watches it elsewhere (`BrowsersDeps.paints`), and drops it on coming back into view; parked again, it has the app's until that viewer switches or another comes.
 
 ## What stands where
 

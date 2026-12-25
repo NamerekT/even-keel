@@ -169,6 +169,61 @@ describe('BrowserRoad', () => {
     expect([...road.callers()]).toEqual([])
   })
 
+  describe('a tab the person opens in their app (BTN-2473)', () => {
+    const WHO = { project: 'p1', task: 'ABC-1' }
+    const open = (name = '', url: string | null = 'https://example.com/', taken: string[] = []) => road.openFor({ ...WHO, name }, url, { app: 'app-1', taken })
+
+    it('goes to the app at once with its address alone, and the agent drives it there', async () => {
+      answers.push(inApp('', ['tab']))
+      expect(await open()).toBe('tab')
+      expect(asked.shift()).toEqual({ app: 'app-1', scope: SCOPE, name: 'tab', left: { url: 'https://example.com/', cookies: [], storage: {} }, lasts: true })
+      answers.push(inApp('changed', ['tab']))
+      expect(await said(call('tab_act', { tab: 'tab', steps: [{ do: 'back' }] }))).toBe('changed')
+      expect(local).toEqual([])
+    })
+
+    it('takes a name that is free on the machine, in the app and at the hub', async () => {
+      here.add('tab')
+      await openInApp('tab-2')
+      answers.push(inApp('', ['tab-2', 'tab-4']))
+      expect(await open('', null, ['tab-3'])).toBe('tab-4')
+      answers.push(inApp('', ['tab-2']))
+      expect(await open('tab-2')).toBe('tab-2')
+    })
+
+    it('stands on this machine under the same free name when the app is away', async () => {
+      answers.push({ at: 'machine', why: 'away', tabs: [] })
+      expect(await open('', null, ['tab'])).toBe('tab-2')
+      expect(here).toEqual(new Set(['tab-2']))
+    })
+
+    it('says why the app did not open it', async () => {
+      const reply = { notice: { code: 'browser.tabsFull', params: { limit: 8 } } }
+      answers.push({ at: 'app', reply, tabs: [], files: [] })
+      await expect(open()).rejects.toMatchObject({ notice: { code: 'browser.tabsFull' } })
+      answers.push({ at: 'app', reply: {}, tabs: [], files: [] })
+      await expect(open()).rejects.toMatchObject({ notice: { code: 'browser.tabNotOpened' } })
+      expect(here).toEqual(new Set())
+    })
+  })
+
+  it('finds a tab in the app that this machine has not heard of, in the list and by a call (BTN-2473)', async () => {
+    answers.push(inApp('data\ntab — A', ['tab']))
+    expect(await said(call('tab_list'))).toContain("tab — A (in the user's desktop app)")
+    here.add('main')
+    answers.push(inApp('the page', ['tab-2']))
+    expect(await said(call('tab_look', { tab: 'tab-2' }))).toBe('the page')
+    expect(asked.at(-1)).toMatchObject({ want: 'known' })
+  })
+
+  it('asks the hub nothing about a tab of this machine, and leaves an unknown one to its browser (BTN-2473)', async () => {
+    here.add('main')
+    expect(await said(call('tab_look'))).toBe('here: tab_look main')
+    expect(asked).toEqual([])
+    answers.push({ at: 'machine', why: 'away', tabs: [] })
+    expect(await said(call('tab_look', { tab: 'nowhere' }))).toBe('here: tab_look nowhere')
+  })
+
   it('knows its tabs in the app after the hub was away for a moment', async () => {
     await openInApp()
     answers.push(undefined, inApp('changed'))

@@ -1,6 +1,6 @@
-# The app's own tabs
+# The app's tabs
 
-In the desktop app a person's tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars, downloads and file choices are the system's. The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
+In the desktop app a tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars, downloads and file choices are the system's. The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
 
 - [Whose tab it is](#whose-tab-it-is)
 - [The parts](#the-parts)
@@ -13,11 +13,13 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 
 ## Whose tab it is
 
-- **The `+` of the panel** makes a tab of the app when the page finds the ability `tabs` (`appTabs`). A tab of the agent is one from the session's machine until it is opened or moved here ([`browser/app.md`](../browser/app.md), BTN-2365); the files of the chat always are. An app without `tabs` shows everything as a browser does.
-- **The tab belongs to the app**, not to the page: it lives by its id, `app:` and random letters (`newAppTab`), which the strip keeps as its `ref`. A page loaded anew, by a new build of the hub too, asks to `open` the id it knows, and the app tells the state of the tab it has: the site is not loaded again and keeps its scroll.
-- **After a restart of the app** there is no such tab, and it opens at the address the page remembers (`ChatTab.url`).
-- **Out of sight it lives on**: another tab, a closed panel, a closed chat. Past 20 tabs the longest hidden one is closed (`toForget`), and its next showing opens it by its last address.
-- **The agent does not reach it**, unlike its own tab in the app: the bridge of its code is given only pages made for its session. A remark to a place of such a tab says so in its note (`PERSONS_TAB`) in place of a tab's name.
+Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_list` and drives it with the same tools, and the agent of another chat does not. How the agent works in it is in [`browser/app.md`](../browser/app.md).
+
+- **The `+` of the panel** opens a tab in the app when the page finds the ability `agentTabs`; in an older app and in a browser it opens on the session's machine. The page asks the hub (`POST /api/tab/open` with `app`), the hub the machine, and the machine the app, by the road of "Open here" (`BrowserRoad.openFor`). So the tab has the session's name from its first moment, and nothing is handed over later. With the `browser` package off it works the same: the agent then has no tools for it.
+- **What the person opened lasts** (`Tab.lasts`), with the windows its site opens. It is not closed for being idle. When the hub starts anew, the app keeps such tabs and names them to it (`AppUp` `tabs`); the hub checks that the project and the machine are the app's to use (`Apps.kept`). The agent's own tabs end there.
+- **After a restart of the app** the tab opens by itself at the address the page remembers (`ChatTab.app`, `ChatTab.url`), under the same name. A tab the strip keeps from an app before BTN-2473 (`app:…`) gets a name of the session the same way.
+- **The page finds a tab by its id** (`agentTabId`). A page loaded anew, by a new build of the hub too, asks to `open` it, and the app tells the state of the tab it has: the site is not loaded again and keeps its scroll. A page alone never makes a tab.
+- **Limits**: 8 tabs a chat, as in a browser, and 20 of the person's in the whole app. Past that the longest hidden one is closed (`toForget`), and its next showing opens it by its last address. Out of sight a tab lives on: behind another one, in a closed panel or a closed chat.
 - **Another hub** in the app's settings closes them all.
 
 ## The parts
@@ -26,6 +28,7 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 | --- | --- |
 | `site-tabs.ts` | `SiteTabs`: every tab, popups, the pages' IPC |
 | `site-sessions.ts` | `SiteSessions`: the stores of sign-ins of the projects, the closed addresses, signing out |
+| `old-stores.ts` | brings the sign-ins of earlier versions into the project's one store |
 | `site-tab.ts` | `SiteTab`: one site in a view, its state told as a watched tab of a session is, its places and pictures |
 | `stage.ts` | `Stage`: the hub's page and the tab on view in one window, which of them is on top, the mouse and the focus between them |
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
@@ -41,7 +44,7 @@ In the desktop app a person's tab in the chat's side panel is a real browser vie
 | `desktop/cover.ts` | what of the page stands over the tab |
 | `pages/NativePicture.tsx` | the tab's place, in the stead of `LivePicture` |
 
-The app takes `src/browser/` for the inputs, the closed addresses, the hidden passwords and the places, so that a tab behaves the same on both sides. For the sessions' tabs it brings the browser's code whole, with the packages it needs (`files` in `electron-builder.yml`). `bridge.d.ts` alone may import neither `live.ts` nor `src/notice/`, for the page is checked without Node's types: hence `tab-input.ts` and `page-shape.ts` apart from `live.ts`, and `app-name.ts` apart from `app-call.ts`.
+The app takes `src/browser/` for the inputs, the closed addresses, the hidden passwords and the places, so that a tab behaves the same on both sides. It brings the browser's code whole, with the packages it needs (`files` in `electron-builder.yml`). `bridge.d.ts` alone may import neither `live.ts` nor `src/notice/`, for the page is checked without Node's types: hence `tab-input.ts` and `page-shape.ts` apart from `live.ts`, and `app-name.ts` apart from `app-call.ts`.
 
 ## Over the tab and under it
 
@@ -67,7 +70,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 
 ## What a site may do
 
-- **Sign-ins** are kept on the disk, a store for each project (`persist:site-<GUID>`), apart from the hub's page and from the person's browser. "Sign out of every site" forgets those of one project: its tabs are taken to an empty page first, or they would write their data back, and then opened anew without a way back.
+- **Sign-ins** are kept on the disk, one store for each project (`persist:site-<GUID>`), whoever opened the tab and whatever machine its session is on, apart from the hub's page and from the person's browser. Before BTN-2473 the agents' tabs had a store for each machine (`…--<hash>`). The first use of the project brings their cookies and local storage over, only for the sites with no cookie here yet, and an old store is deleted at the start after that (`old-stores.ts`). "Sign out of every site" forgets those of one project: its tabs are taken to an empty page first, or they would write their data back, and then opened anew without a way back.
 - **Closed addresses** are the ones of a session's browser (`Addresses`): Even Keel itself, a cloud's metadata, files. They are refused for every request of a site, not only for the address typed.
 - **Permissions without a question** (`siteMayUse`): full screen, the pointer lock and writing to the clipboard. Notifications, a picture of the screen and all the rest are refused, without a question too.
 - **Camera, microphone and location** are asked about in a dialog of the app (BTN-2416); Enter and Escape both deny. The answer, a refusal too, is kept for the site in its project until it is changed or "Sign out of every site".
@@ -75,9 +78,10 @@ A view of Electron lies over the whole page or under the whole page, never betwe
   - Only what has no answer yet is asked: a site with the microphone allowed that wants both is asked about the camera alone. When one of the two is denied already, the request is refused without a question.
   - A site inside another site has an answer of its own (`siteKey`), and the question names both.
   - The question waits until the person sees the tab: not for one behind another tab or in a window in the tray. If the tab closes or goes to another site meanwhile, the site is refused and nothing is kept. Questions come one at a time.
-- **A popup** is a tab beside its site, at most 8 from one, and keeps `window.opener`: sign-ins in a window need it. One that closes itself leaves the strip.
+- **A popup** is a tab beside its site, one of the chat's 8, and keeps `window.opener`: sign-ins in a window need it. One that closes itself leaves the strip.
 - **Links of other programs**: only `mailto:` and `tel:` are handed to the system.
-- **`beforeunload`** asks in a dialog of the app.
+- **Downloads.** What the person's press downloads in a tab they opened is the system's usual download. What the agent's step downloads, and anything in a tab the agent opened, goes to the session's `.temp/downloads/` and into the row under the page ([files.md](../browser/files.md#a-page-gives-a-file)). The last to do something in the page decides (`AgentSide.last`).
+- **`alert`, `confirm` and `beforeunload`** ask the person in a dialog of the app when it was their press (`AgentSide.byPerson`), and the agent's next answer says what they chose. At the agent's step nobody is asked, as on its machine. A `prompt` gets no answer from either: the system has no dialog for a text.
 - **The user agent** is a plain Chromium's (`siteAgent`): some sign-ins refuse Electron's.
 - **Passkeys** (BTN-2446): the site's button opens the system's window, and the person confirms, in a session's tab too. The quiet request at load (`mediation: 'conditional'`), which in Chrome only hints at a passkey in the login field, is answered as not there (`isConditionalMediationAvailable`, `conditionalGet`), and one asked all the same waits until the site aborts it. Electron says it can and opens the window by itself instead, and the button then fails. The answers are changed by the preload `site.cts`, the only code of ours in the site's own world.
 
@@ -87,6 +91,8 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **Chromium cuts no hole in a `::backdrop` with a `backdrop-filter`**, so the blur behind the chat's window is off while such a tab is on view.
 - **A new part of the panel around the tab needs a background of its own**: the panel is transparent while such a tab is on view, and the page under the chat shows through the part. Add it to the list at `[data-app-tab]` in `liveTab.css`.
 - **Adding a view again draws it anew** for a frame, so `Stage` touches only the view that changes its place.
+- **With `disableDialogs` Electron answers a site's dialog "no" at once**, before the person can. So `AgentSide` takes its listener `-run-dialog` away, an inner event of Electron, and the browser's code answers through the debugger. `beforeunload` goes another way: Electron wants its answer in the event itself, hence the dialog that blocks (`AgentSide.leaves`).
+- **A navigation the person refused never ends** for Playwright: `Person.stays` lets the input behind it go on.
 - **`focusOnNavigation` must be off**, or every navigation of a site takes the keyboard out of the chat.
 - **The view's background is white**, not transparent: a site with no colour of its own expects it.
 - **Docked developer tools would take the view's room**, so they open in a window.
@@ -98,4 +104,4 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 
 ## Seeing it
 
-`npm run dev:fake`, then `npm run desktop -- http://localhost:5173` and a chat with its side panel, such as `/p/ABC?panel=live#ABC-5`: `+` makes a real tab over the fake data. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).
+A tab needs a running hub with a session: `npm run desktop -- <the hub's address>`, a chat with its side panel and `+`. Over `npm run dev:fake` the app shows the made-up tab, as a browser does. `desktop/src/person-tabs.test.ts` and `agent-seen.test.ts` run the tabs in the real Electron with a script in the place of the hub, on Linux under `xvfb-run`. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).

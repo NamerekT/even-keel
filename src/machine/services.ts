@@ -1,4 +1,5 @@
 import type { ConsentAnswer } from '../browser/consents.js'
+import type { IntoApp } from '../browser/road.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
@@ -338,8 +339,8 @@ export interface MachineBrowser {
   download(tab: TabTarget, id: string, signal?: AbortSignal): Promise<{ name: string; file: CarriedFile }>
   /** Opens a page file of the session's folder in a tab of the session (BTN-2211), whatever `tab.name` says; the tab's name. */
   show(tab: TabTarget, file: string): Promise<string>
-  /** Opens a tab for the person (BTN-2221), an empty one without `url`; an empty `tab.name` — a new one. The tab's name. */
-  openTab(tab: TabTarget, url: string | null): Promise<string>
+  /** Opens a tab for the person (BTN-2221), an empty one without `url`; an empty `tab.name` — a new one; `into` — in their desktop app. The tab's name. */
+  openTab(tab: TabTarget, url: string | null, into?: IntoApp): Promise<string>
   /** Closes a tab for the person (BTN-2390); one that is gone already is no failure. */
   closeTab(tab: TabTarget): Promise<void>
   /** Brings the browser itself to the machine, in the background: `openTab` says how it goes. */

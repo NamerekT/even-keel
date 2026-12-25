@@ -1,6 +1,6 @@
 import { useContext, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
-import { appTabs } from '../desktop/tabs.js'
+import { agentTabs } from '../desktop/agentTabs.js'
 import { say, t } from '../i18n/index.js'
 import { isCoarsePointer, useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
@@ -46,7 +46,7 @@ function Site({ panel, host, packages }: { panel: ChatPanelState; host: TabHostS
   const { state } = useLive()
   const text = t.session.chat.beside.start
   const { session, project, onHub } = host
-  const inApp = project !== undefined && appTabs() !== null
+  const inApp = project !== undefined && agentTabs() !== null
   const found = browserPackage(state?.packages, project)
   const off = found !== null && !found.enabled && packages?.[found.name] !== true
   // The state tells of the hub's own machine; what another one lacks its tab says itself.
@@ -77,7 +77,7 @@ function Address({ panel, host }: { panel: ChatPanelState; host: TabHostState })
     const wanted = url.trim()
     if (wanted === '' || busy) return
     setBusy(true)
-    const tab = await newTab(host.session, panel.tabs, words.untitled, wanted, host.project)
+    const tab = await newTab(host, panel.tabs, words.untitled, wanted)
     setBusy(false)
     if (panel.isOf(host.chat)) panel.open(tab)
   }

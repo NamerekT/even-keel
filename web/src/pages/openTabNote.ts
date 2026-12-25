@@ -1,7 +1,7 @@
 import { useContext } from 'react'
 import { withOpenTab } from '../../../src/sessions/quote-note.js'
 import { ChatPlacesLink } from './chatPlaces.js'
-import { isAppTab, tabId, type ChatTab } from './chatTabs.js'
+import { tabId, type ChatTab } from './chatTabs.js'
 import { isAgents } from './openedFiles.js'
 
 /**
@@ -35,15 +35,7 @@ function toldOf(store: Kept | null): Told[] {
   }
 }
 
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).host
-  } catch {
-    return ''
-  }
-}
-
-/** The tab as the agent knows it. Of the person's own page in the desktop app it gets the title and the site, not the address. */
+/** The tab as the agent knows it. */
 export function openTabWords({ kind, ref, title, url = '', path, file, media = [] }: ChatTab): string {
   if (kind === 'file' || file !== undefined) return `the file ${file?.path ?? path ?? title}`
   if (kind === 'media') {
@@ -51,8 +43,7 @@ export function openTabWords({ kind, ref, title, url = '', path, file, media = [
     return media.length === 1 ? `the ${media[0]!.kind === 'video' ? 'video' : 'picture'} ${names}` : `${media.length} pictures: ${names}${media.length > NAMED ? '…' : ''}`
   }
   const named = title === '' ? 'a page' : `the page "${title}"`
-  const at = isAppTab(ref) ? hostOf(url) : url
-  return `${named}${at === '' ? '' : `, ${at}`}, ${isAppTab(ref) ? "the person's own tab" : `tab ${ref} of your browser`}`
+  return `${named}${url === '' ? '' : `, ${url}`}, tab ${ref} of your browser`
 }
 
 export interface OpenTabNote {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CDPSession, Frame, Locator, Page, Request } from 'playwright-core'
+import type { CDPSession, Dialog, Frame, Locator, Page, Request } from 'playwright-core'
 import { readAddress } from './address.js'
 import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
@@ -118,6 +118,10 @@ export class Tab {
   readonly id = randomUUID()
   /** `OpenTab.opener`. */
   openedBy: OpenTab['opener'] = null
+  /** The person opened it for themselves too, in the desktop app: only they or the agent close it. */
+  lasts = false
+  /** Asks the person at the tab what the page's dialog asks; `undefined` — nobody is there to ask. */
+  asks: ((type: string, message: string) => Promise<boolean> | undefined) | undefined
   usedAt = Date.now()
   /** Channels open on it (`Browsers.watch`). */
   watchers = 0
@@ -169,11 +173,7 @@ export class Tab {
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) this.error(`console error: ${message.text()}`)
     })
     page.on('pageerror', (error) => this.error(`page error: ${error.message}`))
-    page.on('dialog', (dialog) => {
-      const leaving = dialog.type() === 'beforeunload'
-      if (!leaving) this.note(`${dialog.type()} dialog dismissed: ${JSON.stringify(dialog.message())}`)
-      void (leaving ? dialog.accept() : dialog.dismiss()).catch(() => {})
-    })
+    page.on('dialog', (dialog) => void this.answer(dialog))
     this.files = new TabFiles(page, guard, files)
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
@@ -183,6 +183,16 @@ export class Tab {
       this.broken = true
       this.drive.close()
     })
+  }
+
+  private async answer(dialog: Dialog): Promise<void> {
+    const [type, said] = [dialog.type(), JSON.stringify(dialog.message())]
+    const leaving = type === 'beforeunload'
+    const asked = this.asks?.(type, dialog.message())
+    const yes = asked === undefined ? leaving : await asked.catch(() => leaving)
+    if (!leaving) this.note(asked === undefined ? `${type} dialog dismissed: ${said}` : `the person answered a ${type} dialog with ${yes ? 'OK' : 'Cancel'}: ${said}`)
+    if (leaving && !yes) this.person.stays()
+    await (yes ? dialog.accept() : dialog.dismiss()).catch(() => {})
   }
 
   /** `prefers-color-scheme` of the site, without a reload; `null` — back to the browser's own. */

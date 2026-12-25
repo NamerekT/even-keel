@@ -4,10 +4,11 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { BrowserContext } from 'playwright-core'
 import { Addresses, isLoopbackAddress, isLoopbackIp, thisMachine, type Places } from '../../src/browser/addresses.js'
-import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppDown, type AppHere, type AppRules, type AppUp, type CallFile, type Message } from '../../src/browser/app-call.js'
+import { callerKey, callerOfScope, CARRIED_LIMIT, scopeOf, textOfReply, toolReply, withTexts, type AppDown, type AppHere, type AppRules, type AppUp, type CallFile, type KeptTabs, type Message } from '../../src/browser/app-call.js'
 import { agentTabId } from '../../src/browser/app-name.js'
 import { asksOf } from '../../src/browser/asks.js'
 import { isInside } from '../../src/browser/folder.js'
+import { NoticeError } from '../../src/notice/notice.js'
 import { Browsers, type Caller } from '../../src/browser/host.js'
 import type { TabSink } from '../../src/browser/live.js'
 import type { OwnerTabs } from '../../src/browser/owner-tabs.js'
@@ -74,6 +75,7 @@ interface Machine {
 }
 
 interface Whose {
+  caller: Caller
   folder: string
   tabs: OwnerTabs | undefined
   /** At work now. */
@@ -109,7 +111,7 @@ export function appAddresses(closed: () => readonly string[], here: () => AppHer
 }
 
 /** What Chromium itself takes for this computer, and so gives to the proxy (`<-loopback>`). */
-const isLed = (host: string): boolean => host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)
+export const isLed = (host: string): boolean => host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)
 
 /** The newest stand last: what is one for all projects is read from there. */
 function keep(rules: Map<string, AppRules>, project: string, given: AppRules): void {
@@ -136,7 +138,8 @@ export class AgentTabs {
   take(down: AppDown): void {
     switch (down.kind) {
       case 'hello':
-        if (down.fresh) this.reset()
+        if (down.fresh && down.keeps === true) this.forgotten()
+        else if (down.fresh) this.reset()
         return
       case 'call':
       case 'move':
@@ -157,7 +160,24 @@ export class AgentTabs {
     }
   }
 
-  /** The hub knows nothing of these tabs any more, or it is another hub. */
+  /** The hub has started anew, or gave this app up: the tabs of the agents are over, and those the person opened go on. */
+  private forgotten(): void {
+    const tabs: KeptTabs[] = []
+    for (const [machine, { browsers, callers }] of this.machines) {
+      for (const { caller, tabs: own } of callers.values()) {
+        const names: string[] = []
+        for (const tab of [...(own?.values() ?? [])]) {
+          if (tab.closed) continue
+          if (tab.lasts) names.push(tab.name)
+          else void browsers.closeTab(caller, tab.name).catch(() => {})
+        }
+        if (names.length > 0) tabs.push({ machine, scope: scopeOf(caller), names })
+      }
+    }
+    if (tabs.length > 0) this.deps.say({ kind: 'tabs', tabs })
+  }
+
+  /** It is another hub, or one that does not take the tabs back. */
   reset(): void {
     const all = [...this.machines.values()]
     this.machines.clear()
@@ -192,11 +212,16 @@ export class AgentTabs {
     }
   }
 
-  private async move({ browsers }: Machine, whose: Whose, caller: Caller, { name, left }: Extract<Work, { kind: 'move' }>): Promise<{ reply: Message; files: CallFile[] }> {
-    const moved = browsers.openFor({ ...caller, name }, left.url === '' ? null : left.url, left).catch((error: unknown) => this.deps.log(`agent tabs: a tab did not move: ${(error as Error).message}`))
+  private async move({ browsers }: Machine, whose: Whose, caller: Caller, { name, left, lasts }: Extract<Work, { kind: 'move' }>): Promise<{ reply: Message; files: CallFile[] }> {
+    const moved = browsers.openFor({ ...caller, name }, left.url === '' ? null : left.url, lasts === true ? { lasts } : { left }).then(
+      () => ({}),
+      (error: unknown) => {
+        this.deps.log(`agent tabs: a tab did not open: ${(error as Error).message}`)
+        return error instanceof NoticeError ? { notice: error.notice } : {}
+      },
+    )
     whose.moving = Promise.all([whose.moving, moved])
-    await moved
-    return { reply: {}, files: [] }
+    return { reply: await moved, files: [] }
   }
 
   /** The person looks at the tab elsewhere. A refusal goes by the channel itself, and the hub waits for the answer all the same. */
@@ -293,7 +318,7 @@ export class AgentTabs {
   private whoseOf(id: string, machine: Machine, caller: Caller): Whose {
     const key = callerKey(caller)
     let whose = machine.callers.get(key)
-    if (whose === undefined) machine.callers.set(key, (whose = { folder: join(this.deps.dir, folderOf(id), 'folders', folderOf(key)), tabs: undefined, calls: 0, moving: Promise.resolve() }))
+    if (whose === undefined) machine.callers.set(key, (whose = { caller, folder: join(this.deps.dir, folderOf(id), 'folders', folderOf(key)), tabs: undefined, calls: 0, moving: Promise.resolve() }))
     return whose
   }
 

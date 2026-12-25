@@ -11,7 +11,7 @@ import { TabHost, tabWays } from './liveTabs.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
-const ID = 'app:0f3a'
+const ID = 'agent:p-1/ABC-5/tab'
 const PAGE = { url: 'https://example.com/', title: 'Example', label: null, back: false, forward: false, loading: false, driver: null, waits: false, cursor: null, selection: '', failed: null, picker: null, under: null, spots: [], tabs: [] }
 
 let host: HTMLElement
@@ -47,7 +47,7 @@ const show = () =>
         children: createElement(
           ChatPlacesLink,
           { value: places },
-          createElement(TabHost.Provider, { value: { session: 's-1', chat: 'ABC/ABC-5', onHub: true, project: 'p-1' } }, createElement(LiveTab, { tab: { kind: 'page', ref: ID, title: 'New tab', url: 'https://example.com/' }, onClose })),
+          createElement(TabHost.Provider, { value: { session: 's-1', chat: 'p-1/ABC-5', onHub: true, project: 'p-1' } }, createElement(LiveTab, { tab: { kind: 'page', ref: 'tab', app: true, title: 'New tab', url: 'https://example.com/' }, onClose })),
         ),
       }),
     ),
@@ -59,8 +59,10 @@ beforeEach(async () => {
   box = new DOMRect(500, 100, 800, 600)
   const note = (name: string) => (...args: unknown[]) => void did.push([name, ...args])
   const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), save: note('save'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
-  window.evenKeelApp = { version: '1', can: ['tabs'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs }
+  const agentTabs = { id: 'app-1', chats() {}, onList: (told: (ids: readonly string[]) => void) => told([ID]) }
+  window.evenKeelApp = { version: '1', can: ['tabs', 'agentTabs'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs, agentTabs }
   tabWays.watch = watch
+  tabWays.open = async () => 'tab'
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
     disconnect() {}
@@ -92,7 +94,7 @@ afterEach(async () => {
 })
 
 it('is watched through the app, never through the browser of the session', async () => {
-  expect(calls('open')).toEqual([[{ id: ID, project: 'p-1', url: 'https://example.com/' }]])
+  expect(calls('open')).toEqual([[{ id: ID, project: 'p-1', url: '' }]])
   await page()
   expect(watch).not.toHaveBeenCalled()
   expect(find<HTMLInputElement>('.live-tools__address input')?.value).toBe('https://example.com/')

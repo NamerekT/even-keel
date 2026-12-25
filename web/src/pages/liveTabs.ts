@@ -5,8 +5,8 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { answerFailure, reach } from '../live/answer.js'
 import { watchTab } from '../live/tab.js'
-import { appTabs, newAppTab } from '../desktop/tabs.js'
-import { isAppTab, type ChatTab } from './chatTabs.js'
+import { agentTabs, appListed } from '../desktop/agentTabs.js'
+import type { ChatTab } from './chatTabs.js'
 import { loopbackName } from './inviteOrigin.js'
 
 /** The chat whose tabs the side panel shows. */
@@ -51,7 +51,7 @@ export function isFileSite(url: string): boolean {
 /** The person's name, else the agent's own, else the page's title, else its host; `null` — an empty tab. */
 export function tabTitle(name: string, page: Pick<PageState, 'label' | 'title' | 'url'> | null): string | null {
   if (page?.label != null && page.label !== '') return page.label
-  if (!PLAIN_NAME.test(name) && !isAppTab(name)) return name
+  if (!PLAIN_NAME.test(name)) return name
   if (page === null) return null
   if (page.title.trim() !== '') return page.title
   const address = shownAddress(page.url)
@@ -94,8 +94,8 @@ export const tabWays = {
   watch: watchTab,
   /** The watch gives the page's mirror when asked, not only its pictures. */
   mirrors: true,
-  /** Opens a tab of the session: without `tab` a new one, without `url` an empty one, with `file` an HTML file of its folder; its name. Throws the notice to show. */
-  open: async (session: string, what: { tab?: string; url?: string; file?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
+  /** Opens a tab of the session: without `tab` a new one, without `url` an empty one, with `file` an HTML file of its folder, with `app` in that desktop app; its name. Throws the notice to show. */
+  open: async (session: string, what: { tab?: string; url?: string; file?: string; app?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
   /** Closes a tab in the browser too, which makes room for another (BTN-2390); one that is gone already is no failure. */
   close: (session: string, tab: string): Promise<unknown> => ask('/api/tab/close', { session, tab }),
   /** Moves a tab of the session into the desktop app `app`; its page opens there anew. */
@@ -117,19 +117,24 @@ export const keepRefusal = (session: string, name: string, why: Notice): void =>
 
 export const forgetRefusal = (session: string, name: string): void => void refusals.delete(refusalKey(session, name))
 
-/**
- * A tab for the person with the page `url`, in the desktop app one of its own where the chat's `project` is known; one
- * that did not open stands in the strip all the same, with its address, and says why.
- */
-export async function newTab(session: string, there: readonly ChatTab[], title: string, url: string, project?: string): Promise<ChatTab> {
-  if (project !== undefined && appTabs() !== null) return { kind: 'page', ref: newAppTab(), title, url }
+/** Opens a tab for the person in the desktop app this page is open in, and in a browser on the session's machine; its name. */
+export async function openTab(host: Pick<TabHostState, 'session' | 'chat' | 'project'>, what: { tab?: string; url?: string }): Promise<Pick<ChatTab, 'ref' | 'app'>> {
+  const app = host.project === undefined ? null : agentTabs()
+  if (app === null) return { ref: await tabWays.open(host.session, what) }
+  const ref = await tabWays.open(host.session, { ...what, app: app.id })
+  await appListed(host, ref)
+  return { ref, app: true }
+}
+
+/** A tab for the person with the page `url`; one that did not open stands in the strip all the same, with its address, and says why. */
+export async function newTab(host: Pick<TabHostState, 'session' | 'chat' | 'project'>, there: readonly ChatTab[], title: string, url: string): Promise<ChatTab> {
   try {
-    return { kind: 'page', ref: await tabWays.open(session, { url }), title, url }
+    return { kind: 'page', ...(await openTab(host, { url })), title, url }
   } catch (error) {
     const taken = new Set(there.map(({ ref }) => ref))
     let name = 'tab'
     for (let n = 2; taken.has(name); n++) name = `tab-${n}`
-    keepRefusal(session, name, noticeOf(error))
-    return { kind: 'page', ref: name, title, url }
+    keepRefusal(host.session, name, noticeOf(error))
+    return { kind: 'page', ref: name, ...(host.project !== undefined && agentTabs() !== null && { app: true }), title, url }
   }
 }

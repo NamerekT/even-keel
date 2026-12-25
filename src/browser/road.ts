@@ -3,7 +3,7 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, relative, sep } from 'node:path'
 import type { TasksScope } from '../taskmcp/calls.js'
-import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppAnswer, type AppAsk, type AppMove, type CallFile, type Message, type NotInApp } from './app-call.js'
+import { callerKey, callerOfScope, CARRIED_LIMIT, scopeOf, textOfReply, toolReply, withTexts, type AppAnswer, type AppAsk, type AppMove, type CallFile, type Message, type NotInApp } from './app-call.js'
 import { DOWNLOADS, saveDownload } from './downloads.js'
 import { BrowserRefused } from './engine.js'
 import { withFiles } from './folder.js'
@@ -11,9 +11,11 @@ import type { Caller } from './host.js'
 import type { LeftTab } from './left-tab.js'
 import type { TabTarget } from './live.js'
 import { stepsOf } from './steps.js'
-import { fail } from '../notice/notice.js'
+import { asNotice, fail, NoticeError } from '../notice/notice.js'
 
 const MAIN = 'main'
+/** As the browser of a machine names a tab of the person. */
+const NEW = 'tab'
 const NONE_OPEN = 'no tab is open'
 
 const LOST =
@@ -28,6 +30,12 @@ const WHY: Record<NotInApp, string> = {
   away: "The tab is open in the browser of this machine: the user's desktop app is not connected.",
   locked: "The tab is open in the browser of this machine: the user's computer is locked or asleep.",
   elsewhere: HERE,
+}
+
+/** The app a tab of the person goes to, and the names of the caller's tabs the hub knows in the apps. */
+export interface IntoApp {
+  app: string
+  taken: readonly string[]
 }
 
 export interface BrowserRoadDeps {
@@ -68,7 +76,7 @@ export class BrowserRoad {
   /** The person takes a tab of this machine into their app `app` ("Open here"); the next answer about it says so. Throws a notice. */
   async move({ name, ...caller }: TabTarget, app: string): Promise<void> {
     const left = await this.deps.leave({ ...caller, name })
-    const scope: TasksScope = { project: caller.project, task: caller.task ?? null, ...(caller.chat !== undefined && { chat: caller.chat }) }
+    const scope = scopeOf(caller)
     const names = () => this.there.get(callerKey(caller)) ?? []
     // Before the app answers: a call that comes meanwhile is for the tab there.
     this.keep(caller, [...names(), name])
@@ -79,6 +87,23 @@ export class BrowserRoad {
     this.keep(caller, [...names()].filter((each) => each !== name))
     await this.deps.openFor({ ...caller, name }, left.url === '' ? null : left.url)
     throw fail('browser.notMoved', {})
+  }
+
+  /**
+   * Opens a tab for the person in their app: a new one under a name nobody has, or `name` again after the app has quit. It
+   * is the session's from its first moment, as one opened in a browser is; an app that is away leaves it to this machine.
+   */
+  async openFor({ name, ...caller }: TabTarget, url: string | null, { app, taken }: IntoApp): Promise<string> {
+    const names = [...(this.there.get(callerKey(caller)) ?? []), ...taken]
+    let free = name === '' ? NEW : name
+    for (let number = 2; name === '' && (names.includes(free) || (await this.deps.has(caller, free))); number++) free = `${NEW}-${number}`
+    const answer = await this.deps.app({ app, scope: scopeOf(caller), name: free, left: { url: url ?? '', cookies: [], storage: {} }, lasts: true })
+    if (answer?.at !== 'app') return this.deps.openFor({ ...caller, name: free }, url)
+    this.keep(caller, answer.tabs)
+    const { notice } = answer.reply
+    if (notice !== undefined) throw new NoticeError(asNotice(notice))
+    if (!answer.tabs.includes(free)) throw fail('browser.tabNotOpened', {})
+    return free
   }
 
   async handle(message: Message, scope: TasksScope): Promise<Message | null> {
@@ -92,13 +117,15 @@ export class BrowserRoad {
     const tab = typeof named === 'string' && named.trim() !== '' ? named.trim() : MAIN
     const there = this.there.get(callerKey(caller))
     try {
-      if (tool === 'tab_list') return there === undefined ? await this.deps.local.handle(message, scope) : await this.list(message, scope)
+      if (tool === 'tab_list') return await this.list(message, scope)
       if (tool === 'tab_open') {
         this.untold.delete(tabKey(caller, tab))
         return await this.open(message, scope, caller, tab, args)
       }
-      // A window a page opened in the app since its last answer is not known here yet.
-      if (there?.has(tab) !== true && (there === undefined || (await this.deps.has(caller, tab)))) {
+      if (there?.has(tab) !== true) {
+        // The person may have opened it in the app, or a page there, with no word of it here yet.
+        const answer = (await this.deps.has(caller, tab)) ? undefined : await this.beyond(message, scope, caller, args)
+        if (answer !== undefined) return answer
         const reply = await this.deps.local.handle(message, scope)
         return this.untold.delete(tabKey(caller, tab)) && reply !== null ? prefixed(reply, MOVED) : reply
       }
@@ -149,6 +176,15 @@ export class BrowserRoad {
     const answer = await this.ask(caller, { scope, message: withArguments(message, carried), want: 'known', files })
     if (answer?.at === 'app') return this.taken(caller, answer)
     return toolReply(message.id, answer === undefined ? HUB_AWAY : answer.at === 'lost' ? LOST : GONE, true)
+  }
+
+  /** A call to a tab this machine knows nothing of; `undefined` — it is in no app either. */
+  private async beyond(message: Message, scope: TasksScope, caller: Caller, args: Message): Promise<Message | undefined> {
+    const had = this.there.has(callerKey(caller))
+    const { args: carried, files } = await this.attached(caller, args)
+    const answer = await this.ask(caller, { scope, message: withArguments(message, carried), want: 'known', files })
+    if (answer?.at === 'app') return this.taken(caller, answer)
+    return had || answer?.at === 'lost' ? toolReply(message.id, answer === undefined ? HUB_AWAY : answer.at === 'lost' ? LOST : GONE, true) : undefined
   }
 
   private async list(message: Message, scope: TasksScope): Promise<Message | null> {

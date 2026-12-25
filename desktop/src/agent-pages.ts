@@ -24,15 +24,15 @@ export interface AgentBrowser {
 export interface AgentPagesDeps {
   /** The name of a site's browser. */
   agent(): string
-  /** The place is ready for its pages: `localhost` leads to its machine. */
-  ready(place: AgentPlace): Promise<unknown>
+  /** The pages of the project may load: `localhost` leads to their machine. */
+  ready(project: string): Promise<unknown>
   /** A tab for the session's code, not in sight. */
   make(browser: AgentBrowser): SiteTab
 }
 
 /** Makes a browser of `BrowserBridge` out of the app's tabs. */
 export async function agentContext(deps: AgentPagesDeps, place: AgentPlace, downloads: string): Promise<BrowserContext> {
-  await deps.ready(place)
+  await deps.ready(place.project)
   const items = new Map<string, DownloadItem>()
   const bridge: BrowserBridge = new BrowserBridge({
     product: `Chrome/${process.versions.chrome}`,
@@ -54,9 +54,9 @@ export const begin = (contents: WebContents): Promise<void> => contents.loadURL(
 
 /** Gives the tab to the session's code, before the first request of its page; `opener` — the tab that opened it. */
 export async function addTab(bridge: BrowserBridge, { agent, contents }: SiteTab, opener?: SiteTab): Promise<string> {
-  const by = opener?.agent?.target
-  const target = await bridge.add(agent!.page, by === undefined ? {} : { opener: by })
-  agent!.target = target
+  const by = opener?.agent.target
+  const target = await bridge.add(agent.page, by === undefined ? {} : { opener: by })
+  agent.target = target
   // It has closed before it was known.
   if (contents.isDestroyed()) bridge.gone(target)
   return target

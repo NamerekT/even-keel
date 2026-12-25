@@ -69,8 +69,8 @@ describe("the page's end of a watched tab", () => {
           if (file !== 'report/index.html') throw fail('browser.noEngine', {})
           return `${session}-index`
         },
-        open: async (session, name, url) => {
-          own.opened.push([session, name, url])
+        open: async (session, name, url, into) => {
+          own.opened.push([session, name, url, ...(into === undefined ? [] : [into.app])])
           return name || 'tab'
         },
         close: async (session, name) => {
@@ -283,6 +283,12 @@ describe("the page's end of a watched tab", () => {
     expect(await post('/api/tab/open', { session: 's1', tab: 'main', url: 'example.com' })).toEqual({ status: 200, body: { tab: 'main' } })
     expect(tab.opened).toEqual([['s1', '', null], ['s1', 'main', 'example.com']])
     for (const wrong of [{}, { session: 's1', tab: 5 }, { session: 's1', url: 5 }]) expect(await post('/api/tab/open', wrong)).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
+  })
+
+  it('opens it in the desktop app that asked for it (BTN-2473)', async () => {
+    expect(await post('/api/tab/open', { session: 's1', url: 'example.com', app: 'app-1' })).toEqual({ status: 200, body: { tab: 'tab' } })
+    expect(tab.opened).toEqual([['s1', '', 'example.com', 'app-1']])
+    expect(await post('/api/tab/open', { session: 's1', app: 5 })).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
   })
 
   it('closes a tab for the person (BTN-2390)', async () => {

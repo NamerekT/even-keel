@@ -20,6 +20,7 @@ const NAME_CHARS = 80
 /** Keys that move or edit inside a field: a part of typing in it. */
 const EDITS = /^(Backspace|Delete|Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/
 const SILENT = /^(Shift|Control|Alt|Meta|AltGraph|CapsLock|NumLock|Dead|Process|Unidentified|Tab)$/
+const STAYS = Symbol('stays')
 
 interface Deps {
   page: Page
@@ -41,6 +42,7 @@ export class Person {
   private readonly listeners = new Set<() => void>()
   private reading: NodeJS.Timeout | undefined
   private size: string | undefined
+  private stayed: ((stays: typeof STAYS) => void) | undefined
 
   constructor(private readonly deps: Deps) {
     this.picking = new Picker(deps.page, () => this.listeners.size > 0, (open) => {
@@ -69,6 +71,16 @@ export class Person {
       if (this.failed !== null && !batch.every((input) => letsGo(input) || !takesOver(input))) this.set({ failed: null })
     }
     this.deps.drive.input(batch)
+  }
+
+  /** They chose not to leave the page that asked: the navigation they began never comes. */
+  stays(): void {
+    this.stayed?.(STAYS)
+  }
+
+  private async unlessStays<T>(going: Promise<T>): Promise<T | typeof STAYS> {
+    const stayed = new Promise<typeof STAYS>((resolve) => (this.stayed = resolve))
+    return Promise.race([going, stayed]).finally(() => (this.stayed = undefined))
   }
 
   /** The page opened a tab past the limit, and it was closed. */
@@ -176,7 +188,7 @@ export class Person {
     const load = { waitUntil: 'commit' as const, timeout: OPEN_MS }
     this.did.add({ back: 'went back', forward: 'went forward', reload: 'reloaded the page', stop: 'stopped the loading' }[to], true)
     if (to === 'stop') return void (await this.ask(page.mainFrame(), 'window.stop()'))
-    await (to === 'back' ? page.goBack(load) : to === 'forward' ? page.goForward(load) : page.reload(load)).catch(() => {})
+    await this.unlessStays((to === 'back' ? page.goBack(load) : to === 'forward' ? page.goForward(load) : page.reload(load)).catch(() => {}))
   }
 
   private async open(raw: string): Promise<void> {
@@ -187,10 +199,10 @@ export class Person {
     // A refusal of before is the agent's to hear, not theirs.
     const before = guard.refusal()
     guard.person(true)
-    const failure = await page.goto(read.url, { waitUntil: 'commit', timeout: OPEN_MS }).then(() => undefined, (error: unknown) => error)
+    const failure = await this.unlessStays(page.goto(read.url, { waitUntil: 'commit', timeout: OPEN_MS }).then(() => undefined, (error: unknown) => error))
     const refused = guard.refusal()
     if (before !== undefined) this.did.add(before)
-    if (failure === undefined || /interrupted by another navigation|Download is starting/.test(String(failure))) return
+    if (failure === undefined || failure === STAYS || /interrupted by another navigation|Download is starting/.test(String(failure))) return
     this.set({ failed: refused !== undefined ? notice('browser.addressClosed', { address: read.url }) : notice('browser.addressFailed', { address: read.url }, { detail: reasonOf(failure) }) })
   }
 

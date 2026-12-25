@@ -15,6 +15,8 @@ import type { Texts } from './texts.js'
 
 /** The passwords are read this long after the last key: a form may leave with the Enter that follows. */
 const COLLECT_MS = 150
+/** A site's message in a dialog is cut to this. */
+const MESSAGE_CHARS = 2_000
 
 export interface AgentSideDeps {
   contents: WebContents
@@ -30,7 +32,7 @@ export interface AgentSideDeps {
   close(): void
 }
 
-/** What a tab of the app has more when it is a session's (`docs/browser/app.md`): the agent's hands in it, and the person's told to the agent. */
+/** The agent's hands in a tab of the app (`docs/browser/app.md`), and the person's told to the agent. */
 export class AgentSide {
   readonly page: BridgedPage
   /** The page as its browser names it; empty — not known yet. */
@@ -43,6 +45,8 @@ export class AgentSide {
   private readonly filming = new Set<string | undefined>()
   /** The wheel turns and touches of our own code, on their way to the page. */
   private readonly ours = { wheel: 0, touch: 0 }
+  /** The last to do something in the page was the person at this computer. */
+  private mine = true
   /** When the person last pressed here, at this computer. */
   private pressedAt = -Infinity
   private doing: Promise<unknown> = Promise.resolve()
@@ -50,6 +54,8 @@ export class AgentSide {
   private seen = false
   private size = ''
   private asked: string | null = null
+  /** The page wants to stay: whichever of `ask` and `leaves` comes first leaves it for the other. */
+  private staying: PromiseWithResolvers<boolean> | undefined
   private ends: Array<() => void> = []
   private over = false
 
@@ -59,8 +65,14 @@ export class AgentSide {
       // Neither says where: the page is scrolled, or a finger is on it.
       if (type === 'mouseWheel' && this.ours.wheel === 0) this.person({ kind: 'wheel', x: 0, y: 0, dx: 0, dy: 0 })
       if (type !== 'touchStart' || this.ours.touch > 0) return
-      this.pressedAt = Date.now()
       this.took()
+    })
+    // Electron would say "no" at once (`disableDialogs`), before the person could: `Tab` answers in its stead.
+    const { contents } = deps
+    const events: NodeJS.EventEmitter = contents
+    events.removeAllListeners('-run-dialog')
+    events.on('-run-dialog', (_info: unknown, answer: (yes: boolean, text: string) => void) => {
+      if (this.tab === null || !contents.debugger.isAttached()) answer(false, '')
     })
   }
 
@@ -74,6 +86,11 @@ export class AgentSide {
     return this.tab?.tab.drive.driver === 'person' && Date.now() - this.pressedAt <= QUIET_MS
   }
 
+  /** What the page does now, however late, comes of the person at this computer: the last press was theirs. */
+  get last(): 'person' | 'other' {
+    return this.mine ? 'person' : 'other'
+  }
+
   /** What is drawn in the site is hidden for a picture of it. */
   get filmed(): boolean {
     return this.shots > 0 || this.filming.size > 0
@@ -84,6 +101,10 @@ export class AgentSide {
     this.tab = agent
     const { tab, tabs } = agent
     if (this.seen) tab.watchers++
+    tab.asks = (type, message) => this.ask(type, message)
+    this.ends.push(tab.drive.onChange(() => {
+      if (tab.drive.driver !== null) this.mine = this.byPerson
+    }))
     this.ends.push(tab.files.onChange(() => {
       this.deps.files()
       void this.choose()
@@ -132,16 +153,22 @@ export class AgentSide {
     if (this.mouse.takes(event)) return true
     const input = inputOfMouse(event)
     if (input === null) return false
-    this.pressedAt = Date.now()
+    this.here()
     this.person(input)
     return false
   }
 
   key(key: Electron.Input): void {
-    this.pressedAt = Date.now()
+    this.here()
     this.person(inputOfKey(key, process.platform === 'darwin'))
     clearTimeout(this.collecting)
     this.collecting = setTimeout(() => void this.tab?.tab.collect().catch(() => {}), COLLECT_MS)
+  }
+
+  /** The person did something at this computer: a press in the site, or a button of the panel over it. */
+  here(): void {
+    this.pressedAt = Date.now()
+    this.mine = true
   }
 
   /** What the person did in the tab, in its order; the site has it already, or `does` gives it. */
@@ -154,6 +181,7 @@ export class AgentSide {
 
   /** The person has done something here that is no input of the site's. */
   took(): void {
+    this.here()
     const tab = this.tab?.tab
     tab?.guard.person()
     tab?.drive.took()
@@ -201,6 +229,46 @@ export class AgentSide {
     else if (method === 'Page.stopScreencast') this.filming.delete(session)
     else return
     if (!this.filmed) void this.deps.layer(true).catch(() => {})
+  }
+
+  /** The library holds back the site's own dialogs as well. `undefined` — it is not the person here whose press asks. */
+  private ask(type: string, message: string): Promise<boolean> | undefined {
+    const window = this.deps.window()
+    const drive = this.tab?.tab.drive
+    // A `prompt` wants a text, and the system has no such dialog.
+    if (window === null || drive === undefined || !this.byPerson || type === 'prompt') return undefined
+    if (type === 'beforeunload') return this.stays().promise
+    const texts = this.deps.texts()
+    const url = this.deps.contents.getURL()
+    const confirms = type === 'confirm'
+    drive.choosing(true)
+    return dialog
+      .showMessageBox(window, { type: 'none', title: URL.canParse(url) ? new URL(url).host : 'Even Keel', message: message.slice(0, MESSAGE_CHARS), buttons: confirms ? ['OK', texts.cancel] : ['OK'], defaultId: 0, cancelId: confirms ? 1 : 0, noLink: true })
+      .then(({ response }) => response === 0)
+      .finally(() => drive.choosing(false))
+  }
+
+  /** The page asks to stay, and Electron wants the answer at once. The agent's step waits for nobody. */
+  leaves(): boolean {
+    const window = this.deps.window()
+    const drive = this.tab?.tab.drive
+    if (window === null || drive === undefined || !this.byPerson) {
+      this.staying?.resolve(true)
+      this.staying = undefined
+      return true
+    }
+    const texts = this.deps.texts()
+    drive.choosing(true)
+    const yes = dialog.showMessageBoxSync(window, { type: 'question', title: 'Even Keel', message: texts.leaveSite, detail: texts.leaveSiteHint, buttons: [texts.leaveSiteYes, texts.leaveSiteNo], defaultId: 0, cancelId: 1, noLink: true }) === 0
+    drive.choosing(false)
+    this.stays().resolve(yes)
+    return yes
+  }
+
+  private stays(): PromiseWithResolvers<boolean> {
+    const other = this.staying
+    this.staying = other === undefined ? Promise.withResolvers() : undefined
+    return other ?? this.staying!
   }
 
   /** The library holds back the site's own choice of a file, so the system's dialog for the person's press is ours; one who pressed elsewhere chooses there. */

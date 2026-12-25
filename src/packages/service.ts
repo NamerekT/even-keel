@@ -6,7 +6,7 @@ import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Browsers } from '../browser/host.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
-import type { BrowserRoad, BrowserRoadDeps } from '../browser/road.js'
+import type { BrowserRoad, BrowserRoadDeps, IntoApp } from '../browser/road.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
 import { readsFileMemory } from '../memory/mcp.js'
@@ -93,6 +93,7 @@ export interface PackagesDeps {
     app?: {
       through(ask: BrowserRoadDeps['app']): void
       move: BrowserRoad['move']
+      open: BrowserRoad['openFor']
       /** Answers a tunnel to this machine's `localhost`. */
       local(tunnel: Duplex): void
     }
@@ -231,9 +232,10 @@ export class Packages {
     return this.deps.browser.host.show(tab, file)
   }
 
-  /** Opens a tab for the person in this machine's browser (BTN-2221); the tab's name. */
-  async openTab(tab: TabTarget, url: string | null): Promise<string> {
+  /** Opens a tab for the person in this machine's browser (BTN-2221), or in their desktop app; the tab's name. */
+  async openTab(tab: TabTarget, url: string | null, into?: IntoApp): Promise<string> {
     if (this.deps.browser === undefined) throw fail('browser.noEngine', {})
+    if (into !== undefined && this.deps.browser.app !== undefined) return this.deps.browser.app.open(tab, url, into)
     return this.deps.browser.host.openFor(tab, url)
   }
 

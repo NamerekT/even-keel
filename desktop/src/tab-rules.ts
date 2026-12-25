@@ -88,8 +88,6 @@ export const cssCursor = (type: string): string => RENAMED[type] ?? (SAME.test(t
 /** What a site sees of the app: a plain Chromium. */
 export const siteAgent = (agent: string): string => agent.replace(/ (?:EvenKeel|Electron)\/\S+/g, '')
 
-export const isTabId = (value: unknown): value is string => typeof value === 'string' && /^app:[\w-]{1,64}$/.test(value)
-
 /** The tab of a session, as `agentTabId` makes it. */
 export const isAgentTabId = (value: unknown): value is string => typeof value === 'string' && value.length < 300 && /^agent:[^/]+\/[^/]+\/[^/]+$/.test(value)
 
@@ -131,5 +129,24 @@ export function toForget(tabs: readonly { id: string; hidden: number | null }[],
   return hidden.slice(0, Math.max(tabs.length - limit, 0)).map(({ id }) => id)
 }
 
-/** Where a tab opens again: `told` — as the page remembers it, `left` — as the app does. */
-export const newestUrl = (told: string, left: string | undefined): string => left ?? told
+interface SiteCookie {
+  domain?: string
+  secure?: boolean
+}
+
+const bare = ({ domain = '' }: SiteCookie): string => domain.replace(/^\./, '').toLowerCase()
+
+/** The cookies of `old` whose site has none among `own`: a sign-in made of the cookies of two is no sign-in. */
+export function broughtCookies<T extends SiteCookie>(own: readonly SiteCookie[], old: readonly T[]): T[] {
+  const has = [...new Set(own.map(bare))]
+  return old.filter((cookie) => {
+    const site = bare(cookie)
+    return site !== '' && !has.some((each) => each === site || each.endsWith(`.${site}`) || site.endsWith(`.${each}`))
+  })
+}
+
+/** Where the sites of the cookies may keep a sign-in in their storage as well; not `localhost`, which is another site on each port. */
+export function originsOf(cookies: readonly SiteCookie[]): string[] {
+  const hosts = new Set(cookies.map(bare).filter((host) => host.includes('.') && !/^[\d.]+$/.test(host) && !host.endsWith('.localhost')))
+  return [...new Set([...hosts].flatMap((host) => (host.split('.').length === 2 ? [host, `www.${host}`] : [host])))].map((host) => `https://${host}`)
+}

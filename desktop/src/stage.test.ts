@@ -67,7 +67,7 @@ function setUp() {
   const window = new FakeWindow()
   const stage = new Stage(window as unknown as BaseWindow, () => 36, () => window.setFullScreen())
   const hub = { setBounds() {}, setBackgroundColor() {}, webContents: { getZoomFactor: () => 1, focus() {} } } as unknown as WebContentsView
-  const site = { id: 'app:one', agent: null as object | null, view: {}, isClosed: false, rests: false, window: null, show() {}, bounds() {}, rest(on: boolean) { this.rests = on } }
+  const site = { id: 'agent:p1/ABC-1/main', view: {}, isClosed: false, rests: false, window: null, show() {}, bounds() {}, rest(on: boolean) { this.rests = on } }
   const tab = site as unknown as SiteTab
   stage.setHub(hub)
   stage.put(tab, BOX)
@@ -83,11 +83,12 @@ describe('Stage', () => {
     expect(window.views).toEqual([hub])
   })
 
-  it("lets a session's tab go on elsewhere while the window shows nothing, and leaves the person's own in it", () => {
+  it('lets a tab go on elsewhere while the window shows nothing', () => {
     const { window, hub, site } = setUp()
     window.say('minimize')
-    expect(window.views).toEqual([hub, site.view])
-    site.agent = {}
+    expect([window.views, site.rests]).toEqual([[hub], true])
+    window.say('restore')
+    expect([window.views, site.rests]).toEqual([[hub, site.view], false])
     window.say('hide')
     expect([window.views, site.rests]).toEqual([[hub], true])
     window.say('resize')

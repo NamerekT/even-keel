@@ -30,8 +30,8 @@ export interface TabRoutes {
   download(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<TaskFile>
   /** Opens a page file of the session's folder in a tab of the session; the tab's name. */
   show(sessionId: string, file: string): Promise<string>
-  /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; the tab's name. */
-  open(sessionId: string, name: string, url: string | null): Promise<string>
+  /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; `into` — in the desktop app the page is open in (BTN-2473). The tab's name. */
+  open(sessionId: string, name: string, url: string | null, into?: { app: string; device: string | undefined }): Promise<string>
   /** Closes a tab of the session for the person (BTN-2390); one that is gone already is no failure. */
   close(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine, in the background. */
@@ -53,7 +53,7 @@ export async function tabRoute(
   else if (request.method === 'POST' && url.pathname === TAB_FILE) await takeFile(tabs, request, response, url.searchParams, device)
   else if (request.method === 'POST' && url.pathname === TAB_CHOICE) await takeChoice(tabs, request, response, device)
   else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams)
-  else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openTab(tabs, request, response)
+  else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openTab(tabs, request, response, device)
   else if (request.method === 'POST' && url.pathname === TAB_CLOSE) await closeTab(tabs, request, response)
   else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await installEngine(tabs, request, response)
   else return false
@@ -193,12 +193,12 @@ async function giveDownload(tabs: TabRoutes, response: ServerResponse, search: U
   await sendFile(response, file)
 }
 
-/** `{session, file}` — a page file of the session's folder; `{session, tab?, url?}` — an address, or an empty tab. */
-async function openTab(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+/** `{session, file}` — a page file of the session's folder; `{session, tab?, url?, app?}` — an address, or an empty tab. */
+async function openTab(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
-    const { session, file, tab, url } = await readJsonBody(request, MAX_JSON_BYTES)
+    const { session, file, tab, url, app } = await readJsonBody(request, MAX_JSON_BYTES)
     const id = textOf(session, 'session')
-    const name = file !== undefined ? await tabs.show(id, textOf(file, 'file')) : await tabs.open(id, tab === undefined ? '' : textOf(tab, 'tab'), url === undefined ? null : textOf(url, 'url'))
+    const name = file !== undefined ? await tabs.show(id, textOf(file, 'file')) : await tabs.open(id, tab === undefined ? '' : textOf(tab, 'tab'), url === undefined ? null : textOf(url, 'url'), app === undefined ? undefined : { app: textOf(app, 'app'), device })
     sendJson(response, 200, { tab: name })
   } catch (error) {
     sendFailure(response, error)

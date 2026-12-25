@@ -10,7 +10,7 @@ import type { MachineEnd } from '../link/machine.js'
 import type { McpAnswer, McpRequest } from '../link/protocol.js'
 import { mintRunKey } from '../secret-requests/run-key.js'
 import { useSecret, type SecretUseDeps } from '../secret-requests/use.js'
-import { appKey, Apps } from './apps.js'
+import { appKey, Apps, type AppsDeps } from './apps.js'
 import type { ServiceContext } from '../service.js'
 import { keelUrls } from './machine-packages.js'
 
@@ -53,7 +53,7 @@ export async function answerOfApps(apps: Pick<Apps, 'call' | 'move'>, machine: s
 
 type AppsContext = Pick<ServiceContext, 'access' | 'configStore' | 'dispatcher' | 'keptSecrets' | 'listen' | 'runKeySecret' | 'stateChanged'>
 
-export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], log: (line: string) => void): Apps {
+export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], works: AppsDeps['works'], log: (line: string) => void): Apps {
   return new Apps({
     rulesOf: (project): AppRules => {
       const config = ctx.configStore.current
@@ -73,6 +73,7 @@ export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], log: (li
       const person = book.personOf(device)
       return person !== undefined && person === book.personOf(viewer)
     },
+    works,
     secret: async ({ project, task, chat, name, origin }) => {
       const { status, body } = await useSecret({ secret: ctx.runKeySecret, kept: ctx.keptSecrets, used }, { key: mintRunKey(ctx.runKeySecret, { project, task, chat }), name, origin })
       return secretAnswerOf(status, body, origin)

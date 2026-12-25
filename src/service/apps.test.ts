@@ -29,6 +29,7 @@ describe('Apps', () => {
       rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, askForeign, risky: ['Pay'], unattended: true, closed: [] }),
       may: async (device, project) => device !== 'guest' || project === 'p2',
       same: (device, viewer) => (viewer ?? 'a').startsWith(device ?? 'a'),
+      works: async (machine) => machine !== 'stranger',
       secret: secret as never,
       changed,
       log: () => {},
@@ -146,7 +147,7 @@ describe('Apps', () => {
     expect(await call).toEqual({ at: 'lost', tabs: [] })
 
     const back = appOf('a')
-    expect(back.said).toEqual([{ kind: 'hello', fresh: true }])
+    expect(back.said).toEqual([{ kind: 'hello', fresh: true, keeps: true }])
     expect(await placeOf(askOf('tab_act', {}, { want: 'known' }))).toBe('away')
   })
 
@@ -161,7 +162,7 @@ describe('Apps', () => {
     // The end of the first line comes late, after the second is up.
     before.leave()
     await vi.advanceTimersByTimeAsync(20_000)
-    expect(after.said).toEqual([{ kind: 'hello', fresh: false }])
+    expect(after.said).toEqual([{ kind: 'hello', fresh: false, keeps: true }])
     apps.take('a', 'a', { kind: 'answer', id, reply: toolReply(1, 'opened'), tabs: ['main'], files: [] })
     expect(await call).toMatchObject({ at: 'app', tabs: ['main'] })
   })
@@ -180,6 +181,49 @@ describe('Apps', () => {
     expect([apps.serves('a', 'a', 'm1', 'p1'), apps.serves('a', 'a', 'm2', 'p1'), apps.serves('a', 'thief', 'm1', 'p1'), apps.serves('b', 'b', 'm1', 'p1')]).toEqual([true, false, false, false])
     appOf('c', { device: 'guest' })
     expect(await apps.move('m1', { ...move, app: 'c' })).toMatchObject({ at: 'machine', why: 'away' })
+  })
+
+  describe('the tabs the person opened (BTN-2473)', () => {
+    const SCOPE = { project: 'p1', task: 'ABC-1' }
+    const CALLER = { project: 'p1', task: 'ABC-1' }
+
+    it('says to the app that it opens one for the person', async () => {
+      const { said } = appOf('a')
+      void apps.move('m1', { app: 'a', scope: SCOPE, name: 'tab', left: { url: '', cookies: [], storage: {} }, lasts: true })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(said.at(-1)).toMatchObject({ kind: 'move', name: 'tab', lasts: true })
+    })
+
+    it('takes those the app kept over a start of the hub, for the chat they are of alone', async () => {
+      const { said, calls } = appOf('a')
+      apps.take('a', 'a', { kind: 'tabs', tabs: [{ machine: 'm1', scope: SCOPE, names: ['tab', 'popup-1'] }] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(apps.names('m1', CALLER)).toEqual(['tab', 'popup-1'])
+      expect(said.at(-1)).toMatchObject({ kind: 'rules', machine: 'm1', project: 'p1', risky: ['Pay'] })
+      expect(await placeOf(askOf('tab_look', { tab: 'tab' }, { want: 'known' }))).toBe('app')
+      expect(await placeOf(askOf('tab_look', { tab: 'tab' }, { want: 'known', scope: { project: 'p1', task: 'ABC-2' } }))).toBe('away')
+      expect(calls()).toHaveLength(1)
+    })
+
+    it('takes none of a machine or a project that is not for the app', async () => {
+      const { said } = appOf('a')
+      appOf('c', { device: 'guest' })
+      apps.take('a', 'a', { kind: 'tabs', tabs: [{ machine: 'stranger', scope: SCOPE, names: ['tab'] }] })
+      apps.take('c', 'guest', { kind: 'tabs', tabs: [{ machine: 'm1', scope: SCOPE, names: ['tab'] }] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect([apps.names('stranger', CALLER), apps.names('m1', CALLER)]).toEqual([[], []])
+      expect(apps.serves('a', 'a', 'stranger', 'p1')).toBe(false)
+      expect(said.map(({ kind }) => kind)).toEqual(['hello'])
+    })
+
+    it('leaves a name that another app has by now to that one', async () => {
+      appOf('b')
+      await apps.call('m1', askOf('tab_open', { tab: 'tab' }))
+      appOf('a')
+      apps.take('a', 'a', { kind: 'tabs', tabs: [{ machine: 'm1', scope: SCOPE, names: ['tab', 'tab-2'] }] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect([apps.holdsBeside('a', 'm1', { ...CALLER, name: 'tab' }), apps.holdsBeside('a', 'm1', { ...CALLER, name: 'tab-2' })]).toEqual([true, false])
+    })
   })
 
   describe('a tab of the app watched elsewhere (BTN-2435)', () => {

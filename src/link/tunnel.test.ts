@@ -48,6 +48,7 @@ describe('a tunnel of a machine to its hub', () => {
     await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve))
     const tunnel = await door.to(token.machine, async (channel) => serveLocal(await httpsTunnels(token)(channel), new Addresses({ ports: () => [], urls: () => [] })))
     const proxy = new LocalProxy(async () => tunnel)
+    proxy.asks(new URL('http://localhost/'), 'machine')
     try {
       const port = await proxy.port()
       const auth = `Basic ${Buffer.from(`${proxy.user}:${proxy.password}`).toString('base64')}`

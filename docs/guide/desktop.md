@@ -92,10 +92,12 @@ Links to other sites open in your usual browser. A link of the page that opens a
 
 ## Sites beside the chat
 
-In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page that runs on the session's machine. In the app the tabs you open yourself with **+** are different: the site runs right here, on your computer, as in any browser. Its lists, calendars, downloads and the right button are the usual ones, and `localhost` in its address is this computer.
+In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page that runs on the session's machine. In the app the tabs you open yourself with **+** are different: the site runs right here, on your computer, as in any browser. Its lists, calendars, downloads and the right button are the usual ones. Only `localhost` in its address is the computer the session runs on, as it is for the session.
 
-- **The session does not see these tabs.** It works in [its own](#the-sessions-tabs-in-the-app). To show it a place, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
-- **Sign-ins** are kept for each project apart and stay after the app is closed. The button **Sign out of every site** over the site forgets all of them for this project, together with what you let its sites use.
+- **The session of this chat shares these tabs with you**: it sees them and can work in them, with your sign-ins. Sign in to a site, then ask the session to find or download something there. Sessions of other chats do not get the tab. What the session has to ask you about on a site, [it asks here too](browser-tab.md).
+- **To show it a place**, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
+- **A site that you want to keep to yourself** is better opened in your usual browser.
+- **Sign-ins** are kept for each project apart and stay after the app is closed. A site you signed in to in one tab is signed in in all the tabs of the project here, those the sessions open too. The button **Sign out of every site** over the site forgets all of them for this project, together with what you let its sites use.
 - **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. The login field offers no passkey by itself, as Chrome's does.
 - **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
@@ -108,12 +110,12 @@ A site there cannot show notifications or share your screen. If you need that, o
 
 ## The session's tabs in the app
 
-A tab of the session can stand in the app too, so that you and the session work in one real page. The session may run on another computer: `localhost` in its tab is still the computer the session runs on, so you see the site it works on.
+A tab the session opens can stand in the app too, so that you and the session work in one real page. The session may run on another computer: `localhost` in the tab is still that computer, so you see the site it works on.
 
 - **A new tab opens in the app by itself** while you are at it: the session's chat is open, the app's window is in front, and you touched the mouse or the keyboard in the last two minutes. Otherwise it opens on the session's machine, as in a browser. You can also tell the session where to open a page.
 - **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
 - **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
-- **A file the page gave** goes to the session and shows in a row under the page. Press it to save it on your computer too; the row goes away with the tab.
+- **A file the page gave** goes to the session and shows in a row under the page. Press it to save it on your computer too; the row goes away with the tab. A file you download yourself in a tab you opened with **+** is saved on your computer as usual, and the session does not get it.
 - **From a browser or a phone** you see such a tab live and can work in it, as in any tab of the session. While it is not in sight in the app, its page takes the size of your phone. A file you choose there comes from the phone. Other people of the project do not see your tab: it has your sign-ins. They only read that it stands in the app, and so do you while the app is an older version.
 - **If you quit the app**, or the computer falls asleep, the session is told that the tab is gone and opens the page on its own machine.
 

@@ -65,7 +65,7 @@ it('names a tab as the agent knows it', () => {
   expect(openTabWords({ kind: 'media', ref: 'g', title: '4', media: [1, 2, 3, 4].map((n) => ({ ...one, name: `${n}.png` })) })).toBe('4 pictures: 1.png, 2.png, 3.png…')
 })
 
-it("gives a page of the person's own app by its site, never its address", () => {
-  const words = openTabWords({ kind: 'page', ref: 'app:0f3a', title: 'Inbox', url: 'https://mail.example.com/u/0?token=abc' })
-  expect(words).toBe('the page "Inbox", mail.example.com, the person\'s own tab')
+it('names a tab the person opened in the desktop app as any tab of the session (BTN-2473)', () => {
+  const words = openTabWords({ kind: 'page', ref: 'tab-2', app: true, title: 'Inbox', url: 'https://mail.example.com/u/0' })
+  expect(words).toBe('the page "Inbox", https://mail.example.com/u/0, tab tab-2 of your browser')
 })

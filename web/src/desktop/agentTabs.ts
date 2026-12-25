@@ -13,6 +13,8 @@ export function appChat({ chat, project }: { chat: string; project?: string }): 
   return chat.includes('/') ? chat : null
 }
 
+const LISTED_MS = 2_000
+
 let heard: AgentTabs | null = null
 let ids: readonly string[] = []
 const hearers = new Set<() => void>()
@@ -36,6 +38,24 @@ export function useAgentTab(host: { chat: string; project?: string } | null, nam
   const chat = host === null ? null : appChat(host)
   const id = chat === null ? null : agentTabId(chat, name)
   return useSyncExternalStore(hear, () => (id !== null && ids.includes(id) ? id : null))
+}
+
+/** Resolves once the app has told of the tab it opened, or has not for `LISTED_MS`: shown before that, the tab would be watched the long way. */
+export function appListed(host: { chat: string; project?: string }, name: string): Promise<void> {
+  const chat = appChat(host)
+  const id = chat === null ? null : agentTabId(chat, name)
+  if (id === null || agentTabs() === null) return Promise.resolve()
+  return new Promise((resolve) => {
+    let end = () => {}
+    const done = () => {
+      clearTimeout(timer)
+      end()
+      resolve()
+    }
+    const timer = setTimeout(done, LISTED_MS)
+    end = hear(() => ids.includes(id) && done())
+    if (ids.includes(id)) done()
+  })
 }
 
 /** Every chat on view, one a window of it. */

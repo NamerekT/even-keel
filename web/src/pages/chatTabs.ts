@@ -17,6 +17,8 @@ export interface ChatTab {
   title: string
   /** The last address of a page: its tab opens again with it. */
   url?: string
+  /** The person opened it in the desktop app: gone with the app's last run, it opens there again by itself (`docs/desktop/tabs.md`). */
+  app?: true
   /** Where the file of a `file` tab lies on the session's machine: only told to the agent (BTN-2385). A tab kept by an older page has none. */
   path?: string
   /**
@@ -28,8 +30,8 @@ export interface ChatTab {
   media?: TabMedia[]
 }
 
-/** A tab of the desktop app itself (docs/desktop/tabs.md), not of the session's browser: no name of the agent has a colon. */
-export const isAppTab = (ref: string): boolean => ref.startsWith('app:')
+/** A tab of a desktop app from before BTN-2473, which was no tab of the session: shown again, it opens as one. No name of the agent has a colon. */
+export const isOldAppTab = (ref: string): boolean => ref.startsWith('app:')
 
 export interface ChatTabs {
   tabs: ChatTab[]

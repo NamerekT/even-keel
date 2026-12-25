@@ -4,7 +4,7 @@
 
 On its first start the app can also set an Even Keel up on the computer, Node.js included ([`desktop/setup.md`](desktop/setup.md)), or in Docker, alone or with machines ([`desktop/docker.md`](desktop/docker.md)). The hubs this computer knows of already are listed on the same screen ([`desktop/search.md`](desktop/search.md)).
 
-The person's own tabs in the chat's side panel, sites in views of the app, are in [`desktop/tabs.md`](desktop/tabs.md); a tab of a session that stands in the app, driven by the agent from any machine, in [`browser/app.md`](browser/app.md).
+The tabs in the chat's side panel, sites in views of the app, are in [`desktop/tabs.md`](desktop/tabs.md); how the agent drives them from any machine, in [`browser/app.md`](browser/app.md).
 
 - [The parts](#the-parts)
 - [The page and the app](#the-page-and-the-app)

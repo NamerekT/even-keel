@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, coverOf, cssCursor, hubClosed, isTabId, markAt, marksOf, MouseRoute, newestUrl, scaled, siteAgent, siteKeys, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, broughtCookies, coverOf, cssCursor, hubClosed, markAt, marksOf, MouseRoute, originsOf, scaled, siteAgent, siteKeys, siteMayUse, toForget } from './tab-rules.js'
 
 const place = { x: 400, y: 100, width: 400, height: 400 }
 const tip = { x: 500, y: 90, width: 100, height: 40 }
@@ -144,13 +144,6 @@ describe('the rest', () => {
     expect(siteAgent('Mozilla/5.0 Chrome/150.0.0.0 Electron/45.8.2 Safari/537.36')).toBe('Mozilla/5.0 Chrome/150.0.0.0 Safari/537.36')
   })
 
-  it('knows an id of a tab', () => {
-    expect(isTabId('app:0f3c9a1b')).toBe(true)
-    expect(isTabId('main')).toBe(false)
-    expect(isTabId('app:../x')).toBe(false)
-    expect(isTabId(3)).toBe(false)
-  })
-
   it('closes the port of a hub on this machine under any name of it', () => {
     expect(hubClosed('http://localhost:4747')).toEqual({ ports: [4747], urls: ['http://localhost:4747'] })
     expect(hubClosed('http://127.0.0.1:4747')).toEqual({ ports: [4747], urls: ['http://127.0.0.1:4747'] })
@@ -170,8 +163,11 @@ describe('the rest', () => {
     expect(toForget(tabs, 0)).toEqual(['c', 'd', 'a'])
   })
 
-  it('opens a forgotten tab at the address it was left at', () => {
-    expect(newestUrl('https://example.com/a', 'https://example.com/b')).toBe('https://example.com/b')
-    expect(newestUrl('https://example.com/a', undefined)).toBe('https://example.com/a')
+  it('brings the cookies only of the sites with no sign-in here, and names where their storage is', () => {
+    const own = [{ domain: '.example.com' }, { domain: 'app.example.org' }]
+    const old = [{ domain: 'accounts.example.com' }, { domain: '.example.org' }, { domain: 'notexample.com' }, { domain: '.shop.example.net' }, { domain: 'localhost' }, { domain: '127.0.0.1' }, {}]
+    const brought = broughtCookies(own, old)
+    expect(brought.map(({ domain }) => domain)).toEqual(['notexample.com', '.shop.example.net', 'localhost', '127.0.0.1'])
+    expect(originsOf(brought)).toEqual(['https://notexample.com', 'https://www.notexample.com', 'https://shop.example.net'])
   })
 })

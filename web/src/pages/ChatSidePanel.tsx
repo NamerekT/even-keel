@@ -10,7 +10,7 @@ import { Loading } from '../ui/Loader.js'
 import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
-import { isAppTab, tabId, type ChatTab } from './chatTabs.js'
+import { isOldAppTab, tabId, type ChatTab } from './chatTabs.js'
 import { ConsentPlaces, useConsentPlace } from './consentPlace.js'
 import { useCornerDrag } from './cornerDrag.js'
 import { forgetRefusal, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
@@ -190,8 +190,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
     panel.close(closed)
     if (tab !== undefined && isOpened(tab.ref)) forgetOpened(tab.ref)
     if (tab?.kind !== 'page') return
-    if (isAppTab(tab.ref)) return appTabs()?.close(tab.ref)
-    if (host === null || host.session === '') return
+    if (host === null || host.session === '' || isOldAppTab(tab.ref)) return
     // It never opened, and the browser may have the agent's own tab of that name.
     if (takeRefusal(host.session, tab.ref) !== null) forgetRefusal(host.session, tab.ref)
     else void tabWays.close(host.session, tab.ref).catch(() => {})

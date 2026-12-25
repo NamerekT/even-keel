@@ -353,4 +353,51 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     await vi.waitFor(() => expect(came[0]!.tab.closed).toBe(true))
     expect((await call('tab_look')).tabs).toEqual([])
   })
+
+  describe('a tab the person opened (BTN-2473)', () => {
+    let opens = 0
+    const open = (path: string, name = 'tab', url = `${local.origin}${path}`) => {
+      const id = `open-${++opens}`
+      tabs.take({ kind: 'move', id, machine: 'server', scope: SCOPE, name, left: { url, cookies: [], storage: {} }, lasts: true, ...RULES })
+      return answered(id)
+    }
+    const pageOf = (name: string) => came.find((each) => each.name === name)!.tab.page
+    /** It is not waited for by who opens it. */
+    const loaded = () => pageOf('tab').getByText('Press').waitFor()
+
+    it("is among the tabs of its session, and of no other's", async () => {
+      expect(await open('/')).toMatchObject({ tabs: ['tab'], reply: {} })
+      await loaded()
+      expect(textOf(await call('tab_list'))).toMatch(/^tab\b.*Start/m)
+      expect(textOf(await call('tab_list', {}, { task: 'ABC-2' }))).toBe('no tab is open')
+      expect(textOf(await call('tab_list', {}, { machine: 'laptop' }))).toBe('no tab is open')
+    })
+
+    it('is driven by the agent as it is, with what the person did in it', async () => {
+      await open('/')
+      await loaded()
+      await pageOf('tab').evaluate(() => void Object.assign(window, { mine: 'kept' }))
+      await call('tab_act', { tab: 'tab', steps: [{ do: 'click', on: 'text=Press' }] })
+      expect(await pageOf('tab').evaluate(() => [(window as { mine?: string }).mine, document.querySelector('button')!.textContent])).toEqual(['kept', 'Pressed'])
+      // The page asks for it again when it does not know that the tab is there.
+      await open('/signed')
+      expect(await pageOf('tab').title()).toBe('Start')
+      expect(came).toHaveLength(1)
+    })
+
+    it('lives on when the hub has started anew, with the windows of its site, and the hub hears of it', async () => {
+      await call('tab_open', { url: `${local.origin}/` })
+      await open('/')
+      await call('tab_act', { tab: 'tab', steps: [{ do: 'click', on: 'text=Another' }] })
+      tabs.take({ kind: 'hello', fresh: true, keeps: true })
+      expect(said.at(-1)).toEqual({ kind: 'tabs', tabs: [{ machine: 'server', scope: SCOPE, names: ['tab', 'popup-1'] }] })
+      await vi.waitFor(() => expect(came.map(({ name, tab }) => [name, tab.closed])).toEqual([['main', true], ['tab', false], ['popup-1', false]]))
+      expect((await call('tab_look', { tab: 'tab' })).tabs).toEqual(['tab', 'popup-1'])
+    })
+
+    it('says to the hub why it did not open', async () => {
+      for (let number = 1; number <= 8; number++) await call('tab_open', { url: `${local.origin}/`, tab: `t${number}` })
+      expect(await open('/')).toMatchObject({ reply: { notice: { code: 'browser.tabsFull' } } })
+    })
+  })
 })

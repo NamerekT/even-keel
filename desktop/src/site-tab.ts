@@ -1,8 +1,6 @@
-import { dialog, WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
-import { readAddress } from '../../src/browser/address.js'
+import { WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import { Hidden } from '../../src/browser/hidden.js'
 import { COLLECT, coverLive, UNCOVER_LIVE, type Collected } from '../../src/browser/in-page.js'
-import type { OpenTab } from '../../src/browser/page-shape.js'
 import { INTO_FRAME, IS_PICKED } from '../../src/browser/pick-page.js'
 import { Places } from '../../src/browser/pick.js'
 import type { Box, NoShot, PlaceAnchor } from '../../src/browser/place.js'
@@ -22,17 +20,11 @@ const WORLD = 77
 /** How often the marks of a tab on view are looked for again: the site tells of no scroll. */
 const MARKS_MS = 100
 const JPEG_QUALITY = 80
-const ABORTED = -3
-/** Closed by us (`SiteTabs`): the only thing here that blocks a request. */
-const BLOCKED = -20
-export const TAB_SIZE = { width: 1_000, height: 700 }
 /** A panel narrower than this is on its way to its size, or closing. */
 const MIN_SIDE = 200
 
 export interface SiteTabDeps {
   id: string
-  /** A session's tab: its agent's hands are in it too. */
-  agent: boolean
   texts(): Texts
   tell(news: AppTabNews): void
   /** A link or a script of the site opens another tab. */
@@ -49,20 +41,15 @@ export interface SiteTabDeps {
 
 /** A tab of the app itself (docs/desktop/tabs.md): a site in a native view, told to the hub's page as a watched tab of a session is. */
 export class SiteTab {
-  /** A session's tab gets its lasting one with its name (`named`). */
+  /** It gets its lasting one with its name (`named`). */
   id: string
-  /** `null` — the person's own tab. */
-  readonly agent: AgentSide | null
+  readonly agent: AgentSide
   readonly view: WebContentsView
   readonly contents: WebContents
   /** The window it is on view in. */
   window: BaseWindow | null = null
   /** Off view since; `null` — on view. */
   hiddenSince: number | null = Date.now()
-  /** The tabs its site opened, those still open. */
-  opened: { tab: SiteTab; behind: boolean }[] = []
-  private label: string | null = null
-  private failed: AppTabNotice | null = null
   private places: Places
   /** The window where it is drawn unseen; `null` — it is not there. */
   private parked: Parked | null = null
@@ -94,7 +81,7 @@ export class SiteTab {
     this.view = new WebContentsView(options)
     this.contents = this.view.webContents
     this.view.setBackgroundColor('#ffffff')
-    this.view.setBounds({ x: 0, y: 0, ...(deps.agent ? VIEWPORT : TAB_SIZE) })
+    this.view.setBounds({ x: 0, y: 0, ...VIEWPORT })
     this.places = this.told(new Places({
       page: { isClosed: () => this.isClosed, evaluate: (code) => this.evaluate(code), reaches: (selector, id) => this.reaches(selector, id) },
       hidden: this.hidden,
@@ -102,27 +89,24 @@ export class SiteTab {
       shot: (clip) => this.shot(clip),
     }))
     this.listen()
-    this.agent = !deps.agent
-      ? null
-      : new AgentSide({
-          contents: this.contents,
-          texts: () => deps.texts(),
-          window: () => this.window,
-          changed: () => {
-            this.changed()
-            this.redraw()
-          },
-          files: () => deps.tell(this.files()),
-          layer: (on) => (this.layered ? this.evaluate(showLayer(on)) : Promise.resolve()),
-          close: () => deps.close(),
-        })
-    if (this.agent === null) this.view.setVisible(false)
-    else this.park()
+    this.agent = new AgentSide({
+      contents: this.contents,
+      texts: () => deps.texts(),
+      window: () => this.window,
+      changed: () => {
+        this.changed()
+        this.redraw()
+      },
+      files: () => deps.tell(this.files()),
+      layer: (on) => (this.layered ? this.evaluate(showLayer(on)) : Promise.resolve()),
+      close: () => deps.close(),
+    })
+    this.park()
   }
 
-  /** What the tab does now is the doing of the person at this computer; a tab of their own is always that. */
+  /** What the tab does now is the doing of the person at this computer. */
   get byPerson(): boolean {
-    return this.agent === null || this.agent.byPerson
+    return this.agent.byPerson
   }
 
   /** The session's code has the tab, and names it. */
@@ -130,7 +114,7 @@ export class SiteTab {
     this.id = tab.id
     // They look through the kept secrets, and give the agent's own selectors.
     this.places = this.told(tab.tab.places)
-    await this.agent?.named(tab)
+    await this.agent.named(tab)
   }
 
   /** The person saves a picture of the site for themselves. */
@@ -181,26 +165,20 @@ export class SiteTab {
     if (!this.contents.isDestroyed()) this.contents.close()
   }
 
-  fail(why: AppTabNotice): void {
-    this.failed = why
-    this.changed()
-  }
-
   /** `null` — off view: it lives on. */
   show(window: BaseWindow | null): void {
     if (this.isClosed) return
     this.window = window
     this.hiddenSince = window === null ? Date.now() : null
-    if (this.agent === null) this.view.setVisible(window !== null)
-    else this.rest(window === null)
-    this.agent?.onView(window !== null)
+    this.rest(window === null)
+    this.agent.onView(window !== null)
     this.follow()
     this.looked()
   }
 
   /** The window it is in shows nothing now, or shows it again: the agent goes on in a tab out of sight. */
   rest(on: boolean): void {
-    if (this.agent === null || this.isClosed) return
+    if (this.isClosed) return
     if (on) return this.park()
     this.parked?.end()
     this.parked = null
@@ -235,7 +213,7 @@ export class SiteTab {
 
   bounds(box: Box): void {
     this.view.setBounds(box)
-    if (box.width >= MIN_SIDE && box.height >= MIN_SIDE) this.agent?.sized(box.width, box.height)
+    if (box.width >= MIN_SIDE && box.height >= MIN_SIDE) this.agent.sized(box.width, box.height)
     this.changed()
   }
 
@@ -248,7 +226,7 @@ export class SiteTab {
 
   /** Whoever watches it elsewhere gives it their size; `false` — the person has it before them here, at the size of its place. */
   resized(size: { width: number; height: number }): boolean {
-    if (this.parked === null || this.agent === null) return false
+    if (this.parked === null) return false
     this.parked.resize(size)
     this.agent.resized(size)
     this.changed()
@@ -258,7 +236,7 @@ export class SiteTab {
   /** The whole state to a page that has just come. */
   tellAll(tell: (news: AppTabNews) => void): void {
     tell(this.news())
-    if (this.agent !== null) tell(this.files())
+    tell(this.files())
     tell({ kind: 'keys', on: this.contents.isFocused() })
   }
 
@@ -279,9 +257,7 @@ export class SiteTab {
       case 'go':
         return this.go(input.to)
       case 'name':
-        if (this.agent !== null) return this.agent.person(input)
-        this.label = input.name.trim() || null
-        return this.changed()
+        return this.agent.person(input)
       case 'wheel':
         return this.contents.sendInputEvent({ type: 'mouseWheel', x: Math.round(input.x), y: Math.round(input.y), deltaX: -input.dx, deltaY: -input.dy, canScroll: true })
       case 'marks':
@@ -299,48 +275,34 @@ export class SiteTab {
   }
 
   go(to: 'back' | 'forward' | 'reload' | 'stop'): void {
-    if (this.agent !== null) return this.agent.person({ kind: 'go', to })
-    const { navigationHistory } = this.contents
-    if (to === 'back') navigationHistory.goBack()
-    else if (to === 'forward') navigationHistory.goForward()
-    else if (to === 'stop') this.contents.stop()
-    else this.contents.reload()
+    this.agent.here()
+    this.agent.person({ kind: 'go', to })
   }
 
-  private goTo(typed: string): void {
-    if (this.agent !== null) {
-      this.agent.person({ kind: 'url', url: typed })
-      if (this.window !== null) this.contents.focus()
-      return
-    }
-    const read = readAddress(typed)
-    if ('url' in read) {
-      this.load(read.url)
-      // The person goes on in the site, as in any browser.
-      if (this.window !== null) this.contents.focus()
-      return
-    }
-    if (read.wrong !== 'empty') this.fail({ code: 'browser.badAddress', params: { address: typed.trim() } })
+  private goTo(url: string): void {
+    this.agent.here()
+    this.agent.person({ kind: 'url', url })
+    // The person goes on in the site, as in any browser.
+    if (this.window !== null) this.contents.focus()
   }
 
   private files(): AppTabNews {
-    return { kind: 'files', saved: this.agent?.tab?.tab.files.state().saved ?? [] }
+    return { kind: 'files', saved: this.agent.tab?.tab.files.state().saved ?? [] }
   }
 
   private news(): AppTabNews {
     const { contents } = this
     const url = contents.getURL()
-    const itself: OpenTab = { id: this.id, name: this.id, opener: null, label: this.label, url }
     const { width, height } = this.view.getBounds()
-    const told = this.agent?.state
+    const told = this.agent.state
     // The lists of the site are native here, and the notices of a tab are those of `AppTabNotice`.
-    if (told != null) return { kind: 'page', page: { ...told, failed: told.failed as AppTabNotice | null, picker: null }, size: { width, height } }
+    if (told !== null) return { kind: 'page', page: { ...told, failed: told.failed as AppTabNotice | null, picker: null }, size: { width, height } }
     return {
       kind: 'page',
       page: {
         url,
         title: contents.getTitle(),
-        label: this.label,
+        label: null,
         back: contents.navigationHistory.canGoBack(),
         forward: contents.navigationHistory.canGoForward(),
         loading: contents.isLoadingMainFrame(),
@@ -348,12 +310,11 @@ export class SiteTab {
         waits: false,
         cursor: null,
         selection: '',
-        failed: this.failed,
+        failed: null,
         picker: null,
         under: this.places.under,
         spots: this.places.spots,
-        // One opened behind the site leaves the view alone, as those of an agent's step do.
-        tabs: [itself, ...this.opened.map(({ tab, behind }): OpenTab => ({ id: tab.id, name: tab.id, opener: behind ? 'agent' : 'person', label: tab.label, url: tab.url }))],
+        tabs: [],
       },
       size: { width, height },
     }
@@ -364,16 +325,6 @@ export class SiteTab {
     // On a Mac "copy" and "paste" are keys of the menu.
     contents.setIgnoreMenuShortcuts(process.platform !== 'darwin')
     contents.setWindowOpenHandler((details) => deps.opens(details))
-    contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
-      if (!isMainFrame || isSameDocument) return
-      this.failed = null
-      this.changed()
-    })
-    contents.on('did-fail-load', (_event, code, _description, url, isMainFrame) => {
-      // Whoever opened the address in a session's tab is told of it there.
-      if (!isMainFrame || code === ABORTED || this.agent !== null) return
-      this.fail({ code: code === BLOCKED ? 'browser.addressClosed' : 'browser.addressFailed', params: { address: url } })
-    })
     const moved = () => {
       this.changed()
       this.places.moved()
@@ -391,7 +342,7 @@ export class SiteTab {
       deps.tell({ kind: 'keys', on: true })
     })
     contents.on('blur', () => {
-      this.agent?.blurred()
+      this.agent.blurred()
       deps.focused(false)
       deps.tell({ kind: 'keys', on: false })
     })
@@ -399,23 +350,19 @@ export class SiteTab {
     contents.on('leave-html-full-screen', () => deps.fullScreen(false))
     contents.on('context-menu', (_event, params) => deps.menu(params))
     contents.on('before-mouse-event', (event, mouse) => {
-      if (this.agent?.ownMouse(mouse) !== true && this.markTakes(mouse)) event.preventDefault()
+      if (!this.agent.ownMouse(mouse) && this.markTakes(mouse)) event.preventDefault()
     })
     contents.on('before-input-event', (event, key) => {
       const meaning = siteKeys(key, process.platform === 'darwin')
-      if (meaning === null) return this.agent?.key(key)
+      if (meaning === null) return this.agent.key(key)
       event.preventDefault()
       if (meaning === 'leave') deps.leave()
       else if (meaning === 'tools') this.tools()
       else this.go(meaning)
     })
     contents.on('will-prevent-unload', (event) => {
-      // A session's tab asks nobody, as on its machine: the agent's step would wait for the answer.
-      if (this.emptied || this.agent !== null) return event.preventDefault()
-      const texts = deps.texts()
-      const ask = { type: 'question' as const, title: 'Even Keel', message: texts.leaveSite, detail: texts.leaveSiteHint, buttons: [texts.leaveSiteYes, texts.leaveSiteNo], defaultId: 0, cancelId: 1, noLink: true }
       // The prevented event is the site's wish to stay.
-      if ((this.window === null ? dialog.showMessageBoxSync(ask) : dialog.showMessageBoxSync(this.window, ask)) === 0) event.preventDefault()
+      if (this.emptied || this.agent.leaves()) event.preventDefault()
     })
     contents.on('render-process-gone', () => this.lose('crashed'))
     contents.on('destroyed', () => this.lose('closed'))
@@ -442,7 +389,7 @@ export class SiteTab {
     this.ended = true
     clearInterval(this.following)
     this.places.left()
-    this.agent?.end()
+    this.agent.end()
     this.parked?.end()
     this.parked = null
     this.looked()
@@ -456,7 +403,7 @@ export class SiteTab {
 
   /** Something of ours is drawn in the site. */
   private get layered(): boolean {
-    return this.drawn.marks.length > 0 || this.drawn.under !== null || this.agent?.cursor != null
+    return this.drawn.marks.length > 0 || this.drawn.under !== null || this.agent.cursor !== null
   }
 
   private follow(): void {
@@ -473,12 +420,12 @@ export class SiteTab {
       const anchor = this.anchors.get(mark.id)
       return anchor === undefined ? [] : [{ ...mark, anchor }]
     })
-    const next = this.agent?.cursor ?? null
+    const next = this.agent.cursor
     if (next !== null && (next.x !== this.pointer?.x || next.y !== this.pointer.y)) this.pointer = { x: next.x, y: next.y, glide: glideMs(this.pointer, next) }
     if (next === null) this.pointer = null
     void this.evaluate(drawLayer(marks, this.drawn.under, next === null ? null : { ...this.pointer!, n: next.n })).catch(() => {})
     // Drawn just now it is in sight.
-    if (this.agent?.filmed === true && this.layered) void this.evaluate(showLayer(false)).catch(() => {})
+    if (this.agent.filmed && this.layered) void this.evaluate(showLayer(false)).catch(() => {})
   }
 
   /** Whether the event is of a mark and not of the site under it. */

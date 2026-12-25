@@ -1,8 +1,8 @@
 import { anchorOf, type TabPlace } from '../../../src/browser/place.js'
-import { mediaNote, pageNote, PERSONS_TAB, type MediaPlace } from '../../../src/sessions/page-note.js'
+import { mediaNote, pageNote, type MediaPlace } from '../../../src/sessions/page-note.js'
 import { guardWords } from '../../../src/sessions/own-words.js'
 import { chatQuoteHead, fileNote, type QuoteAuthor } from '../../../src/sessions/quote-note.js'
-import { isAppTab, isMedia, isTab, type ChatTab, type TabMedia } from './chatTabs.js'
+import { isMedia, isTab, type ChatTab, type TabMedia } from './chatTabs.js'
 import { quoteBlock } from './chatQuote.js'
 import type { FileLook } from './feedFiles.js'
 
@@ -129,7 +129,7 @@ export function messageText(text: string, blocks: readonly ReplyBlock[]): string
     if (block.kind === 'file') return fileNote({ ...block.on, text: block.quote })
     const n = numbers.get(block.id)!
     const shot = block.shot === undefined ? null : nameOf(block)
-    return block.kind === 'media' ? mediaNote(n, block.on, shot) : pageNote(n, { tab: isAppTab(block.tab.ref) ? PERSONS_TAB : block.tab.ref, place: block.on, shot })
+    return block.kind === 'media' ? mediaNote(n, block.on, shot) : pageNote(n, { tab: block.tab.ref, place: block.on, shot })
   }
   return [guardWords(text.trim()), ...blocks.flatMap((block) => [head(block), guardWords(block.reply.trim())])].filter(Boolean).join('\n\n')
 }

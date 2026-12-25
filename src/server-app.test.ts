@@ -73,6 +73,9 @@ describe('the end of the desktop app at the hub', () => {
     expect((await say({ kind: 'answer', id: 'x', reply: {}, tabs: [], files: [{ path: 'a', data: 'A'.repeat(5_000_000) }] })).status).toBe(200)
     expect((await say({ kind: 'answer', id: 'x' })).status).toBe(400)
     expect((await say({ kind: 'made-up' })).status).toBe(400)
+    // The tabs the person opened, named anew to a hub that has lost them (BTN-2473).
+    expect((await say({ kind: 'tabs', tabs: [{ machine: 'm1', scope: { project: 'p1', task: 'ABC-1' }, names: ['tab'] }] })).status).toBe(200)
+    for (const tabs of [undefined, [null], [{ machine: 'm1', names: ['tab'] }], [{ machine: 'm1', scope: { project: 'p1' } }]]) expect((await say({ kind: 'tabs', tabs })).status).toBe(400)
   })
 
   it('moves a tab into the app that asked, or says why it stays', async () => {

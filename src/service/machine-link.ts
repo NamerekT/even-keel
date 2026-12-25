@@ -39,6 +39,7 @@ import { join } from '../browser/local-door.js'
 import type { AppRoutes } from '../server-app.js'
 import { answerApp, appCards, wireApps } from './app-road.js'
 import { sessionPlace, tabPlace, type TabPlaceDeps } from './tab-place.js'
+import type { TabRoutes } from '../server-tab.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
 import type { InventoryMachine } from './leaks-inventory.js'
@@ -164,7 +165,7 @@ export interface LinkedMachine {
   /** Opens a page file of the session's folder in a tab on the session's machine (BTN-2211); the tab's name. */
   showFile(sessionId: string, file: string): Promise<string>
   /** Opens a tab of the session for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one. */
-  openTab(sessionId: string, name: string, url: string | null): Promise<string>
+  openTab: TabRoutes['open']
   /** Closes a tab of the session for the person (BTN-2390). */
   closeTab(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine. */
@@ -453,7 +454,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       })
     }
   }
-  const apps = wireApps(ctx, secretUsed(ctx, log), log)
+  const apps = wireApps(ctx, secretUsed(ctx, log), (machine, project) => hubMcp.inPool(machine, project), log)
   const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), apps, log })
   const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => {
     ctx.stats.attributeSoon()
@@ -829,8 +830,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       const { machine, tab } = await sessionPlace(tabs, sessionId, '')
       return (await browserOf(machine)).show(tab, file)
     },
-    openTab: async (sessionId, name, url) => {
+    openTab: async (sessionId, name, url, into) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)
+      if (into !== undefined && apps.has(into.app, into.device)) {
+        if (apps.holdsBeside(into.app, machine, tab)) throw fail('browser.inApp', { name })
+        return (await browserOf(machine)).openTab(tab, url, { app: into.app, taken: apps.names(machine, tab) })
+      }
       if (tabs.inApp(machine, tab)) throw fail('browser.inApp', { name })
       return (await browserOf(machine)).openTab(tab, url)
     },

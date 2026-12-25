@@ -59,7 +59,7 @@ describe.skipIf(engine === undefined)('a tab that goes from the machine to the d
   })
   const move = async (name: string) => {
     const left = await machine.leave({ ...ONE, name })
-    await app.openFor({ ...ONE, name }, left.url, left)
+    await app.openFor({ ...ONE, name }, left.url, { left })
     return left
   }
   const seen = (name: string, text: string) => vi.waitFor(async () => expect(await app.look(ONE, name, {})).toContain(text), 5_000)

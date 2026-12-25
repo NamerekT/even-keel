@@ -216,6 +216,63 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     await press('Check again')
     expect(last().retry).toHaveBeenCalled()
   })
+
+  describe('the one the person opened (BTN-2473)', () => {
+    const AT: TabHostState = { ...HOST, project: 'p-1' }
+    const MINE: ChatTab = { ...TAB, app: true }
+    const settled = async () => {
+      for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    }
+
+    it('opens there again under its name when the app has started anew, once', async () => {
+      await show(MINE, AT)
+      expect(open.mock.calls).toEqual([['s-1', { tab: 'main', url: TAB.url, app: 'app-1' }]])
+      expect(watches).toHaveLength(0)
+      await does(() => tell.list([ID]))
+      await does(() => tell.news(ID, page()))
+      expect(find('.native-picture')).not.toBeNull()
+      expect(open).toHaveBeenCalledOnce()
+    })
+
+    it('is watched the common way in a browser', async () => {
+      delete window.evenKeelApp
+      await show(MINE, AT)
+      expect(open).not.toHaveBeenCalled()
+      expect(watches).toHaveLength(1)
+    })
+
+    it('says why it did not open, asks nothing more by itself, and tries again in the app', async () => {
+      open.mockRejectedValueOnce(fail('browser.tabsFull', { limit: 8 }))
+      const tab = await newTab(AT, [], 'New tab', 'example.com')
+      await show(tab, AT)
+      await settled()
+      expect(open).toHaveBeenCalledOnce()
+      open.mockResolvedValue(tab.ref)
+      await does(() => find<HTMLButtonElement>('.tab-frame__band button')!.click())
+      expect(open).toHaveBeenLastCalledWith('s-1', { tab: tab.ref, url: 'example.com', app: 'app-1' })
+    })
+
+    it('leaves the strip when it is closed, as in any browser', async () => {
+      const onClose = vi.fn()
+      await does(() => root.render(createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: AT }, createElement(LiveTab, { tab: MINE, onClose })) })))
+      await does(() => tell.list([ID]))
+      await does(() => tell.news(ID, page()))
+      await does(() => tell.news(ID, { kind: 'gone', why: 'closed' }))
+      expect(onClose).toHaveBeenCalledOnce()
+    })
+
+    it('becomes a tab of the session when an older app had it as its own', async () => {
+      const opened = vi.fn()
+      const onClose = vi.fn()
+      open.mockResolvedValue('tab-3')
+      const old: ChatTab = { kind: 'page', ref: 'app:0f3a', title: 'Inbox', url: 'https://mail.example.com/' }
+      await does(() => root.render(createElement(LiveProvider, { source, children: createElement(ChatPanelOpen, { value: opened }, createElement(TabHost.Provider, { value: AT }, createElement(LiveTab, { tab: old, onClose }))) })))
+      expect(open).toHaveBeenCalledWith('s-1', { url: 'https://mail.example.com/', app: 'app-1' })
+      await does(() => vi.advanceTimersByTime(2_000))
+      expect(opened).toHaveBeenCalledWith({ kind: 'page', ref: 'tab-3', app: true, title: 'Inbox', url: 'https://mail.example.com/' })
+      expect(onClose).toHaveBeenCalledOnce()
+    })
+  })
 })
 
 describe('the page drawn from its markup (BTN-2369)', () => {
@@ -601,7 +658,7 @@ describe('the live tab (BTN-2221)', () => {
 
   it('watches nothing while a new tab did not open, says why, and tries again with its address', async () => {
     open.mockRejectedValueOnce(fail('browser.machineOld', { name: 'laptop' }))
-    const tab = await newTab('s-1', [], 'New tab', 'example.com')
+    const tab = await newTab(HOST, [], 'New tab', 'example.com')
     await show(tab)
     expect(watches).toHaveLength(0)
     expect(host.textContent).toContain('laptop')

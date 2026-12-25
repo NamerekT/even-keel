@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, type Server } from 'node:http'
+import { performServerHandshake } from 'node:http2'
 import { connect, createServer as listenRaw, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Addresses } from './addresses.js'
-import { serveLocal } from './local-door.js'
-import { LocalProxy } from './local-proxy.js'
+import { join, serveLocal } from './local-door.js'
+import { LocalProxy, MACHINE_HEADER } from './local-proxy.js'
 
 const listen = (server: Server) => new Promise<number>((resolve) => server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)))
 const shut = (server: Server) => new Promise<void>((resolve) => {
@@ -55,6 +56,7 @@ describe('the localhost of the machine for a tab in the app', () => {
       serveLocal(there, addresses)
       return here
     })
+    proxy.asks(new URL('http://localhost/'), 'server')
   })
   afterEach(async () => {
     await proxy.close()
@@ -135,6 +137,95 @@ describe('the localhost of the machine for a tab in the app', () => {
       process.off('uncaughtException', caught)
       breaks.close()
     }
+  })
+
+  describe('of several machines', () => {
+    /** Two machines with a site on the same port of their own; `heads` — what each was asked with. */
+    const heads: Record<string, string[]> = {}
+    let sites: Server[]
+    let two: LocalProxy
+    beforeEach(async () => {
+      sites = []
+      two = new LocalProxy(async (machine) => {
+        heads[machine] = []
+        const own = createServer((asked, answer) => {
+          heads[machine]!.push(JSON.stringify(asked.headers))
+          answer.writeHead(200, { vary: 'accept' }).end(machine)
+        })
+        own.on('upgrade', (asked: IncomingMessage, socket: Duplex) => {
+          heads[machine]!.push(JSON.stringify(asked.headers))
+          socket.end(`HTTP/1.1 400 ${machine}\r\n\r\n`)
+        })
+        // As a site that speaks TLS: the first bytes are no request.
+        own.on('clientError', (_error, socket) => socket.write(`raw ${machine}`))
+        sites.push(own)
+        const port = await listen(own)
+        const [here, there] = await socketPair()
+        const door = performServerHandshake(there)
+        door.on('stream', (stream) => {
+          stream.respond({ ':status': 200 })
+          join(stream, connect(port, '127.0.0.1'))
+        })
+        return here
+      })
+    })
+    afterEach(async () => {
+      await two.close()
+      await Promise.all(sites.map(shut))
+    })
+    const sent = async (options: { method?: string; path: string; headers?: OutgoingHttpHeaders }) =>
+      request({ host: '127.0.0.1', port: await two.port(), ...options, headers: { 'proxy-authorization': `Basic ${Buffer.from(`${two.user}:${two.password}`).toString('base64')}`, ...options.headers } })
+    const get = async (headers: OutgoingHttpHeaders = {}) => {
+      const asked = await sent({ path: 'http://localhost:5173/', headers })
+      return new Promise<{ text: string; vary: string | undefined }>((resolve, reject) => {
+        asked.on('error', reject).on('response', (response) => {
+          let text = ''
+          response.setEncoding('utf8').on('data', (chunk: string) => (text += chunk)).on('end', () => resolve({ text, vary: response.headers.vary }))
+        }).end()
+      })
+    }
+    const through = async (bytes: string) => {
+      const asked = await sent({ method: 'CONNECT', path: 'localhost:5173' })
+      const socket = await new Promise<Duplex>((resolve, reject) => asked.on('error', reject).on('connect', (_response, socket) => resolve(socket)).end())
+      let heard = ''
+      socket.on('error', () => {}).on('data', (chunk: Buffer) => (heard += chunk.toString()))
+      socket.write(bytes)
+      await vi.waitFor(() => expect(heard).not.toBe(''))
+      return { heard, socket }
+    }
+
+    it('leads each request to the machine of its tab, and its header no further', async () => {
+      two.asks(new URL('http://localhost:5173/'), 'laptop')
+      expect(await get({ [MACHINE_HEADER]: 'desk%20top' })).toMatchObject({ text: 'desk top', vary: expect.stringContaining(MACHINE_HEADER) as string })
+      expect((await get({ [MACHINE_HEADER]: 'laptop' })).text).toBe('laptop')
+      expect([...heads['desk top']!, ...heads.laptop!].join()).not.toContain(MACHINE_HEADER)
+    })
+
+    it('leads one that says no machine, as of a worker, to the last that asked the address', async () => {
+      two.asks(new URL('http://localhost:5173/'), 'laptop')
+      two.asks(new URL('http://localhost:80/'), 'desktop')
+      expect((await get()).text).toBe('laptop')
+      expect((await get({ [MACHINE_HEADER]: '%' })).text).toBe('laptop')
+    })
+
+    it('leads a WebSocket by its own header, whoever asked the address last', async () => {
+      two.asks(new URL('ws://localhost:5173/'), 'laptop')
+      const { heard } = await through(`GET /hot HTTP/1.1\r\nHost: localhost:5173\r\nUpgrade: websocket\r\n${MACHINE_HEADER}: desktop\r\nConnection: Upgrade\r\n\r\n`)
+      expect(heard).toContain('400 desktop')
+      expect(heads.desktop!.join()).toContain('websocket')
+      expect(heads.desktop!.join()).not.toContain(MACHINE_HEADER)
+    })
+
+    it("ends an encrypted connection of one machine before another's tab gets it", async () => {
+      two.asks(new URL('https://localhost:5173/'), 'laptop')
+      const { heard, socket } = await through('\x16\x03\x01')
+      expect(heard).toBe('raw laptop')
+      two.asks(new URL('https://localhost:5173/'), 'laptop')
+      expect(socket.destroyed).toBe(false)
+      two.asks(new URL('https://localhost:5173/'), 'desktop')
+      await vi.waitFor(() => expect(socket.destroyed).toBe(true))
+      expect((await through('\x16\x03\x01')).heard).toBe('raw desktop')
+    })
   })
 
   it('makes another tunnel after one broke, and says so while there is none', async () => {

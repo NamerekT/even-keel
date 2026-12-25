@@ -57,6 +57,8 @@ export interface AppMove {
   scope: TasksScope
   name: string
   left: LeftTab
+  /** The person opens it with `+` in their app: it stood nowhere before, and `left` has its address alone. */
+  lasts?: boolean
 }
 
 /** Why the tab is not in the app: none is connected, its computer is locked or asleep, or the person is elsewhere. */
@@ -98,11 +100,11 @@ export interface AppRules {
 
 /** The hub to the app. */
 export type AppDown =
-  /** `fresh` — the hub knows nothing of this app's tabs of sessions: they are over. */
-  | { kind: 'hello'; fresh: boolean }
+  /** `fresh` — the hub knows nothing of this app's tabs of sessions: they are over, but with `keeps` those the person opened, which the app names (`tabs`). */
+  | { kind: 'hello'; fresh: boolean; keeps?: boolean }
   | { kind: 'ping' }
   | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[]; here?: AppHere } & AppRules)
-  | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab; here?: AppHere } & AppRules)
+  | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab; lasts?: boolean; here?: AppHere } & AppRules)
   /** A person looks at the tab elsewhere: the app shows it by the channel (`docs/browser/app.md`, "Seen elsewhere"). */
   | ({ kind: 'watch'; id: string; machine: string; scope: TasksScope; name: string; channel: string; cast?: Cast } & AppRules)
   /** The settings changed while the app has tabs of the project's sessions there. */
@@ -112,15 +114,26 @@ export type AppDown =
   | { kind: 'consent'; id: string; answer: ConsentAnswer }
   | { kind: 'secret'; id: string; answer: SecretAnswer }
 
+/** The tabs of one task or chat in the app. */
+export interface KeptTabs {
+  machine: string
+  scope: TasksScope
+  names: string[]
+}
+
 /** The app to the hub. */
 export type AppUp =
   | ({ kind: 'presence' } & AppPresence)
-  /** Of a call, and of a move and a watch with an empty `reply`. */
+  /** The tabs the person opened that outlived the hub's memory of this app. */
+  | { kind: 'tabs'; tabs: KeptTabs[] }
+  /** Of a call, and of a move and a watch with an empty `reply`; `notice` in that of a move says why the tab did not open. */
   | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
   | { kind: 'cards'; cards: ConsentCard[] }
   | { kind: 'secret'; id: string; machine: string; project: string; task: string | null; chat: string | null; name: string; origin: string }
 
 export const callerKey = ({ project, task, chat }: Caller): string => chatKey(project, task ?? chat ?? '')
+
+export const scopeOf = ({ project, task, chat }: Caller): TasksScope => ({ project, task: task ?? null, ...(chat !== undefined && { chat }) })
 
 export const callerOfScope = ({ project, task, chat }: TasksScope): Caller => ({ project: project ?? '', ...(task !== null && { task }), ...(chat !== undefined && { chat }) })
 

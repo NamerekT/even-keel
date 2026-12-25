@@ -14,7 +14,7 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `LiveSuggestions.tsx` | the suggestions of the page's field (`PageSuggestions`) |
 | `useLivePlaces.ts` | the two modes of pointing, what a picked place becomes, the tab's half of `ChatPlaces` |
 | `LiveMarks.tsx` | the numbered marks and the frames over the picture, the pointer while a mode is on (`usePointing`) |
-| `NativePicture.tsx` | in the desktop app, the place of a person's own tab in the stead of the picture |
+| `NativePicture.tsx` | in the desktop app, the place of a tab that stands in it, in the stead of the picture |
 | `LiveFiles.tsx` | the card of a file choice, the files the page gave |
 | `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
 | `useOpenedTabs.ts` | the tabs the session's pages open, put into the strip |
@@ -32,16 +32,14 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 
 ## A tab of the desktop app
 
-In the desktop app `+` makes a tab of the app itself (`isAppTab`, BTN-2364): the site stands in the panel in a view of its own, not as a picture. How it stands there, and what goes over it, is in [`desktop/tabs.md`](../../desktop/tabs.md). On the page it differs so:
+In the desktop app a tab of the session may stand in the app itself, in a view of its own and not as a picture: `+` opens it there (`openTab`, BTN-2473), the agent may, and **Open here** moves one ([`app.md`](../../browser/app.md)). How it stands there, and what goes over it, is in [`desktop/tabs.md`](../../desktop/tabs.md). The app tells the page which tabs it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site in the place of the mirror. The driver in the foot, the consents and closing through the hub are those of any tab. It differs so:
 
-- It is no tab of the session: no driver, no consents, no files of a machine. The foot says "Your own tab".
-- `PageList`, `FieldCard`, `PageSuggestions` and the row of saved files are not drawn: the site has the system's own.
+- `PageList`, `FieldCard` and `PageSuggestions` are not drawn: the site has the system's own.
+- The files its page gave stand in the same row over the foot; a press saves one through the app, not by a link ([`files.md`](../../browser/files.md#a-page-gives-a-file)).
 - **Sign out of every site** stands in the row of controls and forgets the sign-ins of the project's tabs in the app.
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
-- A tab whose site closed its own window leaves the strip.
-
-**A tab of the session** may stand in the app too (BTN-2365, [`app.md`](../../browser/app.md)). The app tells the page which of them it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site itself in the place of the mirror, with the driver in the foot, and a consent over it while the chat is not seen. Closing it goes through the hub, so the agent hears of it. The files its page gave stand in the same row over the foot; a press saves one through the app, not by a link ([`files.md`](../../browser/files.md#a-page-gives-a-file)).
-
+- A tab the person opened leaves the strip when its site closes its own window, and so does a window of a site.
+- **After the app's restart** a tab the person opened there (`ChatTab.app`) opens again by itself once it is shown (`Again`), at its last address. One that did not open the first time says why and waits for **Retry**. In a browser the same tab is one of the session, watched as any.
 - **Open here** in the row of controls takes a tab of the machine into this app. Until the app tells of it the loader stands there; a refusal is a band over the page, which stays.
 - **Anywhere else the person of that app** sees it as any tab of the session (`TabWatchState.app`, BTN-2435), without **Open here** and with the place in the foot's tip. For another person, and with an app that cannot show it yet, it is the calm state `browser.inApp`: it stands in the app on a computer, **Close the tab**, **Check again** ([who sees what](../../browser/app.md#seen-elsewhere)).
 

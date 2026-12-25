@@ -233,9 +233,10 @@ export class Browsers {
   /**
    * Opens a tab for the person (BTN-2221): an address in the tab `name` or in a new one, an empty tab without it. Their own
    * address asks nobody. It does not wait for the page: whoever watches the tab sees how it goes. Throws a notice.
-   * `left` — the tab stood on a session's machine, and its site has the sign-in from there.
+   * `left` — the tab stood on a session's machine, and its site has the sign-in from there. `lasts` — the tab is the
+   * person's for as long as they want it: it is not closed for being idle, and one that is open already stays as it is.
    */
-  async openFor({ name, ...caller }: TabTarget, url: string | null, left?: LeftTab): Promise<string> {
+  async openFor({ name, ...caller }: TabTarget, url: string | null, { left, lasts = false }: { left?: LeftTab; lasts?: boolean } = {}): Promise<string> {
     this.installed()
     if (name !== '' && !NAME.test(name)) throw fail('browser.noTab', { name })
     try {
@@ -248,9 +249,10 @@ export class Browsers {
           await tab.close()
           tab = undefined
         }
+        if (tab !== undefined && lasts) return tab.name
         if (tab === undefined) {
           if (tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
-          tab = this.keep(browser, caller, name === '' ? freeName('tab', tabs) : name, await browser.context.newPage())
+          tab = this.keep(browser, caller, name === '' ? freeName('tab', tabs) : name, await browser.context.newPage(), { lasts })
           await tab.guard.ready
         }
         tab.usedAt = this.now()
@@ -474,7 +476,7 @@ export class Browsers {
         if (this.calls.has(`${project}/${owner}`) && ![...tabs.values()].some((tab) => tab.guard.held)) continue
         const gone = this.goneFor(`${project}/${owner}`, live === undefined || live.has(owner.slice(owner.indexOf(':') + 1)))
         for (const [name, tab] of [...tabs]) {
-          if (!gone && !tab.closed && (tab.watchers > 0 || tab.guard.held || this.now() - tab.usedAt < IDLE_MS)) continue
+          if (!gone && !tab.closed && (tab.lasts || tab.watchers > 0 || tab.guard.held || this.now() - tab.usedAt < IDLE_MS)) continue
           tabs.delete(name)
           await tab.close()
         }
@@ -651,7 +653,7 @@ export class Browsers {
     return browser
   }
 
-  private keep(browser: Running, caller: Caller, name: string, page: Page, opener?: GateTab): Tab {
+  private keep(browser: Running, caller: Caller, name: string, page: Page, { opener, lasts = false }: { opener?: GateTab; lasts?: boolean } = {}): Tab {
     const owner = ownerOf(caller)
     const guard = browser.gate.add(page, gateOwner(caller, owner, name), opener)
     const tab = new Tab(name, page, browser.hidden, undefined, guard, {
@@ -661,6 +663,7 @@ export class Browsers {
       limit: this.fileLimit,
       keeps: this.deps.context !== undefined,
     })
+    tab.lasts = lasts
     tab.usedAt = this.now()
     const dark = this.dark.get(caller.project)
     if (dark !== undefined) void tab.paint(dark)
@@ -678,7 +681,7 @@ export class Browsers {
       }
       let number = 1
       while (tabs.has(`popup-${number}`)) number++
-      this.keep(browser, caller, `popup-${number}`, popup, guard)
+      this.keep(browser, caller, `popup-${number}`, popup, { opener: guard, lasts })
       tab.note(`the page opened a new tab: popup-${number}`)
     })
     this.deps.onTab?.(caller, tab, tabs)

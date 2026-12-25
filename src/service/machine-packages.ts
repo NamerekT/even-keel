@@ -100,7 +100,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     browser: {
       mcp: road,
       host: browsers,
-      app: { through: (ask) => void (throughHub = ask), move: (tab, app) => road.move(tab, app), local: (tunnel) => serveLocal(tunnel, addresses) },
+      app: { through: (ask) => void (throughHub = ask), move: (tab, app) => road.move(tab, app), open: (tab, url, into) => road.openFor(tab, url, into), local: (tunnel) => serveLocal(tunnel, addresses) },
     },
     poolOf: () => ({}),
     port: ctx.mcpPort,

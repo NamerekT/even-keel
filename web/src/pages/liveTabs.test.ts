@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '../../../src/notice/notice.js'
 import { forgetRefusal, newTab, opensHere, shownAddress, tabTitle, tabWays, takeRefusal } from './liveTabs.js'
+
+const HOST = { session: 's-1', chat: 'p-1/ABC-5', project: 'p-1' }
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -20,11 +22,6 @@ describe('tabTitle', () => {
     expect(tabTitle('main', { ...page, title: ' ' })).toBe('localhost:4761')
     expect(tabTitle('tab', { ...page, title: '', url: 'about:blank' })).toBeNull()
     expect(tabTitle('main', null)).toBeNull()
-  })
-
-  it("never shows the name of the desktop app's own tab", () => {
-    expect(tabTitle('app:0f3a', page)).toBe('Shop')
-    expect(tabTitle('app:0f3a', null)).toBeNull()
   })
 })
 
@@ -51,10 +48,12 @@ describe('opensHere', () => {
 })
 
 describe('newTab', () => {
+  beforeEach(() => void vi.stubGlobal('window', {}))
+
   it('names a tab that did not open apart from those there and keeps the reason', async () => {
     vi.spyOn(tabWays, 'open').mockRejectedValue(fail('browser.tabsFull', { limit: 8 }))
     const there = ['tab', 'tab-2', 'main'].map((ref) => ({ kind: 'page' as const, ref, title: ref }))
-    expect(await newTab('s-1', there, 'New tab', 'example.com')).toEqual({ kind: 'page', ref: 'tab-3', title: 'New tab', url: 'example.com' })
+    expect(await newTab(HOST, there, 'New tab', 'example.com')).toEqual({ kind: 'page', ref: 'tab-3', title: 'New tab', url: 'example.com' })
     expect(takeRefusal('s-1', 'tab-3')?.code).toBe('browser.tabsFull')
     forgetRefusal('s-1', 'tab-3')
     expect(takeRefusal('s-1', 'tab-3')).toBeNull()
@@ -62,17 +61,43 @@ describe('newTab', () => {
 
   it('opens the address it was given under the name the machine gave (BTN-2382)', async () => {
     const open = vi.spyOn(tabWays, 'open').mockResolvedValue('tab-4')
-    expect(await newTab('s-1', [], 'New tab', 'example.com')).toMatchObject({ ref: 'tab-4', url: 'example.com' })
+    expect(await newTab(HOST, [], 'New tab', 'example.com')).toEqual({ kind: 'page', ref: 'tab-4', title: 'New tab', url: 'example.com' })
     expect(open).toHaveBeenCalledWith('s-1', { url: 'example.com' })
   })
+})
 
-  it('makes one of the desktop app where the app can and the project is known', async () => {
-    const open = vi.spyOn(tabWays, 'open').mockResolvedValue('tab-5')
-    vi.stubGlobal('window', { evenKeelApp: { can: ['notify', 'tabs'], tabs: {} } })
-    expect(await newTab('s-1', [], 'New tab', 'example.com', 'p-1')).toMatchObject({ ref: expect.stringMatching(/^app:/), url: 'example.com' })
-    expect(open).not.toHaveBeenCalled()
-    expect(await newTab('s-1', [], 'New tab', 'example.com')).toMatchObject({ ref: 'tab-5' })
-    vi.stubGlobal('window', { evenKeelApp: { can: ['notify'] } })
-    expect(await newTab('s-1', [], 'New tab', 'example.com', 'p-1')).toMatchObject({ ref: 'tab-5' })
+describe('newTab in the desktop app (BTN-2473)', () => {
+  const app = (list: readonly string[]) => vi.stubGlobal('window', { evenKeelApp: { can: ['tabs', 'agentTabs'], tabs: {}, agentTabs: { id: 'app-1', chats() {}, onList: (told: (ids: readonly string[]) => void) => told(list) } } })
+
+  it('is a tab of the session that stands in this app', async () => {
+    app(['agent:p-1/ABC-5/tab'])
+    const open = vi.spyOn(tabWays, 'open').mockResolvedValue('tab')
+    expect(await newTab(HOST, [], 'New tab', 'example.com')).toEqual({ kind: 'page', ref: 'tab', app: true, title: 'New tab', url: 'example.com' })
+    expect(open).toHaveBeenCalledWith('s-1', { url: 'example.com', app: 'app-1' })
+  })
+
+  it('goes on without the word of an app that does not list it', async () => {
+    vi.useFakeTimers()
+    app([])
+    vi.spyOn(tabWays, 'open').mockResolvedValue('tab-2')
+    const opened = newTab(HOST, [], 'New tab', 'example.com')
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await opened).toMatchObject({ ref: 'tab-2', app: true })
+    vi.useRealTimers()
+  })
+
+  it('stays a tab of the app when it did not open, to be tried again there', async () => {
+    app([])
+    vi.spyOn(tabWays, 'open').mockRejectedValue(fail('browser.tabsFull', { limit: 8 }))
+    expect(await newTab(HOST, [], 'New tab', 'example.com')).toMatchObject({ ref: 'tab', app: true })
+    expect(takeRefusal('s-1', 'tab')?.code).toBe('browser.tabsFull')
+    forgetRefusal('s-1', 'tab')
+  })
+
+  it('is on the machine of the session for a chat of no project', async () => {
+    app([])
+    const open = vi.spyOn(tabWays, 'open').mockResolvedValue('tab')
+    expect(await newTab({ session: 's-1', chat: 'chat:c-9' }, [], 'New tab', 'example.com')).toEqual({ kind: 'page', ref: 'tab', title: 'New tab', url: 'example.com' })
+    expect(open).toHaveBeenCalledWith('s-1', { url: 'example.com' })
   })
 })

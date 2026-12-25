@@ -6,9 +6,6 @@ import type { AppTabNews, AppTabs } from './bridge.js'
 /** The tabs of the desktop app this page is open in; `null` — a browser, or an app older than them. */
 export const appTabs = (): AppTabs | null => appThat('tabs', window.evenKeelApp)?.tabs ?? null
 
-/** Not `randomUUID`: the page of a hub reached over plain HTTP has none. */
-export const newAppTab = (): string => `app:${[...crypto.getRandomValues(new Uint8Array(12))].map((each) => each.toString(16).padStart(2, '0')).join('')}`
-
 type Listener = (news: AppTabNews) => void
 
 const listeners = new Map<string, Set<Listener>>()
@@ -33,20 +30,16 @@ export function hearAppTab(tabs: AppTabs, id: string, listener: Listener): () =>
 
 interface Options extends Pick<TabWatchOptions, 'tab' | 'onFrame' | 'onFiles' | 'onPage' | 'onPlace' | 'onState'> {
   project: string
-  /** Opened when the app has no such tab, as after its restart. */
-  url: string
 }
 
 /** A tab of the app told as a tab of a session (`watchTab`). Of a frame there is only its size: the site is on the screen itself. */
-export function watchAppTab(tabs: AppTabs, { project, url, tab, onFrame, onFiles, onPage, onPlace, onState }: Options): TabWatch {
-  let last = url
+export function watchAppTab(tabs: AppTabs, { project, tab, onFrame, onFiles, onPage, onPlace, onState }: Options): TabWatch {
   const open = () => {
     onState({ at: 'live' })
-    tabs.open({ id: tab, project, url: last })
+    tabs.open({ id: tab, project, url: '' })
   }
   const stop = hearAppTab(tabs, tab, (news) => {
     if (news.kind === 'page') {
-      last = news.page.url
       void onFrame({ info: { ...news.size, scale: 1 }, jpeg: new Uint8Array() })
       onPage(news.page)
     }

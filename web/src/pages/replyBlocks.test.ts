@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { noteParts, PERSONS_TAB, plainNotes } from '../../../src/sessions/page-note.js'
+import { noteParts, plainNotes } from '../../../src/sessions/page-note.js'
 import { messageParts, quoteParts } from './chatQuote.js'
 import { fileBlock, mediaBlock, placeBlock } from './placeBlock.fixture.js'
 import { blocksOf, messageText, numbersOf, shotsOf, withoutShots, withShots, type ReplyBlock } from './replyBlocks.js'
@@ -51,13 +51,10 @@ it('sends the places and the replies to the text in one order', () => {
   expect(plainNotes(text)).toBe('Do it\n\n[1] left\n\n> First\n\none\n\n[2] wider')
 })
 
-it("tells the agent that a tab of the person's desktop app is out of its reach", () => {
+it('names the tab of a place, one the person opened in the desktop app too (BTN-2473)', () => {
   const block = placeBlock('a', 'left')
-  expect(messageText('', [block])).not.toContain(PERSONS_TAB)
-  const text = messageText('', [{ ...block, tab: { ...block.tab, ref: 'app:0f3a' } }])
-  expect(text).toContain(PERSONS_TAB)
-  expect(text).not.toContain('app:0f3a')
-  expect(noteParts(text)).toMatchObject([{ note: { n: 1 } }, {}])
+  const text = messageText('', [{ ...block, tab: { ...block.tab, ref: 'tab-2' } }])
+  expect(text).toContain('\ntab: tab-2\n')
 })
 
 it('takes the pictures out of the blocks and finds them again by name', () => {

@@ -107,6 +107,17 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     expect(readdirSync(join(dir, 'running'))).toEqual([])
   })
 
+  it('leaves an idle tab the person opened, which opens no second time (BTN-2473)', async () => {
+    const TAB = { ...ONE, name: 'tab' }
+    expect(await browsers.openFor(TAB, `${local.origin}/`, { lasts: true })).toBe('tab')
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    await browsers.look(ONE, 'tab', {})
+    now += IDLE_MS
+    await browsers.sweep()
+    expect(await browsers.openFor(TAB, `${local.origin}/who`, { lasts: true })).toBe('tab')
+    expect(await browsers.list(ONE)).toEqual([`tab: ${local.origin}/ "Start"`])
+  })
+
   it('closes the tabs of an ended session after two looks, and nothing while the sessions are not read', async () => {
     await browsers.open(ONE, 'main', `${local.origin}/`)
     await browsers.open(TWO, 'main', `${local.origin}/`)

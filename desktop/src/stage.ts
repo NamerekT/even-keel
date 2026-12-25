@@ -81,7 +81,7 @@ export class Stage {
     this.box = box
     if (tab.window !== this.window) {
       tab.show(this.window)
-      if (tab.agent !== null && this.unseen) tab.rest(true)
+      if (this.unseen) tab.rest(true)
     }
     this.lay()
   }
@@ -92,7 +92,7 @@ export class Stage {
 
   private rest(on: boolean): void {
     const { tab } = this
-    if (tab === null || tab.agent === null || tab.isClosed || on === tab.rests) return
+    if (tab === null || tab.isClosed || on === tab.rests) return
     if (on) this.window.contentView.removeChildView(tab.view)
     tab.rest(on)
     this.lay()
