@@ -705,6 +705,11 @@
   transition: transform var(--motion-fast) ease;
 }
 
+/* A link out of the page has its own arrow. */
+.sheet__rows a.gear__item.report__link::after {
+  content: none;
+}
+
 .sheet__chevron--open {
   transform: rotate(90deg);
 }

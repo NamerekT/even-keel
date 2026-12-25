@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { InviteMade, InviteView, KnownOrigin } from '../../../src/access/view.js'
+import { guideUrl } from '../../../src/docs-site.js'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { formatClock, formatFullTime, formatStamp } from '../format.js'
 import { say, t } from '../i18n/index.js'
@@ -20,7 +21,7 @@ import './inviteDialog.css'
 export { loopbackName } from './inviteOrigin.js'
 
 /** The guide's section on a proxy and Tailscale: how the page opens from another device. */
-export const REACH_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/remote.md#reaching-the-page-from-another-machine'
+export const REACH_GUIDE = guideUrl('remote', 'reaching-the-page-from-another-machine')
 
 /** The answer of `invites/origin`: the address as the hub read it, and every address it knows now. */
 export interface TypedOrigin {

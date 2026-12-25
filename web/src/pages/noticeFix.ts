@@ -1,3 +1,4 @@
+import { guideUrl } from '../../../src/docs-site.js'
 import type { MoveLevel } from '../../../src/notice/en.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -41,7 +42,7 @@ export type NoticeFix =
 
 export const PROFILES: NoticeFix = { to: 'shared', tab: 'trackers' }
 /** The guide's section on a proxy between a machine and its hub: buffering off and a long read timeout. */
-export const PROXY_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/hub-machine.md#behind-a-proxy'
+export const PROXY_GUIDE = guideUrl('hub-machine', 'behind-a-proxy')
 const PAGE: NoticeFix = { to: 'shared', tab: 'page' }
 const SIGN_IN: NoticeFix = { to: 'shared', tab: 'signIn' }
 const DICTATION: NoticeFix = { to: 'shared', tab: 'dictation' }

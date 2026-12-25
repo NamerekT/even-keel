@@ -1,3 +1,4 @@
+import { guideUrl } from '../../../src/docs-site.js'
 import { fail, notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState, ProfileField, ProfileKindView, ProfilesView, ProfileView } from '../../../src/state.js'
 import type { TrackerView } from '../../../src/tracker/health.js'
@@ -26,7 +27,7 @@ const KINDS: ProfileKindView[] = [
     ],
     hostVariables: ['HULY_URL', 'HULY_WORKSPACE'],
     alternatives: [['HULY_EMAIL', 'HULY_PASSWORD'], ['HULY_TOKEN']],
-    help: 'https://github.com/NamerekT/even-keel/blob/main/plugins/huly/README.md#credentials',
+    help: guideUrl('tracker-connect', 'huly'),
     tracker: true,
     moves: true,
   },

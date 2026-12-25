@@ -33,7 +33,7 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('account.renewChainsRunning', { projects: ['id-1'] }))).toEqual({ to: 'stopChains', projects: ['id-1'] })
   })
   it('links a machine whose stream a proxy holds to the guide’s "Behind a proxy" (BTN-1844)', () => {
-    expect(noticeFixOf(notice('machines.buffered', { name: 'srv' }))).toEqual({ to: 'guide', href: expect.stringContaining('hub-machine.md#behind-a-proxy') })
+    expect(noticeFixOf(notice('machines.buffered', { name: 'srv' }))).toEqual({ to: 'guide', href: expect.stringContaining('/docs/hub-machine/#behind-a-proxy') })
   })
   it('opens the merged task refused by its tracker', () => {
     expect(noticeFixOf(notice('tracker.completeRefused', { task: 'ABC-1' }))).toEqual({ to: 'tracker', task: 'ABC-1' })

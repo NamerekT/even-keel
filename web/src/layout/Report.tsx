@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { repository } from '../../../package.json'
+import { DOCS_SITE } from '../../../src/docs-site.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { cliLine, repositoryUrl, reportLinks } from './reportLinks.js'
@@ -16,7 +17,24 @@ function useReportLinks() {
 
 type Links = NonNullable<ReturnType<typeof useReportLinks>>
 
-/** The four forms out, a link each opening GitHub in a new tab; the arrow after the name keeps its own 8 px. */
+/** A row out of the page, into a new tab; the arrow after the name keeps its own 8 px. */
+function Outlink({ href, name, title, className }: { href: string; name: string; title: string; className: string }) {
+  return (
+    <a className={className} href={href} target="_blank" rel="noreferrer" title={title}>
+      <span className="report__name">{name}</span>
+      <span className="report__out" aria-hidden="true">
+        ↗
+      </span>
+    </a>
+  )
+}
+
+/** "Documentation" of the gear's menu and the burger's sheet: the documentation site (BTN-2508). */
+export function DocumentationLink() {
+  return <Outlink href={DOCS_SITE} name={t.header.documentation} title={t.header.documentationTitle} className="gear__item report__link" />
+}
+
+/** The four forms on GitHub. */
 function Outlinks({ links, className }: { links: Links; className: string }) {
   const rows = [
     [links.bug, t.report.bug],
@@ -24,14 +42,7 @@ function Outlinks({ links, className }: { links: Links; className: string }) {
     [links.setup, t.report.setup],
     [links.discussions, t.report.question],
   ] as const
-  return rows.map(([href, name]) => (
-    <a key={href} className={className} href={href} target="_blank" rel="noreferrer" title={t.report.external}>
-      <span className="report__name">{name}</span>
-      <span className="report__out" aria-hidden="true">
-        ↗
-      </span>
-    </a>
-  ))
+  return rows.map(([href, name]) => <Outlink key={href} href={href} name={name} title={t.report.external} className={className} />)
 }
 
 function Private({ links }: { links: Links }) {

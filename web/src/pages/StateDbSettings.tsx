@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { guideUrl } from '../../../src/docs-site.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import type { BlockedStateDb, StateDbFields, StateDbForm } from '../../../src/storage/move-model.js'
@@ -18,7 +19,7 @@ import './stateDb.css'
 type Mode = 'local' | 'server'
 const MODES: readonly Mode[] = ['local', 'server']
 /** Where the guide says how to go back to the built-in database by hand. */
-const BACK_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/postgres.md#backups-and-going-back'
+const BACK_GUIDE = guideUrl('postgres', 'backups-and-going-back')
 const FIELDS = ['host', 'port', 'name', 'user', 'password'] as const
 type Field = (typeof FIELDS)[number]
 const LABELS: Record<Field, () => string> = {

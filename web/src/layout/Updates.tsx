@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import Markdown, { type Components } from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
+import { guideUrl } from '../../../src/docs-site.js'
 import type { UpdateResultView } from '../../../src/updates/model.js'
 import type { ReleaseNote, UpdatesView } from '../../../src/updates/release.js'
 import { say, t } from '../i18n/index.js'
@@ -20,7 +21,7 @@ import '../ui/markdown.css'
 import './updates.css'
 
 const RELEASES = 'https://github.com/NamerekT/even-keel/releases'
-const BY_HAND_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/updating.md#by-hand'
+const BY_HAND_GUIDE = guideUrl('updating', 'by-hand')
 
 const listeners = new Set<() => void>()
 let windowOpen = false

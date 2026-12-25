@@ -102,6 +102,8 @@ export const ru = {
     settings: 'Настройки',
     menu: 'Меню',
     hotkeys: 'Горячие клавиши',
+    documentation: 'Документация',
+    documentationTitle: 'Откроется сайт документации в новой вкладке',
     gear: (level: string) => `Настройки и состояние: ${level}`,
   },
   report: {
@@ -157,7 +159,7 @@ export const ru = {
     revert: (version: string) => `Вернуть ${version}`,
     revertHint: (version: string) => `Возвращает ${version} — версию, с которой обновились, — тем же способом, что и обновление.`,
     revertStorage: (version: string) =>
-      `Кнопки нет: эта версия перевела хранилище на новый формат, и ${version} его не прочитает. Вернуться можно только из копий .bak, и всё записанное после обновления пропадёт — порядок в docs/guide/setup.md, раздел «Going back». Лучше дождаться релиза-отката.`,
+      `Кнопки нет: эта версия перевела хранилище на новый формат, и ${version} его не прочитает. Вернуться можно только из копий .bak, и всё записанное после обновления пропадёт — порядок в docs/guide/updating.md, раздел «Going back». Лучше дождаться релиза-отката.`,
     progressSettling: (mode: 'update' | 'revert' | 'restart', version: string, projects: string[]) =>
       `${mode === 'restart' ? 'Перезапуск' : `${mode === 'update' ? 'Обновление до' : 'Возврат на'} ${version}`}: ждём ${projects.join(', ')}`,
     progressRunning: (mode: 'update' | 'revert' | 'restart', version: string) =>

@@ -14,8 +14,8 @@ describe('the Huly profile dialog', () => {
     expect(ALTERNATIVES[0]).toEqual(['HULY_EMAIL', 'HULY_PASSWORD'])
   })
 
-  it("points to the plugin README's credentials section for help", () => {
-    expect(huly.help).toBe('https://github.com/NamerekT/even-keel/blob/main/plugins/huly/README.md#credentials')
+  it("points to the guide's Huly section on the documentation site for help", () => {
+    expect(huly.help).toBe('https://even-keel-site.boreray-balance.ts.net/docs/tracker-connect/#huly')
   })
 })
 

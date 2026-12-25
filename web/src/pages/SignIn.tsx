@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { guideUrl } from '../../../src/docs-site.js'
 import { noticeOf } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { whilePressed } from '../live/press.js'
@@ -20,7 +21,7 @@ type Stage = 'form' | 'offer'
 /** The camera and the QR decoder load only on "Scan a QR". */
 const qrScanChunk = chunkOf(async () => (await import('./QrScanDialog.js')).QrScanDialog)
 
-const INVITE_GUIDE = 'https://github.com/NamerekT/even-keel/blob/main/docs/guide/remote.md#signing-in-on-a-new-device'
+const INVITE_GUIDE = guideUrl('remote', 'signing-in-on-a-new-device')
 
 /** A wrong key is the key field's strip; a passkey that failed is the band of the whole form. */
 interface Failure {

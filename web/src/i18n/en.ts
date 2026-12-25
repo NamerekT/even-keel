@@ -94,6 +94,8 @@ export const en: Messages = {
     settings: 'Settings',
     menu: 'Menu',
     hotkeys: 'Hotkeys',
+    documentation: 'Documentation',
+    documentationTitle: 'Opens the documentation site in a new tab',
     gear: (level: string) => `Settings and status: ${level}`,
   },
   report: {

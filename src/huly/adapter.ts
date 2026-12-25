@@ -1,3 +1,4 @@
+import { guideUrl } from '../docs-site.js'
 import type { TrackerAdapter } from '../tracker/source.js'
 import { ALTERNATIVES, HOST_VARIABLES, issueUrlBase, readHulyCredentials, VARIABLES } from './credentials.js'
 
@@ -6,7 +7,7 @@ export const huly: TrackerAdapter = {
   variables: VARIABLES,
   hostVariables: HOST_VARIABLES,
   alternatives: ALTERNATIVES,
-  help: 'https://github.com/NamerekT/even-keel/blob/main/plugins/huly/README.md#credentials',
+  help: guideUrl('tracker-connect', 'huly'),
   mcpServer: 'huly',
   editsTasks: true,
   moves: true,

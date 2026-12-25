@@ -152,7 +152,7 @@ An error on a card says what to do, and where a setting, an access profile or an
 
 The gear at the end of the header opens a menu:
 
-![The gear menu open: Settings, Status with a green dot and all good, Tools, Hotkeys, the theme switch, the Unattended switch, Report a problem, and the version with a newer release available](images/gear-menu.webp)
+![The gear menu open: Settings, Status with a green dot and all good, Tools, Hotkeys, the theme switch, the Unattended switch, Documentation, Report a problem, and the version with a newer release available](images/gear-menu.webp)
 
 The gear has a dot when something is wrong, and the menu's **Status** row leads to `/status`, one screen:
 
@@ -161,6 +161,8 @@ The gear has a dot when something is wrong, and the menu's **Status** row leads 
 - a card per tracker account in use: whether it answers and when it last did, its error in plain words, the projects and task feeds it reads (those not read for a while marked), a **Check** button that reads them now and **Open profile**.
 
 ![The status screen with one problem: the line on top names the account that lost its connection with Open profile, four tiles all green, and a card per tracker account with Check and Open profile, the failing one showing its error](images/status-screen.webp)
+
+The menu's **Documentation** (on a phone, in the menu button's sheet) opens this guide on the documentation site, in a new tab. The site shows the latest release.
 
 ## Settings tables
 
