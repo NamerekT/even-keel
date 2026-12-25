@@ -16,12 +16,14 @@ export function serveLocal(tunnel: Duplex, addresses: Pick<Addresses, 'placeOf'>
   session.on('error', () => tunnel.destroy())
   session.on('stream', (stream, headers) => {
     stream.on('error', () => {})
-    void open(stream, headers[constants.HTTP2_HEADER_METHOD], headers[constants.HTTP2_HEADER_AUTHORITY], addresses)
+    open(stream, headers[constants.HTTP2_HEADER_METHOD], headers[constants.HTTP2_HEADER_AUTHORITY], addresses).catch(() => stream.destroy())
   })
 }
 
 async function open(stream: ServerHttp2Stream, method: unknown, authority: unknown, addresses: Pick<Addresses, 'placeOf'>): Promise<void> {
-  const refuse = (status: number) => void (stream.destroyed || stream.respond({ ':status': status }, { endStream: true }))
+  // A second answer, and one to a stream that is over, throws where nobody catches it and ends the service.
+  const spoken = () => stream.destroyed || stream.closed || stream.headersSent
+  const refuse = (status: number) => void (spoken() || stream.respond({ ':status': status }, { endStream: true }))
   // The port is read by hand: `URL` drops the usual one of a scheme.
   const port = Number(/:(\d{1,5})$/.exec(String(authority))?.[1])
   const url = parsed(`http://${String(authority)}`)
@@ -37,14 +39,14 @@ async function open(stream: ServerHttp2Stream, method: unknown, authority: unkno
   const timer = setTimeout(() => socket.destroy(), CONNECT_MS)
   socket.once('connect', () => {
     clearTimeout(timer)
-    if (stream.destroyed) return void socket.destroy()
+    if (spoken()) return void socket.destroy()
     stream.respond({ ':status': 200 })
     join(stream, socket)
   })
   socket.once('error', () => refuse(502))
   socket.once('close', () => {
     clearTimeout(timer)
-    if (!stream.headersSent) refuse(504)
+    refuse(504)
   })
   stream.once('close', () => socket.destroy())
 }

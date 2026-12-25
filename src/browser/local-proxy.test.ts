@@ -116,6 +116,27 @@ describe('the localhost of the machine for a tab in the app', () => {
     expect((await ask(`http://${authority()}/`)).status).toBe(502)
   })
 
+  it('ends a connection the site broke off, and the machine lives on', async () => {
+    const breaks = listenRaw((socket) => socket.on('error', () => {}).once('data', () => socket.resetAndDestroy()))
+    await new Promise<void>((resolve) => breaks.listen(0, '127.0.0.1', resolve))
+    const thrown: unknown[] = []
+    const caught = (error: unknown) => void thrown.push(error)
+    process.prependListener('uncaughtException', caught)
+    try {
+      const { status, socket } = await connectTo(`127.0.0.1:${(breaks.address() as AddressInfo).port}`)
+      expect(status).toBe(200)
+      const over = new Promise((resolve) => socket.on('error', () => {}).once('close', resolve))
+      socket.resume().write('hello')
+      await over
+      expect((await ask(`http://localhost:${ports.site}/`)).text).toBe('xxxxx')
+      expect(tunnels).toHaveLength(1)
+      expect(thrown).toEqual([])
+    } finally {
+      process.off('uncaughtException', caught)
+      breaks.close()
+    }
+  })
+
   it('makes another tunnel after one broke, and says so while there is none', async () => {
     await ask(`http://localhost:${ports.site}/`)
     tunnels[0]!.destroy()
