@@ -60,6 +60,8 @@ A machine runs the hub's version. A machine of another version gets no new tasks
 
 When the link between the two versions changed and the hub refuses the machine outright, the machine updates itself — to the hub's version if it is a global npm install, to the hub's commit if it runs from a git checkout — and comes back. When it cannot, its page on the hub says why: local changes in its checkout, no service, or a failed update (not retried until the hub moves to another version).
 
+A machine on a git checkout that was switched off or signed out in the middle of its update finishes it at its next start. Until then its page on the hub says **update cut off** next to the version, and the machine goes on working. If the mark stays, press **Update** there.
+
 ## Projects folders of a machine
 
 Even Keel touches projects on a machine only inside its projects folders. The first one is named when the machine joins; a project on another disk needs its folder added. Adding is done on the machine itself, never from the hub:

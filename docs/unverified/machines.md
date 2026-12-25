@@ -198,6 +198,14 @@ Assumed: the detached update process outlives the machine service's stop under e
 
 The way forward is seen under the Windows tray from a git checkout ([verified](../verified/machines.md)): ten refusals by API version and every build of the hub followed, the machine back within a minute each time. Still to check, on the benches: point the hub at a commit that does not build on the machine and see one failed attempt, the band "could not update to …" and no second attempt until the hub moves on; a checkout with a tracked change gets only the band; the same under systemd and launchd, and from a global npm package.
 
+## A machine's update cut off and finished at the next start (BTN-2439)
+
+`docs/service/updates.md`, "An update cut off". `src/e2e/cut-update.test.ts` kills a real update process before the build, in its middle and in `npm ci`, on a small checkout with a stand-in for the service manager; `src/updates/build.test.ts` and `src/updates/follow.test.ts` cover the mark and the choice at the start. The page's tag "update cut off" was seen only on `dev:fake` (`?machines=unfinished`).
+
+Assumed: at a real sign-out or power cut the mark is on the disk as written; the machine's start at sign-in finds its service manager early enough to run the update; on Windows the whole `node_modules` of Even Keel moves by rename once the service is stopped, and otherwise npm installs over it. If not, the tag stays on the machine's page: press "Update", or run `npm run build:machine` there and restart it. A machine that does not start at all needs `npm ci` first.
+
+To check, on the benches: a Windows machine from a checkout behind the hub, "Update" pressed, the sign-out during its build; after the sign-in the page shows "update cut off", then the hub's build within a few minutes, and `logs/update.log` has the second run without a fetch. The same with a changed `package-lock.json` and the sign-out during `npm ci`.
+
 ## A machine elsewhere following the hub's catalog (BTN-1299)
 
 `docs/machines/link.md`, "MCP through the hub". `src/packages/service.test.ts` covers `Packages.follow` (installs under the hub's ids, a pinned server at the hub's npm version, none for a hub route, a new hub install and a dropped package), `src/machine/folder-check.test.ts` the step's `pool.packagesNoTracker`. No test runs a hub and a machine elsewhere together.

@@ -11,7 +11,7 @@ A session runs before its merge only the files of the area it touched; the whole
 | the order, handoffs, cleanup after Done, restarts | `chain`, `restarts`, `returns`, `turns`, `cleanup`, `plain`, `continuation-prompt`, `push`, `stops` |
 | the service's start, `src/service.ts` wiring | `huly-client`, `restarts` (the attachments' sweep at the start), `carry` (the check of a project's merge target) |
 | rebuilding a hub and restoring its running commit | `rebuild` |
-| a machine's update after its hub (`follow`): the build before the stop, its rollback | `follow-update` |
+| a machine's update after its hub (`follow`): the build before the stop, its rollback; the update process killed midway and the next start | `follow-update`, `cut-update` |
 | session records and context windows | `session-context` |
 | questions, chat mail, pauses | `questions`, `mail`, `pauses` |
 | project chats (`src/chats/`) | `chats` |

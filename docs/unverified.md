@@ -499,6 +499,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 558 | [The page's address a hub tells its machine for the desktop app](unverified/platforms.md#the-pages-address-a-hub-tells-its-machine-for-the-desktop-app-btn-2377) | anyone with the desktop app on a machine of a hub whose page is on a port or a name of its own | the hub's row has a bare name or "does not answer" while the hub works; type its address | BTN-2366 |
 | 559 | [A site's theme on a real phone and in the desktop app](unverified/page.md#a-sites-theme-on-a-real-phone-and-in-the-desktop-app-btn-2441) | anyone who watches a site with a dark theme from a phone or in the desktop app | the site keeps the old theme after a switch; reload the page or open the site's address again | — |
 | 560 | [A project's reports over real days](unverified/notify.md#a-projects-reports-over-real-days-btn-2430) | anyone who turned the reports on | a number differs from the header, `/stats` or `git log`, a report comes twice or not at all, or several come after a time off | — |
+| 561 | [A machine's update cut off and finished at the next start](unverified/machines.md#a-machines-update-cut-off-and-finished-at-the-next-start-btn-2439) | a machine from a git checkout switched off or signed out during its update | the tag "update cut off" stays on its page; press "Update", or run `npm run build:machine` there and restart it | — |
 
 ### Waiting for the event / not checked by choice
 
