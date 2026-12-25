@@ -98,7 +98,7 @@ export class LocalProxy {
   /** One connection of the machine to `host:port` of its own. */
   private async to(authority: string): Promise<ClientHttp2Stream> {
     const session = await this.way()
-    const stream = session.request({ ':method': 'CONNECT', ':authority': authority }, { endStream: false })
+    const stream = withoutEmptyPieces(session.request({ ':method': 'CONNECT', ':authority': authority }, { endStream: false }))
     return new Promise((resolve, reject) => {
       stream.once('error', reject)
       stream.once('close', () => reject(new Error('the tunnel broke')))
@@ -129,6 +129,20 @@ export class LocalProxy {
     })
     return (this.session = made)
   }
+}
+
+/**
+ * Node takes an empty last piece of a batch for the end of the whole write and frees the text pieces before they are sent
+ * (24.22 and 26.13): `http.request` ends a body with such a piece, and the site got garbage for the request line (BTN-2443).
+ */
+function withoutEmptyPieces(stream: ClientHttp2Stream): ClientHttp2Stream {
+  const writev = stream._writev!.bind(stream)
+  stream._writev = (pieces, done) => {
+    const full = pieces.filter(({ chunk }) => chunk.length > 0)
+    if (full.length === 0) done()
+    else writev(full, done)
+  }
+  return stream
 }
 
 /** The headers as they came, repeated ones too, without those of the leg. */
