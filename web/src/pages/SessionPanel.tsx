@@ -15,7 +15,7 @@ import { useNow } from '../layout/useNow.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { useLive } from '../live/context.js'
 import { useCommand, useHold } from '../live/useCommand.js'
-import { cacheTone, sessionCache, sessionElapsed, taskProject, type ChainBlock } from '../state.js'
+import { answersInChat, cacheTone, sessionCache, sessionElapsed, taskProject, type ChainBlock } from '../state.js'
 import { AccountTag } from '../ui/AccountTag.js'
 import { Band, Fact, FactList, SectionLabel } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
@@ -63,9 +63,12 @@ interface Props {
   onClose: () => void
   /** The task's chat window opened or closed: the page keeps the panel on a task that closes under an open chat. */
   onChatting?: (open: boolean) => void
+  /** The page was opened to answer the session (BTN-2431): its chat opens by itself, then `onTalk` takes the call back. */
+  talk?: boolean
+  onTalk?: () => void
 }
 
-export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatting }: Props) {
+export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatting, talk = false, onTalk }: Props) {
   const { state } = useLive()
   const block = useTaskHistory(given)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -82,12 +85,18 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
   const remoteUrl = block.session?.remoteUrl ?? null
   const account = block.session?.account == null ? '' : t.session.onlyIn(block.session.account)
   // The current session is read and answered in the chat window, opened from the actions.
-  const chat = (block.current || block.aside === true || block.loose === true || block.held !== undefined) && block.session !== null
+  const chat = answersInChat(block)
   const [chatting, setChat] = useState(false)
   const setChatting = (open: boolean) => {
     setChat(open)
     onChatting?.(open)
   }
+  const called = talk && chat
+  useEffect(() => {
+    if (!called) return
+    setChatting(true)
+    onTalk?.()
+  }, [called])
   const chatClosed = useRef(onChatting)
   chatClosed.current = onChatting
   useEffect(() => () => chatClosed.current?.(false), [])

@@ -3,7 +3,8 @@ import { useLocation, useMatch, useNavigate, type Location, type NavigateFunctio
 import type { EvenKeelState } from '../../../src/state.js'
 import { shownWork } from '../../../src/shown-work.js'
 import { t } from '../i18n/index.js'
-import { hasLiveSession, issueLink, taskProject } from '../state.js'
+import { projectPath } from '../projectLookup.js'
+import { asksInChat, hasLiveSession, issueLink, taskProject } from '../state.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import type { FieldsStep } from './CardFieldsPanel.js'
 import { taskCardChunk } from './chunks.js'
@@ -18,6 +19,9 @@ interface CardStep {
 }
 
 const stepOf = (location: Location) => (location.state as CardStep | null) ?? {}
+
+/** The task whose chat this step of the history was made to open, from its card (BTN-2431). */
+export const chatCall = (location: Location): string | null => (location.state as { chat?: string } | null)?.chat ?? null
 
 export interface CardAddress {
   opened: string | null
@@ -90,6 +94,8 @@ interface Props {
 /** A task's card of any project, over the page. */
 export function OpenCard({ state, task, lift = 0, onOpen, onClose, fields, onChanged = () => {} }: Props) {
   const project = taskProject(state, task)
+  const navigate = useNavigate()
+  const toChat = () => navigate({ pathname: projectPath(project), hash: task }, { state: { chat: task } })
   return (
     <LazyWindow chunk={taskCardChunk} size="card" label={t.card.loading} onClose={onClose}>
       {(TaskCard) => (
@@ -101,6 +107,7 @@ export function OpenCard({ state, task, lift = 0, onOpen, onClose, fields, onCha
           refused={state.chain.projects[project]?.refused?.[task] ?? null}
           work={shownWork(state, project, task)}
           live={hasLiveSession(state, task)}
+          onChat={asksInChat(state, project, task) ? toChat : null}
           lift={lift}
           onOpen={onOpen}
           onClose={onClose}

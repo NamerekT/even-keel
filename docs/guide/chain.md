@@ -159,7 +159,7 @@ Work that sits in a task's folder but not in the main branch — files never com
 
 While the chain is still running the task, or closing it and cleaning up, its uncommitted files are its session's and get no chip. The mark follows the folder within about a minute, and at once after a cleanup.
 
-So a task parked in the backlog with a finished change is not forgotten: answer it and move it back to Todo, and a new session picks the work up, or commit and merge it yourself.
+So a task parked in the backlog with a finished change is not forgotten: [answer it on its card](page.md#answering-a-question-left-in-a-task), and a new session picks the work up, or commit and merge it yourself.
 
 A closed task whose cleanup had to leave its folder behind stays in the chain list instead of going to the archive, with what the cleanup said in the chip's tip: commit and merge the work or delete the folder and it goes to the archive by itself, or press **Done** on its row.
 
@@ -167,7 +167,7 @@ A closed task whose cleanup had to leave its folder behind stays in the chain li
 
 For when nobody will answer — the **Unattended** switch right under **Theme** in the gear menu (in the burger on a phone), or in **Settings → Chain**. While it is on, the header turns into a night sky with a moon (on a phone, stars only), so the mode shows from across the room; pointing at the moon says what it means.
 
-- Sessions are told to ask nothing and do all that does not depend on an answer. A task that cannot go on without one is parked: committed on its branch, unmerged, the question left in the task, the task moved to Backlog. In a [project without git](#a-project-without-git) a parked task leaves the folder's files as they are.
+- Sessions are told to ask nothing and do all that does not depend on an answer. A task that cannot go on without one is parked: committed on its branch, unmerged, the question left in the task, the task moved to Backlog. [Answer it on the task's card](page.md#answering-a-question-left-in-a-task) and it goes back into the chain. In a [project without git](#a-project-without-git) a parked task leaves the folder's files as they are.
 - When a Codex, OpenCode or Copilot session tries to ask with options all the same, you get no card: Even Keel leaves the question with its options as a comment on the task and puts the tracker's question label on it, if there is one.
 - A session that sits 10 minutes without the task done is skipped, and the session of a done task that stays busy for 10 quiet minutes is no longer waited for, so one stuck session does not stop the whole run.
 - A task skipped this way is in the [event log](page.md#the-event-log) with how its session's last message begins, and your [notification channels](remote.md) get it too; during quiet hours it waits for their digest. The session stays as it is: answer it in its chat. While the chain is on another task, the answer is kept, the task goes back into the chain, and the session gets the answer when its turn comes.

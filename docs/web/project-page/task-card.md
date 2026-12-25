@@ -22,10 +22,10 @@ The card of a task: opening and layout, the properties panel, task numbers in te
 
 The layout is two columns: the description and comments on the left, a panel on the right (`CardSide.tsx`). At 900 px and narrower the card is one column and the same fields are in a panel that slides over it ("One column: the strip and the panel" below). The panel (BTN-1097, BTN-1283) sticks to the top of the body and is no taller than its visible part, so a long list of relations scrolls inside it while the description scrolls on its own. Each group is a block of its own (`.task-card__block`); the parent and each kind of relation carry a stripe of a lamp colour. The fake `?card=links` gives a card a parent and twelve related tasks.
 
-- **The action**: "Into the chain" or "To the backlog" in a `ButtonWithTip`, what it does behind its "?", a refusal as a warn line under it (`CardMoves`; in one column under the strip, not in the panel). When each stands is in `chain-and-backlog.md`, "Into the chain and back".
+- **The action**: "Into the chain" or "To the backlog" in a `ButtonWithTip`, what it does behind its "?", a refusal as a warn line under it (`CardMoves`; in one column under the strip, not in the panel). When each stands is in `chain-and-backlog.md`, "Into the chain and back". "Into the chain" is the card's primary button except while the task waits for an answer: then the answer's button is.
 - **Two facts**: "Estimate" (`card.estimate`) and "Time" — the agent's active time over the whole task, the `/stats` "Time" column, sent with the card as `activeS` (`docs/stats.md`). The time takes the warning tone over ×1.5 of the estimate (`cardTime.ts`, the "Within ×1.5" bound of `/stats`); a missing one is "—" and neither hides the row.
 - **The milestone**: where the tracker has `milestones`/`moveMilestone` (`docs/trackers.md`) it is a `Select` that moves the task at once, without a confirmation: the new value shows right away and goes back with the error if the tracker refuses.
-- **Labels** are plain tags, a `<Provider> | <model>` one among them. A question or excluding label is a callout above the description.
+- **Labels** are plain tags, a `<Provider> | <model>` one among them. A question or excluding label is a callout above the description, except a question that is answered from the card or in the chat: "The answer to a question" below has its own band there.
 - **Attachments** stand between the facts and the relations, in one column under the description ("Attachments" below).
 - **Relations**: keys share one column width, the longest key of the card (`--ref-key`), so the titles start on one line.
 - Section heads carry their number as a `task-card__count` pill: Attachments, Comments or Journal, Subtasks with closed/total ("Closed: n of m" in its tip).
@@ -123,6 +123,16 @@ A built-in task's changes (BTN-1112, `CardChanges.tsx`, `cardChanges.css`, `jour
 - An empty journal says what will appear in it.
 - Closing the card asks nothing: an unsent note stays as the field's draft and is back in it on the next open, until it is sent or the field emptied.
 
+### The answer to a question (BTN-2431)
+
+`CardAnswer.tsx`, `cardAnswer.css`, in every tracker. The command behind it is in `docs/trackers/layer.md`, "`task/answer`". The fake is `?asking=backlog|failed|kept` (`docs/web/fake-states.md`).
+
+- **When.** The card is `answerable`: a question label on a task outside the chain that nothing else keeps out. A band at the top of the card says it waits; "Answer" scrolls to the field and focuses it. The question's own callout and the one about the required label are not shown beside it.
+- **The field** stands under the comments' heading, over the newest entry, which is usually the question. In a built-in task's journal it takes the note field's place. Enter is a new line and Ctrl+Enter sends: unlike a note, an answer starts a session.
+- **A session that waits in its chat** (`asksInChat` in `web/src/state.ts`) gets the band with "Open the chat" and no field: two places for one answer would lose one of them. The button opens the project page's session panel with the chat (`chatCall` in `OpenCard.tsx`, the step's state). A live session alone is not enough: one that parked its question in the tracker lives on and asks nothing.
+- **A part that failed.** After `task.answerFailed` nothing has changed and the text is still there. After `task.answerKept` the comment is written and the field stays with the text while the task can still go into the chain, so the same button finishes the rest without a second comment. After `task.notAsking` the text stays to be copied.
+- `CardJournal` takes the field as a node (`answer`): the chat's task panel shows the same journal without one.
+
 ## The description editor
 
 BTN-772, a built-in task's card. `CardDescription.tsx` in the card's chunk; `DescriptionEditor.tsx` in its own lazy chunk with TipTap (~519 kB, ~163 kB gzip — the reason it loads only when a description is edited); the pure Markdown side in `descriptionDoc.ts`, `descriptionLoss.ts`, `descriptionPaste.ts`; the picture's node in `descriptionPicture.ts`; files in the visual editor in `descriptionFiles.ts`; styles in `description.css`. The fake is `?card=builtin&description=html|long|empty|picture`, `?card=conflict` and `?card=refused` (`docs/web/fake-states.md`).
@@ -176,6 +186,7 @@ BTN-1027, `cardDrafts.ts`, `useLeaving.ts`.
 - What the person typed into a built-in task's title, description or note is kept in `localStorage` under `even-keel.draft.<project GUID>.<task>.<field>` as `{ from, to }` from the moment it is sent until the service takes it; any refusal keeps it.
 - `useLeaving` saves on `visibilitychange` → hidden, `pagehide` and unmount. A save sent as the page goes away is a `keepalive` request when its body fits 60 000 bytes (`fitsKeepalive`: the browser caps all in flight at 64 KiB), a plain one otherwise, which may not arrive.
 - On the next open of the card a draft whose `to` the field does not hold yet is sent again over its own `from` (once per mount: React's strict mode runs a mount effect twice), so a field changed meanwhile opens the same conflict window. "Take the new one", Escape on the title and Cancel in the editor drop the draft.
+- The `answer` draft (BTN-2431) is any tracker's and goes into the browser as it is typed. It is never sent on its own, since it would start a session, and is dropped once the answer lands or the question is gone.
 
 ## Body limits
 

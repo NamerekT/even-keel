@@ -90,7 +90,7 @@ import { chunkOf } from '../ui/chunk.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { publishChats } from '../search/pageStore.js'
 import { describable } from '../search/remote.js'
-import { OpenCard, useCardAddress } from './OpenCard.js'
+import { chatCall, OpenCard, useCardAddress } from './OpenCard.js'
 import './project.css'
 
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
@@ -353,6 +353,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
               onCard={openCard}
               onClose={close}
               onChatting={(open) => onChatting(selected.id, open)}
+              talk={chatCall(location) === selected.id}
+              onTalk={() => navigate({ search: location.search, hash: location.hash }, { replace: true })}
             />
           )}
           {backlogOpen && (

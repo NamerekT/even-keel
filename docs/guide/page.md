@@ -69,6 +69,14 @@ The milestone on the card is a pick: choosing another one moves the task there i
 
 On GitHub and GitLab, which have no backlog status, the backlog is the open issues without a required label, so the two buttons only put that label on and take it off. An outsider's issue in a public repository waits for **Into the chain** even with no required labels ([Whose text a session reads](security.md#github-gitlab-and-forgejo)).
 
+### Answering a question left in a task
+
+A session that could not go on without you may leave its question in the task and move it to the backlog, as in [unattended mode](chain.md#unattended-mode). The card of such a task says **Waits for an answer** at the top. Press **Answer**, write it and press **Answer, into the chain**: the answer goes to the task as a comment, the question label comes off and the task is back in the chain, where its next session reads what you wrote. It works the same with every tracker.
+
+If the tracker took the comment but not the rest, the card says so. Press the button again: the comment is not written twice.
+
+When the session is still waiting in its chat, the card has **Open the chat** instead, and you answer there.
+
 ### The backlog panel
 
 The backlog panel shows a task's provider and model next to its key when its card set them, and has a search field under its head: it keeps the tasks whose key, title, provider and model or milestone hold every word typed, with the found words marked in the rows, and Escape clears it before it closes the panel. The switch at the field's right end, the same as in the search bar, also searches the tasks' descriptions: a task found by its description shows the matched piece under its title, or **in description** where the tracker gives no text. The tracker looks for what you typed as one phrase. A long backlog shows its first 50 tasks and a **More** button for the next 50.

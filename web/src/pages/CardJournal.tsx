@@ -26,13 +26,15 @@ interface Props {
   editor: CardEditor | null
   render: (text: string) => ReactNode
   plain: (text: string) => ReactNode
+  /** The field for the answer to the task's question (`CardAnswer`), in the note's place; `null` — nothing to answer. */
+  answer?: ReactNode
 }
 
 /**
  * The task's comments, the newest first (BTN-1451). For the built-in tracker it is the task journal: agent reports,
  * session questions with the answers given in the page's chat, and the person's notes with a field above the entries.
  */
-export function CardJournal({ task, comments, history, editor, render, plain }: Props) {
+export function CardJournal({ task, comments, history, editor, render, plain, answer = null }: Props) {
   const [all, setAll] = useState(false)
   const [filter, setFilter] = useState<JournalFilter>('all')
   const [removing, setRemoving] = useState<string | null>(null)
@@ -40,7 +42,7 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
   const items = journalItems(comments, history ?? [], filter)
   const { shown, hidden } = journalWindow(items, all)
   const journal = history !== undefined || editor !== null || comments.some((comment) => comment.journal !== undefined)
-  if (comments.length === 0 && editor === null && history === undefined) return null
+  if (comments.length === 0 && editor === null && history === undefined && answer === null) return null
   const count = journal ? items.length : comments.length
 
   return (
@@ -49,14 +51,14 @@ export function CardJournal({ task, comments, history, editor, render, plain }: 
         <h3 className="task-card__heading">
           {journal ? t.card.journal.heading : t.card.comments}
           {count > 0 && <> <span className="task-card__count">{count}</span></>}
-          {journal && editor !== null && <HelpTip text={t.card.journal.hint} align="start" />}
+          {journal && editor !== null && answer === null && <HelpTip text={t.card.journal.hint} align="start" />}
         </h3>
         {history !== undefined && <div className="segmented task-card__journal-filter" role="group" aria-label={t.card.journal.filter}>
           {(['all', 'comments', 'changes'] as const).map((value) => <button key={value} type="button" className={`segmented__item${filter === value ? ' segmented__item--on' : ''}`} aria-pressed={filter === value} onClick={() => { setFilter(value); setAll(false) }}>{t.card.journal.filters[value]}</button>)}
         </div>}
       </div>
-      {editor !== null && <NoteField task={task} editor={editor} />}
-      {items.length === 0 && <p className="placeholder">{filter === 'all' ? t.card.journal.empty : t.card.journal.filteredEmpty}</p>}
+      {answer ?? (editor !== null && <NoteField task={task} editor={editor} />)}
+      {items.length === 0 && journal && <p className="placeholder">{filter === 'all' ? t.card.journal.empty : t.card.journal.filteredEmpty}</p>}
       {shown.length > 0 && (
         <ol className="task-card__comments">
           {shown.map((item, index) => item.kind === 'changes' ? <CardChanges key={`change:${index}`} group={item.group} plain={plain} /> : (

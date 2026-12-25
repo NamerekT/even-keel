@@ -1,11 +1,12 @@
 /**
  * The person's unsaved edits of a built-in task's card, kept in the browser until the service takes them (BTN-1027):
- * an edit sent as the card or the tab closes may never get its answer, and a note is never sent on its own. Only what
- * the person typed is kept, never the tracker's own data; keyed by the project's GUID, since project keys are not unique.
+ * an edit sent as the card or the tab closes may never get its answer, and a note is never sent on its own. `answer` is
+ * the answer to a question of any tracker's task (BTN-2431). Only what the person typed is kept, never the tracker's own
+ * data; keyed by the project's GUID, since project keys are not unique.
  */
-export type DraftField = 'title' | 'description' | 'note'
+export type DraftField = 'title' | 'description' | 'note' | 'answer'
 
-/** The value the field held when the edit began and the edited one; a note's `from` is empty. */
+/** The value the field held when the edit began and the edited one; a note's and an answer's `from` is empty. */
 export interface FieldDraft {
   from: string
   to: string

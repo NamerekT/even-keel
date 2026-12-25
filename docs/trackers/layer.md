@@ -64,6 +64,16 @@ Huly, Linear, Jira and the built-in tracker have them. `ready` moves a task of t
 
 The page never calls them directly. `POST /api/task/ready` ("Into the chain") and `POST /api/task/unready` ("To the backlog") also put on or take off the chain's required label through `relabel`, so a tracker with no backlog status (GitHub, GitLab, Forgejo) gets both buttons by label alone (`docs/chain/entry.md`, "Entry into the chain"). The service puts the new state of the task into the chain at once, without waiting for a poll. Whether the adapter has `ready`, `unready` and `relabel` is carried in `trackers[]` of the state, so the buttons stand right in the backlog panel and the chain.
 
+### `task/answer`
+
+`POST /api/task/answer` with `{ task, text }` (BTN-2431, `TaskControl.answer` in `src/tracker/control.ts`) answers a question left in the task and puts it back into the chain. It needs `comment` and `relabel`, which every adapter has, and goes in this order:
+
+1. The card is read anew. `cardOf` gives `answerable`: an open task with a question label, outside the chain, that nothing but the question keeps out (another excluding label does, and the answer would promise a chain the task does not enter).
+2. The comment, first: a session may start the moment the task is back, and it reads the answer there. A failure here is `task.answerFailed`, with nothing changed.
+3. The question labels off, then the same way in as "Into the chain" (`enter`): the missing required label on, the status out of the backlog. A failure from here on is `task.answerKept`.
+
+A repeat after `task.answerKept` writes no second comment: `isAnswered` compares the text with the card's last comment, by letters and digits alone, since Huly and Jira give a comment's Markdown back spelled another way. Only the last one counts, because a later question may get the same words. A task that neither asks nor can go in is refused with `task.notAsking`, and nothing is written; with the answer already its last comment the repeat came late and is a success.
+
 ### Subtasks
 
 The card's `subtasks` (BTN-1152, `SubtaskRef`: key, title, status, milestone label, made by `subtaskRef`) are the direct children in every status, read only for a task that has any. The list is the card's one source of subtasks, the built-in card's editing included (`CardEdit` has none).

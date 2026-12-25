@@ -105,6 +105,7 @@ export function fakeCard(state: EvenKeelState, id: string, mode: string | null):
     attachments: plain ? [] : ATTACHMENTS,
     ready: task.status.category === 'UnStarted',
     unready: task.status.category === 'ToDo' || task.status.category === 'Active',
+    answerable: !plain && mode !== 'readonly' && task.question && task.status.category === 'UnStarted',
     requires: [],
     milestones: { current: task.milestone?.label ?? null, choices: fakeMilestones(state, id) },
     relabel: mode !== 'readonly',

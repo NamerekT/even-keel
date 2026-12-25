@@ -1,0 +1,26 @@
+/* The answer to a question left in the task: the band at the card's top and the field's foot. */
+
+.task-card__callout--act {
+  align-items: center;
+}
+
+.task-card__callout--act .button {
+  margin-left: auto;
+}
+
+.task-card__answer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+}
+
+.task-card__answer-foot > span {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.task-card__answer-foot .button {
+  margin-left: auto;
+}

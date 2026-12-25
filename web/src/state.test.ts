@@ -13,6 +13,7 @@ import type { TaskSession } from '../../src/chain/launches.js'
 import {
   accountBadge,
   accountOrder,
+  asksInChat,
   entryBadge,
   headerAccounts,
   limitedUntil,
@@ -267,6 +268,27 @@ describe('project paths', () => {
     expect(projectOfPath(state, 'id-b')).toEqual({ project: 'id-b', byKey: false })
     expect(projectOfPath(state, 'ABC')).toEqual({ project: 'id-a', byKey: true })
     expect(projectOfPath(state, 'nothing')).toEqual({ project: 'nothing', byKey: false })
+  })
+})
+
+describe('asksInChat', () => {
+  const asking = (id: string): SessionView => ({ ...view(id, 'waiting', null), asking: true })
+  const current = (id: string): ActiveChainView => ({ project: 'ABC', current: { task: id, sessionId: `session-${id}`, since: '2026-01-01T09:00:00.000Z' }, paused: false, error: null })
+  const order = { order: ['ABC-1'], waiting: [], backlog: ['ABC-2'], error: null }
+
+  it("holds while the current task's session waits on its question", () => {
+    const state = stateOf({ tasks: [task('ABC-1')], sessions: [asking('ABC-1')], chain: chain({ active: current('ABC-1'), projects: { ABC: order } }) })
+    expect(asksInChat(state, 'ABC', 'ABC-1')).toBe(true)
+  })
+
+  it('does not hold for a session that lives on and asks nothing: its question is in the tracker', () => {
+    const state = stateOf({ tasks: [task('ABC-1')], sessions: [view('ABC-1', 'waiting', null)], chain: chain({ active: current('ABC-1'), projects: { ABC: order } }) })
+    expect(asksInChat(state, 'ABC', 'ABC-1')).toBe(false)
+  })
+
+  it('does not hold for a task the page has no chat of', () => {
+    const state = stateOf({ tasks: [task('ABC-1'), { ...task('ABC-2', 'UnStarted'), question: true }], sessions: [asking('ABC-2')], chain: chain({ projects: { ABC: order } }) })
+    expect(asksInChat(state, 'ABC', 'ABC-2')).toBe(false)
   })
 })
 

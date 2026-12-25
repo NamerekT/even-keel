@@ -20,7 +20,7 @@ import { useCardPick } from './useCardPick.js'
 /** Labels whose meaning stops a session or keeps the task out of the chain get a callout above the description. */
 export const LOUD = new Set<CardLabel['role']>(['question', 'excluded'])
 /** How long a move's button waits for the card read anew before it is on again. */
-const MOVE_LANDING_MS = 15_000
+export const MOVE_LANDING_MS = 15_000
 
 interface SideProps {
   card: Card
@@ -147,7 +147,8 @@ export function CardMoves({ card, refused, live, onChanged }: MovesProps) {
         <Action hint={t.card.readyHint} problem={refused === null ? null : t.chain.readyRefused(say(refused))}>
           <button
             type="button"
-            className="button button--primary"
+            // The card's one primary is the answer to its question while it waits for one (BTN-2431).
+            className={`button${card.answerable ? '' : ' button--primary'}`}
             disabled={moving || refused !== null}
             aria-busy={move.on || undefined}
             onClick={() => void move.land(() => send('task/ready', { task: card.id })).then((ok) => ok && onChanged())}

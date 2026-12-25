@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { TaskWork } from '../../../src/state.js'
 import type { TaskCard as Card } from '../../../src/tracker/card.js'
+import { isQuestionLabel } from '../../../src/tracker/model.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useBackdropClose } from '../ui/backdrop.js'
@@ -15,6 +16,7 @@ import { taskProject } from '../state.js'
 import { laneOfTask, lanesOf } from '../lanes.js'
 import { recallCard, rememberCard } from './cardMemory.js'
 import { removeRefusal } from './cardEdit.js'
+import { AnswerCall, AskedJournal } from './CardAnswer.js'
 import { CardError } from './CardError.js'
 import { StatusPick, TitleEdit } from './CardFields.js'
 import { CardFieldsPanel, type FieldsStep } from './CardFieldsPanel.js'
@@ -25,7 +27,6 @@ import { workLines } from '../ui/WorkChip.js'
 import { Attachments } from './Attachments.js'
 import { useCardEdit, type CardEditor } from './useCardEdit.js'
 import { useCardStacked } from './useCardStacked.js'
-import { CardJournal } from './CardJournal.js'
 import { CardDescription } from './CardDescription.js'
 import './card.css'
 import './cardMain.css'
@@ -46,6 +47,8 @@ interface Props {
   work: TaskWork | null
   /** A session of the task is live: no "To the backlog" (invariant 1). */
   live: boolean
+  /** To the chat where the task's session waits for an answer; `null` — none waits there (BTN-2431). */
+  onChat: (() => void) | null
   /**
    * Counts the cards opened over a chat (BTN-2027): a change while this card is open brings it over the chat that was
    * opened above it, instead of leaving its new task hidden under the chat.
@@ -59,7 +62,7 @@ interface Props {
   onChanged?: () => void
 }
 
-export function TaskCard({ task, project, link, tracker, refused, work, live, lift = 0, onOpen, onClose, fields, onChanged }: Props) {
+export function TaskCard({ task, project, link, tracker, refused, work, live, onChat, lift = 0, onOpen, onClose, fields, onChanged }: Props) {
   const { card: load, state } = useLive()
   const [card, setCard] = useState<Card | null | undefined>(() => recallCard(project, task))
   const [error, setError] = useState<Notice | null>(null)
@@ -193,6 +196,7 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, li
                   refused={refused}
                   work={work}
                   live={live}
+                  onChat={onChat}
                   onOpen={onOpen}
                   onChanged={reread}
                   stacked={stacked}
@@ -304,6 +308,7 @@ interface BodyProps {
   refused: Notice | null
   work: TaskWork | null
   live: boolean
+  onChat: (() => void) | null
   onOpen: (task: string) => void
   onChanged: () => void
   /** One column: the fields are in the panel, a strip under the title opens it. */
@@ -311,10 +316,19 @@ interface BodyProps {
   fields: FieldsStep
 }
 
-function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, onChanged, stacked, fields }: BodyProps) {
+function CardBody({ card, project, editor, inWork, refused, work, live, onChat, onOpen, onChanged, stacked, fields }: BodyProps) {
   const { state } = useLive()
   const markdown = useCardMarkdown(state, onOpen, card.attachments)
-  const loud = card.labels.filter((label) => LOUD.has(label.role))
+  // The question is answered from the card or in the chat (BTN-2431): its own band says so, its label needs none.
+  const calls = card.answerable || onChat !== null
+  const answer = useRef<HTMLTextAreaElement>(null)
+  const toAnswer = () => {
+    answer.current?.scrollIntoView({ block: 'center' })
+    answer.current?.focus({ preventScroll: true })
+  }
+  const loud = card.labels.filter((label) => LOUD.has(label.role) && !(calls && isQuestionLabel(label.name)))
+  // The answer puts the missing label on by itself.
+  const requires = card.requires.length > 0 && !card.answerable
   // The description's editor is open: the strip gives its room to the text.
   const [describing, setDescribing] = useState(false)
   const editable = editor !== null && card.edit !== null ? { card: card as Card & { edit: NonNullable<Card['edit']> }, editor } : null
@@ -341,8 +355,9 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
       )}
       <div className="task-card__layout">
         <div className="task-card__main">
-          {(loud.length > 0 || card.requires.length > 0 || work !== null) && (
+          {(calls || loud.length > 0 || requires || work !== null) && (
             <div className="task-card__callouts">
+              {calls && <AnswerCall onChat={onChat} onField={toAnswer} />}
               {work !== null && (
                 <div className="task-card__callout task-card__callout--work">
                   <strong>{t.card.work}</strong>
@@ -360,7 +375,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
                   <span>{t.card.roles[label.role!]}</span>
                 </p>
               ))}
-              {card.requires.length > 0 && (
+              {requires && (
                 <p className="task-card__callout task-card__callout--question">
                   <span>{t.card.requires(card.requires.join(', '))}</span>
                 </p>
@@ -388,11 +403,14 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onOpen, 
           )}
           {stacked && card.attachments.length > 0 && <Attachments key={`files:${card.id}`} task={card.id} items={card.attachments} editor={editable?.editor ?? null} under />}
           <Subtasks card={card} project={project} adding={editable} inWork={inWork} onOpen={onOpen} />
-          <CardJournal
+          <AskedJournal
             key={`journal:${card.id}`}
-            task={card.id}
-            comments={card.comments}
-            history={card.history}
+            card={card}
+            project={project}
+            inChat={onChat !== null}
+            refused={refused}
+            field={answer}
+            onChanged={onChanged}
             editor={editable?.editor ?? null}
             {...markdown}
           />

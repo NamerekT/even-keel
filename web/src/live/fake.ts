@@ -52,6 +52,7 @@ import { withStopsPlaced } from './fakeStops.js'
 import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
 import { fakeCallIo } from './fakeCallIo.js'
 import { fakeSharedRules } from './fakeRuleFiles.js'
+import { fakeTaskAnswer, withAskingTask, withFakeAnswers } from './fakeTaskAnswer.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
@@ -328,6 +329,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.has('secrets') && current.state !== null) current.state.secrets = fakeSecrets(params.get('secrets'))
   if (params.has('dictationSaved') && current.state !== null) current.state = withFakeDictationSaved(current.state, params.get('dictationSaved')!)
   if (params.has('stateDb') && current.state !== null) current.state = withFakeStateDb(current.state, params.get('stateDb')!)
+  if (params.has('asking') && current.state !== null) current.state = withAskingTask(current.state)
   if (params.has('profiles') && current.state !== null) current.state.profiles = fakeProfiles(params.get('profiles'))
   if (current.state !== null && (params.get('ci')?.startsWith('gitlab') || params.get('profiles') === 'gitlab-ci')) {
     current.state.remotes = { ...current.state.remotes, ABC: [{ id: 'gitlab.example.com/group/subgroup/app', path: 'subgroup/app' }] }
@@ -902,6 +904,12 @@ export function createFakeSource(search: string): LiveSource {
         return
       }
       if (name === 'task/ready' && params.get('card') === 'refused') throw fail('builtin.exporting', {})
+      if (name === 'task/answer') {
+        const answered = fakeTaskAnswer(state, body, params.get('asking'))
+        current = { ...current, state: answered.state }
+        notify()
+        return answered.then()
+      }
       const machine = fakeMachineCommand(state, name, body)
       // A machine's accounts changed: its cards are read again, as its next snapshot makes the hub tell the page.
       if (machine !== null) setTimeout(() => network.changed(), 0)
@@ -1026,8 +1034,9 @@ export function createFakeSource(search: string): LiveSource {
       await answer()
       const mode = params.get('card')
       if (current.state === null) return null
-      if (!isBuiltinCard(mode)) return content(fakeCard(current.state, task, mode))
-      return withMovedRefs(fakeBuiltinCard(current.state, task, params.get('journal'), params.get('description'), params.get('files')), params.get('export'))
+      const asking = params.get('asking')
+      if (!isBuiltinCard(mode)) return content(withFakeAnswers(fakeCard(current.state, task, mode), asking))
+      return withMovedRefs(withFakeAnswers(fakeBuiltinCard(current.state, task, params.get('journal'), params.get('description'), params.get('files')), asking), params.get('export'))
     },
     attach: async (task, file) => {
       await answer()

@@ -359,6 +359,20 @@ export function openQuestions(tasks: Task[]): number {
   return tasks.filter((task) => task.question && isOpen(task.status)).length
 }
 
+/** Whether the task's panel answers its session in the chat window, rather than only shows what it did. */
+export const answersInChat = (block: Pick<ChainBlock, 'current' | 'aside' | 'loose' | 'held' | 'session'>): boolean =>
+  (block.current || block.aside === true || block.loose === true || block.held !== undefined) && block.session !== null
+
+/**
+ * The task's live session waits for an answer in its chat, so the card leads there and offers no field of its own
+ * (BTN-2431). Not by a live session alone: one parked by the question it left in the tracker lives on, asking nothing.
+ */
+export function asksInChat(state: EvenKeelState, project: string, task: string): boolean {
+  if (!state.sessions.some((view) => view.task === task && view.asking)) return false
+  const block = chainBlocks(state, project).find((each) => each.id === task)
+  return block !== undefined && answersInChat(block) && block.session?.asking === true
+}
+
 /** Whether the task's panel has a session to show: one that ran or runs, or one being started. */
 export function hasSession(block: { locked: boolean; session: unknown; start: unknown }): boolean {
   return !block.locked && (block.session !== null || block.start !== null)
