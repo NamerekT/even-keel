@@ -1,12 +1,6 @@
 import type { SetupFailure, SetupStep } from './setup.js'
 
 export const setupEn = {
-  startTitle: 'Welcome to Even Keel',
-  startHint: 'Even Keel works on a computer or a server, and this app is a window to it.',
-  connect: 'Connect to Even Keel',
-  connectHint: 'It works already, here or somewhere else. You need its address.',
-  install: 'Set it up on this computer',
-  installHint: 'It will work here and start when you sign in to Windows.',
   title: 'Setting up Even Keel',
   opening: 'Opening Even Keel',
   openingHint: 'If it was not running, it starts first. That can take a minute.',
@@ -44,12 +38,6 @@ export const setupEn = {
 }
 
 export const setupRu: typeof setupEn = {
-  startTitle: 'Добро пожаловать в Even Keel',
-  startHint: 'Even Keel работает на компьютере или сервере, а это приложение — окно к нему.',
-  connect: 'Подключиться к Even Keel',
-  connectHint: 'Он уже работает, здесь или в другом месте. Понадобится его адрес.',
-  install: 'Поставить на этот компьютер',
-  installHint: 'Он будет работать здесь и запускаться, когда ты входишь в Windows.',
   title: 'Установка Even Keel',
   opening: 'Even Keel открывается',
   openingHint: 'Если он не работал, сначала он запустится. Это может занять минуту.',

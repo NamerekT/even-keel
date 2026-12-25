@@ -16,13 +16,15 @@ export function openedByIp(hostname: string | undefined = typeof location === 'u
 
 /**
  * `dev:fake` has no authenticator behind it: the browser's dialog is skipped and the fake source answers;
- * `?signIn=nopasskeys` refuses at once, as a browser without passkeys does.
+ * `?signIn=nopasskeys` refuses at once, as a browser without passkeys does, `cancelled` and `app` as a dialog a person closed.
  */
 const fake = import.meta.env.MODE === 'fake'
 
 function fakeCeremony<T>(): Promise<T> {
-  if (new URLSearchParams(location.search).get('signIn') !== 'nopasskeys') return Promise.resolve({} as T)
-  return Promise.reject(Object.assign(new Error('The operation either timed out or was not allowed.'), { name: 'NotAllowedError' }))
+  const mode = new URLSearchParams(location.search).get('signIn')
+  if (mode !== 'nopasskeys' && mode !== 'cancelled' && mode !== 'app') return Promise.resolve({} as T)
+  const refusal = Object.assign(new Error('The operation either timed out or was not allowed.'), { name: 'NotAllowedError' })
+  return new Promise((_, reject) => setTimeout(reject, mode === 'nopasskeys' ? 0 : NO_DIALOG_MS, refusal))
 }
 
 /**

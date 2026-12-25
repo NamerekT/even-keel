@@ -6,8 +6,8 @@ import { dockerScreenOf, type DockerAct } from './docker-screen.js'
 import type { DockerSetup } from './docker.js'
 import { checkHub, findHub, isAway, type Get, type HubFound } from './hub.js'
 import { defaultStrip, opensIn, siteOf, staysInWindow, stripOf, type Strip } from './rules.js'
-import { foundScreenOf } from './search-screen.js'
-import type { HubSearch } from './search.js'
+import { searchScreenOf, waysScreenOf, type SearchDone } from './search-screen.js'
+import { samePlace, type HubSearch } from './search.js'
 import { boundsOn, deviceOf, placeToKeep, type Settings, type SettingsFile } from './settings.js'
 import type { Language } from './settings.js'
 import { setupScreenOf, type SetupAct } from './setup-screen.js'
@@ -62,6 +62,10 @@ export class AppWindow {
   private strip: Strip
   private address = ''
   private failure: HubFound | null = null
+  /** The address being opened from the list or from the field: its screen stays until the page is there. */
+  private pressed: string | null = null
+  /** The line of the list that did not open. */
+  private failed: SearchDone['failed'] = null
   private title = 'Even Keel'
   /** The page to open once the hub answers. */
   private wanted: string | null = null
@@ -146,8 +150,7 @@ export class AppWindow {
   open(path = '/'): void {
     const { hub } = this.app.settings.current
     if (hub !== null) this.load(new URL(path, hub).href)
-    else if (this.app.setup === null) this.askAddress()
-    else this.show('start')
+    else this.chooseHub()
   }
 
   bringForward(): void {
@@ -156,7 +159,14 @@ export class AppWindow {
     this.window.focus()
   }
 
-  askAddress(address = this.app.settings.current.hub ?? ''): void {
+  /** The hubs of this computer, looked for anew. */
+  chooseHub(): void {
+    this.failed = null
+    this.show('search')
+    void this.app.search.look()
+  }
+
+  private askAddress(address = this.app.settings.current.hub ?? ''): void {
     this.failure = null
     this.address = address
     this.show('address')
@@ -172,21 +182,16 @@ export class AppWindow {
     if (this.screen === 'setup' && this.way === 'setup') void this.connect(url, false)
   }
 
-  /** Whether the screen has the hubs found on it. */
-  private get searches(): boolean {
-    return this.screen === 'start' || this.screen === 'address'
-  }
-
   /** The search has found something, or is over. */
   searchChanged(): void {
-    if (this.searches) this.draw()
+    if (this.screen === 'search' || this.screen === 'ways') this.draw()
   }
 
-  private show(screen: 'start' | 'setup' | 'address'): void {
+  private show(screen: 'search' | 'ways' | 'setup' | 'address'): void {
+    // A page still on its way would come over the screen the person has gone to.
+    if (this.wanted !== null) this.view?.webContents.stop()
     this.leave(screen)
-    // It draws the window itself, at once.
-    if (this.searches) void this.app.search.look()
-    else this.draw()
+    this.draw()
     this.window.webContents.focus()
   }
 
@@ -239,8 +244,9 @@ export class AppWindow {
   }
 
   private leaveSetup(): void {
-    if (this.app.settings.current.hub === null) this.show('start')
-    else this.askAddress()
+    this.show('ways')
+    // A set-up that stopped on the way may have left a hub here.
+    void this.app.search.look(true)
   }
 
   handle(ask: ShellAsk): void {
@@ -249,8 +255,14 @@ export class AppWindow {
     if (ask.do === 'update') return this.app.installUpdate()
     if (ask.do === 'later') return this.app.updateLater()
     if (ask.do === 'retry') return void this.tryAgain()
+    if (ask.do === 'choose') return this.chooseHub()
+    if (ask.do === 'again') return this.searchAgain()
+    if (ask.do === 'startDocker') return void this.app.search.startDocker()
+    if (ask.do === 'ways') return this.show('ways')
     if (ask.do === 'address') return this.askAddress()
-    if (ask.do === 'cancel') return this.cancelAddress()
+    if (ask.do === 'back') return this.show('search')
+    if (ask.do === 'cancel') return this.cancelChoice()
+    if (ask.do === 'open') return void this.openFound(String(ask.address))
     if (ask.do === 'setup') return this.setUp(ask.act)
     if (ask.do === 'docker') return this.setUpDocker(ask.act)
     if (ask.do === 'connect') void this.connect(String(ask.address), ask.anyway === true)
@@ -262,7 +274,7 @@ export class AppWindow {
     const texts = textsOf(this.app.language())
     const { failure } = this
     const version = this.app.update()
-    const { setup, docker } = this.app
+    const { setup, docker, search } = this.app
     const { hub } = this.app.settings.current
     const state: ShellState = {
       screen: this.screen,
@@ -272,19 +284,15 @@ export class AppWindow {
       address: this.address,
       failure: failure === null || failure.kind === 'ok' ? null : texts.failure[failure.kind]('origin' in failure ? new URL(failure.origin).host : '', 'to' in failure ? failure.to : ''),
       anyway: failure?.kind === 'elsewhere',
-      cancel: hub !== null ? texts.cancel : setup !== null ? texts.back : null,
-      install: hub !== null && setup !== null,
-      found: this.searches ? foundScreenOf(this.app.search.view, hub, texts) : null,
+      trying: this.screen === 'address' && this.pressed !== null,
+      // Texts ready to draw, for no message carries a function.
+      search: this.screen !== 'search' ? null : searchScreenOf(search.view, { hub, pressed: this.pressed, failed: this.failed, setup: setup !== null }, texts),
+      ways: this.screen !== 'ways' ? null : waysScreenOf(search.view, texts),
       setup: this.screen !== 'setup' ? null : this.way === 'docker' ? docker && dockerScreenOf(docker.view, texts) : setup && setupScreenOf(setup.view, texts),
       way: this.way,
-      // Only these: the rest of the setup's texts are functions, which no message carries.
-      start: {
-        startTitle: texts.setup.startTitle, startHint: texts.setup.startHint, connect: texts.setup.connect, connectHint: texts.setup.connectHint,
-        install: texts.setup.install, installHint: texts.setup.installHint, docker: texts.docker.choice, dockerHint: texts.docker.choiceHint,
-      },
       update: version === null ? null : texts.updateReady(version),
       texts: {
-        menu: texts.menu, addressTitle: texts.addressTitle, addressHint: texts.addressHint, addressLabel: texts.addressLabel, connect: texts.connect, connecting: texts.connecting,
+        menu: texts.menu, addressTitle: texts.addressTitle, addressHint: texts.addressHint, back: texts.back, connect: texts.connect, connecting: texts.connecting,
         openAnyway: texts.openAnyway, awayTitle: texts.awayTitle, awayHint: texts.awayHint, retry: texts.retry, otherAddress: texts.otherAddress,
         updateLater: texts.updateLater,
       },
@@ -298,32 +306,69 @@ export class AppWindow {
     if (this.screen !== 'hub') this.paint(defaultStrip(nativeTheme.shouldUseDarkColors))
   }
 
-  /** The address the person typed on the first start or in "Hub address…". */
+  private searchAgain(): void {
+    this.failed = null
+    void this.app.search.look(true)
+  }
+
+  /** The address the person typed, or the one of an Even Keel just set up. */
   private async connect(typed: string, anyway: boolean): Promise<void> {
+    if (this.screen !== 'address') this.leave('connecting')
     const step = ++this.step
     this.address = typed
     this.failure = null
-    this.screen = 'connecting'
+    if (this.screen === 'address') this.pressed = typed
     this.draw()
     const found = await findHub(typed, this.app.get)
+    if (step !== this.step || this.goTo(found, anyway)) return
+    this.refuse(found)
+  }
+
+  /** A line of the hubs found: a stopped one is started first. */
+  private async openFound(address: string): Promise<void> {
+    if (this.pressed !== null) return
+    const { hub } = this.app.settings.current
+    const seen = this.app.search.view.hubs.find((each) => samePlace(each.address, address))
+    if (hub !== null && samePlace(address, hub) && seen?.state === 'answers' && this.view !== null && this.wanted === null) return this.enter()
+    const step = ++this.step
+    this.pressed = address
+    this.failed = null
+    this.draw()
+    const why = seen?.state === 'stopped' ? await this.app.search.start(seen) : null
     if (step !== this.step) return
-    if (found.kind === 'ok' || (found.kind === 'elsewhere' && anyway)) {
-      const { origin } = found
-      if (origin !== this.app.settings.current.hub) {
-        this.dropView()
-        this.app.settings.save({ hub: origin })
-        this.app.hubChanged(this)
-      }
-      this.load(found.url)
-      return
+    const found = why === null ? await findHub(address, this.app.get) : null
+    if (step !== this.step || (found !== null && this.goTo(found, false))) return
+    if (found !== null && found.kind !== 'unreachable') {
+      // There is more to say of it than fits in a line, and "Open anyway" to press.
+      this.address = address
+      return this.refuse(found)
     }
+    this.pressed = null
+    this.failed = { address, why }
+    this.draw()
+  }
+
+  /** `false` — it is no hub to go to. */
+  private goTo(found: HubFound, anyway: boolean): boolean {
+    if (found.kind !== 'ok' && !(found.kind === 'elsewhere' && anyway)) return false
+    const { origin } = found
+    if (origin !== this.app.settings.current.hub) {
+      this.dropView()
+      this.app.settings.save({ hub: origin })
+      this.app.hubChanged(this)
+    }
+    this.load(found.url)
+    return true
+  }
+
+  private refuse(found: HubFound): void {
     this.failure = found
+    this.pressed = null
     this.screen = 'address'
     this.draw()
   }
 
-  private cancelAddress(): void {
-    this.failure = null
+  private cancelChoice(): void {
     if (this.view !== null && this.wanted === null) this.enter()
     else this.open()
   }
@@ -333,7 +378,7 @@ export class AppWindow {
     clearTimeout(this.retry)
     this.wanted = url
     this.address = siteOf(url) ?? url
-    if (this.screen !== 'hub') this.leave('connecting')
+    if (this.screen !== 'hub' && this.pressed === null) this.leave('connecting')
     this.draw()
     this.view ??= this.makeView()
     void this.view.webContents.loadURL(url).catch(() => {})
@@ -370,6 +415,7 @@ export class AppWindow {
   private leave(to: ShellState['screen']): void {
     this.step++
     clearTimeout(this.retry)
+    this.pressed = null
     this.screen = to
     this.stage.setHub(null)
   }
@@ -378,6 +424,7 @@ export class AppWindow {
   private enter(): void {
     if (this.view === null) return
     this.wanted = null
+    this.pressed = null
     this.screen = 'hub'
     this.stage.setHub(this.view)
     this.draw()

@@ -26,13 +26,21 @@ There is no app for macOS and Linux yet. There, and on a phone, the page can be 
 
 ## The first start
 
-The app asks what you want: **Connect to Even Keel**, one that works already, **Set it up on this computer**, or **Set it up in Docker**. If you do not use Docker, take the second.
+The app first looks for the Even Keels this computer knows of: the one installed here, those in Docker here, and the one this computer is a [machine](hub-machine.md) of. It looks only at this computer, not at your network, and picks nothing for you.
 
-Under them the app lists the **hubs found**: the Even Keel installed on this computer, those in Docker here, and the one this computer is a [machine](hub-machine.md) of. Each row has the address and where it comes from. Press yours. A hub that is known but silent is marked **does not answer**: start it, then press the row. The app looks only at this computer, not at your network, and picks nothing for you.
+**If it finds any**, it lists them. Each row has the address and where it comes from; rest the pointer on it to read where it runs. Press yours.
 
-If yours is not in the list, press **Connect to Even Keel** and type the address its page opens by in a browser: `localhost` for this computer, `box.example.com` or `192.168.1.10:4747` for another one. A link of an invitation works too.
+- **Stopped**: it is in Docker and does not run. Press it, and the app starts it with its machines, waits and opens it. If it does not start, the reason is under the list.
+- **Does not answer**: it is known but silent. Start it where it runs, then press the row.
+- **Docker is not running**: the app cannot see an Even Keel in it. Press **Start Docker**, and the app searches again by itself.
+- **Search again** looks once more, for one you have started meanwhile.
 
-If the app cannot open it, it says why:
+**If it finds none**, or yours is not there:
+
+- **Set up a new one**: [on this computer](#setting-even-keel-up-on-this-computer) or [in Docker](#setting-it-up-in-docker). If you do not use Docker, take the first.
+- **Enter an address**: for an Even Keel on another computer or a server. Type the address its page opens by in a browser, such as `box.example.com` or `192.168.1.10:4747`. A link of an invitation works too.
+
+If the app cannot open an address, it says why:
 
 - **Nothing answers**: check the address and that Even Keel runs there.
 - **It is not Even Keel**: another program answers at that address.
@@ -42,11 +50,13 @@ If the app cannot open it, it says why:
 
 Then you sign in as [on any new device](remote.md#signing-in-on-a-new-device). In **Sign-in and devices** the app is listed as "Even Keel app on Windows", and you can sign it out there.
 
-To change the address later, press the sail in the window's top left corner and choose **Hub address…**. The hubs found are listed there too.
+A passkey you saved in a browser may not show up in the app. Then sign in by an invitation: press **Invite a device** where you are signed in, copy the link and paste it into **Hub address…**, described below.
+
+To change the address later, press the sail in the window's top left corner and choose **Hub address…**. The app searches again and marks the one it is on **open now**; **Cancel** goes back to it.
 
 ## Setting Even Keel up on this computer
 
-Press **Set it up on this computer**. No terminal and no administrator account are needed, only a connection to the internet, and it takes a few minutes. The app shows the steps:
+Press **Set up a new one**, then **On this computer**. No terminal and no administrator account are needed, only a connection to the internet, and it takes a few minutes. The app shows the steps:
 
 1. **Node.js**, the free program Even Keel runs on. If this computer has version 24 or newer, the step is skipped. Otherwise the app offers to install it, and Windows asks for your permission. Its installer can stand still for several minutes: wait it out.
 2. **Even Keel** is downloaded.
@@ -57,14 +67,14 @@ Press **Set it up on this computer**. No terminal and no administrator account a
 - **If the app cannot install Node.js itself**, it gives a link to nodejs.org. Install it from there, come back and press **Check again**.
 - **If a step fails**, the app says why. **What the command printed** has the details, and **Try again** goes on from the same step.
 - **If Even Keel is here already**, the app installs nothing and offers to open it.
-- **If this computer is a [machine](hub-machine.md) of another Even Keel**, it stays one: the app offers to connect to that Even Keel.
+- **If this computer is a [machine](hub-machine.md) of another Even Keel**, it stays one: **On this computer** is grey and names that Even Keel, and the search has it in its list.
 - **If another program uses port 4747**, close it and press **Check again**.
 
 Even Keel then runs apart from the app: it goes on working with the app closed or removed. To remove it as well, see [Uninstall](uninstall.md).
 
 ## Setting it up in Docker
 
-In Docker Even Keel lives apart from this computer's own programs and folders. Docker has to be here already: install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it, then press **Set it up in Docker**.
+In Docker Even Keel lives apart from this computer's own programs and folders. Docker has to be here already: install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it, then press **Set up a new one** and **In Docker**.
 
 First you choose:
 
@@ -137,7 +147,7 @@ The app has a version of its own. Updating [Even Keel itself](updating.md) chang
 
 ## When Even Keel does not answer
 
-The app says so, names the address and tries again every few seconds; the page opens as soon as there is an answer. **Try again** asks at once, **Another address** lets you type a different one.
+The app says so, names the address and tries again every few seconds; the page opens as soon as there is an answer. **Try again** asks at once, **Another address** opens [the search](#the-first-start), where you choose another Even Keel or type an address. One stopped in Docker is started there by a press.
 
 ## Removing it
 

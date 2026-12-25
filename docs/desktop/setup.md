@@ -1,6 +1,6 @@
 # Setting Even Keel up from the app
 
-On Windows the app's first screen offers three ways: connect to an Even Keel by its address, set one up on this computer (BTN-2375), or set one up in Docker ([`docker.md`](docker.md)). The second, described here, is for a person without Node.js and without a terminal. It ends on the page of the new hub, and the page's own setup goes on from there. What a person sees is in [the guide](../guide/desktop.md#setting-even-keel-up-on-this-computer).
+On Windows the app offers two ways to set up a new Even Keel, on the screen `ways` after [the search for hubs](search.md#the-screens): on this computer (BTN-2375) or in Docker ([`docker.md`](docker.md)). The first, described here, is for a person without Node.js and without a terminal. It ends on the page of the new hub, and the page's own setup goes on from there. What a person sees is in [the guide](../guide/desktop.md#setting-even-keel-up-on-this-computer).
 
 The hub does not depend on the app. It is the ordinary install at sign-in ([`service/platforms.md`](../service/platforms.md)), on the computer's own Node.js: with the app closed or removed the chain works on. Electron's built-in Node.js is not used for it on purpose, since the hub would then hang on the app and its updates.
 
@@ -20,9 +20,9 @@ The hub does not depend on the app. It is the ordinary install at sign-in ([`ser
 | `desktop/src/run.ts` | a command with its output, an ending and a standard input |
 | `desktop/src/connection.ts` | whether the connection went away during the download |
 | `desktop/src/setup-screen.ts`, `setup-texts.ts` | a state as what the screen shows, English and Russian |
-| `desktop/src/window.ts`, `shell.cts`, `assets/shell.html` | the screens `start` and `setup` |
+| `desktop/src/window.ts`, `shell.cts`, `assets/shell.html` | the screens `ways` and `setup` |
 
-`main.ts` makes `LocalSetup` and `DockerSetup` on Windows only; elsewhere the app starts with the address screen, as before. `#screen-start` in `shell.html` is a list of `.choice` buttons, one for each way.
+`main.ts` makes `LocalSetup` and `DockerSetup` on Windows only; elsewhere the first screen has no "Set up a new one". The cards of `ways` say what the search has learnt: on a machine of another hub the card "On this computer" is grey and names that hub, an Even Keel that is here and silent is named on it, and a Docker that is not running or lets nobody in is named on the other card, which can be pressed all the same.
 
 `readHere` needs a few pure functions of the service. They are in `src/listen.ts` (`listenOf`, `localUrlOf`, `dataDirOf`), apart from `config.ts` and `locations.ts`, which re-export them: the import of the config would bring some 130 files into the installer.
 
@@ -38,7 +38,7 @@ The hub does not depend on the app. It is the ordinary install at sign-in ([`ser
 
 Of the `.env` the app keeps the address and the state folder alone (`TAKEN_OF_ENV`): the keys beside them never reach its memory.
 
-With an address already set, the address screen has the link "Set it up on this computer", so the way stays open later.
+With an address already set, the way is still there: "Hub address…" in the menu opens the search, and "Set up a new one" is under its list.
 
 ## The steps
 
@@ -69,4 +69,4 @@ A failed step shows a sentence, the command's output in a fold and "Try again", 
 
 - **The state sent to the shell crosses IPC**: a function in it, such as a text with a parameter, makes the send fail and the screen stays empty. `window.ts` picks the plain strings.
 - **winget is an app alias**: `existsSync` says it is not there, `lstat` sees it (`isThere`).
-- **Do not try "Set it up here" on a computer with a hub in use**: a missed detection would install over it. The bench is Windows Sandbox (the kit `desktop/` in the maintainer's private repository), where UAC is off, so a refusal is played by a stand-in `winget.exe`.
+- **Do not press "On this computer" on a computer with a hub in use**: a missed detection would install over it. A made-up search in a check has to name a `machine`, or the card is on. The bench is Windows Sandbox (the kit `desktop/` in the maintainer's private repository), where UAC is off, so a refusal is played by a stand-in `winget.exe`.

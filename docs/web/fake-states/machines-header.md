@@ -68,7 +68,7 @@ A machine that is lost or comes back while the page is open: `/machines/machine-
 
 How the sign-in works is in `docs/web/sign-in.md`; the fake settings group reads `web/src/live/fakeAuth.ts`.
 
-- **The screen**: `/?signIn`; `?signIn=nokey` — no owner key on the hub, `?signIn=elsewhere` — passkeys made only on other names, `?signIn=nopasskeys` — the passkey refused at once, as by a browser without passkeys. The key is `owner-key`, a passkey otherwise passes without the browser's dialog, and signing in drops the parameter.
+- **The screen**: `/?signIn`; `?signIn=nokey` — no owner key on the hub, `?signIn=elsewhere` — passkeys made only on other names, `?signIn=nopasskeys` — the passkey refused at once, as by a browser without passkeys, `?signIn=cancelled` — its dialog closed after a second, `?signIn=app` — the same in the desktop app (a stand-in `window.evenKeelApp` that can do nothing). The key is `owner-key`, a passkey otherwise passes without the browser's dialog, and signing in drops the parameter.
 - **The settings group**: three passkeys on two names and four devices, two of them "Chrome on Windows", one by invitation, this browser one of them, and an "Edge on Windows" signed out 5 days ago after 90 days unused. Its band follows the fake `EVEN_KEEL_TOKEN` (unset by default).
 - **`&devices=45`** makes 45 devices: the four and 41 headless "Safari on Windows" by key from the Docker gateway, newer than them, so "Devices" runs to five pages with this browser pinned above each.
 - **`&signInOn`** starts with the sign-in an invitation turned on in "Sign-in and devices"; a fake "Let in" turns it on there too.
@@ -81,6 +81,7 @@ The screen, the group, the dialog with and without known origins, the new device
 
 ```sh
 npm run shot -- '/?signIn&lang=ru' .sign-in__card --size 390x844
+npm run shot -- '/?signIn=app&lang=ru' --click '.sign-in__wide' --wait '.ui-band' --size 1600x1000
 npm run shot -- '/settings?lang=ru' --click '.settings-nav__item:has-text("Вход и устройства")' --wait '.sign-ins'
 npm run shot -- '/settings?lang=ru&signInOn' --click '.settings-nav__item:has-text("Вход и устройства")' --wait '.sign-ins'
 npm run shot -- '/settings?lang=ru&devices=45' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button[aria-label="Старше"]' '.sign-ins__pager >> xpath=..' --size 1600x1000

@@ -39,7 +39,7 @@ function appItems(actions: MenuActions, window: () => AppWindow | null): MenuIte
   const { texts, update } = actions
   return [
     ...(actions.hub === null ? [] : [{ label: actions.hub, enabled: false }]),
-    { label: texts.changeAddress, click: () => window()?.askAddress() },
+    { label: texts.changeAddress, click: () => window()?.chooseHub() },
     { type: 'separator' },
     { label: texts.version(actions.version), enabled: false },
     update === null ? { label: texts.checkUpdates, click: () => actions.checkUpdates() } : { label: texts.updateReady(update), click: () => actions.installUpdate() },

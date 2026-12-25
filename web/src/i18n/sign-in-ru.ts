@@ -14,6 +14,9 @@ export const signInRu = {
   offerAdd: 'Добавить passkey',
   offerLater: 'Позже',
   cancelled: 'Passkey не выбран.',
+  // In the desktop app, which asks Windows and not a browser's own store of passkeys (BTN-2470).
+  cancelledInApp:
+    'Passkey, сохранённый в браузере, здесь может быть не виден. Войдите по приглашению: на устройстве, где вход уже выполнен, откройте Настройки → Вход и устройства, нажмите «Пригласить устройство» и скопируйте ссылку. Вставьте её в «Адрес хаба…» этого приложения: меню открывает парус в левом верхнем углу.',
   unsupported: 'Этот браузер не умеет passkey: откройте страницу в Safari или Chrome.',
   // The "Sign-in and devices" settings group.
   passkeys: 'Passkey',

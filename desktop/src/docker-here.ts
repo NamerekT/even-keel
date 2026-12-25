@@ -1,9 +1,10 @@
 // The real commands and files of `DockerSetup` and `HubSearch`.
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
 import { findBinary } from '../../src/paths.js'
 import { refreshWindowsPath } from '../../src/windows-path.js'
 import { connectionLost } from './connection.js'
@@ -59,11 +60,34 @@ const runDocker: DockerDeps['run'] = (args, heard = () => {}, { limitMs, stop, .
 /** Docker Desktop holds a command while it starts. */
 const ASK_MS = 20_000
 
+/** Not in a folder of the person's: `docker compose` looks there and above it for files of a project. */
+const NOWHERE = parse(homedir()).root
+
+const DESKTOP_MS = 150_000
+
+/** Docker Desktop: its own command waits until the engine is there; one before 4.37 has none, and its program is started. */
+async function startDesktop(): Promise<boolean> {
+  const until = Date.now() + DESKTOP_MS
+  const { code } = await runDocker(['desktop', 'start'], undefined, { limitMs: DESKTOP_MS })
+  if (code !== 0) {
+    const program = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Docker', 'Docker', 'Docker Desktop.exe')
+    if (!existsSync(program)) return false
+    spawn(program, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref()
+  }
+  for (;;) {
+    if ((await runDocker(['version'], undefined, { limitMs: ASK_MS })).code === 0) return true
+    if (Date.now() > until) return false
+    await sleep(2_000)
+  }
+}
+
 export const searchDeps = (get: Get): SearchDeps => ({
   installation: readInstallation,
   docker: there,
-  run: (args) => runDocker(args, undefined, { limitMs: ASK_MS }),
+  run: (args, limitMs = ASK_MS) => runDocker(args, undefined, { limitMs, cwd: NOWHERE }),
   find: (address) => findHub(address, get),
+  answers: answersBy(get),
+  startDocker: startDesktop,
 })
 
 export function dockerDeps(get: Get, post: Post): DockerDeps {

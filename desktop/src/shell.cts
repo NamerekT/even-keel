@@ -3,6 +3,9 @@
 import { ipcRenderer } from 'electron'
 import type { ShellAsk, ShellState } from './channels.js'
 
+type SearchScreen = NonNullable<ShellState['search']>
+type HubLine = SearchScreen['hubs'][number]
+type WaysScreen = NonNullable<ShellState['ways']>
 type SetupScreen = NonNullable<ShellState['setup']>
 type SetupAct = SetupScreen['buttons'][number]['act']
 
@@ -26,29 +29,22 @@ function draw(state: ShellState): void {
   at('later').title = texts.updateLater
   at('later').setAttribute('aria-label', texts.updateLater)
 
-  for (const screen of ['start', 'setup', 'address', 'connecting', 'away']) at(`screen-${screen}`).hidden = state.screen !== screen
+  const moved = state.screen !== last?.screen
+  if (moved) {
+    hideTip()
+    // The way back slides in from the other side.
+    root.classList.toggle('came-back', last !== null && DEPTH[state.screen] < DEPTH[last.screen])
+  }
+  for (const screen of ['search', 'ways', 'setup', 'address', 'connecting', 'away']) at(`screen-${screen}`).hidden = state.screen !== screen
   at('address-title').textContent = texts.addressTitle
   at('address-hint').textContent = texts.addressHint
-  at('address-label').textContent = texts.addressLabel
+  at('address-hint').hidden = state.failure !== null
   at('failure').textContent = state.failure
-  at('failure').hidden = state.failure === null
-  at('connect').textContent = texts.connect
+  at('connect').textContent = state.trying ? texts.connecting : texts.connect
+  at('connect').ariaDisabled = String(state.trying)
   at('anyway').textContent = texts.openAnyway
   at('anyway').hidden = !state.anyway
-  at('cancel').textContent = state.cancel
-  at('cancel').hidden = state.cancel === null
-  at('address-install').textContent = state.start.install
-  at('address-install').hidden = !state.install
-  at('start-title').textContent = state.start.startTitle
-  at('start-hint').textContent = state.start.startHint
-  at('start-connect').textContent = state.start.connect
-  at('start-connect-hint').textContent = state.start.connectHint
-  at('start-install').textContent = state.start.install
-  at('start-install-hint').textContent = state.start.installHint
-  at('start-docker').textContent = state.start.docker
-  at('start-docker-hint').textContent = state.start.dockerHint
-  at('address-docker').textContent = state.start.docker
-  at('address-docker').hidden = !state.install
+  for (const back of document.querySelectorAll('.back span')) back.textContent = texts.back
   at('connecting-title').textContent = texts.connecting
   at('connecting-address').textContent = state.address
   at('away-title').textContent = texts.awayTitle
@@ -57,49 +53,218 @@ function draw(state: ShellState): void {
   at('retry').textContent = texts.retry
   at('other').textContent = texts.otherAddress
 
-  if (state.screen !== last?.screen) {
+  if (state.search !== null) drawSearch(state.search, moved)
+  if (state.ways !== null) drawWays(state.ways)
+  if (moved) {
     if (state.screen === 'address') {
       const field = at<HTMLInputElement>('address')
-      field.value = state.address
+      // What was typed before stays there on a second visit.
+      if (state.address !== '') field.value = state.address
       field.focus()
       field.select()
     }
     if (state.screen === 'away') at('retry').focus()
-    if (state.screen === 'start') at('to-address').focus()
+    // From the screen's top: Tab goes on from there.
+    if (state.screen === 'ways') at('ways-title').focus()
+    if (state.screen === 'search') at(state.search?.hint === null ? 'found-title' : 'none-title').focus()
+    document.querySelector('main')!.scrollTop = 0
   }
   if (state.setup !== null) drawSetup(state.setup, last?.setup ?? null)
-  for (const screen of ['start', 'address']) drawFound(at(`${screen}-found`), state.found)
   last = state
 }
 
-/** The hubs come one by one while a person may be on one already: a line stays the same element, with its focus. */
-function drawFound(block: HTMLElement, found: ShellState['found']): void {
-  block.hidden = found === null
-  if (found === null) return
-  const [title, list, note] = block.children as unknown as [HTMLElement, HTMLElement, HTMLElement]
-  title.textContent = found.title
-  title.hidden = found.hubs.length === 0
-  while (list.children.length > found.hubs.length) list.lastElementChild!.remove()
-  found.hubs.forEach(({ address, source, mark, silent }, index) => {
-    const button = (list.children[index] as HTMLButtonElement | undefined) ?? list.appendChild(hubButton())
-    const [name, state, from] = button.children
-    button.value = address
-    name!.textContent = address
-    state!.textContent = mark
-    state!.className = silent ? 'hub-mark hub-mark--silent' : 'hub-mark'
-    from!.textContent = source
-  })
-  note.textContent = found.note
-  note.hidden = found.note === null
+/** How far each screen is from the first one. */
+const DEPTH: Record<ShellState['screen'], number> = { hub: 0, away: 0, connecting: 0, search: 1, ways: 2, address: 2, setup: 3 }
+
+/** What the person has unfolded of the list. */
+const open = { more: false, quiet: false }
+
+function drawSearch(search: SearchScreen, anew: boolean): void {
+  if (anew || search.waiting !== null) open.more = open.quiet = false
+  const none = search.hint !== null
+  at('boat').hidden = search.waiting === null && !none
+  calm(search.waiting === null)
+  at('search-waiting').hidden = search.waiting === null
+  at('search-waiting').textContent = search.waiting
+  at('search-none').hidden = search.waiting !== null || !none
+  at('search-found').hidden = search.waiting !== null || none
+
+  at('none-title').textContent = at('found-title').textContent = search.title
+  at('none-hint').textContent = search.hint
+  for (const again of document.querySelectorAll('.again')) {
+    again.classList.toggle('turns', search.looking)
+    again.ariaDisabled = String(search.looking)
+    again.lastElementChild!.textContent = search.again
+  }
+  for (const cancel of document.querySelectorAll<HTMLElement>('.cancel')) {
+    cancel.textContent = search.cancel
+    cancel.hidden = search.cancel === null
+  }
+  for (const id of ['none-setup', 'found-setup']) at(id).hidden = search.setup === null
+  at('found-setup').lastElementChild!.textContent = at('none-setup').querySelector('strong')!.textContent = search.setup
+  at('none-setup').querySelector('small')!.textContent = search.setupHint
+  at('found-address').textContent = at('none-address').querySelector('strong')!.textContent = search.address
+  at('none-address').querySelector('small')!.textContent = search.addressHint
+  for (const strip of document.querySelectorAll<HTMLElement>('.docker')) drawStrip(strip, search.strip)
+
+  const { hubs, quiet, shown, folded } = search
+  drawLines(at('hubs'), open.more ? hubs : hubs.slice(0, shown))
+  at('more').hidden = open.more || hubs.length <= shown
+  at('more').lastElementChild!.textContent = search.more
+  at('folded').hidden = folded === null || quiet.length === 0
+  at('folded').lastElementChild!.textContent = folded
+  at('folded').ariaExpanded = String(open.quiet)
+  drawLines(at('quiet'), folded === null || open.quiet ? quiet : [])
 }
 
-function hubButton(): HTMLButtonElement {
+/** The sea of the empty screen is half as fast: the same waves slow down, where a new duration would make them jump. */
+function calm(on: boolean): void {
+  for (const animation of at('boat').getAnimations({ subtree: true })) {
+    if (animation instanceof CSSAnimation && animation.animationName !== 'fade') animation.updatePlaybackRate(on ? 0.5 : 1)
+  }
+}
+
+function drawStrip(block: HTMLElement, strip: SearchScreen['strip']): void {
+  const [text, button] = block.children as unknown as [HTMLElement, HTMLElement]
+  block.hidden = strip === null
+  block.classList.toggle('docker--bad', strip?.bad === true)
+  if (text.textContent !== (strip?.text ?? '')) text.textContent = strip?.text ?? ''
+  button.textContent = strip?.button ?? null
+  button.hidden = !strip?.button
+  button.ariaDisabled = String(strip?.waits === true)
+}
+
+/** The hubs come one by one while a person may be on one already: a line stays the same element, with its focus. */
+function drawLines(list: HTMLElement, lines: HubLine[]): void {
+  const there = new Map([...list.children].map((each) => [(each as HTMLButtonElement).value, each as HTMLButtonElement]))
+  const wanted = new Set(lines.map(({ address }) => address))
+  for (const [address, line] of there) if (!wanted.has(address)) line.remove()
+  lines.forEach((line, index) => {
+    const button = there.get(line.address) ?? hubLine()
+    if (list.children[index] !== button) list.insertBefore(button, list.children[index] ?? null)
+    fillLine(button, line)
+  })
+}
+
+const PATHS = {
+  server: 'M5 4h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM5 13h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2ZM7 7.5h.01M7 16.5h.01',
+  box: 'm12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  screen: 'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 20h8M12 16v4',
+  go: 'm9 6 6 6-6 6',
+  wait: 'M12 3a9 9 0 1 0 9 9',
+}
+
+function icon(name: keyof typeof PATHS): SVGSVGElement {
+  const [svg, path] = (['svg', 'path'] as const).map((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag)) as [SVGSVGElement, SVGPathElement]
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('class', 'icon')
+  svg.setAttribute('aria-hidden', 'true')
+  path.setAttribute('d', PATHS[name])
+  svg.append(path)
+  return svg
+}
+
+function hubLine(): HTMLButtonElement {
   const button = document.createElement('button')
+  const [badge, words, end] = [document.createElement('span'), document.createElement('span'), document.createElement('span')]
   button.type = 'button'
-  button.className = 'choice hub'
-  button.append(document.createElement('strong'), document.createElement('span'), document.createElement('span'))
-  button.addEventListener('click', () => ask({ do: 'connect', address: button.value, anyway: false }))
+  button.className = 'hub'
+  badge.className = 'badge'
+  end.className = 'end'
+  words.append(document.createElement('strong'), document.createElement('small'))
+  button.append(badge, words, end)
+  button.addEventListener('click', () => {
+    hideTip()
+    ask({ do: 'open', address: button.value })
+  })
   return button
+}
+
+const drawn = new WeakMap<HTMLButtonElement, HubLine>()
+
+function fillLine(button: HTMLButtonElement, line: HubLine): void {
+  const before = drawn.get(button)
+  drawn.set(button, line)
+  button.value = line.address
+  button.ariaDescription = line.tip.join('. ')
+  const [badge, words, end] = button.children as unknown as [HTMLElement, HTMLElement, HTMLElement]
+  words.firstElementChild!.textContent = line.name
+  words.lastElementChild!.textContent = line.from
+  if (before?.icon !== line.icon) badge.replaceChildren(icon(line.icon))
+  if (JSON.stringify(before?.end) === JSON.stringify(line.end)) return
+  // Drawn only at a change, or the ring would start anew at every find.
+  button.ariaBusy = String(line.end.kind === 'wait')
+  end.classList.toggle('turns', line.end.kind === 'wait')
+  if (line.end.kind !== 'mark') return end.replaceChildren(icon(line.end.kind))
+  const mark = document.createElement('span')
+  mark.className = line.end.bad ? 'mark mark--bad' : 'mark'
+  mark.textContent = line.end.label
+  end.replaceChildren(mark)
+}
+
+function drawWays({ title, here, docker }: WaysScreen): void {
+  at('ways-title').textContent = title
+  for (const [id, way] of [['way-here', here], ['way-docker', docker]] as const) {
+    const [, label, hint, note] = at(id).children as unknown as HTMLElement[]
+    label!.textContent = way.label
+    hint!.textContent = way.hint
+    note!.textContent = way.note
+    note!.classList.toggle('note-of-way--warn', way.warn)
+    at(id).ariaDisabled = String(!way.on)
+  }
+}
+
+// The tip of a hub's line, by the page's rules (docs/design/tips.md): after a rest of the pointer, at once by the keyboard
+// or right after another tip; above the line and at its right, so that no name is under it.
+const REST_MS = 700
+const WARM_MS = 300
+let tipOf: Element | null = null
+let tipTimer: NodeJS.Timeout | undefined
+let tipClosed = 0
+
+function hideTip(): void {
+  clearTimeout(tipTimer)
+  if (!at('tip').hidden) tipClosed = Date.now()
+  at('tip').hidden = true
+  tipOf = null
+}
+
+function showTip(anchor: HTMLButtonElement): void {
+  const line = drawn.get(anchor)
+  if (line === undefined || !anchor.isConnected) return
+  const tip = at('tip')
+  tip.replaceChildren(
+    ...line.tip.map((text) => {
+      const part = document.createElement('span')
+      part.textContent = text
+      return part
+    }),
+  )
+  tip.hidden = false
+  const place = anchor.getBoundingClientRect()
+  tip.style.left = `${Math.max(8, place.right - tip.offsetWidth)}px`
+  tip.style.top = `${Math.max(4, place.top - tip.offsetHeight - 6)}px`
+}
+
+function followTips(): void {
+  const main = document.querySelector('main')!
+  const lineOf = (target: EventTarget | null) => (target as Element | null)?.closest<HTMLButtonElement>('#hubs .hub, #quiet .hub') ?? null
+  main.addEventListener('pointerover', ({ target, pointerType }) => {
+    const line = lineOf(target)
+    if (pointerType === 'touch' || line === tipOf) return
+    hideTip()
+    tipOf = line
+    if (line !== null) tipTimer = setTimeout(() => showTip(line), Date.now() - tipClosed < WARM_MS ? 0 : REST_MS)
+  })
+  main.addEventListener('pointerleave', hideTip)
+  main.addEventListener('scroll', hideTip)
+  window.addEventListener('resize', hideTip)
+  main.addEventListener('focusin', ({ target }) => {
+    const line = lineOf(target)
+    if (line?.matches(':focus-visible')) showTip(line)
+  })
+  main.addEventListener('focusout', hideTip)
+  main.addEventListener('keydown', ({ key }) => key === 'Escape' && hideTip())
 }
 
 /** A press on the setup's screen, to the way that has drawn it. */
@@ -191,17 +356,40 @@ function drawForm(form: SetupScreen['form'], before: SetupScreen['form']): void 
   at('setup-notes').hidden = notes.length === 0
 }
 
+const redraw = () => last?.search && drawSearch(last.search, false)
+
 window.addEventListener('DOMContentLoaded', () => {
-  const connect = (anyway: boolean) => ask({ do: 'connect', address: at<HTMLInputElement>('address').value, anyway })
+  const connect = (anyway: boolean) => {
+    if (last?.trying !== true) ask({ do: 'connect', address: at<HTMLInputElement>('address').value, anyway })
+  }
   at('form').addEventListener('submit', (event) => {
     event.preventDefault()
     connect(false)
   })
   at('anyway').addEventListener('click', () => connect(true))
-  at('cancel').addEventListener('click', () => ask({ do: 'cancel' }))
-  at('to-address').addEventListener('click', () => ask({ do: 'address' }))
-  for (const id of ['to-setup', 'address-install']) at(id).addEventListener('click', () => ask({ do: 'setup', act: 'begin' }))
-  for (const id of ['to-docker', 'address-docker']) at(id).addEventListener('click', () => ask({ do: 'docker', act: 'begin' }))
+  /** A press on each of them; one that waits or cannot be used keeps its focus and does nothing. */
+  const pressed = (selector: string, message: ShellAsk) => {
+    for (const each of document.querySelectorAll(selector)) each.addEventListener('click', () => each.ariaDisabled !== 'true' && ask(message))
+  }
+  pressed('.cancel', { do: 'cancel' })
+  pressed('.back', { do: 'back' })
+  pressed('.again', { do: 'again' })
+  pressed('.docker button', { do: 'startDocker' })
+  pressed('#none-setup, #found-setup', { do: 'ways' })
+  pressed('#none-address, #found-address', { do: 'address' })
+  pressed('#way-here', { do: 'setup', act: 'begin' })
+  pressed('#way-docker', { do: 'docker', act: 'begin' })
+  at('more').addEventListener('click', () => {
+    open.more = true
+    redraw()
+    // The button is gone: the keyboard goes on from the first line it has shown.
+    ;(at('hubs').children[last?.search?.shown ?? 0] as HTMLElement | undefined)?.focus()
+  })
+  at('folded').addEventListener('click', () => {
+    open.quiet = !open.quiet
+    redraw()
+  })
+  followTips()
   at('setup-fewer').addEventListener('click', () => press('fewer'))
   at('setup-more').addEventListener('click', () => press('more'))
   at('setup-folder-change').addEventListener('click', () => press('folder'))
@@ -210,7 +398,7 @@ window.addEventListener('DOMContentLoaded', () => {
     text.scrollTop = text.scrollHeight
   })
   at('retry').addEventListener('click', () => ask({ do: 'retry' }))
-  at('other').addEventListener('click', () => ask({ do: 'address' }))
+  at('other').addEventListener('click', () => ask({ do: 'choose' }))
   at('update').addEventListener('click', () => ask({ do: 'update' }))
   at('later').addEventListener('click', () => ask({ do: 'later' }))
   at('menu').addEventListener('click', () => {

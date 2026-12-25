@@ -44,7 +44,8 @@ describe.runIf(process.platform === 'win32')('windowsTable', { timeout: 60_000 }
       spawn(bash, ['-c', './loop.sh > /dev/null 2>&1 &'], { cwd: dir, stdio: 'ignore', windowsHide: true, env: { ...process.env, CLAUDE_CODE_SESSION_ID: mark } })
       await expect.poll(async () => (await marked()).map(({ command }) => command), { timeout: 30_000 }).toContain('sleep.exe')
       const found = await marked()
-      expect(found.find(({ command }) => command === 'sleep.exe')?.ppid).toBe(found.find(({ command }) => command !== 'sleep.exe')?.pid)
+      // By name: a script started without a console gets a `conhost.exe`, which carries the mark too.
+      expect(found.find(({ command }) => command === 'sleep.exe')?.ppid).toBe(found.find(({ command }) => command === 'sh.exe')?.pid)
 
       await killOrphans([mark], 'ABC-1', { log: () => {} })
 
