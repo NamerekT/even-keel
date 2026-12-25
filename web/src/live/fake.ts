@@ -7,6 +7,7 @@ import { taskRun } from '../../../src/sessions/runs.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { feedFrom } from '../../../src/sessions/took.js'
 import { withRunLevels } from './fakeRunLevels.js'
+import { noAnswer } from './answer.js'
 import { fakeLaunchCheck, fakeLaunchSave, fakeModelLacks, fakeModelNames, fakeModelRows, withOtherAgent, withUnknownModel } from './fakeLaunch.js'
 import { isLanguage } from '../../../src/language.js'
 import { COPILOT } from '../../../src/copilot/name.js'
@@ -917,6 +918,8 @@ export function createFakeSource(search: string): LiveSource {
         return
       }
       if (name === 'task/ready' && params.get('card') === 'refused') throw fail('builtin.exporting', {})
+      // A launch picked on a card never gets through (BTN-2511).
+      if (name === 'task/run' && params.get('run') === 'lost') throw noAnswer()
       if (name === 'task/answer') {
         const answered = fakeTaskAnswer(state, body, params.get('asking'))
         current = { ...current, state: answered.state }

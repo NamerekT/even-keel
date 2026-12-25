@@ -11,6 +11,7 @@ import { LiveProvider } from '../live/context.js'
 import { createFakeSource } from '../live/fake.js'
 import { NewChatDialog } from './NewChatDialog.js'
 import { TaskRunPick } from './TaskRunPick.js'
+import { useRunSaver } from './useRunSaver.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -62,7 +63,8 @@ async function draw(source: LiveSource, element: ReactElement): Promise<HTMLElem
 
 describe("the card's machines (BTN-2424)", () => {
   const rows = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('.task-card__machine')]
-  const card = (source: LiveSource, task: string) => draw(source, createElement(TaskRunPick, { task, live: false, onChanged: () => {} }))
+  const Launch = ({ task }: { task: string }) => createElement(TaskRunPick, { task, launch: useRunSaver('ABC', task, () => {}) })
+  const card = (source: LiveSource, task: string) => draw(source, createElement(Launch, { task }))
 
   it('offers a machine turned off in the project, marked "turned off" and free to tick', async () => {
     const { source } = bench()

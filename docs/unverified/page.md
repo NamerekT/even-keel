@@ -466,3 +466,9 @@ A tab of the session's browser is drawn from its markup by the person's own brow
 A tab of the session's browser answers a site with the theme of the Even Keel page it is watched on ([`live.md`](../browser/live.md#the-theme)). Seen in headless Chromium, and in a test in the real Electron for a tab out of sight and on view. Not seen: a phone that switches its system theme with the tab open, and the running desktop app, where the choice on the page must reach its own tabs through `nativeTheme`.
 
 **What to check:** open a site with a dark theme in a session's tab; switch the phone's system theme with **System** chosen, then in the desktop app choose **Dark** and **Light** over a tab open there, the system being the other one. The site changes each time without a reload. **If it is wrong:** the site keeps the old theme: reload the page of Even Keel, or open the site's address again.
+
+## A task's launch picked as the page closes (BTN-2511)
+
+A pick under **Launch** on a task's card is sent a second after the last press, or at once when the page is hidden or closed, as a `keepalive` request. Seen in tests, and on `dev:fake` for a closed card. Not seen: a real tab, or a phone's browser swiped away, closed within that second with the service answering.
+
+**What to check:** tick a machine on a task's card and close the tab at once; open the task again. The machine is ticked. **If it is wrong:** the task keeps the old launch: pick it again and wait for "saved".

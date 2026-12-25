@@ -112,6 +112,15 @@
   margin-bottom: var(--space-16);
 }
 
+/* It folds with its own gap under the strip. */
+.card-strip__unsaved {
+  --error-gap: 0px;
+}
+
+.card-strip__unsaved .notice {
+  margin-bottom: var(--space-16);
+}
+
 /* Panel */
 
 /* A strip of the card stays at its left: to see what it lies over and to press on. */

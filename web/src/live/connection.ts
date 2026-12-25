@@ -41,7 +41,7 @@ export interface LiveSource {
   subscribe(listener: () => void): () => void
   snapshot(): LiveSnapshot
   retryNow(): void
-  command(name: string, body?: Record<string, unknown>): Promise<void>
+  command(name: string, body?: Record<string, unknown>, options?: Pick<QueryOptions, 'keepalive'>): Promise<void>
   /** `signal` closes the request, here and in `transcript`: the hub then waits for the session's machine no more. */
   session(sessionId: string, signal?: AbortSignal): Promise<SessionRecord | null>
   /** Lines of the whole transcript from index `after` on, and its last turn. */
@@ -110,7 +110,7 @@ export interface LiveDeps {
   showSignIn: () => void
   openEvents: () => EventStream
   /** Answers the number of the state build that serves the command (`stateBuilt`); none — do not wait for one. */
-  sendCommand: (name: string, body: Record<string, unknown>) => Promise<number | undefined | void>
+  sendCommand: (name: string, body: Record<string, unknown>, options?: Pick<QueryOptions, 'keepalive'>) => Promise<number | undefined | void>
   fetchSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionRecord | null>
   fetchTranscript: (sessionId: string, after: number, signal?: AbortSignal) => Promise<Feed | null>
   fetchCheckpoint: (sessionId: string) => Promise<SessionCheckpoint | null>
@@ -236,8 +236,8 @@ export class LiveConnection implements LiveSource {
    * Finishes once the page's state carries the command, not at its answer (BTN-2066): the stream marks the build that
    * serves it, or sends a whole state; `COMMAND_SETTLE_MS` at most, and no wait while the link is not live.
    */
-  async command(name: string, body: Record<string, unknown> = {}): Promise<void> {
-    const call = await this.deps.sendCommand(name, body)
+  async command(name: string, body: Record<string, unknown> = {}, options?: Pick<QueryOptions, 'keepalive'>): Promise<void> {
+    const call = await (options === undefined ? this.deps.sendCommand(name, body) : this.deps.sendCommand(name, body, options))
     if (typeof call !== 'number' || call <= this.built || this.current.link !== 'live' || this.stream === null) return
     await new Promise<void>((resolve) => {
       const waiter = {

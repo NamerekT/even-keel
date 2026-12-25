@@ -14,6 +14,7 @@ import { ComponentField, DAY, LabelsField, MilestoneField, PriorityPick } from '
 import { RefLink, Relations } from './CardLinks.js'
 import { ParentField } from './CardTree.js'
 import { TaskRunPick } from './TaskRunPick.js'
+import type { RunSaver } from './runSaver.js'
 import type { CardEditor } from './useCardEdit.js'
 import { useCardPick } from './useCardPick.js'
 
@@ -27,7 +28,8 @@ interface SideProps {
   project: string
   /** Only for a task Even Keel keeps itself: the card is where it is edited. */
   editor: CardEditor | null
-  live: boolean
+  /** The picks of "Launch" on their way. */
+  launch: RunSaver
   /** The attachments stand here, beside the description; in a card of one column they are under it. */
   files: boolean
   onOpen: (task: string) => void
@@ -35,7 +37,7 @@ interface SideProps {
 }
 
 /** The fields of the task: the card's right column, or its panel where the card is one column (BTN-2253). */
-export function CardSide({ card, project, editor, live, files, onOpen, onChanged }: SideProps) {
+export function CardSide({ card, project, editor, launch, files, onOpen, onChanged }: SideProps) {
   const roleText = (role: NonNullable<CardLabel['role']>) => t.card.roles[role]
   const quiet = card.labels.filter((label) => label.role !== null && !LOUD.has(label.role))
   const editable = editor !== null && card.edit !== null ? { card: card as Card & { edit: NonNullable<Card['edit']> }, editor } : null
@@ -76,7 +78,7 @@ export function CardSide({ card, project, editor, live, files, onOpen, onChanged
         )}
       </dl>
       <dl className="task-card__block">
-        <TaskRunPick key={card.id} task={card.id} live={live} onChanged={onChanged} />
+        <TaskRunPick key={card.id} task={card.id} launch={launch} />
       </dl>
       {(editable !== null || card.parent !== null) && (
         <dl className="task-card__block task-card__block--parent">

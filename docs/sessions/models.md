@@ -56,7 +56,7 @@ A task's run is Even Keel's own record, not the tracker's: a launch profile, an 
   Which of them the model itself takes comes from models.dev (`reasoning_options`, BTN-2105): a profile's check refuses the rest. Where models.dev says nothing, a level the model lacks is the CLI's to handle (`docs/unverified/sessions.md`).
 - **Every launch path** passes the model as `--model` and the effort as `SessionStart.effort`, both filled by `agentExtras` from `runChoice`: the first launch, `--resume` that starts a new job, a handoff, "New session" and the keep-warm fork. A live session keeps what it started on; a changed run applies from the next launch.
 - **Who sets the run**:
-  - the task card (`TaskRunPick`): the command `POST /api/task/run` carries the whole run, empty parts clear. "Machines" ticks the pool's machines, shown while the pool has more than one or the run names one;
+  - the task card (`TaskRunPick`): the command `POST /api/task/run` carries the whole run, empty parts clear; a pick sends it by itself (`docs/web/project-page/task-card.md`, "Launch"). "Machines" ticks the pool's machines, shown while the pool has more than one or the run names one;
   - the tasks server's `run` field of `tasks_create` and `task_update` (`docs/trackers/tasks-server.md`, "Run").
 
   Both check through `taskRunOf` (`run.unknownProvider`, `run.modelWithoutProvider`, `run.unknownEffort`, `profile.unknown`). The page reads `EvenKeelState.runs` (project id → task → run); chain rows, the backlog and the parents draw it with `RunLabelTag`.

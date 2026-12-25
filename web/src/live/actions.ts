@@ -14,7 +14,7 @@ export type LiveActions = { read: LiveSource['query']; deliver: LiveSource['comm
 export function liveActions(source: LiveSource, bar: Activity): LiveActions {
   return {
     retryNow: () => source.retryNow(),
-    command: (name, body) => bar.track(source.command(name, body)),
+    command: (name, body, ...options) => bar.track(source.command(name, body, ...options)),
     deliver: (name, body) => source.command(name, body),
     session: (sessionId, signal) => bar.track(source.session(sessionId, signal)),
     transcript: (sessionId, after, signal) => source.transcript(sessionId, after, signal),

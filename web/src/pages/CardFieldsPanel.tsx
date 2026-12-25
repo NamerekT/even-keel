@@ -34,7 +34,7 @@ function closeOver(panel: HTMLDialogElement): boolean {
  * The fields of a task's card in one column: a panel from the right edge over the card (BTN-2253). Nothing done in it
  * closes it, only ✕, Escape, a press left of it and "back". All of them take the panel's step of the history back, and
  * the step going slides the panel out, so an iPhone's gesture, which only moves the history, goes the same way. It stays
- * mounted while shut, so a launch picked and not saved is still there.
+ * mounted while shut.
  */
 export function CardFieldsPanel({ step, children }: { step: FieldsStep; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
