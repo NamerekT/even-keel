@@ -29,9 +29,22 @@ describe('checkRuns', () => {
       call('b', 2, 'npm run verify', { took: 9_000, ended: { failed: true, tail: 'error TS1:' } }),
     ]
     expect(checkRuns(lines, checks, IDLE)).toEqual([
-      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', kind: 'types', outcome: 'failed', took: 9_000, tail: 'error TS1:' },
-      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', kind: 'test', outcome: 'unknown', took: 9_000, tail: 'error TS1:' },
+      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', shown: ['npm run verify'], kind: 'types', outcome: 'failed', took: 9_000, tail: 'error TS1:' },
+      { tool: 'b', at: lines[1]!.at, command: 'npm run verify', shown: ['npm run verify'], kind: 'test', outcome: 'unknown', took: 9_000, tail: 'error TS1:' },
     ])
+  })
+
+  it('shows of a command only the runs of the kind, each once, and the whole command where the service told none (BTN-2506)', () => {
+    const command = 'npx tsc --noEmit; npx vitest run a 2>&1 | tail -5; npx vitest run b; npx vitest run a'
+    const own = './scripts/ci.sh | tail'
+    const told: FeedChecks = { [command]: checkOf(command, { checks: [] })!, [own]: checkOf(own, { checks: [own] })! }
+    const runs = checkRuns([call('a', 1, command), call('b', 2, own)], told, IDLE)
+    expect(runs.map(({ kind, shown }) => [kind, shown])).toEqual([
+      ['types', ['npx tsc --noEmit']],
+      ['test', ['npx vitest run a', 'npx vitest run b']],
+      ['check', [own]],
+    ])
+    expect(new Set(runs.map((run) => run.command))).toEqual(new Set([command, own]))
   })
 
   it("takes a feed read before calls kept their end by its failed line, or its time alone", () => {

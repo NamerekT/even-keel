@@ -70,11 +70,11 @@ A package you turn on or off in the project reaches a running session by itself,
 
 The sidebar button at the left of the head, the task key beside it, or Ctrl+B (Cmd+B on a Mac) opens the task beside the chat: its status, description, attachments and comments, read only, kept up to date as the task changes. **Open the card** at its bottom closes the chat and opens the full card, where you edit the task and comment.
 
-The chat remembers whether the panel was open. On a narrow window the panel lies over the feed; on a phone the button opens the full card instead, and closing it brings the same chat back, your unsent reply still in the box.
+The browser remembers whether the panel was open and which of its tabs, **Task** or **Checks**, you chose last, and every chat opens that way. On a narrow window the panel lies over the feed; on a phone the button opens the full card instead, and closing it brings the same chat back, your unsent reply still in the box.
 
 ### Checks
 
-The panel's **Checks** tab lists the checks the session ran — tests, types, lint, build, e2e — a block each: whether the last run passed, failed, is running or is unknown, its command, how long it took against the usual time of that command in the project (the bar turns yellow past it), the end of its output under **Output**, and a dot for every run of that kind; a dot's tip says when it ran, how long and how it ended. **To the call** and a dot scroll the feed to that call. A failed check comes first with its output open, and the tab gets a red dot.
+The panel's **Checks** tab lists the checks the session ran — tests, types, lint, build, e2e — a block each: whether the last run passed, failed, is running or is unknown, the check's own command without the rest of the script it ran in, how long it took against the usual time of that command in the project (the bar turns yellow past it), the end of its output under **Output**, and a dot for every run of that kind; a dot's tip says when it ran, how long and how it ended. **To the call** and a dot scroll the feed to that call. A failed check comes first with its output open, and the tab gets a red dot.
 
 A command counts as a check when it is one of the project's **Check commands** in its settings, a known test, type, lint or build tool, or a script, make target or just recipe named like one (`npm run test`, `make lint`); an npm, pnpm, yarn or bun script is read through to the tools it runs. Anything else is not shown. A piped run such as `npm test | tail` is judged by its summary line, since the exit code is the pipe's; with no such line it stays unknown.
 

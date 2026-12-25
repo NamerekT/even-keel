@@ -134,6 +134,42 @@ describe('checkOf: wrappers', () => {
   })
 })
 
+describe('checkOf: the text of a run (BTN-2506)', () => {
+  const scripts = { typecheck: 'tsc --noEmit -p . && tsc --noEmit -p web', verify: 'npm run typecheck && vitest run', test: 'vitest run' }
+  const texts = (command: string) => (checkOf(command, { checks: [], scripts })?.parts ?? []).map(({ kind, text }) => [kind, text])
+
+  it.each([
+    ['npx vitest run src/x 2>&1 | tail -15', 'npx vitest run src/x'],
+    ['npx vitest run src/x > .temp/log 2>&1; tail .temp/log', 'npx vitest run src/x'],
+    ['npx vitest run >> "a log.txt" 2>/dev/null --bail 1', 'npx vitest run --bail 1'],
+    ['npx vitest run &> >(tee log)', 'npx vitest run'],
+    ['npx vitest run *> $null', 'npx vitest run'],
+    ['npx vitest run <<< "yes" src/x', 'npx vitest run src/x'],
+    ['npx vitest run src/test2>log', 'npx vitest run src/test2'],
+    ['npx vitest run \\\n    src/a \\\n    src/b', 'npx vitest run src/a src/b'],
+    ['npx vitest run -t "a  > b" src/x', 'npx vitest run -t "a  > b" src/x'],
+    ["npx vitest run -t 'it (works", "npx vitest run -t 'it (works"],
+    ['out=$(npm test 2>&1); echo "$out"', 'npm test'],
+    ['if ! npm test > log; then cat log; fi', 'npm test'],
+  ])('%s', (command, text) => {
+    expect(texts(command)).toEqual([['test', text]])
+  })
+
+  it('is the check alone of a script with a heredoc before it', () => {
+    const command = "cat > .temp/a.html <<'E'\n<p>npm test > x</p>\nE\nnode -e \"serve()\" & (sleep 1; npm run mirror -- --out .temp 2>&1 | cut -c1-250) & npm run typecheck > .temp/tc.log 2>&1 & wait; tail -5 .temp/tc.log"
+    expect(new Set(texts(command).map(String))).toEqual(new Set(['types,npm run typecheck']))
+  })
+
+  it('is each run its own, and the command as written for the runs of a package script', () => {
+    expect(texts('npx tsc --noEmit && npx vitest run a; npx vitest run b')).toEqual([['types', 'npx tsc --noEmit'], ['test', 'npx vitest run a'], ['test', 'npx vitest run b']])
+    expect(new Set(texts('npm run verify 2>&1 | tail').map(([, text]) => text))).toEqual(new Set(['npm run verify']))
+  })
+
+  it("is absent for a project's command of no known tool", () => {
+    expect(checkOf('./scripts/ci.sh', { checks: ['./scripts/ci.sh'] })?.parts[0]).not.toHaveProperty('text')
+  })
+})
+
 describe("checkOf: the project's check commands", () => {
   it('is a check of its runner, or a plain check of an unknown command', () => {
     expect(checkOf('npm run storage', { checks: ['npm run storage'] })?.kinds).toEqual(['check'])

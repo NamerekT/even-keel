@@ -9,6 +9,7 @@ import type { SessionView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { LOADER_MS } from '../ui/loaderPhase.js'
 import type { Draft } from './chatDraft.js'
+import type { FeedChecks } from './checkRuns.js'
 import { TranscriptWindow } from './TranscriptWindow.js'
 import type { ChatTarget } from './transcriptProps.js'
 
@@ -37,10 +38,11 @@ vi.mock('./chatDraft.js', async (original) => ({
 const transcript = vi.fn()
 let changed: () => void = () => {}
 let live: unknown = null
+let checks: FeedChecks = {}
 vi.mock('../live/context.js', () => ({
   // Every call gives new functions, as the real hook does on each state event.
   useLive: () => ({
-    state: live, transcript, command: async () => {}, deliver: async () => {}, session: async () => null, read: async () => [], card: async () => null,
+    state: live, transcript, command: async () => {}, deliver: async () => {}, session: async () => null, read: async (name: string) => (name === 'project/checks' ? checks : []), card: async () => null,
     sentFileUrl: () => '/file.png', imageUrl: () => '/image.png', sharedUrl: () => '/shared.png',
     onTranscript: (_id: string, listener: () => void) => { changed = listener; return () => {} },
   }),
@@ -441,6 +443,54 @@ describe('what the window does with a press, a timer and a title (BTN-2296)', ()
     expect(toggle()).toBeNull()
     await read('open', { foot: () => null })
     expect(toggle()).not.toBeNull()
+  })
+
+  describe('the tab of the task panel (BTN-2506)', () => {
+    const TAB_KEY = 'even-keel.chat.taskPanelTab'
+    const tabs = () => [...host.querySelectorAll<HTMLButtonElement>('.chat-task__tabs button')]
+    const picked = () => tabs().findIndex((tab) => (tab.getAttribute('aria-checked') ?? tab.getAttribute('aria-pressed')) === 'true')
+    const again = async (key: string) => {
+      await act(async () => root.unmount())
+      root = createRoot(host)
+      await draw(createElement(TranscriptWindow, { sessionId: `session-${key}`, account: null, live: true, chat: { ...chat, task: key }, task: { key, title: 'Tests', project: 'project-1' }, onCard, onClose }))
+    }
+    beforeEach(() => {
+      localStorage.setItem(PANEL_KEY, 'open')
+      transcript.mockResolvedValue({ lines: [{ kind: 'tool', at, text: 'Bash npm test', tool: 'call-1', name: 'Bash', detail: 'npm test', took: 5_000, ended: { failed: false } }], turn: null })
+      checks = { 'npm test': { kinds: ['test'], parts: [{ kind: 'test', runs: 1, exit: 'command' }] } }
+    })
+    afterEach(() => {
+      localStorage.removeItem(TAB_KEY)
+      checks = {}
+    })
+
+    it('is the one last chosen, in the same chat and in another', async () => {
+      await drawChat()
+      expect(picked()).toBe(0)
+      await act(async () => tabs()[1]!.click())
+      await again('BTN-1')
+      expect(picked()).toBe(1)
+      await again('BTN-2')
+      expect(picked()).toBe(1)
+      await act(async () => tabs()[0]!.click())
+      await again('BTN-1')
+      expect(picked()).toBe(0)
+    })
+
+    it("is chosen by the last check's chip too, but not in a chat with no card", async () => {
+      const chip = () => host.querySelector<HTMLButtonElement>('.chat-check-chip')!
+      await drawChat()
+      await again('BTN-FIX')
+      expect(tabs()).toHaveLength(0)
+      await act(async () => chip().click())
+      expect(localStorage.getItem(TAB_KEY)).toBeNull()
+      await again('BTN-1')
+      expect(picked()).toBe(0)
+      await act(async () => chip().click())
+      expect(picked()).toBe(1)
+      await again('BTN-2')
+      expect(picked()).toBe(1)
+    })
   })
 
   it("the panel's button closes the chat and opens the task's card", async () => {

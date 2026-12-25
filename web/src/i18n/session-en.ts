@@ -450,6 +450,7 @@ export const sessionEn = {
       took: 'Took',
       tookUsual: (took: string, usual: string) => `${took}, usually ${usual}`,
       result: 'Result',
+      moreRuns: (count: number) => `${count} more`,
       runTip: 'A press scrolls the feed to the call',
       empty: 'The agent has run no checks yet. The tests, types, lint and builds it runs will show here, with their times and output.',
       chip: (kind: string, outcome: string) => `The last check: ${kind}, ${outcome}. Open the checks`,

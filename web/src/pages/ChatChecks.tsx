@@ -23,6 +23,24 @@ function lengthText(ms: number): string {
   return formatTook(ms) ?? `0 ${t.units.second}`
 }
 
+/** A call with more runs of one kind names these and counts the rest, so a tip never outgrows the screen. */
+const RUNS_SHOWN = 4
+
+/** What a call ran, a run a line, a long one cut with an ellipsis: the whole command is in the feed (BTN-2506). */
+function RunLines({ run, className }: { run: CheckRun; className: string }) {
+  const rest = run.shown.length - RUNS_SHOWN
+  return (
+    <code className={className}>
+      {run.shown.slice(0, RUNS_SHOWN).map((text) => (
+        <span key={text} className="chat-check__run">
+          {text}
+        </span>
+      ))}
+      {rest > 0 && <span className="chat-check__run-rest">{t.session.chat.checks.moreRuns(rest)}</span>}
+    </code>
+  )
+}
+
 interface ListProps {
   blocks: CheckBlock[]
   usual: UsualTimes
@@ -73,7 +91,7 @@ function CheckCard({ block, usual, now, onCall }: { block: CheckBlock; usual: Us
         <span className="chat-check__outcome">{text.outcome[last.outcome]}</span>
         <span className="chat-check__when">{when}</span>
       </header>
-      <code className="chat-check__command">{last.command}</code>
+      <RunLines run={last} className="chat-check__command" />
       {length !== null && <Meter run={last} length={length} usual={usual[last.command]} />}
       {before !== undefined && (
         <p className="chat-check__before">{text.previous(formatLineTime(before.at), text.outcome[before.outcome], before.took === undefined ? null : formatClock(before.took))}</p>
@@ -130,7 +148,7 @@ function RunDot({ run, usual, now, onCall }: { run: CheckRun; usual: number | un
   const took = length === null ? null : run.outcome === 'running' ? formatClock(length) : lengthText(length)
   const tip = (
     <TipFacts
-      head={<code className="chat-check__tip-command">{run.command}</code>}
+      head={<RunLines run={run} className="chat-check__tip-command" />}
       rows={[
         [text.when, formatLineTime(run.at)],
         length === null || took === null ? null : [text.took, usual === undefined ? took : text.tookUsual(took, length >= 60_000 ? formatClock(usual * 1000) : lengthText(usual * 1000))],
@@ -141,7 +159,7 @@ function RunDot({ run, usual, now, onCall }: { run: CheckRun; usual: number | un
   )
   return (
     <Tipped inline align="start" tip={tip} className="chat-check__dot-tip">
-      <button type="button" className={`chat-check__dot chat-check__dot--${run.outcome}`} aria-label={`${run.command}, ${formatLineTime(run.at)}, ${text.outcome[run.outcome]}`} onClick={() => onCall(run.tool)} />
+      <button type="button" className={`chat-check__dot chat-check__dot--${run.outcome}`} aria-label={`${run.shown.join(', ')}, ${formatLineTime(run.at)}, ${text.outcome[run.outcome]}`} onClick={() => onCall(run.tool)} />
     </Tipped>
   )
 }

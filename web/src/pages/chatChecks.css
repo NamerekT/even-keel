@@ -67,8 +67,23 @@
 }
 
 .chat-check__command {
+  --run-lines: 2;
   font: 600 var(--text-13)/1.4 var(--mono);
+}
+
+/* One run of the command, cut after its place's count of lines. */
+.chat-check__run {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--run-lines);
+  line-clamp: var(--run-lines);
   overflow-wrap: anywhere;
+}
+
+.chat-check__run-rest {
+  display: block;
+  color: var(--fg-muted);
 }
 
 .chat-check__meter {
@@ -213,6 +228,7 @@
 }
 
 .chat-check__tip-command {
+  --run-lines: 3;
   font: 600 var(--text-12) var(--mono);
 }
 

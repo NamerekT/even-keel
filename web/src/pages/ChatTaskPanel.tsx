@@ -77,6 +77,26 @@ export function useTaskPanelOpen(over: boolean): TaskPanelOpen {
 /** What the panel shows: the task's card or the session's checks (BTN-1304). */
 export type PanelTab = 'task' | 'checks'
 
+const TAB_KEY = 'even-keel.chat.taskPanelTab'
+
+/** The panel's tab, remembered in the browser for every chat (BTN-2506): a chat opens on the one last chosen. */
+export function usePanelTab(): readonly [PanelTab, (tab: PanelTab) => void] {
+  const [tab, setTab] = useState<PanelTab>(() => {
+    try {
+      return localStorage.getItem(TAB_KEY) === 'checks' ? 'checks' : 'task'
+    } catch {
+      return 'task'
+    }
+  })
+  const choose = (next: PanelTab) => {
+    setTab(next)
+    try {
+      localStorage.setItem(TAB_KEY, next)
+    } catch {}
+  }
+  return [tab, choose]
+}
+
 interface Props {
   /** The task's project GUID: the card is remembered by it, as the full card's. */
   project: string

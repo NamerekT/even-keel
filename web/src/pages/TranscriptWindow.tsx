@@ -42,7 +42,7 @@ import { ChatMedia, focusMedia, mediaTab } from './chatMedia.js'
 import { ChatFiles, sentFile, sharedFile, type ChatFilesState } from './feedFiles.js'
 import { useOpenFile } from './useOpenFile.js'
 import { ChatPlaces, ChatPlacesLink } from './chatPlaces.js'
-import { ChatTaskPanel, useTaskPanelOpen } from './ChatTaskPanel.js'
+import { ChatTaskPanel, usePanelTab, useTaskPanelOpen } from './ChatTaskPanel.js'
 import type { Decision } from './askPick.js'
 import { answeredAsks, type Echo } from './composerHold.js'
 import { MediaViewer } from './MediaViewer.js'
@@ -70,7 +70,6 @@ import { CommandStopContext, useCommandStops } from './CommandStop.js'
 import { backgroundTitle, keepCommands, turnCall } from './commandStops.js'
 import { CallFocus } from './ToolCalls.js'
 import { CallSources, type CallSource } from './CallBody.js'
-import type { PanelTab } from './ChatTaskPanel.js'
 import { ReadFailure } from './ReadFailure.js'
 import type { TranscriptWindowProps } from './transcriptProps.js'
 import './transcript.css'
@@ -227,7 +226,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   )
   const blocks = useMemo(() => checkBlocks(runs), [runs])
   const checkFailed = blocks.some((block) => block.last.outcome === 'failed')
-  const [panelTab, setPanelTab] = useState<PanelTab>('task')
+  const [panelTab, choosePanelTab] = usePanelTab()
   const [checksScreen, setChecksScreen] = useState(false)
   const [focus, setFocus] = useState<{ tool: string; seq: number } | null>(null)
   const jump = useCallback((tool: string) => {
@@ -272,9 +271,10 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     else taskPanel.choose(!taskPanel.open)
   }
   const openChecks = () => {
-    setPanelTab('checks')
-    if (narrow) setChecksScreen(true)
-    else if (!taskPanel.open) taskPanel.choose(true)
+    if (narrow) return setChecksScreen(true)
+    // A chat with no card has only the checks: opening them there is no choice of a tab.
+    if (cardTask !== null) choosePanelTab('checks')
+    if (!taskPanel.open) taskPanel.choose(true)
   }
   const lastRun = runs.at(-1)
   const chip = canCheck && lastRun !== undefined ? <CheckChip run={lastRun} onOpen={openChecks} /> : undefined
@@ -548,7 +548,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             project={project ?? ''}
             task={cardTask}
             tab={panelTab}
-            onTab={setPanelTab}
+            onTab={choosePanelTab}
             checks={checksList}
             failed={checkFailed}
             beat={chat?.session.lamp ?? ''}
@@ -564,7 +564,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             project={project ?? ''}
             task={null}
             tab="checks"
-            onTab={setPanelTab}
+            onTab={choosePanelTab}
             checks={checksList}
             failed={checkFailed}
             screen={{

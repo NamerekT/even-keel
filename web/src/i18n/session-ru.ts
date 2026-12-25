@@ -448,6 +448,7 @@ export const sessionRu = {
       took: 'Шёл',
       tookUsual: (took: string, usual: string) => `${took}, обычно ${usual}`,
       result: 'Итог',
+      moreRuns: (count: number) => `ещё ${count}`,
       runTip: 'Нажатие прокрутит ленту к вызову',
       empty: 'Агент ещё не запускал проверок. Здесь будут тесты, типы, линт и сборка, которые он прогонит, — со временем и выводом.',
       chip: (kind: string, outcome: string) => `Последняя проверка: ${kind}, ${outcome}. Открыть проверки`,

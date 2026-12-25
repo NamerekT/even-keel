@@ -50,7 +50,7 @@ import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
 import { fakeReportsQuery, withFakeReports } from './fakeReports.js'
 import { fakeStop } from './fakeStop.js'
 import { withStopsPlaced } from './fakeStops.js'
-import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
+import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, fakeCheckScript, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
 import { fakeCallIo } from './fakeCallIo.js'
 import { fakeSharedRules } from './fakeRuleFiles.js'
 import { fakeTaskAnswer, withAskingTask, withFakeAnswers } from './fakeTaskAnswer.js'
@@ -1015,7 +1015,7 @@ export function createFakeSource(search: string): LiveSource {
         return { lines: [...history, ...run.lines].slice(after), took: run.took, turn: run.turn ?? (run.lines.length === 0 ? turn : null), workdir: FAKE_WORKDIR }
       }
       const running = params.get('took') === 'running'
-      const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : []
+      const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : params.get('checks') === 'script' ? fakeCheckScript(ago) : []
       if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(isLiveMode(params.get('panel') ?? '') ? fakePageCalls(ago) : []), ...(params.has('site') ? fakeSiteLines(ago) : []), ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
       if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { ...fakeGrowingFeed(growPolls++), turn }

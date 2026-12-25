@@ -51,16 +51,16 @@ On the page (`checkRuns` in `web/src/pages/checkRuns.ts`) a call with no end is 
 
 ## `/api/project/checks`
 
-`POST /api/project/checks` with `{project: <id>, commands}` answers `{[command]: {kinds, parts}}` (`Check`) for the commands that are checks, read against the project's check commands and its checkout's scripts (`checks` in `wireServer`). The chat asks it for its feed's shell commands as their set grows (`useFeedChecks`); a session outside a project asks nothing. `dev:fake` reads the fake feed by the same rules; `?checks=mixed` adds a passed lint, types and build and failing tests at the feed's end, `?checks=none` makes no command a check.
+`POST /api/project/checks` with `{project: <id>, commands}` answers `{[command]: {kinds, parts}}` (`Check`) for the commands that are checks, read against the project's check commands and its checkout's scripts (`checks` in `wireServer`). The chat asks it for its feed's shell commands as their set grows (`useFeedChecks`); a session outside a project asks nothing. `dev:fake` reads the fake feed by the same rules; `?checks=mixed` adds a passed lint, types and build and failing tests at the feed's end, `?checks=script` a long script with the checks inside it, `?checks=none` makes no command a check.
 
 ## The panel's tab
 
 `ChecksList` in `web/src/pages/ChatChecks.tsx`, styles in `chatChecks.css`. A block a kind the session ran (`checkBlocks`): the failed first, then the running, then by first run.
 
 - **The head**: the lamp, the kind, the outcome in a word and when it ended ("3 min ago"), or "since 14:02" while it runs.
-- **The command** in mono, then **the bar** of its time against the usual one (`elapsed / usual`, as `CiChip`), yellow past it; a run with no usual time shows only its time, and one that never got its end neither a time nor a bar. While a run goes, the bar grows to the usual mark and a line below gives the previous run.
+- **The command** in mono: only the runs of this kind, not the script around them (BTN-2506). `checkOf` puts each run's text into `CheckPart.text`: the step as written, without its redirects and pipe (`runText` in `shell-steps.ts`), and for a package script the call's own `npm run typecheck`, not the body. `checkRuns` makes of them `CheckRun.shown`, a line a run and repeats once; a part with no text (a project's command of no known tool, an older service) shows the whole command. A run is cut with an ellipsis after two lines, after three in a dot's tip, and past four runs the rest are a count, so a tip fits the screen. The whole call is in the feed; the usual time is still kept by the whole command (`CheckRun.command`). Then **the bar** of its time against the usual one (`elapsed / usual`, as `CiChip`), yellow past it; a run with no usual time shows only its time, and one that never got its end neither a time nor a bar. While a run goes, the bar grows to the usual mark and a line below gives the previous run.
 - **Output**: the tail of the last run, folded; a failed block opens with it open. **To the call** sits on its line, or on the runs' line when the run left no output.
-- **Runs**: a dot each, the colour of its outcome; the tip names the command, when, how long against the usual time and the outcome. A dot and **To the call** scroll the feed to the call (`CallFocus` in `ToolCalls.tsx`): its group opens with the command shown, and the row is brought to the middle and marked for a moment.
+- **Runs**: a dot each, the colour of its outcome; the tip names the runs as the card does, when, how long against the usual time and the outcome. A dot and **To the call** scroll the feed to the call (`CallFocus` in `ToolCalls.tsx`): its group opens with the command shown, and the row is brought to the middle and marked for a moment.
 - **Empty**: "The agent has run no checks yet…", and the tab has no dot. A failed last run of some kind puts a red dot on the tab.
 
 ## The chip

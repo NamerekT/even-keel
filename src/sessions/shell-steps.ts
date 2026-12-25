@@ -371,6 +371,37 @@ function printOf(text: string): { line: string; first: boolean } | null {
   return first === undefined ? null : { line: line.trim(), first }
 }
 
+/** Where a redirect begins: the number before it is its own only as a word (`src/test2>log`). `<(…)` alone is an argument. */
+const REDIRECT = /(?:(?<!\S)(?:\d+|\*)|&)?(?:<<<|<<-?|<>|<&|<(?!\()|>>|>&|>\||>(?!\())/y
+
+/** A step's text as a person would type it: without its redirects, one space between words, quoted text as it is. */
+export function runText(text: string): string {
+  const reader = new Reader(text)
+  let shown = ''
+  for (let at = 0; at < text.length; ) {
+    REDIRECT.lastIndex = at
+    const redirect = REDIRECT.exec(text)
+    if (redirect !== null) {
+      at = targetEnd(text, reader, at + redirect[0].length)
+      if (!/\s$/.test(shown)) shown += ' '
+      continue
+    }
+    const next = reader.next(at)
+    shown += /\s/.test(text[at]!) ? (/\s$/.test(shown) ? '' : ' ') : text.slice(at, next)
+    at = next
+  }
+  return shown.trim()
+}
+
+/** Where the word a redirect points at ends: a file, a descriptor or a `>(…)`. */
+function targetEnd(text: string, reader: Reader, from: number): number {
+  let at = from
+  while (/\s/.test(text[at] ?? '')) at += 1
+  if (/^[<>]\(/.test(text.slice(at, at + 2))) return reader.next(at + 1)
+  while (at < text.length && !/[\s<>]/.test(text[at]!)) at = reader.next(at)
+  return at
+}
+
 /** What stands around a list of chains. */
 interface Around {
   exit?: StepExit

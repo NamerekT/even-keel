@@ -178,6 +178,18 @@ export function fakeChecks(body: Record<string, unknown>, mode: string | null): 
   }))
 }
 
+/** `?checks=script`: a call that edits a file, serves it and runs the types and the tests in between, and a run of many files (BTN-2506). */
+export function fakeCheckScript(at: (minutes: number) => string): FeedLine[] {
+  const call = (id: string, minutes: number, detail: string, took: number, tail: string): FeedLine =>
+    ({ at: at(minutes), kind: 'tool', text: `Bash ${detail}`, tool: id, name: 'Bash', detail, took, ended: { failed: false, tail } })
+  const page = Array.from({ length: 12 }, (_, index) => `<button id="b${index}" onclick="this.style.padding='${index}px'">Change it</button>`).join('\n')
+  const files = ['order', 'chains', 'slots', 'cleanup', 'handoff', 'limits', 'queue', 'answers'].map((name) => `src/chain/${name}.test.ts`).join(' ')
+  return [
+    call('toolu_fake_s2', 2.4, `cat > .temp/inline.html <<'E'\n<!doctype html><title>inline</title>\n${page}\nE\nnode -e "serve('.temp/inline.html')" & (sleep 1; npx tsc --noEmit -p . 2>&1 | tail -5); npx tsc --noEmit -p web > .temp/tc.log 2>&1; npx vitest run src/chain 2>&1 | tail -15; tail -5 .temp/tc.log; ls -la docs/browser/mirror.md`, 47_000, ' Test Files  12 passed (12)\n      Tests  97 passed (97)'),
+    call('toolu_fake_s1', 1.1, `npx vitest run ${files} 2>&1 | tail -15`, 21_000, ' Test Files  8 passed (8)\n      Tests  64 passed (64)'),
+  ]
+}
+
 /** `?checks=mixed`: at the feed's end, a lint, the types and a build that passed, then the tests failing again. */
 export function fakeCheckCalls(at: (minutes: number) => string): FeedLine[] {
   const call = (id: string, minutes: number, detail: string, took: number, failed: boolean, tail: string): FeedLine =>

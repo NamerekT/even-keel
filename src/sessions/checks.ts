@@ -1,6 +1,6 @@
 import { findingsOf, RUNNER_BY_ID, RUNNERS, type CheckKind, type Finding, type Runner } from './check-runners.js'
 import { ANSI, localSites } from './local-sites.js'
-import { printedCodes, shellSteps, type Shown, type ShellStep } from './shell-steps.js'
+import { printedCodes, runText, shellSteps, type Shown, type ShellStep } from './shell-steps.js'
 
 /**
  * What a shell command of a session checks and how it ended (BTN-1304, BTN-2418): the project's check commands, the table
@@ -19,6 +19,8 @@ export interface Check {
 /** One runner's run inside a command, or a wrapper's of a body nobody read. */
 export interface CheckPart {
   kind: CheckKind
+  /** Its run as the command has it, without redirects: `npm run typecheck`, not the script's body; absent — the whole command is the check. */
+  text?: string
   /** The runner's id; absent — not known, only the exit code tells the outcome. */
   runner?: string
   /** Who tells its exit code: the command's own exit, or the printed code of this index (`CallEnd.codes`); absent — nobody. */
@@ -161,7 +163,7 @@ export function kindOfRunner(runner: Runner, text: string): CheckKind {
 }
 
 /** What stands around the commands of a text: nothing for the call's own, the script's step for a script's body. */
-interface Place extends Pick<CheckPart, 'exit' | 'alone' | 'after'> {
+interface Place extends Pick<CheckPart, 'text' | 'exit' | 'alone' | 'after'> {
   shown: Shown
   sure: boolean
   runs: number
@@ -208,6 +210,7 @@ function placeOf(step: ShellStep, steps: readonly ShellStep[], own: ReadonlyMap<
   const chained = step.ran === 'chain' && exit !== 'command'
   const after = [...(place.after ?? []), ...(chained ? before.flatMap((each) => own.get(each) ?? []) : [])]
   return {
+    text: place.text ?? runText(step.text),
     ...(exit !== undefined && { exit }),
     ...(exit !== undefined && step.exit!.alone && (depth === 0 || place.alone === true) && { alone: true }),
     ...(after.length > 0 && { after }),
@@ -217,10 +220,11 @@ function placeOf(step: ShellStep, steps: readonly ShellStep[], own: ReadonlyMap<
   }
 }
 
-function partOf(kind: CheckKind, runner: Runner | undefined, { exit, alone, after, shown, sure, runs }: Place): CheckPart {
+function partOf(kind: CheckKind, runner: Runner | undefined, { text, exit, alone, after, shown, sure, runs }: Place): CheckPart {
   const silent = runner?.silent !== undefined && sure && shown !== 'hidden'
   return {
     kind,
+    ...(text !== undefined && { text }),
     ...(runner !== undefined && { runner: runner.id }),
     ...(exit !== undefined && { exit }),
     ...(alone === true && { alone }),

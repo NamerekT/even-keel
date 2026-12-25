@@ -12,7 +12,10 @@ export interface CheckRun {
   /** The call's id: the feed scrolls to it. */
   tool: string
   at: string
+  /** The call's whole command: the key of its usual time. */
   command: string
+  /** What of the command ran this kind, each run once (BTN-2506); the whole command where the service told none. */
+  shown: string[]
   kind: CheckKind
   outcome: CheckOutcome
   took?: number
@@ -58,6 +61,11 @@ function runningCalls(lines: readonly FeedLine[], { live, turning, call, command
   return new Set(live && last?.tool !== undefined && last.text === call ? [last.tool] : [])
 }
 
+function shownRuns({ parts }: Check, kind: CheckKind, command: string): string[] {
+  const texts = new Set(parts.flatMap((part) => (part.kind === kind && part.text !== undefined ? [part.text] : [])))
+  return texts.size === 0 ? [command] : [...texts]
+}
+
 /**
  * The check runs of a feed's shell calls. A call with no end that does not run (`runningCalls`) never got one: its outcome
  * is unknown. A call read before calls kept their end takes it from its failed line, or from its time alone. A run the
@@ -82,6 +90,7 @@ export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, now: R
       tool: line.tool!,
       at: line.at,
       command: line.detail!,
+      shown: shownRuns(check, kind, line.detail!),
       kind,
       outcome: outcomeOf(kind),
       ...(line.took === undefined ? {} : { took: line.took }),
