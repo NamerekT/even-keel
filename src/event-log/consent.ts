@@ -1,4 +1,5 @@
-import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
+import type { ConsentCard } from '../browser/consents.js'
+import type { ConsentTold } from '../notice/en-values.js'
 import { notice } from '../notice/notice.js'
 import type { EventDraft, EventPlace } from './model.js'
 
@@ -23,7 +24,7 @@ export function consentDraft(card: ConsentCard, chatName: ChatName): EventDraft 
 }
 
 /** What the person decided. */
-export function consentAnswerDraft(card: ConsentCard, answer: ConsentAnswer, chatName: ChatName): EventDraft | null {
+export function consentAnswerDraft(card: ConsentCard, answer: ConsentTold, chatName: ChatName): EventDraft | null {
   const caller = callerOf(card, chatName)
   return caller && { level: 'info', notice: notice('eventLog.consentAnswered', { ...caller.params, ...actOf(card), answer }), place: caller.place }
 }

@@ -3,7 +3,7 @@ import { BlockList, isIP } from 'node:net'
 import { hostname, networkInterfaces } from 'node:os'
 import { covers, hostOf, parsed, type SiteRules } from './sites.js'
 
-/** Where an address is: `free` — this machine's own dev servers and the project's sites; `foreign` — a person says yes first; `closed` — nobody opens it here. */
+/** Where an address is: `free` — the session's own machine under any of its addresses, and the project's sites; `foreign` — a person says yes first; `closed` — nobody opens it here. */
 export type Place = 'free' | 'foreign' | 'closed'
 
 export interface AddressesDeps {
@@ -11,10 +11,17 @@ export interface AddressesDeps {
   ports: () => readonly number[]
   /** Even Keel's addresses elsewhere: the hub of a machine, the page behind a proxy. */
   urls: () => readonly string[]
+  /** The names and the addresses of the session's machine; by default those of the one this runs on (`thisMachine`). */
+  here?: () => readonly string[]
+  /** An address that leads to another computer than the session's machine, though it is this one's too: a tab in the desktop app. */
+  elsewhere?: (ip: string) => boolean
   /** The addresses of a name; the system's own by default (tests). */
   resolve?: (host: string) => Promise<string[]>
   now?: () => number
 }
+
+/** What a browser needs of `Addresses`; without `met` nothing is remembered (tests). */
+export type Places = Pick<Addresses, 'placeOf'> & Partial<Pick<Addresses, 'met'>>
 
 const RESOLVE_MS = 2_000
 const KEPT_MS = 60_000
@@ -39,10 +46,19 @@ const isLoopback = (host: string): boolean => isLoopbackName(host) || within(loo
 /** An address of this machine that only it reaches. */
 export const isLoopbackAddress = (url: URL): boolean => isLoopback(hostOf(url))
 
-const thisHost = (): Set<string> => new Set(Object.values(networkInterfaces()).flatMap((each) => (each ?? []).map(({ address }) => address.replace(/%.*$/, '').toLowerCase())))
+export const isLoopbackIp = (ip: string): boolean => within(loopback, bare(ip))
+const bare = (ip: string): string => ip.replace(/^\[|\]$/g, '').replace(/%.*$/, '').toLowerCase()
+
+/** The name and the network addresses of the computer this runs on, without its loopback. */
+export const thisMachine = (): string[] => [
+  hostname().toLowerCase(),
+  ...Object.values(networkInterfaces()).flatMap((each) => (each ?? []).map(({ address }) => bare(address))).filter((ip) => !within(loopback, ip)),
+]
 
 /** Which addresses a session's browser may reach by itself (BTN-2209, `docs/browser/consent.md`). */
 export class Addresses {
+  /** The names whose page came from another computer: none of them is this machine's afterwards, whatever it resolves to. */
+  private readonly abroad = new Set<string>()
   private readonly names = new Map<string, { at: number; found: Promise<string[]> }>()
 
   constructor(private readonly deps: AddressesDeps) {}
@@ -53,7 +69,31 @@ export class Addresses {
     // A page with no host of its own: `about:blank`, `blob:` and `data:` of the page that made it.
     if (url.hostname === '') return 'free'
     if (await this.closed(url)) return 'closed'
-    return isLoopback(hostOf(url)) || covers(rules.own, raw) ? 'free' : 'foreign'
+    return covers(rules.own, raw) || (await this.isHere(hostOf(url))) ? 'free' : 'foreign'
+  }
+
+  /**
+   * A page of the address came from `ip`. A site that has shown itself from elsewhere cannot turn its name to this machine
+   * later and act here unasked (DNS rebinding, `docs/browser/consent.md`).
+   */
+  met(raw: string, ip: string): void {
+    const url = parsed(raw)
+    if (url === undefined || url.hostname === '' || isIP(hostOf(url)) !== 0 || isLoopback(hostOf(url))) return
+    if (!within(loopback, bare(ip)) && !this.here().has(bare(ip))) this.abroad.add(hostOf(url))
+  }
+
+  private here(): Set<string> {
+    return new Set((this.deps.here ?? thisMachine)())
+  }
+
+  /** The session's own machine: its loopback under any name, its network addresses and its own name. */
+  private async isHere(host: string): Promise<boolean> {
+    if (isLoopback(host)) return true
+    if (this.abroad.has(host)) return false
+    const here = this.here()
+    const ips = (await this.ipsOf(host)).map(bare)
+    const own = (ip: string) => this.deps.elsewhere?.(ip) !== true && (within(loopback, ip) || (here.has(host) && here.has(ip)))
+    return ips.length > 0 && ips.every(own)
   }
 
   /** Even Keel itself under any name of this machine or of the hub, and the metadata of a cloud. */
@@ -62,15 +102,15 @@ export class Addresses {
     if (METADATA_NAMES.has(host)) return true
     const port = portOf(url)
     const mine = this.deps.ports().includes(port)
-    if (mine && (isLoopback(host) || host === hostname().toLowerCase())) return true
+    if (mine && (isLoopback(host) || this.here().has(host))) return true
     const elsewhere = this.deps.urls().flatMap((each) => parsed(each) ?? []).filter((each) => portOf(each) === port)
     if (elsewhere.some((each) => hostOf(each) === host)) return true
     if (isLoopback(host)) return false
     const ips = await this.ipsOf(host)
     if (ips.some((ip) => within(metadata, ip))) return true
     if (mine) {
-      const own = thisHost()
-      if (ips.some((ip) => within(loopback, ip) || own.has(ip))) return true
+      const here = this.here()
+      if (ips.some((ip) => within(loopback, ip) || here.has(bare(ip)))) return true
     }
     for (const each of elsewhere) if ((await this.ipsOf(hostOf(each))).some((ip) => ips.includes(ip))) return true
     return false

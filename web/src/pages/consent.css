@@ -1,0 +1,139 @@
+/* The browser's question (ConsentBanner.tsx): the permission card with "Don't ask…" at the left of its answers. */
+.consent {
+  container-type: inline-size;
+}
+
+.consent,
+.consent .permission__head,
+.consent dt,
+.consent__quiet-button {
+  transition:
+    border-color var(--motion-step) ease-out,
+    background-color var(--motion-step) ease-out,
+    color var(--motion-step) ease-out;
+}
+
+/* Beside its open tab the card has the colour of the tab's "waits for your answer"; the tab closed, it fades to grey. */
+.consent--beside {
+  border-color: color-mix(in srgb, var(--lamp-waiting) 60%, var(--surface));
+  background: color-mix(in srgb, var(--lamp-waiting) 13%, var(--surface));
+}
+
+.consent--beside .permission__head {
+  border-bottom-color: color-mix(in srgb, var(--lamp-waiting) 45%, transparent);
+  background: color-mix(in srgb, var(--lamp-waiting) 22%, var(--surface));
+}
+
+.consent--beside :is(dt, .consent__quiet-button) {
+  color: color-mix(in srgb, var(--warn-fg) 45%, var(--fg-muted));
+}
+
+.consent__quiet {
+  margin-right: auto;
+}
+
+.consent__quiet-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 34px;
+  margin-left: calc(-1 * var(--space-8));
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-muted);
+  font: var(--text-14) var(--font);
+  cursor: pointer;
+}
+
+.consent__quiet-button:is(:hover, [aria-expanded='true']):not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+
+.consent__quiet-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.consent__quiet-button:disabled {
+  cursor: default;
+}
+
+.consent__quiet-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* The menu opens up. */
+.consent__quiet:not(.consent__quiet--down) .icon {
+  transform: rotate(180deg);
+}
+
+.consent__menu {
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 16px));
+}
+
+.consent__menu .more-menu__label {
+  overflow-wrap: anywhere;
+}
+
+.consent__about {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+/* Three answers fill a narrow card's row: "Don't ask…" goes under them, or "Allow once" would. */
+@container (max-width: 460px) {
+  .consent__quiet--last {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* The small chat over a tab: its card is narrower than a phone's. */
+@container (max-width: 350px) {
+  .consent .permission__actions .button {
+    padding-inline: var(--space-8);
+  }
+}
+
+/* What is left in the card's place once its site asks no more. */
+.consent-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-14);
+}
+
+.consent-done__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.consent-done__error {
+  display: block;
+  color: var(--error-fg);
+  font-size: var(--text-13);
+}
+
+.consent-done .link-button {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .consent,
+  .consent .permission__head,
+  .consent dt,
+  .consent__quiet-button {
+    transition: none;
+  }
+}

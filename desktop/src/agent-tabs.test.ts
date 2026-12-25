@@ -20,6 +20,32 @@ describe('appAddresses', () => {
     for (const url of ['http://0.0.0.0:3000/', 'http://[::]:3000/', 'http://[::ffff:127.0.0.1]:3000/']) expect(await place(url), url).toBe('closed')
   })
 
+  describe('the addresses of the machine', () => {
+    const here = { hosts: ['bench', '192.0.2.20', '172.17.0.1'], ports: [4747] }
+    const from = (mine: string[]) => {
+      const { placeOf } = appAddresses(() => [], () => here, () => mine)
+      return (url: string) => placeOf(url, { own: [], allowed: [] })
+    }
+
+    it('are free from another computer, but not one both have, nor Even Keel there', async () => {
+      const place = from(['desk', '192.0.2.30', '172.17.0.1'])
+      expect(await place('http://192.0.2.20:3000/')).toBe('free')
+      expect(await place('http://172.17.0.1:3000/')).toBe('foreign')
+      expect(await place('http://192.0.2.30:3000/')).toBe('foreign')
+      for (const host of ['192.0.2.20', 'bench', 'localhost']) expect(await place(`http://${host}:4747/`), host).toBe('closed')
+    })
+
+    it('are all free when the machine is this computer', async () => {
+      const place = from(['bench', '192.0.2.20', '172.17.0.1'])
+      for (const url of ['http://192.0.2.20:3000/', 'http://172.17.0.1:3000/']) expect(await place(url), url).toBe('free')
+    })
+
+    it('are foreign when the machine does not say them', async () => {
+      const { placeOf } = appAddresses(() => [], () => undefined, () => ['desk', '192.0.2.30'])
+      for (const url of ['http://192.0.2.20:3000/', 'http://192.0.2.30:3000/']) expect(await placeOf(url, { own: [], allowed: [] }), url).toBe('foreign')
+    })
+  })
+
   it('never opens Even Keel itself', async () => {
     expect(await place('https://keel.example.com/api/state')).toBe('closed')
   })
@@ -58,6 +84,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   beforeAll(async () => {
     local = await site({
       '/': '<title>Start</title><button onclick="this.textContent=\'Pressed\'">Press</button><a href="/" target="_blank">Another</a>',
+      '/leads': '<title>Leads</title><a href="http://example.test/">Away</a>',
       '/files': '<input type="file" aria-label="File" onchange="this.files[0].text().then((text) => document.body.append(this.files[0].name + \': \' + text))">',
       '/signed': (req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(`<p>cookie: ${req.headers.cookie ?? 'none'}</p><p id="kept"></p><script>kept.textContent = 'storage: ' + localStorage.getItem('user')</script>`),
       '/gives': '<a href="/report.txt">Report</a>',
@@ -157,6 +184,23 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       expect(textOf(await call('tab_open', { url: 'http://example.test/' }))).toContain('did not open')
     }
     expect(said.flatMap((each) => (each.kind === 'cards' ? each.cards : []))).toEqual([])
+  })
+
+  it('takes changed settings in the middle of a call, and those of the machine of the tab alone', async () => {
+    const asks = (open: boolean) => ({ ...RULES, asks: { open, press: true, send: true, file: true } })
+    await call('tab_open', { url: `${local.origin}/leads` })
+    tabs.take({ kind: 'rules', machine: 'other', project: 'p', ...asks(true) })
+    // The hub says nothing of asking with the call itself: only the message in the middle of it does.
+    const opening = call('tab_act', { steps: [{ do: 'wait', ms: 1_500 }, { do: 'click', on: 'text=Away' }] })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    tabs.take({ kind: 'rules', machine: 'server', project: 'p', ...asks(true) })
+    const card = await vi.waitFor(() => {
+      const last = said.findLast((each): each is Extract<AppUp, { kind: 'cards' }> => each.kind === 'cards')
+      expect(last?.cards).toHaveLength(1)
+      return last!.cards[0]!
+    }, 10_000)
+    tabs.take({ kind: 'consent', id: card.id, answer: 'deny' })
+    await opening
   })
 
   it('asks the person through the hub, and goes on with the answer', async () => {

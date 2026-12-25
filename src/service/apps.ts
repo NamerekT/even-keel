@@ -33,7 +33,7 @@ export interface AppsDeps {
 
 type Told = Extract<AppUp, { kind: 'answer' }>
 /** What the app is asked to do, without whose it is. */
-type Work = Pick<Extract<AppDown, { kind: 'call' }>, 'kind' | 'message' | 'files'> | Pick<Extract<AppDown, { kind: 'move' }>, 'kind' | 'name' | 'left'>
+type Work = Pick<Extract<AppDown, { kind: 'call' }>, 'kind' | 'message' | 'files' | 'here'> | Pick<Extract<AppDown, { kind: 'move' }>, 'kind' | 'name' | 'left' | 'here'>
 
 interface App {
   id: string
@@ -123,16 +123,16 @@ export class Apps {
     const app = id === undefined && ask.want !== 'known' ? await this.nearest(caller.project) : id === undefined ? undefined : this.apps.get(id)
     const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }))
     if (why !== undefined) return { at: 'machine', why, tabs: this.namesOf(key) }
-    return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files })
+    return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files, ...(ask.here !== undefined && { here: ask.here }) })
   }
 
   /** The person takes a tab of the machine into their app ("Open here"). */
-  async move(machine: string, { app: id, scope, name, left }: AppMove): Promise<AppAnswer> {
+  async move(machine: string, { app: id, scope, name, left, here }: AppMove): Promise<AppAnswer> {
     const caller = callerOfScope(scope)
     const key = `${machine}\0${callerKey(caller)}`
     const app = this.apps.get(id)
     if (app === undefined || !(await this.deps.may(app.device, caller.project))) return { at: 'machine', why: 'away', tabs: this.namesOf(key) }
-    return this.run(app, key, machine, scope, { kind: 'move', name, left })
+    return this.run(app, key, machine, scope, { kind: 'move', name, left, ...(here !== undefined && { here }) })
   }
 
   /** The person closes a tab of an app from elsewhere; `false` — it stands in none. */
@@ -167,6 +167,17 @@ export class Apps {
   /** What waits for a person's yes in the apps' tabs, each app's by its id. */
   cards(): Array<[app: string, cards: ConsentCard[]]> {
     return [...this.apps.values()].map(({ id, cards }) => [id, cards])
+  }
+
+  /** The settings changed: a call under way goes on by the new ones, and does not wait for the next call to bring them. */
+  rulesChanged(): void {
+    for (const app of this.apps.values()) {
+      const places = new Set([...app.callers].map((key) => key.slice(0, key.indexOf('/', key.indexOf('\0')))))
+      for (const place of places) {
+        const [machine, project] = place.split('\0') as [string, string]
+        this.say(app, { kind: 'rules', machine, project, ...this.deps.rulesOf(project) })
+      }
+    }
   }
 
   answer(app: string, id: string, answer: ConsentAnswer): void {
@@ -208,7 +219,7 @@ export class Apps {
     let whole: Extract<AppAnswer, { at: 'app' }> | undefined
     for (const id of ids) {
       const app = this.apps.get(id)
-      const answer = app === undefined ? undefined : await this.run(app, key, machine, ask.scope, { kind: 'call', message: ask.message, files: [] })
+      const answer = app === undefined ? undefined : await this.run(app, key, machine, ask.scope, { kind: 'call', message: ask.message, files: [], ...(ask.here !== undefined && { here: ask.here }) })
       if (answer?.at !== 'app') continue
       const more = whole === undefined ? [] : textOfReply(answer.reply).split('\n').slice(1)
       whole = whole === undefined ? answer : { ...answer, reply: withTexts(whole.reply, (text) => [text, ...more].join('\n')) }

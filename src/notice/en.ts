@@ -3,8 +3,7 @@ import type { SpentWindow } from '../changelog/limit.js'
 import type { CiKind } from '../ci/model.js'
 import type { UpdateBlock } from '../updates/model.js'
 import { STARTUP_NOTICES } from './en-startup.js'
-import type { ConsentAnswer } from '../browser/consents.js'
-import { AGENT_NAMES, BUILTIN_FIELDS, consentAct, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type ConsentAct, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
+import { AGENT_NAMES, BUILTIN_FIELDS, consentAct, FORGES, GIT_STEPS, MODELS_NAMED, MOVE_LABELS, PROVIDER_NAMES, SPENT_WINDOWS, UPDATE_BLOCKS, list, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ClaudeRecovery, type ConsentAct, type ConsentTold, type GitStep, type MoveLevel, type MoveWhen, type ShownPath } from './en-values.js'
 
 export { AGENT_NAMES, FORGES, MODELS_NAMED, PROVIDER_NAMES, megabytes, npmTrouble, sizeShown, whose, type BuiltinField, type ConsentAct, type GitStep, type MoveLevel } from './en-values.js'
 
@@ -1190,8 +1189,8 @@ export const en = {
   /** A session's browser waits for a person's yes (BTN-2209): `id` is the card's, `label` the button's words; who asks as in `eventLog.secret`. */
   'eventLog.consent': (p: { task?: string; project?: string; chat?: string; chatName?: string; id: string } & ConsentAct) =>
     `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}waits for your yes: ${consentAct(p)}`,
-  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; answer: ConsentAnswer } & ConsentAct) =>
-    `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}${p.answer === 'deny' ? 'may not' : 'may'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', and so may the whole project from now on' : ''}`,
+  'eventLog.consentAnswered': (p: { task?: string; project?: string; chat?: string; chatName?: string; answer: ConsentTold } & ConsentAct) =>
+    `${p.chat === undefined ? '' : p.chatName === undefined ? 'a chat ' : `the chat “${p.chatName}” `}${p.answer === 'deny' ? 'may not' : 'may'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', and so may the whole project from now on' : p.answer === 'own' ? `, and the project's sessions do everything on ${p.site} without asking from now on` : p.answer === 'off' ? ': the settings no longer ask' : ''}`,
   'eventLog.conflict': (p: { project: string; into: string }) => `the carry into ${p.into} hit a conflict`,
   'eventLog.uncommitted': (p: { task: string; path: string }) => `the work is done but not committed, in ${p.path}`,
   'eventLog.unmerged': (p: { task: string; path: string }) => `the work is committed but not merged, in ${p.path}`,

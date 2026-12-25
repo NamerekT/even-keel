@@ -103,6 +103,12 @@ export interface EvenKeelConfig {
   browserRisky: string[]
   /** A foreign site waits for a person's yes before the sessions' browser opens it (`browser.askForeign`). */
   browserAskForeign: boolean
+  /** A button of a foreign site that says one of `browserRisky` waits for a yes (`browser.askRisky`). */
+  browserAskRisky: boolean
+  /** What a step sends to a foreign site without a button that says so waits for a yes (`browser.askSend`). */
+  browserAskSend: boolean
+  /** A foreign site gets files only after a yes (`browser.askFiles`). */
+  browserAskFiles: boolean
   /** The prompt cache TTL of chain sessions (`promptCacheTtl`); null leaves the CLI's own choice. A project's own goes over it. */
   cacheTtl: CacheTtl | null
   /** The cache trial (BTN-1412, by hand): a numbered Claude chain task's lifetime is its number's variant (`trialTtl`), not `cacheTtl`. */
@@ -384,6 +390,9 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     hiddenSkills: shared.hiddenSkills as string[],
     browserRisky: shared['browser.risky'] as string[],
     browserAskForeign: shared['browser.askForeign'] as boolean,
+    browserAskRisky: shared['browser.askRisky'] as boolean,
+    browserAskSend: shared['browser.askSend'] as boolean,
+    browserAskFiles: shared['browser.askFiles'] as boolean,
     protection: shared.protection as Protection,
     cacheTtl: shared.cacheTtl as CacheTtl | null,
     cacheTrial: shared.cacheTrial as boolean,

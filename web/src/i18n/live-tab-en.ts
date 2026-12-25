@@ -49,6 +49,7 @@ export const liveTabEn = {
     agent: 'The agent drives the tab',
     person: 'You drive the tab',
     waits: 'You drive the tab, the agent waits',
+    asks: 'The agent waits for your answer',
     none: 'Nobody drives the tab',
     lost: 'The connection broke off, connecting again…',
   },

@@ -32,6 +32,7 @@ import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
 import { BrowserConsents } from './consents.js'
 import { bindSecret, secretUsed } from './secret-requests.js'
+import { asksOf } from '../browser/asks.js'
 import { join } from '../browser/local-door.js'
 import type { AppRoutes } from '../server-app.js'
 import { answerApp, appCards, wireApps } from './app-road.js'
@@ -169,6 +170,8 @@ export interface LinkedMachine {
   apps: AppRoutes
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
   consents: BrowserConsents
+  /** The settings changed: the apps have them at once, and the cards they no longer ask about go. */
+  browserRules(): void
   /** The machine that holds or ran the session: its mirror, else the launch journal; `undefined` — none known. */
   sessionMachine(sessionId: string): string | undefined
   /** The door for machines elsewhere (BTN-1242): open while "Hub address for machines" is set. */
@@ -737,6 +740,25 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     changed: () => ctx.hub.broadcastSoon('state', () => ctx.getState()),
     log,
   })
+  const consents = new BrowserConsents({
+    machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()]), ...appCards(apps)],
+    answer: async (machine, id, answer) => {
+      if (!answerApp(apps, machine, id, answer)) await (await browserOf(machine)).consent(id, answer)
+    },
+    allowSite: (project, site) => {
+      ctx.configStore.saveAllowedSite(project, site)
+      log(`page: ${site} opens without a question for ${projectLabel(ctx.configStore.current, project)}`)
+    },
+    ownSite: (project, site, on) => {
+      const changed = ctx.configStore.saveOwnSite(project, site, on)
+      if (changed) log(`page: ${site} is ${on ? 'an own site' : 'no own site any more'} of ${projectLabel(ctx.configStore.current, project)}`)
+      return changed
+    },
+    rulesOf: (project) => ({ rules: ctx.configStore.current.settings[project]?.browser ?? { own: [], allowed: [] }, asks: asksOf(ctx.configStore.current) }),
+    bindSecret: (project, name, origin) => bindSecret(ctx, project, name, origin),
+    chatName: (chat) => ctx.projectChats.refs().find((each) => each.id === chat)?.name ?? null,
+    event: (draft) => ctx.eventLog.add(draft),
+  })
 
   return {
     hubCommit,
@@ -825,20 +847,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       },
     },
     installBrowser: async (sessionId) => (await browserOf((await sessionPlace(tabs, sessionId, '')).machine)).install(),
-    consents: new BrowserConsents({
-      machines: () => [[own, remote.page.consents()], ...network.mirrors().map(([machine, mirror]): [string, ConsentCard[]] => [machine, mirror.page.consents()]), ...appCards(apps)],
-      answer: async (machine, id, answer) => {
-        if (!answerApp(apps, machine, id, answer)) await (await browserOf(machine)).consent(id, answer)
-      },
-      allowSite: (project, site) => {
-        ctx.configStore.saveAllowedSite(project, site)
-        log(`page: ${site} opens without a question for ${projectLabel(ctx.configStore.current, project)}`)
-      },
-      bindSecret: (project, name, origin) => bindSecret(ctx, project, name, origin),
-      chatName: (chat) => ctx.projectChats.refs().find((each) => each.id === chat)?.name ?? null,
-      event: (draft) => ctx.eventLog.add(draft),
-    }),
+    consents,
     sessionMachine,
+    browserRules: () => {
+      apps.rulesChanged()
+      consents.settle()
+    },
     network,
     memoryFolders,
     ownConfigs,

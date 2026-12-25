@@ -512,6 +512,8 @@ hub.watch('state', (state) => {
   raised.observe((state as EvenKeelState).sessions)
   notify.seen(state as EvenKeelState, chats)
   eventLog.observe({ ...(state as EvenKeelState), chats })
+  // A card raised on settings its machine had not got yet.
+  machineLinked?.consents.settle()
 }, 2_000)
 stateDb.link?.onChange(stateChanged)
 let machineLinked: LinkedMachine | undefined

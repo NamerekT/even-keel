@@ -30,6 +30,14 @@ describe('fieldOf', () => {
     expect(fieldOf(notice('config.executionCli', { provider: 'claude', mode: 'sdk' }), keys)).toEqual({ project: null, field: 'execution.claude' })
   })
 
+  it('points an error of the browser at its shared switch or at the sites of its project', () => {
+    for (const [key, field] of [['askForeign', 'browserAskForeign'], ['askRisky', 'browserAskRisky'], ['askSend', 'browserAskSend'], ['askFiles', 'browserAskFiles']]) {
+      expect(fieldOf(notice('config.brief', { where: `browser.${key}` }), keys)).toEqual({ project: null, field })
+    }
+    expect(fieldOf(notice('config.browserSites', { where: 'ABC.browser.own', value: '"a b"' }), keys)).toEqual({ project: 'ABC', field: 'browserOwn' })
+    expect(fieldOf(notice('config.browserSites', { where: 'ABC.browser.allowed', value: '"a b"' }), keys)).toEqual({ project: 'ABC', field: 'browserAllowed' })
+  })
+
   it('points a checkpoint share error at the shares of its level', () => {
     expect(fieldOf(notice('config.checkpointShare', { where: 'stats.checkpointShares.late', value: '0' }), keys)).toEqual({ project: null, field: 'checkpointShares' })
     const order = { where: 'ABC.stats.checkpointShares', first: 90, late: 85, hard: 95 }

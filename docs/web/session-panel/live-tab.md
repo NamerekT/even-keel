@@ -40,7 +40,7 @@ In the desktop app `+` makes a tab of the app itself (`isAppTab`, BTN-2364): the
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
 - A tab whose site closed its own window leaves the strip.
 
-**A tab of the session** may stand in the app too (BTN-2365, [`app.md`](../../browser/app.md)). The app tells the page which of them it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site itself in the place of the mirror, with the driver in the foot and the consents over it. Closing it goes through the hub, so the agent hears of it.
+**A tab of the session** may stand in the app too (BTN-2365, [`app.md`](../../browser/app.md)). The app tells the page which of them it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site itself in the place of the mirror, with the driver in the foot, and a consent over it while the chat is not seen. Closing it goes through the hub, so the agent hears of it.
 
 - **Open here** in the row of controls takes a tab of the machine into this app. Until the app tells of it the loader stands there; a refusal is a band over the page, which stays.
 - Anywhere else such a tab is the calm state `browser.inApp`: it stands in the app on a computer, **Close the tab**, **Check again**.
@@ -72,7 +72,7 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 
 ## Over the picture and under it
 
-- The consent for this tab ([`consent.md`](../../browser/consent.md)), the choice of files the page waits for and the address that did not open stand over the picture, one under another. The consent is in the chat too; an answer to either takes both away.
+- The consent for this tab ([`consent.md`](../../browser/consent.md)), the choice of files the page waits for and the address that did not open stand over the picture, one under another. The consent stands here only while the chat is not seen, as on a phone or with the chat folded; otherwise it is in the chat alone, yellow beside this tab (BTN-2448). The foot says "The agent waits for your answer" either way.
 - A tab the page opened past the limit of 8 is told in the same place as an address that did not open. **Show the open tabs** stands there while the strip lacks some of them, such as the agent's own: it adds them, so that there is something to close.
 - A date, time or colour field whose window opened in the page gets a card there with the same field: the calendar or the palette is the one of the person's own browser. It opens by itself where the browser allows it, otherwise by a press on the field.
 - The files the page gave stand in a row over the foot, the newest first.

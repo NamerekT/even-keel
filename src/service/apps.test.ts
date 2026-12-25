@@ -17,13 +17,15 @@ describe('Apps', () => {
   let apps: Apps
   let changed: ReturnType<typeof vi.fn>
   let secret: ReturnType<typeof vi.fn>
+  let askForeign: boolean
 
   beforeEach(() => {
     vi.useFakeTimers()
     changed = vi.fn()
+    askForeign = true
     secret = vi.fn(async () => ({ kind: 'value', value: 'hunter2' }))
     apps = new Apps({
-      rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, askForeign: true, risky: ['Pay'], unattended: true }),
+      rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, askForeign, risky: ['Pay'], unattended: true, closed: [] }),
       may: async (device, project) => device !== 'guest' || project === 'p2',
       secret: secret as never,
       changed,
@@ -84,6 +86,25 @@ describe('Apps', () => {
     const { calls } = appOf('a')
     await apps.call('m1', askOf('tab_open', { url: 'http://localhost' }))
     expect(calls()).toMatchObject([{ machine: 'm1', scope: { project: 'p1', task: 'ABC-1' }, rules: { allowed: ['example.com'] }, askForeign: true, risky: ['Pay'], unattended: true }])
+  })
+
+  it('tells the app what the machine of the session is, with a call and with a moved tab', async () => {
+    const { said } = appOf('a')
+    const here = { hosts: ['bench', '192.0.2.20'], ports: [4747] }
+    await apps.call('m1', askOf('tab_open', {}, { here }))
+    void apps.move('m1', { app: 'a', scope: { project: 'p1', task: 'ABC-1' }, name: 'other', left: { url: '', cookies: [], storage: {} } as never, here })
+    await vi.waitFor(() => expect(said.filter((each) => 'here' in each)).toMatchObject([{ kind: 'call', here }, { kind: 'move', here }]))
+  })
+
+  it('gives changed settings at once to an app with tabs of the project, one message a machine, and to no other', async () => {
+    const { said } = appOf('a')
+    await apps.call('m1', askOf('tab_open'))
+    const other = appOf('b', { presence: { ...HERE, idleMs: 60_000 } })
+    await apps.call('m1', askOf('tab_open', {}, { scope: { project: 'p1', task: null, chat: 'ABC-9' }, want: 'app' }))
+    askForeign = false
+    apps.rulesChanged()
+    expect(said.filter((each) => each.kind === 'rules')).toMatchObject([{ machine: 'm1', project: 'p1', rules: { allowed: ['example.com'] }, askForeign: false }])
+    expect(other.said.filter((each) => each.kind === 'rules')).toEqual([])
   })
 
   it('opens it where the person was last, and goes on with it there after they left', async () => {

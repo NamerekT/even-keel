@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Asks } from './asks.js'
 import type { ConsentAnswer, ConsentCard } from './consents.js'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { BIG, bytes, CHUNK, grown, hashOf } from './files.fixture.js'
@@ -67,6 +68,7 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
   let dir: string
   let folder: string
   let unattended: boolean
+  let asks: Asks
   let browsers: Browsers
   let channel: TabChannel | undefined
 
@@ -75,6 +77,7 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
       ...ALL_FREE,
       addresses: { placeOf: async (url, { own: sites }) => (siteOf(url) === siteOf(foreign.origin) && !covers(sites, url) ? 'foreign' : 'free') },
       unattended: () => unattended,
+      asks: () => asks,
       folder: () => folder,
       dir,
       env: () => process.env,
@@ -151,6 +154,7 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
     writeFileSync(join(folder, 'a.txt'), 'aaa')
     writeFileSync(join(folder, 'b.txt'), 'bb')
     unattended = false
+    asks = { open: true, press: true, send: true, file: true }
     channel = undefined
     browsers = make()
   })
@@ -224,6 +228,14 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
       await answer('deny')
       expect(await refused).toContain('the person declined giving b.txt')
       expect(await browsers.look(TASK, 'main', {})).toContain('has a.txt:3')
+    })
+
+    it('gives a foreign site a file at once with the question about files off, unattended too, and what it then sends goes', async () => {
+      await openForeign()
+      asks = { ...asks, file: false }
+      unattended = true
+      expect(await attach('#one', 'a.txt')).toContain('has a.txt:3')
+      expect(browsers.consents.cards()).toEqual([])
     })
 
     it('gives a foreign site nothing while the chain runs without a person', async () => {

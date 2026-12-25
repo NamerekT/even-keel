@@ -394,6 +394,9 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     return value.map((word: string) => word.trim()).filter((word) => word !== '')
   } },
   { key: 'browser.askForeign', kind: 'boolean', scopes: ['global'], lands: ['browserAskForeign'], default: false, check: boolean('browser.askForeign') },
+  { key: 'browser.askRisky', kind: 'boolean', scopes: ['global'], lands: ['browserAskRisky'], default: true, check: boolean('browser.askRisky') },
+  { key: 'browser.askSend', kind: 'boolean', scopes: ['global'], lands: ['browserAskSend'], default: true, check: boolean('browser.askSend') },
+  { key: 'browser.askFiles', kind: 'boolean', scopes: ['global'], lands: ['browserAskFiles'], default: true, check: boolean('browser.askFiles') },
   // Chain sessions only (BTN-1401): `null`, the default — the CLI decides (BTN-1993); project chats are always on the hour (`machine-chats.ts`).
   { key: 'cacheTtl', kind: 'enum', scopes: ['global', 'project'], lands: ['cacheTtl', 'settings'], default: DEFAULT_CACHE_TTL, check: (value) => {
     if (value !== null && value !== '5m' && value !== '1h') throw fail('config.cacheTtl', { value: json(value) })

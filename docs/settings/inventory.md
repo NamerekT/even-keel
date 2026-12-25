@@ -29,10 +29,13 @@ database's rows keep (BTN-199). A cell gives what the key is; how its feature be
 | `language` | G | — | page, hand | `null` (the browser's) |
 | `promptLanguage` | G, P | P over G | page, hand | `language`, else `en` |
 | `hiddenSkills` | G | — | page, hand | `DEFAULT_HIDDEN_SKILLS` |
-| `browser.own` | P | — the project's own sites in the sessions' browser: open, press and send without a question; each a host, with a port where it is not the usual one (`config.browserSites`, BTN-2209, `docs/browser/consent.md`) | page, hand | `[]`: only the machine's own addresses |
+| `browser.own` | P | — the project's own sites in the sessions' browser: open, press and send without a question; each a host, with a port where it is not the usual one (`config.browserSites`, BTN-2209, `docs/browser/consent.md`) | page, hand, service ("Don't ask…" on a card, `consent/ownSite`, BTN-2448) | `[]`: only the machine's own addresses |
 | `browser.allowed` | P | — the foreign sites that open without a question; presses and sends there still ask. Without effect and not on the page while `browser.askForeign` is off | page, hand, service ("Allow for the project" on a card, `saveAllowedSite`) | `[]` |
-| `browser.askForeign` | G | — a foreign site waits for a yes before the sessions' browser opens it; what sends there asks either way (BTN-2447, `docs/browser/consent.md`) | page, hand | false |
-| `browser.risky` | G | — the words on a button of a foreign site that wait for a yes, `*` at the end for any ending; the list replaced whole | page, hand | `DEFAULT_RISKY` (`src/browser/risky.ts`) |
+| `browser.askForeign` | G | — a foreign site waits for a yes before the sessions' browser opens it (BTN-2447, `docs/browser/consent.md`) | page, hand | false |
+| `browser.askRisky` | G | — a button of a foreign site with one of the words of `browser.risky` waits for a yes (BTN-2448) | page, hand | true |
+| `browser.risky` | G | — the words on a button of a foreign site that wait for a yes, `*` at the end for any ending; the list replaced whole, kept while `browser.askRisky` is off | page, hand | `DEFAULT_RISKY` (`src/browser/risky.ts`) |
+| `browser.askSend` | G | — what a step sends to a foreign site and its button did not name waits for a yes (BTN-2448) | page, hand | true |
+| `browser.askFiles` | G | — files given to a foreign site wait for a yes (BTN-2448) | page, hand | true |
 | `protection` | G, P | fields merge; each project's native-rule or disabled-group list replaces the shared field; new launches only (`docs/sessions/protection.md`, "Protection") | page, hand | all twelve built-in groups on (six command groups, one per tracker); no extra native rules |
 | `cacheTtl` | G, P | P over G; a project's `null` is its own value (the CLI's). Chain sessions only (`docs/sessions/cache.md`) | page, hand | `null` (the CLI's): `"5m"` in BTN-1401, back to `null` in BTN-1993 before 0.4.0; a stored value, `"5m"` too, stays |
 | `cacheTrial` | G | — a measuring tool, no field on the page (BTN-1412, `docs/sessions/cache.md`, "The cache trial") | hand | false |

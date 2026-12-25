@@ -38,7 +38,7 @@ export function siteEntry(text: string): string | undefined {
 }
 
 /** Whether one of the sites is the address's own or the one it is under: `example.com` covers `docs.example.com`, never `notexample.com`. */
-export function covers(sites: readonly string[], raw: string): boolean {
-  const site = siteOf(raw)
-  return sites.some((each) => site === each || site.endsWith(`.${each}`))
-}
+export const covers = (sites: readonly string[], raw: string): boolean => coversSite(sites, siteOf(raw))
+
+/** The same for a site already named, as a card has it. */
+export const coversSite = (sites: readonly string[], site: string): boolean => sites.some((each) => site === each || site.endsWith(`.${each}`))

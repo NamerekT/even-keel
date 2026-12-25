@@ -12,6 +12,7 @@ There are two uses for it:
 - [Turning it on](#turning-it-on)
 - [Opening a tab](#opening-a-tab)
 - [Taking the page over](#taking-the-page-over)
+- [What a session asks about](#what-a-session-asks-about)
 - [Typing, copying and pasting](#typing-copying-and-pasting)
 - [Pointing at a place](#pointing-at-a-place)
 - [Files](#files)
@@ -56,7 +57,20 @@ The line under the page says who drives the tab.
 
 While the session works you see its pointer, with a label saying what it is doing.
 
-What you do yourself needs no approval, on foreign sites too. A card about something the [session wants to do](chat.md#a-site-the-session-wants-to-open) stands over the page as well as in the chat; answer in either place. Even Keel's own page does not open in a tab, for you either.
+What you do yourself needs no approval, on foreign sites too. Even Keel's own page does not open in a tab, for you either.
+
+## What a session asks about
+
+On a foreign site some steps of a session wait for your yes on [a card in the chat](chat.md#a-site-the-session-wants-to-open). While it waits, the line under the page says "The agent waits for your answer", and the card in the chat beside it is yellow. Where the chat is not in sight, as on a phone or with the chat folded away, the card stands over the page.
+
+What asks is up to you: **Settings** → **Sessions**, **Browser: what asks you first**. A change applies at once, to the cards that wait too.
+
+- **Opening a foreign site** is off at first: sites open by themselves. Turn it on to be asked before one opens at all.
+- **Risky buttons**: a button with one of the **Button words** under the switch, such as "pay" or "delete".
+- **Sending data to a foreign site**: a request that would send something to the page's own site, even when the button says nothing.
+- **Giving files to a foreign site**: files of the session's folder.
+
+These questions stop a session that a page has talked into something, not every way a page has to send data. A page can also talk a session into opening an address with your data written in it, and only the first switch stops that: turn it on if the browser is signed in to accounts with private data. Do not sign the browser in to what you would not trust the session with.
 
 ## Typing, copying and pasting
 

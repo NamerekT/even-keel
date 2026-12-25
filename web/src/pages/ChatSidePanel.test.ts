@@ -53,7 +53,7 @@ beforeEach(() => {
   localStorage.clear()
   still = false
   observed = []
-  vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: still }) as MediaQueryList)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: still && query.includes('reduced-motion'), addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList)
   vi.stubGlobal('ResizeObserver', class {
     constructor(changed: () => void) {
       observed.push(changed)

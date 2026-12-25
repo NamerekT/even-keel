@@ -46,7 +46,7 @@ The fields are covered with dots for the whole call by a style of the page (`cov
 - **A line only for a case with something wrong**: a console error, a failed request, a sideways scroll with the element that sticks out, a step that failed.
 - **The sheet** is at most 1560 px a side, the size a model sees without another scaling. A desktop page is drawn 762 px wide, two in a row, and what does not fit goes on to another sheet instead of getting smaller.
 
-**The addresses.** `Browsers.grid` checks the address of the call as `tab_open` does. The contexts are made in `gridOf` (`grid.ts`) and not from the project's own context, so each page gets a guard of its own before its first address (`Gate.addSilent`). A grid asks the person nothing: with `browser.askForeign` on, a foreign site opens in it only while it is open in a tab of the session or allowed for the project; a risky press or a request that sends on one is refused ([consent.md](consent.md)).
+**The addresses.** `Browsers.grid` checks the address of the call as `tab_open` does. The contexts are made in `gridOf` (`grid.ts`) and not from the project's own context, so each page gets a guard of its own before its first address (`Gate.addSilent`). A grid asks the person nothing: with `browser.askForeign` on, a foreign site opens in it only while it is open in a tab of the session or allowed for the project; a risky press or a request that sends on one is refused while its question is on ([consent.md](consent.md)).
 
 ## Tests
 

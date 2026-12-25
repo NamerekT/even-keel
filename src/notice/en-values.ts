@@ -18,6 +18,8 @@ export type GitStep ='excludeFile' | 'addWorktree' | 'listRemotes' | 'listWorktr
 
 /** What a session's browser asks a person's yes for (`ConsentCard.kind`). */
 export type ConsentKind = 'open' | 'press' | 'send' | 'secret' | 'file'
+/** How a card ended: the person's answer, `own` — the site became the project's own, `off` — the settings no longer ask. */
+export type ConsentTold = 'once' | 'project' | 'deny' | 'own' | 'off'
 /** What the act of a consent is about, as `eventLog.consent` and `eventLog.consentAnswered` tell it. */
 export interface ConsentAct {
   kind: ConsentKind

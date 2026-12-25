@@ -202,6 +202,38 @@ describe('a list Even Keel came with', () => {
   })
 })
 
+describe('a list that shows its first tags', () => {
+  const words = ['a1', 'b1', 'c1', 'd1', 'e1']
+  const more = () => {
+    const item = host.querySelector<HTMLElement>('.tag-list__rest')!
+    return item.hidden ? null : item.querySelector('button')!
+  }
+
+  it('says how many more there are, and shows them all on a press and the first again on the next', async () => {
+    await show(words, { first: 3 })
+    expect(seen()).toEqual(['a1', 'b1', 'c1'])
+    expect(more()!.textContent).toBe('2 more')
+    await act(async () => more()!.click())
+    expect(seen()).toEqual(words)
+    expect(more()!.textContent).toBe('Show less')
+    await act(async () => more()!.click())
+    expect(seen()).toEqual(['a1', 'b1', 'c1'])
+  })
+
+  it('has no button when all of them are the first', async () => {
+    await show(words, { first: 5 })
+    expect(seen()).toEqual(words)
+    expect(more()).toBeNull()
+  })
+
+  it('finds a tag past the first ones', async () => {
+    await show(words, { first: 3 })
+    await type(field(), 'e1')
+    expect(seen()).toEqual(['e1'])
+    expect(more()).toBeNull()
+  })
+})
+
 describe('the suggestions', () => {
   const offers = () => [...document.querySelectorAll('.select__option')].map((option) => option.textContent)
 

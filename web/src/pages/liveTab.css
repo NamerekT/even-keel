@@ -397,7 +397,7 @@ html[data-app-tab] body {
   width: min(100%, 520px);
 }
 
-.live-tab__over .permission,
+.live-tab__over :is(.permission, .consent-done),
 .live-tab__failed {
   margin-bottom: var(--space-8);
   pointer-events: auto;
@@ -483,8 +483,12 @@ html[data-app-tab] body {
   background: var(--lamp-done);
 }
 
-:is([data-now='waits'], [data-now='lost']) .live-foot__dot {
+:is([data-now='waits'], [data-now='lost'], [data-now='asks']) .live-foot__dot {
   background: var(--lamp-waiting);
+}
+
+[data-now='asks'] .live-foot__driver {
+  color: var(--warn-fg);
 }
 
 .live-foot__size {

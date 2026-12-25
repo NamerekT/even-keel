@@ -128,15 +128,18 @@ This guards against a secret leaking by accident, not against a model that sets 
 
 ### A site the session wants to open
 
-With the [`browser` package](packages.md#the-browser-package) on, a session opens sites by itself, and asks you before it does something on one that is not the project's own. Over the chat's field a card says what it wants: to press a button there, to send data there or to give it files, each named, with the address and the tab. If you want to be asked before a foreign site opens at all, turn on **Settings** → **Sessions** → **Ask before opening a foreign site**; it applies at once. You can watch the page and click in it yourself: [the browser tab beside the chat](browser-tab.md).
+With the [`browser` package](packages.md#the-browser-package) on, a session opens sites by itself, and asks you before it does something on one that is not the project's own. Over the chat's field a card says what it wants: to press a button there, to send data there or to give it files, each named, with the address and the tab. Sites on the session's own machine never ask. You can watch the page and click in it yourself: [the browser tab beside the chat](browser-tab.md).
 
 - **Allow once** lets it do this one press, send or give these files, or open the site in this tab until the tab closes.
-- **Allow for the project**, only for opening a site, so only with that switch on: sessions of the project open it without asking from now on. The project's settings → **Sessions** list such sites under **Foreign sites that open**; remove one, and it asks again. Buttons that pay, send or delete there still ask every time.
+- **Allow for the project**, only for opening a site: sessions of the project open it without asking from now on. The project's settings → **Sessions** list such sites under **Foreign sites that open**; remove one, and it asks again. Buttons that pay, send or delete there still ask every time.
 - **Decline**: the session is told and goes on without it.
+- **Don't ask…** turns the question off:
+  - **On** the site named there: sessions of this project do everything on it on their own, only secrets still ask. It joins **The project's own sites** in the project's settings → **Sessions**, and what waits goes on. **Ask again** in the line left in the card's place, or removing the site in the settings, brings the questions back.
+  - **Anywhere…** opens the switch of such questions in the settings. The card waits for your answer meanwhile.
 
-The session waits for you as long as it takes, and a notification says so. While the chain runs unattended a task's session is refused at once and goes on without it; a project chat always asks. The words on a button that ask you are in **Settings** → **Sessions**, **Button words that ask you first**; a request that would send something to the page's own site is stopped even when the button says nothing. A person's own clicks are never asked about.
+The session waits for you as long as it takes, and a notification says so. While the chain runs unattended a task's session is refused at once and goes on without it; a project chat always asks. What you turned off is not refused either. A person's own clicks are never asked about.
 
-This stops a session that a page has talked into something, not every way a page has to send data. A page can also talk a session into opening an address with your data written in it, and only the question about foreign sites stops that: turn it on if the browser is signed in to accounts with private data. Do not sign the browser in to what you would not trust the session with.
+The switches, what each of them stops and what none of them does: [what a session asks about](browser-tab.md#what-a-session-asks-about).
 
 ### After a long wait
 

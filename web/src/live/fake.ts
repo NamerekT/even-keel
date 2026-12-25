@@ -886,6 +886,7 @@ export function createFakeSource(search: string): LiveSource {
       if (name === 'chain/start' && params.get('refuse') === 'start') {
         throw fail('git.wrongBranch', { project: 'ABC', branch: 'main', current: 'feature/checkout', repo: 'D:/work/abc' })
       }
+      if (name.startsWith('consent/') && params.get('refuse') === 'consent') throw fail('browser.consentGone', {})
       if (stops?.command(name, body)) return
       if (chats.command(name, body)) {
         chatMail()

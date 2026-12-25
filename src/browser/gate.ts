@@ -1,5 +1,6 @@
-import type { BrowserContext, CDPSession, Page } from 'playwright-core'
-import type { Addresses } from './addresses.js'
+import type { BrowserContext, CDPSession, Page, Response } from 'playwright-core'
+import type { Places } from './addresses.js'
+import type { Asks } from './asks.js'
 import type { ConsentCard, Consents } from './consents.js'
 import { BrowserRefused } from './engine.js'
 import { isRisky, isSending } from './risky.js'
@@ -22,12 +23,12 @@ export interface TabOwner {
 }
 
 export interface GateDeps {
-  addresses: Pick<Addresses, 'placeOf'>
+  addresses: Places
   consents: Consents
   /** Read at every request: a change of the settings applies at once. */
   rules: () => SiteRules
-  /** Whether a foreign site waits for a yes before it opens (`browser.askForeign`). */
-  askForeign: () => boolean
+  /** What waits for a yes at all; as the rules, read at every request. */
+  asks: () => Asks
   words: () => readonly string[]
   unattended: () => boolean
   now: () => number
@@ -274,6 +275,7 @@ export class Gate {
     cdp.on('Fetch.requestPaused', (paused) => void gate.paused(paused as Paused))
     cdp.on('Target.targetCreated', ({ targetInfo }) => gate.created(targetInfo))
     cdp.on('Target.targetDestroyed', ({ targetId }) => gate.came(targetId))
+    context.on('response', (response) => void gate.answered(response))
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
     await cdp.send('Target.setDiscoverTargets', { discover: true })
     return gate
@@ -288,6 +290,8 @@ export class Gate {
   addSilent(page: Page, owner: TabOwner): GateTab {
     const tab = new GateTab(this, owner, page, undefined, true)
     for (const site of this.onceOf(owner)) tab.once.add(site)
+    // Its context is its own.
+    page.on('response', (response) => void this.answered(response))
     return this.keep(tab, page)
   }
 
@@ -296,7 +300,15 @@ export class Gate {
     const rules = this.deps.rules()
     const place = await this.deps.addresses.placeOf(url, rules)
     if (place === 'closed') return closedWhy(url)
-    return place === 'free' || !this.deps.askForeign() || covers([...rules.allowed, ...this.onceOf(owner)], url) ? undefined : silentWhy(`opening ${siteOf(url)}`)
+    return place === 'free' || !this.deps.asks().open || covers([...rules.allowed, ...this.onceOf(owner)], url) ? undefined : silentWhy(`opening ${siteOf(url)}`)
+  }
+
+  /** Where the page of a name came from: from another computer, the name is never this machine's afterwards. */
+  private async answered(response: Response): Promise<void> {
+    const { met } = this.deps.addresses
+    if (met === undefined || !response.request().isNavigationRequest()) return
+    const from = await response.serverAddr().catch(() => null)
+    if (from !== null) this.deps.addresses.met?.(response.url(), from.ipAddress)
   }
 
   private onceOf(owner: TabOwner): string[] {
@@ -339,7 +351,8 @@ export class Gate {
     const shown = label ?? names[0]
     if (step !== undefined && shown !== undefined) step.label = shown.slice(0, LABEL_CHARS)
     if (label === undefined || (await this.deps.addresses.placeOf(url, this.deps.rules())) === 'free') return
-    const allowed = await this.ask(tab, 'press', url, { label: label.slice(0, LABEL_CHARS) })
+    // Its button named what it sends: with the question off that needs no yes either.
+    const allowed = !this.deps.asks().press || (await this.ask(tab, 'press', url, { label: label.slice(0, LABEL_CHARS) }))
     if (step !== undefined) step.answer = allowed
     if (!allowed) throw new BrowserRefused(tab.refusal() ?? 'the tab is closed')
   }
@@ -363,7 +376,7 @@ export class Gate {
   async files(tab: GateTab, names: string[], url: string): Promise<void> {
     if ((await this.deps.addresses.placeOf(url, this.deps.rules())) === 'free') return
     const step = tab.actor?.who === 'agent' ? tab.actor : undefined
-    const allowed = await this.ask(tab, 'file', url, { files: names.map((name) => this.deps.scrub(name).slice(0, LABEL_CHARS)) })
+    const allowed = !this.deps.asks().file || (await this.ask(tab, 'file', url, { files: names.map((name) => this.deps.scrub(name).slice(0, LABEL_CHARS)) }))
     if (step !== undefined) step.answer = allowed
     if (!allowed) throw new BrowserRefused(tab.refusal() ?? 'the tab is closed')
   }
@@ -410,13 +423,13 @@ export class Gate {
       return false
     }
     const document = main !== undefined
-    const asksToOpen = this.deps.askForeign()
+    const asks = this.deps.asks()
     const sends = (document || paused.resourceType === 'Document' || paused.resourceType === 'XHR' || paused.resourceType === 'Fetch') && isSending(method, postData)
     if (document) {
       const { tab } = main
       // Nobody's window: no session can see it, so nobody can be asked for it.
       if (tab === undefined) return false
-      if (place === 'foreign' && !this.opened(tab, url) && asksToOpen) {
+      if (place === 'foreign' && !this.opened(tab, url) && asks.open) {
         const step = agentStep(tab, this.deps.now())
         const allowed = await this.ask(tab, 'open', url, { ...(sends && { method }), ...(step?.label !== undefined && { label: step.label }) })
         if (sends && step !== undefined) step.answer = allowed
@@ -428,10 +441,12 @@ export class Gate {
     const step = tab === undefined ? undefined : agentStep(tab, this.deps.now())
     if (tab === undefined || step === undefined || step.answer === true) return true
     if (step.answer === false) return false
+    // The card would name the site it sends to: the project's own needs no yes, whoever's page sends there.
+    if (!asks.send || covers(this.deps.rules().own, url)) return true
     // Nobody was asked about the site a form of an own page takes the tab to.
-    const unasked = document && place === 'foreign' && !asksToOpen
+    const unasked = document && place === 'foreign' && !asks.open
     if (!unasked && (await this.deps.addresses.placeOf(senderOf(paused.request.headers, tab, url), this.deps.rules())) === 'free') return true
-    if (!asksToOpen && paused.resourceType !== 'Document' && !(await this.atHome(paused.request.headers, tab, step, url))) return true
+    if (!asks.open && paused.resourceType !== 'Document' && !(await this.atHome(paused.request.headers, tab, step, url))) return true
     return (step.answer = await this.ask(tab, 'send', url, { method, ...(step.label !== undefined && { label: step.label }) }))
   }
 
@@ -461,12 +476,12 @@ export class Gate {
     const key = more.secret === undefined ? `${kind}|${site}` : `${kind}|${more.origin}|${more.secret}`
     const asked = tab.asking.get(key)
     if (asked !== undefined) return asked
-    const mine = this.answered(tab, kind, site, url, more).finally(() => tab.asking.delete(key))
+    const mine = this.asked(tab, kind, site, url, more).finally(() => tab.asking.delete(key))
     tab.asking.set(key, mine)
     return mine
   }
 
-  private async answered(tab: GateTab, kind: ConsentCard['kind'], site: string, url: string, given: More): Promise<boolean> {
+  private async asked(tab: GateTab, kind: ConsentCard['kind'], site: string, url: string, given: More): Promise<boolean> {
     const more = { ...given, ...(given.label !== undefined && { label: this.deps.scrub(given.label) }) }
     const what = {
       secret: `typing the secret ${more.secret} on ${more.origin}`,

@@ -17,7 +17,9 @@ import { MoreMenu, type MoreItem } from '../ui/MoreMenu.js'
 import { AskPanel } from './AskPanel.js'
 import type { AskAnswers } from '../../../src/sessions/ask.js'
 import { askAnswers, decisionOf, NO_PICK, permissionAnswer, pickAnswer, type Pick } from './askPick.js'
-import { ConsentBanner } from './ConsentBanner.js'
+import { ownerKey } from './ChatMini.js'
+import { useConsentShown } from './consentPlace.js'
+import { ConsentSpot } from './ConsentSpot.js'
 import { PermissionBanner } from './PermissionBanner.js'
 import { SecretBanner } from './SecretBanner.js'
 import { SiteHintBanner } from './SiteHintBanner.js'
@@ -198,7 +200,8 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const { state, query, deliver } = useLive()
   const mail = chat.sessionId === null ? undefined : state?.mailbox[chat.sessionId]
   const secret = state?.secretRequests?.find((card) => card.chat === chat.id)
-  const consent = state?.browserConsents?.find((card) => card.chat === chat.id)
+  const owner = ownerKey({ project: chat.project, task: null, chat: chat.id })
+  const consent = useConsentShown(owner)
   const { text, message, blocks, files, outgoing, setText, setFiles, keepBlock, dropBlock, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
@@ -323,7 +326,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
         )}
       </FoldPresence>
       <FoldPresence className="chat__ask">{secret !== undefined && <SecretBanner key={secret.id} card={secret} />}</FoldPresence>
-      <FoldPresence className="chat__ask">{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
+      <ConsentSpot owner={owner} shown={consent} />
       <FoldPresence className="chat__banner">
         {failure && (
           <ComposerBanner tone="error" onClose={dismissFailure}>
@@ -348,7 +351,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           </ComposerBanner>
         )}
       </FoldPresence>
-      <SiteHintBanner hint={siteHint} waits={ask !== null || secret !== undefined || consent !== undefined || failure !== undefined || cutOffShown} />
+      <SiteHintBanner hint={siteHint} waits={ask !== null || secret !== undefined || consent !== null || failure !== undefined || cutOffShown} />
       {!asking && (
         <ComposerBox
           project={chat.project}

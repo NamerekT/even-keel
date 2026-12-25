@@ -244,6 +244,10 @@ export interface SharedForm {
   browserRisky: string[]
   /** A foreign site waits for a person's yes before the sessions' browser opens it (BTN-2447); off by default. */
   browserAskForeign: boolean
+  /** The other questions of the sessions' browser on a foreign site (BTN-2448); on by default: a button by `browserRisky`, what is sent, files. */
+  browserAskRisky: boolean
+  browserAskSend: boolean
+  browserAskFiles: boolean
   cacheTtl: CacheTtl | null
   /** For every project without its own (BTN-255); `false` — no handoffs by context size. */
   contextHandoffs: boolean

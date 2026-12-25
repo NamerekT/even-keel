@@ -68,7 +68,7 @@ const does = (step: () => unknown) => act(async () => void (await step()))
 const find = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)
 const button = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent === name || each.getAttribute('aria-label') === name)
 const press = (name: string) => does(() => button(name)!.click())
-const snapshot = { state: null, link: 'live' }
+let snapshot: { state: unknown; link: string }
 const source = { subscribe: () => () => {}, snapshot: () => snapshot, sharedUrl: (session: string, tool: string, index: number) => `/files/${session}/${tool}/${index}` } as unknown as LiveSource
 const show = (tab = TAB, at: TabHostState | null = HOST) =>
   act(async () => root.render(createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: at }, createElement(LiveTab, { tab, onClose: () => {}, onTell, onRename })) })))
@@ -83,6 +83,7 @@ const live = async (page: Partial<PageState> = {}) => {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  snapshot = { state: null, link: 'live' }
   watches = []
   measured = []
   for (const each of [open, install, onTell, onRename]) each.mockReset()
@@ -500,6 +501,20 @@ describe('the live tab (BTN-2221)', () => {
     await does(() => last().options.onState({ at: 'lost' }))
     expect(now()).toBe('lost')
     expect(find('canvas')).not.toBeNull()
+  })
+
+  it('says that the agent waits for an answer, a secret too, while the line is there', async () => {
+    const card = { id: 'c-1', project: 'ABC', task: 'ABC-5', chat: null, tab: 'main', site: 'shop.example.com', kind: 'secret', address: 'https://shop.example.com/login' }
+    snapshot = { state: { browserConsents: [card] }, link: 'live' }
+    await show()
+    await live({ driver: 'agent' })
+    expect(find('.live-foot')?.dataset.now).toBe('asks')
+    expect(find('.live-foot')?.textContent).toContain('The agent waits for your answer')
+    await does(() => last().options.onState({ at: 'lost' }))
+    expect(find('.live-foot')?.dataset.now).toBe('lost')
+    await show({ ...TAB, ref: 'second' })
+    await live({ driver: 'agent' })
+    expect(find('.live-foot')?.dataset.now).toBe('agent')
   })
 
   it("draws the agent's cursor with what it does, never while the person drives", async () => {

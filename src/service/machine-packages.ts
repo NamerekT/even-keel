@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { sessionBase } from '../agent/env.js'
-import { Addresses } from '../browser/addresses.js'
+import { Addresses, thisMachine } from '../browser/addresses.js'
+import { asksOf } from '../browser/asks.js'
 import { Browsers, type Caller } from '../browser/host.js'
 import { serveLocal } from '../browser/local-door.js'
 import { DEFAULT_RISKY } from '../browser/risky.js'
@@ -38,8 +39,9 @@ export function keelUrls({ allowedHosts, machinesAddress }: Pick<EvenKeelConfig,
 
 export function wireMachinePackages(ctx: MachineContext): Packages {
   const baseEnv = () => sessionBase(process.env, ctx.packages.keyNames(), ctx.envFile.own())
+  const ports = () => [ctx.listen.port, ctx.mcpPort, machinesPortOf(process.env)]
   const addresses = new Addresses({
-    ports: () => [ctx.listen.port, ctx.mcpPort, machinesPortOf(process.env)],
+    ports,
     urls: () => keelUrls(ctx.configStore.current, [ctx.listen.port, listenOf(process.env).port, machinesPortOf(process.env)]),
   })
   const folder = (caller: Caller) => folderOf(ctx.sessions, caller)
@@ -54,8 +56,8 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     addresses,
     shownElsewhere: () => road.callers(),
     rules: (project) => ctx.configStore.current.settings[project]?.browser ?? { own: [], allowed: [] },
-    // A hub of an earlier version sends neither.
-    askForeign: () => ctx.configStore.current.browserAskForeign === true,
+    asks: () => asksOf(ctx.configStore.current),
+    // A hub of an earlier version sends none.
     risky: () => ctx.configStore.current.browserRisky ?? DEFAULT_RISKY,
     unattended: () => ctx.brief.unattended,
     secret: ({ project, task, chat }, name, origin) => {
@@ -67,7 +69,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
   let throughHub: BrowserRoadDeps['app'] | undefined
   const road = new BrowserRoad({
     local: new BrowserMcp(browsers, installed(root).version),
-    app: async (ask) => throughHub?.(ask),
+    app: async (ask) => throughHub?.({ ...ask, here: { hosts: thisMachine(), ports: ports() } }),
     leave: (tab) => browsers.leave(tab),
     openFor: (tab, url) => browsers.openFor(tab, url),
     folder,

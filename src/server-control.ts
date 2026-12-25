@@ -336,6 +336,10 @@ export interface AskedSecretsControl {
 /** What the sessions' browsers wait for a person's yes to (BTN-2209): the chat's banner answers a card. */
 export interface ConsentsControl {
   answer(id: string, answer: ConsentAnswer): Promise<void>
+  /** The card's site joins the project's own ones, and the card has its yes (BTN-2448). */
+  own(id: string): Promise<void>
+  /** Takes the site off them again. */
+  askAgain(project: string, site: string): void
 }
 
 /** Where Tally writes (BTN-247): the page's stats setup and the stats settings. */

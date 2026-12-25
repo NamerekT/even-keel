@@ -12,8 +12,8 @@ import { FoldPresence } from '../ui/Fold.js'
 import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PhotoIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
-import { ConsentBanner } from './ConsentBanner.js'
-import { ownerKey } from './ChatMini.js'
+import { useConsentShown, useTabAsks } from './consentPlace.js'
+import { ConsentSpot } from './ConsentSpot.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
 import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile, type FileLook } from './FileTab.js'
@@ -288,7 +288,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   /** A tab of the app with no page yet. */
   const blank = app !== null && (page === null || (page.url === '' && !page.loading))
   const picturing = { onInput: input, onKeys: setKeys, handle: pictureRef, mode, marks, under, onPick, onMark, onPoint, onMoved }
-  const consent = shows ? state?.browserConsents?.find((card) => card.tab === tab.ref && ownerKey(card) === host.chat) : undefined
+  const consent = useConsentShown(host.chat, tab.ref)
+  const asks = useTabAsks(host.chat, tab.ref)
   return (
     <TabFrame
       // The source has a frame of its own over the picture, which must stay as it is: a new one is blank until the page changes.
@@ -325,7 +326,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         />
       }
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
-      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
         {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={appId} shows={!blank} {...picturing} />}
@@ -337,7 +338,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
               </Band>
             )}
           </FoldPresence>
-          <FoldPresence>{consent !== undefined && <ConsentBanner key={consent.id} card={consent} />}</FoldPresence>
+          <ConsentSpot owner={host.chat} shown={shows ? consent : null} onTab />
           <FoldPresence>
             {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
           </FoldPresence>
@@ -561,6 +562,8 @@ function AddressField({ address, onGo }: { address: string; onGo: (url: string) 
 interface FootProps {
   page: PageState | null
   lost: boolean
+  /** The agent waits for a person's yes in it, wherever the card is. */
+  asks: boolean
   /** A tab of the desktop app: nobody but the person drives it. */
   own: boolean
   keys: boolean
@@ -571,10 +574,10 @@ interface FootProps {
 }
 
 /** Who drives the tab now, the size the page has, and the files it gave. Without a page it keeps its place: the picture's box must not change with it. */
-function Foot({ page, lost, own, keys, size, files, session, tab }: FootProps) {
+function Foot({ page, lost, asks, own, keys, size, files, session, tab }: FootProps) {
   const words = t.session.chat.live
   const driver = page?.driver ?? null
-  const now = lost ? 'lost' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
+  const now = lost ? 'lost' : asks ? 'asks' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
   return (
     <>
       <SavedFiles files={files?.saved ?? []} session={session} tab={tab} />

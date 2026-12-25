@@ -73,6 +73,7 @@ export async function wireConfigStore(ctx: HostingContext): Promise<ConfigStore>
       ctx.dispatcher.setTrimTools(ctx.configStore.current.trimTools)
       for (const [project, tasks] of ctx.tasksByProject) ctx.dispatcher.setTasks(project, tasks)
       ctx.dispatcher.check()
+      ctx.machineLink.browserRules()
       ctx.updates.configChanged()
       void ctx.applyTally()
       void ctx.machineLink.network.apply()

@@ -1,4 +1,5 @@
 import type { AppAnswer, AppAsk, AppMove, AppRules } from '../browser/app-call.js'
+import { asksOf } from '../browser/asks.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { BrowserRoadDeps } from '../browser/road.js'
 import { DEFAULT_RISKY } from '../browser/risky.js'
@@ -58,6 +59,7 @@ export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], log: (li
       const config = ctx.configStore.current
       return {
         rules: config.settings[project]?.browser ?? { own: [], allowed: [] },
+        asks: asksOf(config),
         askForeign: config.browserAskForeign === true,
         risky: config.browserRisky ?? DEFAULT_RISKY,
         unattended: ctx.dispatcher.state.unattended,

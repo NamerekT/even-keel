@@ -72,6 +72,16 @@ describe('lets (BTN-2299)', () => {
     }
   })
 
+  it("turns the browser's questions off only for whoever may change what they are kept in", async () => {
+    const found = places({ consent: { w1: ['a'] } })
+    for (const role of ['lead', 'participant'] as const) {
+      expect(await ask(member({ a: role }), 'POST', '/api/consent/answer', { id: 'w1' }, found), role).toBe(true)
+      expect(await ask(member({ a: role }), 'POST', '/api/consent/ownSite', { id: 'w1' }, found), role).toBe(role === 'lead')
+      expect(await ask(member({ a: role }), 'POST', '/api/consent/askAgain', { project: 'a', site: 'example.com' }, found), role).toBe(role === 'lead')
+      expect(await ask(member({ a: role }), 'POST', '/api/settings', {}, found), role).toBe(false)
+    }
+  })
+
   it('asks for the action in every project the thing may be of: two projects may share a key', async () => {
     const found = places({ task: { 'ABC-1': ['a', 'b'] } })
     expect(await ask(member({ a: 'lead', b: 'viewer' }), 'POST', '/api/task/ready', { task: 'ABC-1' }, found)).toBe(false)

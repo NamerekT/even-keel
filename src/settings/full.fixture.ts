@@ -30,7 +30,7 @@ export const FULL = {
   language: 'ru',
   promptLanguage: 'en',
   hiddenSkills: ['loop', ' simplify '],
-  browser: { risky: ['pay', ' удал* ', ''], askForeign: true },
+  browser: { risky: ['pay', ' удал* ', ''], askForeign: true, askRisky: false, askSend: false, askFiles: false },
   protection: { disabled: ['deleteGithub', 'deleteJira'], claude: ['Write(.env)'], codex: [['terraform', 'destroy']], copilot: ['write(.env)'], opencode: ['terraform destroy*'] },
   cacheTtl: '1h',
   cacheTrial: true,

@@ -746,6 +746,16 @@ describe('Even Keel HTTP server', () => {
     expect(calls).toHaveLength(3)
   })
 
+  it("takes a card's site into the project's own and off them again (BTN-2448)", async () => {
+    expect((await post('/api/consent/ownSite', { id: 'c1' })).status).toBe(200)
+    expect((await post('/api/consent/askAgain', { project: 'ABC', site: 'example.com:8443' })).status).toBe(200)
+    expect(calls).toEqual([['consentOwn', 'c1'], ['consentAskAgain', 'ABC', 'example.com:8443']])
+    expect((await post('/api/consent/ownSite', {})).status).toBe(400)
+    expect((await post('/api/consent/askAgain', { project: 'ABC' })).status).toBe(400)
+    expect((await post('/api/consent/askAgain', { site: 'example.com' })).status).toBe(400)
+    expect(calls).toHaveLength(2)
+  })
+
   it('writes several credentials at once, null removing one', async () => {
     await post('/api/secrets/update', { values: { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_MODEL: null } })
     expect(calls).toEqual([['secretUpdate', { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_MODEL: null }]])

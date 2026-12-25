@@ -1167,7 +1167,7 @@ export const noticesRu: NoticeTexts = {
   'eventLog.secret': (p) => (p.chat === undefined ? `ждёт секрет ${p.secret}` : `${p.chatName === undefined ? 'чат' : `чат «${p.chatName}»`} ждёт секрет ${p.secret}`),
   'eventLog.consent': (p) => `${p.chat === undefined ? '' : p.chatName === undefined ? 'чат ' : `чат «${p.chatName}» `}ждёт вашего согласия: ${consentAct(p)}`,
   'eventLog.consentAnswered': (p) =>
-    `${p.chat === undefined ? '' : p.chatName === undefined ? 'чату ' : `чату «${p.chatName}» `}${p.answer === 'deny' ? 'нельзя' : 'можно'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', как и всему проекту с этого момента' : ''}`,
+    `${p.chat === undefined ? '' : p.chatName === undefined ? 'чату ' : `чату «${p.chatName}» `}${p.answer === 'deny' ? 'нельзя' : 'можно'} ${consentAct(p)}${p.answer === 'project' && p.kind !== 'secret' ? ', как и всему проекту с этого момента' : p.answer === 'own' ? `, и дальше сессии проекта делают на ${p.site} всё без вопросов` : p.answer === 'off' ? ': настройки больше не спрашивают' : ''}`,
   'eventLog.conflict': (p) => `перенос в ${p.into} упёрся в конфликт`,
   'eventLog.uncommitted': (p) => `работа сделана, но не закоммичена, в ${p.path}`,
   'eventLog.unmerged': (p) => `работа закоммичена, но не влита, в ${p.path}`,

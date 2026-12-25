@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RISKY } from './browser/risky.js'
-import { formsOf, withAllowedSite, withProjectForm, withSharedForm } from './config-form.js'
+import { formsOf, withAllowedSite, withOwnSite, withProjectForm, withSharedForm } from './config-form.js'
 import { parseConfig } from './config.js'
 
 const entry = { id: 'id-abc', key: 'ABC', tracker: 'builtin', repo: 'C:/example' }
@@ -33,6 +33,35 @@ describe('a site allowed from the card', () => {
     expect(formOf(once).browser).toEqual({ own: [], allowed: ['docs.example.com'] })
     expect(withAllowedSite(once, entry.id, 'docs.example.com')).toEqual(once)
     expect(formOf(withAllowedSite(once, entry.id, 'example.org')).browser?.allowed).toEqual(['docs.example.com', 'example.org'])
+  })
+})
+
+describe('a site made its own from the card, and taken off again', () => {
+  it('goes to the own ones once, and leaves no key with the last of them', () => {
+    const raw = { projects: [{ ...entry, browser: { allowed: ['docs.example.com'] } }] }
+    const once = withOwnSite(raw, entry.id, 'example.org:8443', true)
+    expect(formOf(once).browser).toEqual({ own: ['example.org:8443'], allowed: ['docs.example.com'] })
+    expect(withOwnSite(once, entry.id, 'example.org:8443', true)).toEqual(once)
+    expect(withOwnSite(once, entry.id, 'example.org', false)).toEqual(once)
+    expect(withOwnSite(once, entry.id, 'example.org:8443', false)).toEqual(raw)
+    const two = withOwnSite(once, entry.id, 'a.example.com', true)
+    expect(formOf(withOwnSite(two, entry.id, 'example.org:8443', false)).browser?.own).toEqual(['a.example.com'])
+  })
+})
+
+describe.each([
+  ['browserAskRisky', 'askRisky'],
+  ['browserAskSend', 'askSend'],
+  ['browserAskFiles', 'askFiles'],
+] as const)('%s in the shared form', (field, key) => {
+  it('is on, is written when turned off, and leaves no key when on again', () => {
+    const raw = { projects: [], browser: { risky: ['pay'] } }
+    const base = sharedOf(raw)
+    expect(base[field]).toBe(true)
+    const next = withSharedForm(raw, { ...base, [field]: false }, base)
+    expect(next.browser).toEqual({ risky: ['pay'], [key]: false })
+    expect(sharedOf(next)[field]).toBe(false)
+    expect(withSharedForm(next, base, sharedOf(next)).browser).toEqual({ risky: ['pay'] })
   })
 })
 

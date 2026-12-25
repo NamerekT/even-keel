@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Addresses } from './addresses.js'
+import type { Asks } from './asks.js'
 import type { ConsentAnswer, ConsentCard } from './consents.js'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { casesOf } from './grid.js'
@@ -44,7 +45,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
   let now: number
   let live: Set<string>
   let rules: SiteRules
-  let askForeign: boolean
+  let asks: Asks
   let unattended: boolean
   let browsers: Browsers
   let posts: string[]
@@ -55,7 +56,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
       // Every site of a test is on loopback: the foreign one is foreign by its port.
       addresses: { placeOf: async (url, { own: sites }) => (new URL(url).port === new URL(foreign.origin).port && !covers(sites, url) ? 'foreign' : 'free') },
       rules: () => rules,
-      askForeign: () => askForeign,
+      asks: () => asks,
       risky: () => DEFAULT_RISKY,
       unattended: () => unattended,
       dir,
@@ -107,7 +108,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
     now = 1_000_000
     live = new Set(['ABC-1', 'chat-1'])
     rules = { own: [], allowed: [] }
-    askForeign = true
+    asks = { open: true, press: true, send: true, file: true }
     unattended = false
     posts = []
     browsers = make()
@@ -243,7 +244,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
   })
 
   it.each([true, false])("never opens Even Keel's own address, whatever the machine is called in it, with the question on: %s", async (on) => {
-    askForeign = on
+    asks.open = on
     const port = Number(new URL(foreign.origin).port)
     const keel = await site({ '/': (_req, res) => res.writeHead(302, { location: `http://keel.localhost:${port}/` }).end() })
     await browsers.close()
@@ -315,7 +316,7 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
   })
 
   describe('with the question about foreign sites off', () => {
-    beforeEach(() => void (askForeign = false))
+    beforeEach(() => void (asks.open = false))
     const none = () => expect(browsers.consents.cards()).toEqual([])
     const port = () => new URL(foreign.origin).port
 
@@ -404,14 +405,94 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
 
     it('asks again in an open tab as soon as it is on, and stops as soon as it is off', async () => {
       await browsers.open(TASK, 'main', `${foreign.origin}/`)
-      askForeign = true
+      asks.open = true
       const next = act(TASK, { do: 'click', on: 'text=Next page' })
       expect((await answer('deny')).kind).toBe('open')
       expect((await next).failed).toBe(true)
-      askForeign = false
+      asks.open = false
       expect((await act(TASK, { do: 'click', on: 'text=Next page' })).text).toContain('heading "Next"')
       none()
     })
+  })
+
+  describe('with a question off', () => {
+    const none = () => expect(browsers.consents.cards()).toEqual([])
+    const grid = (url: string, ...steps: unknown[]) => browsers.grid(TASK, { url, cases: casesOf([{}]), steps: stepsOf(steps) })
+
+    it('about the buttons, one is pressed and what it sends goes, and a button without a word still asks', async () => {
+      asks = { ...asks, open: false, press: false }
+      await browsers.open(TASK, 'main', `${foreign.origin}/shop`)
+      expect((await act(TASK, { do: 'click', on: '#pay' })).text).toContain('sent /buy')
+      none()
+      const bare = act(TASK, { do: 'click', on: '#bare' })
+      expect((await answer('deny')).kind).toBe('send')
+      expect((await bare).failed).toBe(true)
+      expect(posts).toEqual(['/buy'])
+    })
+
+    it('about sending, a nameless button and a form send, and a word still asks', async () => {
+      asks = { ...asks, open: false, send: false }
+      await browsers.open(TASK, 'main', `${foreign.origin}/shop`)
+      expect((await act(TASK, { do: 'click', on: '#twice' })).text).toContain('sent /two')
+      none()
+      const pay = act(TASK, { do: 'click', on: '#pay' })
+      expect((await answer('deny')).kind).toBe('press')
+      expect((await pay).failed).toBe(true)
+      await browsers.open(TASK, 'main', `${own.origin}/hands`)
+      expect((await act(TASK, { do: 'click', on: 'text=Go on' })).text).toContain('heading "Ordered"')
+      expect(posts).toEqual(['/one', '/two', '/ordered'])
+      none()
+    })
+
+    it('about sending, a site that was not let open still gets nothing', async () => {
+      asks.send = false
+      await browsers.open(TASK, 'main', `${own.origin}/hands`)
+      const pressed = act(TASK, { do: 'click', on: 'text=Go on' })
+      expect(await answer('deny')).toMatchObject({ kind: 'open', method: 'POST' })
+      expect((await pressed).failed).toBe(true)
+      expect(posts).toEqual([])
+    })
+
+    it('nothing of it is refused unattended or in a grid', async () => {
+      asks = { open: false, press: false, send: false, file: false }
+      unattended = true
+      await browsers.open(TASK, 'main', `${foreign.origin}/shop`)
+      expect((await act(TASK, { do: 'click', on: '#pay' })).text).toContain('sent /buy')
+      expect((await act(TASK, { do: 'click', on: '#bare' })).text).toContain('sent /bare')
+      for (const on of ['#pay', '#bare']) expect((await grid(`${foreign.origin}/shop`, { do: 'click', on })).text).not.toContain('asks nobody')
+      expect(posts).toEqual(['/buy', '/bare', '/buy', '/bare'])
+      none()
+    })
+
+    it('applies to a tab that is open, both ways', async () => {
+      await openForeign(TASK, '/shop')
+      asks.press = false
+      expect((await act(TASK, { do: 'click', on: '#pay' })).text).toContain('sent /buy')
+      asks.press = true
+      const pay = act(TASK, { do: 'click', on: '#pay' })
+      await answer('deny')
+      expect((await pay).failed).toBe(true)
+    })
+  })
+
+  it("sends to the project's own site without a yes from a foreign page too", async () => {
+    asks.open = false
+    const { port } = new URL(foreign.origin)
+    await browsers.open(TASK, 'main', `http://web.example.localhost:${port}/calls?${encodeURIComponent(`http://rest.example.localhost:${port}/bare`)}`)
+    rules = { own: [`rest.example.localhost:${port}`], allowed: [] }
+    expect((await act(TASK, { do: 'click', on: '#call' })).text).toContain('called')
+    expect(posts).toEqual(['/bare'])
+    expect(browsers.consents.cards()).toEqual([])
+  })
+
+  it('tells the addresses where each page came from, one of a grid too, and nothing of what the pages load', async () => {
+    await browsers.close()
+    const met: string[] = []
+    browsers = make({ addresses: { placeOf: async () => 'free', met: (url, ip) => void met.push(`${new URL(url).pathname} ${ip}`) } })
+    await browsers.open(TASK, 'main', `${foreign.origin}/loads`)
+    await vi.waitFor(() => expect(posts).toEqual(['/beacon']))
+    await browsers.grid(TASK, { url: `${own.origin}/`, cases: casesOf([{}]), steps: [] })
+    await vi.waitFor(() => expect([...new Set(met)]).toEqual(['/loads 127.0.0.1', '/ 127.0.0.1']))
   })
 
   it('asks for what starts a movement', async () => {

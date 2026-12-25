@@ -4,7 +4,8 @@ import { basename, extname, join } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
 import { fail, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
-import type { Addresses } from './addresses.js'
+import type { Places } from './addresses.js'
+import type { Asks } from './asks.js'
 import { Consents } from './consents.js'
 import { watchDownloads, type DownloadWatch } from './downloads.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
@@ -65,10 +66,10 @@ export interface BrowsersDeps {
   /** `problem()` or the consents changed. */
   onChange: () => void
   /** What a page may open and send without a person (`docs/browser/consent.md`); read at every request. */
-  addresses: Pick<Addresses, 'placeOf'>
+  addresses: Places
   rules: (project: string) => SiteRules
-  /** A foreign site waits for a yes before it opens; off — it opens as in any browser. */
-  askForeign: () => boolean
+  /** What waits for a yes at all, by its kind. */
+  asks: () => Asks
   /** The words on a button that wait for a yes. */
   risky: () => readonly string[]
   /** The chain runs without a person: a task's session is refused at once. */
@@ -581,7 +582,7 @@ export class Browsers {
     const downloadsPath = join(this.filesOf(project), 'downloads')
     mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
     const context = given === undefined ? await this.launcher.launch(profile, executable, downloadsPath) : await given(project, downloadsPath)
-    const { addresses, rules, askForeign, risky, unattended, secret } = this.deps
+    const { addresses, rules, asks, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
     let downloads: DownloadWatch
@@ -589,7 +590,7 @@ export class Browsers {
       const longest = this.deps.messageLimit ?? LIMITS.message
       if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
       downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
-      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), askForeign, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
+      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
       // A browser nobody watches opens nothing.
       await within(context.close().catch(() => {}), CLOSE_MS)

@@ -97,6 +97,8 @@ import { poolShown } from './ProjectMachinesTab.js'
 import './settings.css'
 
 const SCOPE = SHARED_SCOPE
+/** Of the button words, before "N more". */
+const WORDS_SHOWN = 16
 
 export function SharedSettings({ state }: { state: EvenKeelState }) {
   const { config, configError } = state
@@ -260,6 +262,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const kinds = draft.edit.kinds as readonly CiKind[]
   const unguarded = !(draft.edit.guard as boolean)
   const handoffsOff = !(draft.edit.contextHandoffs as boolean)
+  const anyButton = !(draft.edit.browserAskRisky as boolean)
   const launchAccount = text(`accounts.${text('provider')}`)
   const launchForm = { provider: text('provider'), profile: text('profile') || null, accounts: providerMap('accounts', draft.edit) }
   const launchError = keysOf('launch').map(errorOf).find((error) => error !== null) ?? null
@@ -472,22 +475,30 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             <HiddenSkills state={state} value={text('hiddenSkills')} invalid={errorOf('hiddenSkills') !== null} onChange={(value) => edit('hiddenSkills', value)} />
             <FieldNote error={errorOf('hiddenSkills')} />
           </div>
+        </Section>
+        <Section title={t.shared.sections.browser} hint={t.shared.browserHint}>
           {check('browserAskForeign', t.shared.browserAskForeign, t.shared.browserAskForeignHint)}
-          <div className={marks.box('browserRisky')}>
-            <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} count={tagsOf(text('browserRisky')).length} mark={marks.note('browserRisky')} />
-            <TagList
-              field="browserRisky"
-              label={t.shared.browserRisky}
-              value={text('browserRisky')}
-              add={t.shared.browserRiskyAdd}
-              empty={t.shared.browserRiskyEmpty}
-              factory={DEFAULT_RISKY}
-              finds={(word, label) => isRisky(label, [word])}
-              invalid={errorOf('browserRisky') !== null}
-              onChange={(value) => edit('browserRisky', value)}
-            />
-            <FieldNote error={errorOf('browserRisky')} />
+          {check('browserAskRisky', t.shared.browserAskRisky, t.shared.browserAskRiskyHint)}
+          <div className={anyButton ? 'settings__nested settings__guarded settings__guarded--off' : 'settings__nested settings__guarded'} inert={anyButton}>
+            <div className={marks.box('browserRisky')}>
+              <FieldHead label={t.shared.browserRisky} hint={t.shared.browserRiskyHint} count={tagsOf(text('browserRisky')).length} mark={marks.note('browserRisky')} />
+              <TagList
+                field="browserRisky"
+                label={t.shared.browserRisky}
+                value={text('browserRisky')}
+                add={t.shared.browserRiskyAdd}
+                empty={t.shared.browserRiskyEmpty}
+                factory={DEFAULT_RISKY}
+                finds={(word, label) => isRisky(label, [word])}
+                first={WORDS_SHOWN}
+                invalid={errorOf('browserRisky') !== null}
+                onChange={(value) => edit('browserRisky', value)}
+              />
+              <FieldNote error={errorOf('browserRisky')} />
+            </div>
           </div>
+          {check('browserAskSend', t.shared.browserAskSend, t.shared.browserAskSendHint)}
+          {check('browserAskFiles', t.shared.browserAskFiles, t.shared.browserAskFilesHint)}
         </Section>
         <SharedRuleFiles />
         <ProtectionSettings value={text('protection')} onChange={value => edit('protection', value)} error={errorOf('protection')} />

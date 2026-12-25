@@ -35,6 +35,15 @@ const SHARED: Partial<Record<Notice['code'], string>> = {
   'config.checkpointTokens': 'checkpointTokens',
 }
 
+/** The shared keys of `browser`; the rest of it is a project's. */
+const BROWSER_SHARED: Record<string, string> = {
+  askForeign: 'browserAskForeign',
+  askRisky: 'browserAskRisky',
+  askSend: 'browserAskSend',
+  askFiles: 'browserAskFiles',
+  risky: 'browserRisky',
+}
+
 /** Where a config error belongs; `null` — no field of the settings, the banner alone shows it. `trackerKeys` — the project keys of the trackers (`github`, `linear`). */
 export function fieldOf(notice: Notice, trackerKeys: string[]): FieldError | null {
   const params = notice.params as Record<string, unknown>
@@ -58,7 +67,8 @@ export function fieldOf(notice: Notice, trackerKeys: string[]): FieldError | nul
   if (head === 'chain') return { project, field: `chain.${RULES.includes(String(params.key)) ? params.key : 'active'}` }
   if (head === 'commands') return { project, field: sub === 'check' || sub === 'afterGreen' ? sub : 'beforeStart' }
   if (head === 'ci') return { project, field: 'ci' }
-  if (head === 'browser' && sub === 'askForeign') return { project, field: 'browserAskForeign' }
+  const asked = head === 'browser' && sub !== undefined ? BROWSER_SHARED[sub] : undefined
+  if (asked !== undefined) return { project, field: asked }
   if (head === 'browser') return { project, field: sub === 'allowed' ? 'browserAllowed' : 'browserOwn' }
   if (head === 'stats' && sub === 'checkpointShares') return { project, field: 'checkpointShares' }
   const providers = head === undefined ? undefined : BY_PROVIDER[head]

@@ -1,4 +1,5 @@
 import { chatKey } from './app-name.js'
+import type { Asks } from './asks.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 import type { ConsentAnswer, ConsentCard } from './consents.js'
 import type { Caller } from './host.js'
@@ -27,8 +28,18 @@ export interface CallFile {
 /** Where the agent wants a new tab: `any` — Even Keel decides; `known` — the tab lives in the app already. */
 export type AppWant = 'app' | 'any' | 'known'
 
+/** The session's machine, for an app that stands on another computer: what `localhost` and the machine's own addresses are. */
+export interface AppHere {
+  /** `thisMachine` there. */
+  hosts: readonly string[]
+  /** Even Keel's own ports there. */
+  ports: readonly number[]
+}
+
 /** A machine's request to the hub. */
 export interface AppAsk {
+  /** A machine of an earlier version sends none. */
+  here?: AppHere
   scope: TasksScope
   message: Message
   want: AppWant
@@ -40,6 +51,7 @@ export interface AppAsk {
  * not as the answer of the hub's command: that one is written to the machine's disk, and the sign-in must not be.
  */
 export interface AppMove {
+  here?: AppHere
   app: string
   scope: TasksScope
   name: string
@@ -73,7 +85,9 @@ export interface AppPresence {
 /** What the hub knows of a call's project that the app's browser needs. */
 export interface AppRules {
   rules: SiteRules
-  /** A hub of an earlier version sends none: off, as the default. */
+  /** What waits for a yes. A hub of an earlier version sends none: opening by `askForeign`, the rest asks. */
+  asks?: Asks
+  /** For an app of an earlier version. */
   askForeign?: boolean
   risky: readonly string[]
   unattended: boolean
@@ -86,8 +100,10 @@ export type AppDown =
   /** `fresh` — the hub knows nothing of this app's tabs of sessions: they are over. */
   | { kind: 'hello'; fresh: boolean }
   | { kind: 'ping' }
-  | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[] } & AppRules)
-  | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab } & AppRules)
+  | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[]; here?: AppHere } & AppRules)
+  | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab; here?: AppHere } & AppRules)
+  /** The settings changed while the app has tabs of the project's sessions there. */
+  | ({ kind: 'rules'; machine: string; project: string } & AppRules)
   /** The person closes the tab from elsewhere; the agent hears of it from the app at its next call. */
   | { kind: 'close'; machine: string; scope: TasksScope; name: string }
   | { kind: 'consent'; id: string; answer: ConsentAnswer }

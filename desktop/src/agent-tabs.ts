@@ -3,9 +3,10 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { BrowserContext } from 'playwright-core'
-import { Addresses, isLoopbackAddress } from '../../src/browser/addresses.js'
-import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppDown, type AppRules, type AppUp, type CallFile, type Message } from '../../src/browser/app-call.js'
+import { Addresses, isLoopbackAddress, isLoopbackIp, thisMachine, type Places } from '../../src/browser/addresses.js'
+import { callerKey, callerOfScope, CARRIED_LIMIT, textOfReply, toolReply, withTexts, type AppDown, type AppHere, type AppRules, type AppUp, type CallFile, type Message } from '../../src/browser/app-call.js'
 import { agentTabId } from '../../src/browser/app-name.js'
+import { asksOf } from '../../src/browser/asks.js'
 import { isInside } from '../../src/browser/folder.js'
 import { Browsers, type Caller } from '../../src/browser/host.js'
 import type { OwnerTabs } from '../../src/browser/owner-tabs.js'
@@ -57,6 +58,7 @@ interface Machine {
   browsers: Browsers
   mcp: BrowserMcp
   rules: Map<string, AppRules>
+  here: AppHere | undefined
   callers: Map<string, Whose>
 }
 
@@ -71,11 +73,23 @@ interface Whose {
 
 /**
  * What a tab of the app never opens: Even Keel itself, and what the proxy does not lead to the session's machine. The app
- * would open its own computer there, and `localhost` is a free address to the agent.
+ * would open its own computer there, and `localhost` is a free address to the agent. `here` — the session's machine: its
+ * addresses are free too, but not one that is this computer's as well, as a container bridge's, unless they are one.
  */
-export function appAddresses(closed: () => readonly string[]): Pick<Addresses, 'placeOf'> {
-  const addresses = new Addresses({ ports: () => [], urls: closed })
+export function appAddresses(closed: () => readonly string[], here: () => AppHere | undefined = () => undefined, mine: () => readonly string[] = thisMachine): Places {
+  const isSame = (): boolean => {
+    const own = mine()
+    const hosts = here()?.hosts ?? []
+    return own.length > 0 && own[0] === hosts[0] && own.slice(1).some((ip) => hosts.includes(ip))
+  }
+  const addresses = new Addresses({
+    ports: () => here()?.ports ?? [],
+    urls: closed,
+    here: () => here()?.hosts ?? [],
+    elsewhere: (ip) => (isLoopbackIp(ip) || mine().includes(ip)) && !isSame(),
+  })
   return {
+    met: (raw, ip) => addresses.met(raw, ip),
     placeOf: async (raw, rules) => {
       const url = parsed(raw)
       return url !== undefined && url.hostname !== '' && isLoopbackAddress(url) && !isLed(url.hostname) ? 'closed' : addresses.placeOf(raw, rules)
@@ -85,6 +99,12 @@ export function appAddresses(closed: () => readonly string[]): Pick<Addresses, '
 
 /** What Chromium itself takes for this computer, and so gives to the proxy (`<-loopback>`). */
 const isLed = (host: string): boolean => host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)
+
+/** The newest stand last: what is one for all projects is read from there. */
+function keep(rules: Map<string, AppRules>, project: string, given: AppRules): void {
+  rules.delete(project)
+  rules.set(project, given)
+}
 
 /** A name of a folder out of what the hub calls a thing. */
 const folderOf = (name: string): string => createHash('sha256').update(name).digest('hex').slice(0, 16)
@@ -110,6 +130,11 @@ export class AgentTabs {
       case 'call':
       case 'move':
         return void this.work(down)
+      case 'rules': {
+        const rules = this.machines.get(down.machine)?.rules
+        if (rules?.has(down.project) === true) keep(rules, down.project, down)
+        return
+      }
       case 'close':
         return void this.machines.get(down.machine)?.browsers.closeFor({ ...callerOfScope(down.scope), name: down.name }).catch((error: unknown) => this.deps.log(`agent tabs: ${(error as Error).message}`))
       case 'consent':
@@ -141,7 +166,8 @@ export class AgentTabs {
   private async work(down: Work): Promise<void> {
     const machine = this.machineOf(down.machine)
     const caller = callerOfScope(down.scope)
-    machine.rules.set(caller.project, down)
+    keep(machine.rules, caller.project, down)
+    machine.here = down.here
     const whose = this.whoseOf(down.machine, machine, caller)
     whose.calls++
     try {
@@ -209,9 +235,12 @@ export class AgentTabs {
       live: () => undefined,
       log: this.deps.log,
       onChange: () => this.deps.say({ kind: 'cards', cards: [...this.machines.values()].flatMap((each) => each.browsers.consents.cards()) }),
-      addresses: appAddresses(() => [...(this.deps.hub() === null ? [] : [this.deps.hub()!]), ...[...rules.values()].flatMap(({ closed }) => closed)]),
+      addresses: appAddresses(() => [...(this.deps.hub() === null ? [] : [this.deps.hub()!]), ...[...rules.values()].flatMap(({ closed }) => closed)], () => this.machines.get(id)?.here),
       rules: (project) => of(project)?.rules ?? { own: [], allowed: [] },
-      askForeign: () => [...rules.values()].at(-1)?.askForeign === true,
+      asks: () => {
+        const last = [...rules.values()].at(-1)
+        return last?.asks ?? asksOf({ browserAskForeign: last?.askForeign === true })
+      },
       risky: () => [...rules.values()].at(-1)?.risky ?? [],
       unattended: () => [...rules.values()].at(-1)?.unattended ?? false,
       secret: (owner, name, origin) => this.secret(id, owner, name, origin),
@@ -232,7 +261,7 @@ export class AgentTabs {
         this.deps.came({ machine: id, project: caller.project, id: agentTabId(callerKey(caller), tab.name), name: tab.name, tab, tabs, close })
       },
     })
-    const machine: Machine = { browsers, mcp: new BrowserMcp(browsers, this.deps.version), rules, callers }
+    const machine: Machine = { browsers, mcp: new BrowserMcp(browsers, this.deps.version), rules, here: undefined, callers }
     this.machines.set(id, machine)
     return machine
   }

@@ -57,13 +57,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
-    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
     ruleFiles: config.ruleFiles,
     notifications: config.notifications,
@@ -272,10 +272,18 @@ function withEntry(raw: unknown, id: string, edit: (entry: Record<string, unknow
 }
 
 /** The raw config with the site among those the project's sessions open without a question: the card's "Allow for the project" (BTN-2209). */
-export function withAllowedSite(raw: unknown, id: string, site: string): Record<string, unknown> {
+export const withAllowedSite = (raw: unknown, id: string, site: string): Record<string, unknown> => withSite(raw, id, 'allowed', site, true)
+
+/** The raw config with the site among the project's own, or without it: the card's "On this site" and its "Ask again" (BTN-2448). */
+export const withOwnSite = (raw: unknown, id: string, site: string, on: boolean): Record<string, unknown> => withSite(raw, id, 'own', site, on)
+
+function withSite(raw: unknown, id: string, list: 'own' | 'allowed', site: string, on: boolean): Record<string, unknown> {
   return withEntry(raw, id, (entry) => {
-    const allowed = isPlainObject(entry.browser) && Array.isArray(entry.browser.allowed) ? (entry.browser.allowed as unknown[]) : []
-    return allowed.includes(site) ? entry : writeRows(entry, [{ op: 'set', key: 'browser.allowed', project: id, qualifier: '', value: [...allowed, site] }])
+    const sites = isPlainObject(entry.browser) && Array.isArray(entry.browser[list]) ? (entry.browser[list] as unknown[]) : []
+    if (sites.includes(site) === on) return entry
+    const next = on ? [...sites, site] : sites.filter((each) => each !== site)
+    const row = { key: `browser.${list}`, project: id, qualifier: '' }
+    return writeRows(entry, [next.length === 0 ? { op: 'unset', ...row } : { op: 'set', ...row, value: next }])
   })
 }
 
@@ -359,6 +367,9 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('hiddenSkills', 'hiddenSkills', names(form.hiddenSkills)),
     value('browserRisky', 'browser.risky', names(form.browserRisky)),
     value('browserAskForeign', 'browser.askForeign', form.browserAskForeign),
+    value('browserAskRisky', 'browser.askRisky', form.browserAskRisky),
+    value('browserAskSend', 'browser.askSend', form.browserAskSend),
+    value('browserAskFiles', 'browser.askFiles', form.browserAskFiles),
     value('protection', 'protection', form.protection),
     value('cacheTtl', 'cacheTtl', form.cacheTtl),
     value('contextHandoffs', 'contextHandoffs', form.contextHandoffs),

@@ -259,6 +259,10 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     browserRisky: linesOf(body.browserRisky ?? DEFAULT_RISKY, 'browserRisky'),
     // A page from before the switch sends none: off, as the default, so nothing is written.
     browserAskForeign: body.browserAskForeign === undefined ? false : switchOf(body.browserAskForeign, 'browserAskForeign'),
+    // The same for these three: on, as the default.
+    browserAskRisky: body.browserAskRisky === undefined ? true : switchOf(body.browserAskRisky, 'browserAskRisky'),
+    browserAskSend: body.browserAskSend === undefined ? true : switchOf(body.browserAskSend, 'browserAskSend'),
+    browserAskFiles: body.browserAskFiles === undefined ? true : switchOf(body.browserAskFiles, 'browserAskFiles'),
     // A page from before the switch sends none: form and base then agree and nothing is written. `null` — the CLI decides.
     cacheTtl: (cacheTtl === undefined ? DEFAULT_CACHE_TTL : cacheTtl) as CacheTtl | null,
     // A page from before the switch sends none: on, as the default, so nothing is written.

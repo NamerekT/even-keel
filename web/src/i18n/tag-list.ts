@@ -5,6 +5,7 @@ export const tagListTexts = localized((language) =>
   language === 'ru'
     ? {
         showAll: (count: number) => `Показать все ${count}`,
+        more: (count: number) => `ещё ${count}`,
         showLess: 'Свернуть',
         nothing: 'Ничего похожего в списке',
         already: 'Уже есть',
@@ -13,6 +14,7 @@ export const tagListTexts = localized((language) =>
       }
     : {
         showAll: (count: number) => `Show all ${count}`,
+        more: (count: number) => `${count} more`,
         showLess: 'Show less',
         nothing: 'Nothing like it in the list',
         already: 'Already here',

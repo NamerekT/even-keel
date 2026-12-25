@@ -31,6 +31,8 @@ interface TagListProps {
   reading?: boolean
   mono?: boolean
   invalid?: boolean
+  /** So many tags stand at first, with "N more" after them, instead of the four rows. */
+  first?: number
   onChange: (value: string) => void
 }
 
@@ -39,7 +41,7 @@ interface TagListProps {
  * (BTN-2357). A text that finds something is a search and stays out of the draft; one that finds nothing is a new value
  * on its way: it counts as a change and a save takes it, added or not.
  */
-export function TagList({ field, label, value, add, empty, factory, finds, suggest, reading, mono = false, invalid = false, onChange }: TagListProps) {
+export function TagList({ field, label, value, add, empty, factory, finds, suggest, reading, mono = false, invalid = false, first, onChange }: TagListProps) {
   const texts = tagListTexts()
   const store = useTableDraft()
   const pending = store?.draft.adding?.[field]
@@ -84,7 +86,7 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
   }
 
   const lay = () => {
-    if (list.current !== null) layTags(list.current, { open, searching })
+    if (list.current !== null) layTags(list.current, { open, searching, first })
   }
   useLayoutEffect(() => {
     if (editing !== null) return
@@ -153,7 +155,7 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
         {count === 0 && <li className="tag-list__empty">{values.length === 0 && !searching ? empty : texts.nothing}</li>}
         <li className="tag-list__rest" hidden>
           <button type="button" className="tag-list__more" aria-expanded={open} onClick={fold}>
-            {open ? texts.showLess : texts.showAll(count)}
+            {open ? texts.showLess : first === undefined ? texts.showAll(count) : texts.more(count - first)}
           </button>
         </li>
       </ul>

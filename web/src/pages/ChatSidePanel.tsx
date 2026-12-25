@@ -9,6 +9,7 @@ import { sidewaysWheel } from '../ui/sidewaysWheel.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from './ChatMini.js'
 import { isAppTab, tabId, type ChatTab } from './chatTabs.js'
+import { ConsentPlaces, useConsentPlace } from './consentPlace.js'
 import { useCornerDrag } from './cornerDrag.js'
 import { forgetRefusal, newTab, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
@@ -56,9 +57,11 @@ export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: 
   useStrayEscape(panel)
   const drag = useCornerDrag(full, place.corner, (corner) => panel.setPlace({ ...place, corner }), '.session-window__body > .panel__head')
   const { lift, carry } = useTileDrag(frame, panel, narrow)
+  const consents = useConsentPlace(panel, narrow)
 
   return (
     <TileLiftContext.Provider value={lift}>
+    <ConsentPlaces.Provider value={consents}>
     <div
       ref={frame}
       className={`transcript__frame${there ? ' transcript__frame--paneled' : ''}${full ? ' transcript__frame--full' : ''}${folded ? ' transcript__frame--folded' : ''}`}
@@ -75,6 +78,7 @@ export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: 
       <ChatBubble panel={panel} news={news} />
       {carry !== null && !shown && (['left', 'right'] as const).map((side) => <DropZone key={side} at={side} over={carry.target?.side === side} label={t.session.chat.beside.drop[side]} />)}
     </div>
+    </ConsentPlaces.Provider>
     </TileLiftContext.Provider>
   )
 }

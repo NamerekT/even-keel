@@ -274,6 +274,8 @@ const POSTS: Record<string, Declared> = {
   'siteOffer/see': ['project.work', 'project'],
   'siteOffer/close': ['project.work', 'project'],
   'consent/answer': ['project.work', 'consent'],
+  'consent/ownSite': ['project.settings', 'consent'],
+  'consent/askAgain': ['project.settings', 'project'],
 
   'profiles/check': ['hub.trackers'],
   'profiles/save': ['hub.trackers'],

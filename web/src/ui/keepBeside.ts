@@ -37,6 +37,14 @@ export function standBeside(element: HTMLElement, at: { top: number; bottom: num
   element.style.top = `${down ? start : end - Math.min(height, room)}px`
 }
 
+/** As `standBeside`, but over the anchor wherever it fits there: for a menu of the page's bottom. */
+export function standOver(element: HTMLElement, at: { top: number; bottom: number }): void {
+  element.style.maxHeight = ''
+  const top = Math.min(at.top - GAP, visibleBand().bottom - EDGE) - element.offsetHeight
+  if (top < visibleBand().top + EDGE) standBeside(element, at)
+  else element.style.top = `${top}px`
+}
+
 /** The strip of the dimmed page left over a sheet of full height, as in `bottomSheet.css`, px. */
 const OVER_SHEET = 48
 
