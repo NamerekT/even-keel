@@ -203,7 +203,7 @@ The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even
 - Ctrl+. (Cmd+. on a Mac) opens the search bar on any page, even while you type in a field or with a window open.
 - On a project page Ctrl+Enter (Cmd+Enter on a Mac) starts the chain, or resumes it from a pause; a running chain is left as it is.
 - A double click on a chain task opens its card.
-- Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. Neither can be set to Enter, which the reply box keeps.
+- Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, Ctrl+Alt+B (Cmd+Option+B) [the panel beside the chat](chat-panel.md), and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. None of them can be set to Enter, which the reply box keeps.
 - In the settings and in a tracker's window Ctrl+S (Cmd+S) saves, like the save button, even while you type in a field; with a tracker's window open over the project settings it saves the window.
 - Ctrl+Z steps back the last field you changed in the open section, and Ctrl+Shift+Z (or Ctrl+Y) brings it back, until you save; in a text field they undo and redo the typing as usual. Undoing all the changes at once stays a button.
 

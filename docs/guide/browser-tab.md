@@ -22,7 +22,7 @@ There are two uses for it:
 
 ## Turning it on
 
-The browser is off until you turn it on, for each project by itself: the project's settings → **Sessions** → **Project packages**, the switch of `browser`. For one chat alone it is among [the chat's packages](project-chats.md). When a session starts a site on `localhost` or gives you a link to one, its chat offers the same switch over the message field, once a project; ✕ there means it is not offered again.
+The browser is off until you turn it on, for each project by itself: the project's settings → **Sessions** → **Project packages**, the switch of `browser`. For one chat alone it is among [the chat's packages](project-chats.md). When a session starts a site on `localhost` or gives you a link to one, its chat offers the same switch over the message field, once a project; ✕ there means it is not offered again. [The panel beside the chat](chat-panel.md) has the switch too, in the place of the address.
 
 Even Keel then downloads Chromium, about 130 MB, to the machine the session runs on. With [several machines](hub-machine.md) each one gets its own, once. The computer or phone you look from needs nothing.
 
@@ -31,7 +31,7 @@ A session already running gets the browser at once or with your next message ([t
 ## Opening a tab
 
 - **A page the session opened** stands in the chat as a card under the session's steps. Press the card, and its tab opens in the panel.
-- **A tab of your own**: `+` in the panel's strip of tabs. Type an address and press Enter; `localhost:3000` works as it is, without `http://`. The session sees your tab too and can work in it.
+- **A tab of your own**: open [the panel beside the chat](chat-panel.md) by the button in the chat's head, or press `+` in the panel's strip of tabs. Type an address and press Enter; `localhost:3000` works as it is, without `http://`. The session sees your tab too and can work in it.
 
 - **A tab the page opens**, by a link or a button: if you pressed it, the panel goes to the new tab, as in any browser. If the session pressed it, the tab joins the strip and you stay where you are.
 
@@ -99,7 +99,7 @@ The two buttons are grey while a question of the session waits for your answer: 
 
 ### A part of a picture or a video
 
-A picture or a video [opened beside the chat](chat.md#what-the-feed-shows) has the same **Area** button. While it is on, a drag draws a frame instead of moving the picture; the mouse wheel still zooms. The remark, its number and its block work as on a page. A video stops where you draw, and the number shows only at that moment; press the block to go back to it, even after you closed the tab. The session gets the file's name, where the part is, the moment of a video and the part itself as a picture.
+A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video) has the same **Area** button. While it is on, a drag draws a frame instead of moving the picture; the mouse wheel still zooms. The remark, its number and its block work as on a page. A video stops where you draw, and the number shows only at that moment; press the block to go back to it, even after you closed the tab. The session gets the file's name, where the part is, the moment of a video and the part itself as a picture.
 
 ## Files
 

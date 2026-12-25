@@ -8,7 +8,7 @@ The panel with tabs beside the chat (BTN-2219): its place, the dragged edge, the
 - **Beside the chat from 803 px of the window.** The panel is at the right until `⇄` in its head swaps the sides. The chat keeps at least 360 px, the panel 400, the edge takes 9 (`panelSplit.ts`, the same numbers in `chatPanel.css`).
 - **761–802 px**: the least widths do not fit, so the panel lies over the chat under its head, 48 px of the chat left in view. With the task panel open too it takes only the width at that panel's right.
 - **A phone** (`useNarrow`): the panel covers the whole chat, which stays mounted and `inert` under it with its draft and its place in the feed. A chat opens as a chat, never on its panel; the head's button opens the panel, `‹` goes back.
-- **The head's button** (`PanelToggle`) is there only while the chat has a tab.
+- **The head's button** (`PanelToggle`) is there in every chat the person may write in, with or without a tab (`starts` of `useChatPanel`; [the start screen](#the-start-screen)). A chat that is only read has it while it has a tab. The hotkey `chatPanel` does the same ([`hotkeys.md`](../hotkeys.md)).
 - **The task panel beside it** lies over the chat at any width, shut until asked for; that choice is not remembered (`useTaskPanelOpen(over)`). One that stood open as a column leaves as a column when the side panel opens (`chat-task--yields`).
 
 ## Over the whole window
@@ -36,8 +36,26 @@ The feed follows by `feedPin.ts` alone: at its end it stays there, scrolled up i
 
 - **A tab** is `{ kind: 'page' | 'file' | 'media', ref, title, url?, file?, media? }` (`chatTabs.ts`), its id `kind:ref`. `useOpenTab()` opens one from anywhere in the chat's window, a tile in the feed or another tab too; a tab already open is gone to and takes the new title.
 - **Kept in this browser**: the tabs, the active one and whether the panel is open by chat (`even-keel.chat.tabs`, the last 50 chats; the key is `<project>/<task>`, or `chat:<id>` for a project chat), the side and the share for all chats (`even-keel.chat.panelPlace`).
-- **A closed active tab** gives its place to the next one, the last in the strip to the one before it; the last tab closed takes the panel with it. The middle button and Delete close too. A closed `page` tab is closed in the session's browser as well ([`live-tab.md`](live-tab.md#the-parts)).
+- **No active tab** (`active: null`) is the start screen, with an empty strip or with tabs in it; it is remembered like a tab.
+- **A closed active tab** gives its place to the next one, the last in the strip to the one before it; the last tab closed takes the panel with it, and the panel opens next on its start screen. The middle button and Delete close too. A closed `page` tab is closed in the session's browser as well ([`live-tab.md`](live-tab.md#the-parts)).
 - **Many tabs**: the strip scrolls sideways, by the wheel too, and brings the active tab into view, again when a title grows (BTN-2394), unless the person has scrolled the strip off that tab; a name is cut at 200 px and whole in the tip.
+
+## The start screen
+
+What a panel with no tab on view shows (BTN-2382): `PanelStart.tsx`, `panelStart.css`. An empty panel opens on it, and "+" in the strip brings the same screen (`panel.start`). It is no tab: the strip has nothing for it, only "+" is lit.
+
+- **A site.** The address has the focus after the press or the key that brought the screen, not under a finger, whose keyboard would cover the files (`focusStart`). Nothing asks for the browser before Enter: then `newTab` opens a `page` tab, and a refusal is told by that tab. In the address's place stand the offer of the `browser` package while neither the project nor the chat has it on (`useBrowserSwitch`), "Install" while the hub's own machine has no browser (another machine's tab says it itself), and a line in a project chat with no session yet.
+- **The chat's files** (`startFiles.ts`): what the person and the sessions sent, the newest first, each path once; not the pictures a call merely returned. A press opens the file's usual tab; a file the page cannot show is downloaded, with the arrow at its right. The tip has the whole path, since two files may share a name.
+- **A file from the device** opens in a tab and goes into the message field, so the agent gets it with the next message and no turn starts without the person's words. What could not be read, or has no tab to open in, is named over the list.
+
+### A file from the device in its tab
+
+`openedFiles.ts` holds the `File` itself (an object URL for a picture or a video) by the tab's `ref`, `local/…`: nothing is uploaded for the sake of the tab.
+
+- **Taken out of the field**, it stays in its tab, for the person alone.
+- **Once sent** (`markSent` by the draft, `useSentTabs.ts` by the feed), the tab is told the feed's name of the file in `file` or `media`. A press on the file in the feed then goes to this tab (`openTab`), and a reload opens it from the service. The `ref` stays: another one would mount the tab anew and lose its place.
+- **Which file of the feed it is** goes by the name and by how many of that name the feed had before the send (`sentAs`), since the feed may have had one already.
+- **Not sent by a reload**, the tab is gone (`canReopen`), and the file is still in the message field.
 
 ## A new kind of content
 
