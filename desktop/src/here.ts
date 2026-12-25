@@ -1,9 +1,8 @@
 // What this computer has already (docs/desktop/setup.md): an Even Keel, a machine of another hub, a Node.js to run it on.
-import { spawn } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { autostartOf, hostArgsOf, RUN_KEY, RUN_VALUE } from '../../src/autostart.js'
 import { NODE_MAJOR } from '../../src/cli-install.js'
@@ -17,7 +16,8 @@ import { readRegistryValueAsync } from '../../src/windows-registry.js'
 import { SERVICE_KEY, serviceHomeOf } from '../../src/windows-service.js'
 import { connectionLost, REGISTRY_PING } from './connection.js'
 import { checkHub, type Get, type HubCheck } from './hub.js'
-import type { Ran, RunOptions, SetupDeps } from './setup.js'
+import { run } from './run.js'
+import type { SetupDeps } from './setup.js'
 
 export type Here =
   | { kind: 'none' }
@@ -128,9 +128,9 @@ function read(path: string): string | null {
   }
 }
 
-const isTaken = (port: number): Promise<boolean> =>
+export const isTaken = (port: number, host = '127.0.0.1'): Promise<boolean> =>
   new Promise((resolve) => {
-    const socket = connect({ port, host: '127.0.0.1', timeout: 2_000 })
+    const socket = connect({ port, host, timeout: 2_000 })
     const answer = (taken: boolean) => {
       socket.destroy()
       resolve(taken)
@@ -148,35 +148,7 @@ function isThere(path: string): boolean {
   }
 }
 
-/** The environment of a command: the chosen Node.js first, since the packages' own scripts look for `node` on `PATH`. */
-function childEnv(node: string | undefined): NodeJS.ProcessEnv {
-  const env = { ...process.env }
-  delete env.ELECTRON_RUN_AS_NODE
-  if (node === undefined) return env
-  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'Path'
-  env[key] = `${dirname(node)};${env[key] ?? ''}`
-  return env
-}
-
-/** Kept of a command's output: enough for its end, whatever it printed before. */
-const OUTPUT = 100_000
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-function run([program, ...args]: string[], heard: (output: string) => void, { node, stop }: RunOptions = {}): Promise<Ran> {
-  return new Promise((resolve) => {
-    let output = ''
-    const child = spawn(program!, args, { env: childEnv(node), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal: stop })
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.setEncoding('utf8').on('data', (text: string) => {
-        output = (output + text).slice(-OUTPUT)
-        heard(output)
-      })
-    }
-    child.on('error', (error) => resolve({ code: null, output: `${output}${error.message}` }))
-    child.on('close', (code) => resolve({ code, output }))
-  })
-}
+export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** `get` — Electron's fetch, as the address screen uses it. */
 export function setupDeps(get: Get): SetupDeps {
@@ -205,12 +177,15 @@ export function setupDeps(get: Get): SetupDeps {
     winget: () => findBinary('winget', env, 'win32', isThere),
     run,
     lost: (done) => connectionLost({ online: () => get(REGISTRY_PING).then(() => true, () => false), sleep }, done),
-    answers: (url, timeoutMs) => {
-      const request = async () => {
-        const { kind } = await checkHub(url, get)
-        if (kind !== 'ok') throw new Error(kind)
-      }
-      return waitForPage(url, { request, now: Date.now, sleep, timeoutMs })
-    },
+    answers: answersBy(get),
   }
+}
+
+/** Whether Even Keel answers at the address, waiting up to so long. */
+export const answersBy = (get: Get) => (url: string, timeoutMs: number): Promise<boolean> => {
+  const request = async () => {
+    const { kind } = await checkHub(url, get)
+    if (kind !== 'ok') throw new Error(kind)
+  }
+  return waitForPage(url, { request, now: Date.now, sleep, timeoutMs })
 }

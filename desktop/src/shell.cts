@@ -2,7 +2,9 @@
 // itself has no scripts, so everything is here; sandboxed, nothing but `electron` can be required.
 import { ipcRenderer } from 'electron'
 import type { ShellAsk, ShellState } from './channels.js'
-import type { SetupScreen } from './setup-screen.js'
+
+type SetupScreen = NonNullable<ShellState['setup']>
+type SetupAct = SetupScreen['buttons'][number]['act']
 
 const ask = (message: ShellAsk) => ipcRenderer.send('shell:ask', message)
 const at = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -43,6 +45,10 @@ function draw(state: ShellState): void {
   at('start-connect-hint').textContent = state.start.connectHint
   at('start-install').textContent = state.start.install
   at('start-install-hint').textContent = state.start.installHint
+  at('start-docker').textContent = state.start.docker
+  at('start-docker-hint').textContent = state.start.dockerHint
+  at('address-docker').textContent = state.start.docker
+  at('address-docker').hidden = !state.install
   at('connecting-title').textContent = texts.connecting
   at('connecting-address').textContent = state.address
   at('away-title').textContent = texts.awayTitle
@@ -65,12 +71,18 @@ function draw(state: ShellState): void {
   last = state
 }
 
+/** A press on the setup's screen, to the way that has drawn it. */
+const press = (act: SetupAct) => ask({ do: last?.way ?? 'setup', act } as ShellAsk)
+
 /** Drawn again at every line a command prints: what has not changed stays, with its focus and its place. */
 function drawSetup(setup: SetupScreen, before: SetupScreen | null): void {
   const changed = (part: keyof SetupScreen) => JSON.stringify(setup[part]) !== JSON.stringify(before?.[part])
   at('setup-title').textContent = setup.title
   at('setup-hint').textContent = setup.hint
   at('setup-hint').hidden = setup.hint === null
+  at('setup-path').textContent = setup.path
+  at('setup-path').hidden = setup.path === null
+  if (changed('form')) drawForm(setup.form, before?.form ?? null)
   if (changed('steps')) {
     at('setup-steps').replaceChildren(
       ...setup.steps.map(({ label, state }) => {
@@ -98,11 +110,54 @@ function drawSetup(setup: SetupScreen, before: SetupScreen | null): void {
     button.type = 'button'
     button.className = index === 0 ? 'button button--primary' : 'button'
     button.textContent = label
-    button.addEventListener('click', () => ask({ do: 'setup', act }))
+    button.addEventListener('click', () => press(act))
     return button
   })
   at('setup-buttons').replaceChildren(...buttons)
   buttons[0]?.focus()
+}
+
+/** The controls stay the same elements while a person presses them, and keep the focus. */
+function drawForm(form: SetupScreen['form'], before: SetupScreen['form']): void {
+  at('setup-form').hidden = form === null
+  if (form === null) return
+  if (before === null) {
+    at('setup-choices').replaceChildren(
+      ...form.choices.map(({ act }) => {
+        const label = document.createElement('label')
+        label.className = 'choice choice--radio'
+        const radio = document.createElement('input')
+        radio.type = 'radio'
+        radio.name = 'setup-choice'
+        radio.addEventListener('change', () => press(act))
+        label.append(radio, document.createElement('strong'), document.createElement('span'))
+        return label
+      }),
+    )
+  }
+  form.choices.forEach(({ label, hint, on }, index) => {
+    const [radio, name, text] = at('setup-choices').children[index]!.children
+    ;(radio as HTMLInputElement).checked = on
+    name!.textContent = label
+    text!.textContent = hint
+  })
+  const { count, folder, notes } = form
+  at('setup-count').hidden = count === null
+  if (count !== null) {
+    at('setup-count-label').textContent = count.label
+    at('setup-count-hint').textContent = count.hint
+    at('setup-count-value').textContent = String(count.value)
+    for (const [id, able, label] of [['setup-fewer', count.less, count.lessLabel], ['setup-more', count.more, count.moreLabel]] as const) {
+      at(id).ariaDisabled = String(!able)
+      at(id).ariaLabel = label
+    }
+  }
+  at('setup-folder-label').textContent = folder.label
+  at('setup-folder-path').textContent = folder.path
+  at('setup-folder-hint').textContent = folder.hint
+  at('setup-folder-change').textContent = folder.change
+  at('setup-notes').textContent = notes.join(' ')
+  at('setup-notes').hidden = notes.length === 0
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -115,6 +170,10 @@ window.addEventListener('DOMContentLoaded', () => {
   at('cancel').addEventListener('click', () => ask({ do: 'cancel' }))
   at('to-address').addEventListener('click', () => ask({ do: 'address' }))
   for (const id of ['to-setup', 'address-install']) at(id).addEventListener('click', () => ask({ do: 'setup', act: 'begin' }))
+  for (const id of ['to-docker', 'address-docker']) at(id).addEventListener('click', () => ask({ do: 'docker', act: 'begin' }))
+  at('setup-fewer').addEventListener('click', () => press('fewer'))
+  at('setup-more').addEventListener('click', () => press('more'))
+  at('setup-folder-change').addEventListener('click', () => press('folder'))
   at('setup-output').addEventListener('toggle', () => {
     const text = at('setup-output-text')
     text.scrollTop = text.scrollHeight

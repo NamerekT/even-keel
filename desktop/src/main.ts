@@ -3,6 +3,8 @@ import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, sess
 import type { AppNotification } from '../../web/src/desktop/bridge.js'
 import { AgentEnd } from './agent-end.js'
 import type { AgentAsk, ShellAsk, TabsAsk } from './channels.js'
+import { dockerDeps, type Post } from './docker-here.js'
+import { DockerSetup } from './docker.js'
 import { setupDeps } from './here.js'
 import type { Get } from './hub.js'
 import { setApplicationMenu,showAppMenu, trayMenu, type MenuActions } from './menu.js'
@@ -51,8 +53,12 @@ function start(): void {
 
   const updates = new Updates(app.isPackaged, () => refresh())
   const get: Get = (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) })
+  const post: Post = (url, body, key) =>
+    net.fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(key !== undefined && { authorization: `Bearer ${key}` }) }, body: JSON.stringify(body), credentials: 'include', signal: AbortSignal.timeout(CHECK_MS) })
+  const setupChanged = () => AppWindow.all.forEach((each) => each.setupChanged())
   // Linux and macOS come with BTN-2367 and BTN-2368.
-  const setup = process.platform === 'win32' ? new LocalSetup(setupDeps(get), () => AppWindow.all.forEach((each) => each.setupChanged()), (url) => AppWindow.all.forEach((each) => each.setupReady(url))) : null
+  const setup = process.platform === 'win32' ? new LocalSetup(setupDeps(get), setupChanged, (url) => AppWindow.all.forEach((each) => each.setupReady(url))) : null
+  const docker = setup === null ? null : new DockerSetup(dockerDeps(get, post), setupChanged)
   const context: AppContext = {
     settings,
     id: () => agentEnd.id,
@@ -61,6 +67,7 @@ function start(): void {
     icon: dev ? join(import.meta.dirname, '..', '..', '..', '..', '..', 'web', 'public', 'icon-512.png') : undefined,
     get,
     setup,
+    docker,
     language,
     update: () => (updates.ready === settings.current.updateLater ? null : updates.ready),
     installUpdate: () => install(),

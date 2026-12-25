@@ -1,3 +1,4 @@
+import { dockerEn, dockerRu } from './docker-texts.js'
 import type { HubFailure } from './hub.js'
 import type { Language } from './settings.js'
 import { setupEn, setupRu } from './setup-texts.js'
@@ -5,6 +6,7 @@ import type { SiteThing } from './site-permissions.js'
 
 const en = {
   setup: setupEn,
+  docker: dockerEn,
   menu: 'Menu',
   addressTitle: 'Where is Even Keel?',
   addressHint: 'The address its page opens by in a browser. An invitation link does as well.',
@@ -83,6 +85,7 @@ const RU_THINGS: Record<SiteThing, string> = { camera: 'камере', microphon
 
 const ru: Texts = {
   setup: setupRu,
+  docker: dockerRu,
   menu: 'Меню',
   addressTitle: 'Где работает Even Keel?',
   addressHint: 'Адрес, по которому его страница открывается в браузере. Подойдёт и ссылка-приглашение.',
