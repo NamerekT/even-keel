@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BuiltinStore } from '../builtin/store.js'
@@ -7,11 +7,12 @@ import type { StepJob } from '../jobs/model.js'
 import { commitAndMerge } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
+import { isTrusted } from '../projects/check.js'
 import { scaled } from '../../test/slow-runner.js'
 
 const TASKS = 'tasks@even-keel'
 
-/** A project the wizard makes on its main machine elsewhere, a new folder without a remote: the hub has none (BTN-2091). */
+/** A project the wizard makes on its main machine elsewhere, its folder without a remote: the hub has none (BTN-2091). */
 describe("a project whose main machine is a machine elsewhere", { timeout: scaled(240_000) }, () => {
   let run: Harness
   let elsewhere: Elsewhere
@@ -28,12 +29,14 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
 
   const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' }).toString().trim()
 
-  it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {
-    const solo = join(elsewhere.root, 'solo')
+  /** The bench with the machine joined and `solo` of its folder of projects made the project SOLO: the machine and the job, done or failed. */
+  async function added(solo: string, prepared?: () => void): Promise<{ machine: string; job: StepJob }> {
     run.forge = true
     run.project.tracker = 'builtin'
-    run.agent.script('SOLO-1', commitAndMerge('SOLO-1.txt'))
-    await run.start(() => elsewhere.prepare())
+    await run.start(() => {
+      elsewhere.prepare()
+      prepared?.()
+    })
     run.checkouts.push(solo)
     // The tasks package on the hub, so that the new project's packages step finds it installed.
     await run.post('packages/plugin', { plugin: 'tasks', marketplace: 'even-keel', project: PROJECT_ID })
@@ -49,8 +52,27 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
       job = run.service.getState().jobs?.find((each) => each.kind === 'project' && each.subject === solo)
       return job !== undefined && (job.done || job.failure !== null)
     }, `the project's job: ${JSON.stringify(job)}`, { step: 500, limitMs: 3 * 60_000 })
+    return { machine, job: job! }
+  }
+
+  it('takes a repository already there that Claude Code does not trust yet, and marks it (BTN-2438)', async () => {
+    const solo = join(elsewhere.root, 'solo')
+    const { machine, job } = await added(solo, () => {
+      execFileSync('git', ['init', '-q', '-b', 'main', solo], { stdio: 'pipe' })
+      git(solo, 'commit', '-q', '--allow-empty', '-m', 'first')
+    })
     expect(job).toMatchObject({ done: true, failure: null })
-    expect(job!.steps[0]?.id).toBe(`machine-init@${machine}`)
+    expect(job.steps[0]?.id).toBe('project')
+    expect(job.steps.find((step) => step.id === `machine-enable@${machine}`)?.state).toBe('done')
+    expect(elsewhere.context.claudeConfigs().map((file) => isTrusted(JSON.parse(readFileSync(file, 'utf8')), solo))).not.toContain(false)
+  })
+
+  it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {
+    const solo = join(elsewhere.root, 'solo')
+    run.agent.script('SOLO-1', commitAndMerge('SOLO-1.txt'))
+    const { machine, job } = await added(solo)
+    expect(job).toMatchObject({ done: true, failure: null })
+    expect(job.steps[0]?.id).toBe(`machine-init@${machine}`)
 
     const project = Object.entries(run.service.configStore.current.keys).find(([, key]) => key === 'SOLO')![0]
     const hubFolder = run.service.configStore.current.projects[project]!

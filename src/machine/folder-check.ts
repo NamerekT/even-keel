@@ -7,7 +7,6 @@ import type { Git } from '../git/types.js'
 import type { FolderProbe } from '../link/view.js'
 import { fail, NoticeError, notice, type Notice } from '../notice/notice.js'
 import { missingCommands, type StdioServer } from '../packages/stdio.js'
-import { isTrusted } from '../projects/check.js'
 import { localRemotePath } from '../projects/remotes.js'
 
 export type { FolderProbe }
@@ -27,7 +26,7 @@ export interface FolderSpec {
   remotes: Remote[] | null
   /** The project's main branch (`branch`). */
   branch: string
-  /** Claude Code runs the project's sessions: the folder has to be trusted. */
+  /** Claude Code runs the project's sessions: the step `trust` marks the folder as trusted. */
   claude: boolean
   /**
    * The project lives only in this folder (BTN-2091): the hub has no folder of it (`remotes` null) and no other machine
@@ -38,8 +37,8 @@ export interface FolderSpec {
 
 export interface FolderCheckDeps {
   git: Git
-  /** The `.claude.json` of every Claude account folder of the machine, read; `undefined` — a file that is none. */
-  claudeConfigs: () => unknown[]
+  /** Marks the folder as trusted in the machine's Claude files; what could not be written is thrown (BTN-2438). */
+  trust: (folder: string) => void
   packages: { installingOf(project: string): string[]; unready(project: string): string[]; trackerMissing(project: string): string | undefined; localStdio(project: string): StdioServer[] }
   /** Whether a server's command starts on the machine (`commandFound`). */
   found?: (command: string) => boolean
@@ -99,8 +98,8 @@ export async function checkFolderStep(deps: FolderCheckDeps, step: FolderStep, s
     return notice('pool.noBranch', { folder, branch })
   }
   if (step === 'trust') {
-    if (!spec.claude) return null
-    return deps.claudeConfigs().some((config) => isTrusted(config, folder)) ? null : notice('pool.untrusted', { folder })
+    if (spec.claude) deps.trust(folder)
+    return null
   }
   if (step === 'packages') {
     const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
