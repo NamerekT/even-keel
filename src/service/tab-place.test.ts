@@ -23,6 +23,7 @@ function bench(over: Partial<TabPlaceDeps> = {}) {
     machineOf: async () => 'hub',
     watchOwn: open('hub'),
     inApp: (_machine, { name }) => name === 'taken',
+    fromApp: (_machine, tab, viewer) => (viewer === 'phone' ? { app: 'a1', open: () => open('app a1')(tab) } : undefined),
     elsewhere: {
       connected: (machine) => machine === 'laptop',
       record: async (machine) => ({ name: `name of ${machine}`, about: { api: machine === 'old' ? API_VERSION - 1 : API_VERSION } as MachineAbout }),
@@ -54,8 +55,17 @@ describe('tabPlace', () => {
     expect(opened.map(({ where }) => where)).toEqual(['laptop'])
   })
 
-  it('says that a tab stands in the desktop app instead of its picture', async () => {
-    await expect(tabPlace(bench().deps, 's1', 'taken')).rejects.toMatchObject(refused('browser.inApp', { name: 'taken' }))
+  it('opens a tab that stands in the desktop app from there, and says so', async () => {
+    const { deps, opened, sink } = bench()
+    const place = await tabPlace(deps, 's1', 'taken', 'phone')
+    expect(place).toMatchObject({ name: 'taken', app: true })
+    await place.open(sink)
+    expect(opened).toEqual([{ where: 'app a1', tab: { project: 'p1', task: 'ABC-1', name: 'taken' } }])
+    expect(place.key).not.toBe((await tabPlace({ ...deps, inApp: () => false }, 's1', 'taken', 'phone')).key)
+  })
+
+  it('says that a tab stands in the app where it is not for this device, or the app cannot show it', async () => {
+    await expect(tabPlace(bench().deps, 's1', 'taken', 'colleague')).rejects.toMatchObject(refused('browser.inApp', { name: 'taken' }))
   })
 
   it('gives one key to one tab and another to another tab, task or machine', async () => {

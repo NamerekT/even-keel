@@ -20,8 +20,10 @@ export interface TabPlaceDeps {
   /** The machine the session is or was on; `undefined` — none known. */
   machineOf: (sessionId: string) => Promise<string | undefined>
   watchOwn: (tab: TabTarget, sink: TabSink, cast?: Cast) => Promise<TabChannel>
-  /** Whether the tab stands in a person's desktop app (BTN-2365): its picture is there alone. */
+  /** Whether the tab stands in a person's desktop app (BTN-2365). */
   inApp: (machine: string, tab: TabTarget) => boolean
+  /** The way to it there for the device `viewer` (`Apps.tabFor`). */
+  fromApp: (machine: string, tab: TabTarget, viewer: string | undefined) => { app: string; open: WatchedTab['open'] } | undefined
   elsewhere: {
     connected(machine: string): boolean
     record(machine: string): Promise<{ name: string; about: MachineAbout | null } | undefined>
@@ -31,12 +33,17 @@ export interface TabPlaceDeps {
 
 /**
  * Where a session's tab is and how to open its picture (BTN-2208): only for a session whose chat takes a message, the
- * one of a task not closed or of a project chat. Throws why not.
+ * one of a task not closed or of a project chat. Throws why not. `viewer` — the device that looks.
  */
-export async function tabPlace(deps: TabPlaceDeps, sessionId: string, name: string): Promise<WatchedTab> {
+export async function tabPlace(deps: TabPlaceDeps, sessionId: string, name: string, viewer?: string): Promise<WatchedTab> {
   const { machine, tab } = await sessionPlace(deps, sessionId, name)
-  if (deps.inApp(machine, tab)) throw fail('browser.inApp', { name })
-  const key = JSON.stringify([machine, tab.project, tab.task ?? null, tab.chat ?? null, name])
+  const whose = [machine, tab.project, tab.task ?? null, tab.chat ?? null, name]
+  if (deps.inApp(machine, tab)) {
+    const there = deps.fromApp(machine, tab, viewer)
+    if (there === undefined) throw fail('browser.inApp', { name })
+    return { key: JSON.stringify([...whose, there.app]), name, app: true, open: there.open }
+  }
+  const key = JSON.stringify(whose)
   return { key, name, open: (sink, cast) => (machine === deps.own() ? deps.watchOwn(tab, sink, cast) : deps.elsewhere.watchTab(machine, tab, sink, cast)) }
 }
 

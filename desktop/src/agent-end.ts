@@ -2,9 +2,10 @@ import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
 import { app, powerMonitor, session, type WebContents } from 'electron'
 import type { BrowserContext } from 'playwright-core'
-import { AgentTabs, type AgentPlace, type AgentTab } from './agent-tabs.js'
+import { AgentTabs, type AgentPlace, type AgentTab, type AgentTabsDeps } from './agent-tabs.js'
 import type { AgentAsk } from './channels.js'
 import { HubLine } from './hub-line.js'
+import { tabsTo } from './hub-tabs.js'
 import { tunnelTo } from './hub-tunnel.js'
 import { Presence } from './presence.js'
 import { chatsOf } from './tab-rules.js'
@@ -17,6 +18,7 @@ export interface AgentEndDeps {
   front(): boolean
   context(place: AgentPlace, downloads: string): Promise<BrowserContext>
   came(tab: AgentTab): Promise<void>
+  resize: AgentTabsDeps['resize']
   /** Sends a page the sessions' tabs that are here. */
   list(to: WebContents): void
 }
@@ -48,6 +50,11 @@ export class AgentEnd {
       context: (place, downloads) => deps.context(place, downloads),
       say: (up) => this.line.say(up),
       came: (tab) => void deps.came(tab).catch((error: unknown) => log(`a tab did not get its name: ${(error as Error).message}`)),
+      resize: (tab, size) => deps.resize(tab, size),
+      carry: async (channel, watch) => {
+        const { hub, cookie } = await this.signedIn()
+        return tabsTo(hub, this.id, cookie)(channel, watch)
+      },
       log,
     })
     this.presence = new Presence({ idleMs: () => powerMonitor.getSystemIdleTime() * 1_000, front: () => deps.front(), say: (presence) => this.line.say({ kind: 'presence', ...presence }) })
@@ -91,10 +98,16 @@ export class AgentEnd {
   }
 
   async tunnel(place: AgentPlace): Promise<Duplex> {
+    const { hub, cookie } = await this.signedIn()
+    return tunnelTo(hub, this.id, place, cookie)
+  }
+
+  /** The hub, and the sign-in of its page. */
+  private async signedIn(): Promise<{ hub: string; cookie: string }> {
     const { hub } = this
     if (hub === null) throw new Error('the app has no hub')
     const cookies = await session.defaultSession.cookies.get({ url: hub })
-    return tunnelTo(hub, this.id, place, cookies.map(({ name, value }) => `${name}=${value}`).join('; '))
+    return { hub, cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; ') }
   }
 
   private watch(): void {

@@ -4,12 +4,13 @@ import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCertificate, type HubCertificate } from './cert.js'
+import { frameReader } from './frames.js'
 import { HubEnd } from './hub.js'
 import { MAX_ASKING_READS, createHubServer, frameText } from './hub-server.js'
 import { MemoryHubStore, MemoryMachineStore } from './link.fixture.js'
 import { MachineEnd } from './machine.js'
 import { JoinRequests } from './join-requests.js'
-import { HOOK_TIMEOUT_MS, askToJoin, connectPinned, frameReader, httpsTransport, joinHub } from './machine-transport.js'
+import { HOOK_TIMEOUT_MS, askToJoin, connectPinned, httpsTransport, joinHub } from './machine-transport.js'
 import {
   API_VERSION, EVENTS_PATH, JOIN_PATH, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, STREAM_PATH, bearerOf, isRefusal, parseToken,
   type ConnectionToken, type Frame, type MachineAbout, type MachineEvent, type NumberedCommand,

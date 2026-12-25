@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream'
 import { dialog, shell, type ContextMenuParams, type DownloadItem, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import { readAddress } from '../../src/browser/address.js'
 import type { Box } from '../../src/browser/place.js'
+import type { Tab } from '../../src/browser/tab.js'
 import { inputsOf } from '../../src/browser/tab-input.js'
 import type { AppTab, AppTabNews } from '../../web/src/desktop/bridge.js'
 import { addTab, agentContext, begin, carryDownload, targetOf, type AgentBrowser } from './agent-pages.js'
@@ -120,6 +121,11 @@ export class SiteTabs {
     live.named = named
     await live.tab.named(named)
     this.tellList()
+  }
+
+  /** `BrowsersDeps.resize` of the sessions' tabs. */
+  resize(asked: Tab, size: { width: number; height: number }): boolean {
+    return [...this.live].find(({ named }) => named?.tab === asked)?.tab.resized(size) ?? false
   }
 
   /** The tabs of the sessions, by `agentTabId`. */

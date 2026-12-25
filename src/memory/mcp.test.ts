@@ -109,6 +109,16 @@ describe('the memory server over the working copy (BTN-1029, BTN-1646)', () => {
     expect(readFileSync(join(folder, 'docker.md'), 'utf8')).toContain('Start Docker first.')
   })
 
+  it('describes the index line anew only when the write changes the description (BTN-2429)', async () => {
+    const v1 = keptVersion((await call('memory_write', fact)).text)
+    const index = join(folder, 'MEMORY.md')
+    writeFileSync(index, '- [Docker](tests-need-docker.md) — by hand, with more words\n')
+    const v2 = keptVersion((await call('memory_write', { ...fact, body: 'Start Docker or Podman first.', version: v1 })).text)
+    expect(readFileSync(index, 'utf8')).toBe('- [Docker](tests-need-docker.md) — by hand, with more words\n')
+    expect((await call('memory_write', { ...fact, description: 'tests need Docker or Podman', version: v2 })).error).toBe(false)
+    expect(readFileSync(index, 'utf8')).toBe('- [Docker](tests-need-docker.md) — tests need Docker or Podman\n')
+  })
+
   it('refuses a new record under a live name, and a change of one that does not exist', async () => {
     const v1 = keptVersion((await call('memory_write', fact)).text)
     const again = await call('memory_write', { ...fact, distinct: true })

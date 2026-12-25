@@ -7,6 +7,7 @@ import { conflictTrailer, openConflicts, pendingConflicts, SAVED_FILE, saveConfl
 import { flavorOf, MEMORY_FLAVOR, type SyncFlavor, type SyncKind } from './flavor.js'
 import type { Meeting } from './config-files.js'
 import { settleTexts, type Settled, type Sides } from './merge.js'
+import { indexPast, type PastCommits } from './index-past.js'
 import { reindex } from './reindex.js'
 import { findSecrets } from './secrets.js'
 import { watchWhileThere } from './watch.js'
@@ -422,6 +423,7 @@ export class MemorySync {
       remote = shown.includes(upstream)
       head = shown.includes('HEAD')
     }
+    let past: PastCommits | null = null
     if (remote && !head) {
       const taken = await this.run('checkout', '-q', '-B', MEMORY_BRANCH, upstream)
       if (taken.code !== 0) {
@@ -430,15 +432,22 @@ export class MemorySync {
       }
       ahead = 0
     } else if (remote && behind > 0) {
+      // Before the rebase: after it the copy's last sync is no longer where the two part.
+      if (this.flavor.index) {
+        const parted = await this.run('merge-base', upstream, 'HEAD')
+        past = { base: parted.code === 0 ? parted.out : null, network: upstream }
+      }
       if (!(await this.rebase(upstream, outcome, joining))) return 'failed'
       // The replayed commits may have come out empty, or the settling added some.
       if (ahead > 0) ahead = Number(await this.must('rev-list', '--count', `${upstream}..HEAD`))
+    } else if (remote && ahead > 0) {
+      past = { base: upstream, network: upstream }
     }
     // Nothing here and nothing there: no root commit of `.gitattributes` alone, or a copy with history would have to
     // rebase all of it onto that (BTN-1674). The first copy with a file pushes its history as it is.
     if (!remote && !head) return 'pushed'
     if (remote) this.joined = true
-    const tidied = await this.tidy(outcome.withheld)
+    const tidied = await this.tidy(outcome.withheld, past)
     if (remote && ahead === 0 && !tidied) return 'pushed'
     const pushed = await this.run('push', '-q', 'origin', `HEAD:refs/heads/${MEMORY_BRANCH}`)
     if (pushed.code === 0) {
@@ -593,9 +602,10 @@ export class MemorySync {
 
   /**
    * `.gitattributes` and `MEMORY.md` as the folder's files call for them, committed when they changed. A withheld file
-   * the repository does not have yet gets no index line: the other copies would drop it again at once. `true` — committed.
+   * the repository does not have yet gets no index line: the other copies would drop it again at once. `past` — the
+   * commits the sync's changes are counted from, `null` when it has none. `true` — committed.
    */
-  private async tidy(withheld: readonly string[]): Promise<boolean> {
+  private async tidy(withheld: readonly string[], past: PastCommits | null): Promise<boolean> {
     const { folder } = this.deps
     const paths: string[] = []
     const attributes = join(folder, '.gitattributes')
@@ -615,7 +625,8 @@ export class MemorySync {
       const files = recordFiles(folder)
       for (const path of unknown) files.delete(path)
       const before = existsSync(index) ? readFileSync(index, 'utf8') : null
-      const after = reindex(before ?? '', files)
+      const known = past === null || before === null ? null : await indexPast((...args) => this.run(...args), before, files, past)
+      const after = reindex(before ?? '', files, known)
       if (after !== (before ?? '').replace(/\r\n/g, '\n') && !(before === null && after === '')) {
         writeFileSync(index, after)
         paths.push(MEMORY_INDEX)

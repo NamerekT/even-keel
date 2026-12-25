@@ -13,8 +13,11 @@ const POST_MS = 10_000
 const LIVE_MS = 20_000
 const LIVE_POLL_MS = 100
 
-/** `lost` — it broke off and connects again by itself; `hidden` — nobody looks, the stream is closed; `over` — only `retry` goes on. */
-export type TabWatchState = { at: 'opening' | 'live' | 'lost' | 'hidden' } | { at: 'over'; notice: Notice }
+/**
+ * `lost` — it broke off and connects again by itself; `hidden` — nobody looks, the stream is closed; `over` — only
+ * `retry` goes on. `app` — the tab stands in the person's desktop app elsewhere (BTN-2435).
+ */
+export type TabWatchState = { at: 'opening' | 'lost' | 'hidden' } | { at: 'live'; app?: true } | { at: 'over'; notice: Notice }
 
 /** The next part of the page's mirror (BTN-2369, `docs/browser/mirror.md`). */
 export interface TabMirror {
@@ -164,7 +167,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
       retryMs = FIRST_RETRY_MS
       if (size !== undefined) from.queue.push(size)
       if (marks !== undefined) from.queue.push(marks)
-      tell({ at: 'live' })
+      tell({ at: 'live', ...(head.app === true && { app: true as const }) })
       void pump(from)
     } else if (head.n !== undefined && head.info !== undefined) {
       const { n, info } = head

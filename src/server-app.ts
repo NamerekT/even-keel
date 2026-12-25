@@ -1,18 +1,24 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import type { AppDown, AppUp } from './browser/app-call.js'
+import { MAX_RECORD_BYTES } from './browser/live.js'
 import { acceptTunnel, asksTunnel, refuseTunnel } from './browser/tunnel.js'
 import type { EventHub } from './events.js'
-import type { Visitor } from './guard.js'
+import { APP_TAB_FRAME, type Visitor } from './guard.js'
+import type { TabDoor } from './link/tab-door.js'
+import { frameChannel, holdTab, tabFile, tabFrame } from './link/tab-server.js'
 import { fail } from './notice/notice.js'
 import { textOf } from './server-request.js'
-import { readJsonBody, sendFailure, sendJson } from './server-response.js'
+import { readBytes, readJsonBody, sendFailure, sendJson } from './server-response.js'
 import type { AppLine } from './service/apps.js'
 
 export const APP_LINE = '/api/app/line'
 export const APP_SAY = '/api/app/say'
 export const APP_MOVE = '/api/app/move'
 export const APP_TUNNEL = '/api/app/tunnel'
+export const APP_TAB = '/api/app/tab'
+export const APP_TAB_FILE = '/api/app/tab/file'
+const LIVE = new Set([APP_TAB, APP_TAB_FRAME, APP_TAB_FILE])
 /** How often an idle line says it is alive; the app gives it up after two missed (`desktop/src/hub-line.ts`). */
 export const APP_PULSE_MS = 20_000
 /** An answer with the files of `CARRIED_LIMIT` in base64 and a screenshot beside them. */
@@ -23,14 +29,16 @@ export const APP_BODY_LIMITS: Record<string, number> = { [APP_SAY]: MAX_SAID_BYT
 
 /** The desktop apps as the server knows them (BTN-2365, `docs/browser/app.md`). */
 export interface AppRoutes {
-  /** The app's line is up; what its end calls. */
-  join(app: string, device: string | undefined, line: AppLine): () => void
+  /** The app's line is up; what its end calls. `live` — the app shows its tabs elsewhere; one of an earlier version cannot. */
+  join(app: string, device: string | undefined, line: AppLine, live: boolean): () => void
   /** `false` — no such app of this device: it is to open its line anew. */
   take(app: string, device: string | undefined, up: AppUp): boolean
   /** The person takes a session's tab into their app; whose it is, as the app names it. Throws why it stays. */
   move(sessionId: string, name: string, app: string, device: string | undefined): Promise<{ machine: string; project: string; chat: string }>
   /** Leads a tunnel of the app to the `localhost` of the machine; `undefined` — it has no tab of a session there. */
   tunnel(app: string, device: string | undefined, machine: string, project: string): Promise<((tunnel: Duplex) => void) | undefined>
+  /** Where the app's tabs are awaited to be shown elsewhere, and the app's name there; `undefined` — no such app of this device. */
+  live(app: string, device: string | undefined): { door: TabDoor; machine: string } | undefined
 }
 
 const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret'])
@@ -58,7 +66,8 @@ export async function appRoute(
   if (apps === undefined) return false
   const app = url.searchParams.get('app')
   try {
-    if (request.method === 'GET' && url.pathname === APP_LINE) openLine(apps, hub, response, textOf(app, 'app'), device)
+    if (request.method === 'GET' && url.pathname === APP_LINE) openLine(apps, hub, response, textOf(app, 'app'), device, url.searchParams.get('live') === '1')
+    else if (request.method === 'POST' && LIVE.has(url.pathname)) await showTab(apps, hub, request, response, url.pathname, textOf(app, 'app'), device)
     else if (request.method === 'POST' && url.pathname === APP_SAY) {
       const known = apps.take(textOf(app, 'app'), device, upOf(await readJsonBody(request, MAX_SAID_BYTES)))
       sendJson(response, 200, known ? {} : { gone: true })
@@ -72,14 +81,36 @@ export async function appRoute(
   return true
 }
 
+/** A tab of the app shown elsewhere (BTN-2435): the same channel as a machine's (`src/link/tab-line.ts`), under the sign-in of the app. */
+async function showTab(apps: AppRoutes, hub: Pick<EventHub, 'alongside'>, request: IncomingMessage, response: ServerResponse, path: string, app: string, device: string | undefined): Promise<void> {
+  const live = apps.live(app, device)
+  const gone = () => sendJson(response, 409, {})
+  if (live === undefined) return gone()
+  const { door, machine } = live
+  const authorization = JSON.stringify([app, device ?? null])
+  if (path === APP_TAB) {
+    const channel = textOf((await readJsonBody(request, MAX_JSON_BYTES)).channel, 'channel')
+    if (!holdTab(door, channel, { machine, authorization }, response)) return gone()
+    response.once('close', hub.alongside(() => void response.end(), device))
+    return
+  }
+  const channel = frameChannel(door, request, authorization)
+  if (channel === undefined) return gone()
+  if (path === APP_TAB_FILE) return (await tabFile(door, channel, request, response)) ? undefined : gone()
+  const taken = await tabFrame(door, channel, await readBytes(request, MAX_RECORD_BYTES))
+  if (taken === undefined) throw fail('request.required', { field: 'frame' })
+  if (taken) sendJson(response, 200, {})
+  else gone()
+}
+
 /** The hub's words to the app, a JSON a line. */
-function openLine(apps: AppRoutes, hub: Pick<EventHub, 'alongside'>, response: ServerResponse, app: string, device: string | undefined): void {
+function openLine(apps: AppRoutes, hub: Pick<EventHub, 'alongside'>, response: ServerResponse, app: string, device: string | undefined, live: boolean): void {
   const send = (down: AppDown) => {
     if (!response.writableEnded && !response.destroyed) response.write(`${JSON.stringify(down)}\n`)
   }
   response.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' })
   response.socket?.setNoDelay(true)
-  const leave = apps.join(app, device, { send, close: () => void response.end() })
+  const leave = apps.join(app, device, { send, close: () => void response.end() }, live)
   const apart = hub.alongside(() => void response.end(), device)
   const pulse = setInterval(() => send({ kind: 'ping' }), APP_PULSE_MS)
   response.once('close', () => {

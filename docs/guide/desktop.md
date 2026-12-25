@@ -91,7 +91,7 @@ A tab of the session can stand in the app too, so that you and the session work 
 - **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
 - **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
 - **A file the page gave** goes to the session and shows in a row under the page. Press it to save it on your computer too; the row goes away with the tab.
-- **From a browser or a phone** such a tab only says that it stands in the app. You can close it from there.
+- **From a browser or a phone** you see such a tab live and can work in it, as in any tab of the session. While it is not in sight in the app, its page takes the size of your phone. A file you choose there comes from the phone. Other people of the project do not see your tab: it has your sign-ins. They only read that it stands in the app, and so do you while the app is an older version.
 - **If you quit the app**, or the computer falls asleep, the session is told that the tab is gone and opens the page on its own machine.
 
 ## Notifications

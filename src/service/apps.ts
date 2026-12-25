@@ -2,9 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { callerKey, callerOfScope, notInApp, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp } from '../browser/app-call.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Caller } from '../browser/host.js'
-import type { TabTarget } from '../browser/live.js'
+import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
+import type { Cast } from '../browser/mirror-shape.js'
 import type { SecretAnswer } from '../browser/secret-answer.js'
+import { TabDoor } from '../link/tab-door.js'
+import { fail } from '../notice/notice.js'
 import type { TasksScope } from '../taskmcp/calls.js'
+
+/** An app beside the machines, under a key no machine has. */
+export const appKey = (id: string): string => `app\0${id}`
 
 /** An app that comes back sooner has only lost its line: its tabs and the calls in them go on. */
 const BACK_MS = 15_000
@@ -21,6 +27,8 @@ export interface AppsDeps {
   rulesOf(project: string): AppRules
   /** Whether the person of the app's device may work in the project. */
   may(device: string | undefined, project: string): Promise<boolean>
+  /** Whether both devices are one person's: the sign-ins of an app's tabs are theirs alone. */
+  same(device: string | undefined, viewer: string | undefined): boolean
   /** A kept secret for a tab of a session (`docs/browser/secrets.md`). */
   secret(ask: Extract<AppUp, { kind: 'secret' }>): Promise<SecretAnswer>
   /** `cards()` changed. */
@@ -33,12 +41,14 @@ export interface AppsDeps {
 
 type Told = Extract<AppUp, { kind: 'answer' }>
 /** What the app is asked to do, without whose it is. */
-type Work = Pick<Extract<AppDown, { kind: 'call' }>, 'kind' | 'message' | 'files' | 'here'> | Pick<Extract<AppDown, { kind: 'move' }>, 'kind' | 'name' | 'left' | 'here'>
+type Work = Pick<Extract<AppDown, { kind: 'call' }>, 'kind' | 'message' | 'files' | 'here'> | Pick<Extract<AppDown, { kind: 'move' }>, 'kind' | 'name' | 'left' | 'here'> | Pick<Extract<AppDown, { kind: 'watch' }>, 'kind' | 'name' | 'channel' | 'cast'>
 
 interface App {
   id: string
   device: string | undefined
   line: AppLine | undefined
+  /** It shows its tabs elsewhere (BTN-2435). */
+  live: boolean
   presence: AppPresence | undefined
   /** When its person last touched the computer. */
   touched: number
@@ -56,11 +66,12 @@ export class Apps {
   private readonly apps = new Map<string, App>()
   /** The app of each tab, by the machine and the caller, then by the tab's name. */
   private readonly tabs = new Map<string, Map<string, string>>()
+  private readonly door = new TabDoor()
 
   constructor(private readonly deps: AppsDeps) {}
 
   /** The app's line is up; what its end calls. */
-  join(id: string, device: string | undefined, line: AppLine): () => void {
+  join(id: string, device: string | undefined, line: AppLine, live = false): () => void {
     let app = this.apps.get(id)
     // An id is the app's own word, and another device with it is another app.
     if (app !== undefined && app.device !== device) {
@@ -69,13 +80,14 @@ export class Apps {
     }
     const fresh = app === undefined
     if (app === undefined) {
-      app = { id, device, line: undefined, presence: undefined, touched: 0, waiting: [], calls: new Map(), callers: new Set(), cards: [], gone: undefined }
+      app = { id, device, line: undefined, live, presence: undefined, touched: 0, waiting: [], calls: new Map(), callers: new Set(), cards: [], gone: undefined }
       this.apps.set(id, app)
       this.deps.log('browser: a desktop app is connected')
     }
     clearTimeout(app.gone)
     app.line?.close()
     app.line = line
+    app.live = live
     line.send({ kind: 'hello', fresh })
     for (const each of app.waiting.splice(0)) line.send(each)
     const joined = app
@@ -152,6 +164,29 @@ export class Apps {
   /** Whether the tab stands in an app. */
   holds(machine: string, caller: Caller, name: string): boolean {
     return this.tabs.get(`${machine}\0${callerKey(caller)}`)?.has(name) === true
+  }
+
+  /** The tab that stands in an app, for the person of that app elsewhere; `undefined` — it is not for this one, or the app cannot show it. */
+  tabFor(machine: string, { name, ...caller }: TabTarget, viewer: string | undefined): { app: string; open(sink: TabSink, cast?: Cast): Promise<TabChannel> } | undefined {
+    const key = `${machine}\0${callerKey(caller)}`
+    const app = this.apps.get(this.tabs.get(key)?.get(name) ?? '')
+    if (app === undefined || !app.live || !this.deps.same(app.device, viewer)) return undefined
+    const scope: TasksScope = { project: caller.project, task: caller.task ?? null, ...(caller.chat !== undefined && { chat: caller.chat }) }
+    return {
+      app: app.id,
+      open: (sink, cast) =>
+        this.door.open(appKey(app.id), name, sink, async (channel) => {
+          // Said to a broken line it would come after the page has given up.
+          const answer = app.line === undefined ? undefined : await this.run(app, key, machine, scope, { kind: 'watch', name, channel, ...(cast !== undefined && { cast }) })
+          if (answer?.at !== 'app') throw fail('browser.channelLost', { name })
+        }),
+    }
+  }
+
+  /** Where the app of this device brings its tabs, and its name there. */
+  live(id: string, device: string | undefined): { door: TabDoor; machine: string } | undefined {
+    const app = this.apps.get(id)
+    return app === undefined || app.device !== device ? undefined : { door: this.door, machine: appKey(id) }
   }
 
   /** The machine of the sessions whose tabs the app has, for its `localhost`. */
@@ -250,6 +285,7 @@ export class Apps {
       if (tabs.size === 0) this.tabs.delete(key)
     }
     for (const { done } of [...app.calls.values()]) done(undefined)
+    this.door.drop(appKey(app.id))
     if (app.cards.length > 0) this.deps.changed()
     this.deps.log('browser: a desktop app is gone')
   }

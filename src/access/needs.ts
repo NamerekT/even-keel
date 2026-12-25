@@ -390,6 +390,8 @@ const ROUTES = [
   route('GET', /^tab\/watch$/, 'project.work', 'query', 'session'),
   route('GET', /^tab\/download$/, 'project.view', 'query', 'session'),
   route('GET', /^app\/line$/, 'self'),
+  // By the channel the hub named to this app alone (`Apps.watch`).
+  route('POST', /^app\/tab(\/frame|\/file)?$/, 'self'),
   // As `tab/input`: by the watch.
   route('POST', /^tab\/file$/, 'self'),
   // By the key `tab/watch` gave to this page alone: the frame that asks has no sign-in of its own (BTN-2369).

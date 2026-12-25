@@ -77,7 +77,8 @@ export class HubLine {
     }
     try {
       alive()
-      const answer = await this.deps.ask(`${hub}/api/app/line?app=${this.id}`, { signal: broken.signal })
+      // `live` — this app can show its tabs elsewhere.
+      const answer = await this.deps.ask(`${hub}/api/app/line?app=${this.id}&live=1`, { signal: broken.signal })
       if (answer.status !== 200 || answer.body === null) {
         await answer.body?.cancel()
         throw new Error(`the hub answered ${answer.status}`)

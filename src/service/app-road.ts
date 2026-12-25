@@ -10,7 +10,7 @@ import type { MachineEnd } from '../link/machine.js'
 import type { McpAnswer, McpRequest } from '../link/protocol.js'
 import { mintRunKey } from '../secret-requests/run-key.js'
 import { useSecret, type SecretUseDeps } from '../secret-requests/use.js'
-import { Apps } from './apps.js'
+import { appKey, Apps } from './apps.js'
 import type { ServiceContext } from '../service.js'
 import { keelUrls } from './machine-packages.js'
 
@@ -68,6 +68,11 @@ export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], log: (li
     },
     // Without a device it is the owner key or this machine: the hub's owner.
     may: async (device, project) => device === undefined || ctx.access.book.mayWork(device, project),
+    same: (device, viewer) => {
+      const { book } = ctx.access
+      const person = book.personOf(device)
+      return person !== undefined && person === book.personOf(viewer)
+    },
     secret: async ({ project, task, chat, name, origin }) => {
       const { status, body } = await useSecret({ secret: ctx.runKeySecret, kept: ctx.keptSecrets, used }, { key: mintRunKey(ctx.runKeySecret, { project, task, chat }), name, origin })
       return secretAnswerOf(status, body, origin)
@@ -77,10 +82,10 @@ export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], log: (li
   })
 }
 
-const APP = 'app\0'
+const APP = appKey('')
 
-/** The apps' cards beside the machines', each app under a key no machine has. */
-export const appCards = (apps: Pick<Apps, 'cards'>): Array<[string, ConsentCard[]]> => apps.cards().map(([app, cards]) => [`${APP}${app}`, cards])
+/** The apps' cards beside the machines'. */
+export const appCards = (apps: Pick<Apps, 'cards'>): Array<[string, ConsentCard[]]> => apps.cards().map(([app, cards]) => [appKey(app), cards])
 
 /** Answers a card of `appCards`; `false` — the key is a machine's. */
 export function answerApp(apps: Pick<Apps, 'answer'>, key: string, id: string, answer: ConsentAnswer): boolean {

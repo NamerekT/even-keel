@@ -154,8 +154,8 @@ export interface LinkedMachine {
   services: MachineServices
   /** The page's and the hooks' reads of a session's transcript, on the machine of the session (BTN-1574). */
   transcripts: TranscriptReads
-  /** A tab of a session's browser on the session's machine, for the page to watch (BTN-2208); throws why it cannot be shown. */
-  tab(sessionId: string, name: string): Promise<WatchedTab>
+  /** A tab of a session's browser, for the page on the device `viewer` to watch (BTN-2208); throws why it cannot be shown. */
+  tab(sessionId: string, name: string, viewer: string | undefined): Promise<WatchedTab>
   /** File `file` that a tab of the session was given (BTN-2211), from the session's machine: `signal` — its reader is gone. */
   tabDownload(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<{ name: string; file: CarriedFile }>
   /** Opens a page file of the session's folder in a tab on the session's machine (BTN-2211); the tab's name. */
@@ -667,6 +667,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
     watchOwn: (tab, sink, cast) => ctx.packages.watchTab(tab, sink, cast),
     inApp: (machine, { name, ...caller }) => apps.holds(machine, caller, name),
+    fromApp: (machine, tab, viewer) => apps.tabFor(machine, tab, viewer),
     elsewhere: network,
   }
   const port = machinePool({
@@ -812,7 +813,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     services,
     transcripts,
-    tab: (sessionId, name) => tabPlace(tabs, sessionId, name),
+    tab: (sessionId, name, viewer) => tabPlace(tabs, sessionId, name, viewer),
     tabDownload: async (sessionId, name, file, signal) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)
       return (await browserOf(machine)).download(tab, file, signal)
@@ -831,8 +832,9 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       if (!apps.closeFor(machine, tab)) await (await browserOf(machine)).closeTab(tab)
     },
     apps: {
-      join: (id, device, line) => apps.join(id, device, line),
+      join: (id, device, line, live) => apps.join(id, device, line, live),
       take: (id, device, up) => apps.take(id, device, up),
+      live: (id, device) => apps.live(id, device),
       move: async (sessionId, name, app, device) => {
         const { machine, tab } = await sessionPlace(tabs, sessionId, name)
         if (!apps.has(app, device)) throw fail('browser.notMoved', {})

@@ -4,9 +4,9 @@ import type { BridgedPage } from '../../src/browser/bridge.js'
 type Params = Record<string, unknown>
 
 export interface PageHooks {
-  /** Before the browser gets a command of the agent's code. */
-  before?(method: string, params: Params): Promise<void> | void
-  after?(method: string, params: Params): void
+  /** Before the browser gets a command of the agent's code; `session` — none for that of the page itself. */
+  before?(method: string, params: Params, session?: string): Promise<void> | void
+  after?(method: string, params: Params, session?: string): void
   close(): void
 }
 
@@ -18,12 +18,12 @@ export function bridgedPage(contents: WebContents, hooks: PageHooks): BridgedPag
   void way.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {})
   return {
     send: async (method, params = {}, session) => {
-      const waits = hooks.before?.(method, params)
+      const waits = hooks.before?.(method, params, session)
       if (waits !== undefined) await waits
       try {
         return (await way.sendCommand(method, params, session)) as unknown
       } finally {
-        hooks.after?.(method, params)
+        hooks.after?.(method, params, session)
       }
     },
     listen: (on) => void way.on('message', (_event, method: string, params: Params, session: string) => on(method, params, session === '' ? undefined : session)),

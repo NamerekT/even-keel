@@ -79,7 +79,7 @@ describe('MemorySync', { timeout: 120_000 }, () => {
     await b.sync.sync()
     a.commands.length = 0
     expect(await a.sync.sync()).toMatchObject({ reached: true })
-    expect(a.commands).toEqual(['add', 'diff', 'fetch', 'rev-list', 'rebase', 'log'])
+    expect(a.commands).toEqual(['add', 'diff', 'fetch', 'rev-list', 'merge-base', 'rebase', 'log'])
     expect(read(a, 'tone.md')).toBe(record('tone', 'Shorter answers'))
 
     write(a, 'style.md', record('style', 'Plain words'))

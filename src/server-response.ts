@@ -147,7 +147,7 @@ export function readJsonBody(request: IncomingMessage, limit: number): Promise<R
   return body
 }
 
-async function readBody(request: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
+export async function readBytes(request: IncomingMessage, limit: number): Promise<Buffer> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of request as AsyncIterable<Buffer>) {
@@ -155,7 +155,11 @@ async function readBody(request: IncomingMessage, limit: number): Promise<Record
     if (size > limit) throw fail('request.tooLarge', { limit })
     chunks.push(chunk)
   }
-  const text = Buffer.concat(chunks).toString('utf8').trim()
+  return Buffer.concat(chunks)
+}
+
+async function readBody(request: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
+  const text = (await readBytes(request, limit)).toString('utf8').trim()
   if (text === '') return {}
   let body: unknown
   try {

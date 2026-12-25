@@ -62,6 +62,7 @@ function suggestionsOf(typed: string): PagePicker | null {
 /** The states of a live tab (BTN-2221) for `?panel=`: what the page tells once it is watched. */
 const PAGES: Record<string, Partial<PageState>> = {
   live: { driver: 'agent' },
+  fromApp: {},
   idle: {},
   person: { driver: 'person' },
   waits: { driver: 'person', waits: true },
@@ -80,6 +81,7 @@ const PAGES: Record<string, Partial<PageState>> = {
 const OVER: Record<string, Notice> = {
   closed: notice('browser.tabClosed', { name: 'main' }),
   crashed: notice('browser.tabCrashed', { name: 'main' }),
+  inApp: notice('browser.inApp', { name: 'main' }),
   noEngine: notice('browser.noEngine', {}),
   engineOffline: notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }),
   html: notice('browser.noEngine', {}),
@@ -260,7 +262,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     return { ...at, x: at.x * size.width, y: at.y * size.height, n: step }
   }
   const start = setTimeout(() => {
-    onState({ at: 'live' })
+    onState({ at: 'live', ...(own === 'fromApp' && { app: true as const }) })
     onFiles(files)
     tell(own === 'live' ? { cursor: cursor() } : {})
     draw()

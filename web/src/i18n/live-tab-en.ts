@@ -76,7 +76,9 @@ export const liveTabEn = {
   here: 'Open here',
   hereTip: 'Open here, in the app: the page moves off the machine of the session and loads anew. What you typed on it is lost, the sign-in of the site comes along.',
   inApp: 'This tab stands in the Even Keel app on a computer.',
-  inAppHint: 'It is seen and driven only there, and closing it here closes it there too.',
+  inAppHint: 'It can be seen here only by the person whose app it is, and the app has to be up to date. Closing it here closes it there too.',
+  /** The tab watched here stands in the person's app elsewhere (BTN-2435). */
+  fromAppTip: 'The tab stands in your Even Keel app on another computer, with the sign-ins of that app.',
   checkAgain: 'Check again',
   showTabs: 'Show the open tabs',
   noEngine: 'There is no browser on the machine of this session yet.',

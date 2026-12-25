@@ -116,6 +116,7 @@ export class Tab {
   usedAt = Date.now()
   /** Channels open on it (`Browsers.watch`). */
   watchers = 0
+  private readonly resizes = new Set<() => void>()
   private seen: PageLine[] | undefined
   private address = ''
   private readonly errors = new Map<string, number>()
@@ -175,6 +176,16 @@ export class Tab {
       this.broken = true
       this.drive.close()
     })
+  }
+
+  /** Tells that the page got another size, and not from who watches it; the returned function ends it. */
+  onResized(listener: () => void): () => void {
+    this.resizes.add(listener)
+    return () => this.resizes.delete(listener)
+  }
+
+  resized(): void {
+    for (const each of [...this.resizes]) each()
   }
 
   /** Nobody waits for the tab any more: a call of it that waits for a person ends. */

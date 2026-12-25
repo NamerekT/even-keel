@@ -117,7 +117,7 @@ export class Elsewhere {
     const { loadEnv } = await import('../locations.js')
     const { encodeToken } = await import('../link/protocol.js')
     const { httpsTransport } = await import('../link/machine-transport.js')
-    const { httpsTabs } = await import('../link/tab-line.js')
+    const { httpsTabs } = await import('../link/pinned-tabs.js')
     const { httpsTunnels } = await import('../link/tunnel.js')
     const { DatabaseMachineStore, MACHINE_DIR, openMachineDatabase, storeJoin } = await import('../link/machine-store.js')
     const { HookReceiver } = await import('../machine/hook-receiver.js')

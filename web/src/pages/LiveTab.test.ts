@@ -199,7 +199,15 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     expect(button('Open here')).toBeUndefined()
   })
 
-  it('tells calmly of a tab that stands in an app elsewhere, and looks again', async () => {
+  it('shows a tab that stands in the app on another computer as any other, and does not offer to move it (BTN-2435)', async () => {
+    await show()
+    await live()
+    await does(() => last().options.onState({ at: 'live', app: true }))
+    expect(host.textContent).toContain('Nobody drives the tab')
+    expect(button('Open here')).toBeUndefined()
+  })
+
+  it('tells calmly of a tab in an app that cannot show it here, and looks again', async () => {
     delete window.evenKeelApp
     await show()
     await over(notice('browser.inApp', { name: 'main' }))

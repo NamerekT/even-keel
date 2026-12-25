@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HERE_MS, textOfReply, toolReply, type AppAsk, type AppDown, type AppPresence, type AppUp } from '../browser/app-call.js'
 import { chatKey } from '../browser/app-name.js'
 import type { ConsentCard } from '../browser/consents.js'
+import type { TabSink } from '../browser/live.js'
 import { Apps } from './apps.js'
 
 const HERE: AppPresence = { locked: false, front: true, idleMs: 1_000, chats: [chatKey('p1', 'ABC-1')] }
@@ -27,6 +28,7 @@ describe('Apps', () => {
     apps = new Apps({
       rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, askForeign, risky: ['Pay'], unattended: true, closed: [] }),
       may: async (device, project) => device !== 'guest' || project === 'p2',
+      same: (device, viewer) => (viewer ?? 'a').startsWith(device ?? 'a'),
       secret: secret as never,
       changed,
       log: () => {},
@@ -38,7 +40,7 @@ describe('Apps', () => {
   })
 
   /** An app whose tabs are those opened in it; `answers: false` — it takes the calls and says nothing. */
-  function appOf(id: string, { device = id, presence = HERE, answers = true }: { device?: string; presence?: AppPresence; answers?: boolean } = {}) {
+  function appOf(id: string, { device = id, presence = HERE, answers = true, live = true }: { device?: string; presence?: AppPresence; answers?: boolean; live?: boolean } = {}) {
     const said: AppDown[] = []
     const open = new Set<string>()
     const line = {
@@ -53,7 +55,7 @@ describe('Apps', () => {
       },
       close: vi.fn(),
     }
-    const leave = apps.join(id, device, line)
+    const leave = apps.join(id, device, line, live)
     apps.take(id, device, { kind: 'presence', ...presence })
     return { said, leave, line, calls: () => said.filter((each) => each.kind === 'call') }
   }
@@ -178,6 +180,61 @@ describe('Apps', () => {
     expect([apps.serves('a', 'a', 'm1', 'p1'), apps.serves('a', 'a', 'm2', 'p1'), apps.serves('a', 'thief', 'm1', 'p1'), apps.serves('b', 'b', 'm1', 'p1')]).toEqual([true, false, false, false])
     appOf('c', { device: 'guest' })
     expect(await apps.move('m1', { ...move, app: 'c' })).toMatchObject({ at: 'machine', why: 'away' })
+  })
+
+  describe('a tab of the app watched elsewhere (BTN-2435)', () => {
+    const TAB = { project: 'p1', task: 'ABC-1', name: 'main' }
+    const sinkOf = () => {
+      const over: unknown[] = []
+      return { over, sink: { frame: async () => {}, files: () => {}, page: () => {}, place: () => {}, ended: (why: unknown) => void over.push(why) } }
+    }
+    /** Watches the tab as its app shows it: the app opens the channel, then answers. */
+    async function watched(said: AppDown[], sink: TabSink) {
+      const opening = apps.tabFor('m1', TAB, 'a-phone')!.open(sink, { picture: false, mirror: true })
+      await vi.advanceTimersByTimeAsync(0)
+      const down = said.at(-1) as Extract<AppDown, { kind: 'watch' }>
+      const { door, machine } = apps.live('a', 'a')!
+      const lines: unknown[] = []
+      door.stream(down.channel, machine, { authorization: 'x', send: (line) => void lines.push(line), close: () => void lines.push('closed') })
+      apps.take('a', 'a', { kind: 'answer', id: down.id, reply: {}, tabs: ['main'], files: [] })
+      return { down, lines, channel: await opening }
+    }
+
+    it('asks the app for it and gives what the person does there', async () => {
+      const { said } = appOf('a')
+      await apps.call('m1', askOf('tab_open'))
+      const { down, lines, channel } = await watched(said, sinkOf().sink)
+      expect(down).toMatchObject({ kind: 'watch', machine: 'm1', scope: { project: 'p1', task: 'ABC-1' }, name: 'main', cast: { picture: false, mirror: true }, risky: ['Pay'] })
+      channel.input([{ kind: 'text', text: 'x' }])
+      channel.close()
+      expect(lines).toEqual([{ kind: 'input', input: [{ kind: 'text', text: 'x' }] }, 'closed'])
+      expect(apps.holds('m1', TAB, 'main')).toBe(true)
+    })
+
+    it('is for the person of the app alone, and not from an app that cannot show it', async () => {
+      appOf('a')
+      await apps.call('m1', askOf('tab_open'))
+      expect(apps.tabFor('m1', TAB, 'a-phone')?.app).toBe('a')
+      expect(apps.tabFor('m1', TAB, 'colleague')).toBeUndefined()
+      expect(apps.tabFor('m1', { ...TAB, name: 'other' }, 'a-phone')).toBeUndefined()
+      expect(apps.live('a', 'thief')).toBeUndefined()
+      // The app is updated or put back: what it can do is told anew.
+      appOf('a', { live: false })
+      expect(apps.tabFor('m1', TAB, 'a-phone')).toBeUndefined()
+    })
+
+    it('ends when the app is gone, and is not asked of an app whose line is broken', async () => {
+      const { said, leave } = appOf('a')
+      await apps.call('m1', askOf('tab_open'))
+      const { over, sink } = sinkOf()
+      await watched(said, sink)
+      leave()
+      await expect(apps.tabFor('m1', TAB, 'a-phone')!.open(sink)).rejects.toMatchObject({ notice: { code: 'browser.channelLost' } })
+      expect(over).toEqual([])
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(over).toMatchObject([{ code: 'browser.channelLost' }])
+      expect(apps.tabFor('m1', TAB, 'a-phone')).toBeUndefined()
+    })
   })
 
   it('takes nothing for an app from another device', () => {

@@ -76,15 +76,16 @@ describe('transferRecords', { timeout: 120_000 }, () => {
     expect(readdirSync(folder)).not.toContain('tone.md')
   })
 
-  it('keeps the texts of an index that was there before, for files without a description of their own', async () => {
+  it('keeps the texts of an index that was there before (EKR-265, BTN-2429)', async () => {
     mkdirSync(folder)
     writeFileSync(join(folder, 'deploy.md'), '---\nname: deploy\n---\n\nBody.\n')
     writeFileSync(join(folder, 'plain.md'), '# Plain notes\n\nBody.\n')
     writeFileSync(join(folder, 'folded.md'), '---\nname: folded\ndescription: >\n  two\n  lines\n---\n\nBody.\n')
-    writeFileSync(join(folder, 'MEMORY.md'), '- [Deploy](deploy.md) — never on Friday\n- [Plain](plain.md) — read before a release\n- [Folded](folded.md) — old\n')
+    writeFileSync(join(folder, 'MEMORY.md'), '- [Deploy](deploy.md) — never on Friday\n- [Plain](plain.md) — read before a release\n- [Folded](folded.md) — by hand\n- [Bare](bare.md)\n')
+    writeFileSync(join(folder, 'bare.md'), memoryFile(fact('bare')))
     await transferRecords(db, PROJECT, folder, () => {})
     expect(readFileSync(join(folder, 'MEMORY.md'), 'utf8')).toBe(
-      '- [Deploy](deploy.md) — never on Friday\n- [Plain](plain.md) — read before a release\n- [Folded](folded.md) — two lines\n',
+      '- [Deploy](deploy.md) — never on Friday\n- [Plain](plain.md) — read before a release\n- [Folded](folded.md) — by hand\n- [Bare](bare.md) — hand bare\n',
     )
   })
 

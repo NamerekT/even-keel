@@ -10,6 +10,7 @@ A tab of a session may stand in the person's desktop app instead of the headless
 - [The bridge to one tab](#the-bridge-to-one-tab)
 - [Two pairs of hands](#two-pairs-of-hands)
 - [Out of sight](#out-of-sight)
+- [Seen elsewhere](#seen-elsewhere)
 - [What stands where](#what-stands-where)
 - [Traps](#traps)
 - [Measured](#measured)
@@ -85,7 +86,18 @@ Who drives the tab is decided as on the machine ([live.md](live.md#who-drives-th
 
 A hidden view is not drawn, and a picture of its page would never come. A tab nobody looks at therefore stands in a window of its own past the edge of the screen (`desktop/src/parked.ts`), one window a view. Steps, pictures and `tab_motion` work there, with the app's window minimized too.
 
-In a browser or on a phone such a tab says that it stands in the app, with **Close the tab** and **Check again**; there is no live picture of it yet.
+## Seen elsewhere
+
+In a browser or on a phone the person of that app sees the tab live and works in it, as in a tab of a machine (BTN-2435): the same markup, picture and input ([live.md](live.md)), with "stands in your app" in the foot's tip and no **Open here**.
+
+- **Who.** Only the person whose app it is (`AccessBook.personOf`): their own sign-ins are in it. Anybody else, and anyone while the app is of an earlier version (`live=1` on its line says that it can), gets the calm state "stands in the app" with **Close the tab** and **Check again**.
+- **The way.** The hub says `watch` with a channel over the app's line (`Apps.tabFor`), and the app brings the tab to that channel by `carryTabs`, the code a machine elsewhere uses, over `POST /api/app/tab`, `/api/app/tab/frame` and `/api/app/tab/file` with the sign-in of the hub's page (`desktop/src/hub-tabs.ts`). Not by the line itself: that is a queue, and a large answer in it would hold up the frames. Not by Electron's `fetch`: it shares six connections to the hub with the page.
+- **Who drives it** is decided as with two windows on one tab: whoever presses takes it from the agent, and after the silence it goes back. There is no lock for "somebody is at the computer".
+- **The size** is that of who watches it only while the tab is out of sight. On view in a window of the app it keeps the size of its place there (`SiteTab.resized`), and who watches it elsewhere sees that one. The library must never set the size here: its `viewportSize()` would then differ from the view's, and `watch.ts` drops a frame of another size.
+- **What opens on the computer** opens only for a press made there within the last 2.5 s (`AgentSide.byPerson`): the dialog of a file field, a `mailto:` link. After a press elsewhere the file is asked for in the panel there.
+- **The files the page gave** are on the app's computer and are not offered elsewhere.
+- **The marks of a chat** are kept apart by who watches (`Places`), so one who leaves takes only their own.
+- **While a picture of the tab goes elsewhere** the agent's pointer and the marks are not drawn in the site; the mirror needs no pictures for most pages, and then they stay.
 
 ## What stands where
 
@@ -94,7 +106,8 @@ In a browser or on a phone such a tab says that it stands in the app, with **Clo
 | `src/browser/`: `app-call.ts`, `app-name.ts`, `road.ts`, `left-tab.ts`, `bridge.ts`, `local-proxy.ts`, `local-door.ts`, `tunnel.ts` | what both sides share |
 | `src/service/`: `apps.ts`, `app-road.ts`; `src/server-app.ts` | the hub's side |
 | `src/link/tunnel.ts` | the tunnel of a machine elsewhere |
-| `desktop/src/`: `agent-*.ts`, `bridged-page.ts`, `hub-line.ts`, `hub-tunnel.ts`, `native-input.ts`, `parked.ts`, `presence.ts`, `site-sessions.ts` | the app's side |
+| `src/link/tab-line.ts`, `tab-server.ts`, `tab-door.ts` | the way of a watched tab, one for a machine and an app |
+| `desktop/src/`: `agent-*.ts`, `bridged-page.ts`, `hub-line.ts`, `hub-tabs.ts`, `hub-tunnel.ts`, `native-input.ts`, `parked.ts`, `presence.ts`, `site-sessions.ts` | the app's side |
 | `web/src/desktop/agentTabs.ts`, `web/src/pages/LiveTab.tsx` | the page: which tabs stand in this app, "Open here" |
 
 ## Traps

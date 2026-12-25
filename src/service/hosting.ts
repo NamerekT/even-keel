@@ -720,7 +720,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     callIo: (sessionId, tool, query, signal) => transcripts.call(sessionId, tool, query, signal),
     apps: ctx.machineLink.apps,
     tabs: {
-      place: (sessionId, name) => ctx.machineLink.tab(sessionId, name),
+      place: (sessionId, name, device) => ctx.machineLink.tab(sessionId, name, device),
       watches: new TabWatches(),
       download: async (sessionId, tab, id, signal) => {
         const { name, file } = await ctx.machineLink.tabDownload(sessionId, tab, id, signal)

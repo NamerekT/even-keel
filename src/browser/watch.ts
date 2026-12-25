@@ -19,20 +19,32 @@ const MAX_QUEUE = 2_000
 const PARTS_EACH = 4
 const BUSY_FRAMES = 10
 const BUSY_MS = 500
+/** A panel dragged wider changes the size of its page many times: the stream begins anew once it is still. */
+const RESIZED_MS = 100
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'mirror' | 'ended'>
-type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset'>>
+type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset'>> & {
+  /** The page got another size by itself. */
+  resized(): void
+}
 /** Told of each input in its turn, right before the page gets it; `true` — the page does not get it. */
 type Before = (input: TabInput) => Promise<boolean>
+
+export interface WatchOptions {
+  cast?: Cast
+  hidden?: Hidden
+  /** `before` gives the page its size itself. */
+  sized?: boolean
+}
 
 /**
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden }: { cast?: Cast; hidden?: Hidden } = {}): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false }: WatchOptions = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized)
   try {
     await watched.start(cast)
   } catch (error) {
@@ -57,6 +69,7 @@ class WatchedPage implements PageChannel {
   private busy = false
   private counted: number[] = []
   private calms: NodeJS.Timeout | undefined
+  private stills: NodeJS.Timeout | undefined
   private casting: Promise<void> = Promise.resolve()
   /** How far the page moved what is pressed from where the mirror shows it; `null` — the press went to nothing. */
   private aside: { x: number; y: number } | null = { x: 0, y: 0 }
@@ -71,6 +84,7 @@ class WatchedPage implements PageChannel {
     private readonly onClosed: () => void,
     private readonly before: Before,
     private readonly hidden: Hidden | undefined,
+    private readonly sized: boolean,
   ) {
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
@@ -157,10 +171,18 @@ class WatchedPage implements PageChannel {
 
   /** After a picture was taken Chromium may send no frame of a new size, and the last one stays: a stream begun anew sends one at once. */
   private async resize(size: { width: number; height: number }): Promise<void> {
-    await this.page.setViewportSize(size)
-    if (this.closed) return
-    this.casting = this.casting.then(() => this.frames(true)).catch(() => {})
-    await this.casting
+    if (!this.sized) await this.page.setViewportSize(size)
+    await this.anew()
+  }
+
+  resized(): void {
+    clearTimeout(this.stills)
+    if (!this.closed) this.stills = setTimeout(() => void this.anew(), RESIZED_MS)
+  }
+
+  private anew(): Promise<void> {
+    if (!this.closed) this.casting = this.casting.then(() => this.frames(true)).catch(() => {})
+    return this.casting
   }
 
   input(batch: readonly TabInput[]): void {
@@ -174,6 +196,7 @@ class WatchedPage implements PageChannel {
     if (this.closed) return
     this.closed = true
     clearTimeout(this.calms)
+    clearTimeout(this.stills)
     this.newest = undefined
     this.queue.length = 0
     this.page.off('close', this.onClose)

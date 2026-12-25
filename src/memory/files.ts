@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { reindex } from './git/reindex.js'
+import { ownDescription, reindex } from './git/reindex.js'
 import { fileHash, MEMORY_INDEX, memoryFile, parseMemoryFile, type MemoryFact, type MemoryRecord } from './record.js'
 
 /**
@@ -32,13 +32,18 @@ export function folderRecord(folder: string, name: string): MemoryRecord | undef
   return folderRecords(folder).find((record) => record.name === name)
 }
 
-/** Writes the fact into `file`, or a new file named after it, and gives its line in `MEMORY.md` the description. */
+/**
+ * Writes the fact into `file`, or a new file named after it; its line in `MEMORY.md` gets the description when that is
+ * new or changed, so a line written by hand stays through a change of the body (BTN-2429).
+ */
 export function writeRecord(folder: string, fact: MemoryFact, file?: string): MemoryRecord {
   mkdirSync(folder, { recursive: true })
   const target = file ?? freeFile(folder, fact.name)
   const text = memoryFile(fact)
+  const old = recordText(folder, target)
+  const same = old !== null && ownDescription(parseMemoryFile(old, target.slice(0, -'.md'.length))) === fact.description.trim()
   writeFileSync(join(folder, target), text)
-  editIndex(folder, target, fact.description)
+  editIndex(folder, target, same ? undefined : fact.description)
   return { ...fact, file: target, version: textVersion(text) }
 }
 
@@ -51,13 +56,13 @@ export function removeRecord(folder: string, file: string): void {
   editIndex(folder, file, null)
 }
 
-/** `MEMORY.md` with the file's line described anew, `null` — without it; then tidied as a sync tidies it (`reindex`). */
-function editIndex(folder: string, file: string, description: string | null): void {
+/** `MEMORY.md` with the file's line described anew, `null` — without it, `undefined` — as it is; then tidied as a sync tidies it (`reindex`). */
+function editIndex(folder: string, file: string, description: string | null | undefined): void {
   const path = join(folder, MEMORY_INDEX)
   const before = existsSync(path) ? readFileSync(path, 'utf8') : ''
   const link = `](${file})`
   const lines = before.replace(/\r\n/g, '\n').split('\n').flatMap((line) => {
-    if (!line.includes(link)) return [line]
+    if (description === undefined || !line.includes(link)) return [line]
     if (description === null) return []
     const head = line.slice(0, line.indexOf(link) + link.length)
     return [description === '' ? head : `${head} — ${description}`]

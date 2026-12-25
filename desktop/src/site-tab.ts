@@ -13,7 +13,7 @@ import type { AppTabMark, AppTabNews, AppTabNotice } from '../../web/src/desktop
 import { AgentSide } from './agent-side.js'
 import type { AgentTab } from './agent-tabs.js'
 import { drawLayer, showLayer } from './mark-layer.js'
-import { park } from './parked.js'
+import { park, type Parked } from './parked.js'
 import { cssCursor, markAt, siteKeys } from './tab-rules.js'
 import type { Texts } from './texts.js'
 
@@ -64,8 +64,8 @@ export class SiteTab {
   private label: string | null = null
   private failed: AppTabNotice | null = null
   private places: Places
-  /** Brings it back from the window where it is drawn unseen; `null` — it is not there. */
-  private unpark: (() => void) | null = null
+  /** The window where it is drawn unseen; `null` — it is not there. */
+  private parked: Parked | null = null
   /** The file the person saves by the menu: the system asks them where. */
   private saves: string | null = null
   private readonly hidden = new Hidden()
@@ -120,7 +120,7 @@ export class SiteTab {
     else this.park()
   }
 
-  /** What the tab does now is the person's doing; a tab of their own is always that. */
+  /** What the tab does now is the doing of the person at this computer; a tab of their own is always that. */
   get byPerson(): boolean {
     return this.agent === null || this.agent.byPerson
   }
@@ -202,19 +202,19 @@ export class SiteTab {
   rest(on: boolean): void {
     if (this.agent === null || this.isClosed) return
     if (on) return this.park()
-    this.unpark?.()
-    this.unpark = null
+    this.parked?.end()
+    this.parked = null
   }
 
   /** It is drawn out of sight: its place in the window is empty meanwhile. */
   get rests(): boolean {
-    return this.unpark !== null
+    return this.parked !== null
   }
 
   private park(): void {
-    if (this.unpark !== null) return
+    if (this.parked !== null) return
     const { width, height } = this.view.getBounds()
-    this.unpark = park(this.view, width < MIN_SIDE || height < MIN_SIDE ? VIEWPORT : { width, height })
+    this.parked = park(this.view, width < MIN_SIDE || height < MIN_SIDE ? VIEWPORT : { width, height })
   }
 
   /** When it stands in a window the person can see; `false` — it has closed before that. */
@@ -235,6 +235,15 @@ export class SiteTab {
     this.view.setBounds(box)
     if (box.width >= MIN_SIDE && box.height >= MIN_SIDE) this.agent?.sized(box.width, box.height)
     this.changed()
+  }
+
+  /** Whoever watches it elsewhere gives it their size; `false` — the person has it before them here, at the size of its place. */
+  resized(size: { width: number; height: number }): boolean {
+    if (this.parked === null || this.agent === null) return false
+    this.parked.resize(size)
+    this.agent.resized(size)
+    this.changed()
+    return true
   }
 
   /** The whole state to a page that has just come. */
@@ -425,8 +434,8 @@ export class SiteTab {
     clearInterval(this.following)
     this.places.left()
     this.agent?.end()
-    this.unpark?.()
-    this.unpark = null
+    this.parked?.end()
+    this.parked = null
     this.looked()
   }
 
@@ -459,6 +468,8 @@ export class SiteTab {
     if (next !== null && (next.x !== this.pointer?.x || next.y !== this.pointer.y)) this.pointer = { x: next.x, y: next.y, glide: glideMs(this.pointer, next) }
     if (next === null) this.pointer = null
     void this.evaluate(drawLayer(marks, this.drawn.under, next === null ? null : { ...this.pointer!, n: next.n })).catch(() => {})
+    // Drawn just now it is in sight.
+    if (this.agent?.filmed === true && this.layered) void this.evaluate(showLayer(false)).catch(() => {})
   }
 
   /** Whether the event is of a mark and not of the site under it. */

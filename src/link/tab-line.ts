@@ -1,48 +1,32 @@
-import { Agent, request, type ClientRequest, type IncomingMessage } from 'node:http'
-import type { Duplex } from 'node:stream'
+import type { Agent, ClientRequest, IncomingMessage } from 'node:http'
 import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type RecordHead, type TabChannel, type TabSink } from '../browser/live.js'
 import type { MirrorHead } from '../browser/mirror-shape.js'
 import { fail, noticeOf } from '../notice/notice.js'
-import { connectPinned, frameReader } from './machine-transport.js'
-import { bearerOf, HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, TAB_FILE_PATH, TAB_FRAME_PATH, TAB_PATH, type ConnectionToken, type TabLine } from './protocol.js'
+import { frameReader } from './frames.js'
+import { HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, type TabLine } from './protocol.js'
 
-const TIMEOUT_MS = 15_000
+export const TAB_TIMEOUT_MS = 15_000
 const ASSETS_AT_ONCE = 3
 
 /** Carries a tab of this machine to its hub over a channel the hub named; resolves once the tab is shown there, throws why not. */
 export type CarryTab = (channel: string, watch: (sink: TabSink) => Promise<TabChannel>) => Promise<void>
 
-/** Frames go one after another over a connection of their own, kept while they go. */
-class PinnedAgent extends Agent {
-  constructor(private readonly token: ConnectionToken, private readonly timeoutMs: number, maxSockets = 1) {
-    super({ keepAlive: true, maxSockets })
-  }
+/** The three addresses of the hub a tab goes by: its channel, a record of it, a person's file for it. */
+export type TabPost = 'open' | 'frame' | 'file'
 
-  override createConnection(_options: unknown, made?: (error: Error | null, socket: Duplex) => void): undefined {
-    connectPinned(this.token, this.timeoutMs).then(
-      (socket) => {
-        socket.setNoDelay(true)
-        made?.(null, socket)
-      },
-      (error: Error) => made?.(error, undefined as never),
-    )
-    return undefined
-  }
+/** How a computer reaches its hub: a machine by its token (`pinned-tabs.ts`), the desktop app by the sign-in of its page. */
+export interface TabWay {
+  /** Connections kept while the tab is watched, that many at once. */
+  agent(maxSockets: number): Agent
+  /** A POST there under the computer's own right, its body not sent yet. */
+  post(what: TabPost, agent: Agent, headers: Record<string, string | number>): ClientRequest
 }
 
-/** The watched tab's way to a hub over HTTPS (BTN-2208, `docs/browser/live.md`), apart from the link's stream and posts. */
-export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: number; timeoutMs?: number } = {}): CarryTab {
-  const { heartbeatMs = HEARTBEAT_MS, timeoutMs = TIMEOUT_MS } = options
-  const url = new URL(token.hub)
-  const post = (path: string, agent: Agent, headers: Record<string, string | number>, body: string | Uint8Array): ClientRequest => {
-    const sent = request({
-      agent,
-      // The agent keeps its connections by the name asked, not by where `connectPinned` goes.
-      host: url.hostname,
-      method: 'POST',
-      path: `${url.pathname.replace(/\/+$/, '')}${path}`,
-      headers: { Host: url.host, Authorization: bearerOf(token), 'Content-Length': Buffer.byteLength(body), ...headers },
-    })
+/** The watched tab's way to its hub (BTN-2208, `docs/browser/live.md`), apart from everything else that goes there. */
+export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutMs?: number } = {}): CarryTab {
+  const { heartbeatMs = HEARTBEAT_MS, timeoutMs = TAB_TIMEOUT_MS } = options
+  const post = (what: TabPost, agent: Agent, headers: Record<string, string | number>, body: string | Uint8Array): ClientRequest => {
+    const sent = way.post(what, agent, { 'Content-Length': Buffer.byteLength(body), ...headers })
     sent.end(body)
     return sent
   }
@@ -54,11 +38,12 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
     })
 
   return async (channel, watch) => {
-    const down = new PinnedAgent(token, timeoutMs)
-    const up = new PinnedAgent(token, timeoutMs)
-    const files = new PinnedAgent(token, timeoutMs)
+    const down = way.agent(1)
+    // Frames go one after another over a connection of their own, kept while they go.
+    const up = way.agent(1)
+    const files = way.agent(1)
     // Apart from the frames and the mirror: a large picture must not hold up a press.
-    const assets = new PinnedAgent(token, timeoutMs, ASSETS_AT_ONCE)
+    const assets = way.agent(ASSETS_AT_ONCE)
     let shown: TabChannel | undefined
     let over = false
     let quiet: NodeJS.Timeout | undefined
@@ -76,15 +61,15 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       clearTimeout(quiet)
       if (!over) quiet = setTimeout(close, heartbeatMs * MISSED_PULSES)
     }
-    const record = async (body: Uint8Array, way: Agent = up, again = true): Promise<void> => {
-      const sent = post(TAB_FRAME_PATH, way, { 'Content-Type': 'application/octet-stream', [TAB_CHANNEL_HEADER]: channel }, body)
+    const record = async (body: Uint8Array, by: Agent = up, again = true): Promise<void> => {
+      const sent = post('frame', by, { 'Content-Type': 'application/octet-stream', [TAB_CHANNEL_HEADER]: channel }, body)
       let response: IncomingMessage
       try {
         response = await answered(sent)
       } catch (error) {
         // The hub closes a connection idle for a few seconds, maybe just as a frame goes.
         if (over || !again || !sent.reusedSocket) throw error
-        return record(body, way, false)
+        return record(body, by, false)
       }
       response.resume()
       await new Promise<void>((resolve, reject) => void response.once('end', resolve).once('error', reject))
@@ -110,7 +95,8 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
     }
     /** Takes a person's file from the hub as it comes. */
     const uploaded = async (to: TabChannel, { id, ask, name, size }: Extract<TabLine, { kind: 'upload' }>): Promise<string> => {
-      const sent = post(TAB_FILE_PATH, files, { [TAB_CHANNEL_HEADER]: channel, [TAB_FILE_HEADER]: id }, '')
+      // The hub's page server takes a POST only as JSON (`typeVerdict` in `src/guard.ts`).
+      const sent = post('file', files, { 'Content-Type': 'application/json', [TAB_CHANNEL_HEADER]: channel, [TAB_FILE_HEADER]: id }, '')
       sent.on('error', () => {})
       try {
         const response = await answered(sent).catch(() => {
@@ -137,7 +123,7 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
     }
 
     try {
-      const opened = post(TAB_PATH, down, { 'Content-Type': 'application/json; charset=utf-8', Accept: 'text/event-stream' }, JSON.stringify({ channel }))
+      const opened = post('open', down, { 'Content-Type': 'application/json; charset=utf-8', Accept: 'text/event-stream' }, JSON.stringify({ channel }))
       const stream = await answered(opened)
       opened.setTimeout(0)
       opened.on('error', close)

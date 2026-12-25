@@ -35,7 +35,7 @@ The folder has a `package.json` and a lock file of its own: Electron gets neithe
 
 The build puts the folder's layout from the repository's root into `dist/` (`dist/desktop/src/main.js`, `dist/src/browser/…`): the app takes part of `src/browser/`.
 
-The unit tests run in the root `npm test` without the folder's packages: a tested file imports nothing from `electron`. The one exception, `site-passkeys.test.ts`, starts the real Electron with an app of its own (`site-passkeys.fixture.ts`), and is skipped where there is none, on CI too: run it after a change of the tabs' preload or preferences, once `npm run desktop` has installed Electron. `npm --prefix desktop run typecheck` needs them; the job `test` of `.github/workflows/test.yml` runs it.
+The unit tests run in the root `npm test` without the folder's packages: a tested file imports nothing from `electron`. Two exceptions start the real Electron with an app of their own (`<name>.fixture.ts`, `test/electron.fixture.ts`), and are skipped where there is none, on CI too: run `site-passkeys.test.ts` after a change of the tabs' preload or preferences, `agent-seen.test.ts` after one of the session's tabs, once `npm run desktop` has installed Electron. On a Linux server: `ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a npx vitest run desktop/src/agent-seen.test.ts`. `npm --prefix desktop run typecheck` needs them; the job `test` of `.github/workflows/test.yml` runs it.
 
 ## The page and the app
 

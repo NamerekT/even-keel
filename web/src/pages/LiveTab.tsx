@@ -217,7 +217,9 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     }
   }
 
-  const home = own || inApp !== null || tab.file !== undefined ? null : agentTabs()
+  /** It is watched from the person's app on another computer. */
+  const away = at.at === 'live' && at.app === true
+  const home = own || inApp !== null || away || tab.file !== undefined ? null : agentTabs()
   const openHere = async () => {
     setMoving(true)
     setNotMoved(null)
@@ -326,7 +328,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         />
       }
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
-      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} own={own} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} {...(app !== null && { onSave: (file: string) => watch.current?.save?.(file) })} />}
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} own={own} away={away} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} {...(app !== null && { onSave: (file: string) => watch.current?.save?.(file) })} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
         {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={appId} shows={!blank} {...picturing} />}
@@ -566,6 +568,8 @@ interface FootProps {
   asks: boolean
   /** A tab of the desktop app: nobody but the person drives it. */
   own: boolean
+  /** It stands in the person's app on another computer. */
+  away: boolean
   keys: boolean
   size: { width: number; height: number } | null
   files: FilesState | null
@@ -575,7 +579,7 @@ interface FootProps {
 }
 
 /** Who drives the tab now, the size the page has, and the files it gave. Without a page it keeps its place: the picture's box must not change with it. */
-function Foot({ page, lost, asks, own, keys, size, files, session, tab, onSave }: FootProps) {
+function Foot({ page, lost, asks, own, away, keys, size, files, session, tab, onSave }: FootProps) {
   const words = t.session.chat.live
   const driver = page?.driver ?? null
   const now = lost ? 'lost' : asks ? 'asks' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
@@ -588,7 +592,7 @@ function Foot({ page, lost, asks, own, keys, size, files, session, tab, onSave }
             focusable
             align="start"
             className="live-foot__driver"
-            tip={[own ? words.ownTip : words.driverTip, ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
+            tip={[own ? words.ownTip : words.driverTip, ...(away ? [words.fromAppTip] : []), ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
           >
             <span className="live-foot__dot" />
             <span role="status">{own ? words.own : words.driver[now]}</span>

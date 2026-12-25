@@ -151,6 +151,8 @@ export const OAUTH_CALLBACK_PATH = '/api/profiles/oauth/callback'
 const ATTACH_PATH = '/api/builtin/attach'
 /** A person's file for a session's tab (`server-tab.ts`), its bytes the body itself. */
 export const TAB_FILE = '/api/tab/file'
+/** A record of a tab the desktop app shows elsewhere (`server-app.ts`), its bytes the body itself. */
+export const APP_TAB_FRAME = '/api/app/tab/frame'
 const INBOX_PATH = /^\/api\/sessions\/[^/]+\/inbox$/
 export const AUTH_PREFIX = '/api/auth/'
 const OAUTH_COOKIE = 'even-keel-oauth'
@@ -363,7 +365,7 @@ function typeVerdict({ method, url, contentType }: GuardRequest): GuardVerdict {
   const path = url.split('?')[0]!
   if (method !== 'POST' || !path.startsWith('/api/') || path === ATTACH_PATH) return { kind: 'pass' }
   if (/^application\/json\s*(;|$)/i.test(contentType ?? '')) return { kind: 'pass' }
-  if (path === TAB_FILE && /^application\/octet-stream\s*(;|$)/i.test(contentType ?? '')) return { kind: 'pass' }
+  if ((path === TAB_FILE || path === APP_TAB_FRAME) && /^application\/octet-stream\s*(;|$)/i.test(contentType ?? '')) return { kind: 'pass' }
   return { kind: 'refuse', status: 415, reason: `POST ${path} came as ${contentType ?? '(no type)'}; the API takes application/json` }
 }
 

@@ -26,6 +26,11 @@ export interface PlacePage {
   reaches(selector: string, id: string): Promise<boolean>
 }
 
+interface Said {
+  at: { x: number; y: number } | null
+  marks: readonly PlaceMark[]
+}
+
 interface Deps {
   page: PlacePage
   hidden: Hidden
@@ -39,8 +44,9 @@ interface Deps {
 export class Places {
   under: Box | null = null
   spots: PlaceSpot[] = []
-  private at: { x: number; y: number } | null = null
-  private marks: readonly PlaceMark[] = []
+  /** What each who watches points at and keeps marked; who pointed last is the last. */
+  private readonly said = new Map<unknown, Said>()
+  private changed = 0
   private asking = false
   private stale = false
   private picking: Promise<void> = Promise.resolve()
@@ -60,20 +66,24 @@ export class Places {
     return () => this.answers.delete(listener)
   }
 
-  /** The input that points at a place; the queue of the page's own input waits for none of it. */
-  take(input: TabInput): void {
+  /** The input that points at a place; the queue of the page's own input waits for none of it. `by` — who of those who watch. */
+  take(input: TabInput, by?: unknown): void {
+    const said = this.said.get(by) ?? { at: null, marks: [] }
     switch (input.kind) {
       case 'look':
-        this.at = input.at
+        this.said.delete(by)
+        this.said.set(by, { ...said, at: input.at })
+        this.changed++
         return this.moved()
       case 'marks':
-        this.marks = input.marks
+        this.said.set(by, { ...said, marks: input.marks })
+        this.changed++
         return this.moved()
       case 'point':
         this.picking = this.picking.then(() => this.pick(input)).catch(() => {})
         return
       case 'show': {
-        const mark = this.marks.find(({ id }) => id === input.id)
+        const mark = this.wanted().marks.find(({ id }) => id === input.id)
         if (mark !== undefined) void this.ask(showPlace(mark), PLACED_MS)
       }
     }
@@ -87,18 +97,24 @@ export class Places {
     void this.follow().finally(() => (this.asking = false))
   }
 
-  /** Nobody watches any more. */
-  left(): void {
-    this.at = null
-    this.marks = []
-    this.under = null
-    this.spots = []
+  /** This one watches no more. */
+  left(by?: unknown): void {
+    if (!this.said.delete(by)) return
+    this.changed++
+    this.moved()
+  }
+
+  /** A place marked by two is one: they look at the same chat. */
+  private wanted(): Said {
+    const all = [...this.said.values()]
+    return { at: all.findLast(({ at }) => at !== null)?.at ?? null, marks: [...new Map(all.flatMap(({ marks }) => marks.map((mark) => [mark.id, mark]))).values()] }
   }
 
   private async follow(): Promise<void> {
     while (this.stale && !this.deps.page.isClosed()) {
       this.stale = false
-      const [at, marks] = [this.at, this.marks]
+      const { at, marks } = this.wanted()
+      const { changed } = this
       const idle = at === null && marks.length === 0
       const now = idle ? { under: null, spots: [] } : ((await this.ask(placed(at, marks), PLACED_MS)) as Placed | undefined)
       if (now === undefined) {
@@ -107,7 +123,7 @@ export class Places {
         continue
       }
       // Asked of the marks and the point of before.
-      if (at !== this.at || marks !== this.marks) this.stale = true
+      if (changed !== this.changed) this.stale = true
       else if (JSON.stringify(now) !== JSON.stringify({ under: this.under, spots: this.spots })) {
         Object.assign(this, { under: now.under, spots: now.spots })
         for (const each of [...this.changes]) each()
