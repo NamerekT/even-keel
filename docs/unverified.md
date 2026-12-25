@@ -502,6 +502,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 561 | [A machine's update cut off and finished at the next start](unverified/machines.md#a-machines-update-cut-off-and-finished-at-the-next-start-btn-2439) | a machine from a git checkout switched off or signed out during its update | the tag "update cut off" stays on its page; press "Update", or run `npm run build:machine` there and restart it | — |
 | 562 | [Scripts of Git Bash killed with their session on Windows](unverified/sessions.md#scripts-of-git-bash-killed-with-their-session-on-windows-btn-2457) | any agent's sessions on Windows with a command in the background, `npm run …` among them | the command lives on after the stop and holds the worktree; end it in Task Manager | BTN-2458 |
 | 563 | [The collector's git beside a session that starts on Windows](unverified/platforms.md#the-collectors-git-beside-a-session-that-starts-on-windows-btn-2426) | Tally on a hub on Windows | a run of the collector ends only with an unrelated session, and `/stats` stands still meanwhile; restart the service | — |
+| 564 | [A small and a big file sent in one call](unverified/sessions.md#a-small-and-a-big-file-sent-in-one-call-btn-2393) | anyone with Remote Control whose Claude session sends files, one of them over Claude Code's upload limit | the session says it cannot confirm the big file; it is in the chat all the same | — |
 
 ### Waiting for the event / not checked by choice
 
