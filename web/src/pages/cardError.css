@@ -4,9 +4,9 @@
 .card-error {
   margin-top: calc(-1 * var(--error-gap, var(--space-12)));
   transition:
-    grid-template-rows var(--motion-fold) ease-out,
-    opacity var(--motion-fold) ease-out,
-    margin-top var(--motion-fold) ease-out;
+    grid-template-rows var(--fold-time) ease-out,
+    opacity var(--fold-time) ease-out,
+    margin-top var(--fold-time) ease-out;
 }
 
 .card-error.ui-fold__body--open {

@@ -105,9 +105,9 @@
   margin-top: auto;
   margin-bottom: calc(-1 * var(--fold-gap));
   transition:
-    grid-template-rows var(--motion-fold) ease-out,
-    opacity var(--motion-fold) ease-out,
-    margin-bottom var(--motion-fold) ease-out;
+    grid-template-rows var(--fold-time) ease-out,
+    opacity var(--fold-time) ease-out,
+    margin-bottom var(--fold-time) ease-out;
 }
 
 .status-check__action.ui-fold__body--open {
