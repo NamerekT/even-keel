@@ -20,6 +20,8 @@ export function bridgedPage(contents: WebContents, hooks: PageHooks): BridgedPag
     send: async (method, params = {}, session) => {
       const waits = hooks.before?.(method, params, session)
       if (waits !== undefined) await waits
+      // Let go in the very turn it is announced, a frame of another site stays held for ever, and its page never loads.
+      if (method === 'Runtime.runIfWaitingForDebugger') await new Promise(setImmediate)
       try {
         return (await way.sendCommand(method, params, session)) as unknown
       } finally {

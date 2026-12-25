@@ -244,6 +244,20 @@ A stopped hub was started from the app's list, also one whose containers were on
 
 If it is wrong: the strip says that Docker did not start, or keeps saying "Starting…". Start Docker Desktop by hand and press **Search again**.
 
+## A tab of the desktop app shared with the session (BTN-2473)
+
+A tab opened with `+` was shared with the agent in the real Electron on Linux, with a script in the place of the hub and of the person ([verified](../verified/platforms.md), [how](../desktop/tabs.md#whose-tab-it-is)); the way through the hub and the machine is held by unit tests. Assumed:
+
+- through a real hub, on Windows, `+` opens the tab in the app, and the session finds it in `tab_list` and goes on with the person's sign-in;
+- the sign-ins of the installed app survive its update, those of the agents' old stores come over within a few seconds, and Windows lets the old folders be deleted at the next start;
+- after a restart of the hub the tab stays as it was, and after one of the app it opens again at its last address;
+- the dialogs of a site (`confirm`, "Leave this page?") stand over the app's window and take a real press;
+- `localhost` leads right when sessions of one project run on two machines, with HTTPS and a hot reload too.
+
+**Check:** before the update sign in to a test site in the app. After it open the site with **+**: it is signed in. Ask the session to download a file from it: the file is in `.temp/downloads/` and in the row under the page. Download another by hand: Windows asks where to save it. Ask a session of another chat for its tabs: this one is not among them. Restart the hub, then the app, and look at the tab each time.
+
+If it is wrong: the session's answer says that no such tab is open, or the site asks to sign in. Sign in again, or tell the session to open the page itself.
+
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
 A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live, on Windows a wait of the full 10 minutes and a hung run passed by ([verified](../verified/platforms.md)). Not seen on Windows and macOS: two runs seconds apart, a small one beside them, and a killed one. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.

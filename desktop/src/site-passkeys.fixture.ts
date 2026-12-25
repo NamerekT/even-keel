@@ -2,7 +2,9 @@
 // the test site's port and the file for what the pages said.
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { duplexPair } from 'node:stream'
 import { app, webContents, type WebContents, type WebFrameMain } from 'electron'
+import { serveLocal } from '../../src/browser/local-door.js'
 import { SiteTabs } from './site-tabs.js'
 import { textsOf } from './texts.js'
 
@@ -57,25 +59,32 @@ async function look(): Promise<Record<string, unknown>> {
     agent: () => app.userAgentFallback,
     stageOf: () => null,
     permissions: join(app.getPath('userData'), 'permissions.json'),
-    tunnel: () => Promise.reject(new Error('no machine here')),
+    // This computer is the machine too.
+    tunnel: async () => {
+      const [here, there] = duplexPair()
+      serveLocal(there, { placeOf: async () => 'free' })
+      return here
+    },
     listed: () => {},
   })
-  const page = { isDestroyed: () => true, once: () => {} } as unknown as WebContents
+  const context = await tabs.context({ machine: 'machine', project: PROJECT }, app.getPath('userData'))
   const known = new Set<WebContents>()
   const next = async () => {
     const contents = await until(() => webContents.getAllWebContents().find((each) => !known.has(each)))
     known.add(contents)
     return contents
   }
-  const open = async (id: string, url: string) => {
-    tabs.handle(page, { do: 'open', tab: { id: `app:${id.repeat(8)}`, project: PROJECT, url } })
-    return loaded(await next())
+  const open = async (url: string) => {
+    const made = context.newPage()
+    const contents = await next()
+    await (await made).goto(url)
+    return contents
   }
 
-  const plain = await open('a', `http://plain.test:${port}/`)
+  const plain = await open(`http://plain.test:${port}/`)
   const insecure = await run(plain.mainFrame, `[location.host.split(':')[0], isSecureContext, typeof PublicKeyCredential, typeof navigator.credentials].join()`)
 
-  const top = await open('b', `http://localhost:${port}/`)
+  const top = await open(`http://localhost:${port}/`)
   const frames = new Map(top.mainFrame.framesInSubtree.map((frame) => [frame.name, frame]))
   const quiet: Record<string, unknown> = { top: await run(top.mainFrame, QUIET) }
   for (const name of ['same', 'other', 'inner']) quiet[name] = await run(frames.get(name)!, QUIET)
@@ -86,14 +95,12 @@ async function look(): Promise<Record<string, unknown>> {
   quiet.popupFrame = await run(popup.mainFrame.framesInSubtree.find(({ name }) => name === 'other')!, QUIET)
 
   // An authenticator of the browser's own: the system's window is not opened.
-  top.debugger.attach('1.3')
   // A page without the focus is refused.
   await top.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
   await top.debugger.sendCommand('WebAuthn.enable')
   await top.debugger.sendCommand('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })
   const button = await run(top.mainFrame, BUTTON)
 
-  const context = await tabs.context({ machine: 'machine', project: PROJECT }, app.getPath('userData'))
   const made = context.newPage()
   const agent = await next()
   agent.session.protocol.handle('https', () => new Response('<p>site</p>', { headers: { 'content-type': 'text/html' } }))

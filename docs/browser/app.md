@@ -116,6 +116,7 @@ In a browser or on a phone the person of that app sees the tab live and works in
 ## Traps
 
 - **A page that has loaded nothing has no process**, and a command of the debugger to it hangs for ever: every page begins with a blank document (`begin`, `agent-pages.ts`).
+- **A frame of another site must not be let go in the turn it is announced.** Electron (45.8.2) loses a `Runtime.runIfWaitingForDebugger` sent from the handler of `Target.attachedToTarget`: the frame stays empty and the page loads for ever, a captcha or an embedded sign-in with it. `bridged-page.ts` sends it a turn later; `desktop/src/site-passkeys.test.ts` has such a frame.
 - **An HTTP/2 stream may be answered once.** A dev server that broke off its connection made the machine answer twice, and the error ended the whole service: every answer in `local-door.ts` asks first whether there was one.
 - **An empty last piece in a batch of writes to an HTTP/2 stream spoils the text before it.** Node (24.22 and 26.13) takes it for the end of the whole write and frees that memory before it is sent. `http.request` ends every body so, and a site on Linux answered a POST with 400; `local-proxy.ts` drops the empty pieces.
 - **The app loads code the installer has to pack.** `src/browser/` brings packages of the root, which `desktop/package.json` has to name too, and its files stand in `files` of `electron-builder.yml`; `desktop/src/package.test.ts` fails on one that is missing.
