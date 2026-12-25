@@ -35,6 +35,21 @@ export function trustFolder(file: string, folder: string, platform: NodeJS.Platf
   }
 }
 
+/**
+ * `trustFolder` for a step of a job (BTN-2438): what could not be written is said with the job window's Retry, not with
+ * the button of a chain's pause.
+ */
+export function trustInJob(files: readonly string[], folder: string): void {
+  for (const file of files) {
+    try {
+      trustFolder(file, folder)
+    } catch (error) {
+      if (!(error instanceof NoticeError) || error.notice.code !== 'claude.trustWriteFailed') throw error
+      throw fail('claude.trustWriteFailed', { ...error.notice.params, retry: true }, { detail: error.notice.detail }, { cause: error })
+    }
+  }
+}
+
 const psQuoted = (text: string) => `'${text.replace(/'/g, "''")}'`
 
 /**

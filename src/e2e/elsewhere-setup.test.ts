@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { commitAndMerge } from './agent.fixture.js'
@@ -8,6 +8,7 @@ import { joinHub } from '../link/machine-transport.js'
 import { isRefusal, parseToken } from '../link/protocol.js'
 import type { HubBuild, MachineAbout, MachineCard } from '../link/view.js'
 import { MARK_FILE } from '../machine/marks.js'
+import { isTrusted } from '../projects/check.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { ACCOUNT, FORGE_URL, Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -39,8 +40,8 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
     return elsewhere.join(options)
   }
 
-  /** "Connect" of the project's section "Machines": the job once it is done or stopped on a failed step. */
-  async function connect(machine: string, clone: boolean): Promise<StepJob> {
+  /** "Connect" of the project's section "Machines": the job once it is done or stopped on a failed step; no `clone` — the folder decides, as from the page. */
+  async function connect(machine: string, clone?: boolean): Promise<StepJob> {
     await run.post('machines/connect', { project: PROJECT_ID, machine, clone })
     let job: StepJob | undefined
     await run.until(() => {
@@ -85,6 +86,21 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
     expect(job).toMatchObject({ done: true, failure: null })
     expect(git(elsewhere.checkout, 'branch', '--show-current')).toBe('dev')
     expect(git(elsewhere.checkout, 'rev-parse', '--abbrev-ref', 'dev@{upstream}')).toBe('origin/dev')
+  })
+
+  it('takes a clone already there that Claude Code does not trust yet, and marks it (BTN-2438)', async () => {
+    const machine = await joined(() => {
+      execFileSync('git', ['clone', '-q', '-c', 'core.autocrlf=false', run.remote, elsewhere.checkout], { stdio: 'pipe' })
+      git(elsewhere.checkout, 'remote', 'set-url', 'origin', FORGE_URL)
+    })
+    const files = elsewhere.context.claudeConfigs()
+    const trusted = () => files.map((file) => existsSync(file) && isTrusted(JSON.parse(readFileSync(file, 'utf8')), elsewhere.checkout))
+    expect(trusted()).not.toContain(true)
+    const job = await connect(machine)
+
+    expect(job).toMatchObject({ done: true, failure: null })
+    expect(job.steps.find((step) => step.id === 'machine-trust')?.state).toBe('done')
+    expect(trusted()).not.toContain(false)
   })
 
   it("asks a machine run from a checkout of another commit, the version string the same, to come to the hub's commit (BTN-1609)", async () => {
@@ -264,8 +280,7 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
     // Only the machine's folder is signed in to another claude.ai account: the hub's of the same name is `script@example.com`.
     const machine = await connectedOnly(() => {
       const file = join(elsewhere.dir, 'accounts', ACCOUNT, '.claude.json')
-      const config = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
-      writeFileSync(file, JSON.stringify({ ...config, oauthAccount: { accountUuid: 'other-account', emailAddress: 'jane@example.com' } }))
+      writeFileSync(file, JSON.stringify({ oauthAccount: { accountUuid: 'other-account', emailAddress: 'jane@example.com' } }))
     })
     await run.until(() => blockThere(machine, 'ABC-1') !== undefined, 'the machine tells its block of ABC-1')
     // The hub has the account, but the task goes only to the machine: the start names the machine, not the hub.

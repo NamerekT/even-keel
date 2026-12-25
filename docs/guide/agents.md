@@ -86,7 +86,9 @@ An agent that tries to edit an account folder's `settings.json` is refused by a 
 
 Before each background launch or resume, Even Keel marks the project's checkout as trusted in Claude Code for the account the session uses, and its task worktrees inherit that trust. Trust means Claude Code runs the repository's own hooks in chain sessions; the repository's MCP servers stay off, since the chain gives sessions MCP only as [packages](packages.md). The Agent SDK does not write Claude trust.
 
-If saving trust fails, the chain pauses without touching a damaged configuration file, and the pause names the file. Fix it or its write access, then press **Check again and resume**.
+The window that adds a project or connects a machine to one has a step for it, **Claude Code trust**, which marks the folder on that machine the same way, a folder that was already there too.
+
+If saving trust fails, the chain pauses without touching a damaged configuration file, and the pause names the file. Fix it or its write access, then press **Check again and resume**; in the window of the steps the button is **Retry**.
 
 If the CLI still refuses folder trust, the pause gives one command that opens the same Claude CLI and account in the checkout, in the shell named over it: as the service user when Even Keel runs as a service (on Windows through `runas`), otherwise as you. Accept the trust dialog, then press **Check again and resume**. On a Windows service the command runs a short PowerShell script Even Keel writes into its state folder, under `trust/`, so you can read what it does first.
 

@@ -124,7 +124,7 @@ describe('connecting a machine to a project', () => {
     expect(view().done).toBe(true)
     expect(calls.filter((call) => call.startsWith('check repo'))).toHaveLength(1)
 
-    refusals.trust = { code: 'pool.untrusted', params: { folder: '/home/example/projects/abc' } }
+    refusals.trust = { code: 'claude.trustWriteFailed', params: { folder: '/home/example/projects/abc' } }
     const second = await run(await connectPlan(depsOf(network), PROJECT, { machine: LAPTOP, clone: false }))
     await second.jobs.cancel(second.id)
     expect(calls.at(-1)).toBe(`unplace ${LAPTOP} ${PROJECT}`)

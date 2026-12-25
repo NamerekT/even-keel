@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import type { Git } from '../git/types.js'
 import { fromCarried } from '../machine/services.js'
+import { isTrusted } from '../projects/check.js'
 import { wireMachineServices, type MachineServicesContext } from './machine-services.js'
 
 const dirs: string[] = []
@@ -135,6 +136,39 @@ describe('inboxFile', () => {
     expect(await transcript.inboxFile('session-1', '..\\..\\secret.png')).toBeUndefined()
     expect(await transcript.inboxFile('session-1', 'other.png')).toBeUndefined()
     expect(await rig(null).inboxFile('session-1', 'order.png')).toBeUndefined()
+  })
+})
+
+describe("folders.check of Claude Code's trust (BTN-2438)", () => {
+  function trustRig() {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'machine-trust-')))
+    dirs.push(root)
+    const files = ['global', 'account'].map((name) => join(root, `${name}.json`))
+    const folder = join(root, 'abc')
+    mkdirSync(folder)
+    const { folders } = wireMachineServices({ configStore: { current: {} }, claudeConfigs: () => files } as unknown as MachineServicesContext, { steer: async () => false, restore: async () => {} })
+    return { files, folder, check: () => folders.check('trust', { project: 'p1', folder, remotes: null, branch: 'main', claude: true }) }
+  }
+
+  it("marks a folder already there in the machine's Claude files, the same again on Retry", async () => {
+    const { files, folder, check } = trustRig()
+    writeFileSync(files[0]!, JSON.stringify({ keep: 4 }))
+    expect(await check()).toBeNull()
+    const read = () => files.map((file) => readFileSync(file, 'utf8'))
+    const written = read()
+    expect(written.map((text) => isTrusted(JSON.parse(text), folder))).toEqual([true, true])
+    expect(JSON.parse(written[0]!)).toMatchObject({ keep: 4 })
+    expect(await check()).toBeNull()
+    expect(read()).toEqual(written)
+  })
+
+  it('refuses only what it could not write, naming the file and Retry of the window', async () => {
+    const { files, folder, check } = trustRig()
+    writeFileSync(files[1]!, '{broken')
+    await expect(check()).rejects.toMatchObject({ notice: { code: 'claude.trustWriteFailed', params: { folder, file: files[1], reason: 'invalid', retry: true } } })
+    expect(readFileSync(files[1]!, 'utf8')).toBe('{broken')
+    writeFileSync(files[1]!, '{}')
+    expect(await check()).toBeNull()
   })
 })
 

@@ -30,7 +30,7 @@ import { credentialedRemote } from '../git/credentials.js'
 import { cloner, remoteReader, restorer, runRemoteGit } from '../git/remote-run.js'
 import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
-import { trustFolder } from '../claude/trust.js'
+import { trustInJob } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
 import { askedSecretsControl, secretUsed } from './secret-requests.js'
 import { useSecret } from '../secret-requests/use.js'
@@ -517,7 +517,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
             const run = runSettings(ctx.configStore.current, undefined)
             return (each.provider ?? run.provider) === CLAUDE ? ctx.claudeConfigs() : []
           },
-          trust: (file, folder) => trustFolder(file, folder),
+          trust: (file, folder) => trustInJob([file], folder),
           packages: {
             // The own machine's brief names the new project only after the next send: the hub's config does now (EKR-195).
             turnOnTasks: (project) => ctx.packages.turnOnTasks(project, trackerServer(ctx.configStore.current, ctx.briefOn, project)),
