@@ -190,6 +190,19 @@ The real Electron ran the app's tabs with a made-up authenticator: the quiet req
 
 If it is wrong: the window opens by itself, or the button says that the sign-in failed. Load the page anew and confirm the window that opens by itself, or press "Open in your browser" over the site.
 
+## Even Keel set up from the desktop app with Windows' own permission question (BTN-2375)
+
+The whole way from the installer to the page's setup was run in Windows Sandbox ([verified](../verified/platforms.md), [how](../desktop/setup.md)). The sandbox has UAC off and no winget of its own, so winget was added by hand and a refusal was played by a stand-in that exits with winget's code. Assumed:
+
+- a "No" to the question of a real Windows gives one of the codes in `nodeFailureOf` (`0x8A15010C`, `0x800704C7`, or 1602 or 1223 in the text);
+- the question comes to the front, and does not wait unseen behind the app's window or only in the taskbar;
+- the setup works for a user who is not an administrator, who types another account's password there;
+- the winget that comes with Windows, never opened before on that account, installs without a question of its own.
+
+**Check:** on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set it up on this computer**, answer "No" once, then **Try again** and "Yes". Once more as an ordinary user.
+
+If it is wrong: the step says only that Node.js is not installed, with winget's output under **What the command printed**. Press **Try again**, or install Node.js from nodejs.org and press **Check again**.
+
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
 A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.

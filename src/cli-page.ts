@@ -1,6 +1,6 @@
 // What the `even-keel` command says after install and update: the page's address, once the page answers (EKR-111).
 import { posix, win32 } from 'node:path'
-import { listenOf, localUrlOf } from './config.js'
+import { listenOf, localUrlOf } from './listen.js'
 
 export type PageAddress = { url: string } | { error: string }
 

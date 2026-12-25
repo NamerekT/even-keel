@@ -6,8 +6,18 @@ export const SERVICE_KEY = 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\EvenKeel'
 
 /** The root `install.ps1` put after the exe in `"<exe>" "<root>" "<node>" ["<data>"]`; `null` — another command line. */
 export function serviceRootOf(imagePath: string): string | null {
+  return argsOf(imagePath)?.[1] ?? null
+}
+
+/** The folder of its `.env` and state: the package's data folder, a checkout's own. */
+export function serviceHomeOf(imagePath: string): string | null {
+  const args = argsOf(imagePath)
+  return args?.[3] ?? args?.[1] ?? null
+}
+
+function argsOf(imagePath: string): string[] | null {
   const args = [...imagePath.matchAll(/"([^"]*)"/g)].map((match) => match[1]!)
-  return args.length >= 3 ? args[1]! : null
+  return args.length >= 3 ? args : null
 }
 
 /** The service's command line, its `ImagePath`; `null` — not installed. Needs no administrator. */

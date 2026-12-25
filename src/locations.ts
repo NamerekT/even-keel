@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { CONFIG_FILE } from './config.js'
 import { EnvFile } from './env-file.js'
+import { dataDirOf } from './listen.js'
 import type { InstallSource } from './updates/model.js'
 
 /** The nearest folder from `dir` up with a `package.json`: the same root from `src/` under tsx and from `dist/src/`. */
@@ -15,13 +16,6 @@ export function packageRoot(dir: string, exists: (path: string) => boolean = exi
 
 export function sourceOf(root: string, exists: (path: string) => boolean = existsSync): InstallSource {
   return exists(join(root, 'src', 'main.ts')) ? 'git' : 'npm'
-}
-
-/** The data folder of a package installed by npm: npm replaces the package's own folder at every update. */
-export function dataDirOf(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, userHome: string): string {
-  if (platform === 'win32') return join(env.LOCALAPPDATA || join(userHome, 'AppData', 'Local'), 'even-keel')
-  if (platform === 'darwin') return join(userHome, 'Library', 'Application Support', 'even-keel')
-  return join(env.XDG_DATA_HOME || join(userHome, '.local', 'share'), 'even-keel')
 }
 
 /**
@@ -37,6 +31,7 @@ export function homeOf(root: string, source: InstallSource, env: NodeJS.ProcessE
 export const root = packageRoot(import.meta.dirname)
 export const source = sourceOf(root)
 export { inContainer } from './container.js'
+export { dataDirOf }
 /** The folder of its data; a checkout's own unless `EVEN_KEEL_DATA` says otherwise. Read before `.env`, which is in it. */
 export const home = homeOf(root, source, process.env, process.platform, homedir())
 

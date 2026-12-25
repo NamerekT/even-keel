@@ -2,7 +2,8 @@
 import type { DockerJoin } from './link/view.js'
 import type { LinkFile } from './machine/join.js'
 
-const NODE_MAJOR = 24
+/** The oldest Node.js Even Keel runs on. */
+export const NODE_MAJOR = 24
 
 export interface Prerequisites {
   /** `process.versions.node`. */

@@ -4,7 +4,7 @@ The [README](../../README.md) has the quick start. This page covers [installing]
 
 ## Installing
 
-For a server or NAS with Docker, see [Installing with Docker](docker.md).
+For a server or NAS with Docker, see [Installing with Docker](docker.md). On Windows without a terminal, [the desktop app](desktop.md#setting-even-keel-up-on-this-computer) can do all of this section for you, Node.js included.
 
 ### What it needs
 

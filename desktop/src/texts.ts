@@ -1,8 +1,10 @@
 import type { HubFailure } from './hub.js'
 import type { Language } from './settings.js'
+import { setupEn, setupRu } from './setup-texts.js'
 import type { SiteThing } from './site-permissions.js'
 
 const en = {
+  setup: setupEn,
   menu: 'Menu',
   addressTitle: 'Where is Even Keel?',
   addressHint: 'The address its page opens by in a browser. An invitation link does as well.',
@@ -80,6 +82,7 @@ export type Texts = typeof en
 const RU_THINGS: Record<SiteThing, string> = { camera: 'камере', microphone: 'микрофону', location: 'местоположению' }
 
 const ru: Texts = {
+  setup: setupRu,
   menu: 'Меню',
   addressTitle: 'Где работает Even Keel?',
   addressHint: 'Адрес, по которому его страница открывается в браузере. Подойдёт и ссылка-приглашение.',

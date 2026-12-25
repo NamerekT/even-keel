@@ -1,11 +1,12 @@
 # The desktop app
 
-An app for Windows that opens the page of your Even Keel in a window of its own, stays in the tray and notifies you with the browser closed. The page inside is the same one a browser shows and comes from your Even Keel, so everything in this guide holds for it. Even Keel itself is not inside the app: it runs where you installed it, on this computer or another one.
+An app for Windows that opens the page of your Even Keel in a window of its own, stays in the tray and notifies you with the browser closed. The page inside is the same one a browser shows and comes from your Even Keel, so everything in this guide holds for it. Even Keel itself is not inside the app: it runs on its own, on this computer or another one. If you have none yet, the app can [set it up on this computer](#setting-even-keel-up-on-this-computer).
 
 The app is not needed for anything: the page works in any browser, on a phone too.
 
 - [Installing](#installing)
 - [The first start](#the-first-start)
+- [Setting Even Keel up on this computer](#setting-even-keel-up-on-this-computer)
 - [The window and the tray](#the-window-and-the-tray)
 - [Sites beside the chat](#sites-beside-the-chat)
 - [The session's tabs in the app](#the-sessions-tabs-in-the-app)
@@ -24,7 +25,9 @@ There is no app for macOS and Linux yet. There, and on a phone, the page can be 
 
 ## The first start
 
-The app asks where your Even Keel is. Type the address its page opens by in a browser: `localhost` for this computer, `box.example.com` or `192.168.1.10:4747` for another one. A link of an invitation works too.
+The app asks what you want: **Connect to Even Keel**, one that works already, or **Set it up on this computer**.
+
+To connect, type the address its page opens by in a browser: `localhost` for this computer, `box.example.com` or `192.168.1.10:4747` for another one. A link of an invitation works too.
 
 If the app cannot open it, it says why:
 
@@ -37,6 +40,24 @@ If the app cannot open it, it says why:
 Then you sign in as [on any new device](remote.md#signing-in-on-a-new-device). In **Sign-in and devices** the app is listed as "Even Keel app on Windows", and you can sign it out there.
 
 To change the address later, press the sail in the window's top left corner and choose **Hub address…**.
+
+## Setting Even Keel up on this computer
+
+Press **Set it up on this computer**. No terminal and no administrator account are needed, only a connection to the internet, and it takes a few minutes. The app shows the steps:
+
+1. **Node.js**, the free program Even Keel runs on. If this computer has version 24 or newer, the step is skipped. Otherwise the app offers to install it, and Windows asks for your permission. Its installer can stand still for several minutes: wait it out.
+2. **Even Keel** is downloaded.
+3. **It starts**, now and every time you sign in to Windows.
+4. **Its page opens** in the app, and [the setup](setup.md#the-first-start) goes on there.
+
+- **An older Node.js** is replaced by the new one, and only after you agree. If another program needs the old version, check that program first.
+- **If the app cannot install Node.js itself**, it gives a link to nodejs.org. Install it from there, come back and press **Check again**.
+- **If a step fails**, the app says why. **What the command printed** has the details, and **Try again** goes on from the same step.
+- **If Even Keel is here already**, the app installs nothing and offers to open it.
+- **If this computer is a [machine](hub-machine.md) of another Even Keel**, it stays one: the app offers to connect to that Even Keel.
+- **If another program uses port 4747**, close it and press **Check again**.
+
+Even Keel then runs apart from the app: it goes on working with the app closed or removed. To remove it as well, see [Uninstall](uninstall.md).
 
 ## The window and the tray
 

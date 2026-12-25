@@ -9,14 +9,24 @@ files:
   - "!dist/desktop/**/*.fixture.js"
   # Of the service only what the app loads: `src/package.test.ts` holds the list to it.
   - dist/src/ansi.js
+  - dist/src/autostart.js
+  - dist/src/cli-install.js
+  - dist/src/cli-page.js
+  - dist/src/listen.js
+  - dist/src/paths.js
   - dist/src/server-response.js
+  - dist/src/windows-path.js
+  - dist/src/windows-registry.js
+  - dist/src/windows-service.js
   - dist/src/agent/**
   - dist/src/browser/**
   - dist/src/claude/**
   - dist/src/codex/**
   - dist/src/link/**
+  - dist/src/machine/**
   - dist/src/notice/**
   - dist/src/sessions/**
+  - dist/src/updates/**
   - assets/**
   - package.json
 electronLanguages: [en-US, ru]

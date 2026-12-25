@@ -3,10 +3,13 @@ import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, sess
 import type { AppNotification } from '../../web/src/desktop/bridge.js'
 import { AgentEnd } from './agent-end.js'
 import type { AgentAsk, ShellAsk, TabsAsk } from './channels.js'
-import { setApplicationMenu, showAppMenu, trayMenu, type MenuActions } from './menu.js'
+import { setupDeps } from './here.js'
+import type { Get } from './hub.js'
+import { setApplicationMenu,showAppMenu, trayMenu, type MenuActions } from './menu.js'
 import { AppNotifications } from './notifications.js'
 import { mayUse, siteOf } from './rules.js'
 import { SettingsFile } from './settings.js'
+import { LocalSetup } from './setup.js'
 import { SiteTabs } from './site-tabs.js'
 import { languageOf, textsOf } from './texts.js'
 import { Updates } from './updates.js'
@@ -47,13 +50,17 @@ function start(): void {
   app.on('before-quit', () => (quitting = true))
 
   const updates = new Updates(app.isPackaged, () => refresh())
+  const get: Get = (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) })
+  // Linux and macOS come with BTN-2367 and BTN-2368.
+  const setup = process.platform === 'win32' ? new LocalSetup(setupDeps(get), () => AppWindow.all.forEach((each) => each.setupChanged()), (url) => AppWindow.all.forEach((each) => each.setupReady(url))) : null
   const context: AppContext = {
     settings,
     id: () => agentEnd.id,
     pageCame: () => agentEnd.pageCame(),
     version: app.getVersion(),
     icon: dev ? join(import.meta.dirname, '..', '..', '..', '..', '..', 'web', 'public', 'icon-512.png') : undefined,
-    get: (url) => net.fetch(url, { headers: { accept: 'text/html,application/manifest+json' }, cache: 'no-store', signal: AbortSignal.timeout(CHECK_MS) }),
+    get,
+    setup,
     language,
     update: () => (updates.ready === settings.current.updateLater ? null : updates.ready),
     installUpdate: () => install(),
