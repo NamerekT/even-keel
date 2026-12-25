@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readBranches } from '../git/branches.js'
 import { runGit } from '../git/run.js'
 import { notice } from '../notice/notice.js'
@@ -60,7 +60,7 @@ beforeEach(async () => {
 
 afterEach(() => rmSync(top, { recursive: true, force: true }))
 
-function control(options: { busy?: boolean; branch?: string; write?: (branch: string) => void } = {}) {
+function control(options: { busy?: boolean; branch?: string; write?: (branch: string) => void; elsewhere?: boolean } = {}) {
   const writes: string[] = []
   let branch = options.branch ?? 'main'
   const changes: number[] = []
@@ -69,6 +69,7 @@ function control(options: { busy?: boolean; branch?: string; write?: (branch: st
     repo: (project) => (project === 'p1' ? repo : undefined),
     branch: () => branch,
     key: () => 'ABC',
+    ...(options.elsewhere !== undefined && { elsewhere: () => options.elsewhere! }),
     busy: () => options.busy ?? false,
     write: (_project, next) => {
       options.write?.(next)
@@ -221,6 +222,19 @@ describe('BranchControl drift', { timeout: 30_000 }, () => {
     await branches.refresh('p1')
     expect(branches.view()).toEqual({})
     expect(changes).toHaveLength(2)
+  })
+
+  it('reads no branches of a project whose folder is only on a machine elsewhere, and logs nothing (BTN-2466)', async () => {
+    rmSync(repo, { recursive: true, force: true })
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { branches } = control({ elsewhere: true })
+    expect(await branches.branches('p1')).toBeNull()
+    await branches.refresh('p1')
+    expect(warned).not.toHaveBeenCalled()
+    expect(branches.view()).toEqual({})
+    warned.mockRestore()
+    // The hub's folder lost with no machine elsewhere to have it is still an error.
+    await expect(control({ elsewhere: false }).branches.branches('p1')).rejects.toMatchObject({ notice: { code: 'branch.noRepo' } })
   })
 
   it('"Make it the main branch" writes the checkout\'s branch and leaves git alone', async () => {

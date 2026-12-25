@@ -390,6 +390,7 @@ export function wireBranches(ctx: ChainContext): BranchControl {
     repo: (project) => (isPlain(ctx.configStore.current, project) ? undefined : ctx.configStore.current.projects[project]),
     branch: ctx.branchOf,
     key: (project) => ctx.configStore.current.keys[project] ?? project,
+    elsewhere: (project) => ctx.machineLink.network.homeOf(project) !== undefined,
     busy: (project) => branchBusy(ctx, project),
     write: (project, branch) => {
       const base = ctx.configStore.view().projects[project]!

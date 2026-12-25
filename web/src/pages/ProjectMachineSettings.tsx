@@ -65,7 +65,11 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
           )}
           {row !== undefined && (
             <>
-              <Field className={ROW} label={view.folder} hint={view.folderHint} control={<WholeText text={row.folder} path className="pool__folder pool__folder--whole" />} />
+              {row.own && pool?.home !== undefined ? (
+                <Field className={ROW} label={view.folder} control={<span className="pool__muted">{t.pool.noFolder(pool.home.name)}</span>} />
+              ) : (
+                <Field className={ROW} label={view.folder} hint={view.folderHint} control={<WholeText text={row.folder} path className="pool__folder pool__folder--whole" />} />
+              )}
               <Row
                 className={ROW}
                 label={view.pool}

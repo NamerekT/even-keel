@@ -265,6 +265,15 @@ export interface ProjectPool {
   servers: PoolServer[]
   /** The project's own command lists: what a machine with none of its own runs. */
   commands?: { beforeStart: string[]; check: string[]; afterGreen: string[] }
+  /** Where the project lives when the hub has no folder of it (BTN-2466); absent — the hub has one. */
+  home?: ProjectHome
+}
+
+/** The machine elsewhere with the folder of a project the hub has none of, and that folder (BTN-2466). */
+export interface ProjectHome {
+  id: string
+  name: string
+  folder: string
 }
 
 /**
