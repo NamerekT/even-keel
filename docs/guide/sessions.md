@@ -38,7 +38,7 @@ An account without the profile's model is marked **no model** in the list. When 
 
 ### A task's own run
 
-One task can run on something else: pick it under **Launch** on the task's card. Even Keel keeps the choice, not the tracker.
+One task can run on something else: pick it under **Launch** on the task's card. A pick saves by itself about a second later, and "saved" shows beside the title. Even Keel keeps the choice, not the tracker. A session already at work stays on what it started on; the card then says what the next one will run on.
 
 - **As the project** leaves both to the project; picking just another account keeps the project's profile.
 - **Own setup for the task…** opens the same window without a name: a model, an effort, a window or a prompt for this task alone.

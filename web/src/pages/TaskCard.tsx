@@ -25,8 +25,11 @@ import { CardStrip } from './CardStrip.js'
 import { AncestorPath, Subtasks } from './CardTree.js'
 import { workLines } from '../ui/WorkChip.js'
 import { Attachments } from './Attachments.js'
+import type { RunSaver } from './runSaver.js'
+import { RunNotSaved } from './TaskRunPick.js'
 import { useCardEdit, type CardEditor } from './useCardEdit.js'
 import { useCardStacked } from './useCardStacked.js'
+import { useRunSaver } from './useRunSaver.js'
 import { CardDescription } from './CardDescription.js'
 import './card.css'
 import './cardMain.css'
@@ -78,6 +81,7 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, on
     onChanged?.()
   }
   const editor = useCardEdit(project, task, reread)
+  const launch = useRunSaver(project, task, reread)
   const stacked = useCardStacked()
   const panel = useFieldsStep(fields, stacked)
   const editable = card?.edit != null ? (card as Card & { edit: NonNullable<Card['edit']> }) : null
@@ -196,6 +200,7 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, on
                   refused={refused}
                   work={work}
                   live={live}
+                  launch={launch}
                   onChat={onChat}
                   onOpen={onOpen}
                   onChanged={reread}
@@ -216,7 +221,7 @@ export function TaskCard({ task, project, link, tracker, refused, work, live, on
               {error !== null && <p className="notice notice--error">{say(error)}</p>}
               {card === null && <p className="placeholder">{t.card.none}</p>}
               {card != null && (
-                <CardSide card={card} project={project} editor={editable === null ? null : editor} live={live} files={false} onOpen={onOpen} onChanged={reread} />
+                <CardSide card={card} project={project} editor={editable === null ? null : editor} launch={launch} files={false} onOpen={onOpen} onChanged={reread} />
               )}
             </>
           )}
@@ -308,6 +313,7 @@ interface BodyProps {
   refused: Notice | null
   work: TaskWork | null
   live: boolean
+  launch: RunSaver
   onChat: (() => void) | null
   onOpen: (task: string) => void
   onChanged: () => void
@@ -316,7 +322,7 @@ interface BodyProps {
   fields: FieldsStep
 }
 
-function CardBody({ card, project, editor, inWork, refused, work, live, onChat, onOpen, onChanged, stacked, fields }: BodyProps) {
+function CardBody({ card, project, editor, inWork, refused, work, live, launch, onChat, onOpen, onChanged, stacked, fields }: BodyProps) {
   const { state } = useLive()
   const markdown = useCardMarkdown(state, onOpen, card.attachments)
   // The question is answered from the card or in the chat (BTN-2431): its own band says so, its label needs none.
@@ -351,6 +357,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onChat, 
               <CardError error={editable.editor.failure} />
             </div>
           )}
+          {!fields.open && <RunNotSaved launch={launch} className="card-strip__unsaved" />}
         </>
       )}
       <div className="task-card__layout">
@@ -418,7 +425,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, onChat, 
         {!stacked && (
           <aside className="task-card__side">
             {editable === null && <CardMoves card={card} refused={refused} live={live} onChanged={onChanged} />}
-            <CardSide card={card} project={project} editor={editor} live={live} files onOpen={onOpen} onChanged={onChanged} />
+            <CardSide card={card} project={project} editor={editor} launch={launch} files onOpen={onOpen} onChanged={onChanged} />
           </aside>
         )}
       </div>

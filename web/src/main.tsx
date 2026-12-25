@@ -45,11 +45,13 @@ async function signedOut(): Promise<boolean> {
   return !((await response.json()) as AuthState).signedIn
 }
 
-async function sendCommand(name: string, body: Record<string, unknown>): Promise<number | undefined> {
+async function sendCommand(name: string, body: Record<string, unknown>, options?: QueryOptions): Promise<number | undefined> {
+  const json = JSON.stringify(body)
   const response = await reach(`/api/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: json,
+    keepalive: options?.keepalive === true && fitsKeepalive(json),
   })
   const answer = (await response.json().catch(() => null)) as { error?: string; notice?: unknown; state?: unknown } | null
   if (!response.ok) throw answerFailure(`/api/${name}`, response.status, answer)

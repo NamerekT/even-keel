@@ -39,8 +39,13 @@ The layout is two columns: the description and comments on the left, a panel on 
 - **"New profile…"** saves a profile for everyone and puts the task on it, with an account that has its model.
 - **A choice no session starts on** — another agent's account, none, one without the profile's model, a spent limit — stays pickable, and the strip under the field says what the task will wait for (`waitOf`, `waitLine`).
 - **Machines** (BTN-1623): the pool's machines the task is pinned to, while the pool has more than one or a pin is set.
-- A pick does not save. Save shows only when the pick differs from the run, at the right of the label so nothing below moves, and sends `POST /api/task/run` with the whole run (`runChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
-- A live session and a pending change get a note: the run takes effect from the task's next session (a record, not a touch of the session).
+- **A pick saves by itself** (BTN-2511, `RunSaver` in `runSaver.ts`, one for the open card through `useRunSaver`): `POST /api/task/run` with the whole run (`runChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
+  - Presses fold into one write a second after the last one (`RUN_SETTLE_MS`): between unticking one machine and ticking another the task would be free for any, and the chain could give it away. One write is under way at a time; picks that came back to the saved run send nothing.
+  - What waits goes at once when the card closes, turns to another task, or the page is hidden or left. Every write is `keepalive`, and a page going away does not wait for the write under way.
+  - Only the parts touched, the launch or the machines, stand over the saved run (`RunPicks`), so a change made elsewhere shows at once, and while a pick waits it is kept in the part the pick did not touch.
+  - "✓ saved" stands for 2 s at the right of the label, its place always taken.
+  - A refused write leaves the pick on the screen with "Not saved", the reason and "Try again" under it (`RunNotSaved`); in one column with the panel shut the line stands under the strip. Closing the card tries once more, and a write that fails after the card is gone is a toast that leads back to the task (`LostRunToast`).
+- **A live session on something else than what is picked** gets a note with both names (`runUnderWay.ts`): its model, effort and account from the session against what the next one would start on, its machine against the machines ticked. The run takes effect from the task's next session (a record, not a touch of the session). An alias or "latest" counts as any version of its family, and what the session has not told yet is no difference.
 
 ### One column: the strip and the panel
 
@@ -51,7 +56,7 @@ BTN-2253, at 900 px and narrower (`useCardStacked.ts`, the same width as in `car
 - **It is a step of the history** (`useCardAddress` in `OpenCard.tsx`, `fields` in the step's state), and every way out takes that step back, so a phone's "back" closes the panel and leaves the card. A task opened from the panel takes the place of the first one, and the panel stays over it.
 - **Only the top layer closes.** With a list or a window open over the panel, "back" has already taken the panel's step when the page learns of it: `closeOver` closes that layer and `restore` steps forward again. Escape goes the same order without the history.
 - A step the card did not open itself, left by a reload or by a window grown to two columns, is taken back (`useFieldsStep` in `TaskCard.tsx`).
-- The panel stays mounted while shut, so a launch picked and not saved is still there. It slides out by `slideOut`, except when the browser has drawn the way back itself (`hasUAVisualTransition`, Safari's swipe).
+- The panel stays mounted while shut. It slides out by `slideOut`, except when the browser has drawn the way back itself (`hasUAVisualTransition`, Safari's swipe).
 - A refusal of the tracker stands at the panel's top, and under the strip once the panel is shut.
 
 ## Editing in the card

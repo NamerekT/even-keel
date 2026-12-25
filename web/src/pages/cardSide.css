@@ -94,7 +94,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A label with its action at the right ("Runs on" and its Save): the button's height takes no room of the line. */
+/* A label with a mark at the right ("Launch" and its "saved"). */
 .task-card__prop-head {
   display: flex;
   align-items: center;
@@ -102,10 +102,31 @@
   gap: var(--space-8);
 }
 
-.task-card__prop-head .button {
-  margin-block: calc(-1 * var(--space-6));
+/* Its place is always taken, so nothing moves as it comes and goes. */
+.task-card__run-saved {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
   letter-spacing: 0;
   text-transform: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--motion-fast) ease-out,
+    visibility 0s var(--motion-fast);
+}
+
+.task-card__run-saved[data-on] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--motion-fast) ease-out;
+}
+
+.task-card__run-saved .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--lamp-done);
 }
 
 .task-card__prop dd {
@@ -152,6 +173,7 @@
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
+  --fold-gap: var(--space-8);
 }
 
 .task-card__run .task-card__field {
@@ -219,6 +241,21 @@
   color: var(--fg-muted);
   font-size: var(--text-12);
   line-height: 1.45;
+}
+
+/* The reason at the left, "Try again" at the right. */
+.run-not-saved {
+  --error-gap: var(--space-8);
+}
+
+.run-not-saved .notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.run-not-saved .button {
+  flex: none;
 }
 
 .task-card__run-state--warn {
