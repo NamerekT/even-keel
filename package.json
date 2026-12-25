@@ -61,6 +61,7 @@
     "tally": "tsx tally/src/main.ts",
     "shot": "tsx scripts/shot.ts",
     "guide-shots": "tsx scripts/guide-shots.ts",
+    "mirror-check": "tsx scripts/mirror-check.ts",
     "storage": "tsx scripts/storage.ts",
     "cli-check": "tsx scripts/cli-check.ts",
     "cli-compare": "tsx scripts/cli-sample-compare.ts",
