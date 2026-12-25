@@ -361,6 +361,7 @@ export class TasksTools {
                 await editor.noteRun?.(retry.ids[index]!, null, run)
                 notes[index]!.push(`run ${this.runText(reader.project, run)}`, ...said, ...this.modelWarning(reader.project, retry.ids[index]!, run))
               }
+              notes[index]!.push(...(runs[index]?.modelNote(retry.ids[index]!) ?? []))
             } catch (error) {
               // The tracker took the task and refused only the rest of it: it is created, and a repeat must skip it (BTN-1166).
               if (error instanceof CreatedThenRefused && retry.ids[index] === undefined) {
@@ -521,7 +522,7 @@ export class TasksTools {
         if (!sameRun(current, next)) {
           this.deps.setRun(project, key, next)
           await editor.noteRun?.(key, current ?? null, next)
-          said.push(`run → ${next === null ? 'as the project says' : this.runText(project, next)}`, ...noted, ...this.modelWarning(project, key, next))
+          said.push(`run → ${next === null ? 'as the project says' : this.runText(project, next)}`, ...noted, ...this.modelWarning(project, key, next), ...(change?.modelNote(key) ?? []))
         } else said.push(...noted.filter((each) => !each.startsWith('warning: ')))
       }
       if (whole !== undefined && (await editor.describe(key, whole, rev!, notes))) said.push('description replaced', ...notes)
