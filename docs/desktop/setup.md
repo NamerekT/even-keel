@@ -69,4 +69,5 @@ A failed step shows a sentence, the command's output in a fold and "Try again", 
 
 - **The state sent to the shell crosses IPC**: a function in it, such as a text with a parameter, makes the send fail and the screen stays empty. `window.ts` picks the plain strings.
 - **winget is an app alias**: `existsSync` says it is not there, `lstat` sees it (`isThere`).
+- **Windows' permission question may stay in the taskbar** instead of coming to the front (seen on a clean Windows 11 with UAC on), so the step's words say to look there. The app has no say in it: winget opens the installer by `ShellExecuteEx` with no owner window (`ShellExecuteInstallerHandler.cpp` in its sources), and it has no option to name one. Whether a winget with a visible console would do better was not tried.
 - **Do not press "On this computer" on a computer with a hub in use**: a missed detection would install over it. A made-up search in a check has to name a `machine`, or the card is on. The bench is Windows Sandbox (the kit `desktop/` in the maintainer's private repository), where UAC is off, so a refusal is played by a stand-in `winget.exe`.

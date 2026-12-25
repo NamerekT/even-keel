@@ -194,11 +194,11 @@ If it is wrong: the window opens by itself, or the button says that the sign-in 
 
 ## Even Keel set up from the desktop app with Windows' own permission question (BTN-2375)
 
-The setup went through on a clean Windows 11 with UAC on, for an administrator and for an ordinary user, with a "No" and a second try ([verified](../verified/platforms.md), [how](../desktop/setup.md)). The question did not come to the front there: it stayed in the taskbar, and the screen does not say so (BTN-2503). Assumed:
+The setup went through on a clean Windows 11 with UAC on, for an administrator and for an ordinary user, with a "No" and a second try ([verified](../verified/platforms.md), [how](../desktop/setup.md)). The question did not come to the front there: it stayed in the taskbar, and the screen did not say so. Since BTN-2503 the words of the step send the person to the blinking button there; where the question comes up is as before. Assumed:
 
-- after BTN-2503 the question comes to the front, or the words of the step are enough to find it.
+- the words of the step are enough to find it.
 
-**Check:** with that change in the app, on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set up a new one**, then **On this computer**, touch nothing and look where the question comes up.
+**Check:** with that change in the app, on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set up a new one**, then **On this computer**, and find the question by the words on the screen alone.
 
 If it is wrong: the step **Install Node.js** stands still until the person finds the question. Press its button that blinks in the taskbar.
 

@@ -58,7 +58,7 @@ To change the address later, press the sail in the window's top left corner and 
 
 Press **Set up a new one**, then **On this computer**. No terminal and no administrator account are needed, only a connection to the internet, and it takes a few minutes. The app shows the steps:
 
-1. **Node.js**, the free program Even Keel runs on. If this computer has version 24 or newer, the step is skipped. Otherwise the app offers to install it, and Windows asks for your permission. Its installer can stand still for several minutes: wait it out.
+1. **Node.js**, the free program Even Keel runs on. If this computer has version 24 or newer, the step is skipped. Otherwise the app offers to install it, and Windows asks for your permission. If you do not see the question, it is waiting in the taskbar: press the blinking button there. The installer can stand still for several minutes: wait it out.
 2. **Even Keel** is downloaded.
 3. **It starts**, now and every time you sign in to Windows.
 4. **Its page opens** in the app, and [the setup](setup.md#the-first-start) goes on there.
