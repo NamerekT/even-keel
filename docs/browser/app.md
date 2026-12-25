@@ -101,6 +101,7 @@ In a browser or on a phone such a tab says that it stands in the app, with **Clo
 
 - **A page that has loaded nothing has no process**, and a command of the debugger to it hangs for ever: every page begins with a blank document (`begin`, `agent-pages.ts`).
 - **An HTTP/2 stream may be answered once.** A dev server that broke off its connection made the machine answer twice, and the error ended the whole service: every answer in `local-door.ts` asks first whether there was one.
+- **An empty last piece in a batch of writes to an HTTP/2 stream spoils the text before it.** Node (24.22 and 26.13) takes it for the end of the whole write and frees that memory before it is sent. `http.request` ends every body so, and a site on Linux answered a POST with 400; `local-proxy.ts` drops the empty pieces.
 - **The app loads code the installer has to pack.** `src/browser/` brings packages of the root, and `files` in `electron-builder.yml` lists them by name; `desktop/src/package.test.ts` fails on one that is missing.
 - **Requests of a service worker** pass the closed addresses (`webRequest.onBeforeRequest`) but not the gate, so a site's worker is not asked about.
 - **`HubLine.id` is of one run of the app**: another run has none of the tabs.
