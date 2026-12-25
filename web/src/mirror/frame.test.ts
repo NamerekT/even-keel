@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { chromium, type Browser, type Frame, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
@@ -49,6 +50,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   /** The batches do not reach the frame, as over a slow line. */
   let hold: boolean
   let kept: MirrorBatch[]
+  /** Gives the frame a batch and waits until it is drawn. */
+  let draw: (batch: MirrorBatch) => Promise<void>
 
   beforeAll(async () => {
     script = await buildMirrorFrame(null)
@@ -111,13 +114,12 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     let n = 0
     const post = (message: string) => page.evaluate(`document.querySelector('#f').contentWindow.postMessage(${message}, '*')`)
     await post(JSON.stringify({ t: 'open', assets: 'key', phone: false, mac: false }))
-    const mirror = async (batch: MirrorBatch | null) => {
-      if (hold) return void kept.push(batch!)
-      const { body, ...head } = batch!
+    draw = async ({ body, ...head }) => {
       const drawn = new Promise<number>((resolve) => (done = resolve))
       await post(`{ t: 'batch', n: ${++n}, head: ${JSON.stringify(head)}, body: Uint8Array.from(atob('${Buffer.from(body).toString('base64')}'), (c) => c.charCodeAt(0)) }`)
       await drawn
     }
+    const mirror = async (batch: MirrorBatch | null) => (hold ? void kept.push(batch!) : draw(batch!))
     channel = await browsers.watch(ONE, 'main', { frame: async () => {}, mirror, files: () => {}, page: () => {}, place: () => {}, ended: () => {} }, { picture: false, mirror: true })
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Shop'), 5_000)
   }, 40_000)
@@ -226,6 +228,48 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await field('#further').waitFor()
     await vi.waitFor(async () => expect(await focused()).toBe('further'), 5_000)
     expect(await pressed(field('#further'))).toBe('further')
+  })
+
+  /** A page told by the test itself, its iframe still without a document. */
+  const told = async () => {
+    hold = true
+    const tell = (full: boolean, events: object[]) =>
+      draw({ doc: 'told', full, width: 800, height: 600, dark: false, body: deflateSync(JSON.stringify(events.map((each) => ({ timestamp: Date.now(), ...each })))) })
+    const element = (id: number, tagName: string, childNodes: object[] = [], attributes = {}) => ({ type: 2, id, tagName, attributes, childNodes })
+    const page = [element(2, 'html', [element(3, 'head'), element(4, 'body', [element(5, 'iframe', [], { style: 'width:300px;height:100px' })])])]
+    await tell(true, [
+      { type: 4, data: { href: real.origin, width: 800, height: 600 } },
+      { type: 2, data: { node: { type: 0, id: 1, childNodes: page }, initialOffset: { left: 0, top: 0 } } },
+    ])
+    /** The recorder's event of the iframe's document; `button` — the id of the one thing in it. */
+    const attach = (id: number, button?: number) => {
+      const childNodes = button === undefined ? [] : [element(id + 1, 'html', [element(id + 2, 'head'), element(id + 3, 'body', [element(button, 'button', [], { style: 'width:90px;height:40px' })])])]
+      return tell(false, [{ type: 3, data: { source: 0, adds: [{ parentId: 5, nextId: null, node: { type: 0, id, childNodes } }], removes: [], texts: [], attributes: [], isAttachIframe: true } }])
+    }
+    /** The id of the element the page is told was pressed. */
+    const press = async () => {
+      const before = inputs().length
+      await inner().frameLocator('iframe').locator('button').click({ timeout: 5_000 })
+      const down = () => inputs().slice(before).find((each) => each.kind === 'mouse' && each.type === 'down')
+      await vi.waitFor(() => expect(down()).toBeDefined(), 5_000)
+      return down()
+    }
+    return { attach, press }
+  }
+
+  it('shows a frame that was recorded empty before its content came, and takes a press in it', async () => {
+    const { attach, press } = await told()
+    await attach(10)
+    await attach(10, 20)
+    expect(await press()).toMatchObject({ on: { id: 20 } })
+  })
+
+  it('takes a press in a frame that went on to another document', async () => {
+    const { attach, press } = await told()
+    await attach(10, 20)
+    expect(await press()).toMatchObject({ on: { id: 20 } })
+    await attach(30, 40)
+    expect(await press()).toMatchObject({ on: { id: 40 } })
   })
 
   it('keeps the focus in a field the page adds and focuses at once', async () => {

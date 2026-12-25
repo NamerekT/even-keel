@@ -2,7 +2,7 @@ import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
 import { CARET, FOCUS, POPOVER, type Caret, type MirrorHead, type Popover } from '../../../src/browser/mirror-shape.js'
 import { focusedIn, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
-import { CHANGE, FULL, OWN, rewriter, Source, type Recorded, type Written } from './rewrite.js'
+import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Recorded, type Written } from './rewrite.js'
 
 /** The page tells back every scroll the person made here: the echo would pull it to where it was a moment ago. */
 const SCROLL_ECHO_MS = 1_000
@@ -24,8 +24,8 @@ interface Insides {
 interface Told {
   /** The person scrolled an element of the page here. */
   scrolled(at: { id: number; x: number; y: number }): void
-  /** The mirrored page has documents it did not have. */
-  documents(all: Document[], anew: boolean): void
+  /** A document of the mirrored page was written: it has none of the listeners it had. */
+  written(document: Document): void
 }
 interface Spot {
   x: number
@@ -53,6 +53,8 @@ export class Drawn {
   private stands: Caret | undefined
   private stood = true
   private settling: ReturnType<typeof setTimeout> | undefined
+  /** What the library noted of each document told of: another note each time it writes the document. */
+  private readonly notes = new WeakSet<object>()
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
 
   constructor(
@@ -109,7 +111,7 @@ export class Drawn {
     }
     if (!this.stood && this.stands !== undefined) this.caret(this.stands)
     this.stood = true
-    if (documents) this.told.documents(this.documents(), full)
+    if (documents) this.documents()
     // A frame of the page that held the keyboard takes it away with itself.
     if (had && !document.hasFocus()) window.focus()
     this.settle()
@@ -183,9 +185,15 @@ export class Drawn {
     }
   }
 
-  private documents(): Document[] {
+  /** Marks the frames that cannot be drawn, and tells of the documents written since the last time. */
+  private documents(): void {
     const all = [this.document]
     for (const document of all) {
+      const note = this.mirror.getMeta(document)
+      if (note !== null && !this.notes.has(note)) {
+        this.notes.add(note)
+        this.told.written(document)
+      }
       for (const frame of document.querySelectorAll('iframe')) {
         const inner = frame.contentDocument
         // The library writes a frame's document only for one the recorder could read.
@@ -196,7 +204,6 @@ export class Drawn {
         } else frame.dataset.foreign = ''
       }
     }
-    return all
   }
 
   /** `true` — a frame may have come with it. */
@@ -226,6 +233,8 @@ export class Drawn {
       return false
     }
     if (type === CHANGE && (source === Source.pointer || source === Source.media)) return false
+    const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
+    for (const { node } of added) if (node.type === DOCUMENT) this.forget(node.id)
     this.insides.getCastFn(event, true)()
     if (type === FULL) {
       this.document.documentElement.classList.remove('rrweb-paused')
@@ -233,9 +242,14 @@ export class Drawn {
       this.places.set(data.node!.id, { x: left, y: top })
       this.kept(data.node!)
     }
-    const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
     for (const { node } of added) this.kept(node)
     return type === FULL || added.length > 0
+  }
+
+  /** The recorder tells a frame's document once more when it has loaded, and the library would not draw one it knows: it stayed as empty as it came first. */
+  private forget(id: number): void {
+    const known = this.mirror.getNode(id)
+    if (known !== null) this.mirror.removeNodeFromMap(known)
   }
 
   /** Where the written elements were scrolled to. */

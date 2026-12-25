@@ -1,6 +1,7 @@
 import { absolute, mirrorCss } from '../../../src/browser/mirror-shape.js'
 
-/** The recorder's events as far as the mirror reads them: numbers of its own, `rrweb`'s `EventType` and `IncrementalSource`. */
+/** The recorder's events as far as the mirror reads them: numbers of its own, `rrweb`'s `NodeType`, `EventType` and `IncrementalSource`. */
+export const DOCUMENT = 0
 export const FULL = 2
 export const CHANGE = 3
 export const META = 4
