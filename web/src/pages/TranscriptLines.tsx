@@ -26,6 +26,7 @@ import type { FeedEntry } from './toolGroups.js'
 import { isAgentText } from './turnEnds.js'
 import { messageParts, type MessagePart } from './chatQuote.js'
 import { fileName } from './feedLine.js'
+import { ChatSource, FileSource } from './QuoteFrom.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
 
 /** A user's message longer than this is folded, like the task prompt a session starts with. */
@@ -97,7 +98,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} failure={entry.failure} />
         const end = ends.has(index)
         return (
-          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at}>
+          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at} data-by={isReply(entry.line) ? 'person' : isAgentText(entry) || entry.line.ask !== undefined ? 'agent' : undefined}>
             {isReply(entry.line) ? (
               <span className="transcript__stamp">
                 <CopyMessage text={plainNotes(entry.line.text)} fade />
@@ -251,13 +252,20 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
   const shots = parts.flatMap((part) => ('note' in part && part.note.shot !== null ? [part.note.shot] : []))
   const others = shots.length === 0 ? files : files.filter((file) => !shots.includes(sentName(file)))
   // A quote of the feed (BTN-2028) is drawn as a quote, not as lines of `>`.
-  const words = parts.some((part) => 'note' in part || part.quote) ? (
+  const words = parts.some((part) => !('quote' in part) || part.quote) ? (
     <div className="transcript__plain bubble__text bubble__text--quoted">
       {parts.map((part, index) =>
         'note' in part ? (
           <PageNoteLine key={index} note={part.note} words={wordsAt(parts[index + 1])} files={files} media={media} onOpen={onOpen} />
+        ) : 'file' in part ? (
+          <blockquote key={index} className="bubble__quote">
+            <FileSource quote={part.file} />
+            {part.file.text}
+            {part.file.cut === true && '…'}
+          </blockquote>
         ) : 'note' in (parts[index - 1] ?? {}) && !part.quote ? null : part.quote ? (
           <blockquote key={index} className="bubble__quote">
+            {part.source !== undefined && <ChatSource source={part.source} />}
             <RefText text={part.text} />
           </blockquote>
         ) : (
@@ -289,7 +297,7 @@ export function UserBubble({ text, files, media, onOpen }: BubbleProps) {
 const sentName = (file: string): string => fileName(file).replace(/ \(\d+\)(?=\.[^.]+$)/, '')
 
 /** The person's own words right under a place. */
-const wordsAt = (part: MessagePart | undefined): string | null => (part === undefined || 'note' in part || part.quote ? null : part.text)
+const wordsAt = (part: MessagePart | undefined): string | null => (part === undefined || !('quote' in part) || part.quote ? null : part.text)
 
 /** A place of a page in a sent message (BTN-2222): its number, its picture or what it is, and what was said of it. What the agent alone needs is not shown. */
 function PageNoteLine({ note, words, files, media, onOpen }: { note: PageNote; words: string | null } & Pick<BubbleProps, 'files' | 'media' | 'onOpen'>) {

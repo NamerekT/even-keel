@@ -154,7 +154,7 @@ describe('a new reply', () => {
     await type('Why first?')
     await press('Enter')
     expect(window()).toBeNull()
-    expect(blocks).toEqual([{ id: expect.any(String), kind: 'text', quote: 'Run the tests first.', reply: 'Why first?', place: { at: '10:00', start: 0 } }])
+    expect(blocks).toMatchObject([{ id: expect.any(String), kind: 'text', quote: 'Run the tests first.', reply: 'Why first?', place: { at: '10:00', start: 0 } }])
     expect(document.activeElement).toBe(field())
     expect(field().value).toBe('')
     expect(sent).not.toHaveBeenCalled()

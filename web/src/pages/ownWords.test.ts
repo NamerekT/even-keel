@@ -7,6 +7,7 @@ import { foldSession } from '../../../src/opencode/transcript.js'
 import { replyPrompt } from '../../../src/sessions/ask.js'
 import { mailMessage, type Mail } from '../../../src/sessions/mail.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
+import { chatQuoteHead, fileNote, withOpenTab } from '../../../src/sessions/quote-note.js'
 import { SIGN_IN_CONTINUE } from '../../../src/sessions/signins.js'
 import { stoppedCall, stoppedNote } from '../../../src/sessions/stopped-note.js'
 import { TOOL_HINT, withToolHint } from '../../../src/sessions/tool-hint.js'
@@ -38,6 +39,9 @@ const PASTED: Record<string, string> = {
   "the CLI's notice of an idle session": '[Cross-session idle notice] "x", which you asked to be notified about, is idle now',
   'an expanded command': PROMPTS.en.handoff(null).trim(),
   'a page': '<!-- top -->\n<div>\n  <script>let a = 1</script>\n  <system-reminder>x</system-reminder>\n</div>',
+  'a quote of a file': fileNote({ path: '/w/a.ts', from: 1, to: 2, text: 'one\ntwo' }),
+  'the line over a quote of the chat': `Look:\n${chatQuoteHead({ by: 'agent', at: '2026-01-01T09:00:00.000Z' })}\n> Done.`,
+  'the line on an open tab': withOpenTab('As you told it', 'the file /w/a.ts'),
   'a line with the mark of our own': '\\Files from the user:\n\\\\<page-note n="1">\n\\- a list',
 }
 const cases = Object.entries(PASTED)

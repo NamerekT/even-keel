@@ -17,13 +17,15 @@ import { useConsentShown, useTabAsks } from './consentPlace.js'
 import { ConsentSpot } from './ConsentSpot.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
-import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile, type FileLook } from './FileTab.js'
+import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile } from './FileTab.js'
+import type { FileLook } from './feedFiles.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
 import { forgetRefusal, isFileSite, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { isAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
+import { useFilePlaces } from './useFilePlaces.js'
 import { useLivePlaces, type PointMode } from './useLivePlaces.js'
 import { useOpenedTabs } from './useOpenedTabs.js'
 import './permission.css'
@@ -159,6 +161,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [look, setLook] = useState<FileLook>('preview')
   const source = onFile && look === 'source'
   const file = useTabFile(tab.file?.ref, source)
+  const fileText = useFilePlaces({ tab, file: onFile && file.source !== null ? { ref: tab.file!.ref, name: file.source.name, kind: file.kind } : null, read: file.read, look, onLook: setLook })
   const openTab = useOpenTab()
   const showAll = useOpenedTabs(page, strip)
   // The tab is named after the file, without its extension; the person's own name still wins.
@@ -377,7 +380,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         {source && (
           <div className="file-view__over">
             <TabFrame status={fileStatus(file.read, file.again)} onClose={onClose} foot={file.read.is === 'read' && <CutLine start={file.read.start} raw />}>
-              {file.read.is === 'read' && <SourceView text={file.read.start.text} kind={file.kind} />}
+              {file.read.is === 'read' && <SourceView text={file.read.start.text} kind={file.kind} box={fileText.box} />}
+              {fileText.menu}
             </TabFrame>
           </div>
         )}

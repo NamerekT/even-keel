@@ -1,6 +1,6 @@
 import type { TabPlace } from '../../../src/browser/place.js'
 import type { MediaPlace } from '../../../src/sessions/page-note.js'
-import { cropName, shotName, type MediaBlock, type PlaceBlock } from './replyBlocks.js'
+import { cropName, shotName, type FileBlock, type FilePlace, type MediaBlock, type PlaceBlock } from './replyBlocks.js'
 
 export const PLACE: TabPlace = {
   of: 'element',
@@ -43,4 +43,11 @@ export const mediaBlock = (id: string, reply: string, at?: number): MediaBlock =
     on,
     shot: new File([id], cropName(id), { type: 'image/jpeg' }),
   }
+}
+
+/** A reply to text selected in the file `name`, shown in a tab of its own. */
+export const fileBlock = (id: string, quote: string, reply: string, name = 'order.ts', on: Partial<FilePlace> = {}): FileBlock => {
+  const ref = `shared/s-1/call-1/0/${name}`
+  const path = `/srv/repo/${name}`
+  return { id, kind: 'file', quote, reply, tab: { kind: 'file', ref, title: name, path }, on: { ref, path, from: 12, to: 14, start: 40, look: 'source', ...on } }
 }

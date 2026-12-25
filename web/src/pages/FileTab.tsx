@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type RefCallback } from 'react'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import type { FileStart } from '../live/reads.js'
@@ -6,16 +6,15 @@ import { CheckIcon, CopyIcon, DownloadIcon } from '../ui/icons.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
-import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind } from './feedFiles.js'
+import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind, type FileLook } from './feedFiles.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { useDownload } from './Download.js'
 import { FileHintBand } from './FileHintBand.js'
 import type { TabViewProps } from './useChatPanel.js'
+import { useFilePlaces } from './useFilePlaces.js'
 import { useFileStart, type FileRead } from './useFileStart.js'
 import './liveTab.css'
 import './chatFile.css'
-
-export type FileLook = 'preview' | 'source'
 
 /** What a tab reads of a file. Rendering markdown costs far more than showing text; a page cut in two is no page. */
 const TAB_BYTES: Record<FileKind, number> = { text: 524_288, code: 524_288, other: 524_288, markdown: 131_072, html: 4_194_304 }
@@ -46,8 +45,11 @@ export function FileTab({ tab, onClose }: TabViewProps) {
   const words = t.session.chat.file
   const { source, url, kind, read, again } = useTabFile(tab.ref)
   const [look, setLook] = useState<FileLook>('preview')
-  if (source === null || url === null) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
+  const { box, menu } = useFilePlaces({ tab, file: source && { ref: tab.ref, name: source.name, kind }, read, look, onLook: setLook })
   const start = read.is === 'read' ? read.start : null
+  // One element for one text: the field beside the tab draws it anew at each reply, and laying a page out costs much.
+  const page = useMemo(() => (start === null || kind !== 'markdown' ? null : <SessionMarkdown text={start.text} lines />), [start?.text, kind])
+  if (source === null || url === null) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
   const raw = !hasSource(kind) || look === 'source'
   return (
     <TabFrame
@@ -66,10 +68,10 @@ export function FileTab({ tab, onClose }: TabViewProps) {
       {start === null ? null : start.text === '' ? (
         <p className="file-view__empty">{words.empty}</p>
       ) : raw ? (
-        <SourceView text={start.text} kind={kind} />
+        <SourceView text={start.text} kind={kind} box={box} />
       ) : kind === 'markdown' ? (
-        <div className="file-view file-view--markdown">
-          <SessionMarkdown text={start.text} />
+        <div ref={box} className="file-view file-view--markdown">
+          {page}
         </div>
       ) : (
         <>
@@ -77,6 +79,7 @@ export function FileTab({ tab, onClose }: TabViewProps) {
           <PageView html={start.text} name={source.name} />
         </>
       )}
+      {menu}
     </TabFrame>
   )
 }
@@ -129,13 +132,13 @@ export function CutLine({ start, raw }: { start: FileStart; raw: boolean }) {
 }
 
 /** The text as it is in the file: code by numbered lines that never wrap, a text and a log wrapped. */
-export function SourceView({ text, kind }: { text: string; kind: FileKind }) {
+export function SourceView({ text, kind, box }: { text: string; kind: FileKind; box: RefCallback<HTMLElement> }) {
   const shown = text.length > SHOWN_CHARS ? text.slice(0, SHOWN_CHARS) : text
   // Two columns of one text each: a row of its own for each of ten thousand lines takes the page a second.
   const numbers = useMemo(() => shown.replace(/\n$/, '').split('\n').map((_, index) => index + 1).join('\n'), [shown])
-  if (kind === 'text') return <pre className="file-view file-view--text" tabIndex={0}>{shown}</pre>
+  if (kind === 'text') return <pre ref={box} className="file-view file-view--text" tabIndex={0}>{shown}</pre>
   return (
-    <div className="file-view file-view--code" tabIndex={0}>
+    <div ref={box} className="file-view file-view--code" tabIndex={0}>
       <pre className="file-view__numbers" aria-hidden="true">{numbers}</pre>
       <pre className="file-view__lines">{shown}</pre>
     </div>

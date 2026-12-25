@@ -37,7 +37,7 @@ it('opens a text as a tab of the page itself, with no browser asked', async () =
   await draw()
   await openFile(file('order.ts'))
   expect(browser).not.toHaveBeenCalled()
-  expect(opened).toHaveBeenCalledExactlyOnceWith({ kind: 'file', ref: 'shared/s-1/call-1/0/order.ts', title: 'order.ts' })
+  expect(opened).toHaveBeenCalledExactlyOnceWith({ kind: 'file', ref: 'shared/s-1/call-1/0/order.ts', title: 'order.ts', path: '/srv/repo/order.ts' })
 })
 
 it("opens HTML in the session's browser, the tab knowing its file", async () => {

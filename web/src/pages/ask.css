@@ -30,6 +30,34 @@
   color: var(--fg-muted);
 }
 
+/* Where a quote is from (BTN-2385): whose words of the chat, or a file and its lines. The name alone gives way. */
+.quote-from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+.quote-from .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.quote-from__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quote-from__lines {
+  flex: none;
+  margin-left: calc(-1 * var(--space-4));
+  font-variant-numeric: tabular-nums;
+}
+
 /* A place of a page (BTN-2222): its number at the side of its picture and the words about it. */
 .bubble__place {
   display: grid;

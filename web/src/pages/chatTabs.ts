@@ -17,6 +17,8 @@ export interface ChatTab {
   title: string
   /** The last address of a page: its tab opens again with it. */
   url?: string
+  /** Where the file of a `file` tab lies on the session's machine: only told to the agent (BTN-2385). A tab kept by an older page has none. */
+  path?: string
   /** An HTML file of the chat, in a page of the browser or in the page's own frame (BTN-2217): the file's own `ref`, and its path to open it in the browser. */
   file?: { ref: string; path: string }
   /** What a tab of pictures shows: one, or a folded group in its order. */
@@ -86,7 +88,8 @@ export function retitle(now: ChatTabs, id: string, { title, url, media }: TabNew
   const tab = now.tabs.find((each) => tabId(each) === id)
   if (tab === undefined || (tab.title === title && tab.url === url && (media === undefined || media === tab.media))) return now
   const shown = media ?? tab.media
-  const next: ChatTab = { kind: tab.kind, ref: tab.ref, title, ...(url !== undefined && { url }), ...(tab.file !== undefined && { file: tab.file }), ...(shown !== undefined && { media: shown }) }
+  const { url: _, ...rest } = tab
+  const next: ChatTab = { ...rest, title, ...(url !== undefined && { url }), ...(shown !== undefined && { media: shown }) }
   return { ...now, tabs: now.tabs.map((each) => (each === tab ? next : each)) }
 }
 
@@ -100,10 +103,10 @@ export const isMedia = (value: unknown): value is TabMedia => {
   return (kind === 'image' || kind === 'video') && [name, ref, from].every((each) => typeof each === 'string')
 }
 
-const isTab = (value: unknown): value is ChatTab => {
-  const { kind, ref, title, url, file, media } = (value ?? {}) as Partial<Record<keyof ChatTab, unknown>>
+export const isTab = (value: unknown): value is ChatTab => {
+  const { kind, ref, title, url, path, file, media } = (value ?? {}) as Partial<Record<keyof ChatTab, unknown>>
   if (kind === 'media' ? !(Array.isArray(media) && media.length > 0 && media.every(isMedia)) : kind !== 'page' && kind !== 'file') return false
-  return typeof ref === 'string' && typeof title === 'string' && (url === undefined || typeof url === 'string') && (file === undefined || isFile(file))
+  return typeof ref === 'string' && typeof title === 'string' && [url, path].every((each) => each === undefined || typeof each === 'string') && (file === undefined || isFile(file))
 }
 
 function readAll(storage: Kept): Entry[] {

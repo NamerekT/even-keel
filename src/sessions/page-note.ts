@@ -1,5 +1,6 @@
 import type { Box, TabPlace } from '../browser/place.js'
 import { ownWords } from './own-words.js'
+import { chatQuoteSource, FILE_NOTE_SOURCE, fileQuoteOf, plainFileQuote, type FileQuote } from './quote-note.js'
 
 /**
  * A place of a browser page (BTN-2222), or of a picture or a video of the chat (BTN-2388), that a person points at, as
@@ -39,9 +40,9 @@ export interface PageNote {
 /** The tab of a note on a site in the person's desktop app: no name to give the browser tools. */
 export const PERSONS_TAB = "the person's own, out of reach of your browser tools"
 
-export type NotePart = { note: PageNote } | { text: string }
+export type NotePart = { note: PageNote } | { file: FileQuote } | { text: string }
 
-const NOTE = /^<page-note n="(\d+)"(?: shot="([^"]*)")?>\n([\s\S]*?)\n<\/page-note>/gm
+const NOTE = new RegExp(`^<page-note n="(?<n>\\d+)"(?: shot="(?<shot>[^"]*)")?>\\n(?<told>[\\s\\S]*?)\\n</page-note>|${FILE_NOTE_SOURCE}`, 'gm')
 
 const NO_PICTURE = { secret: 'none, a password was in view', failed: 'none, it could not be taken' }
 
@@ -88,7 +89,7 @@ export function pageNote(n: number, { tab, place, shot }: PageNoteSource): strin
 }
 
 /**
- * A message cut at its notes, the rest in the person's words (`ownWords`); the blank lines around a note go with it.
+ * A message cut at its notes and its quotes of files, the rest in the person's words (`ownWords`); the blank lines around a note go with it.
  * A note the person pasted is among their words.
  */
 export function noteParts(message: string): NotePart[] {
@@ -101,19 +102,24 @@ export function noteParts(message: string): NotePart[] {
   }
   for (const found of message.matchAll(NOTE)) {
     words(found.index)
-    const [whole, n, shot, body] = found
+    const groups = found.groups!
+    const { n, shot, told: body } = groups
     const told = (name: string) => new RegExp(`^${name}: (.*)$`, 'm').exec(body!)?.[1]
-    parts.push({ note: { n: Number(n), shot: shot ?? null, of: wild(told('file') ?? told('text') ?? told('role') ?? told('box')?.split(' ')[0] ?? '') } })
-    from = found.index + whole.length
+    if (body === undefined) parts.push({ file: fileQuoteOf(groups) })
+    else parts.push({ note: { n: Number(n), shot: shot ?? null, of: wild(told('file') ?? told('text') ?? told('role') ?? told('box')?.split(' ')[0] ?? '') } })
+    from = found.index + found[0].length
   }
   words(message.length)
   return parts
 }
 
+/** The words with no lines on where their quotes are from. */
+const withoutHeads = (text: string): string => text.split('\n').filter((line, index, lines) => chatQuoteSource(line) === null || lines[index + 1]?.startsWith('>') !== true).join('\n')
+
 /** The message in the person's words, for where it is only told of: a list of chats, a copy, a tip. */
 export function plainNotes(message: string): string {
-  const parts = noteParts(message)
-  if (!parts.some((part) => 'note' in part)) return ownWords(message)
+  const parts = noteParts(withoutHeads(message)).map((part) => ('file' in part ? { text: plainFileQuote(part.file), quote: true } : part))
+  if (parts.length === 1 && 'text' in parts[0]!) return parts[0].text
   let text = ''
   let bare: string | null = null
   for (const part of parts) {
@@ -124,7 +130,7 @@ export function plainNotes(message: string): string {
       bare = part.note.of
     } else {
       // A quote keeps its lines: it is another reply, and not the words about the place.
-      if (bare !== null && part.text.startsWith('>')) text += `${bare}\n\n`
+      if (bare !== null && ('quote' in part || part.text.startsWith('>'))) text += `${bare}\n\n`
       else if (bare === null) text += gap
       text += part.text
       bare = null

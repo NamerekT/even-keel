@@ -31,6 +31,9 @@ export function fileKind(name: string): FileKind {
 /** Whether a file has both a rendered look and its text: only then its tab has "Preview / Source". */
 export const hasSource = (kind: FileKind): boolean => kind === 'markdown' || kind === 'html'
 
+/** Which of the two a tab shows. */
+export type FileLook = 'preview' | 'source'
+
 /** What names a file to the service: the call that sent it and its place there, or its name in the inbox — never a path. */
 export type FileSource = { session: string; name: string } & ({ tool: string; index: number } | { tool?: undefined; index?: undefined })
 
@@ -64,7 +67,7 @@ export interface ChatFile {
   ref: string
   name: string
   url: string
-  /** Where it lies on the session's machine: only to open its HTML in the session's browser, which checks the path itself. */
+  /** Where it lies on the session's machine: to open its HTML in the session's browser, which checks the path itself, and to name the file to the agent. */
   path: string
   /** The user sent it: the service may not have it yet, so a 404 is asked again. */
   sent: boolean
@@ -83,7 +86,7 @@ export function sharedFile(share: Share, tool: string, index: number, session: s
 }
 
 /** The tab of an HTML knows its path too: it goes to the session's browser once there is one. */
-export const fileTab = ({ ref, name, path }: ChatFile): ChatTab => ({ kind: 'file', ref, title: name, ...(fileKind(name) === 'html' && { file: { ref, path } }) })
+export const fileTab = ({ ref, name, path }: ChatFile): ChatTab => ({ kind: 'file', ref, title: name, ...(fileKind(name) === 'html' ? { file: { ref, path } } : { path }) })
 
 /** The tab that shows the file already: its own, or the page of the browser its HTML went to. */
 export const tabOfFile = (tabs: ChatTab[], file: Pick<ChatFile, 'ref'>): ChatTab | undefined => tabs.find((tab) => (tab.kind === 'file' ? tab.ref : tab.file?.ref) === file.ref)

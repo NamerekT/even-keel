@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { t } from '../i18n/index.js'
 import { isCoarsePointer } from '../layout/useCoarsePointer.js'
 import { quoteBlock, quoteText } from './chatQuote.js'
+import { sourceLine } from './QuoteFrom.js'
+import { placeOf } from './quotePlace.js'
 import { EDGE, POINTER_GAP, textRects } from './selectionSpot.js'
 import '../ui/moreMenu.css'
 
@@ -15,16 +17,25 @@ export interface Selected {
 }
 
 interface Props {
-  /** The feed: only a selection that starts and ends inside it gets the menu. */
+  /** The feed, or the text of a file beside it (BTN-2385): only a selection that starts and ends inside it gets the menu. */
   root: RefObject<HTMLElement | null>
   /** What takes the reply, read when a selection settles; `undefined` — no field to put it in, no menu. */
   target: () => ((selected: Selected) => void) | undefined
 }
 
-/** What "Reply" does in this composer: the reply's window on a computer, the quote in the field under a finger; none without a field. */
-export function replyTarget({ quote, reply }: { quote?: (block: string) => void; reply?: (selected: Selected) => void }) {
+/**
+ * What "Reply" does in this composer: the reply's window on a computer, the quote in the field under a finger, with a
+ * line over it on whose words they are (BTN-2385); none without a field. `list` — the feed.
+ */
+export function replyTarget({ quote, reply }: { quote?: (block: string) => void; reply?: (selected: Selected) => void }, list: HTMLElement | null = null) {
   if (reply !== undefined && !isCoarsePointer()) return reply
-  return quote && (({ text }: Selected) => quote(quoteBlock(text)!))
+  return (
+    quote &&
+    (({ text, range }: Selected) => {
+      const place = list === null ? undefined : placeOf(range, list)
+      quote([...(place?.by === undefined ? [] : [sourceLine({ by: place.by, at: place.at })]), quoteBlock(text)!].join('\n'))
+    })
+  )
 }
 
 /**

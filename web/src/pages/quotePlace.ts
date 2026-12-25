@@ -1,3 +1,4 @@
+import type { QuoteAuthor } from '../../../src/sessions/quote-note.js'
 import type { ReplyPlace } from './replyBlocks.js'
 
 /**
@@ -8,7 +9,7 @@ import type { ReplyPlace } from './replyBlocks.js'
 const BLANK = /\s/
 
 /** Text nodes the reader can select: the feed's own words, such as times, are `user-select: none`. */
-function textsOf(root: Element): Text[] {
+export function textsOf(root: Element): Text[] {
   const barred = new Map<Element, boolean>()
   const isBarred = (element: Element | null): boolean => {
     if (element === null || !root.contains(element)) return false
@@ -26,7 +27,7 @@ function textsOf(root: Element): Text[] {
   return nodes
 }
 
-const squeeze = (text: string) => text.replace(/\s+/g, '')
+export const squeeze = (text: string) => text.replace(/\s+/g, '')
 
 /** The place of a selection in its feed entry; `undefined` — it starts outside the entries. */
 export function placeOf(range: Range, list: HTMLElement): ReplyPlace | undefined {
@@ -42,11 +43,25 @@ export function placeOf(range: Range, list: HTMLElement): ReplyPlace | undefined
     if (range.comparePoint(node, 0) >= 0) break
     start += squeeze(node.data).length
   }
-  return { at: entry.dataset.at!, start }
+  return { at: entry.dataset.at!, start, by: authorOf(range, entry) }
+}
+
+/** Whose words the selection holds, from the entry it starts in to its end. */
+function authorOf(range: Range, first: HTMLElement): QuoteAuthor {
+  const authors = new Set<QuoteAuthor>()
+  for (let entry: Element | null = first; entry !== null && range.intersectsNode(entry); entry = entry.nextElementSibling) {
+    const part = range.cloneRange()
+    if (entry !== first) part.setStart(entry, 0)
+    // The end of a selection made by a triple click stands before the first letter of the next entry.
+    if (part.toString().trim() === '') break
+    const by = (entry as HTMLElement).dataset.by
+    if (by === 'agent' || by === 'person') authors.add(by)
+  }
+  return authors.size > 1 ? 'both' : [...authors][0] ?? 'feed'
 }
 
 /** Where the characters `from`…`from + length` of the squeezed texts stand. */
-function rangeAt(nodes: Text[], from: number, length: number): Range {
+export function rangeAt(nodes: Text[], from: number, length: number): Range {
   const range = document.createRange()
   let count = 0
   for (const node of nodes) {

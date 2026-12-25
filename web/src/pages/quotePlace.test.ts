@@ -28,9 +28,29 @@ const range = (from: Text, start: number, to: Text, end: number) => {
 }
 
 it('tells a place by its entry and the characters before it there, without the page\'s own words', () => {
-  expect(placeOf(range(text(1), 4, text(2), 5), list)).toEqual({ at: '10:00', start: 3 })
-  expect(placeOf(range(text(4), 9, text(4), 18), list)).toEqual({ at: '10:00', start: 24 })
+  expect(placeOf(range(text(1), 4, text(2), 5), list)).toMatchObject({ at: '10:00', start: 3 })
+  expect(placeOf(range(text(4), 9, text(4), 18), list)).toMatchObject({ at: '10:00', start: 24 })
   expect(placeOf(document.createRange(), list)).toBeUndefined()
+})
+
+it('tells whose words are quoted (BTN-2385)', () => {
+  const [first, second, third] = [...list.querySelectorAll<HTMLElement>('li')]
+  first!.dataset.by = 'agent'
+  second!.dataset.by = 'person'
+  const by = (...ends: Parameters<typeof range>) => placeOf(range(...ends), list)!.by
+  expect(by(text(1), 4, text(2), 5)).toBe('agent')
+  expect(by(text(5), 0, text(5), 11)).toBe('person')
+  expect(by(text(4), 0, text(5), 11)).toBe('both')
+  // A line of the feed that is nobody's message.
+  expect(by(text(6), 0, text(6), 3)).toBe('feed')
+  // A triple click ends before the first letter of the next entry.
+  const tripled = document.createRange()
+  tripled.setStart(text(4), 0)
+  tripled.setEnd(second!.querySelector('p')!, 0)
+  expect(placeOf(tripled, list)!.by).toBe('agent')
+  second!.dataset.by = 'agent'
+  expect(by(text(4), 0, text(5), 11)).toBe('agent')
+  expect(third!.dataset.by).toBeUndefined()
 })
 
 it('finds the quote again across the marks inside it, the nearest of several', () => {
