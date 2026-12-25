@@ -1,10 +1,25 @@
-import { readdirSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { describe, expect, it } from 'vitest'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TEMP_KEYS } from '../../test/temp-root.js'
 import { runToFile } from './output-file.js'
 
 const node = (code: string, timeoutMs = 20_000) => runToFile(process.execPath, ['-e', code], { env: process.env, timeoutMs })
-const left = () => readdirSync(tmpdir()).filter((name) => name.startsWith('even-keel-output-'))
+
+const temps: string[] = []
+afterEach(() => {
+  vi.unstubAllEnvs()
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+})
+
+/** The run's temp folder is shared: a test of another worker may run `runToFile` at the same moment (BTN-2395). */
+function ownTemp(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'output-file-test-'))
+  temps.push(dir)
+  for (const key of TEMP_KEYS) vi.stubEnv(key, dir)
+  return dir
+}
 
 describe('runToFile', () => {
   it('gives the command a file for its output, so nothing waits for this process to read (BTN-2107)', async () => {
@@ -12,10 +27,12 @@ describe('runToFile', () => {
   })
 
   it('gives the whole output and leaves no file behind', async () => {
-    const before = left()
-    const out = await node("for (let i = 0; i < 2000; i++) process.stdout.write(`demo/model-${i}\\n`); process.exit()")
-    expect(out.trim().split('\n')).toHaveLength(2000)
-    expect(left().filter((name) => !before.includes(name))).toEqual([])
+    const temp = ownTemp()
+    const out = await node("console.log(fs.readdirSync(os.tmpdir()).join()); for (let i = 0; i < 2000; i++) process.stdout.write(`demo/model-${i}\\n`); process.exit()")
+    const [during, ...models] = out.trim().split('\n')
+    expect(during).toMatch(/^even-keel-output-\w+$/)
+    expect(models).toHaveLength(2000)
+    expect(readdirSync(temp)).toEqual([])
   })
 
   it('fails on a non-zero exit with what the command said', async () => {
