@@ -15,6 +15,7 @@ import { Hidden } from './hidden.js'
 import { Launcher, pidOf } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
+import type { Cast, MirrorBatch } from './mirror-shape.js'
 import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { OwnerTabs } from './owner-tabs.js'
@@ -357,10 +358,11 @@ export class Browsers {
    * The tab's picture and a person's input into it (BTN-2208), beside the agent's calls: a call may take half a minute.
    * A watched tab is not idle. Throws a notice for the person, not a word for the agent.
    */
-  async watch(caller: Caller, name: string, sink: TabSink): Promise<TabChannel> {
-    const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
+  async watch(caller: Caller, name: string, sink: TabSink, cast?: Cast): Promise<TabChannel> {
+    const browser = await this.known(caller.project)
+    const tabs = browser?.tabs.get(ownerOf(caller))
     const tab = tabs?.get(name)
-    if (tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
+    if (browser === undefined || tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
     tab.watchers++
     let left = false
     const ends: Array<() => void> = []
@@ -378,12 +380,16 @@ export class Browsers {
       tab.places.moved()
       return sink.frame(next)
     }
+    const mirror = (batch: MirrorBatch | null) => {
+      tab.places.moved()
+      return sink.mirror?.(batch) ?? Promise.resolve()
+    }
     const before = (input: TabInput) => {
       tab.places.take(input)
       return tab.person.does(input)
     }
     try {
-      const channel = await watchPage(tab.page, name, { frame, ended: (why) => sink.ended(why) }, leave, before)
+      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.places.onPicked((picked, jpeg) => sink.place(picked, jpeg)))
@@ -402,6 +408,8 @@ export class Browsers {
           tab.drive.took()
           return tab.files.choose(ask, ids)
         },
+        cast: (next) => channel.cast(next),
+        asset: (url) => channel.asset(url),
         close: () => channel.close(),
       }
     } catch (error) {

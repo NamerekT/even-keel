@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import type { FilesDone, FilesState, PageState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
+import type { AssetDone, FilesDone, FilesState, PageState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
+import type { MirrorBatch, PageAsset } from '../browser/mirror-shape.js'
 import type { PickedPlace } from '../browser/place.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import type { TabLine } from './protocol.js'
 
 /** How long a machine may take to open the channel and find the tab. */
 const OPEN_MS = 10_000
+/** An asset the machine does not give in this long is none. */
+const ASSET_MS = 20_000
 
 /** The machine's stream of one channel, as the hub's server holds it. */
 export interface TabStream {
@@ -35,6 +38,8 @@ interface Channel {
   sink: TabSink
   stream: TabStream | undefined
   jobs: Map<string, Job>
+  /** Those waiting for an asset, by the id asked under. */
+  assets: Map<string, (asset: PageAsset | undefined) => void>
   /** Lets the opening go with the reason. */
   refuse: (error: Error) => void
 }
@@ -50,7 +55,7 @@ export class TabDoor {
     const id = randomUUID()
     let timer: NodeJS.Timeout | undefined
     const refused = new Promise<never>((_, reject) => {
-      this.channels.set(id, { machine, name, sink, stream: undefined, jobs: new Map(), refuse: reject })
+      this.channels.set(id, { machine, name, sink, stream: undefined, jobs: new Map(), assets: new Map(), refuse: reject })
       timer = setTimeout(() => reject(fail('browser.noPicture', { name })), this.openMs)
     })
     try {
@@ -72,6 +77,19 @@ export class TabDoor {
     }
     return {
       input: (input) => this.channels.get(id)?.stream?.send({ kind: 'input', input }),
+      cast: (cast) => this.channels.get(id)?.stream?.send({ kind: 'cast', cast }),
+      asset: (url) =>
+        new Promise((resolve) => {
+          const channel = this.channels.get(id)
+          if (channel?.stream === undefined) return resolve(undefined)
+          const asked = randomUUID()
+          const late = setTimeout(() => this.asset(id, { id: asked }, new Uint8Array()), ASSET_MS)
+          channel.assets.set(asked, (asset) => {
+            clearTimeout(late)
+            resolve(asset)
+          })
+          channel.stream.send({ kind: 'asset', id: asked, url })
+        }),
       upload: async (file, bytes) => {
         const came = await job((each) => ({ kind: 'upload', id: each, ...file }), { size: file.size, bytes })
         if (came === undefined) throw fail('browser.uploadBroken', { name: file.name })
@@ -140,6 +158,23 @@ export class TabDoor {
     return this.channels.has(id)
   }
 
+  /** The mirror's next batch, as `frame`. */
+  async mirror(id: string, batch: MirrorBatch | null): Promise<boolean> {
+    const channel = this.channels.get(id)
+    if (channel === undefined) return false
+    await channel.sink.mirror?.(batch)
+    return this.channels.has(id)
+  }
+
+  /** The machine's answer to an asset asked for; no `type` — it has none. */
+  asset(id: string, { id: asked, type }: AssetDone, body: Uint8Array): boolean {
+    const channel = this.channels.get(id)
+    const taken = channel?.assets.get(asked)
+    channel?.assets.delete(asked)
+    taken?.(type === undefined ? undefined : { type, body })
+    return channel !== undefined
+  }
+
   /** The machine told why the tab is over, or why it does not open. */
   ended(id: string, why: Notice): void {
     const channel = this.channels.get(id)
@@ -163,6 +198,7 @@ export class TabDoor {
     const channel = this.channels.get(id)
     this.channels.delete(id)
     channel?.stream?.close()
+    for (const taken of channel?.assets.values() ?? []) taken(undefined)
     for (const job of channel?.jobs.values() ?? []) job.reject(fail('browser.channelLost', { name: channel!.name }))
   }
 }

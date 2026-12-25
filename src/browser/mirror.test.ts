@@ -1,0 +1,282 @@
+import type { ServerResponse } from 'node:http'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { inflateSync } from 'node:zlib'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
+import { Browsers, type Caller } from './host.js'
+import type { TabFrame, TabInput, TabSink } from './live.js'
+import { scrubbed } from './mirror.js'
+import { CARET, type Cast, type MirrorBatch } from './mirror-shape.js'
+
+const engine = testEngine()
+const ONE: Caller = { project: 'p1', task: 'ABC-1' }
+const MIRROR: Cast = { picture: false, mirror: true }
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+/** Lets the test do something in the page: a line of code by the site's own stream. */
+const DRIVEN = '<script>new EventSource("/run").onmessage = (e) => { (0, eval)(e.data); fetch("/seen", { method: "POST", body: "ran" }) }</script>'
+const PAGE = `${DRIVEN}<title>Start</title><link rel="stylesheet" href="/style.css"><style>body{margin:0;height:3000px}</style>
+<div id="room"></div><button id="b" style="width:80px;height:40px">press</button>
+<input id="word" type="password"><input id="open"><img id="pic" src="/pixel.png"><p id="far" style="position:absolute;top:2500px">far</p><script>
+const tell = (what) => fetch('/seen', { method: 'POST', body: what })
+addEventListener('click', (e) => tell('click ' + e.target.id))
+addEventListener('scroll', () => tell('scroll ' + scrollY))
+</script>`
+const CANVAS = `${DRIVEN}<title>Canvas</title><style>body{margin:0;height:3000px}</style><canvas id="c" width="200" height="100" style="position:absolute;left:40px;top:30px"></canvas><script>
+const pen = document.querySelector('canvas').getContext('2d'); let n = 0
+setInterval(() => { pen.fillStyle = n++ % 2 ? 'red' : 'blue'; pen.fillRect(0, 0, 200, 100) }, 30)
+</script>`
+
+interface Node {
+  id: number
+  attributes?: Record<string, unknown>
+  textContent?: string
+  childNodes?: Node[]
+}
+interface Event {
+  type: number
+  data: { node?: Node; source?: number; tag?: string; payload?: { id: number; start: number; end: number }; text?: string; adds?: Array<{ node: Node }>; attributes?: Array<{ id: number; attributes: Record<string, unknown> }>; texts?: Array<{ value: string }> }
+}
+const eventsOf = ({ body }: MirrorBatch): Event[] => JSON.parse(inflateSync(body).toString('utf8')) as Event[]
+const nodesOf = (node: Node): Node[] => [node, ...(node.childNodes ?? []).flatMap(nodesOf)]
+
+describe('the events of a mirror', () => {
+  it('lose a password in every text, and keep the names the page is built by', () => {
+    const hidden = { scrub: (text: string) => text.replaceAll('div', '***').replaceAll('77', '***') }
+    expect(scrubbed([{ type: 2, data: { node: { id: 77, tagName: 'div', attributes: { title: 'my div' }, childNodes: [{ textContent: 'a 77' }] } } }], hidden)).toEqual([
+      { type: 2, data: { node: { id: 77, tagName: 'div', attributes: { title: 'my ***' }, childNodes: [{ textContent: 'a ***' }] } } },
+    ])
+  })
+})
+
+describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () => {
+  let local: Site
+  let dir: string
+  let browsers: Browsers
+  let seen: string[]
+  let drive: ServerResponse | undefined
+  /** The pictures asked for and not given yet. */
+  let late: ServerResponse[]
+
+  beforeAll(async () => {
+    local = await site({
+      '/': PAGE,
+      '/next': '<title>Next</title><h1 id="n">second page</h1>',
+      '/canvas': CANVAS,
+      '/framed': `${DRIVEN}<title>Framed</title><style>body{margin:0}</style><iframe src="/canvas" style="position:absolute;left:100px;top:50px;width:300px;height:80px;border:5px solid"></iframe>`,
+      '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
+      '/style.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
+      '/pixel.png': (_req, res) => void res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL),
+      '/late': `${DRIVEN}<title>Late</title><img id="plain" loading="lazy" src="/late.png?plain" width="9" height="9"><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<img id="shaded" loading="lazy" src="/late.png?shaded" width="9" height="9">'</script>`,
+      '/late.png': (_req, res) => void late.push(res),
+      '/secret.html': '<p>a page is no asset</p>',
+      '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
+      '/seen': (req, res) => {
+        let text = ''
+        req.on('data', (chunk) => (text += String(chunk))).on('end', () => (seen.push(text), res.end()))
+      },
+    })
+  })
+  afterAll(() => local.close())
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-mirror-'))
+    seen = []
+    drive = undefined
+    late = []
+    browsers = new Browsers({
+      ...ALL_FREE,
+      dir,
+      env: () => process.env,
+      live: () => new Set(['ABC-1']),
+      log: () => {},
+      onChange: () => {},
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
+    })
+  })
+  afterEach(async () => {
+    await browsers.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
+
+  const watched = async (path: string, cast: Cast = MIRROR) => {
+    await browsers.open(ONE, 'main', `${local.origin}${path}`)
+    const batches: Array<MirrorBatch | null> = []
+    const frames: TabFrame[] = []
+    const sink: TabSink = { frame: async (frame) => void frames.push(frame), mirror: async (batch) => void batches.push(batch), files: () => {}, page: () => {}, ended: () => {} }
+    const channel = await browsers.watch(ONE, 'main', sink, cast)
+    const events = () => batches.flatMap((batch) => (batch === null ? [] : eventsOf(batch)))
+    const nodes = () => events().flatMap(({ data }) => [...(data.node === undefined ? [] : nodesOf(data.node)), ...(data.adds ?? []).flatMap(({ node }) => nodesOf(node))])
+    const idOf = (name: string) => nodes().find(({ attributes }) => attributes?.id === name)!.id
+    if (cast.mirror) await vi.waitFor(() => expect(batches.length).toBeGreaterThan(0), 10_000)
+    return { channel, batches, frames, events, nodes, idOf }
+  }
+  const run = async (js: string) => {
+    await vi.waitFor(() => expect(drive).toBeDefined(), 5_000)
+    const before = seen.filter((each) => each === 'ran').length
+    drive!.write(`data: ${js}\n\n`)
+    await vi.waitFor(() => expect(seen.filter((each) => each === 'ran').length).toBeGreaterThan(before), 5_000)
+  }
+  const saw = (what: string) => vi.waitFor(() => expect(seen).toContain(what), 5_000)
+  const press = (id: number, x: number, y: number): TabInput[] => [
+    { kind: 'mouse', type: 'down', x, y, clicks: 1, on: { id, fx: 0.5, fy: 0.5 } },
+    { kind: 'mouse', type: 'up', x, y, clicks: 1 },
+  ]
+
+  it('tells the page whole first and then only what changes', async () => {
+    const { batches, nodes, events, frames } = await watched('/')
+    expect(batches[0]).toMatchObject({ full: true, width: 1280, height: 800 })
+    expect(nodes().some(({ textContent }) => textContent === 'press')).toBe(true)
+    await run(`document.querySelector('#room').append('fresh words')`)
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent === 'fresh words')).toBe(true), 5_000)
+    expect(batches.filter((batch) => batch?.full)).toHaveLength(1)
+    expect(new Set(batches.map((batch) => batch!.doc)).size).toBe(1)
+    expect(events().filter(({ type }) => type === 2)).toHaveLength(1)
+    expect(frames).toHaveLength(0)
+  })
+
+  it('starts whole again on another page', async () => {
+    const { channel, batches, nodes } = await watched('/')
+    channel.input([{ kind: 'url', url: `${local.origin}/next` }])
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent === 'second page')).toBe(true), 10_000)
+    const wholes = batches.filter((batch) => batch!.full)
+    expect(wholes).toHaveLength(2)
+    expect(wholes[0]!.doc).not.toBe(wholes[1]!.doc)
+  })
+
+  it("stands an empty page for the browser's own page of an error, and goes on from it", async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    await browsers.open(ONE, 'main', 'http://127.0.0.1:1/').catch(() => {})
+    const batches: Array<MirrorBatch | null> = []
+    const ended = vi.fn()
+    await browsers.watch(ONE, 'main', { frame: async () => {}, mirror: async (batch) => void batches.push(batch), files: () => {}, page: () => {}, ended }, MIRROR)
+    await vi.waitFor(() => expect(batches).toHaveLength(1), 10_000)
+    expect(batches[0]).toMatchObject({ full: true, width: 1280 })
+    await browsers.open(ONE, 'main', `${local.origin}/next`)
+    await vi.waitFor(() => expect(JSON.stringify(batches.flatMap((batch) => eventsOf(batch!)))).toContain('second page'), 10_000)
+    expect(ended).not.toHaveBeenCalled()
+  })
+
+  it('tells the page whole once more for one who joins, the same document with the same ids', async () => {
+    const { channel, batches, idOf } = await watched('/')
+    const before = idOf('b')
+    channel.cast!({ ...MIRROR, full: true })
+    await vi.waitFor(() => expect(batches.filter((batch) => batch!.full)).toHaveLength(2), 5_000)
+    const again = batches.filter((batch) => batch!.full)[1]!
+    expect(again.doc).toBe(batches[0]!.doc)
+    expect(eventsOf(again).flatMap(({ data }) => (data.node === undefined ? [] : nodesOf(data.node))).find(({ attributes }) => attributes?.id === 'b')!.id).toBe(before)
+  })
+
+  it('never carries a password: typed, shown by the page in a text, or in another field', async () => {
+    const { channel, batches, idOf, nodes } = await watched('/')
+    channel.input([...press(idOf('word'), 5, 5), { kind: 'text', text: 'hunter-secret-9' }])
+    await run(`document.querySelector('#room').append('you typed ' + document.querySelector('#word').value)`)
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent?.startsWith('you typed'))).toBe(true), 5_000)
+    await run(`document.querySelector('#word').type = 'text'; document.querySelector('#open').value = document.querySelector('#word').value`)
+    await run(`document.querySelector('#room').append('the end')`)
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent === 'the end')).toBe(true), 5_000)
+    channel.cast!({ ...MIRROR, full: true })
+    await vi.waitFor(() => expect(batches.filter((batch) => batch!.full)).toHaveLength(2), 5_000)
+    for (const batch of batches) expect(inflateSync(batch!.body).toString('utf8')).not.toContain('hunter-secret-9')
+  })
+
+  it('does not take the beginnings of a password typed key by key for passwords of their own', async () => {
+    const { channel, batches, idOf, nodes } = await watched('/')
+    channel.input(press(idOf('word'), 5, 5))
+    for (const key of 'press-9-far') channel.input([{ kind: 'key', type: 'down', key, code: '', keyCode: 0, text: key }, { kind: 'key', type: 'up', key, code: '', keyCode: 0 }])
+    await vi.waitFor(() => expect(JSON.stringify(batches.flatMap((batch) => eventsOf(batch!)))).toContain('*'.repeat('press-9-far'.length)), 5_000)
+    await run(`document.querySelector('#word').remove(); document.querySelector('#room').append('it was press-9-far')`)
+    channel.cast!({ ...MIRROR, full: true })
+    await vi.waitFor(() => expect(batches.filter((batch) => batch!.full)).toHaveLength(2), 5_000)
+    const again = eventsOf(batches.filter((batch) => batch!.full)[1]!).flatMap(({ data }) => (data.node === undefined ? [] : nodesOf(data.node))).map(({ textContent }) => textContent)
+    expect(again).toContain('press')
+    expect(again).toContain('it was •••')
+    expect(nodes().some(({ textContent }) => textContent?.includes('press-9'))).toBe(false)
+  })
+
+  it('presses the element of the mirror wherever the page has moved it', async () => {
+    const { channel, idOf } = await watched('/')
+    const id = idOf('b')
+    await run(`document.querySelector('#room').style.height = '300px'`)
+    channel.input(press(id, 40, 20))
+    await saw('click b')
+  })
+
+  it('scrolls to an element the page moved out of view, and gives a press on a gone one to nobody', async () => {
+    const { channel, idOf } = await watched('/')
+    const [far, gone] = [idOf('far'), idOf('b')]
+    channel.input(press(far, 5, 700))
+    await saw('click far')
+    await run(`document.querySelector('#b').remove()`)
+    seen.length = 0
+    channel.input([...press(gone, 40, 20), ...press(far, 5, 700)])
+    await saw('click far')
+    expect(seen.filter((each) => each.startsWith('click'))).toEqual(['click far'])
+  })
+
+  it('scrolls the page after the person', async () => {
+    const { channel, events } = await watched('/')
+    const page = events().find(({ type }) => type === 2)!.data.node!
+    channel.input([{ kind: 'scroll', id: page.id, x: 0, y: 700 }])
+    await saw('scroll 700')
+  })
+
+  it('tells where the caret of a field stands', async () => {
+    const { channel, events, idOf } = await watched('/')
+    channel.input([...press(idOf('open'), 5, 5), { kind: 'text', text: 'abc' }])
+    await vi.waitFor(() => expect(events().filter(({ data }) => data.tag === CARET).at(-1)?.data.payload).toEqual({ id: idOf('open'), start: 3, end: 3 }), 5_000)
+  })
+
+  it('gives the pictures and the styles the page has, and nothing else', async () => {
+    const { channel } = await watched('/')
+    const style = await channel.asset!(`${local.origin}/style.css`)
+    expect(style).toMatchObject({ type: 'text/css' })
+    expect(Buffer.from(style!.body).toString('utf8')).toContain('rgb(1,2,3)')
+    const picture = await channel.asset!(`${local.origin}/pixel.png`)
+    expect(picture!.type).toBe('image/png')
+    expect(Buffer.from(picture!.body).equals(PIXEL)).toBe(true)
+    expect(await channel.asset!(`${local.origin}/secret.html`)).toBeUndefined()
+  })
+
+  it('tells of a picture the page has only after the mirror began, in a shadow root too', async () => {
+    const { events, idOf } = await watched('/late')
+    await vi.waitFor(() => expect(late).toHaveLength(2), 5_000)
+    const sources = () => events().flatMap(({ data }) => data.attributes ?? []).flatMap(({ id, attributes }) => (typeof attributes.src === 'string' ? [[id, attributes.src]] : []))
+    expect(sources()).toEqual([])
+    for (const res of late) res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
+    await vi.waitFor(() => expect(sources().sort()).toEqual([[idOf('plain'), `${local.origin}/late.png?plain`], [idOf('shaded'), `${local.origin}/late.png?shaded`]].sort()), 5_000)
+  })
+
+  it('sends pictures only while a canvas is in view, and says where it is', async () => {
+    const { channel, frames, idOf } = await watched('/canvas')
+    await vi.waitFor(() => expect(frames.at(-1)?.info.boxes).toEqual([{ id: idOf('c'), box: { x: 40, y: 30, width: 200, height: 100 }, dx: 0, dy: 0 }]), 10_000)
+    await run('scrollTo(0, 1500)')
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    const before = frames.length
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(frames.length).toBe(before)
+    channel.close()
+  })
+
+  it.each([
+    ['a frame of the page, as much as the frame shows', '/framed', { box: { x: 145, y: 85, width: 200, height: 50 }, dx: 0, dy: 0 }],
+    ['a shadow root', '/shadow', { box: { x: 7, y: 9, width: 60, height: 40 }, dx: 0, dy: 0 }],
+  ])('finds a canvas in %s', async (_, path, box) => {
+    const { frames } = await watched(path)
+    await vi.waitFor(() => expect(frames.at(-1)?.info.boxes).toEqual([{ id: expect.any(Number) as number, ...box }]), 10_000)
+  })
+
+  it('goes over to the picture and back', async () => {
+    const { channel, batches, frames } = await watched('/')
+    channel.cast!({ picture: true, mirror: false })
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(0), 5_000)
+    expect(frames.at(-1)!.info.boxes).toBeUndefined()
+    const told = batches.length
+    await run(`document.querySelector('#room').append('unseen')`)
+    channel.cast!({ ...MIRROR, full: true })
+    await vi.waitFor(() => expect(batches.length).toBeGreaterThan(told), 5_000)
+    expect(batches[told]).toMatchObject({ full: true })
+    expect(inflateSync(batches[told]!.body).toString('utf8')).toContain('unseen')
+  })
+})

@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream'
 import type { SessionPlugin, SessionStart } from '../agent/contract.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Browsers } from '../browser/host.js'
+import type { Cast } from '../browser/mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { BrowserRoad, BrowserRoadDeps } from '../browser/road.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
@@ -213,9 +214,9 @@ export class Packages {
   }
 
   /** The picture of a session's tab in this machine's browser and a person's input into it (BTN-2208). */
-  async watchTab(tab: TabTarget, sink: TabSink): Promise<TabChannel> {
+  async watchTab(tab: TabTarget, sink: TabSink, cast?: Cast): Promise<TabChannel> {
     if (this.deps.browser === undefined) throw fail('browser.noTab', { name: tab.name })
-    return this.deps.browser.host.watch(tab, tab.name, sink)
+    return this.deps.browser.host.watch(tab, tab.name, sink, cast)
   }
 
   /** Where a file is that a session's tab was given (BTN-2211). */

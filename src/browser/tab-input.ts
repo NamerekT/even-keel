@@ -6,11 +6,21 @@ import { isPlaceId, marksOf, type PlaceMark } from './place.js'
 
 export type MouseButton = 'left' | 'middle' | 'right' | 'back' | 'forward'
 
+/** A place inside an element of the mirror: `fx` and `fy` — how far across it and down it, 0 to 1. */
+export interface OnElement {
+  id: number
+  fx: number
+  fy: number
+}
+
 export const GOES = ['back', 'forward', 'reload', 'stop'] as const
 
-/** A person's input, in the page's own CSS pixels. `mods` — Alt 1, Ctrl 2, Meta 4, Shift 8. */
+/**
+ * A person's input, in the page's own CSS pixels. `mods` — Alt 1, Ctrl 2, Meta 4, Shift 8. `on` — from a mirror: the
+ * press goes to that place of the element, wherever the page has moved it meanwhile.
+ */
 export type TabInput =
-  | { kind: 'mouse'; type: 'move' | 'down' | 'up'; x: number; y: number; button?: MouseButton; clicks?: number; mods?: number }
+  | { kind: 'mouse'; type: 'move' | 'down' | 'up'; x: number; y: number; button?: MouseButton; clicks?: number; mods?: number; on?: OnElement }
   | { kind: 'wheel'; x: number; y: number; dx: number; dy: number; mods?: number }
   /**
    * `text` — what the key types; none for a key that types nothing. `primary` — held with the person's own main
@@ -19,7 +29,11 @@ export type TabInput =
   | { kind: 'key'; type: 'down' | 'up'; key: string; code: string; keyCode: number; text?: string; location?: number; repeat?: boolean; mods?: number; primary?: boolean }
   | { kind: 'text'; text: string }
   /** `points` — every finger still on the page. */
-  | { kind: 'touch'; type: 'start' | 'move' | 'end' | 'cancel'; points: TouchPoint[] }
+  | { kind: 'touch'; type: 'start' | 'move' | 'end' | 'cancel'; points: TouchPoint[]; on?: OnElement }
+  /** From a mirror, where the person scrolls at once: the element of this id is scrolled there now. */
+  | { kind: 'scroll'; id: number; x: number; y: number }
+  /** From a mirror, before what a phone's keyboard typed: this of the field's text is what the next typing takes the place of. */
+  | { kind: 'caret'; id: number; start: number; end: number }
   | { kind: 'size'; width: number; height: number }
   | { kind: 'go'; to: (typeof GOES)[number] }
   /** The address as the person wrote it. */
@@ -65,6 +79,13 @@ export function inputsOf(raw: unknown): TabInput[] | undefined {
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isShort = (value: unknown): value is string => typeof value === 'string' && value.length <= 40
 const isSpot = (value: unknown): value is { x: number; y: number } => typeof value === 'object' && value !== null && isNumber((value as { x?: unknown }).x) && isNumber((value as { y?: unknown }).y)
+const isElement = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
+const isIndex = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+const isPart = (value: unknown): value is number => isNumber(value) && value >= 0 && value <= 1
+const isOn = (value: unknown): value is OnElement => {
+  const on = value as Partial<OnElement> | null
+  return typeof on === 'object' && on !== null && isElement(on.id) && isPart(on.fx) && isPart(on.fy)
+}
 const isPoint = (value: unknown): value is TouchPoint => {
   const point = value as Partial<TouchPoint> | null
   return typeof point === 'object' && point !== null && isNumber(point.id) && isNumber(point.x) && isNumber(point.y)
@@ -72,15 +93,19 @@ const isPoint = (value: unknown): value is TouchPoint => {
 
 function inputOf(raw: unknown): TabInput | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks } = raw as Record<string, unknown>
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks, on, start, end } = raw as Record<string, unknown>
   if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
   if (mods !== undefined && !isNumber(mods)) return undefined
+  if (on !== undefined && !isOn(on)) return undefined
   const held = mods === undefined ? {} : { mods }
+  const placed = on === undefined ? {} : { on: { id: on.id, fx: on.fx, fy: on.fy } }
   if (kind === 'mouse') {
     if (!isNumber(x) || !isNumber(y) || (button !== undefined && !Object.hasOwn(BUTTON_BITS, button as string)) || (clicks !== undefined && !isNumber(clicks))) return undefined
-    return { kind, type: type as 'move', x, y, ...(button !== undefined && { button: button as MouseButton }), ...(clicks !== undefined && { clicks }), ...held }
+    return { kind, type: type as 'move', x, y, ...(button !== undefined && { button: button as MouseButton }), ...(clicks !== undefined && { clicks }), ...held, ...placed }
   }
   if (kind === 'wheel') return isNumber(x) && isNumber(y) && isNumber(dx) && isNumber(dy) ? { kind, x, y, dx, dy, ...held } : undefined
+  if (kind === 'scroll') return isElement(id) && isNumber(x) && isNumber(y) ? { kind, id, x, y } : undefined
+  if (kind === 'caret') return isElement(id) && isIndex(start) && isIndex(end) ? { kind, id, start, end } : undefined
   if (kind === 'key') {
     if (!isShort(key) || !isShort(code) || !isNumber(keyCode) || (text !== undefined && !isShort(text)) || (location !== undefined && !isNumber(location))) return undefined
     return { kind, type: type as 'down', key, code, keyCode, ...(text !== undefined && { text }), ...(location !== undefined && { location }), ...(repeat === true && { repeat }), ...(primary === true && { primary }), ...held }
@@ -104,7 +129,7 @@ function inputOf(raw: unknown): TabInput | undefined {
   }
   if (kind === 'touch') {
     if (!Array.isArray(points) || points.length > 10 || !points.every(isPoint)) return undefined
-    return { kind, type: type as 'start', points: points.map((point) => ({ id: point.id, x: point.x, y: point.y })) }
+    return { kind, type: type as 'start', points: points.map((point) => ({ id: point.id, x: point.x, y: point.y })), ...placed }
   }
   if (kind === 'size') {
     if (!isNumber(width) || !isNumber(height)) return undefined

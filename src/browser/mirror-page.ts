@@ -1,0 +1,330 @@
+/** What runs in a mirrored page beside its own scripts, as text for the reason of `in-page.ts` (BTN-2369, `docs/browser/mirror.md`). */
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { CARET, FOCUS, POPOVER } from './mirror-shape.js'
+
+/** One message of the page carries no more of a batch than this, characters: a longer one would end the browser. */
+const PIECE = 4_000_000
+const HANDLE = `globalThis[Symbol.for('even-keel.mirror')]`
+
+let library: string | undefined
+const recorder = (): string => (library ??= readFileSync(join(dirname(createRequire(import.meta.url).resolve('@rrweb/record')), 'record.umd.min.cjs'), 'utf8'))
+
+/** What the page tells with every batch; a batch of no events only tells `pictures` or `failed`. */
+export interface Told {
+  doc: string
+  full: boolean
+  width: number
+  height: number
+  dark: boolean
+  /** What the document's password fields hold now, half typed too. */
+  secrets: string[]
+  /** A canvas, a video or a frame of another site is in view. */
+  pictures: boolean
+  failed?: string
+  events: unknown[]
+}
+
+/** Records the page through the binding `name`; run again in a page that is recorded already, it starts the mirror anew. */
+export const recording = (name: string): string => `(() => {
+  if (window !== window.top) return
+  const KEY = Symbol.for('even-keel.mirror')
+  if (window[KEY]) return void window[KEY].full(true)
+  const send = window[${JSON.stringify(name)}]
+  if (typeof send !== 'function') return
+  delete window[${JSON.stringify(name)}]
+  const { stringify } = JSON
+  const newDoc = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+  let doc = newDoc()
+  let events = []
+  let whole = null
+  let waits = false
+  let pictures = false
+  const secret = new Set()
+  const MARK = Symbol.for('even-keel.password')
+  const isSecret = (each) => each && each.localName === 'input' && (each.type === 'password' || each[MARK] || /current-password|new-password|one-time-code/.test(each.getAttribute('autocomplete') || ''))
+  const tell = (full, list, more) => {
+    for (const each of document.querySelectorAll('input[type=password]')) secret.add(each)
+    for (const each of secret) if (!each.isConnected) secret.delete(each)
+    const secrets = [...secret].map((each) => each.value).filter((value) => value !== '')
+    const text = stringify({ doc, full, width: innerWidth, height: innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches, secrets, pictures, ...more, events: list })
+    for (let at = 0; ; ) {
+      let end = Math.min(at + ${PIECE}, text.length)
+      if (end < text.length && /[\\uD800-\\uDBFF]/.test(text[end - 1])) end--
+      send((end < text.length ? '+' : '.') + text.slice(at, end))
+      if (end >= text.length) return
+      at = end
+    }
+  }
+  const flush = () => {
+    waits = false
+    const list = events
+    events = []
+    if (list.length > 0) tell(false, list)
+  }
+  const failed = (error) => {
+    events = []
+    tell(false, [], { failed: String(error).slice(0, 300) })
+  }
+  // The recorder opens a frame of its own, which would crash the browser's error page: an empty one stands for it.
+  if (location.protocol === 'chrome-error:') {
+    const element = (id, tagName, childNodes = []) => ({ type: 2, id, tagName, attributes: {}, childNodes })
+    const empty = () =>
+      tell(true, [
+        { type: 4, timestamp: Date.now(), data: { href: location.href, width: innerWidth, height: innerHeight } },
+        { type: 2, timestamp: Date.now(), data: { node: { type: 0, id: 1, childNodes: [{ type: 1, id: 2, name: 'html', publicId: '', systemId: '' }, element(3, 'html', [element(4, 'head'), element(5, 'body')])] }, initialOffset: { left: 0, top: 0 } } },
+      ])
+    window[KEY] = { boxes: () => [], full: empty, stop: () => delete window[KEY] }
+    return empty()
+  }
+  const lib = (() => {
+    const module = { exports: {} }
+    const exports = module.exports
+    const define = undefined
+    ;${recorder()}
+    ;return module.exports
+  })()
+  const { record } = lib
+  const mirror = record.mirror
+  // The mirror shows the very picture the page chose: its screen, and so its choice, may be another.
+  const shown = new WeakMap()
+  const picture = (node, attributes) => {
+    if (!node || !attributes) return
+    if (node.localName === 'source') delete attributes.srcset
+    if (node.localName !== 'img' || !('src' in attributes || 'srcset' in attributes)) return
+    delete attributes.srcset
+    delete attributes.sizes
+    if (node.complete && node.currentSrc) attributes.src = node.currentSrc
+    else if (node.loading === 'lazy' && !node.complete) delete attributes.src
+    // On the picture itself: out of a shadow root or a frame no such event comes.
+    if (!node.complete) node.addEventListener('load', loaded, { once: true })
+    shown.set(node, attributes.src)
+  }
+  /** The elements with a shadow root: no selector reaches into them. */
+  const hosts = new Set()
+  const walk = (node) => {
+    if (node.isShadowHost) hosts.add(mirror.getNode(node.id))
+    if (node.attributes) picture(mirror.getNode(node.id), node.attributes)
+    if (node.childNodes) for (const each of node.childNodes) walk(each)
+  }
+  const add = (event) => {
+    if (event.type === 4) {
+      flush()
+      whole = [event]
+      return
+    }
+    if (event.type === 2) {
+      walk(event.data.node)
+      const snapshot = [...(whole || []), event]
+      whole = null
+      tell(true, snapshot)
+      for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
+      return
+    }
+    if (event.type === 3 && event.data.source === 0) {
+      for (const { node } of event.data.adds) walk(node)
+      for (const { id, attributes } of event.data.attributes) picture(mirror.getNode(id), attributes)
+    }
+    events.push(event)
+    if (!waits) {
+      waits = true
+      Promise.resolve().then(flush)
+    }
+  }
+  const own = (tag, payload) => add({ type: 5, data: { tag, payload }, timestamp: Date.now() })
+
+  const deep = () => {
+    let at = document.activeElement
+    for (;;) {
+      if (at && at.shadowRoot && at.shadowRoot.activeElement) at = at.shadowRoot.activeElement
+      else if (at && at.localName === 'iframe' && at.contentDocument && at.contentDocument.activeElement) at = at.contentDocument.activeElement
+      else return at
+    }
+  }
+  let stood = ''
+  const caret = () => {
+    const at = deep()
+    if (!at || !/^(input|textarea)$/.test(at.localName)) return
+    let start = null
+    try { start = at.selectionStart } catch {}
+    const id = mirror.getId(at)
+    if (start === null || !(id > 0)) return
+    const now = id + ' ' + start + ' ' + at.selectionEnd + ' ' + at.value.length
+    if (now === stood) return
+    stood = now
+    own(${JSON.stringify(CARET)}, { id, start, end: at.selectionEnd })
+  }
+  let focused = 0
+  const focus = () => {
+    const at = deep()
+    const id = at && at !== document.body ? mirror.getId(at) : 0
+    if (id === focused) return
+    focused = id
+    stood = ''
+    own(${JSON.stringify(FOCUS)}, { id: id > 0 ? id : 0 })
+    caret()
+  }
+  const popover = ({ target }) => {
+    if (!target || !target.popover) return
+    const id = mirror.getId(target)
+    if (id > 0) own(${JSON.stringify(POPOVER)}, { id, open: target.matches(':popover-open') })
+  }
+  const typed = (event) => {
+    const [at] = event.composedPath()
+    if (isSecret(at)) secret.add(at)
+    caret()
+  }
+  const loaded = ({ target }) => {
+    if (!target || target.localName !== 'img' || !target.currentSrc || shown.get(target) === target.currentSrc) return
+    const id = mirror.getId(target)
+    if (!(id > 0)) return
+    shown.set(target, target.currentSrc)
+    add({ type: 3, data: { source: 0, texts: [], removes: [], adds: [], attributes: [{ id, attributes: { src: target.currentSrc } }] }, timestamp: Date.now() })
+  }
+
+  const isForeign = (each) => {
+    if (each.localName !== 'iframe') return true
+    try { return !each.contentDocument } catch { return true }
+  }
+  /** Those in the document or the shadow root, seen through \`clip\` in the page's coordinates; \`x\`, \`y\` — where its own begin. */
+  const boxesIn = (root, x, y, clip, found) => {
+    for (const each of root.querySelectorAll('canvas, video, iframe, embed, object')) {
+      const id = mirror.getId(each)
+      if (!(id > 0)) continue
+      const box = each.getBoundingClientRect()
+      if (box.width < 2 || box.height < 2) continue
+      let [left, top, right, bottom] = [Math.max(box.left + x, clip[0]), Math.max(box.top + y, clip[1]), Math.min(box.right + x, clip[2]), Math.min(box.bottom + y, clip[3])]
+      if (right - left < 1 || bottom - top < 1 || !each.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+      const { body, documentElement, defaultView } = each.ownerDocument
+      for (let at = up(each); at && at !== body && at !== documentElement; at = up(at)) {
+        if (defaultView.getComputedStyle(at).overflow === 'visible') continue
+        const around = at.getBoundingClientRect()
+        ;[left, top, right, bottom] = [Math.max(left, around.left + x), Math.max(top, around.top + y), Math.min(right, around.right + x), Math.min(bottom, around.bottom + y)]
+      }
+      if (right - left < 1 || bottom - top < 1) continue
+      if (isForeign(each)) found.push({ id, box: { x: left, y: top, width: right - left, height: bottom - top }, dx: left - x - box.left, dy: top - y - box.top })
+      else {
+        const [inX, inY] = [x + box.left + each.clientLeft, y + box.top + each.clientTop]
+        boxesIn(each.contentDocument, inX, inY, [Math.max(left, inX), Math.max(top, inY), Math.min(right, inX + each.clientWidth), Math.min(bottom, inY + each.clientHeight)], found)
+      }
+    }
+  }
+  const up = (node) => node.parentElement || node.getRootNode().host || null
+  const boxes = () => {
+    const found = []
+    const whole = [0, 0, innerWidth, innerHeight]
+    boxesIn(document, 0, 0, whole, found)
+    for (const host of hosts) {
+      if (!host.isConnected) hosts.delete(host)
+      else if (host.shadowRoot && host.ownerDocument === document) boxesIn(host.shadowRoot, 0, 0, whole, found)
+    }
+    return found
+  }
+  const look = () => {
+    const now = boxes().length > 0
+    if (now === pictures) return
+    pictures = now
+    tell(false, [])
+  }
+
+  const inside = (node, fx, fy) => {
+    const box = node.getBoundingClientRect()
+    if (box.width === 0 && box.height === 0) return null
+    let [x, y] = [box.x + box.width * fx, box.y + box.height * fy]
+    for (let at = node.ownerDocument.defaultView; at && at !== window; at = at.parent) {
+      const frame = at.frameElement
+      if (!frame) return null
+      const around = frame.getBoundingClientRect()
+      x += around.x + frame.clientLeft
+      y += around.y + frame.clientTop
+    }
+    return { x, y }
+  }
+  const seen = (at) => at && at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight
+  let stop
+  const timer = setInterval(look, 500)
+  addEventListener('scroll', look, { capture: true, passive: true })
+  document.addEventListener('selectionchange', caret, true)
+  addEventListener('input', typed, true)
+  addEventListener('focusin', focus, true)
+  addEventListener('focusout', () => setTimeout(focus), true)
+  // Not on the window, which hears of no loaded picture.
+  document.addEventListener('load', loaded, true)
+  addEventListener('toggle', popover, true)
+  const start = () => {
+    stop = record({
+      emit: add,
+      recordAfter: 'DOMContentLoaded',
+      collectFonts: true,
+      inlineImages: false,
+      recordCanvas: false,
+      maskInputOptions: { password: true },
+      sampling: { mousemove: false, mouseInteraction: false, scroll: 50, media: 1000 },
+      errorHandler: (error) => { console.debug('even keel: the mirror', error); return true },
+    })
+    look()
+  }
+  window[KEY] = {
+    boxes,
+    /** Where the place of the element is now, scrolled into view when the page moved it out; \`null\` — it is gone. */
+    at: (id, fx, fy) => {
+      const node = mirror.getNode(id)
+      if (!node || node.nodeType !== 1 || !node.isConnected) return null
+      const at = inside(node, fx, fy)
+      if (seen(at) || at === null || node.getBoundingClientRect().height > innerHeight) return at
+      node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+      return inside(node, fx, fy)
+    },
+    scroll: (id, left, top) => {
+      const node = mirror.getNode(id)
+      const to = !node ? null : node.nodeType === 9 ? node.defaultView : node
+      if (to) to.scrollTo({ left, top, behavior: 'instant' })
+    },
+    caret: (id, start, end) => {
+      const node = mirror.getNode(id)
+      if (!node || !node.setSelectionRange) return
+      if (deep() !== node) node.focus({ preventScroll: true })
+      try { node.setSelectionRange(start, end) } catch {}
+    },
+    full: (anew) => {
+      if (anew) {
+        doc = newDoc()
+        events = []
+      }
+      stood = ''
+      focused = 0
+      try { record.takeFullSnapshot() } catch (error) { failed(error) }
+    },
+    stop: () => {
+      clearInterval(timer)
+      removeEventListener('scroll', look, true)
+      document.removeEventListener('selectionchange', caret, true)
+      removeEventListener('input', typed, true)
+      removeEventListener('focusin', focus, true)
+      document.removeEventListener('load', loaded, true)
+      removeEventListener('toggle', popover, true)
+      if (stop) stop()
+      delete window[KEY]
+    },
+  }
+  try { start() } catch (error) { failed(error) }
+})()`
+
+const call = (what: string): string => `${HANDLE}?.${what}`
+
+export const BOXES = call('boxes()')
+export const STOP = call('stop()')
+export const full = (anew: boolean): string => call(`full(${anew})`)
+export const placeOf = ({ id, fx, fy }: { id: number; fx: number; fy: number }): string => call(`at(${id}, ${fx}, ${fy})`)
+export const caretAt = (id: number, start: number, end: number): string => call(`caret(${id}, ${start}, ${end})`)
+export const scrollTo = (id: number, x: number, y: number): string => call(`scroll(${id}, ${x}, ${y})`)
+
+/** The page's own copy of a thing it has loaded and the browser no longer holds. */
+export const fetched = (url: string): string => `fetch(${JSON.stringify(url)}, { cache: 'force-cache', credentials: 'same-origin' }).then(async (response) => {
+  if (!response.ok) return null
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  let text = ''
+  for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode(...bytes.subarray(at, at + 32768))
+  return { type: (response.headers.get('content-type') || '').split(';')[0].trim(), data: btoa(text) }
+}, () => null)`

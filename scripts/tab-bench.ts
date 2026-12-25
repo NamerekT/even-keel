@@ -4,7 +4,7 @@
  *   npx tsx scripts/tab-bench.ts                              # the tabs' routes on :5198, a site to try on :5197
  *   EVEN_KEEL_URL=http://127.0.0.1:5198 npm run dev:fake      # then /p/ABC?panel=real#ABC-5
  *
- * `POST :5198/agent` with `{act: [steps]}`, `{open: url}` or `{look: {}}` is the agent's call on the tab `main`.
+ * `POST :5198/agent` with `{act: [steps]}`, `{open: url}` or `{look: {}}` is the agent's call on the tab `main`, or `tab`.
  */
 import { mkdirSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -59,7 +59,7 @@ const browsers = new Browsers({
   engine: { ready: async () => engine, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
 })
 const tabs = {
-  place: async (session: string, name: string) => ({ key: `${session} ${name}`, name, open: (sink: Parameters<Browsers['watch']>[2]) => browsers.watch(caller, name, sink) }),
+  place: async (session: string, name: string) => ({ key: `${session} ${name}`, name, open: (sink: Parameters<Browsers['watch']>[2], cast?: Parameters<Browsers['watch']>[3]) => browsers.watch(caller, name, sink, cast) }),
   watches: new TabWatches(),
   download: async (_session: string, name: string, id: string) => {
     throw new Error(`the bench does not serve ${name}/${id}`)
@@ -71,10 +71,10 @@ const tabs = {
 }
 
 async function agent(request: IncomingMessage): Promise<unknown> {
-  const { open, act, look } = (await readJsonBody(request, 65_536)) as { open?: string; act?: Step[]; look?: object }
-  if (open !== undefined) return browsers.open(caller, 'main', open)
-  if (act !== undefined) return browsers.act(caller, 'main', act)
-  return browsers.look(caller, 'main', look ?? {})
+  const { tab = 'main', open, act, look } = (await readJsonBody(request, 65_536)) as { tab?: string; open?: string; act?: Step[]; look?: object }
+  if (open !== undefined) return browsers.open(caller, tab, open)
+  if (act !== undefined) return browsers.act(caller, tab, act)
+  return browsers.look(caller, tab, look ?? {})
 }
 
 createServer(serveSite).listen(SITE_PORT, '127.0.0.1')

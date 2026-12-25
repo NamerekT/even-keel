@@ -662,8 +662,12 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     closed: (project, task) => ctx.dispatcher.closed(project, task),
     own: () => own,
     machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
+<<<<<<< HEAD
     watchOwn: (tab, sink) => ctx.packages.watchTab(tab, sink),
     inApp: (machine, { name, ...caller }) => apps.holds(machine, caller, name),
+=======
+    watchOwn: (tab, sink, cast) => ctx.packages.watchTab(tab, sink, cast),
+>>>>>>> dev
     elsewhere: network,
   }
   const port = machinePool({

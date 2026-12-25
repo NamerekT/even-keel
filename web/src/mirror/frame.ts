@@ -1,0 +1,60 @@
+/** The script of the mirror's frame (`page.ts`, BTN-2369, `docs/browser/mirror.md`): draws a session's tab and gives back what the person does in it. */
+import { TAB_ASSET } from '../../../src/browser/mirror-shape.js'
+import { Acts } from './acts.js'
+import { Drawn } from './drawn.js'
+import type { FromFrame, ToFrame } from './messages.js'
+import type { Recorded } from './rewrite.js'
+
+const tell = (message: FromFrame) => parent.postMessage(message, '*')
+
+/** The frame itself has no origin. */
+const { origin } = new URL((document.currentScript as HTMLScriptElement).src)
+let assets = ''
+let phone = false
+let mac = false
+const root = document.createElement('div')
+document.body.append(root)
+const drawn = new Drawn(root, {
+  scrolled: ({ id, x, y }) => tell({ t: 'input', input: { kind: 'scroll', id, x, y } }),
+  documents: (all, anew) => {
+    if (anew) wired = new WeakSet()
+    for (const each of all) {
+      if (wired.has(each)) continue
+      wired.add(each)
+      acts.wire(each)
+    }
+  },
+})
+/** Written anew, a document has none of its listeners. */
+let wired = new WeakSet<Document>()
+const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac })
+
+const read = async (body: Uint8Array<ArrayBuffer>): Promise<Recorded[]> =>
+  (await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate'))).json()) as Recorded[]
+
+async function take(message: ToFrame): Promise<void> {
+  if (message.t === 'open') {
+    ;({ assets, phone, mac } = message)
+    return
+  }
+  try {
+    if (message.t === 'parts') await drawn.picture(message.info, message.jpeg)
+    else {
+      const { dark } = message.head
+      const events = await read(message.body)
+      drawn.apply(message.head, events, (url) => `${origin}${TAB_ASSET}?${new URLSearchParams({ k: assets, d: dark ? '1' : '0', u: url })}`)
+    }
+    tell({ t: 'done', n: message.n })
+  } catch (error) {
+    console.debug('even keel: the mirror', error)
+    // A picture that did not open leaves the last one in its place.
+    tell(message.t === 'parts' ? { t: 'done', n: message.n } : { t: 'done', n: message.n, failed: true })
+  }
+}
+
+let turn: Promise<void> = Promise.resolve()
+addEventListener('message', (event: MessageEvent<ToFrame>) => {
+  if (event.source !== parent) return
+  turn = turn.then(() => take(event.data))
+})
+tell({ t: 'ready' })

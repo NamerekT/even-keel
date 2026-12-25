@@ -4,9 +4,11 @@ import type { Box } from '../../../src/browser/place.js'
 import { isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
+import type { TabMirror } from '../live/tab.js'
 import { AgentPointerIcon } from '../ui/icons.js'
 import { PageList } from './LivePicker.js'
 import { buttonOf, clickCounter, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from './liveInput.js'
+import { LiveMirror, type FrameSays, type MirrorHandle } from './LiveMirror.js'
 import { LiveMarks, usePointing, type ShownMark } from './LiveMarks.js'
 import { PageSuggestions, type SuggestionsHandle } from './LiveSuggestions.js'
 import type { PointMode } from './useLivePlaces.js'
@@ -21,6 +23,8 @@ const LABEL_ROOM = 60
 export interface PictureHandle {
   /** Draws a frame; resolves once it is on the page. */
   draw(frame: TabFrame): Promise<void>
+  /** Draws the next part of the mirror, as `draw`; a native tab has none. */
+  mirror?(next: TabMirror): Promise<void>
   /** Gives the page the keyboard; on a phone its keyboard comes up. */
   focus(): void
   /** Where a part of the page is on the screen. */
@@ -31,6 +35,8 @@ export interface PictureHandle {
 }
 
 interface Props {
+  /** The page is drawn here from its markup; `null` — a picture of it. */
+  mirror: { onFailed: () => void; onEmptied: () => void } | null
   page: PageState | null
   /** The input goes somewhere: over a broken line nothing is typed. */
   live: boolean
@@ -54,13 +60,14 @@ type Shown = Pick<FrameInfo, 'width' | 'height'>
 
 /**
  * The page's picture, and a person's mouse, fingers and keyboard on it (BTN-2221). The keys go to a field out of sight,
- * so that a paste, a copy, a composition and a phone's keyboard work as in any field.
+ * so that a paste, a copy, a composition and a phone's keyboard work as in any field. A mirror (BTN-2369) takes them itself.
  */
-export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved }: Props) {
+export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
+  const mirrored = useRef<MirrorHandle>(null)
   const info = useRef<FrameInfo>({ width: 0, height: 0, scale: 1 })
   const [shown, setShown] = useState<Shown>({ width: 0, height: 0 })
   const [room, setRoom] = useState<Shown>({ width: 0, height: 0 })
@@ -71,8 +78,23 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     if (live) onInput(input)
   }
 
+  const showAs = (next: FrameInfo) => {
+    info.current = next
+    setShown((now) => (now.width === next.width && now.height === next.height ? now : { width: next.width, height: next.height }))
+  }
+  const focusPage = () => (mirrored.current !== null && !coarse ? mirrored.current : field.current)?.focus({ preventScroll: true })
+  const focusing = useRef(focusPage)
+  focusing.current = focusPage
+
   useImperativeHandle(handle, () => ({
-    draw: async ({ info: next, jpeg }) => {
+    mirror: async (next) => {
+      const { width, height } = next.head
+      showAs({ width, height, scale: 1 })
+      await mirrored.current?.draw(next)
+    },
+    draw: async (frame) => {
+      if (mirrored.current !== null) return mirrored.current.parts(frame)
+      const { info: next, jpeg } = frame
       const picture = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }))
       const to = canvas.current
       if (to !== null) {
@@ -83,12 +105,11 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
         to.getContext('2d')?.drawImage(picture, 0, 0)
       }
       picture.close()
-      info.current = next
-      setShown((now) => (now.width === next.width && now.height === next.height ? now : { width: next.width, height: next.height }))
+      showAs(next)
     },
-    focus: () => field.current?.focus({ preventScroll: true }),
+    focus: () => focusing.current(),
     rectOf: ({ x, y, width, height }) => {
-      const drawn = canvas.current?.getBoundingClientRect() ?? new DOMRect()
+      const drawn = sheet.current?.getBoundingClientRect() ?? new DOMRect()
       const [across, down] = [drawn.width / (info.current.width || 1), drawn.height / (info.current.height || 1)]
       return new DOMRect(drawn.left + x * across, drawn.top + y * down, width * across, height * down)
     },
@@ -105,7 +126,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     return () => observer.disconnect()
   }, [])
 
-  const pointOf = (event: { clientX: number; clientY: number }) => pagePoint(info.current, canvas.current!.getBoundingClientRect(), event.clientX, event.clientY)
+  const pointOf = (event: { clientX: number; clientY: number }) => pagePoint(info.current, sheet.current!.getBoundingClientRect(), event.clientX, event.clientY)
 
   // React listens to the wheel passively, and the chat behind must not take it.
   useEffect(() => {
@@ -128,7 +149,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
   const fingers = useRef(new Map<number, TouchPoint>())
   const touch = (type: 'start' | 'move' | 'end' | 'cancel') => send.current({ kind: 'touch', type, points: [...fingers.current.values()] })
 
-  const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
     if (event.pointerType === 'touch') {
       fingers.current.set(event.pointerId, { id: event.pointerId, ...pointOf(event) })
@@ -138,17 +159,17 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     clicks.current = count.current({ x: event.clientX, y: event.clientY, button: event.button, time: event.timeStamp })
     send.current({ kind: 'mouse', type: 'down', ...pointOf(event), button: buttonOf(event.button), clicks: clicks.current, ...heldMods(event) })
   }
-  const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'touch') return send.current({ kind: 'mouse', type: 'move', ...pointOf(event), ...heldMods(event) })
     if (!fingers.current.has(event.pointerId)) return
     fingers.current.set(event.pointerId, { id: event.pointerId, ...pointOf(event) })
     touch('move')
   }
-  const onPointerUp = (event: PointerEvent<HTMLCanvasElement>) => {
+  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'touch') return send.current({ kind: 'mouse', type: 'up', ...pointOf(event), button: buttonOf(event.button), clicks: clicks.current, ...heldMods(event) })
     if (fingers.current.delete(event.pointerId)) touch('end')
   }
-  const onPointerCancel = (event: PointerEvent<HTMLCanvasElement>) => {
+  const onPointerCancel = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'touch') return onPointerUp(event)
     fingers.current.clear()
     touch('cancel')
@@ -174,6 +195,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     for (const down of pressed.current.values()) send.current(keyUp(down))
     pressed.current.clear()
   }
+  const leave = () => box.current?.closest('.side-panel')?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus()
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Even Keel's own keys work only while the keyboard is not the page's.
     event.stopPropagation()
@@ -182,8 +204,7 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     if (meaning.is === 'field' || meaning.is === 'none') return
     if (meaning.is === 'leave') {
       event.preventDefault()
-      event.currentTarget.closest('.side-panel')?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus()
-      return
+      return leave()
     }
     if (meaning.is === 'go') {
       event.preventDefault()
@@ -205,6 +226,20 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
     pressed.current.delete(event.code)
     send.current(keyUp(down))
   }
+  /** The keys the suggestions took: the page does not hear of their end either. */
+  const taken = useRef(new Set<string>())
+  const [mirrorKeys, setMirrorKeys] = useState(false)
+  const onSay = (said: FrameSays) => {
+    if (said.t === 'leave') return leave()
+    if (said.t === 'keys') {
+      if (!said.on) suggestions.current?.close()
+      setMirrorKeys(said.on)
+      return onKeys(said.on)
+    }
+    if (said.t === 'key' && suggestions.current?.takes(said.pressed) === true) return void taken.current.add(said.input.code)
+    if (said.t === 'input' && said.input.kind === 'key' && said.input.type === 'up' && taken.current.delete(said.input.code)) return
+    send.current(said.input)
+  }
   const copy = (event: { clipboardData: DataTransfer; preventDefault: () => void }) => {
     event.preventDefault()
     if (page !== null && page.selection !== '') event.clipboardData.setData('text/plain', page.selection)
@@ -219,27 +254,37 @@ export function LivePicture({ page, live, onInput, onKeys, handle, mode, marks, 
 
   const pointing = usePointing({ mode, pointOf, fit, onLook: (at) => send.current({ kind: 'look', at }), onPick: (at, area) => live && onPick(at, area) })
   useEffect(() => {
-    if (mode !== null) field.current?.blur()
+    if (mode === null) return
+    field.current?.blur()
+    mirrored.current?.blur()
   }, [mode])
   const moved = useRef(onMoved)
   moved.current = onMoved
   useLayoutEffect(() => moved.current(), [size.width, size.height, room.width, room.height])
   const handlers = mode === null ? { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } : pointing.handlers
   return (
-    <div ref={box} className="live-picture">
+    <div ref={box} className="live-picture" data-keys={(mirror !== null && mirrorKeys) || undefined}>
       <div ref={sheet} className="live-picture__page" style={size}>
-        <canvas
-          ref={canvas}
-          className="live-picture__canvas"
-          data-pointing={mode ?? undefined}
-          {...handlers}
-          // The press would take the focus off the field.
-          onMouseDown={(event) => event.preventDefault()}
-          onContextMenu={(event) => event.preventDefault()}
-        />
+        {mirror === null ? (
+          <canvas
+            ref={canvas}
+            className="live-picture__canvas"
+            data-pointing={mode ?? undefined}
+            {...handlers}
+            // The press would take the focus off the field.
+            onMouseDown={(event) => event.preventDefault()}
+            onContextMenu={(event) => event.preventDefault()}
+          />
+        ) : (
+          <>
+            <LiveMirror width={shown.width} height={shown.height} fit={fit} phone={coarse} mac={mac} onSay={onSay} {...mirror} handle={mirrored} />
+            {/* The frame would keep the pointer to itself. */}
+            {mode !== null && <div className="live-picture__pointing" {...pointing.handlers} onContextMenu={(event) => event.preventDefault()} />}
+          </>
+        )}
         <LiveMarks marks={marks} under={pointing.area ?? under} fit={fit} size={size} onMark={onMark} onPoint={onPoint} />
         {cursor !== null && shown.width > 0 && <AgentCursor cursor={cursor} fit={fit} page={shown} />}
-        {picker?.type === 'select' && <PageList key={picker.id} picker={picker} fit={fit} onPick={pick} onClosed={() => !coarse && field.current?.focus({ preventScroll: true })} />}
+        {picker?.type === 'select' && <PageList key={picker.id} picker={picker} fit={fit} onPick={pick} onClosed={() => !coarse && focusPage()} />}
         {picker?.type === 'datalist' && <PageSuggestions key={picker.id} picker={picker} fit={fit} onPick={pick} onActive={setSuggested} handle={suggestions} />}
       </div>
       <textarea

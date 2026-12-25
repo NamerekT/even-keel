@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { mirrorCss, TAB_ASSET } from './browser/mirror-shape.js'
 import { encodeRecord, inputsOf, type RecordHead } from './browser/live.js'
 import type { EventHub } from './events.js'
 import { TAB_FILE } from './guard.js'
@@ -24,7 +25,7 @@ const MAX_JSON_BYTES = 64 * 1024
 export interface TabRoutes {
   /** Where the session's tab is; throws why it cannot be shown to one who writes in the session's chat. */
   place(sessionId: string, name: string): Promise<WatchedTab>
-  watches: Pick<TabWatches, 'watch' | 'take' | 'upload' | 'choose'>
+  watches: Pick<TabWatches, 'watch' | 'take' | 'upload' | 'choose' | 'asset'>
   /** A file the tab's pages gave (BTN-2211, `docs/browser/files.md`); throws when it is gone. */
   download(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<TaskFile>
   /** Opens a page file of the session's folder in a tab of the session; the tab's name. */
@@ -47,6 +48,7 @@ export async function tabRoute(
 ): Promise<boolean> {
   if (tabs === undefined) return false
   if (request.method === 'GET' && url.pathname === TAB_WATCH) await watchTab(tabs, hub, response, url.searchParams, device)
+  else if (request.method === 'GET' && url.pathname === TAB_ASSET) await giveAsset(tabs, response, url.searchParams)
   else if (request.method === 'POST' && url.pathname === TAB_INPUT) await takeInput(tabs, request, response, device)
   else if (request.method === 'POST' && url.pathname === TAB_FILE) await takeFile(tabs, request, response, url.searchParams, device)
   else if (request.method === 'POST' && url.pathname === TAB_CHOICE) await takeChoice(tabs, request, response, device)
@@ -81,13 +83,18 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
     leave = await tabs.watches.watch(
       tab,
       {
-        start: (id) => {
+        start: (id, assets) => {
           response.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' })
           response.socket?.setNoDelay(true)
-          send({ watch: id })
+          send({ watch: id, assets })
           pulse = setInterval(() => send({}), TAB_PULSE_MS)
         },
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),
+        mirror: (n, batch) => {
+          if (batch === null) return send({ mirror: null })
+          const { body, ...mirror } = batch
+          send({ n, mirror }, body)
+        },
         files: (files) => send({ files }),
         page: (page) => send({ page }),
         place: (place, jpeg) => send({ place }, jpeg),
@@ -96,7 +103,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
           response.end()
         },
       },
-      { ...(device !== undefined && { device }), gone: gone.signal },
+      { ...(device !== undefined && { device }), gone: gone.signal, mirror: search.get('as') === 'mirror' },
     )
     if (gone.signal.aborted) leave()
   } catch (error) {
@@ -107,16 +114,42 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
 
 async function takeInput(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
-    const { watch, ack, input } = await readJsonBody(request, MAX_INPUT_BYTES)
+    const { watch, ack, drawn, input } = await readJsonBody(request, MAX_INPUT_BYTES)
     const id = textOf(watch, 'watch')
     const batch = input === undefined ? undefined : inputsOf(input)
     if (input !== undefined && batch === undefined) throw fail('request.required', { field: 'input' })
     if (ack !== undefined && typeof ack !== 'number') throw fail('request.required', { field: 'ack' })
-    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(batch !== undefined && { input: batch }) })
+    if (drawn !== undefined && typeof drawn !== 'number') throw fail('request.required', { field: 'drawn' })
+    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...(batch !== undefined && { input: batch }) })
     sendJson(response, 200, taken ? {} : { gone: true })
   } catch (error) {
     sendFailure(response, error)
   }
+}
+
+/**
+ * A picture, a style sheet or a font of the mirrored page (BTN-2369, `docs/browser/mirror.md`). The mirror's frame has no
+ * origin, so its requests bring no sign-in: the key of the watched tab stands for it. `d` — the page sees a dark system.
+ */
+async function giveAsset(tabs: TabRoutes, response: ServerResponse, search: URLSearchParams): Promise<void> {
+  const [key, url, dark] = [search.get('k') ?? '', search.get('u') ?? '', search.get('d') ?? '']
+  const found = await tabs.watches.asset(key, url).catch(() => undefined)
+  if (response.destroyed) return
+  if (found === undefined) return void response.writeHead(404, { 'cache-control': 'no-store' }).end()
+  const style = found.type === 'text/css'
+  const assetOf = (to: string) => `${TAB_ASSET}?${new URLSearchParams({ k: key, d: dark, u: to })}`
+  const body = style ? Buffer.from(mirrorCss(Buffer.from(found.body).toString('utf8'), { base: url, dark: dark === '1', assetOf })) : found.body
+  response.writeHead(200, {
+    'content-type': style ? 'text/css; charset=utf-8' : found.type,
+    'content-length': body.length,
+    'cache-control': 'private, max-age=3600',
+    'access-control-allow-origin': '*',
+    // Opened by itself it is a drawing with no scripts, no network and no origin.
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  })
+  response.end(body)
 }
 
 /** One file of the person for the page's choice, its bytes the body itself: they go on to the tab's machine as they come. */

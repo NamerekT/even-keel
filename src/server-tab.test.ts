@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { serverFixture } from '../test/server.fixture.js'
 import { BIG, BIG_LIMIT, bytes, grown, hashOf } from './browser/files.fixture.js'
 import { recordReader, type FilesState, type FileUpload, type RecordHead, type TabFrame, type TabInput, type TabSink } from './browser/live.js'
+import type { Cast, MirrorBatch, PageAsset } from './browser/mirror-shape.js'
 import { fail, notice } from './notice/notice.js'
 import { TabWatches } from './service/tab-watches.js'
 
@@ -26,10 +27,13 @@ describe("the page's end of a watched tab", () => {
     opened: unknown[][]
     closed: number
     opening: Promise<void> | undefined
+    casts: Cast[]
+    /** What its page shows, by the address. */
+    assets: Record<string, PageAsset>
   }
 
   beforeEach(async () => {
-    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], opened: [], closed: 0, opening: undefined }
+    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], opened: [], closed: 0, opening: undefined, casts: [], assets: {} }
     tab = own
     fixture = await serverFixture({
       tabs: {
@@ -50,6 +54,8 @@ describe("the page's end of a watched tab", () => {
                   return `file-${own.given.length}`
                 },
                 choose: async (ask, ids) => void own.chosen.push([ask, ...ids]),
+                cast: (next) => void own.casts.push(next),
+                asset: async (url) => own.assets[url],
                 close: () => void own.closed++,
               }
             },
@@ -84,9 +90,9 @@ describe("the page's end of a watched tab", () => {
     rmSync(fixture.publicDir, { recursive: true, force: true })
   })
 
-  async function watch(session = 's1') {
+  async function watch(session = 's1', more = '') {
     const stop = new AbortController()
-    const response = await fetch(`${fixture.base}/api/tab/watch?session=${session}&tab=main`, { signal: stop.signal })
+    const response = await fetch(`${fixture.base}/api/tab/watch?session=${session}&tab=main${more}`, { signal: stop.signal })
     const records: Array<RecordHead & { jpeg: string }> = []
     let over = false
     if (response.ok) {
@@ -114,6 +120,42 @@ describe("the page's end of a watched tab", () => {
     expect(await send({ watch: page.id(), ack: 1 })).toEqual({ status: 200, body: {} })
     await vi.waitFor(() => expect(page.records).toHaveLength(3))
     expect(page.records[2]).toMatchObject({ n: 3, jpeg: 'c' })
+  })
+
+  it('sends the mirror of the page to one who asked for it, the next part once the last one is drawn (BTN-2369)', async () => {
+    const page = await watch('s1', '&as=mirror')
+    expect(tab.casts).toEqual([{ picture: false, mirror: true, full: true }])
+    const head = { doc: 'd1', full: true, width: 800, height: 600, dark: true }
+    const part = (text: string, full = false): MirrorBatch => ({ ...head, full, body: Buffer.from(text) })
+    await tab.sink!.mirror!(part('page', true))
+    await tab.sink!.mirror!(part('a'))
+    await vi.waitFor(() => expect(page.records).toHaveLength(2))
+    expect(page.records[1]).toEqual({ n: 1, mirror: head, jpeg: 'page' })
+    expect((await send({ watch: page.id(), drawn: 'one' })).status).toBe(400)
+    expect((await send({ watch: page.id(), drawn: 1 })).status).toBe(200)
+    await vi.waitFor(() => expect(page.records).toHaveLength(3))
+    expect(page.records[2]).toMatchObject({ n: 2, jpeg: 'a' })
+    await tab.sink!.mirror!(null)
+    await vi.waitFor(() => expect(page.records).toHaveLength(4))
+    expect(page.records[3]).toMatchObject({ mirror: null })
+  })
+
+  it('gives the frame of the mirror a picture and a style of the page by the key, harmless when opened by itself', async () => {
+    const page = await watch('s1', '&as=mirror')
+    const key = page.records[0]!.assets!
+    tab.assets = {
+      'https://example.com/a.svg': { type: 'image/svg+xml', body: Buffer.from('<svg/>') },
+      'https://example.com/css/a.css': { type: 'text/css', body: Buffer.from('a{background:url(b.png)} @media (prefers-color-scheme: dark){}') },
+    }
+    const ask = (search: Record<string, string>) => fetch(`${fixture.base}/api/tab/asset?${new URLSearchParams(search)}`, { headers: { origin: 'null' } })
+    const picture = await ask({ k: key, d: '1', u: 'https://example.com/a.svg' })
+    expect([picture.status, await picture.text()]).toEqual([200, '<svg/>'])
+    expect(Object.fromEntries(picture.headers)).toMatchObject({ 'content-type': 'image/svg+xml', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' })
+    expect(picture.headers.get('content-security-policy')).toMatch(/^default-src 'none';.* sandbox$/)
+    const style = await ask({ k: key, d: '1', u: 'https://example.com/css/a.css' })
+    const link = `/api/tab/asset?${new URLSearchParams({ k: key, d: '1', u: 'https://example.com/css/b.png' })}`
+    expect(await style.text()).toBe(`a{background:url("${link}")} @media (min-width:0px){}`)
+    for (const wrong of [{ k: key, d: '1', u: 'https://example.com/none.png' }, { k: 'guess', d: '1', u: 'https://example.com/a.svg' }, {}]) expect((await ask(wrong)).status).toBe(404)
   })
 
   it('passes the input on and lets go of what was held when the page leaves', async () => {

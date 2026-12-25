@@ -1,19 +1,21 @@
 import { Agent, request, type ClientRequest, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type RecordHead, type TabChannel, type TabSink } from '../browser/live.js'
+import type { MirrorHead } from '../browser/mirror-shape.js'
 import { fail, noticeOf } from '../notice/notice.js'
 import { connectPinned, frameReader } from './machine-transport.js'
 import { bearerOf, HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, TAB_FILE_PATH, TAB_FRAME_PATH, TAB_PATH, type ConnectionToken, type TabLine } from './protocol.js'
 
 const TIMEOUT_MS = 15_000
+const ASSETS_AT_ONCE = 3
 
 /** Carries a tab of this machine to its hub over a channel the hub named; resolves once the tab is shown there, throws why not. */
 export type CarryTab = (channel: string, watch: (sink: TabSink) => Promise<TabChannel>) => Promise<void>
 
 /** Frames go one after another over a connection of their own, kept while they go. */
 class PinnedAgent extends Agent {
-  constructor(private readonly token: ConnectionToken, private readonly timeoutMs: number) {
-    super({ keepAlive: true, maxSockets: 1 })
+  constructor(private readonly token: ConnectionToken, private readonly timeoutMs: number, maxSockets = 1) {
+    super({ keepAlive: true, maxSockets })
   }
 
   override createConnection(_options: unknown, made?: (error: Error | null, socket: Duplex) => void): undefined {
@@ -55,6 +57,8 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
     const down = new PinnedAgent(token, timeoutMs)
     const up = new PinnedAgent(token, timeoutMs)
     const files = new PinnedAgent(token, timeoutMs)
+    // Apart from the frames and the mirror: a large picture must not hold up a press.
+    const assets = new PinnedAgent(token, timeoutMs, ASSETS_AT_ONCE)
     let shown: TabChannel | undefined
     let over = false
     let quiet: NodeJS.Timeout | undefined
@@ -65,21 +69,22 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       down.destroy()
       up.destroy()
       files.destroy()
+      assets.destroy()
       shown?.close()
     }
     const heard = () => {
       clearTimeout(quiet)
       if (!over) quiet = setTimeout(close, heartbeatMs * MISSED_PULSES)
     }
-    const record = async (body: Uint8Array, again = true): Promise<void> => {
-      const sent = post(TAB_FRAME_PATH, up, { 'Content-Type': 'application/octet-stream', [TAB_CHANNEL_HEADER]: channel }, body)
+    const record = async (body: Uint8Array, way: Agent = up, again = true): Promise<void> => {
+      const sent = post(TAB_FRAME_PATH, way, { 'Content-Type': 'application/octet-stream', [TAB_CHANNEL_HEADER]: channel }, body)
       let response: IncomingMessage
       try {
         response = await answered(sent)
       } catch (error) {
         // The hub closes a connection idle for a few seconds, maybe just as a frame goes.
         if (over || !again || !sent.reusedSocket) throw error
-        return record(body, false)
+        return record(body, way, false)
       }
       response.resume()
       await new Promise<void>((resolve, reject) => void response.once('end', resolve).once('error', reject))
@@ -125,6 +130,12 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       if (!over) await record(encodeRecord({ done })).catch(close)
     }
 
+    const give = async (to: TabChannel, { id, url }: Extract<TabLine, { kind: 'asset' }>): Promise<void> => {
+      const found = await to.asset?.(url).catch(() => undefined)
+      const body = found === undefined ? undefined : encodeRecord({ asset: { id, type: found.type } }, found.body)
+      if (!over) await record(body === undefined || body.length > MAX_RECORD_BYTES ? encodeRecord({ asset: { id } }) : body, assets).catch(close)
+    }
+
     try {
       const opened = post(TAB_PATH, down, { 'Content-Type': 'application/json; charset=utf-8', Accept: 'text/event-stream' }, JSON.stringify({ channel }))
       const stream = await answered(opened)
@@ -134,6 +145,8 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
       const read = frameReader<TabLine>((line) => {
         if (over || shown === undefined) return
         if (line.kind === 'input') shown.input(line.input)
+        else if (line.kind === 'cast') shown.cast?.(line.cast)
+        else if (line.kind === 'asset') void give(shown, line)
         else if (line.kind === 'upload') void answer(line.id, uploaded(shown, line))
         else if (line.kind === 'choose') void answer(line.id, shown.choose(line.ask, line.files))
       })
@@ -150,6 +163,16 @@ export function httpsTabs(token: ConnectionToken, options: { heartbeatMs?: numbe
           if (over || body.length > MAX_RECORD_BYTES) return
           try {
             await record(body)
+          } catch (error) {
+            close()
+            throw error
+          }
+        },
+        mirror: async (batch) => {
+          if (over) return
+          const { body, ...mirror } = batch ?? { body: undefined }
+          try {
+            await record(encodeRecord({ mirror: batch === null ? null : (mirror as MirrorHead) }, body))
           } catch (error) {
             close()
             throw error

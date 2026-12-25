@@ -132,6 +132,12 @@ describe('lastRunReport', () => {
     expect(report.slowest?.at(-1)).toEqual({ file: 'src/f2.test.ts', ms: 3000 })
   })
 
+  it('keeps the wait for other runs apart from the time of the run, and only when there was one (BTN-2428)', () => {
+    const run = { reason: 'passed' as const, files: [], unhandled: [], ms: 30_500 }
+    expect(lastRunReport({ ...run, queuedMs: 214_000 }, '2026-12-25T10:00:00.000Z')).toMatchObject({ durationMs: 30_500, queuedMs: 214_000 })
+    expect(lastRunReport({ ...run, queuedMs: 0 }, '2026-12-25T10:00:00.000Z')).not.toHaveProperty('queuedMs')
+  })
+
   it('says nothing of time a run did not measure', () => {
     const report = lastRunReport({ reason: 'passed', files: [file('src/a.test.ts', [passed('one')])], unhandled: [] }, '2026-11-28T10:00:00.000Z')
     expect(report).not.toHaveProperty('durationMs')

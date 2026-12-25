@@ -36,7 +36,7 @@ describe('the run root of a vitest run', () => {
   })
 
   it('is named by the pid and six characters and carries the pid and start time', () => {
-    const root = createRunRoot(join(base(), RUNS_FOLDER), 4321, NOW)
+    const root = createRunRoot(join(base(), RUNS_FOLDER), { pid: 4321, started: NOW })
     expect(basename(root)).toMatch(/^4321-.{6}$/)
     expect(JSON.parse(readFileSync(join(root, RUN_FILE), 'utf8'))).toEqual({ pid: 4321, started: NOW })
   })
@@ -102,7 +102,7 @@ describe('the teardown of the run root', () => {
   // Only Windows refuses to remove a folder that a live process holds as its working directory.
   it.runIf(process.platform === 'win32')('warns with the count of what a live process holds and does not fail', async () => {
     const outer = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR }
-    const teardown = setup()
+    const teardown = await setup()
     const root = tmpdir()
     expect(root).not.toBe(outer.TEMP)
     roots.push(root)

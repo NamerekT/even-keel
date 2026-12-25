@@ -20,6 +20,11 @@ export const liveTabEn = {
   copy: 'Copy the selected text',
   copied: 'Copied',
   keyboard: 'Show the keyboard',
+  mirror: 'The page in the tab',
+  /** The page as pictures of it instead of its markup drawn here (BTN-2369). */
+  asPicture: 'Show as a picture',
+  asPictureTip: 'Show the page as a picture. For a captcha, or when the page looks broken here.',
+  asPictureOnTip: 'The page is shown as a picture. Press to draw it as a page again.',
   keys: 'The keyboard goes to the page in the tab. Shift+Escape takes it back.',
   /** Pointing at a place of the page (BTN-2222). */
   point: {

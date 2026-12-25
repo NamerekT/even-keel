@@ -39,6 +39,11 @@ describe('queueInput', () => {
     const wheel = (x: number, dy: number): TabInput => ({ kind: 'wheel', x, y: 0, dx: 1, dy })
     expect(queued(wheel(5, 10), wheel(5, 20), wheel(6, 5))).toEqual([{ kind: 'wheel', x: 5, y: 0, dx: 2, dy: 30 }, wheel(6, 5)])
   })
+
+  it('keeps only where an element of the mirror is scrolled to now', () => {
+    const scroll = (id: number, y: number): TabInput => ({ kind: 'scroll', id, x: 0, y })
+    expect(queued(scroll(1, 10), scroll(1, 20), scroll(2, 5), scroll(1, 30))).toEqual([scroll(1, 20), scroll(2, 5), scroll(1, 30)])
+  })
 })
 
 describe('Held', () => {
@@ -95,6 +100,10 @@ describe('inputsOf', () => {
       { kind: 'point', id: 'b', x: 1, y: 2, area: { width: 30, height: 40 } },
       { kind: 'marks', marks: [{ id: 'a', anchor: ANCHOR }] },
       { kind: 'show', id: 'a' },
+      { kind: 'mouse', type: 'down', x: 1, y: 2, button: 'left', on: { id: 7, fx: 0, fy: 1 } },
+      { kind: 'touch', type: 'start', points: [{ id: 0, x: 1, y: 2 }], on: { id: 7, fx: 0.5, fy: 0.5 } },
+      { kind: 'scroll', id: 7, x: 0, y: 700.5 },
+      { kind: 'caret', id: 7, start: 0, end: 3 },
     ]
     expect(inputsOf(batch)).toEqual(batch)
     for (const anchor of [null, { ...ANCHOR, nodes: [] }, { ...ANCHOR, left: [1, 0] }, { ...ANCHOR, nodes: [{ path: [1], tag: 'p', name: '' }] }]) {
@@ -103,6 +112,14 @@ describe('inputsOf', () => {
     for (const wrong of [{ kind: 'look' }, { kind: 'point', id: '', x: 1, y: 1 }, { kind: 'point', id: 'a', x: 1, y: 1, area: { width: 0, height: 5 } }, { kind: 'marks', marks: Array(51).fill({ id: 'a', anchor: ANCHOR }) }]) {
       expect(inputsOf([wrong])).toBeUndefined()
     }
+    const down = { kind: 'mouse', type: 'down', x: 1, y: 2 }
+    for (const wrong of [
+      ...[null, { id: 0, fx: 0, fy: 0 }, { id: 7, fx: 1.1, fy: 0 }, { id: 7, fx: 0 }].map((on) => ({ ...down, on })),
+      { kind: 'scroll', id: -1, x: 0, y: 0 },
+      { kind: 'scroll', id: 7, x: 0 },
+      { kind: 'caret', id: 7, start: -1, end: 0 },
+      { kind: 'caret', id: 7, start: 0.5, end: 1 },
+    ]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'name', name: ' two\n lines ' }])).toEqual([{ kind: 'name', name: 'two lines' }])
     for (const wrong of [{ kind: 'go', to: 'away' }, { kind: 'url' }, { kind: 'url', url: 'a'.repeat(5_000) }, { kind: 'name', name: 'a'.repeat(61) }, { kind: 'pick', id: 'a' }, { kind: 'pick', value: 'a' }, { kind: 'pick', id: 'a', value: 'a'.repeat(1_001) }]) expect(inputsOf([wrong])).toBeUndefined()
     expect(inputsOf([{ kind: 'size', width: 10, height: 99_999.4 }])).toEqual([{ kind: 'size', width: 200, height: 4_096 }])

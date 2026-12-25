@@ -1,0 +1,87 @@
+# A session's tab as a mirror of its page (BTN-2369)
+
+A person who looks at a tab of a session's browser gets the page's markup and its changes, and their own browser draws them. The tab itself stays on the session's machine and stays shared with the agent. The text is sharp at any size, scrolling and selecting are at once, and a page that stands still costs nothing. A stream of pictures ([live.md](live.md)) stays as the way to fall back to.
+
+The recorder and the drawing are [rrweb](https://github.com/rrweb-io/rrweb) 2.4.2: `@rrweb/record` in the page, `@rrweb/replay` in the person's browser. Its licence is MIT: the file `LICENSE` of the repository, read on 2026-12-24, for the npm packages carry none.
+
+## The way of a page
+
+| Where | What | Files |
+| --- | --- | --- |
+| in the page | records it, tells of its caret, its focus, its popovers and of what only a picture shows | `src/browser/mirror-page.ts`, a text run through CDP |
+| on the machine | takes the passwords out, packs, holds back; answers for pictures, styles and fonts | `src/browser/mirror.ts`, started by `watch.ts` |
+| on the legs | a batch: a head (`MirrorHead`) and the events as `deflate` | `mirror-shape.ts`, the records of [live.md](live.md#the-legs) |
+| in the page of Even Keel | the frame and what it says | `web/src/pages/LiveMirror.tsx`, `web/src/mirror/messages.ts` |
+| in the frame | makes the events harmless, draws them, turns the person's hands into input | `web/src/mirror/`: `rewrite.ts`, `drawn.ts`, `acts.ts`, `typing.ts` |
+
+- **A document** has an id (`doc`). It starts with a batch that holds it whole (`full`), and every later batch only adds. A viewer who joins gets the document whole once more, and the others skip that batch.
+- **Order and pace.** Unlike pictures, no batch may be left out. One is on its way at a time and the page confirms it with `drawn` once it is on the screen; what comes meanwhile is joined. When more than 24 million characters wait on the machine, or 16 MB at the hub for one viewer, all of it is dropped and the page is told whole again.
+- **A page too large** for one batch (7 MB packed), or one the recorder fails on, is told of as `null`: the tab goes over to the picture by itself. So it does when the frame does not start within 10 s or cannot draw a batch.
+- **The browser's own error page** is not recorded, since the recorder's frame crashes it: an empty document stands for it.
+
+## The frame
+
+The frame's page is a `data:` address (`framePage`, `web/src/mirror/page.ts`), so it has no origin: it reaches neither Even Keel's page nor its API as the person.
+
+- **No script of the page runs.** The frame's policy lets in one script, our own `/mirror-frame.js`. The events lose their handlers, the addresses of frames and media and whatever loads or takes the focus by itself (`rewrite.ts`).
+- **`allow-same-origin`** stands in its sandbox because without it each frame inside would get an origin of its own, closed to our script. It gives nothing here: the origin of a `data:` page is none all the same.
+- **The page's policy goes on into it.** A `data:` frame takes over the policy of the page around it, where `'self'` matches nothing in Safari and Firefox. So `pagePolicy` (`src/server-security.ts`) names the address of the assets by the request's host.
+- **The script is built apart** (`web/mirror-frame.plugin.ts`) as one classic file: a module would need an origin to be let in.
+- **The page's own scheme and device.** The person's browser may be a phone in a light theme, the page's is a headless one on a computer. `mirrorCss` answers the queries for the colour scheme, the hover, the pointer and less motion as the page's browser does.
+- **Scroll bars are hidden**, for the headless browser draws none and one here would make the page narrower. The price is a `textarea` without a width of its own: it comes out about 15 px narrower than in the page.
+
+## Pictures, styles and fonts
+
+They go through the session's machine, for a dev server on its `localhost` is closed to the person's browser. Every address in the markup and the styles leads to `GET /api/tab/asset?k=…&d=…&u=…` (`TAB_ASSET`).
+
+- **`k` is the key.** A frame without an origin sends no sign-in, so the route is let through the guard by its path, and the key of the watched tab opens it: 404 without a right one. The page gets it in the first record of its watch.
+- **The machine gives what the page has loaded**, out of its browser; what the browser no longer holds, the page itself asks for again, with its own rights. The machine never goes to an address in the page's stead.
+- **Only a picture, a style or a font** is given out (`isAssetType`), with a policy that lets nothing in it run.
+- **A picture is the one the page chose.** `srcset` is dropped and the page's `currentSrc` stands for it; one that has not loaded yet has no address until it does. `loading="lazy"` is dropped as well: whatever has an address is loaded already.
+- **External SVG sprites** (`use` with an address of a file) are not shown.
+
+## What only a picture shows
+
+A canvas, a video, WebGL and a frame of another site have no markup the recorder could read. While one of them is in view (`pictures`), the machine casts the page as before and names in each frame where these parts are (`FrameInfo.boxes`); the mirror cuts them out and lays them over their elements. A viewer of the mirror gets no other frames.
+
+**A captcha is not shown at all**, such as the check of a human on npm: it stands in a closed shadow root, which no script reads into, so the machine does not know of it either. **Show as a picture** is for it.
+
+While the parts move fast (10 frames in half a second), every fourth frame of the page is taken. Not always: of a page that stands still Chromium would then send none, and of one that stopped not its last.
+
+## The person's hands
+
+- **Scrolling and selecting** are the person's browser's own. The scroll follows to the machine as the input `scroll` with the element's id. For a second the page's echo of it is not obeyed, or it would pull the view back.
+- **A press** goes with the element and the place inside it (`on`: `id`, `fx`, `fy`), not only a point. The machine finds where that place is now, scrolls it into view if the page moved it out, and drops the press if the element is gone.
+- **A wheel or a finger the page handles itself**, such as a map, goes to the page. Any other swipe scrolls here, and a tap is sent once it has ended.
+- **The right button** opens the person's own browser menu, to copy a text or an address.
+- **Typing** goes to the page as keys. A phone's keyboard, a composition and a correction change the field right in the mirror, since a phone completes a word only in the field itself; what changed is sent as `caret`, the place in the page's field, and the text (`typing.ts`). While the person types, the page's older text does not undo theirs. Into an editor of the page (`contenteditable`) a phone types through a field out of sight, or the text would come twice.
+- **Lists, dates and suggestions** are drawn by Even Keel as over the picture ([live.md](live.md#an-open-list-a-calendar-a-palette)); **Element**, **Area**, the marks, the agent's cursor and the consents stand over the mirror the same way.
+
+## Passwords
+
+What a password field holds never reaches the person's browser: the recorder masks it, and the page tells its value to the machine beside each batch. The machine then takes that value, half typed too, out of every text of the events, together with the kept secrets of the project (`scrubbed`, `Hidden`). A field once of the type `password`, or one marked for a password or a one-time code by `autocomplete`, counts as one after a "show" button too. The page's names for elements and types are left alone, so a password that happens to be `div` does not break the mirror.
+
+## A large redraw
+
+The library lists every neighbour of each text it adds, so 600 rewritten words took it 100 ms. `quickTexts` (`web/mirror-frame.plugin.ts`) replaces that line as the frame is built, and the same words take 17 ms. A version of the library without the line stops the build: look then whether the slow way is still there.
+
+## Measured
+
+2026-12-24, a Linux server, headless Chromium on both sides without a network between them, a long page, the mean of two runs. A press is 20 clicks, from the button down to the change in the person's browser, the median; single presses went from 20 to 280 ms.
+
+| | Picture | Mirror |
+| --- | --- | --- |
+| Scrolling, traffic | 4.7 Mbit/s | 0.005 Mbit/s |
+| Scrolling, processor on the session's side | 0.12 cores | 0.04 cores |
+| A plain press | 124 ms | 70 ms |
+| A press that redraws 600 words | 119 ms | 148 ms |
+
+Only the last one is slower than the picture. Opening a page costs about 100 KB of packed markup on the average of 24 sites, 634 KB at most, without pictures and fonts.
+
+## Seeing it and testing it
+
+- `scripts/tab-bench.ts` with `dev:fake` and `?panel=real` ([live-tab.md](../web/session-panel/live-tab.md#seeing-it)). The bench passes the check of rights by: a new route has to be tried in `needs.test.ts` as well.
+- `src/browser/mirror.test.ts` runs the recorder in the real headless shell, `web/src/mirror/frame.test.ts` the built frame in it: no script of the page runs, a press reaches the same element after the page has moved. The legs: `tab-watches.test.ts`, `tab-carrier.test.ts`, `server-tab.test.ts`, and the scenario `elsewhere-tabs`.
+- Playwright's `addInitScript` and `exposeFunction` in a page that holds the mirror make `evaluate` in the inner frame never return: use a host page and a script of its own, as `frame.test.ts` does.
+
+What no run has shown yet: [the mirror on real devices and sites](../unverified/page.md#the-mirror-of-a-live-tab-on-real-devices-and-sites-btn-2369).

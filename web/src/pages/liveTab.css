@@ -209,8 +209,22 @@ html[data-app-tab] body {
   -webkit-touch-callout: none;
 }
 
-.live-picture__canvas[data-pointing] {
+.live-picture__canvas[data-pointing],
+.live-picture__pointing {
   cursor: crosshair;
+}
+
+/* The page as the person's own browser draws it (docs/browser/mirror.md), of the page's size and made smaller whole. */
+.live-picture__mirror {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.live-picture__pointing {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
 }
 
 /* The marks stand on somebody else's page, light or dark: one blue with a white ring in both themes. */
@@ -282,7 +296,8 @@ html[data-app-tab] body {
 }
 
 /* The keyboard goes to the page. */
-.live-picture:has(.live-picture__keys:focus)::after {
+.live-picture:has(.live-picture__keys:focus)::after,
+.live-picture[data-keys]::after {
   position: absolute;
   inset: 0;
   z-index: 2;

@@ -1,0 +1,345 @@
+import { Replayer } from '@rrweb/replay'
+import type { FrameInfo } from '../../../src/browser/live.js'
+import { CARET, FOCUS, POPOVER, type Caret, type MirrorHead, type Popover } from '../../../src/browser/mirror-shape.js'
+import { focusedIn, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
+import { CHANGE, FULL, OWN, rewriter, Source, type Recorded, type Written } from './rewrite.js'
+
+/** The page tells back every scroll the person made here: the echo would pull it to where it was a moment ago. */
+const SCROLL_ECHO_MS = 1_000
+/** As long after typing right in a field, and after the page's last word on it, its text is the person's, not the page's. */
+const TYPED_MS = 700
+/** Over a slow line the page has said nothing of the typing yet: its older text would undo it. */
+const UNHEARD_MS = 5_000
+/** A press takes the focus here at once, and the page's own answer comes later. */
+const PRESS_MS = 500
+/** Headless Chromium draws no scroll bars, and one here would make the page narrower. */
+const RULES = ['* { scrollbar-width: none !important; }', '::-webkit-scrollbar { display: none !important; }', 'html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }']
+
+type Cast = ReturnType<Replayer['getMirror']>
+/** What the library keeps to itself and the mirror needs. */
+interface Insides {
+  cache: { stylesWithHoverClass: { get(css: string): string; set(): void } }
+  getCastFn(event: Recorded, isSync: boolean): () => void
+}
+interface Told {
+  /** The person scrolled an element of the page here. */
+  scrolled(at: { id: number; x: number; y: number }): void
+  /** The mirrored page has documents it did not have. */
+  documents(all: Document[], anew: boolean): void
+}
+interface Spot {
+  x: number
+  y: number
+}
+
+/** The page as the person's browser draws it: the recorder's events applied one by one, and what the library does not do for a live page. */
+export class Drawn {
+  readonly mirror: Cast
+  /** The mouse is held down: the selection is the person's. */
+  held = false
+  pressedAt = -Infinity
+  private readonly replayer: Replayer
+  private readonly insides: Insides
+  private rewrite: (event: Recorded) => void = () => {}
+  private readonly places = new Map<number, Spot>()
+  private readonly scrolledAt = new Map<number, number>()
+  /** The fields typed into right here: when, and when the page last told their text. */
+  private readonly typing = new Map<TextField, { at: number; heard: number }>()
+  /** What a field holds here, and what the page says it does: behind while the person types. */
+  private readonly here = new WeakMap<Element, string>()
+  private readonly there = new WeakMap<Element, string>()
+  private focused = 0
+  /** The page tells the caret before the text it stands in: it is put in its place after the whole batch. */
+  private stands: Caret | undefined
+  private stood = true
+  private settling: ReturnType<typeof setTimeout> | undefined
+  private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly told: Told,
+  ) {
+    const first = { type: OWN, timestamp: Date.now(), data: { tag: 'start', payload: {} } }
+    this.replayer = new Replayer([first as never], {
+      root,
+      liveMode: true,
+      useVirtualDom: false,
+      // Of what it allows only listeners of ours run: the frame's policy lets no script of the page in.
+      UNSAFE_replayCanvas: true,
+      pauseAnimation: false,
+      mouseTail: false,
+      showWarning: false,
+      triggerFocus: false,
+      insertStyleRules: RULES,
+    })
+    this.replayer.enableInteract()
+    this.mirror = this.replayer.getMirror()
+    this.insides = this.replayer as unknown as Insides
+    // The library parses every style to act a hover out; here the person's own pointer hovers.
+    this.insides.cache = { stylesWithHoverClass: { get: (css) => css, set: () => {} } }
+  }
+
+  get document(): Document {
+    return this.replayer.iframe.contentDocument!
+  }
+
+  get window(): Window {
+    return this.replayer.iframe.contentWindow!
+  }
+
+  /** Throws when the page cannot be drawn whole. */
+  apply({ dark, full }: MirrorHead, events: Recorded[], assetOf: (url: string) => string): void {
+    if (full) {
+      const tag = (node: Node | null | undefined) => (isElement(node) ? node.localName : undefined)
+      this.rewrite = rewriter({ dark, assetOf, tagOf: (id) => tag(this.mirror.getNode(id)), parentOf: (id) => tag(this.mirror.getNode(id)?.parentNode) })
+      for (const kept of [this.places, this.scrolledAt]) kept.clear()
+      this.focused = 0
+      this.stands = undefined
+    }
+    let documents = full
+    for (const event of events) {
+      try {
+        this.rewrite(event)
+        documents = this.take(event) || documents
+      } catch (error) {
+        if (event.type === FULL) throw error
+        console.debug('even keel: the mirror', error)
+      }
+    }
+    if (!this.stood && this.stands !== undefined) this.caret(this.stands)
+    this.stood = true
+    if (documents) this.told.documents(this.documents(), full)
+    this.settle()
+    this.move()
+  }
+
+  /** The person typed right in the field: its text now, and what it was before. */
+  typed(field: TextField): string {
+    const before = this.here.get(field) ?? ''
+    this.here.set(field, field.value)
+    this.typing.set(field, { at: performance.now(), heard: -Infinity })
+    this.settle()
+    return before
+  }
+
+  /** Keeps what the field holds, to know later what was typed. */
+  note(field: TextField): void {
+    this.here.set(field, field.value)
+  }
+
+  /** Something was scrolled here, by the person or by `place`. */
+  scrolled(target: Document | Element): void {
+    this.move()
+    if (isTextField(target)) return
+    const id = this.mirror.getId(target)
+    const at = spotOf(target)
+    const known = this.places.get(id)
+    if (id <= 0 || (known !== undefined && isNear(known, at))) return
+    this.places.set(id, at)
+    this.scrolledAt.set(id, performance.now())
+    this.told.scrolled({ id, ...at })
+    this.settle()
+  }
+
+  /** Draws what only a picture shows: each part of it over its element. */
+  async picture({ width, height, boxes = [] }: FrameInfo, jpeg: Uint8Array<ArrayBuffer>): Promise<void> {
+    const picture = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }))
+    const [across, down] = [picture.width / width, picture.height / height]
+    const seen = new Set(boxes.map(({ id }) => id))
+    for (const [id, { canvas }] of this.parts) {
+      if (seen.has(id)) continue
+      canvas.remove()
+      this.parts.delete(id)
+    }
+    for (const { id, box, dx, dy } of boxes) {
+      const part = this.parts.get(id) ?? { canvas: document.createElement('canvas'), dx, dy }
+      const { canvas } = part
+      const [w, h] = [Math.max(1, Math.round(box.width * across)), Math.max(1, Math.round(box.height * down))]
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
+      canvas.getContext('2d')!.drawImage(picture, box.x * across, box.y * down, box.width * across, box.height * down, 0, 0, w, h)
+      canvas.className = 'part'
+      Object.assign(canvas.style, { width: `${box.width}px`, height: `${box.height}px` })
+      Object.assign(part, { dx, dy })
+      if (!canvas.isConnected) this.root.append(canvas)
+      this.parts.set(id, part)
+    }
+    picture.close()
+    this.move()
+  }
+
+  /** The parts go with their elements. */
+  private move(): void {
+    for (const [id, { canvas, dx, dy }] of this.parts) {
+      const node = this.mirror.getNode(id)
+      const there = isElement(node) && node.isConnected
+      canvas.hidden = !there
+      if (!there) continue
+      const box = node.getBoundingClientRect()
+      const { x, y } = outermost(node, box.x + dx, box.y + dy, this.window)
+      Object.assign(canvas.style, { left: `${x}px`, top: `${y}px` })
+    }
+  }
+
+  private documents(): Document[] {
+    const all = [this.document]
+    for (const document of all) {
+      for (const frame of document.querySelectorAll('iframe')) {
+        const inner = frame.contentDocument
+        // The library writes a frame's document only for one the recorder could read.
+        const known = inner !== null && this.mirror.getId(inner) > 0
+        if (known) {
+          delete frame.dataset.foreign
+          all.push(inner)
+        } else frame.dataset.foreign = ''
+      }
+    }
+    return all
+  }
+
+  /** `true` — a frame may have come with it. */
+  private take(event: Recorded): boolean {
+    const { type, data } = event
+    if (type === OWN) {
+      const { tag, payload } = data as unknown as { tag: string; payload: Caret & Popover }
+      if (tag === FOCUS) this.focused = payload.id
+      else if (tag === CARET) {
+        this.stands = payload
+        this.stood = false
+      }
+      else if (tag === POPOVER) this.popover(payload)
+      return false
+    }
+    const { source, id, x, y } = data as { source?: number; id?: number; x?: number; y?: number }
+    if (type === CHANGE && source === Source.scroll) {
+      this.places.set(id!, { x: x!, y: y! })
+      return false
+    }
+    if (type === CHANGE && source === Source.input) {
+      this.input(data as unknown as { id: number; text: string; isChecked: boolean })
+      return false
+    }
+    if (type === CHANGE && source === Source.selection) {
+      this.selection(data as unknown as { ranges: SelectedRange[] })
+      return false
+    }
+    if (type === CHANGE && (source === Source.pointer || source === Source.media)) return false
+    this.insides.getCastFn(event, true)()
+    if (type === FULL) {
+      this.document.documentElement.classList.remove('rrweb-paused')
+      const { left, top } = data.initialOffset ?? { left: 0, top: 0 }
+      this.places.set(data.node!.id, { x: left, y: top })
+      this.kept(data.node!)
+    }
+    const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
+    for (const { node } of added) this.kept(node)
+    return type === FULL || added.length > 0
+  }
+
+  /** Where the written elements were scrolled to. */
+  private kept(node: Written): void {
+    const { rr_scrollLeft: x, rr_scrollTop: y } = (node.attributes ?? {}) as { rr_scrollLeft?: number; rr_scrollTop?: number }
+    if (x !== undefined || y !== undefined) this.places.set(node.id, { x: x ?? 0, y: y ?? 0 })
+    for (const each of node.childNodes ?? []) this.kept(each)
+  }
+
+  private caret({ id, start, end }: Caret): void {
+    const field = this.mirror.getNode(id)
+    if (!isTextField(field) || this.held || focusedIn(this.document) !== field || this.typing.has(field)) return
+    try {
+      if (field.selectionStart !== start || field.selectionEnd !== end) field.setSelectionRange(start, end)
+    } catch {
+      // The page may have made it a field without a caret.
+    }
+  }
+
+  private popover({ id, open }: Popover): void {
+    const node = this.mirror.getNode(id)
+    if (isElement(node) && node.isConnected && node.matches(':popover-open') !== open) (node as HTMLElement).togglePopover(open)
+  }
+
+  private input({ id, text, isChecked }: { id: number; text: string; isChecked: boolean }): void {
+    const node = this.mirror.getNode(id) as HTMLInputElement | null
+    if (node === null) return
+    if (node.checked !== undefined && node.checked !== isChecked) node.checked = isChecked
+    this.there.set(node, text)
+    const typed = this.typing.get(node as TextField)
+    if (typed === undefined) this.write(node, text)
+    else typed.heard = performance.now()
+    if (this.stands?.id === id) this.stood = false
+  }
+
+  private write(node: TextField, text: string): void {
+    if (node.value === text) return
+    try {
+      node.value = text
+    } catch {
+      // A file field takes none.
+    }
+    this.here.set(node, node.value)
+  }
+
+  /** Only of an editor: any other text the person selects here by themselves. */
+  private selection({ ranges: [range] }: { ranges: SelectedRange[] }): void {
+    if (range === undefined || this.held) return
+    const [start, end] = [this.mirror.getNode(range.start), this.mirror.getNode(range.end)]
+    if (start === null || end === null || !isEditable(isElement(start) ? start : start.parentElement)) return
+    try {
+      start.ownerDocument!.getSelection()?.setBaseAndExtent(start, range.startOffset, end, range.endOffset)
+    } catch {
+      // The text has changed meanwhile.
+    }
+  }
+
+  /** Brings the page to where it says it is, now and once the person's own scroll, typing and press are over. */
+  settle(): void {
+    clearTimeout(this.settling)
+    this.settling = undefined
+    const now = performance.now()
+    let wait = Infinity
+    for (const [id, spot] of this.places) {
+      const left = (this.scrolledAt.get(id) ?? -Infinity) + SCROLL_ECHO_MS - now
+      if (left > 0) wait = Math.min(wait, left)
+      else this.place(id, spot)
+    }
+    for (const [field, { at, heard }] of this.typing) {
+      const left = (heard < at ? at + UNHEARD_MS : heard + TYPED_MS) - now
+      if (left > 0 && field.isConnected) wait = Math.min(wait, left)
+      else {
+        this.typing.delete(field)
+        this.write(field, this.there.get(field) ?? field.value)
+      }
+    }
+    const pressed = this.pressedAt + PRESS_MS - now
+    if (pressed > 0) wait = Math.min(wait, pressed)
+    else this.focus()
+    if (wait < Infinity) this.settling = setTimeout(() => this.settle(), wait + 10)
+  }
+
+  private place(id: number, { x, y }: Spot): void {
+    const node = this.mirror.getNode(id)
+    if (!isElement(node) && !isDocument(node)) return void this.places.delete(id)
+    if (isNear(spotOf(node), { x, y })) return
+    const to = isDocument(node) ? node.defaultView : node
+    to?.scrollTo({ left: x, top: y, behavior: 'instant' })
+  }
+
+  /** Only while the person's keyboard is here already: the chat beside must not lose it. */
+  private focus(): void {
+    if (!document.hasFocus()) return
+    const now = focusedIn(this.document)
+    const wanted = this.focused === 0 ? null : this.mirror.getNode(this.focused)
+    if (wanted === now || (wanted === null && (now === null || now === this.document.body))) return
+    if (isElement(wanted)) (wanted as HTMLElement).focus({ preventScroll: true })
+    else (now as HTMLElement | null)?.blur()
+  }
+}
+
+interface SelectedRange {
+  start: number
+  startOffset: number
+  end: number
+  endOffset: number
+}
+
+const spotOf = (node: Document | Element): Spot => (isDocument(node) ? { x: node.defaultView!.scrollX, y: node.defaultView!.scrollY } : { x: node.scrollLeft, y: node.scrollTop })
+const isNear = (one: Spot, other: Spot): boolean => Math.abs(one.x - other.x) < 1 && Math.abs(one.y - other.y) < 1

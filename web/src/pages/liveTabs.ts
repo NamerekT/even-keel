@@ -92,6 +92,8 @@ async function ask<T>(path: string, body: object): Promise<T> {
 /** The ways to the session's browser; `dev:fake` and the tests put their own here. */
 export const tabWays = {
   watch: watchTab,
+  /** The watch gives the page's mirror when asked, not only its pictures. */
+  mirrors: true,
   /** Opens a tab of the session: without `tab` a new one, without `url` an empty one, with `file` an HTML file of its folder; its name. Throws the notice to show. */
   open: async (session: string, what: { tab?: string; url?: string; file?: string } = {}): Promise<string> => (await ask<{ tab: string }>('/api/tab/open', { session, ...what })).tab,
   /** Closes a tab in the browser too, which makes room for another (BTN-2390); one that is gone already is no failure. */

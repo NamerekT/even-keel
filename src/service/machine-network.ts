@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import type { Duplex } from 'node:stream'
+=======
+import type { Cast } from '../browser/mirror-shape.js'
+>>>>>>> dev
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { TabDoor } from '../link/tab-door.js'
@@ -141,9 +145,9 @@ export class MachineNetwork {
   }
 
   /** The picture of a tab on a machine elsewhere and a person's input into it (BTN-2208). */
-  async watchTab(machine: string, tab: TabTarget, sink: TabSink): Promise<TabChannel> {
+  async watchTab(machine: string, tab: TabTarget, sink: TabSink, cast?: Cast): Promise<TabChannel> {
     const { browser } = await accounts.servicesOf(this.host, machine)
-    return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel))
+    return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel, cast))
   }
 
   /** A tunnel to the `localhost` of a machine elsewhere (BTN-2365). */

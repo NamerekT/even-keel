@@ -101,7 +101,10 @@ export class Person {
         this.size = `${input.width}×${input.height}`
         return false
       case 'wheel':
+      case 'scroll':
         this.did.add('scrolled')
+        return false
+      case 'caret':
         return false
       case 'text':
         this.typed(await this.focused(), 'pasted')

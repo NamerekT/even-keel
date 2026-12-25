@@ -389,6 +389,8 @@ const ROUTES = [
   route('GET', /^app\/line$/, 'self'),
   // As `tab/input`: by the watch.
   route('POST', /^tab\/file$/, 'self'),
+  // By the key `tab/watch` gave to this page alone: the frame that asks has no sign-in of its own (BTN-2369).
+  route('GET', /^tab\/asset$/, 'self'),
 ]
 
 /** What a request of the API needs; `undefined` — no such route is declared. `path` — with its `/api/`. */

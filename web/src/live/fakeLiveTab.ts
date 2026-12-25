@@ -137,6 +137,7 @@ function popUp(opener: 'agent' | 'person'): void {
 /** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
+  tabWays.mirrors = false
   if (english) word = withEnglishContent
   openTabs = TABS[mode]?.() ?? []
   tabWays.close = async (_session, name) => {

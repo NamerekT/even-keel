@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bytes, hashOf } from '../browser/files.fixture.js'
 import { recordReader, type FilesState, type FileUpload, type RecordHead, type TabInput, type TabSink, type TabTarget } from '../browser/live.js'
+import type { Cast } from '../browser/mirror-shape.js'
 import { PART_BYTES } from '../machine/carried-file.js'
 import type { Notice } from '../notice/notice.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
@@ -70,6 +71,7 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     const typed: TabInput[] = []
     const given: Array<FileUpload & { hash: string }> = []
     const chosen: string[][] = []
+    const casts: Cast[] = []
     let sink: TabSink | undefined
     let closed = 0
     vi.spyOn(elsewhere.host.packages, 'watchTab').mockImplementation(async (tab, to) => {
@@ -82,15 +84,21 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
           return 'file-7'
         },
         choose: async (ask, ids) => void chosen.push([ask, ...ids]),
+        cast: (next) => void casts.push(next),
+        asset: async (url) => (url.endsWith('/a.png') ? { type: 'image/png', body: Buffer.from('a picture') } : undefined),
         close: () => void closed++,
       }
     })
-    const records: Array<RecordHead & { jpeg: string }> = []
-    const stop = new AbortController()
-    void fetch(address(sessionId), { signal: stop.signal }).then(async (response) => {
-      const read = recordReader((head, jpeg) => void records.push({ ...head, jpeg: Buffer.from(jpeg).toString() }))
-      for await (const chunk of response.body!) read(chunk)
-    }).catch(() => {})
+    const watched = (query = '') => {
+      const records: Array<RecordHead & { jpeg: string }> = []
+      const stop = new AbortController()
+      void fetch(address(sessionId) + query, { signal: stop.signal }).then(async (response) => {
+        const read = recordReader((head, jpeg) => void records.push({ ...head, jpeg: Buffer.from(jpeg).toString() }))
+        for await (const chunk of response.body!) read(chunk)
+      }).catch(() => {})
+      return { records, stop }
+    }
+    const { records, stop } = watched()
     await run.until(() => records.length === 1, 'the tab open', { step: 100 })
     expect(asked).toEqual([{ project: PROJECT_ID, task: 'ABC-1', name: 'main' }])
 
@@ -112,6 +120,22 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     expect(given).toEqual([{ ask: 'ask-1', name: 'a.bin', size: PART_BYTES + 5, hash: await hashOf(large) }])
     expect(await done(run.answer('tab/files', { watch, ask: 'ask-1', files: ['file-7'] }), 'the choice taken')).toEqual({})
     expect(chosen).toEqual([['ask-1', 'file-7']])
+
+    // Another page draws the same tab from its markup (BTN-2369).
+    const mirror = watched('&as=mirror')
+    await run.until(() => casts.length === 1, 'the wish for the mirror on the machine', { step: 100 })
+    expect(casts).toEqual([{ picture: true, mirror: true, full: true }])
+    const head = { doc: 'd1', full: true, width: 800, height: 600, dark: true }
+    void sink!.mirror!({ ...head, body: Buffer.from('the page') })
+    await run.until(() => mirror.records.some((record) => record.mirror !== undefined), 'the mirror on the page', { step: 100 })
+    expect(mirror.records.find((record) => record.mirror !== undefined)).toEqual({ n: 1, mirror: head, jpeg: 'the page' })
+    const { assets } = mirror.records.find((record) => record.watch !== undefined)!
+    const asset = (name: string) => done(fetch(`${base()}/api/tab/asset?${new URLSearchParams({ k: assets!, d: '1', u: `https://example.com/${name}` })}`, { headers: { origin: 'null' } }).then(async (response) => [response.status, await response.text()]), 'the asset')
+    expect(await asset('a.png')).toEqual([200, 'a picture'])
+    expect(await asset('b.png')).toEqual([404, ''])
+    mirror.stop.abort()
+    await run.until(() => casts.length === 2, 'the mirror over', { step: 100 })
+    expect(casts[1]).toEqual({ picture: true, mirror: false })
 
     const path = join(elsewhere.dir, 'saved.bin')
     writeFileSync(path, Buffer.concat(large))

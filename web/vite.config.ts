@@ -1,12 +1,14 @@
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+import { mirrorFrame } from './mirror-frame.plugin.js'
 import { FAKE_GONE } from './src/live/fakeGone.js'
 
 export default defineConfig(({ mode }) => ({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [
     react(),
+    mirrorFrame(),
     // Vite answers an unknown path with the page itself; a gone file of the fake needs a real 404.
     mode === 'fake' && {
       name: 'fake-gone',
