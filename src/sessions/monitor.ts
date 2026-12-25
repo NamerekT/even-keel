@@ -104,7 +104,9 @@ export class SessionMonitor {
       const account = tracked.agent.account ?? GLOBAL_ACCOUNT
       const enabled = this.remoteEnabled.has(account) ? this.remoteEnabled.get(account)! : false
       const remote = { enabled, apiKey: this.options.apiKey(account), longToken: this.options.longToken?.(account) === true }
-      const windowOf = (model: string) => this.options.contextWindow?.(account, model, task, tracked.agent.settings) ?? null
+      const kept = isLive(tracked.agent) ? null : this.contextWindowOf(tracked.agent.sessionId)
+      const windowOf = (model: string | null) =>
+        kept ?? (model === null ? null : (this.options.contextWindow?.(account, model, task, tracked.agent.settings) ?? null))
       const approval = tracked.present && tracked.agent.status === 'waiting' ? (this.options.approval?.(tracked.agent.sessionId) ?? null) : null
       const copyOf = this.holds.copyOf(tracked.agent.sessionId)
       const view = { ...toView(task, tracked, remote, this.options.emailOf(account), now, windowOf, approval), ...(copyOf !== undefined && { copyOf }) }
@@ -243,7 +245,7 @@ export class SessionMonitor {
         const before = this.tracked.get(task)
         const bridge = live ?? before?.bridge ?? null
         if (before !== undefined) this.holds.follow(before.agent.sessionId, agent.sessionId)
-        this.tracked.set(task, { agent, runsOn: home.agent, warmMs, present: true, transcript: this.tails.get(agent.sessionId)!, bridge })
+        this.tracked.set(task, { agent: withLaunch(agent, before?.agent), runsOn: home.agent, warmMs, present: true, transcript: this.tails.get(agent.sessionId)!, bridge })
       }
       for (const [task, known] of this.tracked) if (!byTask.has(task)) known.present = false
 
@@ -293,13 +295,21 @@ export class SessionMonitor {
   }
 }
 
+/** A Claude job without a process is listed without its launch model and settings: they stay as they were while it ran (EKR-266). */
+function withLaunch(agent: AgentEntry, before: AgentEntry | undefined): AgentEntry {
+  if (isLive(agent) || before?.sessionId !== agent.sessionId) return agent
+  const model = agent.model ?? before.model
+  const settings = agent.settings ?? before.settings
+  return { ...agent, ...(model !== undefined && { model }), ...(settings !== undefined && { settings }) }
+}
+
 function toView(
   task: string,
   { agent, runsOn, present, transcript, bridge }: Tracked,
   remoteOf: { enabled: boolean | null; apiKey: boolean; longToken?: boolean },
   email: string | null,
   now: number,
-  windowOf: (model: string) => number | null,
+  windowOf: (model: string | null) => number | null,
   approval: Ask | null,
 ): SessionView {
   const summary = transcript.summary()
@@ -342,7 +352,7 @@ function toView(
     startedAt: new Date(agent.startedAt).toISOString(),
     lastActivityAt: summary.lastActivityAt,
     contextTokens: summary.contextTokens,
-    contextWindow: summary.contextWindow ?? agent.contextWindow ?? (model === null ? null : windowOf(model)),
+    contextWindow: summary.contextWindow ?? agent.contextWindow ?? windowOf(model),
     cache: summary.cache,
     tokens: summary.tokens,
     stage: summary.stage,
