@@ -32,12 +32,20 @@ const TIPTAP_PACKAGES = [
   'extension-text', 'extension-text-align', 'extension-text-style', 'extension-typography', 'extension-underline',
 ]
 
-/** npm `overrides` of the client's install, the same as in Even Keel's `package.json`. */
+/**
+ * npm `overrides` of the client's install, the same as in Even Keel's `package.json`. `domutils` 3 has no fix for
+ * GHSA-qx47-vpjg-465w and its five siblings, and the client's `htmlparser2` 9 asks for `^3`; it only re-exports it.
+ */
 export const HULY_CLIENT_OVERRIDES = {
+  domutils: '4.1.2',
   '@hcengineering/text': Object.fromEntries(TIPTAP_PACKAGES.map((name) => [`@tiptap/${name}`, TIPTAP])) as Record<string, string>,
 }
 
-const PINNED: Record<string, string> = { ...HULY_CLIENT, ...HULY_CLIENT_OVERRIDES['@hcengineering/text'] }
+const PINNED: Record<string, string> = {
+  ...HULY_CLIENT,
+  ...HULY_CLIENT_OVERRIDES['@hcengineering/text'],
+  domutils: HULY_CLIENT_OVERRIDES.domutils,
+}
 
 export type HulyPackage = keyof typeof HULY_CLIENT
 
