@@ -3,15 +3,18 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { CARET, FOCUS, POPOVER } from './mirror-shape.js'
+import { STYLES } from './mirror-styles.js'
 
 /** One message of the page carries no more of a batch than this, characters: a longer one would end the browser. */
 const PIECE = 4_000_000
+/** A batch waits for the text of a style file no longer than this. */
+const FILE_MS = 1_500
 const HANDLE = `globalThis[Symbol.for('even-keel.mirror')]`
 
 let library: string | undefined
 const recorder = (): string => (library ??= readFileSync(join(dirname(createRequire(import.meta.url).resolve('@rrweb/record')), 'record.umd.min.cjs'), 'utf8'))
 
-/** What the page tells with every batch; a batch of no events only tells `pictures` or `failed`. */
+/** What the page tells with every batch; a batch of no events only tells `pictures`, `failed` or `files`. */
 export interface Told {
   doc: string
   full: boolean
@@ -23,6 +26,8 @@ export interface Told {
   /** A canvas, a video or a frame of another site is in view. */
   pictures: boolean
   failed?: string
+  /** The style files whose text the page needs, for `fileOf`: the batches after it wait. */
+  files?: string[]
   events: unknown[]
 }
 
@@ -44,11 +49,19 @@ export const recording = (name: string): string => `(() => {
   const secret = new Set()
   const MARK = Symbol.for('even-keel.password')
   const isSecret = (each) => each && each.localName === 'input' && (each.type === 'password' || each[MARK] || /current-password|new-password|one-time-code/.test(each.getAttribute('autocomplete') || ''))
+  /** The batches that wait for the style files asked for. */
+  let held = []
+  const asked = new Set()
   const tell = (full, list, more) => {
     for (const each of document.querySelectorAll('input[type=password]')) secret.add(each)
     for (const each of secret) if (!each.isConnected) secret.delete(each)
     const secrets = [...secret].map((each) => each.value).filter((value) => value !== '')
-    const text = stringify({ doc, full, width: innerWidth, height: innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches, secrets, pictures, ...more, events: list })
+    const batch = { doc, full, width: innerWidth, height: innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches, secrets, ...more, events: list }
+    if (list.length > 0 && asked.size > 0) held.push(batch)
+    else post(batch)
+  }
+  const post = (batch) => {
+    const text = stringify({ ...batch, pictures })
     for (let at = 0; ; ) {
       let end = Math.min(at + ${PIECE}, text.length)
       if (end < text.length && /[\\uD800-\\uDBFF]/.test(text[end - 1])) end--
@@ -104,6 +117,35 @@ export const recording = (name: string): string => `(() => {
     if (!node.complete) node.addEventListener('load', loaded, { once: true })
     shown.set(node, attributes.src)
   }
+  ${STYLES}
+  /** The text of each style file asked for; \`null\` — there is none. */
+  const files = new Map()
+  /** The styles of the batches that wait, with their sources. */
+  let lacking = []
+  let late
+  const mend = ({ attributes, sources }) => {
+    const known = sources.map((each) => (each.url ? { text: files.get(each.url), base: each.url } : each)).filter(({ text }) => text)
+    try { attributes._cssText = mended(attributes._cssText, known) } catch (error) { console.debug('even keel: the mirror', error) }
+  }
+  const styled = (node, attributes) => {
+    if (!node || !node.sheet || !attributes || !isLossy(attributes._cssText || '')) return
+    const sources = sourcesOf(node.sheet, node.localName === 'style' && { text: node.textContent, base: node.baseURI })
+    const unknown = sources.map(({ url }) => url).filter((url) => url && !files.has(url))
+    if (unknown.length === 0) return mend({ attributes, sources })
+    lacking.push({ attributes, sources })
+    const fresh = [...new Set(unknown)].filter((url) => !asked.has(url))
+    if (fresh.length === 0) return
+    for (const url of fresh) asked.add(url)
+    clearTimeout(late)
+    late = setTimeout(release, ${FILE_MS})
+    tell(false, [], { files: fresh })
+  }
+  const release = () => {
+    clearTimeout(late)
+    asked.clear()
+    lacking.splice(0).forEach(mend)
+    held.splice(0).forEach(post)
+  }
   /** The documents and the shadow roots: no selector reaches into them. */
   const roots = new Set()
   /** Those the batch in hand draws in. */
@@ -127,7 +169,10 @@ export const recording = (name: string): string => `(() => {
     }
     // A root made in an element that stood here already is told of by what is in it alone.
     if (node.isShadow || node.type === 0) know(mirror.getNode(node.id).getRootNode())
-    if (node.attributes) picture(mirror.getNode(node.id), node.attributes)
+    if (node.attributes) {
+      picture(mirror.getNode(node.id), node.attributes)
+      styled(mirror.getNode(node.id), node.attributes)
+    }
     if (node.childNodes) for (const each of node.childNodes) walk(each)
   }
   const setterOf = (object) => (Object.getOwnPropertyDescriptor(object, 'adoptedStyleSheets') || {}).set
@@ -172,7 +217,10 @@ export const recording = (name: string): string => `(() => {
     }
     if (event.type === 3 && event.data.source === 0) {
       for (const { node } of event.data.adds) walk(node)
-      for (const { id, attributes } of event.data.attributes) picture(mirror.getNode(id), attributes)
+      for (const { id, attributes } of event.data.attributes) {
+        picture(mirror.getNode(id), attributes)
+        styled(mirror.getNode(id), attributes)
+      }
     }
     if (event.type === 3 && event.data.source === 15) {
       const node = mirror.getNode(event.data.id)
@@ -373,11 +421,18 @@ export const recording = (name: string): string => `(() => {
       if (anew) {
         doc = newDoc()
         events = []
+        held = []
+        lacking = []
       }
       try { record.takeFullSnapshot() } catch (error) { failed(error) }
     },
+    file: (url, text) => {
+      files.set(url, text)
+      if (asked.delete(url) && asked.size === 0) release()
+    },
     stop: () => {
       clearInterval(timer)
+      clearTimeout(late)
       removeEventListener('scroll', look, true)
       document.removeEventListener('selectionchange', caret, true)
       removeEventListener('input', typed, true)
@@ -399,6 +454,8 @@ const call = (what: string): string => `${HANDLE}?.${what}`
 export const BOXES = call('boxes()')
 export const STOP = call('stop()')
 export const full = (anew: boolean): string => call(`full(${anew})`)
+/** The text of a style file the page asked for; `null` — there is none. */
+export const fileOf = (url: string, text: string | null): string => call(`file(${JSON.stringify(url)}, ${JSON.stringify(text)})`)
 export const placeOf = ({ id, fx, fy }: { id: number; fx: number; fy: number }): string => call(`at(${id}, ${fx}, ${fy})`)
 export const caretAt = (id: number, start: number, end: number): string => call(`caret(${id}, ${start}, ${end})`)
 export const scrollTo = (id: number, x: number, y: number): string => call(`scroll(${id}, ${x}, ${y})`)

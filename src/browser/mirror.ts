@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { deflate } from 'node:zlib'
 import type { CDPSession, Page } from 'playwright-core'
 import { Hidden } from './hidden.js'
-import { BOXES, caretAt, fetched, full, placeOf, recording, scrollTo, STOP, type Told } from './mirror-page.js'
+import { BOXES, caretAt, fetched, fileOf, full, placeOf, recording, scrollTo, STOP, type Told } from './mirror-page.js'
 import { isAssetType, type MirrorBatch, type PageAsset, type PicturedBox } from './mirror-shape.js'
 import type { OnElement } from './tab-input.js'
 import { within } from './wait.js'
@@ -26,7 +26,7 @@ interface Deps {
   changed: () => void
 }
 
-type Waiting = Omit<Told, 'pictures' | 'failed'> & { chars: number }
+type Waiting = Omit<Told, 'pictures' | 'failed' | 'files'> & { chars: number }
 
 /**
  * The markup of a page and its changes for as long as somebody watches the mirror (BTN-2369, `docs/browser/mirror.md`):
@@ -109,6 +109,11 @@ export class Mirror {
     return found == null || !isAssetType(found.type) ? undefined : { type: found.type, body: Buffer.from(found.data, 'base64') }
   }
 
+  private async file(url: string): Promise<void> {
+    const found = await this.asset(url).catch(() => undefined)
+    await this.run(fileOf(url, found?.type === 'text/css' ? Buffer.from(found.body).toString('utf8') : null)).catch(() => {})
+  }
+
   private async kept(url: string): Promise<PageAsset | undefined> {
     const { frameTree } = await this.cdp.send('Page.getResourceTree')
     const trees = [frameTree]
@@ -140,6 +145,7 @@ export class Mirror {
     }
     if (told.failed !== undefined) return this.fail()
     this.typed(told.secrets)
+    for (const url of told.files ?? []) void this.file(url)
     if (told.pictures !== this.pictures) {
       this.pictures = told.pictures
       this.deps.changed()
