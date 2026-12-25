@@ -656,6 +656,28 @@ describe('a run by a launch profile (BTN-2104)', () => {
     expect(profiles.map(({ name, window }) => [name, window])).toEqual([['Deep', null], ['Cheap', 300_000]])
   })
 
+  it('a run of only a model names the profile it took, or the ones there are, with the task in the fix (BTN-2427)', async () => {
+    const SONNET = { id: 'p-sonnet', name: 'Latest Sonnet', provider: 'claude', model: 'sonnet', effort: null, window: 400_000, prompt: null }
+    const run = { provider: 'claude', model: 'sonnet' }
+    profiles.push(SONNET)
+    const taken = 'launch profile "Latest Sonnet" taken: the only one of Claude | sonnet'
+    expect(await call('tasks_create', { tasks: [{ title: 'Two', run }] })).toBe(`ABC-2 · Todo (in the chain) · Two (run profile "Latest Sonnet"; ${taken})`)
+    expect(await call('task_update', { keys: ['ABC-1', 'ABC-2'], run })).toBe(`ABC-1: run → profile "Latest Sonnet"; ${taken}\nABC-2: already so`)
+    profiles.push({ ...SONNET, id: 'p-careful', name: 'Careful' })
+    expect(await call('tasks_create', { tasks: [{ title: 'Three', run }] })).toBe(
+      'ABC-3 · Todo (in the chain) · Three (run Claude | sonnet; launch profiles of Claude | sonnet: "Latest Sonnet", "Careful"; to take one: task_update("ABC-3", run: {profile: "Latest Sonnet"}))',
+    )
+  })
+
+  it('a created task names the profile it took also when the project is on it anyway (BTN-2427)', async () => {
+    const own = { id: 'p-opus', name: 'Latest Opus', provider: 'claude', model: 'opus', effort: null, window: 400_000, prompt: null }
+    tools = new TasksTools({ ...deps(), runSettings: () => ({ ...plainRun('claude', 'main', own), chosen: own.id, profiles: [own] }) })
+    expect(await call('tasks_create', { tasks: [{ title: 'Two', run: { provider: 'claude', model: 'opus' } }] })).toBe(
+      'ABC-2 · Todo (in the chain) · Two (launch profile "Latest Opus" taken: the only one of Claude | opus)',
+    )
+    expect(runs.of(ABC, 'ABC-2')).toBeUndefined()
+  })
+
   it('fields of one task show with the window and that it has a prompt', async () => {
     expect(await call('task_update', { key: 'ABC-1', run: { provider: 'claude', model: 'sonnet', window: 300_000, prompt: 'Be brief.' } })).toBe(
       'ABC-1: run → Claude | sonnet · window 300000 · own prompt',
