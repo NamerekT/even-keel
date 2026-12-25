@@ -238,6 +238,75 @@ describe('the files of the start screen', () => {
     expect(panel.active).toMatchObject({ kind: 'file', ref: 'sent/s-1/notes.txt' })
   })
 
+  describe('by pages of ten (BTN-2510)', () => {
+    /** `notes-<count>.txt` is the newest. */
+    const many = (count: number) => [sent(...Array.from({ length: count }, (_, at) => `${INBOX}notes-${count - at}.txt`))]
+    const named = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, at) => `notes-${from - at}.txt`)
+    const place = () => find('.pager')?.firstElementChild?.textContent
+    const arrow = (name: string) => find<HTMLButtonElement>(`.pager button[aria-label="${name}"]`)!
+    const { newer, older, range } = t.pager
+
+    it.each([0, 10])('has no arrows with %i files', async (count) => {
+      await show({ lines: many(count) })
+      await toggle()
+      expect(listed()).toEqual(named(count, 1))
+      expect(find('.pager')).toBeNull()
+      expect(find('.panel-start__files--paged')).toBeNull()
+    })
+
+    it('has the eleventh on a second page', async () => {
+      await show({ lines: many(11) })
+      await toggle()
+      expect(listed()).toEqual(named(11, 2))
+      await does(() => arrow(older).click())
+      expect([listed(), place()]).toEqual([['notes-1.txt'], range(11, 11, 11)])
+      expect(find('.panel-start__files--paged')).not.toBeNull()
+    })
+
+    it('goes through 43 from the newest to the oldest and back, an arrow at the edge greyed', async () => {
+      await show({ lines: many(43) })
+      await toggle()
+      expect([listed(), place()]).toEqual([named(43, 34), range(1, 10, 43)])
+      expect([arrow(newer).disabled, arrow(older).disabled]).toEqual([true, false])
+      for (let turn = 0; turn < 4; turn++) await does(() => arrow(older).click())
+      expect([listed(), place()]).toEqual([named(3, 1), range(41, 43, 43)])
+      expect([arrow(newer).disabled, arrow(older).disabled]).toEqual([false, true])
+      await does(() => arrow(newer).click())
+      expect(listed()).toEqual(named(13, 4))
+    })
+
+    it('stays on its page when a file comes, and goes to the last one when there are fewer', async () => {
+      await show({ lines: many(25) })
+      await toggle()
+      await does(() => arrow(older).click())
+      await show({ lines: many(26) })
+      expect([listed(), place()]).toEqual([named(16, 7), range(11, 20, 26)])
+      await does(() => arrow(older).click())
+      await show({ lines: many(12) })
+      expect([listed(), place()]).toEqual([named(2, 1), range(11, 12, 12)])
+      await show({ lines: many(4) })
+      expect(listed()).toEqual(named(4, 1))
+    })
+
+    it('opens anew on the first page', async () => {
+      await show({ lines: many(43) })
+      await toggle()
+      await does(() => arrow(older).click())
+      await toggle()
+      // The panel stands until its motion out is over.
+      await vi.waitFor(async () => {
+        await settle()
+        expect(find('.panel-start')).toBeNull()
+      })
+      await toggle()
+      expect(place()).toBe(range(1, 10, 43))
+      await does(() => arrow(older).click())
+      await does(() => panel.open({ kind: 'page', ref: 'main', title: 'Shop' }))
+      await does(() => panel.start())
+      expect(place()).toBe(range(1, 10, 43))
+    })
+  })
+
   it("opens one of the person's own in a tab and puts it into the field, with nothing sent", async () => {
     await show()
     await toggle()

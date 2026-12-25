@@ -71,9 +71,15 @@
 }
 
 .panel-start__files {
+  --row: 34px;
   margin: 0 calc(-1 * var(--space-8));
   padding: 0;
   list-style: none;
+}
+
+/* A last page of a few files keeps the room of a full one, so the arrows under it stay under the pointer. */
+.panel-start__files--paged {
+  min-height: calc(var(--rows) * var(--row));
 }
 
 .panel-start__file {
@@ -82,7 +88,7 @@
   gap: var(--space-8);
   box-sizing: border-box;
   width: 100%;
-  min-height: 34px;
+  min-height: var(--row);
   padding: var(--space-4) var(--space-8);
   border: 0;
   border-radius: var(--radius-control);
@@ -140,7 +146,7 @@
     height: 44px;
   }
 
-  .panel-start__file {
-    min-height: 44px;
+  .panel-start__files {
+    --row: 44px;
   }
 }

@@ -84,7 +84,7 @@ npm run shot -- '/?signIn&lang=ru' .sign-in__card --size 390x844
 npm run shot -- '/?signIn=app&lang=ru' --click '.sign-in__wide' --wait '.ui-band' --size 1600x1000
 npm run shot -- '/settings?lang=ru' --click '.settings-nav__item:has-text("Вход и устройства")' --wait '.sign-ins'
 npm run shot -- '/settings?lang=ru&signInOn' --click '.settings-nav__item:has-text("Вход и устройства")' --wait '.sign-ins'
-npm run shot -- '/settings?lang=ru&devices=45' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button[aria-label="Старше"]' '.sign-ins__pager >> xpath=..' --size 1600x1000
+npm run shot -- '/settings?lang=ru&devices=45' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button[aria-label="Старше"]' '.pager >> xpath=..' --size 1600x1000
 npm run shot -- '/settings?lang=ru&invites' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button:has-text("Пригласить устройство")' --wait '.invite__qr'
 npm run shot -- '/settings?lang=ru&origins=0' --click '.settings-nav__item:has-text("Вход и устройства")' --click 'button:has-text("Пригласить устройство")' --wait '.invite__ask'
 npm run shot -- '/invite?signIn&invite=waiting&lang=ru#fake' .sign-in__card --wait '.sign-in__digits' --size 390x844

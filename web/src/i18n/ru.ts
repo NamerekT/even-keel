@@ -476,6 +476,8 @@ export const ru = {
   shared: sharedRu,
   dictation: dictationRu,
   signIn: signInRu,
+  /** The arrows of `Pager` and the place in a list whose length is known. */
+  pager: { newer: 'Новее', older: 'Старше', range: (from: number, to: number, total: number) => `${from}–${to} из ${total}` },
   secrets: {
     variable: (name: string) => `В .env: ${name}.`,
     outerHint: 'Задано в окружении самой службы, а не в .env, и перекрывает файл: меняйте там.',

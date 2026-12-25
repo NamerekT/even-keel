@@ -19,7 +19,7 @@ import { accountCommand, fakeAccount, fakeModels, FAKE_LIMITS, withAccount } fro
 import { fakeCi, fakeMainCi } from './fakeCi.js'
 import { EVENT_MS, fakeEvent } from './fakeEvents.js'
 import { fakeUpdates } from './fakeUpdates.js'
-import { fillPanel } from './fakePanel.js'
+import { fakeSentFiles, fillPanel } from './fakePanel.js'
 import { fakePageCalls, isLiveMode } from './fakeLiveTab.js'
 import { fakeSiteLines, withFakeSite } from './fakeSite.js'
 import { fakeBackup } from './fakeBackup.js'
@@ -1016,7 +1016,7 @@ export function createFakeSource(search: string): LiveSource {
       }
       const running = params.get('took') === 'running'
       const checked = params.get('checks') === 'mixed' ? fakeCheckCalls(ago) : params.get('checks') === 'script' ? fakeCheckScript(ago) : []
-      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(isLiveMode(params.get('panel') ?? '') ? fakePageCalls(ago) : []), ...(params.has('site') ? fakeSiteLines(ago) : []), ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
+      if (after === 0) return { lines: handed ?? content([...fakeTranscript(written, params.get('shots')), ...(params.has('sentFiles') ? fakeSentFiles(ago, Number(params.get('sentFiles'))) : []), ...(params.has('asked') ? fakeSecretLines() : []), ...checked, ...(isLiveMode(params.get('panel') ?? '') ? fakePageCalls(ago) : []), ...(params.has('site') ? fakeSiteLines(ago) : []), ...(running ? fakeRunningCall(ago) : [])]), turn, workdir: FAKE_WORKDIR }
       if (running) return { lines: [], turn }
       if (params.get('grow') === 'calls') return { ...fakeGrowingFeed(growPolls++), turn }
       if (params.get('grow') === 'answers') return { lines: fakeGrowingAnswers(growPolls++), turn }

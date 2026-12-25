@@ -516,19 +516,6 @@
   flex: none;
 }
 
-.chats__pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--fg-muted);
-  font-size: var(--text-13);
-}
-
-.chats__pages {
-  display: inline-flex;
-  gap: var(--space-6);
-}
-
 /* "Continued from …" (BTN-1232): a quiet pill in the middle of the feed's start (BTN-1956), one button in the main
    colour; a long title takes the ellipsis. Scrolled (BTN-2078), it tucks under the feed's top edge with only a tab of its
    fill showing and slides out when pointed, focused or tapped. The block is the pill and a transparent reach around it,

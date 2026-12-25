@@ -464,6 +464,7 @@ export const en: Messages = {
   shared: sharedEn,
   dictation: dictationEn,
   signIn: signInEn,
+  pager: { newer: 'Newer', older: 'Older', range: (from, to, total) => `${from}–${to} of ${total}` },
   secrets: {
     variable: (name) => `In .env: ${name}.`,
     outerHint: "Set in the service's own environment, not in .env, and wins over the file: change it there.",

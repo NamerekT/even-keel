@@ -14,6 +14,7 @@ import { EmptyState } from '../ui/blocks.js'
 import { chunkOf } from '../ui/chunk.js'
 import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
+import { Pager } from '../ui/Pager.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { NewChatDialog } from './NewChatDialog.js'
@@ -446,19 +447,7 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
           ))}
         </ul>
       )}
-      {found !== null && (page > 0 || found.more) && (
-        <nav className="chats__pager" aria-label={t.chats.archive}>
-          <span>{t.chats.page(page + 1)}</span>
-          <span className="chats__pages">
-            <button type="button" className="button button--small" aria-label={t.chats.newer} title={t.chats.newer} disabled={page === 0} onClick={() => setPage(page - 1)}>
-              ‹
-            </button>
-            <button type="button" className="button button--small" aria-label={t.chats.older} title={t.chats.older} disabled={!found.more} onClick={() => setPage(page + 1)}>
-              ›
-            </button>
-          </span>
-        </nav>
-      )}
+      {found !== null && (page > 0 || found.more) && <Pager label={t.chats.archive} text={t.chats.page(page + 1)} page={page} last={!found.more} onPage={setPage} />}
     </>
   )
 }

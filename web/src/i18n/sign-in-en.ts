@@ -32,8 +32,6 @@ export const signInEn: typeof signInRu = {
   idleSignedOut: (when) => `signed out ${when}`,
   idleSeen: (when) => `last seen ${when}`,
   devicesPage: (page, pages) => `Page ${page} of ${pages}`,
-  devicesNewer: 'Newer',
-  devicesOlder: 'Older',
   reading: 'Reading the sign-ins…',
   byKey: 'by key',
   byPasskey: 'passkey',

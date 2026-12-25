@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { textNotice } from '../../../src/notice/notice.js'
+import type { FeedLine } from '../../../src/sessions/transcript.js'
 // The chat's window, loaded later, would register the real kinds over the stand-ins.
 import '../pages/panelKinds.js'
 import { fileRef } from '../pages/feedFiles.js'
@@ -50,6 +51,12 @@ const MEDIA_MODES: Record<string, () => ChatTab[]> = {
   media: () => [FILM, { kind: 'media', ref: `group/${SHOTS[0]!.ref}`, title: t.session.chat.beside.pictures(SHOTS.length), media: SHOTS }, sharedMedia(1, 'chain-dark.png', 'image')],
   film: () => [sharedMedia(1, 'chain-dark.png', 'image'), FILM],
   mediaGone: () => [FILM, GONE_FILM],
+}
+
+/** `?sentFiles=<n>` (BTN-2510): a message with so many files at the feed's end, the newest first in the list of the start screen. */
+export function fakeSentFiles(ago: (minutes: number) => string, count: number): FeedLine[] {
+  const nameOf = (at: number) => (at % 5 === 4 ? `run-${at + 1}.log` : at === 1 ? 'screenshot-of-the-settings-page-with-every-group-open-and-a-long-name-of-the-state.png' : `paste-20261226-${String(100000 + at)}.png`)
+  return [{ kind: 'prompt', at: ago(1), text: 'Files for the list', files: Array.from({ length: count }, (_, at) => `C:\\repos\\example-project\\.temp\\inbox\\${nameOf(at)}`) }]
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useContext, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useContext, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { agentTabs } from '../desktop/agentTabs.js'
 import { say, t } from '../i18n/index.js'
@@ -7,6 +7,8 @@ import { useLive } from '../live/context.js'
 import { Card } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { DownloadIcon, FileIcon, FileUpIcon, PhotoIcon, StartIcon } from '../ui/icons.js'
+import { pageOf } from '../ui/pageOf.js'
+import { Pager } from '../ui/Pager.js'
 import { browserPackage, engineDetail, useBrowserSwitch } from './browserOffer.js'
 import { focusMedia } from './chatMedia.js'
 import { AttachSheet, FileInput, FILES } from './ComposerFiles.js'
@@ -20,6 +22,9 @@ import { tabViews, type ChatPanelState } from './useChatPanel.js'
 import './share.css'
 import './media.css'
 import './panelStart.css'
+
+/** Files on one page: with the site's card they fit a laptop's screen (BTN-2510). */
+const FILES_PAGE = 10
 
 /** After a press that brought the start screen the address takes the focus; not under a finger, whose keyboard would cover the files. */
 export function focusStart(within: Element | null): void {
@@ -169,6 +174,9 @@ const Failure = ({ of }: { of: Notice | null }) => (
 function Files({ panel, start }: { panel: ChatPanelState; start: PanelStartState }) {
   const text = t.session.chat.beside.start
   const files = useMemo(() => startFiles(start), [start])
+  const [page, setPage] = useState(0)
+  const shown = pageOf(files, page, FILES_PAGE)
+  const paged = shown.pages > 1
   const root = useRef<HTMLDivElement>(null)
   /** Of the last files picked: those not read and those the page cannot show. */
   const [left, setLeft] = useState<{ unread: string[]; unshown: string[] } | null>(null)
@@ -198,13 +206,14 @@ function Files({ panel, start }: { panel: ChatPanelState; start: PanelStartState
         {files.length === 0 ? (
           <p className="panel-start__state">{text.empty}</p>
         ) : (
-          <ul className="panel-start__files">
-            {files.map((file) => (
+          <ul className={`panel-start__files${paged ? ' panel-start__files--paged' : ''}`} style={{ '--rows': FILES_PAGE } as CSSProperties}>
+            {shown.items.map((file) => (
               <li key={file.key}>{file.kind === 'file' ? <ChatFileRow file={file.file} /> : <MediaRow file={file} onOpen={() => panel.open(file.tab)} />}</li>
             ))}
           </ul>
         )}
       </div>
+      {paged && <Pager touch label={text.files} text={t.pager.range(shown.from, shown.to, files.length)} page={shown.page} last={shown.page === shown.pages - 1} onPage={setPage} />}
     </Card>
   )
 }

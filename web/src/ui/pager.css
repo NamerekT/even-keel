@@ -1,0 +1,22 @@
+/* The place in a paged list and its two arrows (docs/design/blocks.md, "Pager"). */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pager__arrows {
+  display: inline-flex;
+  gap: var(--space-6);
+}
+
+@media (max-width: 760px) {
+  .pager--touch .button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

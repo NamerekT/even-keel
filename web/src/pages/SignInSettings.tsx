@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { FoldRows, FoldSlot } from '../ui/Fold.js'
 import { PlusIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
+import { Pager } from '../ui/Pager.js'
 import { Tipped } from '../ui/Tipped.js'
 import { devicePage } from './devicePage.js'
 import { liveInvites } from './inviteStage.js'
@@ -195,24 +196,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                 })}
               />
               {shown.pages > 1 && (
-                <nav className="sign-ins__pager" aria-label={t.signIn.devices}>
-                  <span>{t.signIn.devicesPage(shown.page + 1, shown.pages)}</span>
-                  <span className="sign-ins__pages">
-                    <button type="button" className="button button--small" aria-label={t.signIn.devicesNewer} title={t.signIn.devicesNewer} disabled={shown.page === 0} onClick={() => setPage(shown.page - 1)}>
-                      ‹
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--small"
-                      aria-label={t.signIn.devicesOlder}
-                      title={t.signIn.devicesOlder}
-                      disabled={shown.page === shown.pages - 1}
-                      onClick={() => setPage(shown.page + 1)}
-                    >
-                      ›
-                    </button>
-                  </span>
-                </nav>
+                <Pager label={t.signIn.devices} text={t.signIn.devicesPage(shown.page + 1, shown.pages)} page={shown.page} last={shown.page === shown.pages - 1} onPage={setPage} />
               )}
               <FoldRows
                 className="sign-ins"
