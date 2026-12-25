@@ -27,16 +27,20 @@ with own as (
   join reqs r on r.message_id = t.message_id
   where t.kept or t.name in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
   group by r.session_id
-), said as (
-  select r.session_id, min(r.n) as note_n
+), notes as materialized (
+  -- Found before the join with the requests: joined in one step, each request was compared with every note (BTN-2432).
+  select a.session_id, a.event->'message'->>'id' as message_id
   from session_activity a
-  join reqs r on r.session_id = a.session_id and r.message_id = a.event->'message'->>'id'
   where a.event->>'type' = 'assistant' and jsonb_typeof(a.event->'message'->'content') = 'array'
     and exists (
       select 1 from jsonb_array_elements(a.event->'message'->'content') b
       where b->>'type' = 'text'
         and (b->>'note' = 'true' or b->>'text' ~* '^(status:.*?)?(#{1,6} ?|[*_]{1,3})Handoff note([^a-z]|$)')
     )
+), said as (
+  select r.session_id, min(r.n) as note_n
+  from notes a
+  join reqs r on r.session_id = a.session_id and r.message_id = a.message_id
   group by r.session_id
 ), per as (
   select o.session_id, o.key, o.handed,

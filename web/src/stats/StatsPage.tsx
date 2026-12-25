@@ -79,13 +79,15 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
   const periodKey = waitsHistory ? null : JSON.stringify(query) + visibilityKey
   const periodLoaded = useStatsAnswer(periodKey, () => statsPeriod(query))
   const period = loadedData(periodLoaded)
-  const stepsLoaded = useStatsAnswer(periodKey, () => statsSteps(query))
-  const checkpoints = loadedData(useStatsAnswer('checkpoints', statsCheckpoints))
+  // The top of the page has the database to itself; the sections below are read after it (BTN-2432).
+  const topRead = historyLoaded !== null && periodLoaded !== null
+  const stepsLoaded = useStatsAnswer(topRead && !isStale(periodLoaded, periodKey) ? periodKey : null, () => statsSteps(query))
+  const checkpoints = loadedData(useStatsAnswer(topRead ? 'checkpoints' : null, statsCheckpoints))
   const step = view.step ?? autoStep(range)
   const [picked, setPicked] = useState<string[]>([])
   const rulesQuery: RulesQuery = { ...filter, projects: view.projects, kinds: view.kinds, purposes: view.purposes, places: view.places }
   const rulesKey = JSON.stringify(rulesQuery) + visibilityKey
-  const rulesLoaded = useStatsAnswer(rulesKey, () => statsRules(rulesQuery))
+  const rulesLoaded = useStatsAnswer(topRead ? rulesKey : null, () => statsRules(rulesQuery))
   const folds = useFolds()
   const fold = (id: Fold): FoldControl => ({ open: folds.open.includes(id), onToggle: (on) => folds.setFold(id, on) })
   const rules = loadedData(rulesLoaded)

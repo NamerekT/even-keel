@@ -6,7 +6,7 @@ import { mapCalibration, type Calibration } from './calibration.js'
 import { SharesRefresh, type SharesRefreshOptions } from './shares-refresh.js'
 import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
 import { CHECKPOINT } from './checkpoint-sql.js'
-import { AGENT_MISS, CHATS, ENTRYPOINTS, MODELS, STUCK, TASKS, TOTALS, WEEKS, agentRequests } from './period-sql.js'
+import { AGENT_MISS, PERIOD_PARTS, agentRequests, type PeriodParts } from './period-sql.js'
 import { folderGroups, placeKey, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
 import type { ArchivedRow } from '../logbook/archive.js'
@@ -22,6 +22,8 @@ import type { StatsConfig } from '../state.js'
 import type { CompareQuery, CompareSettings, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './rules.js'
 
 const CACHE_MS = 60_000
+/** Medians over the whole history move slowly, take seconds to read, and the hook of every session asks for them (BTN-2432). */
+const CHECKPOINT_CACHE_MS = 10 * 60_000
 /** How long the stored attribution's mark is trusted before it is read again (BTN-2039). */
 const MARK_MS = 10_000
 /** How long the hook's checkpoint waits for Tally before it answers with the last measures read (BTN-1634). */
@@ -50,20 +52,24 @@ export function readerPool(settings: ReaderSettings, Base: typeof pg.Client = pg
   return new pg.Pool({ ...settings, Client: Client as unknown as new () => pg.ClientBase, max: POOL_SIZE, connectionTimeoutMillis: QUEUE_MS, statement_timeout: STATEMENT_MS, idleTimeoutMillis: 60_000 })
 }
 
-const HISTORY = `${BASE}, local as (
-  select b.*, (b.at at time zone $3::text)::date as day from base b
+// Summed per session and day first: a session counts on its first day in the project, and finding that day among the
+// responses themselves sorted all of them (BTN-2432).
+const HISTORY = `${BASE}, sums as materialized (
+  select (b.at at time zone $3::text)::date as day, b.project, b.session_id, sum(b.cost) as cost, sum(sv.share) as share
+  from base b
+  left join seven sv on sv.message_id = b.message_id
+  group by 1, 2, 3
 ), firsts as (
   select day, project, count(*) as sessions
-  from (select distinct on (session_id, project) session_id, project, day from local order by session_id, project, at) f
+  from (select min(day) as day, project from sums group by session_id, project) f
   group by day, project
 )
-select to_char(l.day, 'YYYY-MM-DD') as day, l.project, coalesce(sum(l.cost), 0) as cost, sum(sv.share) as limit_share,
+select to_char(s.day, 'YYYY-MM-DD') as day, s.project, coalesce(sum(s.cost), 0) as cost, sum(s.share) as limit_share,
   coalesce(max(f.sessions), 0) as sessions
-from local l
-left join seven sv on sv.message_id = l.message_id
-left join firsts f on f.day = l.day and f.project = l.project
-group by l.day, l.project
-order by l.day, l.project`
+from sums s
+left join firsts f on f.day = s.day and f.project = s.project
+group by s.day, s.project
+order by s.day, s.project`
 
 const ACCOUNTS = `select distinct account from messages order by account`
 
@@ -293,14 +299,14 @@ export class StatsReader {
     return this.cached(key, async (pool) => {
       const extra = [query.from, query.to, query.projects]
       const plain = (sql: string, params: unknown[]) => pool.query<Row>(sql, params).then((result) => result.rows)
-      const [[totals, models, entrypoints, tasks, chats, weeks, stuck], coverage, windows, machines] = await Promise.all([
-        Promise.all([TOTALS, MODELS, ENTRYPOINTS, TASKS, CHATS, WEEKS, STUCK].map((sql) => this.query(pool, sql, query, extra))),
+      const [[parts], coverage, windows, machines] = await Promise.all([
+        this.query(pool, PERIOD_PARTS, query, extra) as Promise<unknown> as Promise<PeriodParts[]>,
         plain(COVERAGE, [query.tz, query.account]),
         plain(WINDOWS, [query.tz, query.account, query.from, query.to]),
         this.machinesIn(pool, query),
       ])
-      const rows = { totals: totals!, coverage, windows, models: models!, entrypoints: entrypoints!, tasks: tasks!, chats: chats!, weeks: weeks!, stuck: stuck! }
-      return { ...mapPeriod(query, rows, new Date()), machines }
+      const stuck = parts!.stuck.map((row) => ({ ...row, from_at: new Date(String(row.from_at)), to_at: new Date(String(row.to_at)) }))
+      return { ...mapPeriod(query, { ...parts!, stuck, coverage, windows }, new Date()), machines }
     })
   }
 
@@ -380,7 +386,7 @@ export class StatsReader {
           },
         ]),
       )
-    })
+    }, CHECKPOINT_CACHE_MS)
   }
 
   /** The spend in dollars of today and of 30 days by account folder key, for the accounts panel; an API account pays it from its key. */
@@ -525,7 +531,7 @@ export class StatsReader {
     return groups
   }
 
-  private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>): Promise<StatsAnswer<T>> {
+  private cached<T>(key: string, read: (pool: pg.Pool) => Promise<T>, keepMs = CACHE_MS): Promise<StatsAnswer<T>> {
     key = `${JSON.stringify([this.projects(), this.elsewhere(), this.statsConfig(), this.testProjects()])}|${key}`
     const now = Date.now()
     for (const [each, entry] of this.cache) if (now >= entry.until) this.cache.delete(each)
@@ -539,7 +545,7 @@ export class StatsReader {
       // A reader moved meanwhile (`setReader`) dropped this read: its answer is of the old database.
       if (this.flying.get(key) !== answer) return
       this.flying.delete(key)
-      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : CACHE_MS), answer: done })
+      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : keepMs), answer: done })
     })
     return answer
   }
