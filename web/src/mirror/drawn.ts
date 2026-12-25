@@ -233,6 +233,9 @@ export class Drawn {
       return false
     }
     if (type === CHANGE && (source === Source.pointer || source === Source.media)) return false
+    // The page's root may be empty still, and the library makes one only for what is in it: it would lose the styles.
+    const wears = type === CHANGE && source === Source.adopted ? this.mirror.getNode(id!) : null
+    if (isElement(wears) && !wears.shadowRoot) wears.attachShadow({ mode: 'open' })
     const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
     for (const { node } of added) if (node.type === DOCUMENT) this.forget(node.id)
     this.insides.getCastFn(event, true)()
