@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, stat } from 'node:fs/promises'
 import { type AccountHome } from '../account/homes.js'
 import { accountAt } from '../account/ledger.js'
@@ -401,10 +402,12 @@ export function wireWorks(ctx: MachineContext): TaskWorks {
   const caches = new Map<string, FolderCache>()
   const cacheOf = (project: string) => caches.get(project) ?? caches.set(project, new FolderCache()).get(project)!
   return new TaskWorks({
-    read: async (project) =>
-      isPlain(ctx.configStore.current, project)
-        ? { works: {}, diffs: {} }
-        : worksOf(ctx.git, ctx.configStore.current.projects[project]!, ctx.branchOf(project), ctx.brief.tasksOf(project), cacheOf(project)),
+    read: async (project) => {
+      const repo = ctx.configStore.current.projects[project]!
+      // A folder not on this disk holds no work: the project lives on another machine (BTN-2466).
+      if (isPlain(ctx.configStore.current, project) || !existsSync(repo)) return { works: {}, diffs: {} }
+      return worksOf(ctx.git, repo, ctx.branchOf(project), ctx.brief.tasksOf(project), cacheOf(project))
+    },
     ttlMs: ctx.WORK_TTL_MS,
     now: () => Date.now(),
     activity: (task) => {

@@ -147,7 +147,7 @@ export class FakeNetwork {
     // `pooledCommands` (BTN-1553): the laptop runs its own commands after a green main, the desktop none.
     const desktop: PoolMachine = { id: 'machine-2', name: 'Example desktop', own: false, online: true, folder: `D:/Projects/${folderName(this.repoOf(project))}`, enabled: true, settings: { afterGreenOff: true }, afterGreen: [] }
     const commands: PoolMachine = { ...laptop, settings: { afterGreen: OWN_AFTER_GREEN } }
-    const rows = this.pools.get(project) ?? (this.mode === 'pooledCommands' ? [own, commands, desktop] : this.pooled ? [own, laptop] : [own])
+    const rows = this.pools.get(project) ?? (this.mode === 'homeAway' ? [{ ...own, enabled: false }, laptop] : this.mode === 'pooledCommands' ? [own, commands, desktop] : this.pooled ? [own, laptop] : [own])
     this.pools.set(project, rows)
     return rows
   }
@@ -176,7 +176,14 @@ export class FakeNetwork {
         return { id: machine.id, name: machine.name, own: false, online: machine.online, folder: `${root}/${folderName(this.repoOf(project))}`, root, ...(roots !== undefined && { roots }) }
       })
     const rows = machines.map((row) => ({ ...row, afterGreen: row.settings.afterGreenOff === true ? [] : (row.settings.afterGreen ?? FAKE_COMMANDS.afterGreen) }))
-    return { machines: rows, others, servers: FAKE_SERVERS, commands: FAKE_COMMANDS }
+    const home = this.homeOf(project)
+    return { machines: rows, others, servers: FAKE_SERVERS, commands: FAKE_COMMANDS, ...(home !== undefined && { home }) }
+  }
+
+  /** `?machines=homeAway` (BTN-2466): the hub has no folder of any project, the laptop has them. */
+  private homeOf(project: string): ProjectPool['home'] {
+    const laptop = this.mode === 'homeAway' ? this.rows(project).find((row) => !row.own) : undefined
+    return laptop && { id: laptop.id, name: laptop.name, folder: laptop.folder }
   }
 
   /** Tells the page's machine readers to read again, as a machine's new snapshot does. */
@@ -424,6 +431,8 @@ export class FakeNetwork {
     }
     if (name === 'machines/enable') {
       const project = String(body.project)
+      const home = this.homeOf(project)
+      if (home !== undefined && body.machine === OWN && body.enabled === true) throw fail('pool.addRemoteFirst', { name: home.name, repo: this.repoOf(project) })
       this.pools.set(project, this.rows(project).map((row) => (row.id === body.machine ? { ...row, enabled: body.enabled === true } : row)))
       this.changed()
       return true

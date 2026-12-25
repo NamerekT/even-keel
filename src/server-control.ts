@@ -220,8 +220,11 @@ export interface SettingsControl {
   check(draft: ProjectDraft, options: { tracker: boolean }): Promise<ProjectCheck>
   /** Claude Code's trust in the project's checkout as the Claude account folder `account` (blank — the project's own) sees it. */
   trust(project: string, account: string | null): Promise<ProjectTrust>
-  /** The main checkout's branches for the main branch field; reading them notes a checkout moved by hand (BTN-754). */
-  branches(project: string): Promise<RepoBranches>
+  /**
+   * The main checkout's branches for the main branch field; reading them notes a checkout moved by hand (BTN-754).
+   * `null` — the hub has no folder of the project (BTN-2466).
+   */
+  branches(project: string): Promise<RepoBranches | null>
   /**
    * "Make it the main branch": the checkout's branch becomes the project's, git is not touched; of a `machine`
    * elsewhere, the branch its folder stands on is saved as a new one (BTN-1567).

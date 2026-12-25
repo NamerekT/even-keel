@@ -7,6 +7,7 @@ export const poolEn: Messages['pool'] = {
   own: 'this machine',
   offline: 'off the link',
   folder: 'Folder',
+  noFolder: (name) => `None here: the project's repository is only on ${name}.`,
   afterGreen: 'After a green main',
   afterGreenProjects: "the project's commands",
   afterGreenProject: "The project's commands after a green main: the machine runs them in its clone once it has the green commit there.",

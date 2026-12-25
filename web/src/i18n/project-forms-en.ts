@@ -514,6 +514,12 @@ export const settingsEN: Messages['settings'] = {
     off: 'off',
     repo: 'Repository',
     repoHint: "Path to the project's main checkout.",
+    repoAway: {
+      hint: "The project's folder on its main machine. The hub's own machine has none, so the project's tasks do not run on it.",
+      open: "Use a folder on the hub's machine",
+      here: "Folder on the hub's machine",
+      hereHint: 'There is no folder at this path yet. Clone the project into it, or name the folder of a clone you already have.',
+    },
     plain: {
       section: 'Folder',
       mode: 'How tasks work',

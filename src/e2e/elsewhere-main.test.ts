@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BuiltinStore } from '../builtin/store.js'
 import type { StepJob } from '../jobs/model.js'
+import type { ProjectPool } from '../link/view.js'
 import { commitAndMerge } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
@@ -112,5 +113,21 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     await run.until(() => git(solo, 'worktree', 'list').split('\n').length === 1, `the worktree removed: ${git(solo, 'worktree', 'list')}`, { limitMs: 5 * 60_000 })
     expect(lane()?.error ?? null).toBeNull()
     expect(run.log.join('\n')).not.toMatch(/chain: \S+ paused/)
+
+    // The hub has no folder of it (BTN-2466): it is not turned on, its settings name the machine's folder, git is not asked.
+    const own = run.service.machineLink.own()
+    const pool = () => run.answer<ProjectPool>('machines/pool', { project })
+    const name = (await pool()).machines.find((each) => each.id === machine)!.name
+    expect((await pool()).home).toEqual({ id: machine, name, folder: solo })
+    expect(await run.refused('machines/enable', { project, machine: own, enabled: true })).toEqual({ code: 'pool.addRemoteFirst', params: { name, repo: hubFolder } })
+    expect((await pool()).machines.find((each) => each.id === own)?.enabled).toBe(false)
+    expect(await run.answer('project/branches', { project })).toBeNull()
+    expect(run.log.join('\n')).not.toMatch(/were not read/)
+
+    // A clone made in its place is a folder of the hub's like any other.
+    git(elsewhere.root, 'clone', '-q', solo, hubFolder)
+    expect((await pool()).home).toBeUndefined()
+    await run.post('machines/enable', { project, machine: own, enabled: true })
+    expect(await run.answer('project/branches', { project })).toMatchObject({ current: 'main' })
   })
 })

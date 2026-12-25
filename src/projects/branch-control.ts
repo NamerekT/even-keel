@@ -29,6 +29,8 @@ export interface BranchControlDeps {
   branch(project: string): string
   /** The project's key, which the config's refusal of a branch is placed by. */
   key(project: string): string
+  /** The hub has no folder of the project: it lives on a machine elsewhere (`MachineNetwork.homeOf`, BTN-2466); absent — it has. */
+  elsewhere?(project: string): boolean
   /** A task of the project is in hand or one of its sessions is mid-turn: the branch the chain merges into must hold. */
   busy(project: string): boolean
   /** Writes the project's `branch` key alone. */
@@ -73,8 +75,9 @@ export class BranchControl {
     return current !== undefined && current !== this.deps.branch(project)
   }
 
-  /** The checkout's branches for the settings' field; reading them notes the drift. */
-  async branches(project: string): Promise<RepoBranches> {
+  /** The checkout's branches for the settings' field; reading them notes the drift. `null` — the hub has no folder of the project. */
+  async branches(project: string): Promise<RepoBranches | null> {
+    if (this.deps.elsewhere?.(project) === true) return null
     const read = await readBranches(this.deps.git, this.repoOf(project))
     if (read === null) throw fail('branch.noRepo', { project })
     this.note(project, read.current)
@@ -124,7 +127,7 @@ export class BranchControl {
       console.log(`page: the main branch of ${project} is now ${current}, the branch its folder on machine ${machine} stands on`)
       return
     }
-    const { current } = await this.branches(project)
+    const current = (await this.branches(project))?.current ?? null
     if (current === null) throw fail('branch.noRepo', { project })
     this.deps.write(project, current)
     this.note(project, current, current)

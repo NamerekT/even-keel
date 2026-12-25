@@ -6,6 +6,7 @@ export const poolRu = {
   own: 'эта машина',
   offline: 'не на связи',
   folder: 'Папка',
+  noFolder: (name: string) => `Здесь её нет: репозиторий проекта есть только на ${name}.`,
   afterGreen: 'После зелёного main',
   afterGreenProjects: 'команды проекта',
   afterGreenProject: 'Команды проекта после зелёного main: машина выполняет их в своём клоне, подтянув в него зелёный коммит.',

@@ -67,6 +67,7 @@ export async function pool(host: NetworkHost, project: string): Promise<ProjectP
   const settings = host.options.projectSettings?.(project)
   const folderIn = (record: MachineRecord, folder: string | null) => (record.id === own ? repo : host.folderOf(project, folder, record.about?.root ?? null) ?? null)
   const online = (record: MachineRecord) => record.id === own || host.hub.connected(record.id)
+  const home = host.homeOf(project)
   return {
     machines: rows.flatMap((row) => {
       const record = records.find((each) => each.id === row.machine_id)
@@ -88,6 +89,7 @@ export async function pool(host: NetworkHost, project: string): Promise<ProjectP
       })),
     servers: host.options.servers?.(project) ?? [],
     ...(settings !== undefined && { commands: { beforeStart: settings.beforeStart, check: settings.check, afterGreen: settings.afterGreen } }),
+    ...(home !== undefined && { home }),
   }
 }
 
@@ -151,11 +153,15 @@ export async function markAfterGreen(host: NetworkHost, project: string, machine
 
 /**
  * Turns the machine's taking of the project's tasks on or off; a task it holds goes on either way. The own machine
- * is put into the pool by this alone: its folder is the project's repository, checked when the project was added.
+ * is put into the pool by this alone: its folder is the project's repository, checked when the project was added. It is
+ * not turned on in a project it has no folder of (`homeOf`, BTN-2466).
  */
 export async function setEnabled(host: NetworkHost, project: string, machine: string, enabled: boolean): Promise<void> {
-  if (host.options.repoOf(project) === undefined) throw fail('machines.unknownProject', {})
+  const repo = host.options.repoOf(project)
+  if (repo === undefined) throw fail('machines.unknownProject', {})
   if (machine === host.options.own()) {
+    const home = enabled ? host.homeOf(project) : undefined
+    if (home !== undefined) throw fail('pool.addRemoteFirst', { name: home.name, repo })
     await host.options.db.query(
       'insert into project_machines (project_id, machine_id, enabled) values ($1, $2, $3) on conflict (project_id, machine_id) do update set enabled = $3',
       [project, machine, enabled],

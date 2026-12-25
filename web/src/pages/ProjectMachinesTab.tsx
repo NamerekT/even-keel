@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { EvenKeelState, ProjectPool } from '../../../src/state.js'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { machinePath } from '../machineColor.js'
 import { severalMachines } from '../machineView.js'
-import { CommandBlock } from '../ui/blocks.js'
+import { Band, CommandBlock } from '../ui/blocks.js'
 import { Loading } from '../ui/Loader.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -99,7 +99,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
   // The switch is the tracker's to offer: one that keeps no components has nothing to split the lanes by.
   const { vocabularies } = useVocabularies([project])
   const components = vocabularies.some((each) => (each.components?.length ?? 0) > 0) || on('componentLanes')
-  const { send } = useCommand()
+  const { send, failure } = useCommand()
   const [connecting, setConnecting] = useState(false)
   const job = state?.jobs?.find((each) => each.kind === 'machine' && each.project === project)
   const done = job?.done === true
@@ -125,6 +125,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
               const drift = state?.machineDrift?.[project]?.[machine.id]
               return drift === undefined ? [] : [<BranchDriftBand key={`drift:${machine.id}`} project={project} drift={drift} machine={machine.id} lead={machine.name} />]
             })}
+            {failure !== null && <Band tone="error">{say(failure)}</Band>}
             {pool.machines.length > 0 && (
               <ul className="pool">
                 {pool.machines.map((machine) => (
@@ -154,11 +155,15 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
                     <dl className="pool__facts">
                       {state !== null && !machine.own && <PoolLaunch state={state} machine={machine.id} project={project} />}
                       <PoolFact label={t.pool.folder}>
-                        <dd>
-                          <Tipped tip={machine.folder} align="start" className="pool__folder">
-                            <bdi dir="ltr">{machine.folder}</bdi>
-                          </Tipped>
-                        </dd>
+                        {machine.own && pool.home !== undefined ? (
+                          <dd className="pool__muted">{t.pool.noFolder(pool.home.name)}</dd>
+                        ) : (
+                          <dd>
+                            <Tipped tip={machine.folder} align="start" className="pool__folder">
+                              <bdi dir="ltr">{machine.folder}</bdi>
+                            </Tipped>
+                          </dd>
+                        )}
                       </PoolFact>
                       {machine.settings.afterGreenOff === true ? (
                         <AfterGreen commands={[]} own off />

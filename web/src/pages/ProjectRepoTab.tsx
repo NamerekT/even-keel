@@ -1,11 +1,17 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
 import type { BranchDrift, ConfigView, EvenKeelState, ProjectForm, RepoBranches } from '../../../src/state.js'
 import { sayAtField, t } from '../i18n/index.js'
+import { machinePath } from '../machineColor.js'
 import { PROJECT_SLOTS, projectLabel } from '../state.js'
 import { CommandBlock } from '../ui/blocks.js'
+import { Fold } from '../ui/Fold.js'
+import { MachineMark } from '../ui/MachineIcon.js'
 import { seriesStyle } from '../ui/series.js'
 import { BadgeButton } from './BadgeButton.js'
 import { BranchDriftBand, BranchField, branchStrip } from './BranchField.js'
 import { GitOnSection } from './GitSwitch.js'
+import { poolShown, usePool } from './ProjectMachinesTab.js'
 import { ProjectName } from './ProjectName.js'
 import { ProjectRemove } from './ProjectRemove.js'
 import type { PanelFields } from './projectSettingsFields.js'
@@ -43,7 +49,7 @@ export function ProjectRepoTab({
   return (
     <>
       <Section title={t.settings.sections.repository}>
-        {input('repo', t.settings.repo, t.settings.repoHint)}
+        {poolShown(state) ? <RepoField fields={fields} project={project} form={form} /> : input('repo', t.settings.repo, t.settings.repoHint)}
         <Field
           className={marks.box('branch')}
           label={t.settings.branch}
@@ -102,6 +108,31 @@ export function ProjectRepoTab({
       <BadgeButton project={project} badge={form.badge} />
       <ProjectRemove project={project} />
     </>
+  )
+}
+
+/**
+ * The project's folder where the hub has machines elsewhere: of a project the hub has no folder of (BTN-2466), the
+ * folder on its main machine, the hub's own path under a fold.
+ */
+function RepoField({ fields, project, form }: { fields: PanelFields; project: string; form: ProjectForm }) {
+  const { text, errorOf, input } = fields
+  const home = usePool(project).pool?.home
+  const [open, setOpen] = useState(false)
+  if (home === undefined) return input('repo', t.settings.repo, t.settings.repoHint)
+  const texts = t.settings.repoAway
+  return (
+    <div className="settings__field">
+      <FieldHead label={t.settings.repo} hint={texts.hint} />
+      <Link to={machinePath(home.id)} className="pool__link">
+        <MachineMark id={home.id} />
+        <span className="pool__label">{home.name}</span>
+      </Link>
+      <CommandBlock command={home.folder} copyLabel={t.common.copyPath} />
+      <Fold summary={texts.open} open={open || text('repo') !== form.repo || errorOf('repo') !== null} onOpenChange={setOpen}>
+        {input('repo', texts.here, texts.hereHint)}
+      </Fold>
+    </div>
   )
 }
 
