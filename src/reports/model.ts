@@ -186,3 +186,7 @@ export const REPORT_ROWS = 7
 
 /** The page's parameter that opens reports over a project: their ids by commas, one a project. */
 export const REPORT_PARAM = 'report'
+
+/** A report's id names its project: one notification opens the reports of several, and its address holds only their ids. */
+export const reportId = (project: string, unique: string): string => `${project}.${unique}`
+export const projectOfReport = (id: string): string => id.slice(0, Math.max(0, id.lastIndexOf('.')))

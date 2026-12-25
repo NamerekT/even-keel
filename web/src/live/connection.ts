@@ -54,6 +54,8 @@ export interface LiveSource {
   onMachines(listener: () => void): () => void
   /** Calls `listener` each time the signed-in devices or the device invitations changed (BTN-1655), and after a rest as `onMachines`; returns the unsubscribe. */
   onDevices(listener: () => void): () => void
+  /** Calls `listener` each time a project got a report or a report got numbers it lacked (BTN-2430), and after a rest as `onMachines`; returns the unsubscribe. */
+  onReports(listener: () => void): () => void
   /** The checkpoint thresholds of a session the chain started; `null` — it started none. */
   checkpoint(sessionId: string): Promise<SessionCheckpoint | null>
   /** The address of picture `index` of the result of call `tool`, for an image line of the transcript. */
@@ -149,6 +151,7 @@ export class LiveConnection implements LiveSource {
   private readonly transcriptListeners = new Map<string, Set<() => void>>()
   private readonly machineListeners = new Set<() => void>()
   private readonly deviceListeners = new Set<() => void>()
+  private readonly reportListeners = new Set<() => void>()
   /** `null` before the start, after `stop` and while a phone's page rests in the background. */
   private stream: EventStream | null = null
   /** When a phone's page went to the background; `null` — it is in view, or on a computer. */
@@ -285,6 +288,11 @@ export class LiveConnection implements LiveSource {
     return () => this.deviceListeners.delete(listener)
   }
 
+  onReports(listener: () => void): () => void {
+    this.reportListeners.add(listener)
+    return () => this.reportListeners.delete(listener)
+  }
+
   checkpoint(sessionId: string): Promise<SessionCheckpoint | null> {
     return this.deps.fetchCheckpoint(sessionId)
   }
@@ -411,7 +419,7 @@ export class LiveConnection implements LiveSource {
       this.settle(Infinity)
       if (!this.missed) return
       this.missed = false
-      for (const listener of [...this.machineListeners, ...this.deviceListeners]) listener()
+      for (const listener of [...this.machineListeners, ...this.deviceListeners, ...this.reportListeners]) listener()
     })
     stream.addEventListener('stateBuilt', (event) => {
       if (stream !== this.stream) return
@@ -443,6 +451,10 @@ export class LiveConnection implements LiveSource {
     stream.addEventListener('devices', () => {
       if (stream !== this.stream) return
       for (const listener of this.deviceListeners) listener()
+    })
+    stream.addEventListener('reports', () => {
+      if (stream !== this.stream) return
+      for (const listener of this.reportListeners) listener()
     })
     stream.addEventListener('ping', () => {
       if (stream !== this.stream) return

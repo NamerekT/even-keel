@@ -2,7 +2,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openDatabase } from '../storage/database.js'
 import { coversDate } from './find.js'
-import type { ReportData, ReportKind } from './model.js'
+import { projectOfReport, type ReportData, type ReportKind } from './model.js'
 import { ReportStore } from './store.js'
 
 const DAY = 24 * 60 * 60_000
@@ -36,6 +36,7 @@ describe('ReportStore', { timeout: 30_000 }, () => {
   it('lists the last seven and how many there are, a week above the day it ends with', async () => {
     const { rows, total } = await store.list('abc')
     expect(total).toBe(101)
+    expect(new Set(rows.map(({ id }) => projectOfReport(id)))).toEqual(new Set(['abc']))
     expect(rows.map(({ kind, to, done, waits }) => [kind, to.slice(5, 10), done, waits])).toEqual([
       ['day', '12-24', 1, null],
       ['day', '12-23', 1, null],

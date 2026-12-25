@@ -5,7 +5,7 @@ import type { Arrival } from './schedule.js'
 import { coversDate, isTaskKey } from './find.js'
 import type { LimitSample } from './limits.js'
 import type { Report, ReportData, ReportKind, ReportList, ReportPage, ReportPageQuery, ReportRow } from './model.js'
-import { REPORT_ROWS } from './model.js'
+import { REPORT_ROWS, reportId } from './model.js'
 
 /** The rows a page of the archive brings. */
 const PAGE_ROWS = 40
@@ -206,7 +206,7 @@ export class ReportStore {
     await this.db.query(
       `insert into reports (id, project_id, kind, from_ms, to_ms, zone, made_at, data) values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (project_id, kind, from_ms, to_ms) do nothing`,
-      [randomUUID(), project, kind, from, to, zone, madeAt, JSON.stringify(data)],
+      [reportId(project, randomUUID()), project, kind, from, to, zone, madeAt, JSON.stringify(data)],
     )
   }
 
