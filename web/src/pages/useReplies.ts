@@ -6,6 +6,7 @@ import { quoteBlock } from './chatQuote.js'
 import type { ChatTab } from './chatTabs.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { dictated, placeAt } from './dictation.js'
+import { canReopen } from './openedFiles.js'
 import { placeOf } from './quotePlace.js'
 import { isBeside, isPlace, newBlockId, numbersOf, type BesideBlock, type ReplyBlock, type TextBlock } from './replyBlocks.js'
 import type { Selected } from './SelectionReply.js'
@@ -123,8 +124,10 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
   const openAgain = (block: ReplyBlock) => set({ block, reply: block.reply, saved: block.reply, keep: onKeep })
   const toPlace = async (block: BesideBlock) => {
     const way = going.current
-    if (places !== null && places.whereIs(block)?.seen !== true) {
-      if (places.tabOf(block) === null) openTab(tabFor(block))
+    const tab = tabFor(block)
+    // A closed tab of a file from the device took the file with it.
+    if (places !== null && places.whereIs(block)?.seen !== true && (places.tabOf(block) !== null || canReopen(tab))) {
+      if (places.tabOf(block) === null) openTab(tab)
       await places.arrive(block)
       if (going.current !== way) return
     }

@@ -27,7 +27,7 @@ import { lockReason } from './composerLock.js'
 import { useAcceptClosed } from './acceptClosed.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { ComposerBox } from './ComposerBox.js'
-import { useChatDraft, type DraftOwner } from './useChatDraft.js'
+import { useChatDraft, type Attached, type DraftOwner } from './useChatDraft.js'
 import { encoded } from './fileCopy.js'
 import { ColdReplyDialog } from './ColdReplyDialog.js'
 import { coldReply } from './coldReply.js'
@@ -42,7 +42,7 @@ const SENT_HOLD_MS = 90_000
 
 /** What the chat window hands the composer: files dropped anywhere on it. */
 export interface ComposerHandle {
-  attach: (files: File[]) => void
+  attach: (files: File[]) => Promise<Attached>
   /** "Accept as answer" from the menu of the last message: sent as from the banner, its refusal shown over the field. */
   accept?: () => void
   /** A Markdown quote of text selected in the feed goes into the field (BTN-2028); absent while the field is not shown. */
@@ -145,9 +145,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
       if (message.trim() === '') setText(ownWords(restore.text))
     }
   }, [restore, message, setText])
-  const attach = (more: File[]) => {
-    if (!accept.sending) void draft.attach(more)
-  }
+  const attach = async (more: File[]): Promise<Attached> => (accept.sending ? { added: [], unread: [] } : draft.attach(more))
   const sent = useHold(holdKey(session), SENT_HOLD_MS)
   // A closed task takes nothing more: what a message asks would land in the worktree of a merged task (BTN-558).
   const midTurn = !closed && session.lamp === 'working' && mail?.listens === true
@@ -174,7 +172,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const submit = async (renew = false, given?: AskAnswers, fixed?: string) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
     const keep = asking || fixed !== undefined
-    const note = openTabNote(`${chat} ${session.sessionId}`, tabOnView(), renew)
+    const note = openTabNote(`${chat} ${session.sessionId}`, tabOnView(files), renew)
     // The reply's card stands in the feed before the server answers, so the question's panel and card never come back
     // in between; on `renew` the window shows the handover with the message instead (BTN-1281), and a kept answer stands
     // over the field, not in the feed: the session has not got it (BTN-2187).
@@ -335,7 +333,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
           rows={ask?.permission === undefined ? 2 : 1}
           onText={setText}
           onFiles={setFiles}
-          onAttach={attach}
+          onAttach={(more) => void attach(more)}
           sendOff={sendOff}
           busy={sending}
           reason={reason}

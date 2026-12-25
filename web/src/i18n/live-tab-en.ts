@@ -4,7 +4,7 @@ const named = (verb: string) => (name: string | null) => (name === null ? verb :
 
 /** The live tab of the browser beside the chat (BTN-2221). */
 export const liveTabEn = {
-  add: 'New browser tab',
+  add: 'Open a site or a file',
   untitled: 'New tab',
   rename: 'The name of the tab',
   renameTip: 'A double click renames the tab',

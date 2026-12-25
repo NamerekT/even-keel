@@ -178,6 +178,6 @@ function distinguish(items: Media[], paths: (string | undefined)[]): Media[] {
  * The name a sent file had when chosen: the inbox saves a taken name as `name (2)` (`freeName`), and the send names the
  * chosen file while the transcript names the saved one (BTN-1904).
  */
-const chosenName = (name: string): string => name.replace(/(?: \(\d+\))+(?=\.[^.]+$|$)/, '')
+export const chosenName = (name: string): string => name.replace(/(?: \(\d+\))+(?=\.[^.]+$|$)/, '')
 
 const sentKey = (name: string): string => `sent:${chosenName(name).toLowerCase()}`

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { PackagesView } from '../../../src/state.js'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
 
 /** Even Keel's own plugin that gives the sessions a browser (`docs/browser.md`). */
@@ -16,6 +16,25 @@ export function browserPackage(view: PackagesView | undefined, project: string |
   const cell = view.projects[project]?.cells[name]
   if (cell === undefined || view.packages.find((each) => each.name === name)?.removed !== false) return null
   return { name, enabled: cell.enabled }
+}
+
+/** Why the machine has no browser that starts; the notices themselves are worded for the list of packages. */
+export function engineDetail(cause: Notice | undefined): string | undefined {
+  const words = t.session.chat.live.engine
+  switch (cause?.code) {
+    // `installing` is what the button says already.
+    case undefined:
+    case 'browser.installing':
+      return undefined
+    case 'browser.offline':
+      return words.offline
+    case 'browser.installFailed':
+      return words.failed
+    case 'browser.noLibraries':
+      return words.libraries(cause.params.library, cause.params.command)
+    default:
+      return say(cause!)
+  }
 }
 
 /**

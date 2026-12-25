@@ -15,6 +15,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { useConsentShown, useTabAsks } from './consentPlace.js'
 import { ConsentSpot } from './ConsentSpot.js'
+import { engineDetail } from './browserOffer.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
 import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile } from './FileTab.js'
@@ -388,25 +389,6 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       </div>
     </TabFrame>
   )
-}
-
-/** Why the machine has no browser that starts; the notices themselves are worded for the list of packages. */
-function engineDetail(cause: Notice | undefined): string | undefined {
-  const words = t.session.chat.live.engine
-  switch (cause?.code) {
-    // `installing` is what the button says already.
-    case undefined:
-    case 'browser.installing':
-      return undefined
-    case 'browser.offline':
-      return words.offline
-    case 'browser.installFailed':
-      return words.failed
-    case 'browser.noLibraries':
-      return words.libraries(cause.params.library, cause.params.command)
-    default:
-      return say(cause!)
-  }
 }
 
 interface ToolsProps {

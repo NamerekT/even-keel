@@ -63,6 +63,7 @@ function suggestionsOf(typed: string): PagePicker | null {
 const PAGES: Record<string, Partial<PageState>> = {
   live: { driver: 'agent' },
   fromApp: {},
+  start: {},
   idle: {},
   person: { driver: 'person' },
   waits: { driver: 'person', waits: true },
@@ -136,6 +137,9 @@ function popUp(opener: 'agent' | 'person'): void {
   setTabs([...openTabs, tabOf(`popup-${number}`, opener, `order/${number}`)])
 }
 
+/** The addresses given on the start screen, by the names of their tabs (BTN-2382). */
+const asked = new Map<string, string>()
+
 /** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
@@ -154,9 +158,10 @@ export function fakeLiveTab(mode: string, english = false): void {
   let ready = over === undefined
   let downloading = false
   let opened = 0
+  asked.clear()
   const installing = () => new NoticeError(notice('browser.noEngine', {}, { cause: notice('browser.installing', {}) }))
   tabWays.watch = (options) => (ready || options.tab === REPORT ? fakeWatch(mode, options) : refusedWatch(over!, options))
-  tabWays.open = async (_session, { tab, file } = {}) => {
+  tabWays.open = async (_session, { tab, file, url } = {}) => {
     await wait(OPEN_MS)
     if (file !== undefined) {
       if (!ready && lacksEngine) throw downloading ? installing() : new NoticeError(over)
@@ -164,7 +169,9 @@ export function fakeLiveTab(mode: string, english = false): void {
     }
     if (tab === undefined) {
       if (mode === 'old') throw new NoticeError(over!)
-      return `tab-${++opened + 1}`
+      const name = `tab-${++opened + 1}`
+      if (url !== undefined) asked.set(name, URL.canParse(url) && url.includes('//') ? url : `https://${url}/`)
+      return name
     }
     if (!ready && lacksEngine) throw installing()
     ready = true
@@ -228,8 +235,9 @@ function fakePlace({ x, y, area }: Extract<TabInput, { kind: 'point' }>, size: {
 function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onState }: TabWatchOptions): TabWatch {
   // A tab of the person's own is empty in any mode.
   const popup = tab === 'main' ? undefined : openTabs.find(({ name }) => name === tab)
-  const own = tab === 'main' || popup !== undefined ? mode : tab === REPORT ? REPORT : 'empty'
-  let page: PageState = own === REPORT ? REPORT_PAGE : { ...SHOP, ...PAGES[own], ...(popup !== undefined && { url: popup.url, back: false, failed: null }), tabs: openTabs }
+  const url = asked.get(tab)
+  const own = tab === 'main' || popup !== undefined || url !== undefined ? mode : tab === REPORT ? REPORT : 'empty'
+  let page: PageState = own === REPORT ? REPORT_PAGE : { ...SHOP, ...PAGES[own], ...(url !== undefined && { url, back: false }), ...(popup !== undefined && { url: popup.url, back: false, failed: null }), tabs: openTabs }
   let files = FILES[own] ?? NO_FILES
   let size = { width: 800, height: 600 }
   let typed = ''

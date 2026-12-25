@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { MAX_LABEL } from '../../../src/browser/live.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { appTabs } from '../desktop/tabs.js'
+import { formatCombo } from '../hotkeys/combo.js'
+import { useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { t } from '../i18n/index.js'
 import { FileIcon, CloseIcon, ExpandIcon, PhotoIcon, PlusIcon, PrevIcon, ShrinkIcon, SidePanelIcon, StackIcon, StartIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
@@ -11,9 +13,12 @@ import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from
 import { isAppTab, tabId, type ChatTab } from './chatTabs.js'
 import { ConsentPlaces, useConsentPlace } from './consentPlace.js'
 import { useCornerDrag } from './cornerDrag.js'
-import { forgetRefusal, newTab, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
+import { forgetRefusal, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
+import { forgetOpened, isOpened } from './openedFiles.js'
+import { focusStart, PanelStart } from './PanelStart.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
+import { toggleTip } from './TranscriptParts.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
 import { DropZone, TileLiftContext, useTileDrag, type Carry } from './useTileDrag.js'
 
@@ -42,7 +47,7 @@ interface FrameProps extends PanelProps {
 export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: FrameProps) {
   const frame = useRef<HTMLDivElement>(null)
   const { shown, leaving, full, folded, place, active } = panel
-  const there = (shown || leaving) && active !== null
+  const there = (shown || leaving) && (active !== null || panel.starts)
   const covers = shown && narrow
 
   // On a phone the focus goes along: into the panel, and back to the button that opened it.
@@ -83,13 +88,24 @@ export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: 
   )
 }
 
-/** The head's button of the panel; none while there is nothing to show. */
+/** Whether the panel has something to show: its tabs, or its start screen where the person may open some (BTN-2382). */
+const opens = (panel: ChatPanelState): boolean => panel.tabs.length > 0 || panel.starts
+
+/** Opens or shuts the panel by a press or a key; the start screen it brings has the focus in its address. */
+export function togglePanel(panel: ChatPanelState, within: Element | null): void {
+  if (!opens(panel) || panel.full) return
+  panel.show(!panel.shown)
+  if (!panel.shown && panel.active === null) focusStart(within)
+}
+
+/** The head's button of the panel, there whenever the panel has something to show. */
 export function PanelToggle({ panel, narrow }: PanelProps) {
-  if (panel.tabs.length === 0 || panel.full) return null
+  const { current, mac } = useHotkeyLayout()
+  if (!opens(panel) || panel.full) return null
   const label = panel.shown ? t.session.chat.beside.hide : t.session.chat.beside.show
   return (
-    <Tipped inline acts tip={label}>
-      <button type="button" className="icon-button chat__panel-toggle" aria-label={label} aria-pressed={narrow ? undefined : panel.shown} onClick={() => panel.show(!panel.shown)}>
+    <Tipped inline acts tip={narrow ? label : toggleTip(label, formatCombo(current.chatPanel, mac))}>
+      <button type="button" className="icon-button chat__panel-toggle" aria-label={label} aria-pressed={narrow ? undefined : panel.shown} onClick={(event) => togglePanel(panel, event.currentTarget.closest('.transcript__frame'))}>
         <SidePanelIcon />
       </button>
     </Tipped>
@@ -162,16 +178,17 @@ function PanelEdge({ panel: { place, setPlace } }: { panel: ChatPanelState }) {
 
 const percent = (share: number) => String(Math.round(share * 100))
 
-function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { active: ChatTab; carry: Carry | null; onClose: () => void }) {
+function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { active: ChatTab | null; carry: Carry | null; onClose: () => void }) {
   const text = t.session.chat.beside
-  const View = tabViews[active.kind]
-  const id = tabId(active)
+  const View = active === null ? undefined : tabViews[active.kind]
+  const id = active === null ? null : tabId(active)
   const [rename, setRename] = useState<((name: string) => void) | null>(null)
   const takeRename = useCallback((next: ((name: string) => void) | null) => setRename(() => next), [])
   const host = useTabHost()
   const close = (closed: string) => {
     const tab = panel.tabs.find((each) => tabId(each) === closed)
     panel.close(closed)
+    if (tab !== undefined && isOpened(tab.ref)) forgetOpened(tab.ref)
     if (tab?.kind !== 'page') return
     if (isAppTab(tab.ref)) return appTabs()?.close(tab.ref)
     if (host === null || host.session === '') return
@@ -181,7 +198,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
   }
   const strip = { has: (each: string) => panel.tabs.some((tab) => tabId(tab) === each), add: panel.add }
   const { side } = panel.place
-  const size =panel.full ? text.shrink : text.expand
+  const size = panel.full ? text.shrink : text.expand
   return (
     <aside className="side-panel" aria-label={text.panel} inert={panel.leaving}>
       <header className="side-panel__head">
@@ -191,8 +208,14 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
           </button>
         )}
         <div className="side-panel__strip">
-          <TabStrip panel={panel} active={id} rename={rename} carry={carry} onClose={close} />
-          <NewTabButton panel={panel} />
+          {panel.tabs.length === 0 ? (
+            <h2 className="side-panel__title">{text.start.title}</h2>
+          ) : (
+            <>
+              <TabStrip panel={panel} active={id} rename={rename} carry={carry} onClose={close} />
+              {panel.starts && <NewTabButton panel={panel} />}
+            </>
+          )}
         </div>
         {!narrow && (
           <div className="side-panel__buttons">
@@ -218,32 +241,28 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
           </div>
         )}
       </header>
-      <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
-        {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
-      </div>
+      {active === null || id === null ? (
+        <PanelStart key={panel.chat} panel={panel} />
+      ) : (
+        <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
+          {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
+        </div>
+      )}
       {carry !== null && <DropZone at="panel" over={carry.target !== null} label={carry.there === null ? text.drop.panel : text.drop.there} />}
     </aside>
   )
 }
 
-/** A new empty tab of the browser for the person; none in a transcript that is only read. */
+/** Brings the start screen, where the person opens one more tab. */
 function NewTabButton({ panel }: { panel: ChatPanelState }) {
-  const host = useTabHost()
-  const [busy, setBusy] = useState(false)
-  const chat = useRef(panel.chat)
-  chat.current = panel.chat
-  if (host === null || host.session === '' || tabViews.page === undefined) return null
-  const words = t.session.chat.live
-  const add = async () => {
-    setBusy(true)
-    const tab = await newTab(host.session, panel.tabs, words.untitled, host.project)
-    setBusy(false)
-    // The window may show another chat by now, whose strip it is not for.
-    if (chat.current === panel.chat) panel.open(tab)
+  const label = t.session.chat.live.add
+  const add = (within: Element | null) => {
+    panel.start()
+    focusStart(within)
   }
   return (
-    <Tipped inline acts tip={words.add} className="side-panel__add">
-      <button type="button" className="icon-button" aria-label={words.add} aria-busy={busy || undefined} disabled={busy} onClick={() => void add()}>
+    <Tipped inline acts tip={label} className="side-panel__add">
+      <button type="button" className="icon-button" aria-label={label} aria-pressed={panel.active === null} onClick={(event) => add(event.currentTarget.closest('.side-panel'))}>
         <PlusIcon />
       </button>
     </Tipped>
@@ -314,7 +333,8 @@ function isCut(box: HTMLElement, selector: string): boolean {
 
 interface StripProps {
   panel: ChatPanelState
-  active: string
+  /** `null` — the start screen is on view: the first tab has the strip's place in the keyboard's order. */
+  active: string | null
   /** Gives the active tab a person's name; `null` — it takes none now. */
   rename: ((name: string) => void) | null
   /** A tile carried over the page: the strip shows its place, or the tab that has it already. */
@@ -359,9 +379,10 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
     onClose(id)
   }
   const onKeyDown = (event: KeyboardEvent) => {
-    const now = tabs.findIndex((each) => tabId(each) === active)
+    const held = active ?? tabId(tabs[0]!)
+    const now = tabs.findIndex((each) => tabId(each) === held)
     const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: tabs.length - 1 }[event.key]
-    if (event.key === 'Delete') close(active)
+    if (event.key === 'Delete') close(held)
     else if (event.key === 'F2' && rename !== null) setNaming(active)
     else if (to === undefined) return
     else {
@@ -420,7 +441,7 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
                   role="tab"
                   className="panel-tab__name"
                   aria-selected={on}
-                  tabIndex={on ? 0 : -1}
+                  tabIndex={on || (active === null && index === 0) ? 0 : -1}
                   onClick={() => panel.pick(id)}
                   onDoubleClick={() => on && rename !== null && setNaming(id)}
                 >

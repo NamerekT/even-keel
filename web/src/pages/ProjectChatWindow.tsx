@@ -41,7 +41,8 @@ import type { Selected } from './SelectionReply.js'
 import type { RepliesHandle } from './useReplies.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { useChatMenu } from './useChatMenu.js'
-import { TranscriptWindow, type WindowFoot } from './TranscriptWindow.js'
+import { TranscriptWindow } from './TranscriptWindow.js'
+import type { WindowFoot } from './transcriptProps.js'
 
 const NO_MAIL: SessionMail = { listens: false, steers: false, mail: [] }
 
@@ -98,6 +99,8 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
       oneTalk
       panelKey={`chat:${chat.id}`}
       packagesOf={chat.project}
+      packages={chat.packages}
+      readOnly={archived}
       machine={chat.machine}
       sessionId={chat.sessionId}
       account={chat.account}
@@ -226,7 +229,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   useImperativeHandle(parts.handle, () => ({
-    attach: (more: File[]) => void attach(more),
+    attach,
     ...(asking ? {} : {
       quote: (block: string) => command.current?.quote(block),
       reply: (selected: Selected) => replies.current?.open(selected),
@@ -237,7 +240,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const off = locked !== null || sending || !ready
   const submit = async (given?: AskAnswers) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
-    const note = openTabNote(owner, tabOnView())
+    const note = openTabNote(owner, tabOnView(files))
     const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, note.line(message), outgoing), asking ? [] : outgoing, midTurn, decisionOf(ask, answers))
     if (ask !== null) setPending(ask.id)
     const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking, note.line)
@@ -272,7 +275,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
 
   const renew = async (picked: ChatChoice) => {
     const answers = ask === null ? {} : askAnswers(ask, picks)
-    const note = openTabNote(owner, tabOnView(), true)
+    const note = openTabNote(owner, tabOnView(files), true)
     const ok = await send(async (message) => {
       const next = await query<ChatCard>('chats/renew', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), ...picked })
       note.told(ownerKey({ project: chat.project, task: null, chat: next.id }))

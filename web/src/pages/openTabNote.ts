@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import { withOpenTab } from '../../../src/sessions/quote-note.js'
 import { ChatPlacesLink } from './chatPlaces.js'
 import { isAppTab, tabId, type ChatTab } from './chatTabs.js'
+import { isAgents } from './openedFiles.js'
 
 /**
  * The line of a message on the tab the person has open beside the chat (BTN-2385), so the agent knows what is on view.
@@ -86,8 +87,11 @@ export function openTabNote(reader: string, tab: ChatTab | null, anew = false, s
   }
 }
 
-/** The tab beside the chat of the field, read as a message goes. */
-export function useTabOnView(): () => ChatTab | null {
+/** The tab beside the chat of the field, read as a message with `files` goes; `null` — none, or a file the agent has not got. */
+export function useTabOnView(): (files: readonly File[]) => ChatTab | null {
   const places = useContext(ChatPlacesLink)
-  return () => places?.onView() ?? null
+  return (files) => {
+    const tab = places?.onView() ?? null
+    return tab !== null && isAgents(tab, files) ? tab : null
+  }
 }

@@ -587,7 +587,7 @@ it("offers Delete in the head's ⋯ of an empty chat, Continue and Archive of on
   const onAct = vi.fn()
   const pick = async (index: number) => {
     const more = host.querySelector<HTMLButtonElement>('.transcript__more button')!
-    expect(more.closest('.panel__head')?.querySelector('.transcript__more + .panel__close')).not.toBeNull()
+    expect(more.closest('.panel__head')?.querySelector('.transcript__more + .tipped:has(.chat__panel-toggle) + .panel__close')).not.toBeNull()
     await act(async () => more.click())
     const items = [...document.querySelectorAll<HTMLButtonElement>('.more-menu__item')]
     const shown = items.map((item) => [item.textContent, item.classList.contains('more-menu__item--danger')])

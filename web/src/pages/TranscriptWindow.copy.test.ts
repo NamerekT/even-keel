@@ -7,7 +7,8 @@ import type { SessionView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { LOADER_MS } from '../ui/loaderPhase.js'
 import { COPY_WAIT_MS } from './copiedFeed.js'
-import { TranscriptWindow, type WindowFoot } from './TranscriptWindow.js'
+import { TranscriptWindow } from './TranscriptWindow.js'
+import type { WindowFoot } from './transcriptProps.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 Object.defineProperties(HTMLElement.prototype, {

@@ -23,7 +23,7 @@ import { binaryPath, samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { credentialTable } from './credentials-v2.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
-import { errorV1, standingRetry } from './errors-v2.js'
+import { errorV1, standingRetry, type TurnError } from './errors-v2.js'
 import { authFile, copilotTokenOf, databaseFile, keepOwnInstructions, parseAuth, readAuth } from './home.js'
 import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
@@ -328,12 +328,6 @@ export function turnEnded(stdout: string, waited = false): boolean {
 /** Whether the model has begun a step of the turn: OpenCode 2 sets every plugin up before the first one. */
 export function stepStarted(stdout: string): boolean {
   return stdout.split('\n').some((line) => parse(line)?.type === 'step_start')
-}
-
-/** An error that ended a turn: OpenCode leaves no row of it in `opencode.db` (a model it does not know). */
-export interface TurnError {
-  at: number
-  error: Record<string, unknown>
 }
 
 /** The error a turn of the session ended or stands on, read from the end of its output: it is always the last event. */

@@ -54,7 +54,7 @@ const fetched = new Date(Date.now() - 3 * 3_600_000).toISOString()
  * its prompt and its packages offer the plugin, `probing` — no server has answered since the service started, `silent` —
  * the forgejo server does not answer, `installing` — the playwright and secrets plugins are being installed, `failed` —
  * the secrets plugin did not install, `browser` — the browser package is on everywhere: DEMO's machine lacks a library of
- * Chromium, the others download it, `both` — DEMO has the tasks plugin on beside the Huly plugin; without it everything
+ * Chromium, the others download it, `browserReady` — it is on everywhere and every machine has its browser, `both` — DEMO has the tasks plugin on beside the Huly plugin; without it everything
  * is ready, `chat` — two dozen servers, for the packages menu of an open chat (BTN-2320). Even Keel's own plugins the catalog lacks are rows that are off, but for `empty`. OPS runs on Codex, so the Huly plugin is MCP only there.
  */
 export function fakePackages(projects: string[], mode: string | null): PackagesView {
@@ -89,7 +89,7 @@ export function fakePackages(projects: string[], mode: string | null): PackagesV
     const state = mode === 'installing' ? { installing: true } : { error: notice('packages.copyFailed', { name: 'secrets@even-keel' }) }
     catalog.packages.push({ ...base, name: 'secrets@even-keel', kind: 'plugin', installed: false, version: null, default: true, settings: {}, servers: ['secrets'], extras: true, keys: [], ...state })
   }
-  if (mode === 'browser') catalog.packages.push({ ...base, name: BROWSER_PACKAGE, kind: 'plugin', version: '0.1.0', default: true, settings: {}, servers: ['browser'], extras: false, keys: [] })
+  if (mode === 'browser' || mode === 'browserReady') catalog.packages.push({ ...base, name: BROWSER_PACKAGE, kind: 'plugin', version: '0.1.0', default: true, settings: {}, servers: ['browser'], extras: false, keys: [] })
   if (mode === 'chat') {
     const servers = ['tasks', 'logbook', 'secrets', 'context7', 'figma', 'browser', 'cloudflare', 'gitlab', 'grafana', 'jira', 'linear', 'notion', 'paperless', 'postgres', 'redis', 'sentry', 'slack', 'stripe', 'supabase', 'vercel']
     catalog.packages.push(
