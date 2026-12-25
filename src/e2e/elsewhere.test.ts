@@ -7,7 +7,7 @@ import { BuiltinStore } from '../builtin/store.js'
 import type { DispatcherDeps } from '../chain/model.js'
 import { PART_BYTES } from '../machine/carried-file.js'
 import { FILE_READ_MS, READ_MS } from '../machine/read-limits.js'
-import { DONE_EVENT, type CommandDone } from '../machine/runner.js'
+import { DONE_EVENT, HUB_MAIL_EVENT, type CommandDone } from '../machine/runner.js'
 import { commitAndMerge, Gate } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { exampleInstalls, installExample, keyedServer, updateExample } from './keyed-server.fixture.js'
@@ -17,6 +17,8 @@ import { scaled } from '../../test/slow-runner.js'
 import { holdsPins, holdsTask } from '../sessions/view-index.js'
 
 const TASKS = 'tasks@even-keel'
+/** Kept before the bench fakes the timers. */
+const realTimeout = globalThis.setTimeout
 
 interface PoolRow {
   id: string
@@ -85,12 +87,18 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     return machine
   }
 
-  const done = async () => {
+  const reaches = async (wanted: string) => {
     let last: string | undefined
     await run.until(() => {
       void statusOf(1).then((status) => (last = status))
-      return last === 'Done'
-    }, 'ABC-1 done', { limitMs: 10 * 60_000 })
+      return last === wanted
+    }, `ABC-1 in ${wanted}`, { limitMs: 10 * 60_000 })
+  }
+  const done = () => reaches('Done')
+  /** The chain moves a task on its start behind the launch: a cancel ahead of that move is refused as a change of another status (BTN-2360). */
+  const cancel = async () => {
+    await reaches('In Progress')
+    await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: 'In Progress', to: 'Canceled' })
   }
 
   it("without a catalog of its own takes the tasks package under the hub's install and runs a task of the built-in tracker (BTN-1306)", async () => {
@@ -493,7 +501,16 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
       got.push(await turn.mail('PostToolUse'))
       return commitAndMerge('ABC-1.txt')(turn)
     })
-    await connected()
+    // The words travel longer than the allowed call takes: the hook asks while they are on their way (BTN-2360).
+    await connected(undefined, false, undefined, {
+      transport: (transport) => ({
+        ...transport,
+        events: async (post) => {
+          if (post.events.some((event) => event.type === HUB_MAIL_EVENT)) await new Promise((resolve) => realTimeout(resolve, 500))
+          return transport.events(post)
+        },
+      }),
+    })
     await run.startChain(PROJECT_ID)
     await run.until(() => run.agent.sessionsOf('ABC-1').length > 0, 'the session launched', { limitMs: 10 * 60_000 })
     const sessionId = run.agent.sessionsOf('ABC-1')[0]!.sessionId
@@ -791,7 +808,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     const ended = () => elsewhere.context.sessions.some((view) => view.task === 'ABC-1') && !holdsTask(elsewhere.context.liveView('ABC-1'))
     await run.until(ended, 'the machine saw the session end')
 
-    await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: (await statusOf(1))!, to: 'Canceled' })
+    await cancel()
     await run.until(() => elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the machine let the pins go', { limitMs: 10 * 60_000 })
     await run.until(() => run.service.packages.pinsOf(PROJECT_ID)['ABC-1'] === undefined, 'the hub let the pins go', { limitMs: 10 * 60_000 })
   })
@@ -805,7 +822,7 @@ describe('a machine elsewhere end to end', { timeout: scaled(180_000) }, () => {
     // The pins are written at the launch, before the machine's monitor reads the session: a cancel brief ahead of that read finds nothing running (BTN-2016).
     await run.until(() => holdsPins(elsewhere.context.liveView('ABC-1'), elsewhere.context.agents), 'the machine sees the session run')
 
-    await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: (await statusOf(1))!, to: 'Canceled' })
+    await cancel()
     await run.until(() => elsewhere.context.brief.dropped(PROJECT_ID, 'ABC-1'), 'the machine saw the task cancelled', { limitMs: 10 * 60_000 })
     expect(elsewhere.host.packages.pinsOf(PROJECT_ID)['ABC-1']).toBeDefined()
 
