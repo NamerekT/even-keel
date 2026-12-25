@@ -29,6 +29,13 @@ const pen = document.querySelector('canvas').getContext('2d'); let n = 0
 setInterval(() => { pen.fillStyle = n++ % 2 ? 'red' : 'blue'; pen.fillRect(0, 0, 200, 100) }, 30)
 </script>`
 
+/** Chromium gives these rules back without their values: a longhand follows a shorthand with a variable. */
+const LOSSY = `.a{padding:var(--one);padding-top:0}.b .a{padding:var(--two);padding-top:0}
+@media (min-width:1px){/* } */ .a{padding:var(--three);padding-top:0}}
+.pic{background:var(--ground) url(pic.png);background-size:9px}
+.clip{background:var(--ground);background-clip:text}
+.nest{margin:var(--four);margin-top:0;&:hover{margin:var(--five);margin-top:1px}}`
+
 interface Node {
   id: number
   attributes?: Record<string, unknown>
@@ -69,6 +76,10 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/framed': `${DRIVEN}<title>Framed</title><style>body{margin:0}</style><iframe src="/canvas" style="position:absolute;left:100px;top:50px;width:300px;height:80px;border:5px solid"></iframe>`,
       '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
       '/style.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
+      '/lossy': `${DRIVEN}<title>Lossy</title><link id="far" rel="stylesheet" href="/deep/lossy.css"><style id="near">${LOSSY}</style><style id="made">.a{padding:var(--one);padding-top:0}</style><script>
+const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:red}', 0); sheet.insertRule('.last{color:blue}', 2)</script>`,
+      '/deep/lossy.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end(`@import "more.css";${LOSSY}`),
+      '/deep/more.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('.more{border:var(--six);border-left-width:0}'),
       '/pixel.png': (_req, res) => void res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL),
       '/late': `${DRIVEN}<title>Late</title><img id="plain" loading="lazy" src="/late.png?plain" width="9" height="9"><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<img id="shaded" loading="lazy" src="/late.png?shaded" width="9" height="9">'</script>`,
       '/late.png': (_req, res) => void late.push(res),
@@ -262,6 +273,30 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
     expect(picture!.type).toBe('image/png')
     expect(Buffer.from(picture!.body).equals(PIXEL)).toBe(true)
     expect(await channel.asset!(`${local.origin}/secret.html`)).toBeUndefined()
+  })
+
+  it('tells a rule by its source where the browser gives it back without its values (BTN-2491)', async () => {
+    const { events, nodes, batches, channel } = await watched('/lossy')
+    const lost = /[{;]\s*-?[a-z][\w-]*:\s*;/
+    const cssOf = (id: string) => nodes().findLast(({ attributes }) => attributes?.id === id)!.attributes!._cssText as string
+    const check = () => {
+      for (const id of ['near', 'far', 'made']) expect(cssOf(id)).not.toMatch(lost)
+      for (const id of ['near', 'far']) expect([...cssOf(id).matchAll(/var\(--(\w+)\)/g)].map(([, name]) => name)).toEqual([...(id === 'far' ? ['six'] : []), 'one', 'two', 'three', 'ground', 'ground', 'four', 'five'])
+      expect(cssOf('near')).toMatch(/\.b \.a\s*\{padding:var\(--two\)/)
+      expect(cssOf('near')).toContain(`url("${local.origin}/pic.png")`)
+      expect(cssOf('far')).toContain(`url("${local.origin}/deep/pic.png")`)
+      // What a script added stands where it put it.
+      expect(cssOf('made')).toMatch(/^\.new .*\.a\{padding:var\(--one\);padding-top:0\}\.last /)
+    }
+    check()
+    expect(batches[0]!.full).toBe(true)
+    channel.cast!({ ...MIRROR, full: true })
+    await vi.waitFor(() => expect(events().filter(({ type }) => type === 2)).toHaveLength(2), 5_000)
+    check()
+    await run(`const link = document.createElement('link'); link.id = 'late'; link.rel = 'stylesheet'; link.href = '/deep/lossy.css?late'; document.head.append(link)`)
+    const late = () => events().flatMap(({ data }) => data.attributes ?? []).map(({ attributes }) => attributes._cssText).find((css) => typeof css === 'string') ?? cssOf('late')
+    await vi.waitFor(() => expect(late()).toContain('var(--five)'), 5_000)
+    expect(late()).not.toMatch(lost)
   })
 
   it('tells of a picture the page has only after the mirror began, in a shadow root too', async () => {
