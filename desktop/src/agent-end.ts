@@ -19,6 +19,7 @@ export interface AgentEndDeps {
   context(place: AgentPlace, downloads: string): Promise<BrowserContext>
   came(tab: AgentTab): Promise<void>
   resize: AgentTabsDeps['resize']
+  paints: AgentTabsDeps['paints']
   /** Sends a page the sessions' tabs that are here. */
   list(to: WebContents): void
 }
@@ -51,6 +52,7 @@ export class AgentEnd {
       say: (up) => this.line.say(up),
       came: (tab) => void deps.came(tab).catch((error: unknown) => log(`a tab did not get its name: ${(error as Error).message}`)),
       resize: (tab, size) => deps.resize(tab, size),
+      paints: (tab) => deps.paints(tab),
       carry: async (channel, watch) => {
         const { hub, cookie } = await this.signedIn()
         return tabsTo(hub, this.id, cookie)(channel, watch)

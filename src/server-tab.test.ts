@@ -158,6 +158,13 @@ describe("the page's end of a watched tab", () => {
     for (const wrong of [{ k: key, d: '1', u: 'https://example.com/none.png' }, { k: 'guess', d: '1', u: 'https://example.com/a.svg' }, {}]) expect((await ask(wrong)).status).toBe(404)
   })
 
+  it("takes the theme of the page as it watches and as it switches (BTN-2441)", async () => {
+    const page = await watch('s1', '&theme=dark')
+    expect((await send({ watch: page.id(), theme: 'light' })).status).toBe(200)
+    expect(tab.casts.at(-1)).toEqual({ picture: true, mirror: false, dark: false })
+    expect((await send({ watch: page.id(), theme: 'blue' })).status).toBe(400)
+  })
+
   it('passes the input on and lets go of what was held when the page leaves', async () => {
     const page = await watch()
     await send({ watch: page.id(), input: [down] })

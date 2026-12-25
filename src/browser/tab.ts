@@ -29,6 +29,7 @@ const SETTLE_MS = 3_000
 /** A document on its way is waited for longer: a dev server may build the page first. */
 const DOCUMENT_MS = 10_000
 const POLL_MS = 100
+const PAINT_MS = 1_000
 /** The steps of one call: with the last wait and the answer it stays under the minute a CLI gives a call. */
 const ACT_MS = 35_000
 /** An answer waits this long for a file on its way; a longer one is named by a later answer. */
@@ -116,6 +117,8 @@ export class Tab {
   usedAt = Date.now()
   /** Channels open on it (`Browsers.watch`). */
   watchers = 0
+  /** The theme it answers the site with (BTN-2441); `null` — the browser's own. */
+  private dark: boolean | null = null
   private readonly resizes = new Set<() => void>()
   private seen: PageLine[] | undefined
   private address = ''
@@ -176,6 +179,15 @@ export class Tab {
       this.broken = true
       this.drive.close()
     })
+  }
+
+  /** `prefers-color-scheme` of the site, without a reload; `null` — back to the browser's own. */
+  async paint(dark: boolean | null): Promise<void> {
+    if (dark === this.dark) return
+    this.dark = dark
+    const colorScheme = dark === null ? null : dark ? 'dark' : 'light'
+    // A page a dialog or a long script holds does not answer: nobody waits for its colours.
+    await within(this.page.emulateMedia({ colorScheme }).catch(() => {}), PAINT_MS)
   }
 
   /** Tells that the page got another size, and not from who watches it; the returned function ends it. */

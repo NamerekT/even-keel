@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { appThat } from './desktop/app.js'
 
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const
 export type ThemeChoice = (typeof THEME_CHOICES)[number]
@@ -41,6 +42,8 @@ function readChoice(): ThemeChoice {
 }
 
 function applyTheme() {
+  // Before the system's query is read: the app answers it by the choice it was told.
+  appThat('theme', window.evenKeelApp)?.theme?.(current)
   const theme = themeOf(current, matchMedia(DARK).matches)
   document.documentElement.dataset.theme = theme
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][data-scheme]')) {
@@ -72,12 +75,27 @@ export function setThemeChoice(next: ThemeChoice) {
   changed(next)
 }
 
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribe, () => current)
+}
+
+/** The theme the page is in now, the system's when the choice is the system's. */
+export function useTheme(): Theme {
   return useSyncExternalStore(
     (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
+      const system = matchMedia(DARK)
+      system.addEventListener('change', listener)
+      const leave = subscribe(listener)
+      return () => {
+        system.removeEventListener('change', listener)
+        leave()
+      }
     },
-    () => current,
+    () => themeOf(current, matchMedia(DARK).matches),
   )
 }

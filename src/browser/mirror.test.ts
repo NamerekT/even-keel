@@ -64,6 +64,7 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
     local = await site({
       '/': PAGE,
       '/next': '<title>Next</title><h1 id="n">second page</h1>',
+      '/scheme': `<title>Scheme</title><h1></h1><script>document.querySelector('h1').textContent = 'dark is ' + matchMedia('(prefers-color-scheme: dark)').matches</script>`,
       '/canvas': CANVAS,
       '/framed': `${DRIVEN}<title>Framed</title><style>body{margin:0}</style><iframe src="/canvas" style="position:absolute;left:100px;top:50px;width:300px;height:80px;border:5px solid"></iframe>`,
       '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
@@ -85,6 +86,9 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
     seen = []
     drive = undefined
     late = []
+    start()
+  })
+  const start = () => {
     browsers = new Browsers({
       ...ALL_FREE,
       dir,
@@ -94,7 +98,7 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       onChange: () => {},
       engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
-  })
+  }
   afterEach(async () => {
     await browsers.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -156,6 +160,27 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
     await browsers.open(ONE, 'main', `${local.origin}/next`)
     await vi.waitFor(() => expect(JSON.stringify(batches.flatMap((batch) => eventsOf(batch!)))).toContain('second page'), 10_000)
     expect(ended).not.toHaveBeenCalled()
+  })
+
+  it("shows the page in the viewer's theme, and tells it whole anew at a switch with what was typed (BTN-2441)", async () => {
+    const { channel, batches } = await watched('/', { ...MIRROR, dark: true })
+    expect(batches.map((batch) => batch!.dark)).toEqual([true])
+    await run(`document.querySelector('#open').value = 'typed words'`)
+    channel.cast!({ ...MIRROR, dark: false })
+    await vi.waitFor(() => expect(batches.filter((batch) => batch!.full)).toHaveLength(2), 10_000)
+    const again = batches.filter((batch) => batch!.full)[1]!
+    expect(again.dark).toBe(false)
+    expect(again.doc).not.toBe(batches[0]!.doc)
+    expect(eventsOf(again).flatMap(({ data }) => (data.node === undefined ? [] : nodesOf(data.node))).find(({ attributes }) => attributes?.id === 'open')!.attributes!.value).toBe('typed words')
+  })
+
+  it("keeps the project's last theme for a tab nobody watches, a new one and one after a restart (BTN-2441)", async () => {
+    await browsers.open(ONE, 'other', `${local.origin}/`)
+    await watched('/', { ...MIRROR, dark: true })
+    for (const name of ['late', 'other']) expect(await browsers.open(ONE, name, `${local.origin}/scheme`)).toContain('dark is true')
+    await browsers.close()
+    start()
+    expect(await browsers.open(ONE, 'main', `${local.origin}/scheme`)).toContain('dark is true')
   })
 
   it('tells the page whole once more for one who joins, the same document with the same ids', async () => {

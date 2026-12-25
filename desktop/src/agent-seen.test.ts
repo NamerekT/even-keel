@@ -27,6 +27,10 @@ describe.skipIf(electron === undefined)('a tab of the app watched elsewhere, in 
     expect([seen.inSight, seen.kept, seen.back]).toEqual(['900x600', '900x600', '900x600'])
   })
 
+  it("takes the theme of who watches it out of sight, and the app's in sight (BTN-2441)", () => {
+    expect(seen.themed).toBe(true)
+  })
+
   it("is the person's after a touch of theirs elsewhere", () => {
     expect(seen.driver).toBe('person')
   })

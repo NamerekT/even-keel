@@ -393,7 +393,7 @@ export class AppWindow {
 
   private makeView(): WebContentsView {
     const { hub, device } = this.app.settings.current
-    const args: HubPageArgs = { hub: hub!, app: this.app.id(), version: this.app.version, can: ['notify', 'tabs', 'agentTabs'], device: deviceOf(device) }
+    const args: HubPageArgs = { hub: hub!, app: this.app.id(), version: this.app.version, can: ['notify', 'tabs', 'agentTabs', 'theme'], device: deviceOf(device) }
     const view = new WebContentsView({
       webPreferences: { preload: join(HERE, 'page.cjs'), additionalArguments: [`--even-keel-page=${Buffer.from(JSON.stringify(args)).toString('base64')}`] },
     })

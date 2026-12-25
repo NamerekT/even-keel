@@ -7,6 +7,7 @@ import { appTabs, watchAppTab } from '../desktop/tabs.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
 import type { TabMirror, TabWatch, TabWatchOptions, TabWatchState } from '../live/tab.js'
+import { useTheme } from '../theme.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PhotoIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon } from '../ui/icons.js'
@@ -78,6 +79,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const canMirror = app === null && tabWays.mirrors
   /** The page is drawn here from its markup (BTN-2369), not shown as a picture. */
   const [mirrored, setMirrored] = useState(canMirror && !asPictures.has(place))
+  /** The site is shown in the theme of this page (BTN-2441). */
+  const dark = useTheme() === 'dark'
   /** The room the panel gives the page: two windows on one tab may give it two, and `size` is what it has. */
   const sized = useRef<{ width: number; height: number } | null>(null)
   const told = useRef(onTell)
@@ -98,6 +101,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     const options: TabWatchOptions = {
       session,
       tab: tab.ref,
+      dark,
       ...(mirrored && {
         onMirror: (mirror) => {
           if (mirror === null) return setMirrored(false)
@@ -127,6 +131,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       opened.close()
     }
   }, [session, tab.ref, watching, attempt, mirrored])
+  useEffect(() => watch.current?.theme?.(dark), [dark])
 
   const onSize = (next: { width: number; height: number }) => {
     sized.current = next

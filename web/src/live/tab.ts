@@ -44,6 +44,8 @@ export interface TabWatchOptions {
   /** The answer to a `point`: anybody's who looks at the tab, known by its id. The picture is empty when there is none. */
   onPlace: (picked: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => void
   onState: (state: TabWatchState) => void
+  /** The page's theme, which the tab's site is shown in (BTN-2441); `TabWatch.theme` tells of a switch. */
+  dark?: boolean
   send?: typeof fetch
 }
 
@@ -52,6 +54,8 @@ export interface TabWatch {
   input(next: TabInput): void
   /** Gives the person's files to the page's choice `ask` of `onFiles`; none — cancels it. Throws the notice to show. */
   give(ask: string, files: readonly File[]): Promise<void>
+  /** The page switched its theme. Not of a tab of this desktop app, which takes the theme from the app. */
+  theme?(dark: boolean): void
   /** Only of a tab of the desktop app, whose files have no address: the app saves one of `onFiles` where the person says. */
   save?(file: string): void
   retry(): void
@@ -65,11 +69,16 @@ interface Line {
   assets: string
   queue: TabInput[]
   posting: boolean
+  /** The theme the hub was last told. */
+  dark: boolean | undefined
 }
 
+const themeOf = (dark: boolean): string => (dark ? 'dark' : 'light')
+
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState, send = fetch }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState, dark, send = fetch }: TabWatchOptions): TabWatch {
   let line: Line | undefined
+  let themed = dark
   let state: TabWatchState | undefined
   let size: TabInput | undefined
   let marks: TabInput | undefined
@@ -147,6 +156,13 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
     return answer
   }
 
+  /** Tells the hub the theme it does not know yet. */
+  const paint = (to: Line) => {
+    if (to.id === undefined || themed === undefined || themed === to.dark) return
+    to.dark = themed
+    void post(to, { theme: themeOf(themed) }).catch(() => lose(to))
+  }
+
   /** `confirm` — tells the hub that it is drawn, and the next one may come. */
   const show = async (from: Line, draw: () => void | Promise<void>, confirm: { ack: number } | { drawn: number }) => {
     try {
@@ -168,6 +184,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
       if (size !== undefined) from.queue.push(size)
       if (marks !== undefined) from.queue.push(marks)
       tell({ at: 'live', ...(head.app === true && { app: true as const }) })
+      paint(from)
       void pump(from)
     } else if (head.n !== undefined && head.info !== undefined) {
       const { n, info } = head
@@ -188,7 +205,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
 
   const run = async (from: Line) => {
     try {
-      const response = await send(`/api/tab/watch?${new URLSearchParams({ session, tab, ...(onMirror !== undefined && { as: 'mirror' }) })}`, { cache: 'no-store', signal: from.stop.signal })
+      const response = await send(`/api/tab/watch?${new URLSearchParams({ session, tab, ...(onMirror !== undefined && { as: 'mirror' }), ...(from.dark !== undefined && { theme: themeOf(from.dark) }) })}`, { cache: 'no-store', signal: from.stop.signal })
       if (!response.ok) {
         throw answerFailure('/api/tab/watch', response.status, (await response.json().catch(() => null)) as { notice?: unknown } | null)
       }
@@ -208,7 +225,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
     drop()
     if (closed) return
     if (document.visibilityState === 'hidden') return tell({ at: 'hidden' })
-    line = { stop: new AbortController(), id: undefined, assets: '', queue: [], posting: false }
+    line = { stop: new AbortController(), id: undefined, assets: '', queue: [], posting: false, dark: themed }
     if (state?.at !== 'lost') tell({ at: 'opening' })
     heard(line)
     void run(line)
@@ -233,6 +250,10 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
       if (to?.id === undefined) return
       for (const piece of next.kind === 'text' ? piecesOf(next.text) : [next]) queueInput(to.queue, piece)
       void pump(to)
+    },
+    theme: (next) => {
+      themed = next
+      if (line !== undefined) paint(line)
     },
     give: async (ask, files) => {
       const ids: string[] = []

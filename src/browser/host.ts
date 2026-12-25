@@ -41,6 +41,8 @@ const CLOSE_MS = 5_000
 /** The CLIs give a call about a minute; the rest of a download goes on without it. */
 const ENGINE_WAIT_MS = 40_000
 const COOKIES_FILE = 'session-cookies.json'
+/** `dark` or `light`, in the project's profile. */
+const THEME_FILE = 'theme'
 const PROJECT = /^[\w-]+$/
 /** The turn of a caller's grids; no tab can have this name. */
 const GRID = '(grid)'
@@ -92,6 +94,8 @@ export interface BrowsersDeps {
   shownElsewhere?: () => ReadonlySet<string>
   /** Gives a page of `context` the size of who watches it; `false` — it keeps its own. None — the size is the browser's to set. */
   resize?: (tab: Tab, size: { width: number; height: number }) => boolean
+  /** A tab of `context` takes the theme of who watches it; `false` — it has one of its own. None — no tab of `context` does. */
+  paints?: (tab: Tab) => boolean
   /** A tab came, one a page opened too: the desktop app shows it itself. */
   onTab?: (caller: Caller, tab: Tab, tabs: OwnerTabs) => void
 }
@@ -132,6 +136,8 @@ export class Browsers {
   private readonly turns = new Map<string, Promise<unknown>>()
   private readonly calls = new Map<string, number>()
   private readonly missed = new Map<string, number>()
+  /** By project: the theme its tabs were last watched in (BTN-2441), for those nobody watches. */
+  private readonly dark = new Map<string, boolean>()
   private timer: NodeJS.Timeout | undefined
   private readonly launcher: Launcher
   private stopped = false
@@ -397,7 +403,8 @@ export class Browsers {
       return tab.person.does(input)
     }
     try {
-      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, ...(cast !== undefined && { cast }) })
+      const paint = (dark: boolean) => this.paint(caller.project, browser, tab, dark)
+      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, paint, ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.onResized(() => channel.resized()))
@@ -425,6 +432,25 @@ export class Browsers {
       leave()
       throw tab.closed ? fail('browser.noTab', { name }) : error
     }
+  }
+
+  /** A person watches `tab` in this theme: the tabs of the project nobody watches take it too, and the ones to come. */
+  private async paint(project: string, browser: Running, tab: Tab, dark: boolean): Promise<void> {
+    // The app's own pages follow the app's theme: only a tab drawn aside takes another's.
+    if (this.deps.context !== undefined) {
+      if (this.deps.paints?.(tab) === true) await tab.paint(dark)
+      return
+    }
+    if (this.dark.get(project) !== dark) {
+      this.dark.set(project, dark)
+      try {
+        writeFileSync(join(this.profileOf(project), THEME_FILE), dark ? 'dark' : 'light', { mode: 0o600 })
+      } catch {
+        // The profile is gone: the theme stays for this run only.
+      }
+    }
+    const others = [...browser.tabs.values()].flatMap((tabs) => [...tabs.values()]).filter((each) => each !== tab && each.watchers === 0)
+    await Promise.all([tab, ...others].map((each) => each.paint(dark)))
   }
 
   /** Every sign-in of the project on this machine goes: its browser is closed and its profile deleted. */
@@ -582,6 +608,8 @@ export class Browsers {
       mkdirSync(profile, { recursive: true, mode: 0o700 })
       // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
       for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
+      const theme = readTheme(join(profile, THEME_FILE))
+      if (theme !== undefined) this.dark.set(project, theme)
     }
     // What a browser before this one had on its way: nobody waits for it.
     rmSync(this.filesOf(project), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -632,6 +660,8 @@ export class Browsers {
       keeps: this.deps.context !== undefined,
     })
     tab.usedAt = this.now()
+    const dark = this.dark.get(caller.project)
+    if (dark !== undefined) void tab.paint(dark)
     if (opener !== undefined) tab.openedBy = opener.persons ? 'person' : 'agent'
     const tabs = tabsOf(browser, owner)
     tabs.set(name, tab)
@@ -740,6 +770,15 @@ function missing(name: string, tabs: OwnerTabs | undefined): BrowserRefused {
   const others = tabs === undefined || tabs.size === 0 ? 'none is open' : `open: ${[...tabs.keys()].join(', ')}`
   if (tabs?.wasClosedByPerson(name) === true) return new BrowserRefused(`the person closed tab ${name} (${others}): go on without it, or open its address again with tab_open if the work needs it`)
   return new BrowserRefused(`there is no tab ${name} (${others}): open an address in it with tab_open. A tab closes after ${IDLE_MS / 60_000} minutes without a call; sign-ins are kept`)
+}
+
+function readTheme(file: string): boolean | undefined {
+  try {
+    const found = readFileSync(file, 'utf8')
+    return found === 'dark' || found === 'light' ? found === 'dark' : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function readCookies(file: string): Cookies {

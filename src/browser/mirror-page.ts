@@ -327,6 +327,9 @@ export const recording = (name: string): string => `(() => {
   // Not on the window, which hears of no loaded picture.
   document.addEventListener('load', loaded, true)
   addEventListener('toggle', popover, true)
+  // The mirror answers the page's queries for the theme by the one a batch names: another theme needs the page whole.
+  const scheme = matchMedia('(prefers-color-scheme: dark)')
+  scheme.addEventListener('change', () => document.readyState !== 'loading' && window[KEY].full(true), { signal: gone.signal })
   const start = () => {
     stop = record({
       emit: add,

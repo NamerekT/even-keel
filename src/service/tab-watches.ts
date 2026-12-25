@@ -43,6 +43,8 @@ export interface ViewerInput {
   ack?: number
   /** The number of the mirror's batch the page has drawn. */
   drawn?: number
+  /** The page switched its theme. */
+  dark?: boolean
   input?: readonly TabInput[]
 }
 
@@ -81,6 +83,8 @@ interface Source {
   tab: WatchedTab
   /** What the tab was last asked for. */
   wants: Cast
+  /** The theme of the page that came or switched last; none leaving changes it, or the two would swap it to and fro. */
+  dark: boolean | undefined
   channel: Promise<TabChannel>
   open: TabChannel | undefined
   viewers: Set<Watching>
@@ -107,8 +111,8 @@ export class TabWatches {
    * Throws why the tab cannot be shown, before a word to the viewer; returns what its leaving calls. `gone` — the page
    * left, or its device was signed out, while the tab was opening.
    */
-  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal; mirror?: boolean } = {}): Promise<() => void> {
-    const source = this.sources.get(tab.key) ?? this.source(tab, who.mirror === true)
+  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal; mirror?: boolean; dark?: boolean } = {}): Promise<() => void> {
+    const source = this.sources.get(tab.key) ?? this.source(tab, who.mirror === true, who.dark)
     source.waiting++
     try {
       await source.channel
@@ -123,6 +127,7 @@ export class TabWatches {
     source.viewers.add(watching)
     this.watching.set(watching.id, watching)
     viewer.start(watching.id, source.assets)
+    if (who.dark !== undefined) source.dark = who.dark
     this.cast(source, who.mirror === true)
     if (source.files !== undefined) viewer.files(source.files)
     if (source.page !== undefined) viewer.page(source.page)
@@ -131,9 +136,13 @@ export class TabWatches {
   }
 
   /** What a page sent: `false` — no such watch, or another device's. */
-  take(id: string, device: string | undefined, { ack, drawn, input = [] }: ViewerInput): boolean {
+  take(id: string, device: string | undefined, { ack, drawn, dark, input = [] }: ViewerInput): boolean {
     const watching = this.watching.get(id)
     if (watching === undefined || watching.device !== device) return false
+    if (dark !== undefined) {
+      watching.source.dark = dark
+      this.cast(watching.source)
+    }
     if (input.length > 0) {
       for (const each of input) {
         watching.held.note(each)
@@ -166,9 +175,10 @@ export class TabWatches {
   private cast(source: Source, full = false): void {
     const viewers = [...source.viewers]
     const [picture, mirror] = [viewers.some(({ mirrored }) => mirrored === undefined), viewers.some(({ mirrored }) => mirrored !== undefined)]
-    if (source.over || viewers.length === 0 || (!full && picture === source.wants.picture && mirror === source.wants.mirror)) return
-    source.wants = { picture, mirror }
-    source.open?.cast?.({ picture, mirror, ...(full && { full }) })
+    const { dark, wants } = source
+    if (source.over || viewers.length === 0 || (!full && picture === wants.picture && mirror === wants.mirror && dark === wants.dark)) return
+    source.wants = { picture, mirror, ...(dark !== undefined && { dark }) }
+    source.open?.cast?.({ ...source.wants, ...(full && { full }) })
   }
 
   private batch(source: Source, batch: MirrorBatch | null): void {
@@ -230,10 +240,10 @@ export class TabWatches {
     return watching.source.open
   }
 
-  private source(tab: WatchedTab, mirror: boolean): Source {
+  private source(tab: WatchedTab, mirror: boolean, dark: boolean | undefined): Source {
     // The mirror starts once its viewer is here to take the page whole.
-    const wants = { picture: !mirror, mirror: false }
-    const source: Source = { assets: randomBytes(24).toString('base64url'), wants, tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, page: undefined, taken: undefined }
+    const wants = { picture: !mirror, mirror: false, ...(dark !== undefined && { dark }) }
+    const source: Source = { assets: randomBytes(24).toString('base64url'), wants, dark, tab,channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, page: undefined, taken: undefined }
     this.sources.set(tab.key, source)
     const files = (state: FilesState) => {
       source.files = state

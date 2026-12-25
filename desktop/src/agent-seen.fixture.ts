@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { duplexPair } from 'node:stream'
-import { app, BaseWindow, dialog, webContents, WebContentsView, type WebContents } from 'electron'
+import { app, BaseWindow, dialog, nativeTheme, webContents, WebContentsView, type WebContents } from 'electron'
 import type { AppUp, Message } from '../../src/browser/app-call.js'
 import type { FilesState, PageState, TabChannel, TabFrame, TabInput, TabSink } from '../../src/browser/live.js'
 import { serveLocal } from '../../src/browser/local-door.js'
@@ -70,6 +70,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     came: (tab) => void siteTabs.came(tab),
     carry: async (_channel, watch) => void (shown = await watch(sink)),
     resize: (tab, size) => siteTabs.resize(tab, size),
+    paints: (tab) => siteTabs.paints(tab),
     log: () => {},
   })
   const answered = (id: string) => until(id, () => answers.find((each) => each.id === id))
@@ -98,12 +99,16 @@ async function look(results: Record<string, unknown>): Promise<void> {
   const at = async (id: string) => JSON.parse((await inPage(`(({ x, y }) => JSON.stringify({ x: x + 5, y: y + 5 }))(document.getElementById('${id}').getBoundingClientRect())`)) as string) as { x: number; y: number }
   const layer = () => contents.executeJavaScriptInIsolatedWorld(77, [{ code: `(() => { const host = document.querySelector('[popover=manual]'); return host ? getComputedStyle(host).visibility : 'none' })()` }])
   const tap = async (id: string) => give({ kind: 'touch', type: 'start', points: [{ id: 1, ...(await at(id)) }] }, { kind: 'touch', type: 'end', points: [] })
+  const dark = () => inPage("matchMedia('(prefers-color-scheme: dark)').matches") as Promise<boolean>
 
+  nativeTheme.themeSource = 'light'
   results.opened = opened
   agents.take({ kind: 'watch', id: 'watch', machine: 'machine', scope: SCOPE, name: 'main', channel: 'c', cast: { picture: true, mirror: true }, ...RULES })
   await answered('watch')
   results.first = await framed(1_280, 800)
   await until('the mirror', () => state.mirrored > 0)
+  shown!.cast!({ picture: true, mirror: true, dark: true })
+  await until('the theme of who watches', dark)
 
   frames.length = 0
   give({ kind: 'size', width: 400, height: 700 })
@@ -129,6 +134,10 @@ async function look(results: Record<string, unknown>): Promise<void> {
   give({ kind: 'size', width: 400, height: 700 })
   await wait(500)
   results.kept = await size()
+  await until("the app's theme in sight", async () => !(await dark()))
+  nativeTheme.themeSource = 'dark'
+  results.themed = await until('the theme the app switched to', dark)
+  nativeTheme.themeSource = 'light'
 
   await tap('file')
   await until('the file is asked for elsewhere', () => state.files?.ask != null)
