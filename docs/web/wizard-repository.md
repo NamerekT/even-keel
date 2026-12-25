@@ -82,7 +82,7 @@ For a clone and "Without git"; a path or a name in the one field names the folde
 
 "Add project" sends `project/add`, and `settings.add` (`src/service/hosting.ts`) builds the steps (`creationPlan`, `src/projects/creation.ts`) and starts them as a job (`stepJobs`, `src/jobs/runner.ts`; one live job of a kind; `EvenKeelState.jobs`). A refused draft starts no job: the check is repeated first.
 
-The steps: the folder; the clone (`cloner`, `git clone --progress`, its stage, percent, size and speed parsed by `parseProgress`) with its LFS files shown once a clone starts filtering them, or the new repository's first commit (`git init -b <branch>`, `git add -A`, the commit); the project's entry; Claude Code's trust for a folder Even Keel made; the wait for the project's packages.
+The steps: the folder; the clone (`cloner`, `git clone --progress`, its stage, percent, size and speed parsed by `parseProgress`) with its LFS files shown once a clone starts filtering them, or the new repository's first commit (`git init -b <branch>`, `git add -A`, the commit); the project's entry; Claude Code's trust for a folder Even Keel made; the wait for the project's packages. Once they are installed, that last step sends the hub's own machine its brief before it looks for a package not ready: only the brief names the new project's servers the hub runs with its keys, and without it such a package lacked its key at the first try and not on Retry (BTN-2465).
 
 ### The window
 

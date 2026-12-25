@@ -28,8 +28,16 @@ export interface CreationDeps {
   /** The `.claude.json` of each account the draft's sessions may run on; none — Claude Code never runs it, and the step is left out. */
   trustFiles: (draft: ProjectDraft) => string[]
   trust: (file: string, folder: string) => void
-  /** Even Keel's tasks server turned on for the new project; the project's packages still installing, and those only the user can make ready. */
-  packages: { turnOnTasks(project: string): void; installingOf(project: string): string[]; unready(project: string): string[] }
+  packages: {
+    /** Even Keel's tasks server turned on for the new project. */
+    turnOnTasks(project: string): void
+    /** The project's packages still installing. */
+    installingOf(project: string): string[]
+    /** The hub's own machine told of the new project and of the servers the hub runs for it: `unready` rests on that. */
+    briefed(): Promise<void>
+    /** The packages only the user can make ready. */
+    unready(project: string): string[]
+  }
   wait?: (ms: number) => Promise<void>
 }
 
@@ -143,7 +151,9 @@ export async function creationPlan(deps: CreationDeps, draft: ProjectDraft): Pro
     run: async ({ signal }) => {
       const until = Date.now() + PACKAGES_WAIT_MS
       while (deps.packages.installingOf(project!).length > 0 && Date.now() < until && !signal.aborted) await wait(PACKAGES_POLL_MS)
-      const unready = deps.packages.unready(project!)
+      // After the installs: the hub names its servers by install, and a new one is not in an earlier brief (BTN-2465).
+      await deps.packages.briefed()
+      const unready =deps.packages.unready(project!)
       if (unready.length > 0 && !signal.aborted) throw fail('job.packagesUnready', { packages: unready })
     },
   }
