@@ -133,6 +133,11 @@ export const composerEn = {
       lost: 'This place is no longer on the page.',
       shot: 'The place as it was',
     },
+    media: {
+      window: 'Remark to an area of a picture or a video',
+      placeholder: 'Your remark',
+      lost: 'The file is no longer there.',
+    },
   },
   toEnd: {
     label: 'To the end',

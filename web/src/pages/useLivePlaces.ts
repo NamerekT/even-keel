@@ -4,17 +4,15 @@ import type { PageState, TabInput } from '../../../src/browser/live.js'
 import { MAX_MARKS, type Box, type PickedPlace, type TabPlace } from '../../../src/browser/place.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
-import { fromLayerAbove } from '../ui/layers.js'
-import { ChatPlacesLink, usePlacesField, type MarkSpot } from './chatPlaces.js'
+import { ChatPlacesLink, usePlacesField, type MarkSpot, type PageMark } from './chatPlaces.js'
 import type { ShownMark } from './LiveMarks.js'
 import type { PictureHandle } from './LivePicture.js'
 import { newBlockId, shotName, type PlaceBlock } from './replyBlocks.js'
+import { usePointEscape } from './usePointEscape.js'
 
 /** How a person points at a place of the page: an element under the pointer, or a frame drawn over a part. */
 export type PointMode = 'element' | 'area'
 
-/** What has an Escape of its own while a mode is on: the window of a remark, the fields of the panel, the commands' menu. */
-const OWN_ESCAPE = '.reply-editor, .live-tools__address, .panel-tab__field, .chat:has(.chat__commands-list)'
 /** What a phone's quote of an area names, of all that is inside. */
 const QUOTED_ITEMS = 4
 
@@ -54,7 +52,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     setAsked(null)
   }, [live, mode])
 
-  const own = coarse ? [] : (field?.marks ?? []).filter((mark) => mark.ref === tab.ref).slice(-MAX_MARKS)
+  const own = coarse ? [] : (field?.marks ?? []).filter((mark): mark is PageMark => 'anchor' in mark && mark.ref === tab.ref).slice(-MAX_MARKS)
   const known = own.map(({ id }) => id).join(' ')
   const marked = useRef(false)
   useEffect(() => {
@@ -99,20 +97,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
   const onMoved = () => places?.moved()
   useLayoutEffect(onMoved, [page?.spots, fresh, over])
 
-  useEffect(() => {
-    if (mode === null) return
-    const leave = (event: KeyboardEvent) => {
-      const { target } = event
-      if (event.key !== 'Escape' || event.isComposing || (target instanceof Element && target.closest(OWN_ESCAPE) !== null)) return
-      if (fromLayerAbove(picture.current?.element() ?? null, target)) return
-      // The chat's window would close by the same key.
-      event.preventDefault()
-      event.stopPropagation()
-      setMode(null)
-    }
-    window.addEventListener('keydown', leave, true)
-    return () => window.removeEventListener('keydown', leave, true)
-  }, [mode])
+  usePointEscape(mode !== null, () => picture.current?.element() ?? null, () => setMode(null))
 
   const onPick = (at: { x: number; y: number }, area?: { width: number; height: number }) => {
     const id = newBlockId()

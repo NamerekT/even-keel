@@ -47,12 +47,16 @@ export function tabId({ kind, ref }: Pick<ChatTab, 'kind' | 'ref'>): string {
   return `${kind}:${ref}`
 }
 
-/** A new tab goes before the one at `at`, or last; one already open keeps its place. */
+/**
+ * A new tab goes before the one at `at`, or last; one already open keeps its place. A group of pictures only grows, so
+ * the one a remark remembers (BTN-2388) takes none away.
+ */
 export function openTab(now: ChatTabs, tab: ChatTab, at: number = now.tabs.length): ChatTabs {
   const id = tabId(tab)
   const there = now.tabs.some((each) => tabId(each) === id)
+  const newer = (was: ChatTab) => ((was.media?.length ?? 0) > (tab.media?.length ?? 0) ? was : tab)
   return {
-    tabs: there ? now.tabs.map((each) => (tabId(each) === id ? tab : each)) : now.tabs.toSpliced(at, 0, tab),
+    tabs: there ? now.tabs.map((each) => (tabId(each) === id ? newer(each) : each)) : now.tabs.toSpliced(at, 0, tab),
     active: id,
     open: true,
   }
@@ -91,7 +95,7 @@ const isFile = (value: unknown): boolean => {
   return typeof ref === 'string' && typeof path === 'string'
 }
 
-const isMedia = (value: unknown): boolean => {
+export const isMedia = (value: unknown): value is TabMedia => {
   const { kind, name, ref, from } = (value ?? {}) as Partial<Record<keyof TabMedia, unknown>>
   return (kind === 'image' || kind === 'video') && [name, ref, from].every((each) => typeof each === 'string')
 }

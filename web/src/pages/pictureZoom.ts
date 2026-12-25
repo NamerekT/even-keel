@@ -85,3 +85,9 @@ export function transformOf(view: View, frame: Frame): string {
   const whole = fitted(frame)
   return `translate(${view.left - whole.left}px, ${view.top - whole.top}px) scale(${view.scale})`
 }
+
+/** The part of the stage the picture takes, which may reach past its edges. */
+export function rectOf({ scale, left, top }: View, frame: Frame): Point & Size {
+  const { width, height } = wholeSize(frame)
+  return { x: left, y: top, width: width * scale, height: height * scale }
+}

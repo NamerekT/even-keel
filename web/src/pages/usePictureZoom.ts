@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react'
-import { fitted, limits, panBy, transformOf, zoomTo, type Frame, type Point, type View } from './pictureZoom.js'
+import { fitted, limits, panBy, rectOf, transformOf, zoomTo, type Frame, type Point, type Size, type View } from './pictureZoom.js'
 
 interface Options {
   /** False while a video is on view: it has its own controls. */
@@ -30,6 +30,10 @@ const PAN_KEYS: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRig
 
 const spread = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
+/** The size of the file itself. */
+const ownSize = (media: HTMLImageElement | HTMLVideoElement): Size =>
+  media instanceof HTMLVideoElement ? { width: media.videoWidth, height: media.videoHeight } : { width: media.naturalWidth, height: media.naturalHeight }
+
 /**
  * The zoom of the viewer and of a picture's tab, as in a photo viewer (EKR-213): a click or a double tap zooms into a place and back, the wheel and
  * a pinch zoom around the pointer, a drag moves the zoomed picture. The zoom belongs to the viewer, not to an address or
@@ -48,11 +52,13 @@ export function usePictureZoom(dialog: RefObject<HTMLElement | null>, stage: Ref
   const tap = useRef<(Point & { time: number }) | null>(null)
   const restored = useRef(-Infinity)
 
-  /** Null until the picture has loaded, and for a broken one. */
+  /** Null until the picture or the video has loaded, and for a broken one. */
   const frame = useCallback((): Frame | null => {
     const box = stage.current
-    const image = box?.querySelector<HTMLImageElement>('img.viewer__media')
-    if (!box || !image || image.naturalWidth === 0 || image.naturalHeight === 0) return null
+    const media = box?.querySelector<HTMLImageElement | HTMLVideoElement>('.viewer__media')
+    if (!box || !media) return null
+    const source = ownSize(media)
+    if (!(source.width > 0) || !(source.height > 0)) return null
     const css = getComputedStyle(box)
     const side = (value: string) => parseFloat(value) || 0
     // Not `clientHeight`: it is rounded, and the zoom multiplies the lost half of a pixel.
@@ -60,9 +66,15 @@ export function usePictureZoom(dialog: RefObject<HTMLElement | null>, stage: Ref
     return {
       area: { width, height },
       inset: { top: side(css.paddingTop), right: side(css.paddingRight), bottom: side(css.paddingBottom), left: side(css.paddingLeft) },
-      source: { width: image.naturalWidth, height: image.naturalHeight },
+      source,
     }
   }, [stage])
+
+  /** Where the picture stands in the stage, or will once its glide ends, with the sizes of the file and of the stage. */
+  const placed = useCallback(() => {
+    const at = frame()
+    return at === null ? null : { rect: rectOf(view.current ?? fitted(at), at), source: at.source, stage: at.area }
+  }, [frame])
 
   const put = useCallback((next: View | null, at: Frame | null, glide: boolean) => {
     view.current = next !== null && next.scale > 1.001 ? next : null
@@ -126,7 +138,8 @@ export function usePictureZoom(dialog: RefObject<HTMLElement | null>, stage: Ref
     if (box === null) return
     const wheel = (event: WheelEvent) => {
       event.preventDefault()
-      if (!picture || !(event.target instanceof Node) || !stage.current?.contains(event.target)) return
+      // The number of a remark lies over the picture, beside the stage.
+      if (!picture || !(event.target instanceof Element) || !(stage.current?.contains(event.target) === true || event.target.closest('.live-mark') !== null)) return
       const pixels = event.deltaY * (event.deltaMode === 1 ? WHEEL_LINE : 1)
       // A touchpad's pinch comes as a wheel with Ctrl, in much smaller steps.
       zoom(Math.exp(-Math.min(Math.max(pixels, -120), 120) * (event.ctrlKey ? 0.01 : 0.002)), inStage(event))
@@ -220,6 +233,7 @@ export function usePictureZoom(dialog: RefObject<HTMLElement | null>, stage: Ref
     toggle,
     reset,
     settle,
+    placed,
     onKeyDown,
     /** For the stage of a picture. */
     hands: {

@@ -216,4 +216,23 @@ describe('a video beside the chat (BTN-2387)', () => {
     expect(went.at(-1)).toBeLessThan(1)
     expect(find('.film__time')?.textContent).toBe('0:00 / 0:12')
   })
+
+  it('comes back to the moment it was left at, though the browser tells its length before anything else (BTN-2388)', async () => {
+    const at = async () => {
+      const video = find<HTMLVideoElement>('video')!
+      let now = 0
+      Object.defineProperty(video, 'duration', { get: () => 12 })
+      Object.defineProperty(video, 'currentTime', { get: () => now, set: (to: number) => void (now = to) })
+      await tell('durationchange', 'video')
+      await tell('loadedmetadata', 'video')
+      return video
+    }
+    await show(film)
+    const video = await at()
+    video.currentTime = 7
+    await tell('seeked', 'video')
+    await act(async () => root.render(null))
+    await show(film)
+    expect((await at()).currentTime).toBe(7)
+  })
 })

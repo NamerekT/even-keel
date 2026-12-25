@@ -7,7 +7,7 @@ import { ChatFeed } from './chatFeed.js'
 import { ChatPlaces, ChatPlacesLink, type MarkSpot } from './chatPlaces.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { ComposerBox } from './ComposerBox.js'
-import { placeBlock } from './placeBlock.fixture.js'
+import { mediaBlock, placeBlock } from './placeBlock.fixture.js'
 import type { ReplyBlock } from './replyBlocks.js'
 import { ChatPanelOpen } from './useChatPanel.js'
 import type { RepliesHandle } from './useReplies.js'
@@ -417,6 +417,70 @@ describe('a remark to a place of a page (BTN-2222)', () => {
     await moves('a', stands())
     expect(place()).toEqual(AT_PLACE)
     expect(window()!.querySelector('img')).toBeNull()
+  })
+
+  describe('of a picture or a video (BTN-2388)', () => {
+    const shows = (ref: string, ...pictures: string[]) => act(async () => void places.setTab({ ref, pictures: () => pictures, over: () => false, where: (id) => spots.get(id), view: () => PAGE, show: asked }))
+    const words = t.session.chat.selection.media
+
+    it('has its piece and its number on the block, the name and the moment in the window', async () => {
+      const film = mediaBlock('a', 'Too fast', 4)
+      await show([film])
+      await shows(film.on.ref, film.on.ref)
+      expect(buttons()[0]!.textContent).toBe('1Too fast')
+      expect(buttons()[0]!.querySelector('img')!.getAttribute('src')).toBe('blob:shot')
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(place()).toEqual(AT_PLACE)
+      expect(window()!.querySelector('.reply-editor__head')!.textContent).toBe('1motion.webm0:04')
+      expect(area().placeholder).toBe(words.placeholder)
+    })
+
+    it('opens its closed tab whole, and waits for the picture to load', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await act(async () => buttons()[0]!.click())
+      expect(openTab).toHaveBeenCalledExactlyOnceWith({ kind: 'media', ...picture.tab })
+      spots.set('a', { box: null, seen: false, away: true })
+      await shows(picture.tab.ref, picture.on.ref)
+      expect(window()).toBeNull()
+      expect(asked).toHaveBeenCalledExactlyOnceWith('a')
+      await moves('a', stands())
+      expect(place()).toEqual(AT_PLACE)
+    })
+
+    it('is at home in another tab with the same picture', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await shows('group/1', 'other', picture.on.ref)
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(openTab).not.toHaveBeenCalled()
+      expect(place()).toEqual(AT_PLACE)
+    })
+
+    it('opens over the field with its piece when the file is gone, and says so', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await shows(picture.tab.ref, picture.on.ref)
+      spots.set('a', { box: null, seen: false })
+      await act(async () => buttons()[0]!.click())
+      expect(place()).toEqual(OVER_FIELD)
+      expect(window()!.textContent).toContain(words.lost)
+      expect(window()!.querySelector('img')!.getAttribute('src')).toBe('blob:shot')
+    })
+
+    it('has only its piece while another picture or moment is on view: nothing is lost', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await shows(picture.tab.ref, picture.on.ref)
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(window()!.querySelector('img')).toBeNull()
+      await moves('a', { box: null, seen: false, away: true })
+      expect(window()!.querySelector('img')).not.toBeNull()
+      expect(window()!.textContent).not.toContain(words.lost)
+    })
   })
 
   it('is kept by a press on the page, and not closed by one on a mark', async () => {

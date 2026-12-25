@@ -40,6 +40,13 @@ describe('opening a tab', () => {
     expect(refs(openTab(tabs, file('b'), 0))).toEqual(['a', 'c', 'b'])
   })
 
+  it('a group of pictures opened again only grows (BTN-2388)', () => {
+    const group = (count: number): ChatTab => ({ ...picture, title: `${count} pictures`, media: Array.from({ length: count }, (_, index) => ({ ...picture.media![0]!, ref: `s-1/${index}` })) })
+    const three = opened(group(3), file('a'))
+    expect(openTab(three, group(2))).toEqual({ ...three, active: tabId(picture) })
+    expect(openTab(three, group(5)).tabs[0]).toEqual(group(5))
+  })
+
   it('a page and a file of one address are two tabs', () => {
     expect(opened(file('a'), page('a')).tabs).toHaveLength(2)
   })

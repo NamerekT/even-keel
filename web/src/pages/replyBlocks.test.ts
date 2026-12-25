@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { noteParts, PERSONS_TAB, plainNotes } from '../../../src/sessions/page-note.js'
 import { quoteParts } from './chatQuote.js'
-import { placeBlock } from './placeBlock.fixture.js'
+import { mediaBlock, placeBlock } from './placeBlock.fixture.js'
 import { blocksOf, messageText, numbersOf, shotsOf, withoutShots, withShots, type ReplyBlock } from './replyBlocks.js'
 
 const block = (quote: string, reply: string, id = quote): ReplyBlock => ({ id, kind: 'text', quote, reply })
@@ -75,4 +75,27 @@ it('reads a place back only with its anchor whole, its picture only as a file', 
   expect(blocksOf([whole])).toEqual([whole])
   expect(blocksOf([{ ...whole, shot: {} }])).toEqual([placeBlock('a', 'left', false)])
   expect(blocksOf([{ ...whole, on: { ...whole.on, anchor: null } }, { ...whole, tab: undefined }])).toEqual([])
+})
+
+it('numbers the areas of pictures and videos among the places of pages (BTN-2388)', () => {
+  const blocks = [placeBlock('a', 'left'), mediaBlock('b', 'darker'), block('First', 'one'), mediaBlock('c', 'too fast', 4)]
+  expect(heads(blocks)).toEqual([{ n: 1, shot: 'page-a.jpg', of: 'Pay' }, { n: 2, shot: 'area-b.jpg', of: 'cart.png' }, { n: 3, shot: 'area-c.jpg', of: 'motion.webm' }])
+  expect(plainNotes(messageText('', blocks))).toBe('[1] left\n\n[2] darker\n\n> First\n\none\n\n[3] too fast')
+})
+
+it('finds the pieces of pictures again by name', () => {
+  const blocks = [mediaBlock('b', 'darker'), placeBlock('a', 'left')]
+  const found = withShots(withoutShots(blocks), shotsOf(blocks).toReversed())
+  expect(found).toEqual({ blocks, rest: [] })
+})
+
+it('reads an area back only with its picture among those of its tab, one of a video with its moment', () => {
+  const [picture, film] = [mediaBlock('a', 'darker'), mediaBlock('b', 'too fast', 4)]
+  expect(blocksOf([picture, film])).toEqual([picture, film])
+  expect(blocksOf([
+    { ...picture, tab: { ...picture.tab, media: [] } },
+    { ...picture, tab: { ...picture.tab, media: film.tab.media } },
+    { ...picture, on: { ...picture.on, box: { x: 1 } } },
+    { ...film, on: { ...film.on, at: undefined } },
+  ])).toEqual([])
 })

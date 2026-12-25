@@ -71,7 +71,19 @@ A press on a tile does what it did: a picture or a video opens over the window, 
 - **The hands and the keys** are the viewer's, by the same `usePictureZoom` ([`media.md`](media.md#the-viewer)); a press on the empty place shows the picture whole and closes nothing. The left and right arrows turn a group while the picture is whole.
 - **A video** has its controls in a row under the frame (`FilmRow.tsx`), nothing over it. A recording that does not tell its length (`duration` is `Infinity`) is taken once to its far end, and the browser finds it.
 - **What did not load** (`useMediaLoad.ts`): the element does not say why, so the page asks the service. A 404 is a gone file; one that is there is loaded once more, and only then "The browser cannot show this file"; no answer is an error with "Retry". A picture just sent waits for three more tries before it is gone.
-- **Kept while the page is open**, by the tab's `ref`: the group's place, the second of a video. The zoom is not.
+- **Kept while the page is open**, by the tab's `ref`: the group's place, the second of a video. The zoom is not. Chromium tells a video's length before `loadedmetadata`, at second 0, so `FilmRow` remembers no place until its own start.
+
+### An area of a picture or a video
+
+BTN-2388. **Area** in the row of tools frames a part to write a remark to, as on a page of the browser ([`live-tab.md`](live-tab.md#pointing-at-a-place)): the same frame and slip (`usePointing`), the same marks (`LiveMarks`), Escape (`usePointEscape`) and `ChatPlaces`. There is no Element: a picture has none. The parts: `useMediaPlaces.ts` — the mode, the marks and the pick, `mediaCrop.ts` — the piece cut out. The blocks are in [`reply.md`](reply.md), what the agent reads in [`places.md`](../../browser/places.md#an-area-of-a-picture-or-a-video).
+
+- **While the mode is on** a drag frames and does not move the picture; the wheel zooms all the same, over a mark too. The mode stays on for the next area and ends with the tab, since each tab is a component of its own.
+- **The button is grey** while the picture loads, when its file is gone, and while the chat has no message field, with the reason in the tip for the last.
+- **An area is kept in the file's own pixels** with the file's size, so its mark holds its place through a zoom, a drag and a picture that comes back from the service at another size. The marks lie beside the stage, not in it: the stage takes the pointer for its drag. While the picture glides to a new zoom the marks glide with the same curve (`data-glide`).
+- **A mark shows in every tab that holds its picture**: alone, in a group, or in another group. A press on a block goes to the tab on view when it has the picture, else opens the tab the area was framed in; a block keeps that tab's whole list for it. `openTab` never makes the list of an open group shorter.
+- **A video** stops at the press that starts the frame, and the area remembers the moment. Its mark shows only while the video stands within 0.11 s of it; a press on the block takes the video back there. The row under the frame works with the mode on.
+- **`away` and gone.** A place with no box now (another picture or moment is on view, or it still loads) is `away`: the remark's window shows its piece over the message field and says nothing. Only a file that is gone adds "The file is no longer there."
+- **On a phone** it goes as on the live tab: the chat comes back over the panel, the area goes into the field as a quote of three lines (`mediaQuote`) and its piece into the files.
 
 ## Seeing it
 

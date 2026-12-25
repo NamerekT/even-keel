@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { NextIcon, OpenOutIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
+import { FrameIcon, NextIcon, OpenOutIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatMedia, mediaUrl } from './chatMedia.js'
 import type { TabMedia } from './chatTabs.js'
@@ -9,9 +9,11 @@ import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FilmRow, shiftFilm, togglePlay } from './FilmRow.js'
 import { HeldPicture, useHeld } from './HeldPicture.js'
 import { firstFrame } from './InboxImage.js'
+import { LiveMarks } from './LiveMarks.js'
 import type { Media } from './MediaViewer.js'
 import type { TabViewProps } from './useChatPanel.js'
 import { useMediaLoad, type MediaLoad } from './useMediaLoad.js'
+import { useMediaPlaces } from './useMediaPlaces.js'
 import { usePictureZoom } from './usePictureZoom.js'
 import './chatFile.css'
 import './liveTab.css'
@@ -50,7 +52,8 @@ function useTabMedia({ tab, onTell }: Pick<TabViewProps, 'tab' | 'onTell'>) {
 
 /**
  * A picture or a video of the feed beside the chat (BTN-2387), or a folded group of pictures in one tab with arrows. The
- * hands and the keys are the viewer's own (`usePictureZoom`); a press on the empty place shows the picture whole.
+ * hands and the keys are the viewer's own (`usePictureZoom`); a press on the empty place shows the picture whole. With
+ * Area on a drag frames a place to write a remark to (`useMediaPlaces`).
  */
 export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
   const root = useRef<HTMLDivElement>(null)
@@ -66,17 +69,18 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
   const held = useHeld(item?.ref ?? '', src ?? '', true)
   const shown = load.is === 'shown' || (image && held.stale !== null)
 
-  const go = (step: 1 | -1) => {
-    const to = place + step
+  const turn = (to: number) => {
     if (to < 0 || to >= items.length) return
     zoom.reset()
     places.set(tab.ref, to)
     setPlace(to)
   }
+  const go = (step: 1 | -1) => turn(place + step)
   const zoom = usePictureZoom(root, stage, { picture: image && shown, onTurn: go, onClose: () => {} })
   const { settle } = zoom
   // The next address may hold the picture at another size.
   useEffect(settle, [settle, held.held])
+  const pointing = useMediaPlaces({ tab, items, place, load: shown ? 'shown' : load.is, shown, stage, video: image ? null : video, zoom, onTurn: turn })
 
   if (item === undefined || src === null) return <TabFrame status={known ? { is: 'gone', text: t.session.chat.share.goneTip } : { is: 'loading' }} onClose={onClose} />
 
@@ -117,6 +121,7 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
               </>
             )}
             <span className="file-tools__room" />
+            <AreaButton on={pointing.on} off={!pointing.on && (!shown || !pointing.takes)} takes={pointing.takes} onPress={() => pointing.setOn(!pointing.on)} />
             {image && <Tool label={zoomLabel} off={!shown} onClick={() => zoom.toggle()}>{zoom.zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}</Tool>}
             <Tipped inline acts tip={words.original}>
               {shown || load.is === 'unshowable' ? (
@@ -129,38 +134,42 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
         }
         foot={!image && status.is === 'ready' && <FilmRow id={item.ref} video={video} off={!shown} />}
       >
-        <div
-          ref={stage}
-          className={image ? 'viewer__stage viewer__stage--picture' : 'viewer__stage'}
-          // The picture's hands keep the browser from moving the focus itself.
-          onPointerDownCapture={() => root.current?.focus({ preventScroll: true })}
-          {...(image && shown && zoom.hands)}
-        >
-          {!shown && <span className="skeleton__block media-tab__wait" />}
-          {image ? (
-            <HeldPicture
-              state={{ ...held, loaded: (url) => { held.loaded(url); loaded() } }}
-              url={src}
-              hidden={!shown}
-              onBroken={() => held.stale === null && broke()}
-              alt={item.name}
-              className={zoom.glide ? 'viewer__media viewer__media--glide' : 'viewer__media'}
-              style={{ transform: zoom.transform }}
-              draggable={false}
-            />
-          ) : (
-            <video
-              ref={setVideo}
-              key={src}
-              src={firstFrame(src)}
-              className={shown ? 'viewer__media' : 'viewer__next'}
-              preload="auto"
-              playsInline
-              onLoadedMetadata={loaded}
-              onError={broke}
-              onClick={(event) => togglePlay(event.currentTarget)}
-            />
-          )}
+        <div className="media-tab__view" data-glide={pointing.glide || undefined}>
+          <div
+            ref={stage}
+            className={image ? 'viewer__stage viewer__stage--picture' : 'viewer__stage'}
+            data-pointing={pointing.hands !== false || undefined}
+            // The picture's hands keep the browser from moving the focus itself.
+            onPointerDownCapture={() => root.current?.focus({ preventScroll: true })}
+            {...(pointing.hands || (image && shown && zoom.hands))}
+          >
+            {!shown && <span className="skeleton__block media-tab__wait" />}
+            {image ? (
+              <HeldPicture
+                state={{ ...held, loaded: (url) => { held.loaded(url); loaded() } }}
+                url={src}
+                hidden={!shown}
+                onBroken={() => held.stale === null && broke()}
+                alt={item.name}
+                className={zoom.glide ? 'viewer__media viewer__media--glide' : 'viewer__media'}
+                style={{ transform: zoom.transform }}
+                draggable={false}
+              />
+            ) : (
+              <video
+                ref={setVideo}
+                key={src}
+                src={firstFrame(src)}
+                className={shown ? 'viewer__media' : 'viewer__next'}
+                preload="auto"
+                playsInline
+                onLoadedMetadata={loaded}
+                onError={broke}
+                onClick={(event) => pointing.hands === false && togglePlay(event.currentTarget)}
+              />
+            )}
+          </div>
+          {pointing.over !== false && <LiveMarks {...pointing.over} />}
         </div>
       </TabFrame>
     </div>
@@ -173,6 +182,19 @@ function statusOf(load: MediaLoad, address: string | null, again: () => void): T
   if (load.is !== 'unshowable') return { is: 'ready' }
   const open = address !== null && <a className="button" href={address} target="_blank" rel="noreferrer">{t.card.viewer.original}</a>
   return { is: 'gone', text: t.session.chat.beside.media.unshowable, action: open }
+}
+
+/** The mode of framing an area, as the one of the browser's tab (BTN-2388). */
+function AreaButton({ on, off, takes, onPress }: { on: boolean; off: boolean; takes: boolean; onPress: () => void }) {
+  const words = t.session.chat.live.point
+  return (
+    <Tipped inline acts={!off} tip={takes ? words.mediaTip : words.noField}>
+      <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.area} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : onPress}>
+        <FrameIcon />
+        <span className="live-tools__word">{words.area}</span>
+      </button>
+    </Tipped>
+  )
 }
 
 function Tool({ label, off, onClick, children }: { label: string; off: boolean; onClick: () => void; children: ReactNode }) {

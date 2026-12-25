@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { formatClock } from '../format.js'
 import { formatCombo, isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
@@ -12,6 +13,7 @@ import { ChatPlacesLink } from './chatPlaces.js'
 import { DictateButton, type DictateHandle } from './DictateButton.js'
 import { isPlace } from './replyBlocks.js'
 import { useFieldGlide } from './useFieldGlide.js'
+import { useObjectUrl } from './useObjectUrl.js'
 import type { RepliesState } from './useReplies.js'
 import './replyBlocks.css'
 
@@ -30,7 +32,7 @@ interface Props {
  * The window a reply is written in, at its quote in the feed (BTN-2218); over the message box when the feed has no such
  * place. It does not live by the selection, which its field takes away with the focus, and stays while the feed scrolls.
  * It hangs by its edge at the quote and only the other one moves as the text grows (BTN-2277). A remark to a place of a
- * page (BTN-2222) is written at that place, over the page beside the chat.
+ * page (BTN-2222) or of a picture (BTN-2388) is written at that place, over the tab beside the chat.
  * A press outside, the focus gone elsewhere and Escape close it with the text kept. Keyed by the block.
  */
 export function ReplyEditor({ project, replies, reason }: Props) {
@@ -43,7 +45,7 @@ export function ReplyEditor({ project, replies, reason }: Props) {
   const repliesRef = useRef(replies)
   repliesRef.current = replies
   const places = useContext(ChatPlacesLink)
-  const [lost, setLost] = useState(false)
+  const [lost, setLost] = useState<ReturnType<RepliesState['lost']>>(null)
   const placed = useRef(() => {})
 
   useLayoutEffect(() => {
@@ -91,17 +93,8 @@ export function ReplyEditor({ project, replies, reason }: Props) {
   // The picture of a lost place makes the window taller.
   useLayoutEffect(() => placed.current(), [lost])
 
-  const shot = writing !== null && isPlace(writing.block) && lost ? writing.block.shot : undefined
-  const [shotUrl, setShotUrl] = useState<string | null>(null)
-  useEffect(() => {
-    if (shot === undefined) return
-    const url = URL.createObjectURL(shot)
-    setShotUrl(url)
-    return () => {
-      setShotUrl(null)
-      URL.revokeObjectURL(url)
-    }
-  }, [shot])
+  const shot = writing !== null && isPlace(writing.block) && lost !== null ? writing.block.shot : undefined
+  const shotUrl = useObjectUrl(shot)
 
   const glide = useFieldGlide(slot)
 
@@ -139,8 +132,10 @@ export function ReplyEditor({ project, replies, reason }: Props) {
   if (writing === null) return null
   const kept = blocks.some((each) => each.id === writing.block.id)
   const words = t.session.chat.selection
-  const onPage = isPlace(writing.block)
-  const { window: label, placeholder } = onPage ? words.place : words
+  const { block } = writing
+  const onPage = isPlace(block)
+  const moment = block.kind === 'media' ? block.on.at : undefined
+  const { window: label, placeholder } = block.kind === 'media' ? words.media : onPage ? words.place : words
   const keys = (label: string, combo: string): ReactNode => (
     <>
       <span>{label}</span>
@@ -178,12 +173,13 @@ export function ReplyEditor({ project, replies, reason }: Props) {
     >
       <div className="reply-editor__head">
         {replies.writingAt !== null && <span className="place-number">{replies.writingAt}</span>}
-        <p className="reply-editor__quote">{writing.block.quote}</p>
+        <p className="reply-editor__quote">{block.quote}</p>
+        {moment !== undefined && <span className="reply-editor__moment">{formatClock(moment * 1000)}</span>}
       </div>
-      {onPage && lost && (
+      {onPage && (lost === 'gone' || shot !== undefined) && (
         <div className="reply-editor__lost">
-          {shot !== undefined && <img src={shotUrl ?? undefined} alt={words.place.shot} />}
-          <p>{words.place.lost}</p>
+          {shot !== undefined && <img src={shotUrl} alt={words.place.shot} />}
+          {lost === 'gone' && <p>{block.kind === 'media' ? words.media.lost : words.place.lost}</p>}
         </div>
       )}
       <div ref={slot} className="reply-editor__field">
@@ -192,7 +188,7 @@ export function ReplyEditor({ project, replies, reason }: Props) {
           className="reply-editor__text"
           rows={1}
           // Not `value`: a render of the feed between a letter and its `input` event would write the text without it.
-          defaultValue={writing.block.reply}
+          defaultValue={block.reply}
           placeholder={placeholder}
           aria-label={placeholder}
           onChange={(event) => {

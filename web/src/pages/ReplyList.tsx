@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
+import { formatClock } from '../format.js'
 import { t } from '../i18n/index.js'
 import { ChatIcon, CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { isPlace, numbersOf } from './replyBlocks.js'
 import type { RepliesState } from './useReplies.js'
 import { useFieldGlide } from './useFieldGlide.js'
+import { useObjectUrl } from './useObjectUrl.js'
 import './replyBlocks.css'
 
 interface Props {
@@ -14,7 +16,8 @@ interface Props {
 
 /**
  * The replies gathered for the message, over its files (BTN-2218): each block shows its reply, or the quote alone, and
- * opens it for a change; ✕ drops it. A remark to a place of a page has the number of its mark there. The list scrolls inside past its height, so a low window keeps its feed.
+ * opens it for a change; ✕ drops it. A remark to a place of a page or of a picture has the number of its mark there, one
+ * of a picture its piece too. The list scrolls inside past its height, so a low window keeps its feed.
  */
 export function ReplyList({ replies, sending }: Props) {
   const { blocks, writing } = replies
@@ -49,7 +52,10 @@ export function ReplyList({ replies, sending }: Props) {
               className="chat__reply-tip"
               tip={
                 <>
-                  <span className="chat__reply-quote">{block.quote}</span>
+                  <span className="chat__reply-quote">
+                    {block.quote}
+                    {block.kind === 'media' && block.on.at !== undefined && <span className="reply-editor__moment">{formatClock(block.on.at * 1000)}</span>}
+                  </span>
                   {block.reply !== '' && <span className="chat__kept">{block.reply}</span>}
                 </>
               }
@@ -67,6 +73,7 @@ export function ReplyList({ replies, sending }: Props) {
                 onClick={() => replies.press(block)}
               >
                 {isPlace(block) ? <span className="place-number">{numbers.get(block.id)}</span> : <ChatIcon />}
+                {block.kind === 'media' && block.shot !== undefined && <Piece file={block.shot} />}
                 <span className="chat__reply-words">{words}</span>
               </button>
             </Tipped>
@@ -84,4 +91,8 @@ export function ReplyList({ replies, sending }: Props) {
       })}
     </ul>
   )
+}
+
+function Piece({ file }: { file: File }) {
+  return <img className="chat__reply-piece" src={useObjectUrl(file)} alt="" draggable={false} />
 }

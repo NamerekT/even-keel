@@ -97,6 +97,10 @@ Press a block, or its number on the page, to change the remark; ✕ on the block
 
 The two buttons are grey while a question of the session waits for your answer: answer it first.
 
+### A part of a picture or a video
+
+A picture or a video [opened beside the chat](chat.md#what-the-feed-shows) has the same **Area** button. While it is on, a drag draws a frame instead of moving the picture; the mouse wheel still zooms. The remark, its number and its block work as on a page. A video stops where you draw, and the number shows only at that moment; press the block to go back to it, even after you closed the tab. The session gets the file's name, where the part is, the moment of a video and the part itself as a picture.
+
 ## Files
 
 - **The page asks for a file**, after you or the session pressed its upload button: a card over the page says so. **Choose…** picks files on the device you are looking from.

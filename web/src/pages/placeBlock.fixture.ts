@@ -1,5 +1,6 @@
 import type { TabPlace } from '../../../src/browser/place.js'
-import { shotName, type PlaceBlock } from './replyBlocks.js'
+import type { MediaPlace } from '../../../src/sessions/page-note.js'
+import { cropName, shotName, type MediaBlock, type PlaceBlock } from './replyBlocks.js'
 
 export const PLACE: TabPlace = {
   of: 'element',
@@ -27,3 +28,19 @@ export const placeBlock = (id: string, reply: string, shot = true): PlaceBlock =
   on: PLACE,
   ...(shot && { shot: new File([id], shotName(id), { type: 'image/jpeg' }) }),
 })
+
+export const MEDIA: MediaPlace = { kind: 'image', ref: 's-1/tool:call/0', name: 'cart.png', size: { width: 1600, height: 1200 }, box: { x: 200, y: 100, width: 400, height: 80 } }
+
+/** A remark to an area of a picture, or of a video at the moment `at`, with its piece. */
+export const mediaBlock = (id: string, reply: string, at?: number): MediaBlock => {
+  const on: MediaPlace = at === undefined ? MEDIA : { ...MEDIA, kind: 'video', ref: 's-1/share:call/0', name: 'motion.webm', at }
+  return {
+    id,
+    kind: 'media',
+    quote: on.name,
+    reply,
+    tab: { ref: on.ref, title: on.name, media: [{ kind: on.kind, name: on.name, ref: on.ref, from: `of/${on.name}` }] },
+    on,
+    shot: new File([id], cropName(id), { type: 'image/jpeg' }),
+  }
+}
