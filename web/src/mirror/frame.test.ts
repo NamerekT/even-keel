@@ -310,6 +310,82 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     expect(inputs().some((each) => each.kind === 'wheel')).toBe(false)
   })
 
+  describe('a long text field on a page that changes all the time', () => {
+    const at = (of: 'field' | 'page' = 'field') => inner().evaluate<number>(of === 'field' ? `document.querySelector('#long').scrollTop` : 'scrollY')
+    const asked = () => inputs().filter((each) => each.kind === 'scroll')
+    /** The end of the field here; the page's own may be elsewhere, for it breaks the lines by other fonts. */
+    const end = () => inner().evaluate<number>(`(() => { const { scrollHeight, clientHeight } = document.querySelector('#long'); return scrollHeight - clientHeight })()`)
+    /** Longer than the page's word is held off after the person's own scroll. */
+    const later = () => page.waitForTimeout(1_500)
+    const over = async () => {
+      const box = (await inner().locator('#long').boundingBox())!
+      await page.mouse.move(box.x + 50, box.y + 50)
+    }
+
+    beforeEach(async () => {
+      run(`document.querySelector('#room').innerHTML = '<textarea id="long" style="display:block;box-sizing:border-box;width:400px;height:200px;font:16px/20px monospace;padding:0;border:0"></textarea><p id="clock"></p>'; document.querySelector('#long').value = Array.from({ length: 40 }, (_, i) => 'line ' + i).join('\\n'); document.querySelector('#long').scrollTop = 40; setInterval(() => (document.querySelector('#clock').textContent = Date.now()), 100)`)
+      await vi.waitFor(async () => expect(await at()).toBe(40), 5_000)
+    })
+
+    it('stays where the person scrolled it, in the page too, past its end the page scrolls, and goes where the page scrolls it later', async () => {
+      await over()
+      await page.mouse.wheel(0, 100)
+      await vi.waitFor(async () => expect(await at()).toBe(140), 2_000)
+      await later()
+      expect(await at()).toBe(140)
+      expect(asked().at(-1)).toMatchObject({ y: 140 })
+      await page.mouse.wheel(0, 2_000)
+      await later()
+      expect(await at()).toBe(await end())
+      await page.mouse.wheel(0, 300)
+      await vi.waitFor(async () => expect(await at('page')).toBeGreaterThan(0), 2_000)
+      run(`document.querySelector('#long').scrollTop = 20`)
+      await vi.waitFor(async () => expect(await at()).toBe(20), 5_000)
+    })
+
+    it('goes at once where the page scrolls it with a new text', async () => {
+      await over()
+      await page.mouse.wheel(0, 100)
+      await vi.waitFor(async () => expect(await at()).toBe(140), 2_000)
+      run(`{ const long = document.querySelector('#long'); long.value += ' more'; long.scrollTop = 20 }`)
+      await later()
+      expect(await at()).toBe(20)
+    })
+
+    it('stays at its end though the end of the page\'s own field comes sooner', async () => {
+      await inner().evaluate(`document.querySelector('#long').style.lineHeight = '22px'`)
+      await over()
+      await page.mouse.wheel(0, 2_000)
+      await later()
+      expect(await at()).toBe(await end())
+    })
+
+    it('does not pull the page\'s field back when its own end comes sooner', async () => {
+      await inner().evaluate(`document.querySelector('#long').style.cssText += ';overflow-anchor:none;line-height:18px'`)
+      run(`document.querySelector('#long').scrollTop = 9999`)
+      await vi.waitFor(async () => expect(await at()).toBe(await end()), 5_000)
+      run(`{ const long = document.querySelector('#long'); long.value = long.value.slice(0, 200); long.scrollTop = 9999 }`)
+      await vi.waitFor(async () => expect(await inner().locator('#long').inputValue()).toHaveLength(200), 5_000)
+      await later()
+      expect(asked()).toEqual([])
+    })
+
+    it('stays with the caret while the person types', async () => {
+      await inner().locator('#long').click()
+      await later()
+      hold = true
+      await page.keyboard.insertText('word\n'.repeat(30))
+      await page.waitForTimeout(300)
+      const typed = await at()
+      expect(typed).toBeGreaterThan(300)
+      // One batch at a time: the live ones go on only after those held.
+      while (kept.length > 0) await draw(kept.shift()!)
+      hold = false
+      await later()
+      expect(Math.abs((await at()) - typed)).toBeLessThan(40)
+    })
+  })
+
   describe('a component with styles of its own', () => {
     beforeEach(async () => {
       run(`location.href = '/components'`)

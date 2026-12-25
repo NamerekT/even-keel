@@ -43,6 +43,8 @@ export class Drawn {
   private rewrite: (event: Recorded) => void = () => {}
   private readonly places = new Map<number, Spot>()
   private readonly scrolledAt = new Map<number, number>()
+  /** Where the mirror itself has just moved a field's text: no scroll of the person's. */
+  private readonly moved = new WeakMap<TextField, Spot>()
   /** The fields typed into right here: when, and when the page last told their text. */
   private readonly typing = new Map<TextField, { at: number; heard: number }>()
   /** What a field holds here, and what the page says it does: behind while the person types. */
@@ -132,12 +134,16 @@ export class Drawn {
     this.here.set(field, field.value)
   }
 
-  /** Something was scrolled here, by the person or by `place`. */
+  /** Something was scrolled here, by the person or by the mirror itself. */
   scrolled(target: Document | Element): void {
     this.move()
-    if (isTextField(target)) return
     const id = this.mirror.getId(target)
     const at = spotOf(target)
+    if (isTextField(target)) {
+      const moved = this.moved.get(target)
+      this.moved.delete(target)
+      if (moved !== undefined && isNear(moved, at)) return
+    }
     const known = this.places.get(id)
     if (id <= 0 || (known !== undefined && isNear(known, at))) return
     this.places.set(id, at)
@@ -221,7 +227,7 @@ export class Drawn {
     }
     const { source, id, x, y } = data as { source?: number; id?: number; x?: number; y?: number }
     if (type === CHANGE && source === Source.scroll) {
-      this.places.set(id!, { x: x!, y: y! })
+      if (!this.fallsShort(id!, { x: x!, y: y! })) this.places.set(id!, { x: x!, y: y! })
       return false
     }
     if (type === CHANGE && source === Source.input) {
@@ -247,6 +253,16 @@ export class Drawn {
     }
     for (const { node } of added) this.kept(node)
     return type === FULL || added.length > 0
+  }
+
+  /**
+   * The page's echo of the person's own scroll of a field, stopped sooner than here: by other fonts the text breaks into
+   * other lines, so its end is elsewhere, and obeying it would hide the last lines.
+   */
+  private fallsShort(id: number, { x, y }: Spot): boolean {
+    const asked = this.places.get(id)
+    const fresh = performance.now() - (this.scrolledAt.get(id) ?? -Infinity) < SCROLL_ECHO_MS
+    return fresh && asked !== undefined && x <= asked.x && y <= asked.y && isTextField(this.mirror.getNode(id))
   }
 
   /** The recorder tells a frame's document once more when it has loaded, and the library would not draw one it knows: it stayed as empty as it came first. */
@@ -282,6 +298,8 @@ export class Drawn {
     if (node === null) return
     if (node.checked !== undefined && node.checked !== isChecked) node.checked = isChecked
     this.there.set(node, text)
+    // With another text the page scrolls the field by itself: what it says next is no echo.
+    this.scrolledAt.delete(id)
     const typed = this.typing.get(node as TextField)
     if (typed === undefined) this.write(node, text)
     else typed.heard = performance.now()
@@ -290,12 +308,22 @@ export class Drawn {
 
   private write(node: TextField, text: string): void {
     if (node.value === text) return
-    try {
-      node.value = text
-    } catch {
-      // A file field takes none.
-    }
+    this.moving(node, () => {
+      try {
+        node.value = text
+      } catch {
+        // A file field takes none.
+      }
+    })
     this.here.set(node, node.value)
+  }
+
+  /** Does what may scroll the field, and keeps where it came to. */
+  private moving(field: TextField, change: () => void): void {
+    const before = spotOf(field)
+    change()
+    const after = spotOf(field)
+    if (!isNear(before, after)) this.moved.set(field, after)
   }
 
   /** Only of an editor: any other text the person selects here by themselves. */
@@ -316,11 +344,6 @@ export class Drawn {
     this.settling = undefined
     const now = performance.now()
     let wait = Infinity
-    for (const [id, spot] of this.places) {
-      const left = (this.scrolledAt.get(id) ?? -Infinity) + SCROLL_ECHO_MS - now
-      if (left > 0) wait = Math.min(wait, left)
-      else this.place(id, spot)
-    }
     for (const [field, { at, heard }] of this.typing) {
       const left = (heard < at ? at + UNHEARD_MS : heard + TYPED_MS) - now
       if (left > 0 && field.isConnected) wait = Math.min(wait, left)
@@ -328,6 +351,11 @@ export class Drawn {
         this.typing.delete(field)
         this.write(field, this.there.get(field) ?? field.value)
       }
+    }
+    for (const [id, spot] of this.places) {
+      const left = (this.scrolledAt.get(id) ?? -Infinity) + SCROLL_ECHO_MS - now
+      if (left > 0) wait = Math.min(wait, left)
+      else this.place(id, spot)
     }
     const pressed = this.pressedAt + PRESS_MS - now
     if (pressed > 0) wait = Math.min(wait, pressed)
@@ -340,7 +368,10 @@ export class Drawn {
     if (!isElement(node) && !isDocument(node)) return void this.places.delete(id)
     if (isNear(spotOf(node), { x, y })) return
     const to = isDocument(node) ? node.defaultView : node
-    to?.scrollTo({ left: x, top: y, behavior: 'instant' })
+    const scroll = () => to?.scrollTo({ left: x, top: y, behavior: 'instant' })
+    if (!isTextField(node)) scroll()
+    // While the person types, the field follows their caret by itself.
+    else if (!this.typing.has(node)) this.moving(node, scroll)
   }
 
   /** Only while the person's keyboard is here already: the chat beside must not lose it. */
