@@ -10,6 +10,7 @@ import type { Task, TaskMilestone } from '../tracker/model.js'
 import type { NewTask } from '../tracker/source.js'
 import type { SequencedMilestone } from './milestone-sequence.js'
 import type { MoveWhen } from './moves.js'
+import type { QuietWaits } from './quiet.js'
 import type { HandoffSession, LimitHold, RelayAction } from './relay.js'
 import type { ChainRules } from './rules.js'
 import type { ChainStop } from './stops.js'
@@ -302,7 +303,7 @@ export interface LaunchEntry {
   cause?: RelayCause
   /** Of an `answer`: it decided a tool call waiting to be approved, so the turn went on with no stop and no resume (BTN-2131). */
   approval?: true
-  /** Of a `skip`: unattended mode made it, the session had waited ten quiet minutes (BTN-2139); absent — a person pressed Skip. */
+  /** Of a `skip`: unattended mode made it, the session had been quiet for `quietMinutes` (BTN-2139); absent — a person pressed Skip. */
   unanswered?: true
   previous?: string
   blockers?: string[]
@@ -447,6 +448,8 @@ export interface DispatcherDeps {
   fillsMilestone?: (project: string) => boolean
   /** The project's current `landingHold` setting (BTN-1582), read on every launch; absent means on. */
   landingHold?: (project: string) => boolean
+  /** The project's current waits of unattended mode, in minutes (BTN-2462); absent — `DEFAULT_QUIET`. */
+  quiet?: (project: string) => QuietWaits
   /** The project's saved milestone order by label (BTN-792); empty or absent — the automatic one. */
   milestoneOrder?: (project: string) => readonly string[]
   /**

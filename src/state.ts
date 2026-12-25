@@ -131,6 +131,11 @@ export interface SessionView {
   silentSince?: string | null
   /** Its turn has ended and it waits for its own background command, the lamp still `working`; absent or `null` — it does not. */
   background?: BackgroundWait | null
+  /**
+   * Its turn has ended and it starts the next one by itself at `at` (BTN-2462), the lamp `working`: nobody is asked, yet a
+   * message goes in at once, as to any session between turns. Absent — it does not.
+   */
+  wake?: { at: string }
   /** The session waits on a question with options the user has not answered (`AskUserQuestion`, `ask_user`). */
   asking: boolean
   /** That question, for the answer panel of the chat window: from the transcript, or from the job file while the CLI has not written it there. */

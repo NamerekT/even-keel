@@ -13,6 +13,7 @@ import { ResumeHolds } from './holds.js'
 import { remoteLink } from './remote.js'
 import { TurnActivity } from './activity.js'
 import { rareEvents } from './rare.js'
+import { wakeOf } from './wake.js'
 
 export interface SessionMonitorOptions {
   /** The agent of an account folder, by `AccountHome.agent`. */
@@ -192,6 +193,7 @@ export class SessionMonitor {
     const account = agent.account ?? GLOBAL_ACCOUNT
     // As the page's `cutOff`: a waiting session without an API error. The turn's last activity names the turn (BTN-1970).
     const cut = tracked.present && agent.cutOff === true && summary.apiError === null && lampOf(agent, null) === 'waiting'
+    const wake = tracked.present ? wakeOf(agent, summary, Date.now()) : null
     return {
       sessionId: agent.sessionId,
       agentId: agent.id ?? agent.sessionId,
@@ -209,6 +211,7 @@ export class SessionMonitor {
       noChanges: summary.noChanges,
       warmMs: tracked.warmMs?.(summary.cache, this.options.apiKey(account)) ?? WARM_CACHE_MS,
       ...(cut && { cutOff: summary.lastActivityAt ?? new Date(agent.startedAt).toISOString() }),
+      ...(wake !== null && { wake }),
     }
   }
 
@@ -352,7 +355,10 @@ function toView(
   // `ask_user` does not wait for its answer: the question is the user's once the turn that asked it is over (BTN-2138).
   const early = (agent.status === 'busy' || anew) && asksThroughTasks(runsOn)
   const ask = present ? (approval ?? (early ? null : summary.ask) ?? agent.ask ?? null) : null
-  const lamp = lampOf(present ? agent : undefined, summary.apiError?.kind ?? null, now)
+  const rested = lampOf(present ? agent : undefined, summary.apiError?.kind ?? null, now)
+  // Asleep until its own alarm, the session waits for nobody (BTN-2462): at work, as one that waits for its command.
+  const wake = rested === 'waiting' && ask === null ? wakeOf(agent, summary, now) : null
+  const lamp = wake === null ? rested : 'working'
   return {
     task,
     sessionId: agent.sessionId,
@@ -366,6 +372,7 @@ function toView(
     ...(lamp === 'error' && !isLive(agent) && { ended: true as const }),
     ...(present && agent.cutOff === true && lamp === 'waiting' && summary.apiError === null && { cutOff: true as const }),
     background: backgroundWait(present ? agent : undefined, lamp, summary.lastActivityAt, summary.backgroundCommand ?? null),
+    ...(wake !== null && { wake: { at: wake.at } }),
     checkpoint: summary.checkpoint !== null,
     ...((summary.noChanges !== null || summary.pullRequest !== null) && { marked: true as const }),
     waitingFor: present && agent.status === 'waiting' ? (agent.waitingFor ?? null) : null,

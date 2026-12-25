@@ -77,7 +77,7 @@ export class MainCarry {
 
   /**
    * The chain stops waiting for the carry session at its head, as "Skip" does: the record goes, the hold stays and the
-   * session is not touched. Unattended mode does it by itself after ten quiet minutes (BTN-693).
+   * session is not touched. Unattended mode does it by itself once the session has been quiet for `quietMinutes` (BTN-693).
    */
   letGo(chain: ActiveChain, why: string): void {
     const current = chain.current!

@@ -54,6 +54,10 @@ export const valuesOf = (form: ProjectForm, profileRules: Partial<ChainRules>): 
   ...Object.fromEntries(CI_KINDS.map((kind) => [remoteKey(kind), form.remoteProfiles[kind] ?? ''])),
   fillMilestone: switchText(form.own.fillMilestone),
   landingHold: switchText(form.own.landingHold),
+  ownQuiet: form.own.quietMinutes !== undefined,
+  quietMinutes: String(form.quietMinutes),
+  ownWake: form.own.wakeMinutes !== undefined,
+  wakeMinutes: String(form.wakeMinutes),
   changelog: form.changelog,
   // The rows of the standards editor as JSON: the masks stay as typed, a comma between them, until they are sent.
   standards: standardsText(form.standards),
@@ -103,7 +107,9 @@ function ownOf(values: Values): OwnValues | undefined {
   const waitMinutes = on('ownWait') ? minutesOf(text('wait')) : null
   const checkpointTokens = on('ownCheckpoint') ? checkpointOf(text('checkpointTokens')) : null
   const shares = on('ownShares') ? sharesOf(values) : null
-  if (waitMinutes === undefined || checkpointTokens === undefined || shares === undefined) return undefined
+  const quietMinutes = on('ownQuiet') ? wholeOf(text('quietMinutes'), 1) : null
+  const wakeMinutes = on('ownWake') ? wholeOf(text('wakeMinutes'), 0) : null
+  if ([waitMinutes, checkpointTokens, shares, quietMinutes, wakeMinutes].includes(undefined)) return undefined
   const kinds = values.kinds as readonly string[]
   const ttl = text('cacheTtl')
   const entries: [OwnKey, unknown][] = [
@@ -116,6 +122,8 @@ function ownOf(values: Values): OwnValues | undefined {
     ['ci.rerunFailed', switchOf(text('rerun'))],
     ['fillMilestone', switchOf(text('fillMilestone'))],
     ['landingHold', switchOf(text('landingHold'))],
+    ['quietMinutes', quietMinutes ?? undefined],
+    ['wakeMinutes', wakeMinutes ?? undefined],
     ['promptLanguage', text('promptLanguage') === '' ? undefined : text('promptLanguage')],
     ['cacheTtl', ttl === '' ? undefined : ttl === CLI_TTL ? null : ttl],
     ['contextHandoffs', switchOf(text('contextHandoffs'))],
@@ -179,6 +187,8 @@ export function formOf(values: Values, name: string | null, shared: SharedForm, 
     carryAgent: on('carryAgent'),
     fillMilestone: ownOr(own, 'fillMilestone', shared.fillMilestone),
     landingHold: ownOr(own, 'landingHold', shared.landingHold),
+    quietMinutes: ownOr(own, 'quietMinutes', shared.quietMinutes),
+    wakeMinutes: ownOr(own, 'wakeMinutes', shared.wakeMinutes),
     changelog: text('changelog').trim(),
     standards: standardsOfText(text('standards')),
     browser: { own: linesOf(text('browserOwn')), allowed: linesOf(text('browserAllowed')) },

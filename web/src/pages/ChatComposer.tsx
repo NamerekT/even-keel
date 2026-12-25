@@ -6,7 +6,7 @@ import { ownWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
-import type { ChainBlock } from '../state.js'
+import { inTurn, type ChainBlock } from '../state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand, useHold } from '../live/useCommand.js'
 import { useLive } from '../live/context.js'
@@ -148,7 +148,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const attach = async (more: File[]): Promise<Attached> => (accept.sending ? { added: [], unread: [] } : draft.attach(more))
   const sent = useHold(holdKey(session), SENT_HOLD_MS)
   // A closed task takes nothing more: what a message asks would land in the worktree of a merged task (BTN-558).
-  const midTurn = !closed && session.lamp === 'working' && mail?.listens === true
+  const midTurn = !closed && inTurn(session) && mail?.listens === true
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
   const keeps = held !== undefined && !midTurn

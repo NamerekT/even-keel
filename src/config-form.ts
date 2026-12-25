@@ -59,13 +59,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
-    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
     ruleFiles: config.ruleFiles,
     notifications: config.notifications,
@@ -391,6 +391,8 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('ci', 'ci.rerunFailed', form.ci.rerunFailed),
     value('fillMilestone', 'fillMilestone', form.fillMilestone),
     value('landingHold', 'landingHold', form.landingHold),
+    value('quietMinutes', 'quietMinutes', form.quietMinutes),
+    value('wakeMinutes', 'wakeMinutes', form.wakeMinutes),
     value('allowedHosts', 'allowedHosts', names(form.allowedHosts).map((name) => pageHostOf(name) ?? name.toLowerCase())),
     value('machinesAddress', 'machinesAddress', form.machinesAddress?.trim().toLowerCase() || undefined),
     value('memoryMirror', 'memoryMirror', form.memoryMirror?.trim() || undefined),

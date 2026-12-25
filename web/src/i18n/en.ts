@@ -297,7 +297,7 @@ export const en: Messages = {
     unattendedSub: 'Sessions decide alone',
     unattendedOn: 'Unattended mode is on: sessions ask no questions',
     unattendedHint:
-      'For when nobody will answer, e.g. overnight. Sessions ask no questions: a task held by one is committed on its branch unmerged, the question is left in the task and the task goes to Backlog. A session idle for 10 minutes without Done is skipped.',
+      'For when nobody will answer, e.g. overnight. Sessions ask no questions: a task held by one is committed on its branch unmerged, the question is left in the task and the task goes to Backlog. A session that stays quiet without Done is skipped; how long to wait is set in the settings.',
   },
   system: {
     server: 'Even Keel server',

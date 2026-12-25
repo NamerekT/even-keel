@@ -3,6 +3,7 @@ import type { BadgeStatus } from '../badge/status.js'
 import type { Notice } from '../notice/notice.js'
 import type { SecretHeard, SecretLine } from '../secret-requests/outcome.js'
 import type { UnansweredMail } from '../state.js'
+import type { Alarm } from './alarms.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
 import type { PageCall } from './page-call.js'
@@ -269,6 +270,10 @@ export interface TranscriptSummary {
    * `null` — none; absent — the agent's transcript is not read for it (only Claude's `shell` status waits on one).
    */
   backgroundCommand?: string | null
+  /** The turns the session has set for itself, the nearest first (BTN-2462); absent — none, or its agent has no such tool. */
+  alarms?: Alarm[]
+  /** The last reply of a turn no alarm began; absent without `alarms`. */
+  ownReplyAt?: string | null
   /** `Feed.commands`, only of a whole transcript. */
   commands?: RunningCommand[]
   /** The ids of the last calls whose approval the CLI stopped waiting for (EKR-140); absent — the agent's transcript is not read for them. */

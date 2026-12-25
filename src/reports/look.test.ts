@@ -67,6 +67,10 @@ describe('what works now', () => {
     ])
   })
 
+  it('leaves out a session asleep until its own alarm (BTN-2462)', () => {
+    expect(workingNow([session({ lamp: 'working', wake: { at: AT } })] as never, launches as never, () => '', new Set())).toEqual([])
+  })
+
   it('leaves out what a machine off the link last said', () => {
     expect(workingNow(sessions as never, launches as never, (id) => (id === 's1' ? 'm2' : ''), new Set(['m2']))).toEqual([{ project: 'p2', task: 'ABC-4', machine: '' }])
   })

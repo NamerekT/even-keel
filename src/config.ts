@@ -121,6 +121,9 @@ export interface EvenKeelConfig {
   fillMilestone: boolean
   /** No new task of a project starts while a session resolves its landing (BTN-1582); what each project ends up with is in `settings`. */
   landingHold: boolean
+  /** The shared waits of unattended mode, in minutes (BTN-2462, `QuietWaits`); what each project ends up with is in `settings`. */
+  quietMinutes: number
+  wakeMinutes: number
   /** Chains run at once; the rest wait in the queue. */
   parallel: number
   /** Hours a waiting chain session's cache is kept warm after its last answer (BTN-437); 0 — off. */
@@ -399,6 +402,8 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     ci: ciOf(shared),
     fillMilestone: shared.fillMilestone as boolean,
     landingHold: shared.landingHold as boolean,
+    quietMinutes: shared.quietMinutes as number,
+    wakeMinutes: shared.wakeMinutes as number,
     parallel: shared.parallel as number,
     keepWarm: shared.keepWarm as number,
     chatSessions: shared.chatSessions as number,
@@ -469,6 +474,8 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     carryAgent: values.carryAgent as boolean,
     fillMilestone: values.fillMilestone as boolean,
     landingHold: values.landingHold as boolean,
+    quietMinutes: values.quietMinutes as number,
+    wakeMinutes: values.wakeMinutes as number,
     milestoneOrder: values.milestoneOrder as string[],
     width: values.width as number,
     componentLanes: values.componentLanes as boolean,

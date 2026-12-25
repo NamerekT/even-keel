@@ -118,11 +118,11 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
   // A fix session is not let go by unattended mode: that would launch tasks on a red main (BTN-693).
   if (isCarryName(task)) {
     if ((await carries.follow(chain, current)) || moved()) return 'again'
-    if (!unanswered(state, deps, current)) {
+    if (!unanswered(state, deps, chain.project, current)) {
       await handovers.follow(chain, current)
       return 'end'
     }
-    carries.letGo(chain, 'is let go after ten quiet minutes in unattended mode')
+    carries.letGo(chain, 'is let go after its quiet minutes in unattended mode')
     deps.save(state)
     return 'again'
   }
@@ -157,7 +157,7 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
     // task left the task list.
     if (chain.current !== null) return 'end'
     return 'again'
-  } else if (unanswered(state, deps, current)) {
+  } else if (unanswered(state, deps, chain.project, current)) {
     const skipped = (state.skipped[chain.project] ??= [])
     if (!skipped.includes(task)) skipped.push(task)
     host.release(chain, 'skip', [], true)

@@ -20,11 +20,12 @@ A switch on `/settings`, the Chain group, and a row right under the theme in the
 
 Both work only in unattended mode; neither touches the session.
 
-- **`unanswered`.** The current task's session is not mid-turn (a question it waits on counts), has no limit, paid-usage wait, model refusal or checkpoint, and has been quiet 10 minutes — counted from the latest of its last response, the chain's taking of the task and the last `--resume` or handoff by a checkpoint or "New session" (`resumedAt`). The task is skipped as by "Skip" (`skip` in the log), so the night does not stand still when a session did ask or a hook sent it back. A merged task goes to Done within seconds and is never caught.
+- **`unanswered`.** The current task's session is not mid-turn (a question it waits on counts), has no limit, paid-usage wait, model refusal or checkpoint, and has been quiet for `quietMinutes` (10 by default, at least 1; shared and per project) — counted from the latest of its last response, the chain's taking of the task and the last `--resume` or handoff by a checkpoint or "New session" (`resumedAt`). The task is skipped as by "Skip" (`skip` in the log), so the night does not stand still when a session did ask or a hook sent it back. A merged task goes to Done within seconds and is never caught.
   - The launch log's `skip` entry carries `LaunchEntry.unanswered`, which a person's "Skip" does not: from it the event log writes `eventLog.skipped` and the channels get a notification (BTN-2139, [`docs/web/event-log.md`](../web/event-log.md#a-stopped-session)).
   - A carry session (`<KEY>-CARRY`) is let go the same way, as its "Skip" would ([`projects.md`](projects.md), "The carry session", BTN-693).
   - A fix session (`<KEY>-FIX`) is not: its "Skip" would let the chain launch tasks on a red main, so an idle fix holds the chain until the user answers or skips it.
-- **`quietTooLong`.** The chain does not wait for a task in Done (`closing`) longer than 10 quiet minutes from the session's last response: the task goes to `released`, the released-task sweep cleans it up once its session is not mid-turn ([`cleanup.md`](cleanup.md), "Released tasks"), and the chain goes on.
+  - A session asleep until an alarm it set itself is waited for within `wakeMinutes`: below.
+- **`quietTooLong`.** The chain does not wait for a task in Done (`closing`) longer than 10 quiet minutes from the session's last response (`DONE_QUIET_MS`, a constant and no setting: it is another wait than the one above): the task goes to `released`, the released-task sweep cleans it up once its session is not mid-turn ([`cleanup.md`](cleanup.md), "Released tasks"), and the chain goes on.
 
 A turn that ended on a background command (`shell`) is mid-turn for both: [`background.md`](background.md).
 
@@ -39,3 +40,14 @@ A skipped task's session can be answered from the chat while its chain runs anot
 - **A reply in the tracker** is not kept: its question is read again once the chain takes the task back ([trackers](../trackers/layer.md#reading-the-answer)).
 
 The page has the kept answers in `chain.answers` ([the banner](../web/session-panel/composer.md#banners-over-the-field)).
+
+## A session asleep until its own alarm (BTN-2462)
+
+A Claude session can end its turn and set its own continuation with `CronCreate` or `ScheduleWakeup`; its process lives on and starts the next turn by itself. What Even Keel reads of it and how the page shows it is in [`background.md`](background.md#a-turn-that-ended-on-an-alarm-of-its-own-btn-2462). For `unanswered`:
+
+- **`wakeMinutes`** (60 by default, shared and per project, applied live) is how far ahead the alarm may be, counted from the same moment as the quiet minutes, for the chain to wait for it. A later alarm holds nothing: the task is skipped by `quietMinutes`, or "tomorrow at nine" would stop the night. `0` — no alarm is waited for. The comparison has two minutes of slack, since the CLI rounds an alarm up to a whole minute.
+- **A recurring alarm** (`CronCreate` with `recurring`, a `/loop`) holds no longer than `wakeMinutes` from the last reply of a turn that no alarm began (`Wake.loopSince`), however many turns the loop has made since.
+- **`ScheduleWakeup` set anew in every turn** is not recurring, so each one is measured from its own turn: a session that sets the next one every time holds the chain for as long as it does. Accepted: such a session is at work on something, and each step is within `wakeMinutes`.
+- **The alarm passed and no turn began**: two minutes later (`WAKE_GRACE_MS`) the session is an ordinary quiet one, counted from its last reply, so by then its quiet minutes are usually over and the task is skipped at once.
+- **A message from the chat** goes to the sleeping session at once, as to any session at rest; it does not wait for the alarm.
+- `quietTooLong` does not look at alarms: the task is done.

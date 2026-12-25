@@ -11,6 +11,8 @@ const common = {
   ci: { guard: true, kinds: ['forgejo', 'github', 'gitlab'], waitMinutes: null, recheckMain: true, fixTask: false, rerunFailed: true },
   fillMilestone: false,
   landingHold: true,
+  quietMinutes: 10,
+  wakeMinutes: 60,
   notices: {},
 } satisfies Partial<ProjectSettings>
 

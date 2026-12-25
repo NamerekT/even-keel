@@ -23,7 +23,7 @@ import type { PanelFields } from './projectSettingsFields.js'
 import { standardsShown, ttlLabel } from './projectSettingsDraft.js'
 import { protectionText } from './protectionDraft.js'
 import type { Value } from './settingsDraft.js'
-import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, ShareStrip, sharesOf, sharesText, SwitchField } from './settingsParts.js'
+import { Field, FieldHead, fieldId, FieldNote, Section, SHARE_KEYS, shareOf, ShareStrip, sharesOf, sharesText, SwitchField, wholeOf } from './settingsParts.js'
 import { TagList } from './TagList.js'
 import { tagsOf } from './tagRows.js'
 import { SectionLabel } from '../ui/blocks.js'
@@ -31,7 +31,13 @@ import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
 import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
 
-/** The "Sessions" tab of the project settings panel: the project's packages, the launch, the prompt, the rules files, the standards, protection and context. */
+/** The two waits of unattended mode (BTN-2462): the field, the flag of the project's own value, the least minutes. */
+const QUIET_FIELDS = [
+  { key: 'quietMinutes', flag: 'ownQuiet', from: 1 },
+  { key: 'wakeMinutes', flag: 'ownWake', from: 0 },
+] as const
+
+/** The "Sessions" tab of the project settings panel: the project's packages, the launch, the waits of unattended mode, the prompt, the rules files, the standards, protection and context. */
 export function ProjectSessionsTab({
   fields,
   project,
@@ -108,6 +114,25 @@ export function ProjectSessionsTab({
         >
           {notes('continueCutOff')}
         </SwitchField>
+      </Section>
+      <Section title={t.status.unattended}>
+        {QUIET_FIELDS.map(({ key, flag, from }) => {
+          const sharedMinutes = String(shared[key])
+          return (
+            <Field
+              key={key}
+              className={marks.box([flag, key])}
+              label={t.settings[key]}
+              hint={t.settings[`${key}Hint`]}
+              htmlFor={fieldId(key)}
+              width="number"
+              inherit={ownInherit(flag, { [key]: sharedMinutes }, sharedMinutes)}
+              mark={flagNote(flag, [key])}
+              control={number(key, on(flag) ? text(key) : sharedMinutes, on(flag) && wholeOf(text(key), from) === undefined, (value) => ownEdit(flag, { [key]: sharedMinutes })(key, value))}
+              error={errorOf(key)}
+            />
+          )
+        })}
       </Section>
       <Section title={t.settings.sections.prompt}>
         {pick(

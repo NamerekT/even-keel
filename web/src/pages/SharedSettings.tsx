@@ -292,6 +292,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             {...modeSwitch('chain/unattended', state.unattended)}
           />
           {modesFailure}
+          {numberField('quietMinutes', t.settings.quietMinutes, wholeOf(text('quietMinutes'), 1) === undefined || errorOf('quietMinutes') !== null, `${t.settings.quietMinutesHint} ${t.shared.forProjects}`)}
+          {numberField('wakeMinutes', t.settings.wakeMinutes, wholeOf(text('wakeMinutes'), 0) === undefined || errorOf('wakeMinutes') !== null, `${t.settings.wakeMinutesHint} ${t.shared.forProjects}`)}
           {/* With machines elsewhere `parallel` is this machine's capacity, set on its page (BTN-1272). */}
           {severalMachines(state) && state.ownMachine !== undefined ? (
             <Field

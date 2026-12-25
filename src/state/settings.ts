@@ -63,6 +63,10 @@ export interface ProjectSettings {
   fillMilestone: boolean
   /** No new task starts while a session of the project resolves its landing (BTN-1582), the shared one filled in. */
   landingHold: boolean
+  /** Unattended, how many minutes a session is quiet before its task is skipped (BTN-2462), the shared one filled in. */
+  quietMinutes: number
+  /** Unattended, how many minutes ahead a session may have set its own next turn for the chain to wait for it (BTN-2462); 0 — never, the shared one filled in. */
+  wakeMinutes: number
   /** The project's own milestone order by label (BTN-792), read only: `project/milestone-order` writes it; empty — automatic. */
   milestoneOrder?: string[]
   /** How many of the project's tasks run at once, each on a machine with a free place (BTN-993); the form leaves it alone. */
@@ -139,6 +143,8 @@ export interface OwnValues {
   'ci.rerunFailed'?: boolean
   fillMilestone?: boolean
   landingHold?: boolean
+  quietMinutes?: number
+  wakeMinutes?: number
   promptLanguage?: Language
   cacheTtl?: CacheTtl | null
   contextHandoffs?: boolean
@@ -269,10 +275,12 @@ export interface SharedForm {
   switchOnLimit: boolean
   /** Claude's limit resets are asked for under Claude Code's name (BTN-2386); off by default, behind a warning. */
   claudeResets: boolean
-  /** What a project without its own `ci` keys, `fillMilestone` or `landingHold` runs on. */
+  /** What a project without its own `ci` keys, `fillMilestone`, `landingHold` or waits runs on. */
   ci: CiSettings
   fillMilestone: boolean
   landingHold: boolean
+  quietMinutes: number
+  wakeMinutes: number
   allowedHosts: string[]
   /** The name machines reach the hub by; `null` — the hub does not listen for machines. */
   machinesAddress: string | null

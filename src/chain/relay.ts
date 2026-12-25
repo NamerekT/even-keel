@@ -5,6 +5,7 @@ import { fail } from '../notice/notice.js'
 import { WARM_CACHE_MS } from '../sessions/cache.js'
 import { fill } from '../sessions/prompt.js'
 import { messageNoteOf, type FeedLine } from '../sessions/transcript.js'
+import type { Wake } from '../sessions/wake.js'
 import type { TaskBrief } from '../tracker/source.js'
 import { isCarryName, isFixName } from './fix.js'
 import { PROMPTS, type HandoffReason, type UnattendedGit } from './prompts.js'
@@ -185,6 +186,8 @@ export interface HandoffSession {
    * names that turn (BTN-1970). Absent — no such turn.
    */
   cutOff?: string
+  /** The turn the session is to start by itself (BTN-2462); absent — none ahead. */
+  wake?: Wake
 }
 
 /** Whether the session's cache is still warm: within its window since its last answer or a later keep-warm ping. */

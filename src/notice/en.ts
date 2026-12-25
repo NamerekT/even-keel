@@ -1023,6 +1023,7 @@ export const en = {
   'config.ciKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a CI setting, known: ${list(p.known)}`,
   'config.ciKinds':(p: { where: string; known: string[] }) => `config: ${p.where} must be a list of CIs, known: ${list(p.known)}`,
   'config.ciWait': (p: { where: string }) => `config: ${p.where} must be a whole number of minutes, 0 or more, or null`,
+  'config.minutes': (p: { where: string; from: number; value: string }) => `config: ${p.where} must be a whole number of minutes from ${p.from}, got ${p.value}`,
   'config.remoteProfiles': (p: { where: string; known: string[] }) =>
     `config: ${p.where} must map a remote's kind (${list(p.known)}) to a profile's id`,
   'config.standards': (p: { where: string }) =>

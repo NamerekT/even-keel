@@ -500,9 +500,10 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     delivering: chat?.delivering ?? false,
     background: turning?.background == null ? null : { command: turning.background.command, since: turning.lastActivityAt },
     waits: waited === null ? null : { command: waited, since: lines?.at(-1)?.at ?? null },
+    wake: turning?.wake === undefined ? null : { at: turning.wake.at, since: turning.lastActivityAt },
   })
-  // A session that only waits for its background command has ended its turn (EKR-154).
-  const over = useTurnOver(turning === null || (turn !== null && (phase === null || phase.kind === 'background')))
+  // A session that only waits for its background command (EKR-154) or its own alarm has ended its turn.
+  const over = useTurnOver(turning === null || (turn !== null && (phase === null || phase.kind === 'background' || phase.kind === 'asleep')))
   const ends = useMemo(() => turnEnds(entries ?? [], over), [entries, over])
   const called = turnCall(lines, stops.calls, phase)
   const inTurn = called?.tool ?? null

@@ -146,6 +146,7 @@ export const sessionEn = {
     hung: (at: string) => `No new line in its transcript: Even Keel took it for hung at ${at}.`,
     unknown: 'Even Keel takes the command for hung after an hour with no new line in its transcript.',
   },
+  wakes: (at: string) => `continues at ${at}`,
   session: 'Session',
   time: 'Time',
   cache: 'Cache',

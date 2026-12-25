@@ -503,6 +503,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 562 | [Scripts of Git Bash killed with their session on Windows](unverified/sessions.md#scripts-of-git-bash-killed-with-their-session-on-windows-btn-2457) | any agent's sessions on Windows with a command in the background, `npm run …` among them | the command lives on after the stop and holds the worktree; end it in Task Manager | BTN-2458 |
 | 563 | [The collector's git beside a session that starts on Windows](unverified/platforms.md#the-collectors-git-beside-a-session-that-starts-on-windows-btn-2426) | Tally on a hub on Windows | a run of the collector ends only with an unrelated session, and `/stats` stands still meanwhile; restart the service | — |
 | 564 | [A small and a big file sent in one call](unverified/sessions.md#a-small-and-a-big-file-sent-in-one-call-btn-2393) | anyone with Remote Control whose Claude session sends files, one of them over Claude Code's upload limit | the session says it cannot confirm the big file; it is in the chat all the same | — |
+| 565 | [A session asleep until its own alarm](unverified/sessions.md#a-session-asleep-until-its-own-alarm-btn-2462) | anyone whose Claude session sets itself an alarm (`CronCreate`, `ScheduleWakeup`) and ends its turn, unattended mode above all | the session shows as waiting for an answer and its task is skipped after the quiet minutes; answer it in the chat | — |
 
 ### Waiting for the event / not checked by choice
 

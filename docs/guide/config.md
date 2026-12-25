@@ -39,6 +39,8 @@ To edit the settings as a file:
 | --- | --- | --- |
 | `parallel` | `1` | how many chains on different projects run at once; the rest wait in the queue. Lowered, it stops nothing: no new chain starts until fewer run. **Chains at once** in **Settings** → **Chain** |
 | `unattended` | `false` | [unattended mode](chain.md#unattended-mode). **Unattended** in the gear menu or **Settings** → **Chain** |
+| `quietMinutes` | `10` | shared and per project (`projects[].quietMinutes`): in unattended mode, how many minutes a session may stay quiet without its task done before the task is skipped; at least 1. **Skip a quiet session after, min** in **Settings** → **Chain** and the project's **Sessions** tab |
+| `wakeMinutes` | `60` | shared and per project (`projects[].wakeMinutes`): in unattended mode, how many minutes ahead an alarm a Claude session set itself may be for the chain to wait for it; a session with a later one is skipped like any quiet session. `0` — never wait. **Wait for a session's alarm, min**, in the same places |
 | `defaultGit` | `null` | what the project wizard starts on for a new project: `true` — in a git repository, `false` — without git; `null` — git if it is installed. Written by the setup's Git step and **Settings** → **Chain** → **New projects** |
 | `chain.active` | ready and in-progress categories | status names that enter the chain. **Statuses in work** ([Chain rules](chain.md#chain-rules)) |
 | `chain.terminal` | done and canceled categories | status names that close a task. **Closed statuses** |

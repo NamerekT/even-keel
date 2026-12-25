@@ -76,6 +76,13 @@ describe('the question before a message to a project chat (BTN-1232)', () => {
     expect(chatRenewal(chat(), cold, entry('work'), now)).toEqual({ kind: 'cold', since: '2026-11-19T11:20:00.000Z', tokens: 182_000 })
   })
 
+  it('asks a chat asleep until its own alarm as one at rest (BTN-2462)', () => {
+    const cache = { until: '2026-11-19T11:20:00.000Z', ttl: '5m' } as SessionView['cache']
+    const asleep = session({ lamp: 'working', wake: { at: '2026-11-19T12:30:00.000Z' }, cache })
+    expect(chatRenewal(chat({ state: 'working' }), asleep, entry('work'), now)).toMatchObject({ kind: 'cold' })
+    expect(chatRenewal(chat({ state: 'working' }), session({ lamp: 'working', cache }), entry('work'), now)).toBeNull()
+  })
+
   it('never asks a chat with no session, at work or archived', () => {
     const spent = entry('work', 'claude', { limits: limits(100) })
     expect(chatRenewal(chat({ sessionId: null, state: 'new' }), undefined, spent, now)).toBeNull()

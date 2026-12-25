@@ -29,6 +29,11 @@ describe('coldReply', () => {
     expect(coldReply(session('working', '2026-01-01T11:20:00.000Z'), now)).toBeNull()
     expect(coldReply(session('waiting', null), now)).toBeNull()
   })
+
+  it('tells of the cold cache of a session asleep until its own alarm (BTN-2462)', () => {
+    const asleep = { ...session('working', '2026-01-01T11:20:00.000Z'), wake: { at: '2026-01-01T12:30:00.000Z' } }
+    expect(coldReply(asleep, now)).toEqual({ since: '2026-01-01T11:20:00.000Z', tokens: 120_000 })
+  })
 })
 
 describe('packagesPrice (BTN-2320)', () => {
@@ -45,6 +50,7 @@ describe('packagesPrice (BTN-2320)', () => {
     expect(packagesPrice(chat(warm), now)).toBe(120_000)
     expect(packagesPrice(chat('2026-01-01T11:50:00.000Z'), now)).toBeNull()
     expect(packagesPrice(chat('2026-01-01T11:50:00.000Z', { lamp: 'working' }), now)).toBe(120_000)
+    expect(packagesPrice(chat('2026-01-01T11:50:00.000Z', { lamp: 'working', wake: { at: '2026-01-01T12:30:00.000Z' } }), now)).toBeNull()
   })
 
   it('is none while the set is the one of the last request, and for an agent that keeps the cache', () => {

@@ -21,6 +21,8 @@ export interface TurnFacts {
   background?: { command: string | null; since: string | null } | null
   /** The same as the feed tells it, ahead of the lamp: the last command that runs in the background; `null` — none. */
   waits?: { command: string; since: string | null } | null
+  /** The turn has ended and the session sleeps until its own alarm `at` (`SessionView.wake`, BTN-2462); `since` — the turn's last line. */
+  wake?: { at: string; since: string | null } | null
 }
 
 /**
@@ -28,7 +30,8 @@ export interface TurnFacts {
  * nothing (the message's mark tells it, BTN-1362), or that the session starts, while it really does (BTN-2239); then the
  * turn: thinking or running a tool. The clock runs from the send of
  * the answer into the turn it began, so it does not jump back when the answer's prompt lands. A turn that has ended
- * while its background command runs waits for that command, not thinks (BTN-960).
+ * while its background command runs waits for that command, not thinks (BTN-960); one that set itself an alarm sleeps
+ * until it, with no clock (BTN-2462).
  *
  * The transcript is heard at once and the lamp only on the service's next pass, up to three seconds and the stop hooks
  * later, so the transcript wins: an answered turn is over whatever the lamp says, and a turn begun after the wait for a
@@ -38,6 +41,7 @@ export type TurnPhase =
   | { kind: 'delivering'; since: string }
   | { kind: 'starting'; since: string }
   | { kind: 'background'; command: string | null; since: string | null }
+  | { kind: 'asleep'; at: string; since: null }
   | { kind: 'thinking'; since: string | null }
   | { kind: 'running'; tool: string; since: string | null }
 
@@ -67,9 +71,10 @@ export function turnPhase(facts: TurnFacts, now: number): TurnPhase | null {
     if (!landed) return { kind: facts.starting === true ? 'starting' : 'delivering', since: new Date(answer).toISOString() }
   }
   if (!facts.working) return null
-  const background = facts.background ?? null
-  const waited = background?.since == null ? null : Date.parse(background.since)
-  if (background !== null && (turnAt === null || waited === null || turnAt <= waited)) return { kind: 'background', ...background }
+  // A turn begun after the wait's last line ends the wait, though the lamp has not told it yet.
+  const rests = (since: string | null) => turnAt === null || since === null || turnAt <= Date.parse(since)
+  if (facts.background != null && rests(facts.background.since)) return { kind: 'background', ...facts.background }
+  if (facts.wake != null && rests(facts.wake.since)) return { kind: 'asleep', at: facts.wake.at, since: null }
   if (facts.turn === null) return null
   if (isOver(facts.turn)) return facts.waits == null ? null : { kind: 'background', ...facts.waits }
   // The answer landed in an earlier turn: this one was begun by a background command's end.

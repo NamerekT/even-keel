@@ -7,6 +7,7 @@ import { chainQuiet, ForwardMerger } from '../chain/forward.js'
 import { hubMainDeps } from '../chain/mainci.js'
 import type { CarrySession } from '../chain/model.js'
 import { PROMPTS } from '../chain/prompts.js'
+import { DEFAULT_QUIET } from '../chain/quiet.js'
 import { loadChainState, saveChainState, saveClosedTask } from '../chain/store.js'
 import { gitlabUrls } from '../ci/adapters.js'
 import { createCiWatches } from '../ci/wiring.js'
@@ -185,6 +186,10 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     rules: ctx.rulesOf,
     fillsMilestone: (project) => ctx.configStore.current.settings[project]?.fillMilestone ?? false,
     landingHold: (project) => ctx.configStore.current.settings[project]?.landingHold ?? true,
+    quiet: (project) => {
+      const settings = ctx.configStore.current.settings[project]
+      return settings === undefined ? DEFAULT_QUIET : { quiet: settings.quietMinutes, wake: settings.wakeMinutes }
+    },
     milestoneOrder: (project) => ctx.configStore.current.settings[project]?.milestoneOrder ?? [],
     blocked: (project, task, lane) => {
       const reason = ctx.profileBlock(project) ?? ctx.pullBlock(project)
@@ -380,7 +385,8 @@ export function branchBusy(ctx: ChainContext, project: string): boolean {
   const own = new Set(ctx.launches.filter((entry) => entry.project === project).map((entry) => entry.sessionId))
   if (ctx.agents.some((agent) => own.has(agent.sessionId) && isLive(agent) && midTurn(agent))) return true
   // A session of the project on a machine elsewhere merges into that machine's folder, moved with the checkout (BTN-1567).
-  return ctx.machineLink.network.pages().some((page) => page.sessions().some((view) => own.has(view.sessionId) && view.lamp === 'working'))
+  // Asleep until its own alarm it is no more mid-turn than here (BTN-2462).
+  return ctx.machineLink.network.pages().some((page) => page.sessions().some((view) => own.has(view.sessionId) && view.lamp === 'working' && view.wake === undefined))
 }
 
 export function wireBranches(ctx: ChainContext): BranchControl {

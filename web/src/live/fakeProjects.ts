@@ -315,6 +315,8 @@ function withProject(state: EvenKeelState, draft: ProjectDraft): EvenKeelState {
     carryAgent: false,
     fillMilestone: state.config.shared.fillMilestone,
     landingHold: state.config.shared.landingHold,
+    quietMinutes: state.config.shared.quietMinutes,
+    wakeMinutes: state.config.shared.wakeMinutes,
     changelog: 'CHANGELOG.md',
     standards: [],
     provider: null,

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
-import { formatClock, formatElapsed, formatLineTime } from '../format.js'
+import { formatClock, formatElapsed, formatLineTime, formatMoment } from '../format.js'
 import { t } from '../i18n/index.js'
 import { useNow } from '../layout/useNow.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -65,11 +65,13 @@ export function TurnLine({ phase, drawing, command, call }: { phase: ShownPhase;
     ? t.session.chat.stopping(named ?? commandTitle(call))
     : phase.kind === 'background'
       ? t.session.chat.background(phase.command)
-      : phase.kind === 'starting'
-        ? t.session.chat.starting
-        : phase.kind === 'thinking'
-          ? t.session.chat.thinking
-          : t.session.chat.running(phase.tool)
+      : phase.kind === 'asleep'
+        ? t.session.chat.asleep(formatMoment(phase.at, now))
+        : phase.kind === 'starting'
+          ? t.session.chat.starting
+          : phase.kind === 'thinking'
+            ? t.session.chat.thinking
+            : t.session.chat.running(phase.tool)
   // The running command's own clock against its usual time (BTN-1303), a fact of its own before the action.
   const usual = phase.kind === 'running' && command !== null
     ? t.session.chat.tools.runningUsual(formatClock(now.getTime() - Date.parse(command.since)), formatClock(command.usual * 1000))

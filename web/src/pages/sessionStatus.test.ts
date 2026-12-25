@@ -61,6 +61,17 @@ describe('session limit text', () => {
     expect(backgroundTip({ command: null, hangsAt: null }, now)).not.toContain('npm test')
   })
 
+  it.each(['en', 'ru'] as const)('says when a session asleep until its own alarm goes on (%s, BTN-2462)', (language) => {
+    setLanguage(language)
+    const wakeAt = new Date(Date.now() + 5 * 60_000).toISOString()
+    const view = { ...session('ABC-5', 0, 'working'), wake: { at: wakeAt } }
+    const time = formatMoment(wakeAt, new Date())
+    const status = language === 'en' ? `continues at ${time}` : `продолжит в ${time}`
+    expect(sessionStatus(view)).toBe(status)
+    expect(lampLabel('working', view, now)).toBe(status)
+    expect(cardAction(view)).toMatchObject({ kind: 'text', text: t.session.chat.asleep(time) })
+  })
+
   it.each(['en', 'ru'] as const)('puts the chain\'s limit wait on the row of a session Even Keel stopped, with the reset time (%s, BTN-1936)', (language) => {
     setLanguage(language)
     const stopped = { ...session('ABC-5', 0, 'finished'), account: 'john@example.com' }

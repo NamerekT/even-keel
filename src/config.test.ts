@@ -363,6 +363,19 @@ describe('parseConfig', () => {
     expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', fillMilestone: 'yes' } } })).toThrow(/ABC.fillMilestone/)
   })
 
+  it('takes the two waits of unattended mode apart, the project over the shared one (BTN-2462)', () => {
+    const projects = { ABC: { repo: 'C:\\abc', wakeMinutes: 0 }, XYZ: { repo: 'C:\\xyz', quietMinutes: 1 } }
+    const config = parse({ quietMinutes: 20, projects })
+    expect(config.settings.ABC).toMatchObject({ quietMinutes: 20, wakeMinutes: 0, own: { wakeMinutes: 0 } })
+    expect(config.settings.XYZ).toMatchObject({ quietMinutes: 1, wakeMinutes: 60, own: { quietMinutes: 1 } })
+  })
+
+  it.each([['quietMinutes', 0, 1], ['quietMinutes', 1.5, 1], ['quietMinutes', null, 1], ['wakeMinutes', -1, 0], ['wakeMinutes', '60', 0]])('rejects %s of %s', (key, value, from) => {
+    const refused = (where: string) => expect.objectContaining({ notice: { code: 'config.minutes', params: { where, from, value: JSON.stringify(value) } } })
+    expect(() => parse({ [key]: value, projects: {} })).toThrow(refused(key))
+    expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', [key]: value } } })).toThrow(refused(`ABC.${key}`))
+  })
+
   it('keeps handoffs by context on unless a level turns them off, the project over the shared one', () => {
     const on = parse({ projects: { ABC: 'C:\\abc' } })
     expect(on.contextHandoffs).toBe(true)

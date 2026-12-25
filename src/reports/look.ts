@@ -40,10 +40,13 @@ const askedOf = (session: SessionView): string | null => {
   return asked === undefined ? (stopOf(session)?.text ?? null) : pushTextOf(asked)
 }
 
-/** The working sessions the chains launched, by their project; what a machine off the link last said of its own is not now. */
+/**
+ * The working sessions the chains launched, by their project; one asleep until its own alarm does nothing now
+ * (BTN-2462), and what a machine off the link last said of its own is not now.
+ */
 export function workingNow(sessions: readonly SessionView[], launches: readonly LaunchEntry[], machineOf: (session: string) => string, away: ReadonlySet<string>): Look['working'] {
   return sessions.flatMap((session) => {
-    if (session.lamp !== 'working') return []
+    if (session.lamp !== 'working' || session.wake !== undefined) return []
     const launch = launches.findLast(({ sessionId }) => sessionId === session.sessionId || sessionId === session.copyOf)
     const machine = machineOf(session.sessionId)
     return launch === undefined || away.has(machine) ? [] : [{ project: launch.project, task: launch.task, machine }]

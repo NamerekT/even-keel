@@ -169,6 +169,7 @@ export const composerRu = {
   starting: 'Сессия запускается…',
   thinking: 'Думает',
   background: (command: string | null) => (command === null ? 'Ждёт фоновую команду' : `Ждёт фоновую команду: ${command}`),
+  asleep: (at: string) => `Продолжит в ${at} по своему будильнику`,
   running: (tool: string) => `Выполняет: ${tool}`,
   stopping: (command: string) => `Останавливается: ${command}`,
   turnSince: (time: string) => `Ход идёт с ${time}`,

@@ -1,14 +1,14 @@
 import type { SessionView } from '../../../src/state.js'
-import { cacheFreshness, sessionCache } from '../state.js'
+import { cacheFreshness, inTurn, sessionCache } from '../state.js'
 
 /**
  * A reply that would resume a session whose prompt cache went cold (BTN-757): when the cache went cold and how much
  * context the next turn rereads. `null` — the reply goes as usual: the session works (its cache is warm), the cache is
  * warm or about to run out, or it is not known.
  */
-export function coldReply(session: Pick<SessionView, 'lamp' | 'cache' | 'warm' | 'contextTokens'>, now: Date): { since: string; tokens: number } | null {
+export function coldReply(session: Pick<SessionView, 'lamp' | 'wake' | 'cache' | 'warm' | 'contextTokens'>, now: Date): { since: string; tokens: number } | null {
   const cache = sessionCache(session)
-  if (session.lamp === 'working' || cache === null) return null
+  if (inTurn(session) || cache === null) return null
   if (cacheFreshness(cache, now).level !== 'cold') return null
   return { since: cache.until, tokens: session.contextTokens }
 }
@@ -22,13 +22,13 @@ const UNKNOWN_CACHE_MS = 55 * 60_000
  * cold anyway.
  */
 export function packagesPrice(
-  session: Pick<SessionView, 'lamp' | 'cache' | 'warm' | 'contextTokens' | 'packages' | 'toolsBreakCache' | 'lastActivityAt'>,
+  session: Pick<SessionView, 'lamp' | 'wake' | 'cache' | 'warm' | 'contextTokens' | 'packages' | 'toolsBreakCache' | 'lastActivityAt'>,
   now: Date,
 ): number | null {
   if (session.toolsBreakCache !== true || session.packages?.wanted === undefined || session.contextTokens === 0) return null
   const cache = sessionCache(session)
   const alive =
-    session.lamp === 'working' ||
+    inTurn(session) ||
     (cache === null
       ? session.lastActivityAt !== null && now.getTime() - Date.parse(session.lastActivityAt) < UNKNOWN_CACHE_MS
       : cacheFreshness(cache, now).level !== 'cold')

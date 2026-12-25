@@ -11,6 +11,16 @@ The CLI writes the status `shell` into `sessions/<pid>.json` when the turn is ov
 - **A mark the chain answers.** A turn whose last line is `CHECKPOINT:` or `PULL REQUEST:` is idle at once (BTN-959): the chain hands the task over or opens the pull request, and nobody needs the command's output. Before it, a session that left a hung stub in the background and ended on `CHECKPOINT:` was handed over an hour later.
 - **A turn that ended on the user.** The CLI's summary marks the job `state: blocked` (`jobs/<id>/state.json`); with `shell` under it the session waits (status and lamp `waiting`). Before it, a session that ended its turn with "waiting for you to press Start" and a `Monitor` on the service log showed as working for half an hour.
 
+## A turn that ended on an alarm of its own (BTN-2462)
+
+Only Claude Code can wake itself: `CronCreate` and `ScheduleWakeup` set a turn that the CLI starts while the process lives and is not in a turn. Codex, Copilot and OpenCode run a process a turn, so after it there is nobody to wake, and "I will go on later" from them is an ordinary wait.
+
+- **Read from the transcript** (`Alarms`, `src/sessions/alarms.ts`). The time is in the call's `toolUseResult`: `nextFireAt` (ms) with an `id` of `CronCreate`, `scheduledFor` of `ScheduleWakeup` (0 with `stopped: true` when it is called off). `CronDelete` takes one away by its `id`, and a `scheduled_task_fire` line is one that went off. A recurring one's next time is worked out from its cron expression (`cronNext`, `src/sessions/cron.ts`) with the delay its first run showed.
+- **`wakeOf`** (`src/sessions/wake.ts`) gives the nearest one as `SessionView.wake`. What goes before it: a question, a permission dialog, a limit or another error, the marks `CHECKPOINT:`, `PULL REQUEST:` and `NO CHANGES:`, a hung or cut-off turn, a process that is gone. A wakeup set before the session's process started is lost, for `--resume` brings back only `CronCreate`'s, and of those not a one-shot whose time has passed. Two minutes past its time without a turn the session waits for a person like any other.
+- **The lamp is `working`**, so nothing takes the session for a question: the header's count, the tab's dot, the notifications, the badge, "Accept as answer". The words are "continues at 16:51" on the row and in the panel, and the turn line of the chat says the same with no clock running.
+- **The turn is over all the same**: the status stays `idle`, unlike `shell`. A message goes in at once and not into the mailbox, a landing and a cleanup do not wait for it, and the page tells the two apart by `inTurn` (`web/src/state.ts`), never by the lamp alone. The report of what works now (`workingNow`) and `branchBusy` leave such a session out.
+- **Unattended** the chain waits for it within `wakeMinutes`: [`unattended.md`](unattended.md#a-session-asleep-until-its-own-alarm-btn-2462).
+
 ## The end of the work does not wait for it (BTN-202)
 
 A task in Done (`closing` and released tasks) and a fix session whose branch is in `main` do not wait for a session in `shell`: the status says the turn is over, and the merge or the Done says the work is. `DispatcherDeps.shell` tells the raw status apart from the `busy` `turnStatus` makes of it; `Cleanups.working` (`src/chain/cleanup.ts`) and `MainFix.follow` use it, and the cleanup's `stopTaskSessions` takes `shell` as idle.

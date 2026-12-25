@@ -85,6 +85,8 @@ export interface Entry {
   attachment?: { type?: string; url?: unknown; prompt?: unknown; origin?: EntryOrigin; commandMode?: string }
   origin?: EntryOrigin
   toolUseResult?: unknown
+  /** Of a `scheduled_task_fire`: the id `CronCreate` gave the alarm that went off. */
+  taskId?: unknown
   message?: { id?: string; model?: string; content?: unknown; usage?: Usage; stop_reason?: string | null }
 }
 

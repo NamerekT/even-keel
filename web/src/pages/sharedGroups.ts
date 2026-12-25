@@ -17,7 +17,7 @@ export const GROUPS = [
   { id: 'machines', keys: ['machinesAddress'] },
   // Who hears the chat microphone (BTN-2379): each card is checked and saved on its own, no draft.
   { id: 'dictation', keys: [] },
-  { id: 'chain', keys: ['parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit'] },
+  { id: 'chain', keys: ['quietMinutes', 'wakeMinutes', 'parallel', 'switchOnLimit', 'brief', 'fillMilestone', 'defaultGit'] },
   // The shared rules, together with a switch to the rules of each tracker profile, which are saved apart (BTN-66).
   { id: 'rules', keys: [...RULE_KEYS] },
   { id: 'sessions', keys: ['protection', 'hiddenSkills', 'browserAskForeign', 'browserAskRisky', 'browserRisky', 'browserAskSend', 'browserAskFiles', 'warn', 'danger', 'contextHandoffs', 'checkpointTokens', ...SHARE_KEYS, 'cacheTtl', 'keepWarm', 'chatSessions'] },

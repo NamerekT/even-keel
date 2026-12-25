@@ -171,6 +171,7 @@ export const composerEn = {
   starting: 'Starting the session…',
   thinking: 'Thinking',
   background: (command: string | null) => (command === null ? 'Waiting for its background command' : `Waiting for its background command: ${command}`),
+  asleep: (at: string) => `Continues at ${at} by its own alarm`,
   running: (tool: string) => `Running: ${tool}`,
   stopping: (command: string) => `Stopping: ${command}`,
   turnSince: (time: string) => `The turn has been going since ${time}`,

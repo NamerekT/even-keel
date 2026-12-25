@@ -1024,6 +1024,7 @@ export const noticesRu: NoticeTexts = {
   'config.ciKey': (p) => `${p.where}.${p.key} — не настройка CI, есть: ${list(p.known)}`,
   'config.ciKinds':(p) => `${p.where} должен быть списком CI, есть: ${list(p.known)}`,
   'config.ciWait': (p) => `${p.where} должен быть целым числом минут от 0 или null`,
+  'config.minutes': (p) => `${p.where} должен быть целым числом минут от ${p.from}, а не ${p.value}`,
   'config.remoteProfiles': (p) => `${p.where} должен сопоставлять виду remote (${list(p.known)}) id профиля`,
   'config.standards': (p) =>
     `${p.where} должен быть списком { doc, files, except, shots }: путь к файлу внутри репозитория, хотя бы одна маска, по одной записи на документ`,

@@ -147,6 +147,7 @@ export const sessionRu = {
     hung: (at: string) => `Новых строк в транскрипте нет: Even Keel сочёл её зависшей в ${at}.`,
     unknown: 'Even Keel сочтёт команду зависшей через час без новых строк в транскрипте.',
   },
+  wakes: (at: string) => `продолжит в ${at}`,
   session: 'Сессия',
   time: 'Время',
   cache: 'Кэш',
