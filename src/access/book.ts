@@ -90,6 +90,11 @@ export class AccessBook implements DeviceBook {
     return this.people.rightsOf(token.person)
   }
 
+  /** Whose the device `id` is, signed in now; none named — the hub's first owner. */
+  personOf(id: string | undefined): string | undefined {
+    return id === undefined ? this.person : this.entryOf(id)?.[1].person
+  }
+
   /** Whether the person of the device `id`, signed in now, may work in the project. */
   mayWork(id: string, project: string): boolean {
     const token = this.entryOf(id)?.[1]

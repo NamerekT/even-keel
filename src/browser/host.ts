@@ -90,6 +90,8 @@ export interface BrowsersDeps {
   context?: (project: string, downloadsPath: string) => Promise<BrowserContext>
   /** The callers whose tabs in the desktop app show page files of this machine, as `callerKey`. */
   shownElsewhere?: () => ReadonlySet<string>
+  /** Gives a page of `context` the size of who watches it; `false` — it keeps its own. None — the size is the browser's to set. */
+  resize?: (tab: Tab, size: { width: number; height: number }) => boolean
   /** A tab came, one a page opened too: the desktop app shows it itself. */
   onTab?: (caller: Caller, tab: Tab, tabs: OwnerTabs) => void
 }
@@ -367,16 +369,17 @@ export class Browsers {
     const tab = tabs?.get(name)
     if (browser === undefined || tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
     tab.watchers++
+    const viewer = Symbol()
     let left = false
     const ends: Array<() => void> = []
     const leave = () => {
       if (left) return
       left = true
       for (const end of ends) end()
-      if (--tab.watchers === 0) {
-        tab.drive.left()
-        tab.places.left()
-      }
+      tab.watchers--
+      // With another at the tab still: a button this one held would keep it from the agent for good.
+      tab.drive.left()
+      tab.places.left(viewer)
       tab.usedAt = this.now()
     }
     const frame = (next: TabFrame) => {
@@ -387,14 +390,17 @@ export class Browsers {
       tab.places.moved()
       return sink.mirror?.(batch) ?? Promise.resolve()
     }
-    const before = (input: TabInput) => {
-      tab.places.take(input)
+    const { resize } = this.deps
+    const before = async (input: TabInput) => {
+      tab.places.take(input, viewer)
+      if (input.kind === 'size' && resize?.(tab, input) === false) return true
       return tab.person.does(input)
     }
     try {
-      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, ...(cast !== undefined && { cast }) })
+      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
+        ends.push(tab.onResized(() => channel.resized()))
         ends.push(tab.places.onPicked((picked, jpeg) => sink.place(picked, jpeg)))
         sink.files(tab.files.state())
         const end = await watchState(tab.page, tab, tabs, (state) => sink.page(state))

@@ -6,6 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppDown, AppUp, CallFile } from '../../src/browser/app-call.js'
 import { bridgedBrowser, type BridgedBrowser } from '../../src/browser/bridge.fixture.js'
 import { site, testEngine, type Site } from '../../src/browser/engine.fixture.js'
+import type { FilesState, PageState, TabChannel } from '../../src/browser/live.js'
+import type { CarryTab } from '../../src/link/tab-line.js'
 import { AgentTabs, appAddresses, type AgentPlace, type AgentTab } from './agent-tabs.js'
 
 const engine = testEngine()
@@ -59,6 +61,11 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   let places: AgentPlace[]
   let browsers: BridgedBrowser[]
   let tabs: AgentTabs
+  /** How the way to the hub shows a tab; what it was given. */
+  let carry: CarryTab
+  /** The sizes asked for, and whether the tab takes them. */
+  let sizes: string[]
+  let takesSize: boolean
   let calls = 0
 
   let askForeign: boolean | undefined
@@ -94,7 +101,8 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   afterAll(() => local.close())
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'even-keel-agent-tabs-'))
-    ;[said, came, places, browsers] = [[], [], [], []]
+    ;[said, came, places, browsers, sizes, takesSize] = [[], [], [], [], [], false]
+    carry = async () => {}
     askForeign = undefined
     tabs = new AgentTabs({
       dir: join(dir, 'tabs'),
@@ -108,6 +116,11 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       },
       say: (up) => said.push(up),
       came: (tab) => came.push(tab),
+      carry: (channel, watch) => carry(channel, watch),
+      resize: (_tab, { width, height }) => {
+        sizes.push(`${width}x${height}`)
+        return takesSize
+      },
       log: () => {},
     })
   })
@@ -178,6 +191,81 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     expect(await answered('move')).toMatchObject({ tabs: ['site'], reply: {} })
     expect(textOf(await looked)).not.toContain('stopped')
     expect(textOf(await call('tab_look', { tab: 'site' }))).toContain('cookie: session=abc')
+  })
+
+  describe('seen elsewhere', () => {
+    interface Shown {
+      channel: string
+      shown: TabChannel
+      mirrored: number
+      saved: number
+      states: PageState[]
+    }
+    let seen: Shown | undefined
+    let refused: unknown
+    const watch = async (name: string, id = 'watch') => {
+      tabs.take({ kind: 'watch', id, machine: 'server', scope: SCOPE, name, channel: 'c1', cast: { picture: false, mirror: true }, ...RULES })
+      return answered(id)
+    }
+
+    beforeEach(() => {
+      ;[seen, refused] = [undefined, undefined]
+      carry = async (channel, open) => {
+        const now: Omit<Shown, 'shown'> = { channel, mirrored: 0, saved: -1, states: [] }
+        const sink = { frame: async () => {}, mirror: async () => void now.mirrored++, files: ({ saved }: FilesState) => void (now.saved = saved.length), page: (state: PageState) => void now.states.push(state), place: () => {}, ended: () => {} }
+        const shown = await open(sink).catch((error: unknown) => {
+          refused = error
+          throw error
+        })
+        seen = Object.assign(now, { shown })
+      }
+    })
+
+    it('shows the tab by the channel of the hub, and gives it what the person does there', async () => {
+      await call('tab_open', { url: `${local.origin}/` })
+      expect(await watch('main')).toMatchObject({ tabs: ['main'], reply: {}, files: [] })
+      expect(seen!.channel).toBe('c1')
+      await vi.waitFor(() => expect(seen!.mirrored).toBeGreaterThan(0), 5_000)
+      const box = (await came[0]!.tab.page.locator('button').boundingBox())!
+      const at = { x: box.x + 5, y: box.y + 5 }
+      seen!.shown.input([{ kind: 'mouse', type: 'down', ...at, clicks: 1 }, { kind: 'mouse', type: 'up', ...at, clicks: 1 }])
+      await came[0]!.tab.page.getByText('Pressed').waitFor()
+      await vi.waitFor(() => expect(seen!.states.at(-1)!.driver).toBe('person'), 5_000)
+      expect(textOf(await call('tab_look'))).toContain('pressed "Press"')
+      seen!.shown.close()
+    })
+
+    it('leaves the size to the app: the agent hears of a new one only where the tab took it', async () => {
+      await call('tab_open', { url: `${local.origin}/` })
+      await watch('main')
+      seen!.shown.input([{ kind: 'size', width: 400, height: 700 }])
+      await vi.waitFor(() => expect(sizes).toEqual(['400x700']), 5_000)
+      expect(textOf(await call('tab_look'))).not.toContain('400×700')
+      takesSize = true
+      seen!.shown.input([{ kind: 'size', width: 400, height: 600 }])
+      await vi.waitFor(() => expect(sizes).toHaveLength(2), 5_000)
+      expect(textOf(await call('tab_look'))).toContain('400×600')
+      // Set by the library it would be another than the view's.
+      expect(came[0]!.tab.page.viewportSize()).toBeNull()
+      seen!.shown.close()
+    })
+
+    it('does not offer there the files that are on this computer', async () => {
+      await call('tab_open', { url: `${local.origin}/gives` })
+      await call('tab_act', { steps: [{ do: 'click', on: 'text=Report' }] })
+      expect(came[0]!.tab.files.state().saved).toHaveLength(1)
+      await watch('main')
+      expect(seen!.saved).toBe(0)
+      seen!.shown.close()
+    })
+
+    it('answers the hub though there is no such tab, or no way to show it', async () => {
+      await call('tab_open', { url: `${local.origin}/` })
+      expect(await watch('gone')).toMatchObject({ tabs: ['main'] })
+      expect(refused).toMatchObject({ notice: { code: 'browser.noTab' } })
+      carry = () => Promise.reject(new Error('no way'))
+      expect(await watch('main', 'again')).toMatchObject({ tabs: ['main'] })
+    })
   })
 
   it('tells the agent that the person closed its tab', async () => {

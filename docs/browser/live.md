@@ -1,6 +1,6 @@
 # A session's tab live: the picture and a person's input (BTN-2208)
 
-A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or, as the way to fall back to, a stream of pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md). A tab that stands in the desktop app has none of these legs: [`app.md`](app.md).
+A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or, as the way to fall back to, a stream of pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md). A tab that stands in the desktop app comes to its person elsewhere the same way, the app in the place of the machine: [`app.md`](app.md#seen-elsewhere).
 
 ## Why a way of its own
 
@@ -11,7 +11,7 @@ The link's events and commands are numbered and kept until they are confirmed, i
 | Leg | Frames | Input |
 | --- | --- | --- |
 | browser → machine, `watchPage` (`src/browser/watch.ts`) | `Page.startScreencast` in a CDP session of its own, JPEG at quality 60 | `Input.*` one after another |
-| machine → hub, `httpsTabs` (`src/link/tab-line.ts`), `TabDoor` (`tab-door.ts`, `tab-server.ts`) | one post a frame to `/link/tab/frame`, over one connection kept open; the answer asks for the next | events of the answer to the machine's `/link/tab` |
+| machine → hub, `carryTabs` (`src/link/tab-line.ts`) over `httpsTabs` (`pinned-tabs.ts`), `TabDoor` (`tab-door.ts`, `tab-server.ts`) | one post a frame to `/link/tab/frame`, over one connection kept open; the answer asks for the next | events of the answer to the machine's `/link/tab` |
 | hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…`, `&as=mirror` for the mirror | `POST /api/tab/input` with `{watch, ack?, drawn?, input?}` |
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.

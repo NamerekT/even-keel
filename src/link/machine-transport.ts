@@ -2,13 +2,14 @@ import { request, type IncomingMessage } from 'node:http'
 import { connect, type TLSSocket } from 'node:tls'
 import { partsOf } from './body-size.js'
 import { fingerprintOf } from './cert.js'
+import { frameReader, parsed } from './frames.js'
 import { mailRouteOf } from './hooks.js'
 import { joinCodeOf, newNonce } from './join-code.js'
 import type { HubTransport, StreamSink } from './machine.js'
 import {
   API_VERSION, CREDENTIALS_PATH, EVENTS_PATH, GIT_PATH, HOOK_PATH, JOIN_PATH, MAX_BODY_BYTES, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, SNAPSHOT_PATH, STREAM_PATH, TALLY_PATH, TooLarge,
   bearerOf, isRefusal,
-  type ConnectionToken, type CredentialsAnswer, type EventsAnswer, type Frame, type GitAnswer, type HookAnswer, type JoinAnswer, type MachineAbout, type McpAnswer, type Refusal, type RequestAnswer,
+  type ConnectionToken, type CredentialsAnswer, type EventsAnswer, type GitAnswer, type HookAnswer, type JoinAnswer, type MachineAbout, type McpAnswer, type Refusal, type RequestAnswer,
   type RequestState, type TallyAnswer,
 } from './protocol.js'
 
@@ -65,53 +66,6 @@ function textOf(response: IncomingMessage): Promise<string> {
     response.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
     response.on('error', reject)
   })
-}
-
-const parsed = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * The frames of a server-sent stream as they come: text is fed in pieces, an event ends at an empty line. Each piece is
- * looked through once and joined to the ones before it only at the frame's end, so a large frame costs its size and not
- * the square of it (EKR-240).
- */
-export function frameReader<F extends { kind: string } = Frame>(frame: (frame: F) => void): (chunk: string) => void {
-  let pieces: string[] = []
-  /** The last piece ends with a line break: one more at the start of the next piece ends the frame. */
-  let broken = false
-  /** The last piece ended with `\r`, kept back until it is known whether `\n` follows. */
-  let carriage = false
-  const ended = () => {
-    const data = pieces.join('').split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n')
-    pieces = []
-    broken = false
-    const value = data === '' ? undefined : parsed(data)
-    if (typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string') frame(value as F)
-  }
-  return (chunk) => {
-    let text = carriage ? `\r${chunk}` : chunk
-    carriage = text.endsWith('\r')
-    if (carriage) text = text.slice(0, -1)
-    text = text.replace(/\r\n/g, '\n')
-    let from = 0
-    if (broken && text.startsWith('\n')) {
-      ended()
-      from = 1
-    }
-    for (let end = text.indexOf('\n\n', from); end !== -1; end = text.indexOf('\n\n', from)) {
-      pieces.push(text.slice(from, end))
-      ended()
-      from = end + 2
-    }
-    if (from === text.length) return
-    pieces.push(text.slice(from))
-    broken = text.endsWith('\n')
-  }
 }
 
 /** A POST of JSON to the token's hub over a socket already checked, under the token's `Authorization`. */

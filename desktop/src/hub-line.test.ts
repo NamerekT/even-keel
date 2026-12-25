@@ -70,7 +70,7 @@ describe('HubLine', () => {
     lines[0]!.write(bytes.subarray(cut))
     await vi.waitFor(() => expect(heard).toHaveLength(2))
     expect(heard[1]).toMatchObject({ kind: 'close', name: 'вкладка' })
-    expect(asked[0]).toBe(`/api/app/line?app=${line.id}`)
+    expect(asked[0]).toBe(`/api/app/line?app=${line.id}&live=1`)
   })
 
   it('says one thing after another, and only the newest of the presence', async () => {

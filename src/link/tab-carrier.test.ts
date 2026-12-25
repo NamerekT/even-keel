@@ -12,8 +12,8 @@ import { createHubServer } from './hub-server.js'
 import { MemoryHubStore } from './link.fixture.js'
 import { httpsTransport, joinHub } from './machine-transport.js'
 import { API_VERSION, isRefusal, parseToken, type ConnectionToken, type MachineAbout } from './protocol.js'
+import { httpsTabs } from './pinned-tabs.js'
 import { TabDoor } from './tab-door.js'
-import { httpsTabs } from './tab-line.js'
 
 const ABOUT: MachineAbout = {
   host: 'example-laptop', os: 'linux 6.8.0', evenKeel: '0.4.0', node: '24.11.0', git: '2.47.0', agents: {}, gitUser: false, root: null,

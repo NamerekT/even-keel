@@ -23,8 +23,8 @@ const MAX_INPUT_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BYTES = 64 * 1024
 
 export interface TabRoutes {
-  /** Where the session's tab is; throws why it cannot be shown to one who writes in the session's chat. */
-  place(sessionId: string, name: string): Promise<WatchedTab>
+  /** Where the session's tab is; throws why it cannot be shown to one who writes in the session's chat from this device. */
+  place(sessionId: string, name: string, device: string | undefined): Promise<WatchedTab>
   watches: Pick<TabWatches, 'watch' | 'take' | 'upload' | 'choose' | 'asset'>
   /** A file the tab's pages gave (BTN-2211, `docs/browser/files.md`); throws when it is gone. */
   download(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<TaskFile>
@@ -79,14 +79,14 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
     if (!response.writableEnded && !response.destroyed) response.write(encodeRecord(head, jpeg))
   }
   try {
-    const tab = await tabs.place(textOf(search.get('session'), 'session'), textOf(search.get('tab'), 'tab'))
+    const tab = await tabs.place(textOf(search.get('session'), 'session'), textOf(search.get('tab'), 'tab'), device)
     leave = await tabs.watches.watch(
       tab,
       {
         start: (id, assets) => {
           response.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' })
           response.socket?.setNoDelay(true)
-          send({ watch: id, assets })
+          send({ watch: id, assets, ...(tab.app === true && { app: true }) })
           pulse = setInterval(() => send({}), TAB_PULSE_MS)
         },
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),

@@ -141,6 +141,7 @@ function start(): void {
     front: inFront,
     context: (place, downloads) => siteTabs.context(place, downloads),
     came: (tab) => siteTabs.came(tab),
+    resize: (tab, size) => siteTabs.resize(tab, size),
     list: (page) => sendList(page, siteTabs.agents()),
   })
 

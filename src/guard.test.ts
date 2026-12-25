@@ -185,6 +185,9 @@ describe('guard: Content-Type', () => {
     expect(post('/api/tab/file?watch=w&name=a', 'application/octet-stream')).toEqual({ kind: 'pass' })
     for (const type of ['text/plain', 'image/png', undefined]) expect(post('/api/tab/file', type)).toMatchObject({ kind: 'refuse', status: 415 })
     expect(post('/api/tab/files', 'application/octet-stream')).toMatchObject({ kind: 'refuse', status: 415 })
+    expect(post('/api/app/tab/frame?app=a', 'application/octet-stream')).toEqual({ kind: 'pass' })
+    expect(post('/api/app/tab/frame?app=a', 'text/plain')).toMatchObject({ kind: 'refuse', status: 415 })
+    expect(post('/api/app/tab?app=a', 'application/octet-stream')).toMatchObject({ kind: 'refuse', status: 415 })
   })
 })
 

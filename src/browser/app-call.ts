@@ -4,6 +4,7 @@ import type { TasksScope } from '../taskmcp/calls.js'
 import type { ConsentAnswer, ConsentCard } from './consents.js'
 import type { Caller } from './host.js'
 import type { LeftTab } from './left-tab.js'
+import type { Cast } from './mirror-shape.js'
 import type { SecretAnswer } from './secret-answer.js'
 import type { SiteRules } from './sites.js'
 
@@ -102,6 +103,8 @@ export type AppDown =
   | { kind: 'ping' }
   | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[]; here?: AppHere } & AppRules)
   | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab; here?: AppHere } & AppRules)
+  /** A person looks at the tab elsewhere: the app shows it by the channel (`docs/browser/app.md`, "Seen elsewhere"). */
+  | ({ kind: 'watch'; id: string; machine: string; scope: TasksScope; name: string; channel: string; cast?: Cast } & AppRules)
   /** The settings changed while the app has tabs of the project's sessions there. */
   | ({ kind: 'rules'; machine: string; project: string } & AppRules)
   /** The person closes the tab from elsewhere; the agent hears of it from the app at its next call. */
@@ -112,7 +115,7 @@ export type AppDown =
 /** The app to the hub. */
 export type AppUp =
   | ({ kind: 'presence' } & AppPresence)
-  /** Of a call, and of a move with an empty `reply`. */
+  /** Of a call, and of a move and a watch with an empty `reply`. */
   | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
   | { kind: 'cards'; cards: ConsentCard[] }
   | { kind: 'secret'; id: string; machine: string; project: string; task: string | null; chat: string | null; name: string; origin: string }

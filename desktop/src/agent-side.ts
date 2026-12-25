@@ -3,6 +3,7 @@ import { copyFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app, dialog, type BaseWindow, type WebContents } from 'electron'
 import type { BridgedPage } from '../../src/browser/bridge.js'
+import { QUIET_MS } from '../../src/browser/drive.js'
 import type { PageState, TabCursor } from '../../src/browser/live.js'
 import { watchState } from '../../src/browser/page-state.js'
 import type { TabInput } from '../../src/browser/tab-input.js'
@@ -38,7 +39,12 @@ export class AgentSide {
   state: PageState | null = null
   private readonly mouse = new OwnMouse()
   private shots = 0
-  private filming = false
+  /** The sessions that film the page: the agent's and those of who watches it elsewhere. */
+  private readonly filming = new Set<string | undefined>()
+  /** The wheel turns and touches of our own code, on their way to the page. */
+  private readonly ours = { wheel: 0, touch: 0 }
+  /** When the person last pressed here, at this computer. */
+  private pressedAt = -Infinity
   private doing: Promise<unknown> = Promise.resolve()
   private collecting: NodeJS.Timeout | undefined
   private seen = false
@@ -48,11 +54,13 @@ export class AgentSide {
   private over = false
 
   constructor(private readonly deps: AgentSideDeps) {
-    this.page = bridgedPage(deps.contents, { before: (method, params) => this.before(method, params), after: (method, params) => this.after(method, params), close: () => deps.close() })
+    this.page = bridgedPage(deps.contents, { before: (...sent) => this.before(...sent), after: (...sent) => this.after(...sent), close: () => deps.close() })
     deps.contents.on('input-event', (_event, { type }) => {
       // Neither says where: the page is scrolled, or a finger is on it.
-      if (type === 'mouseWheel') this.person({ kind: 'wheel', x: 0, y: 0, dx: 0, dy: 0 })
-      if (type === 'touchStart') this.took()
+      if (type === 'mouseWheel' && this.ours.wheel === 0) this.person({ kind: 'wheel', x: 0, y: 0, dx: 0, dy: 0 })
+      if (type !== 'touchStart' || this.ours.touch > 0) return
+      this.pressedAt = Date.now()
+      this.took()
     })
   }
 
@@ -61,8 +69,14 @@ export class AgentSide {
     return this.state?.driver === 'agent' ? this.state.cursor : null
   }
 
+  /** The person drives it, and from here: what opens on this computer is for them alone. */
   get byPerson(): boolean {
-    return this.tab?.tab.drive.driver === 'person'
+    return this.tab?.tab.drive.driver === 'person' && Date.now() - this.pressedAt <= QUIET_MS
+  }
+
+  /** What is drawn in the site is hidden for a picture of it. */
+  get filmed(): boolean {
+    return this.shots > 0 || this.filming.size > 0
   }
 
   /** The tab has its name: from here on its state is told and the person's input is heard. */
@@ -98,23 +112,33 @@ export class AgentSide {
     tab.usedAt = Date.now()
   }
 
+  /** The page got this size from who watches it elsewhere: the panel gives it its own when it is here again. */
+  resized({ width, height }: { width: number; height: number }): void {
+    this.size = `${width}×${height}`
+  }
+
   /** The person's panel has given the page another size. */
   sized(width: number, height: number): void {
     const size = `${width}×${height}`
     if (size === this.size) return
     this.size = size
-    void this.tab?.tab.person.does({ kind: 'size', width, height })
+    const tab = this.tab?.tab
+    void tab?.person.does({ kind: 'size', width, height })
+    tab?.resized()
   }
 
   /** Whether the event is of the agent's own hand; one of the person is told to the tab. */
   ownMouse(event: Electron.MouseInputEvent): boolean {
     if (this.mouse.takes(event)) return true
     const input = inputOfMouse(event)
-    if (input !== null) this.person(input)
+    if (input === null) return false
+    this.pressedAt = Date.now()
+    this.person(input)
     return false
   }
 
   key(key: Electron.Input): void {
+    this.pressedAt = Date.now()
     this.person(inputOfKey(key, process.platform === 'darwin'))
     clearTimeout(this.collecting)
     this.collecting = setTimeout(() => void this.tab?.tab.collect().catch(() => {}), COLLECT_MS)
@@ -161,23 +185,25 @@ export class AgentSide {
     for (const end of this.ends.splice(0)) end()
   }
 
-  private before(method: string, params: Record<string, unknown>): Promise<void> | void {
-    if (method === 'Input.dispatchMouseEvent') return this.mouse.sent(params)
+  private before(method: string, params: Record<string, unknown>, session?: string): Promise<void> | void {
+    if (method === 'Input.dispatchTouchEvent') return void this.ours.touch++
+    if (method === 'Input.dispatchMouseEvent') return params.type === 'mouseWheel' ? void this.ours.wheel++ : this.mouse.sent(params)
     if (method === 'Page.captureScreenshot') this.shots++
-    else if (method === 'Page.startScreencast') this.filming = true
+    else if (method === 'Page.startScreencast') this.filming.add(session)
     else return
     return this.deps.layer(false).then(() => {}, () => {})
   }
 
-  private after(method: string, params: Record<string, unknown>): void {
-    if (method === 'Input.dispatchMouseEvent') return this.mouse.done(params)
+  private after(method: string, params: Record<string, unknown>, session?: string): void {
+    if (method === 'Input.dispatchTouchEvent') return void this.ours.touch--
+    if (method === 'Input.dispatchMouseEvent') return params.type === 'mouseWheel' ? void this.ours.wheel-- : this.mouse.done(params)
     if (method === 'Page.captureScreenshot') this.shots--
-    else if (method === 'Page.stopScreencast') this.filming = false
+    else if (method === 'Page.stopScreencast') this.filming.delete(session)
     else return
-    if (this.shots === 0 && !this.filming) void this.deps.layer(true).catch(() => {})
+    if (!this.filmed) void this.deps.layer(true).catch(() => {})
   }
 
-  /** The library holds back the site's own choice of a file, so the system's dialog for the person's press is ours. */
+  /** The library holds back the site's own choice of a file, so the system's dialog for the person's press is ours; one who pressed elsewhere chooses there. */
   private async choose(): Promise<void> {
     const window = this.deps.window()
     const tab = this.tab?.tab

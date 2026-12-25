@@ -43,6 +43,8 @@ it('signs a device in with a token of its own, found by its secret and kept acro
   expect(token).toMatchObject({ device: 'Firefox on Linux', person: book.person, seenFrom: '192.0.2.7', keyMark: keyMarkOf(KEY) })
   expect(book.find(secret)).toEqual(token)
   expect(book.find(`${secret}x`)).toBeUndefined()
+  // The owner key comes with no device.
+  expect([book.personOf(token.id), book.personOf(undefined), book.personOf('another')]).toEqual([book.person, book.person, undefined])
   const again = await AccessBook.load(db)
   expect(again.find(secret)?.id).toBe(token.id)
   expect(again.devices(book.person).map((each) => each.id)).toEqual([token.id])

@@ -9,11 +9,13 @@ import { agentTabId } from '../../src/browser/app-name.js'
 import { asksOf } from '../../src/browser/asks.js'
 import { isInside } from '../../src/browser/folder.js'
 import { Browsers, type Caller } from '../../src/browser/host.js'
+import type { TabSink } from '../../src/browser/live.js'
 import type { OwnerTabs } from '../../src/browser/owner-tabs.js'
 import type { SecretAnswer } from '../../src/browser/secret-answer.js'
 import { BrowserMcp } from '../../src/browser/server.js'
 import { parsed } from '../../src/browser/sites.js'
 import type { Tab } from '../../src/browser/tab.js'
+import type { CarryTab } from '../../src/link/tab-line.js'
 
 /** Over the wait of the hub for its own answer (`useSecret`). */
 const SECRET_MS = 20_000
@@ -45,13 +47,18 @@ export interface AgentTabsDeps {
   /** The app's pages as a browser for the project of that machine. */
   context(place: AgentPlace, downloadsPath: string): Promise<BrowserContext>
   say(up: AppUp): void
+  /** Shows a tab to the hub, for the person elsewhere, by the channel the hub named. */
+  carry: CarryTab
+  /** `BrowsersDeps.resize`. */
+  resize(tab: Tab, size: { width: number; height: number }): boolean
   /** A tab has its name. */
   came(tab: AgentTab): void
   log(line: string): void
 }
 
 type Call = Extract<AppDown, { kind: 'call' }>
-type Work = Call | Extract<AppDown, { kind: 'move' }>
+type Watch = Extract<AppDown, { kind: 'watch' }>
+type Work = Call | Watch | Extract<AppDown, { kind: 'move' }>
 
 /** The browser of one machine's sessions. */
 interface Machine {
@@ -129,6 +136,7 @@ export class AgentTabs {
         return
       case 'call':
       case 'move':
+      case 'watch':
         return void this.work(down)
       case 'rules': {
         const rules = this.machines.get(down.machine)?.rules
@@ -167,11 +175,11 @@ export class AgentTabs {
     const machine = this.machineOf(down.machine)
     const caller = callerOfScope(down.scope)
     keep(machine.rules, caller.project, down)
-    machine.here = down.here
+    if (down.kind !== 'watch') machine.here = down.here
     const whose = this.whoseOf(down.machine, machine, caller)
     whose.calls++
     try {
-      const answer = down.kind === 'move' ? await this.move(machine, whose, caller, down) : await this.call(machine, whose, down)
+      const answer = down.kind === 'move' ? await this.move(machine, whose, caller, down) : down.kind === 'watch' ? await this.show(machine, whose, caller, down) : await this.call(machine, whose, down)
       const tabs = [...(whose.tabs ?? [])].filter(([, tab]) => !tab.closed).map(([name]) => name)
       if (this.machines.get(down.machine) === machine) this.deps.say({ kind: 'answer', id: down.id, tabs, ...answer })
     } finally {
@@ -184,6 +192,15 @@ export class AgentTabs {
     const moved = browsers.openFor({ ...caller, name }, left.url === '' ? null : left.url, left).catch((error: unknown) => this.deps.log(`agent tabs: a tab did not move: ${(error as Error).message}`))
     whose.moving = Promise.all([whose.moving, moved])
     await moved
+    return { reply: {}, files: [] }
+  }
+
+  /** The person looks at the tab elsewhere. A refusal goes by the channel itself, and the hub waits for the answer all the same. */
+  private async show({ browsers }: Machine, whose: Whose, caller: Caller, { name, channel, cast }: Watch): Promise<{ reply: Message; files: CallFile[] }> {
+    await whose.moving
+    // The files the page gave are on this computer, and are saved from the app alone.
+    const watch = (sink: TabSink) => browsers.watch(caller, name, { ...sink, files: (files) => sink.files({ ...files, saved: [] }) }, cast)
+    await this.deps.carry(channel, watch).catch((error: unknown) => this.deps.log(`agent tabs: a tab is not shown elsewhere: ${(error as Error).message}`))
     return { reply: {}, files: [] }
   }
 
@@ -252,6 +269,7 @@ export class AgentTabs {
       fileLimit: CARRIED_LIMIT,
       engine: { ready: async () => '', want: () => {}, problem: () => undefined, installed: () => 'the app', close: async () => {} },
       context: (project, downloadsPath) => this.deps.context({ machine: id, project }, downloadsPath),
+      resize: (tab, size) => this.deps.resize(tab, size),
       onTab: (caller, tab, tabs) => {
         const machine = this.machines.get(id)
         if (machine === undefined) return

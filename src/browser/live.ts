@@ -116,6 +116,8 @@ export interface RecordHead {
   watch?: string
   /** With `watch`: the key the mirror asks for its assets by. */
   assets?: string
+  /** With `watch`: the tab stands in the desktop app on the person's computer. */
+  app?: true
   n?: number
   info?: FrameInfo
   /** The record's bytes are a batch of the mirror, numbered by `n` as well; `null` — the page cannot be mirrored. */

@@ -16,13 +16,21 @@ function trusted(): string[] | undefined {
   }
 }
 
-let known: { ca: string[] | undefined } | undefined
+let known: { ca?: string[] } | undefined
+
+/** The certificates a connection of Node's own to the hub trusts, as its options. */
+export function hubCa(): { ca?: string[] } {
+  if (known === undefined) {
+    const ca = trusted()
+    known = ca === undefined ? {} : { ca }
+  }
+  return known
+}
 
 /** A way through the hub to the `localhost` of a session's machine (`docs/browser/app.md`); `cookie` — the sign-in of the hub's page. */
 export function tunnelTo(hub: string, app: string, { machine, project }: AgentPlace, cookie: string): Promise<Duplex> {
   const url = new URL(`/api/app/tunnel?${new URLSearchParams({ app, machine, project })}`, hub)
   const headers = { ...TUNNEL_HEADERS, ...(cookie !== '' && { cookie }) }
   if (url.protocol !== 'https:') return openTunnel(plain(url, { headers, agent: false }), OPEN_MS)
-  known ??= { ca: trusted() }
-  return openTunnel(secure(url, { headers, agent: false, ...(known.ca !== undefined && { ca: known.ca }) }), OPEN_MS)
+  return openTunnel(secure(url, { headers, agent: false, ...hubCa() }), OPEN_MS)
 }

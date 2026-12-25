@@ -66,12 +66,12 @@ export async function addTab(bridge: BrowserBridge, { agent, contents }: SiteTab
 async function addScratch(bridge: BrowserBridge): Promise<string> {
   const options: WebContentsViewConstructorOptions = { webPreferences: { session: session.fromPartition(SCRATCH), sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true } }
   const view = new WebContentsView(options)
-  const unpark = park(view, VIEWPORT)
+  const parked = park(view, VIEWPORT)
   const { webContents } = view
   let target = ''
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   webContents.once('destroyed', () => {
-    unpark()
+    parked.end()
     bridge.gone(target)
   })
   await begin(webContents)

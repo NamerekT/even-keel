@@ -166,6 +166,18 @@ The app, the hub and a second machine joined to it all ran on one Windows 11 com
 
 If it is wrong: the session's answer says where the tab is and why. Ask it to open the page on its machine: the tab is then shown as in a browser.
 
+## A session's tab of the desktop app on a phone (BTN-2435)
+
+The real Electron on Linux showed such a tab to a script in the place of the hub, out of sight and on view ([verified](../verified/platforms.md)); the way through the hub is held by unit tests. Assumed:
+
+- on a phone, over a real network, the tab opens, scrolls and takes a tap and typing as a tab of a machine does;
+- on Windows and macOS the parked window takes the phone's size, larger than the screen too, and the frames go on when the tab changes between it and the app's window;
+- on a locked computer the tab is still drawn and driven from the phone; on a sleeping one the phone says that the way broke off and then that the tab is gone.
+
+**Check:** ask a session to open a page in the app, leave the computer, and open the chat's tab on the phone: scroll, tap a button, type into a field, choose a file. Lock the computer and do it again. Then look at the tab in the app with the phone still open: it has the size of its place, and the phone shows it so.
+
+If it is wrong: the phone shows an old or empty page, or the tab in the app stays as narrow as the phone. Ask the session to open the page on its machine, or drag the panel's edge in the app.
+
 ## A passkey in the app's tabs with a real person (BTN-2446)
 
 The real Electron ran the app's tabs with a made-up authenticator: the quiet request opens nothing, the button's gets its passkey ([how](../desktop/tabs.md#what-a-site-may-do)). Assumed:

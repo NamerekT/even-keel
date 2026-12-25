@@ -127,6 +127,6 @@ The tab says what is wrong and has the button for it:
 - **The tab is closed** or its page crashed: **Open again** opens it where it was.
 - **The machine is offline** or runs an older version of Even Keel: bring it back or update it, then press **Retry**.
 - **The connection broke off**: the page stays as it was, faded, and the tab connects again by itself.
-- **The tab stands in the Even Keel app on a computer**: it is seen [only there](desktop.md#the-sessions-tabs-in-the-app). **Close the tab** closes it there too.
+- **The tab stands in the Even Keel app on a computer**: elsewhere only [the person of that app](desktop.md#the-sessions-tabs-in-the-app) sees it, and the app has to be up to date. If it is yours, update the app. **Close the tab** closes it there too.
 
 A page you do not look at sends nothing: it stops when you switch to another tab, close the panel or hide the window. The session works on all the same.

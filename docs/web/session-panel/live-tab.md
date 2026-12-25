@@ -43,7 +43,7 @@ In the desktop app `+` makes a tab of the app itself (`isAppTab`, BTN-2364): the
 **A tab of the session** may stand in the app too (BTN-2365, [`app.md`](../../browser/app.md)). The app tells the page which of them it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site itself in the place of the mirror, with the driver in the foot, and a consent over it while the chat is not seen. Closing it goes through the hub, so the agent hears of it. The files its page gave stand in the same row over the foot; a press saves one through the app, not by a link ([`files.md`](../../browser/files.md#a-page-gives-a-file)).
 
 - **Open here** in the row of controls takes a tab of the machine into this app. Until the app tells of it the loader stands there; a refusal is a band over the page, which stays.
-- Anywhere else such a tab is the calm state `browser.inApp`: it stands in the app on a computer, **Close the tab**, **Check again**.
+- **Anywhere else the person of that app** sees it as any tab of the session (`TabWatchState.app`, BTN-2435), without **Open here** and with the place in the foot's tip. For another person, and with an app that cannot show it yet, it is the calm state `browser.inApp`: it stands in the app on a computer, **Close the tab**, **Check again** ([who sees what](../../browser/app.md#seen-elsewhere)).
 
 ## The mirror and the picture
 

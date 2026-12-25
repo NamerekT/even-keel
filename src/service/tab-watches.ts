@@ -15,6 +15,8 @@ const MAX_WAITING_BYTES = 16 * 1024 * 1024
 export interface WatchedTab {
   key: string
   name: string
+  /** It stands in the desktop app on the person's computer. */
+  app?: true
   /** `cast` — what is wanted of it from the start; none — its pictures. */
   open(sink: TabSink, cast?: Cast): Promise<TabChannel>
 }

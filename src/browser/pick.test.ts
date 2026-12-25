@@ -202,6 +202,21 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
     await lit(null)
   })
 
+  it('keeps the marks and the point of each who watches, and lets go of those of the one who left', async () => {
+    const [add, word] = [await pick(100, 35), await pick(60, 190)]
+    const seen: PageState[] = []
+    const other = await browsers.watch(ONE, 'main', { frame: async () => {}, files: () => {}, page: (state) => void seen.push(state), place: () => {}, ended: () => {} })
+    mark(add)
+    other.input([{ kind: 'marks', marks: [{ id: word.id, anchor: word.anchor }] }, { kind: 'look', at: { x: 100, y: 35 } }])
+    await lies(add.id, { y: 20 })
+    await lies(word.id, { y: 180 })
+    await vi.waitFor(() => expect(states.at(-1)!.under).toMatchObject({ y: 20 }), 5_000)
+    other.close()
+    await vi.waitFor(() => expect(spot(word.id)).toBeUndefined(), 5_000)
+    expect(spot(add.id)).toBeDefined()
+    expect(states.at(-1)!.under).toBeNull()
+  })
+
   it('answers with no place when there is nothing', async () => {
     channel.input([{ kind: 'point', id: 'far', x: 5_000, y: 5_000 }])
     await vi.waitFor(() => expect(picked).toEqual([{ id: 'far', place: null, bytes: 0 }]), 5_000)

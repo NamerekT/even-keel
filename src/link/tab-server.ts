@@ -10,16 +10,21 @@ const MAX_WAITING_BYTES = 1024 * 1024
 
 const textOf = (line: TabLine): string => `event: ${line.kind}\ndata: ${JSON.stringify(line)}\n\n`
 
-/** The long answer to a machine that opens a watched tab's channel: a person's input goes down it. `false` — nobody waits for it. */
+/** The long answer to a machine that opens a watched tab's channel, as `holdTab`. */
 export async function tabStream(
-  { hub, tabs, heartbeatMs = HEARTBEAT_MS }: { hub: Pick<HubEnd, 'connectedAs'>; tabs: TabDoor; heartbeatMs?: number },
+  { hub, tabs, heartbeatMs }: { hub: Pick<HubEnd, 'connectedAs'>; tabs: TabDoor; heartbeatMs?: number },
   channel: string,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<boolean> {
   const { authorization = '' } = request.headers
   const machine = await hub.connectedAs(authorization)
-  if (machine === undefined || response.destroyed) return false
+  return machine !== undefined && holdTab(tabs, channel, { machine, authorization }, response, heartbeatMs)
+}
+
+/** The long answer to whoever shows the tab, known already: a person's input goes down it. `false` — nobody waits for it. */
+export function holdTab(tabs: TabDoor, channel: string, { machine, authorization }: { machine: string; authorization: string }, response: ServerResponse, heartbeatMs: number = HEARTBEAT_MS): boolean {
+  if (response.destroyed) return false
   const send = (line: TabLine) => {
     if (response.writableEnded || response.destroyed) return
     response.write(textOf(line))
@@ -44,9 +49,9 @@ export async function tabStream(
 }
 
 /** The channel a frame's post names; `undefined` — not one that waits for frames under this `Authorization`, and its body is not read. */
-export function frameChannel(tabs: TabDoor | undefined, request: IncomingMessage): string | undefined {
+export function frameChannel(tabs: TabDoor | undefined, request: IncomingMessage, authorization: string | undefined = request.headers.authorization): string | undefined {
   const channel = request.headers[TAB_CHANNEL_HEADER]
-  return typeof channel === 'string' && tabs?.takes(channel, request.headers.authorization) === true ? channel : undefined
+  return typeof channel === 'string' && tabs?.takes(channel, authorization) === true ? channel : undefined
 }
 
 /** Takes a frame, what the machine says of the tab's files, or the tab's end; answers when the next one may come. `undefined` — the body is not one record. */
