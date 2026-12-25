@@ -191,7 +191,7 @@ export interface SessionMcp {
   url: string
   /**
    * Optional. The server entry's own `timeout` (ms), for a call held long, as the secrets server holds one (BTN-2154):
-   * Claude Code takes it in the entry, Codex as `tool_timeout_sec`. Absent — the agent's default.
+   * Claude Code and OpenCode take it in the entry, Codex as `tool_timeout_sec`. Absent — the agent's default.
    */
   timeout?: number
 }

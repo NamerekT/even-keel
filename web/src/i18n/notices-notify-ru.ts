@@ -1,6 +1,7 @@
 import type { ResetKind } from '../../../src/limits/resets.js'
 import type { NOTIFY_NOTICES } from '../../../src/notice/en-notify.js'
 import type { NoticeTexts } from '../../../src/notice/notice.js'
+import { reportLabel } from '../../../src/reports/label.js'
 
 const day = (at: string) => at.slice(0, 10)
 const RESET_KINDS: Record<ResetKind, string> = { full: 'полный', week: 'недельный', fable: 'Fable', fiveHour: 'пятичасовой', other: 'другой' }
@@ -14,6 +15,8 @@ export const NOTIFY_NOTICES_RU = {
     `${p.accounts.length === 1 ? 'сброс лимита сгорает' : 'сбросы лимита сгорают'} ${day(p.at)}: ${p.accounts.map((each) => `${each.name} (${RESET_KINDS[each.kind]})`).join(', ')}`,
   'eventLog.resetUsed': (p) => `сброс лимита потрачен (${RESET_KINDS[p.kind] ?? p.kind})`,
   'eventLog.resetExpired': (p) => `сброс лимита сгорел неиспользованным (${RESET_KINDS[p.kind] ?? p.kind})`,
+  'eventLog.report': (p) =>
+    `${p.reports.length === 1 ? `готов отчёт за ${reportLabel(p, 'ru')}` : `готовы отчёты за ${reportLabel(p, 'ru')}, проектов: ${p.reports.length}`}: сделано ${p.done}${p.waits === null || p.waits === 0 ? '' : `, ждёт вас ${p.waits}`}`,
   'eventLog.update': (p) => `вышел Even Keel ${p.version}`,
   'eventLog.notifyAction': (p) =>
     p.what === 'answer'
@@ -40,4 +43,6 @@ export const NOTIFY_NOTICES_RU = {
   'notify.hookIsKind': (p) => `Это адрес ${p.kind}: добавьте его как канал ${p.kind}`,
   'notify.hookNotSet': () => 'У канала не сохранён адрес: уберите его и добавьте заново',
   'notify.hookFailed': (p) => `${HOOK_NAMES[p.kind] ?? p.kind} не принял сообщение (${p.reason})`,
+  'config.reports': (p) => `В настройках отчётов неверно поле ${p.field}: исправьте его в настройках отчётов проекта или удалите ключ`,
+  'reports.gone': () => 'Такого отчёта в этом проекте нет: откройте список его отчётов',
 } satisfies { [K in keyof typeof NOTIFY_NOTICES]: NoticeTexts[K] }

@@ -10,6 +10,7 @@ const sentence = (parts: string[]) => {
   const text = parts.filter((part) => part !== '').join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+const quoted = (names: string[]) => names.map((name) => `«${name}»`).join(', ')
 
 export const sessionRu = {
   launches: {
@@ -146,6 +147,7 @@ export const sessionRu = {
     hung: (at: string) => `Новых строк в транскрипте нет: Even Keel сочёл её зависшей в ${at}.`,
     unknown: 'Even Keel сочтёт команду зависшей через час без новых строк в транскрипте.',
   },
+  wakes: (at: string) => `продолжит в ${at}`,
   session: 'Сессия',
   time: 'Время',
   cache: 'Кэш',
@@ -387,6 +389,23 @@ export const sessionRu = {
       fold: 'Свернуть чат в кружок',
       unfold: 'Открыть чат',
       pictures: counted('картинка', 'картинки', 'картинок'),
+      /** The start screen of the panel (BTN-2382). */
+      start: {
+        title: 'Открыть рядом с чатом',
+        site: 'Сайт',
+        go: 'Открыть',
+        noSession: 'Сайт откроется здесь после первого сообщения в этом чате.',
+        noBrowser: 'Браузер в этом проекте выключен, поэтому сайт здесь не открыть.',
+        files: 'Файлы',
+        filesHelp: 'Открытый файл ложится и в поле сообщения: агент получит его со следующим сообщением. Если убрать его из поля раньше, он останется только у вас во вкладке.',
+        fromComputer: 'Открыть с компьютера',
+        fromDevice: 'Открыть с этого устройства',
+        empty: 'В этом чате ещё нет файлов.',
+        unread: (names: string[]) =>
+          `Не удалось прочитать ${quoted(names)}: ${names.length === 1 ? 'файл переместили или он занят. Выберите его' : 'файлы переместили или они заняты. Выберите их'} ещё раз.`,
+        unshown: (names: string[]) =>
+          `Страница не умеет показать ${quoted(names)}. ${names.length === 1 ? 'Файл лежит в поле сообщения: агент получит его' : 'Файлы лежат в поле сообщения: агент получит их'} со следующим сообщением.`,
+      },
       drop: {
         left: 'Открыть слева',
         right: 'Открыть справа',

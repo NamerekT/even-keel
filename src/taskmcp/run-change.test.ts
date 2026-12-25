@@ -88,6 +88,61 @@ describe('a run by a launch profile and an account (BTN-2104)', () => {
   })
 })
 
+describe('a run that names only a model (BTN-2427)', () => {
+  const SONNET: RunProfile = { ...NO_PROFILE, id: 'p-sonnet', name: 'Latest Sonnet', provider: 'claude', model: 'sonnet', window: 400_000 }
+  const CAREFUL: RunProfile = { ...SONNET, id: 'p-careful', name: 'Careful', effort: 'high' }
+  const ask: RunAsk = { provider: 'claude', model: 'sonnet' }
+  const asked = async (given: RunAsk, current?: TaskRun) => {
+    const change = await RunChange.planned(deps, 'app', given)
+    return { run: (await change.after(current)).run, note: change.modelNote('DEMO-1') }
+  }
+
+  beforeEach(() => {
+    profiles = [DEEP, FAST, SONNET]
+  })
+
+  it('goes on the one launch profile of that model and says so', async () => {
+    const note = ['launch profile "Latest Sonnet" taken: the only one of Claude | sonnet']
+    expect(await asked(ask)).toEqual({ run: taskRun({ profile: 'p-sonnet' }), note })
+    expect(await asked(ask, taskRun({ provider: 'claude', model: 'haiku', window: 200_000 }))).toEqual({ run: taskRun({ profile: 'p-sonnet' }), note })
+    expect((await asked({ provider: 'Claude', model: ' Sonnet ', effort: null, window: null, prompt: null, profile: null })).run).toEqual(taskRun({ profile: 'p-sonnet' }))
+  })
+
+  it('takes the latest of a family by either of its names, a version only by itself', async () => {
+    expect((await asked({ provider: 'claude', model: 'latest:claude-sonnet' })).run?.profile).toBe('p-sonnet')
+    expect(await asked({ provider: 'claude', model: 'claude-sonnet-5-6' })).toEqual({ run: taskRun({ provider: 'claude', model: 'claude-sonnet-5-6' }), note: [] })
+  })
+
+  it('keeps the account and the machines named beside the model', async () => {
+    deps.poolMachines = () => [{ id: 'pc-1', name: 'Desk' }]
+    expect((await asked({ ...ask, account: 'spare-2', machines: ['desk'] })).run).toEqual(taskRun({ profile: 'p-sonnet', account: { provider: 'claude', key: 'spare-2' }, machines: ['pc-1'] }))
+  })
+
+  it('leaves the fields with several such profiles and shows how to take one', async () => {
+    profiles.push(CAREFUL)
+    expect(await asked(ask)).toEqual({
+      run: taskRun({ provider: 'claude', model: 'sonnet' }),
+      note: ['launch profiles of Claude | sonnet: "Latest Sonnet", "Careful"; to take one: task_update("DEMO-1", run: {profile: "Latest Sonnet"})'],
+    })
+  })
+
+  it('with none it is the fields, and nothing is said', async () => {
+    profiles = [DEEP, FAST]
+    expect(await asked(ask)).toEqual({ run: taskRun({ provider: 'claude', model: 'sonnet' }), note: [] })
+    profiles = [{ ...SONNET, provider: 'copilot', model: 'latest:claude-sonnet' }]
+    expect(await asked(ask)).toEqual({ run: taskRun({ provider: 'claude', model: 'sonnet' }), note: [] })
+  })
+
+  it('any other field of a profile, or saveAs, is a run of its own', async () => {
+    for (const own of [{ effort: 'low' }, { window: 300_000 }, { prompt: 'Be brief.' }]) {
+      expect(await asked({ ...ask, ...own })).toEqual({ run: taskRun({ ...ask, ...own }), note: [] })
+    }
+    const saved = await asked({ ...ask, saveAs: 'Plain' })
+    expect(saved).toEqual({ run: taskRun({ profile: profiles.at(-1)!.id }), note: [] })
+    expect(profiles.at(-1)).toMatchObject({ name: 'Plain', window: null })
+  })
+})
+
 describe('fields of a run only for this task (BTN-2104)', () => {
   it('takes the window and the prompt too', async () => {
     expect((await after({ provider: 'claude', model: 'sonnet', window: 300_000, prompt: 'Be brief.' })).run).toEqual(

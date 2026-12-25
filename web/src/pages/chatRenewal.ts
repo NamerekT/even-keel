@@ -3,6 +3,7 @@ import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
 import type { LimitSpan } from '../../../src/limits/model.js'
 import type { SessionView } from '../../../src/state.js'
 import { tightestWindow } from '../accounts.js'
+import { inTurn } from '../state.js'
 import { coldReply } from './coldReply.js'
 
 /**
@@ -23,8 +24,9 @@ export function accountOpen(entry: AccountEntry): boolean {
  * spent account wins over a cold cache. Without the session's view the chat's own state stands for its cache.
  */
 export function chatRenewal(chat: ChatCard, session: SessionView | undefined, entry: AccountEntry | undefined, now: Date): ChatRenewal | null {
-  if (chat.sessionId === null || chat.archivedAt !== null || chat.state === 'working' || chat.state === 'starting') return null
-  if (session?.lamp === 'working') return null
+  if (chat.sessionId === null || chat.archivedAt !== null || chat.state === 'starting') return null
+  // Asleep until its own alarm (BTN-2462) the chat's state is `working` too, yet a message goes into it as at rest.
+  if ((chat.state === 'working' && session?.wake === undefined) || (session !== undefined && inTurn(session))) return null
   const tightest = entry === undefined ? null : tightestWindow(entry.limits)
   if (tightest !== null && tightest.free === 0) return { kind: 'limit', span: tightest.span, resetsAt: tightest.window.resetsAt }
   // The session's last word stays a limit until it acts again: it counts only while the account's limits are unknown.

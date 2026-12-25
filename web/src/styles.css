@@ -1,5 +1,6 @@
 @import './layout/banners.css';
 @import './styles/base.css';
+@import './styles/capLine.css';
 @import './styles/header.css';
 @import './styles/accounts.css';
 @import './styles/controls.css';
@@ -163,6 +164,8 @@
      rocking (its sea runs twice as fast); the minute hand of a delivering message's clock (its hour hand twelve times slower). */
   --motion-fast: 0.15s;
   --motion-fold: 0.12s;
+  /* The longest a tall notice folds; between the two by its height (`ui/foldTime.ts`, BTN-2359). */
+  --motion-fold-tall: 0.3s;
   --motion-appear: 0.2s;
   /* One step of the chain's motion: a take's frame, a leave, a row moving into the running group or out (BTN-1613). */
   --motion-step: 0.25s;

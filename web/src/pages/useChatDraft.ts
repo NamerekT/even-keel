@@ -7,11 +7,18 @@ import { draftKey, draftOfCopy, isBlank, readDraft, withBlocks, writeDraft, type
 import { draftCopyOf, keepDraftCopy } from './draftText.js'
 import { inMemory, unreadable } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
-import { isPlace, messageText, shotsOf, type ReplyBlock } from './replyBlocks.js'
+import { markSent } from './openedFiles.js'
+import { isBeside, messageText, shotsOf, type ReplyBlock } from './replyBlocks.js'
 
 export interface DraftOwner {
   project: string
   task: string
+}
+
+/** What came of files given to the draft. */
+export interface Attached {
+  added: File[]
+  unread: string[]
 }
 
 const open = new Map<string, ChatDraft>()
@@ -21,6 +28,9 @@ const empty: Draft = { text: '', files: [] }
 const newSendId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 const NO_BLOCKS: ReplyBlock[] = []
+
+type Post = (message: Draft, sendId: string) => Promise<unknown>
+const same = (text: string) => text
 
 /** The draft's message as it goes out: its text with the reply blocks under it. */
 const wordsOf = (draft: Draft): string => messageText(draft.text, draft.blocks ?? NO_BLOCKS)
@@ -155,15 +165,17 @@ class ChatDraft {
   setFiles = (change: (now: File[]) => File[]) => this.edit({ ...this.state.draft, files: change(this.state.draft.files) })
   /**
    * `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead.
-   * A name the page gave after a moment does not repeat one already in the field (`distinctNames`).
+   * A name the page gave after a moment does not repeat one already in the field (`distinctNames`). Answers with the
+   * draft's own copies and the names of those not read.
    */
-  attach = async (more: File[]) => {
+  attach = async (more: File[]): Promise<Attached> => {
     const { files, unread } = await inMemory(more)
     const { failure, ...rest } = this.state.draft
     // A new attach answers the last refusal to read a file: that one goes.
     const kept = failure?.code === 'file.unreadable' || failure?.code === 'file.gone' ? rest : this.state.draft
     const added = distinctNames(files, kept.files.map((file) => file.name))
     this.edit({ ...kept, files: [...kept.files, ...added], ...(unread.length > 0 && { failure: unreadable(unread) }) })
+    return { added, unread }
   }
   /** The refusal of the last send is closed; the text it put back stays. */
   dismissFailure = () => {
@@ -233,17 +245,19 @@ class ChatDraft {
    * send; the field is empty meanwhile. The same message sent again
    * after the service did not answer keeps the id, so the service does not deliver it twice (BTN-1847). `keep` sends
    * an empty message and leaves the draft as it is: the answer of a question card, given while the field is hidden.
+   * `finish` adds what the page says to the agent itself (`openTabNote`), never to the draft.
    */
-  send = async (post: (message: Draft, sendId: string) => Promise<unknown>, mailbox?: { session: string; mail: Mail[] }, keep = false): Promise<boolean> => {
+  send = async (post: Post, mailbox?: { session: string; mail: Mail[] }, keep = false, finish: (text: string) => string = same): Promise<boolean> => {
     if (this.state.sending) return false
     const message = keep ? empty : this.state.draft
     const repeat = this.unsure !== undefined && sameMessage(this.unsure.message, message) ? this.unsure.sendId : undefined
     const sendId = repeat ?? newSendId()
     this.unsure = undefined
-    const sent = { text: wordsOf(message), files: outgoingOf(message.files, message.blocks ?? NO_BLOCKS) }
+    markSent(message.files, true)
+    const sent = { text: keep ? '' : finish(wordsOf(message)), files: outgoingOf(message.files, message.blocks ?? NO_BLOCKS) }
     if (keep) this.update(this.state.draft, true)
     else {
-      const remembers = message.files.length > 0 || message.blocks?.some(isPlace)
+      const remembers = message.files.length > 0 || message.blocks?.some(isBeside)
       const recovery = mailbox && remembers ? rememberUpload(message, mailbox.session, mailbox.mail, sent) : message.recovery
       this.change(recovery ? { ...empty, recovery } : empty, true)
       void this.flush()
@@ -253,6 +267,7 @@ class ChatDraft {
       this.update(this.state.draft, false)
       return true
     } catch (reason) {
+      markSent(message.files, false)
       const next = this.state.draft
       const unanswered = noticeOf(reason).code === 'request.noAnswer'
       const failure = unanswered ? notice('chats.noAnswer', {}) : noticeOf(reason)
@@ -297,6 +312,6 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   const blocks = draft.blocks ?? NO_BLOCKS
   const message = useMemo(() => messageText(draft.text, blocks), [draft.text, blocks])
   const outgoing = useMemo(() => outgoingOf(draft.files, blocks), [draft.files, blocks])
-  return { ...draft, blocks, message, outgoing, sending, setText: entry.setText, keepBlock: entry.keepBlock, dropBlock: entry.dropBlock, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: (message: Draft, sendId: string) => Promise<unknown>, mailing = false, keep = false) =>
-    whilePressed(() => entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep)) }
+  return { ...draft, blocks, message, outgoing, sending, setText: entry.setText, keepBlock: entry.keepBlock, dropBlock: entry.dropBlock, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: Post, mailing = false, keep = false, finish?: (text: string) => string) =>
+    whilePressed(() => entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep, finish)) }
 }

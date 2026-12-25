@@ -2,10 +2,11 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { notice, type Notice } from '../../../src/notice/notice.js'
 import { CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { ownWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
-import type { ChainBlock } from '../state.js'
+import { inTurn, type ChainBlock } from '../state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand, useHold } from '../live/useCommand.js'
 import { useLive } from '../live/context.js'
@@ -26,11 +27,12 @@ import { lockReason } from './composerLock.js'
 import { useAcceptClosed } from './acceptClosed.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { ComposerBox } from './ComposerBox.js'
-import { useChatDraft, type DraftOwner } from './useChatDraft.js'
+import { useChatDraft, type Attached, type DraftOwner } from './useChatDraft.js'
 import { encoded } from './fileCopy.js'
 import { ColdReplyDialog } from './ColdReplyDialog.js'
 import { coldReply } from './coldReply.js'
 import type { CommandTextHandle } from './CommandText.js'
+import { openTabNote, useTabOnView } from './openTabNote.js'
 import type { Selected } from './SelectionReply.js'
 import type { RepliesHandle } from './useReplies.js'
 import { useChatMenu } from './useChatMenu.js'
@@ -40,7 +42,7 @@ const SENT_HOLD_MS = 90_000
 
 /** What the chat window hands the composer: files dropped anywhere on it. */
 export interface ComposerHandle {
-  attach: (files: File[]) => void
+  attach: (files: File[]) => Promise<Attached>
   /** "Accept as answer" from the menu of the last message: sent as from the banner, its refusal shown over the field. */
   accept?: () => void
   /** A Markdown quote of text selected in the feed goes into the field (BTN-2028); absent while the field is not shown. */
@@ -99,6 +101,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const secret = state?.secretRequests?.find((card) => card.project === project && card.task === task)
   const chat = ownerKey({ project, task, chat: null })
   const consent = useConsentShown(chat)
+  const tabOnView = useTabOnView()
   const draft = useChatDraft(owner, session.sessionId, mail)
   const { text, message, files, outgoing, setText, setFiles } = draft
   const sending = draft.sending || accept.sending
@@ -139,15 +142,13 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   useEffect(() => {
     if (restore !== null && restore.key !== restored.current) {
       restored.current = restore.key
-      if (message.trim() === '') setText(restore.text)
+      if (message.trim() === '') setText(ownWords(restore.text))
     }
   }, [restore, message, setText])
-  const attach = (more: File[]) => {
-    if (!accept.sending) void draft.attach(more)
-  }
+  const attach = async (more: File[]): Promise<Attached> => (accept.sending ? { added: [], unread: [] } : draft.attach(more))
   const sent = useHold(holdKey(session), SENT_HOLD_MS)
   // A closed task takes nothing more: what a message asks would land in the worktree of a merged task (BTN-558).
-  const midTurn = !closed && session.lamp === 'working' && mail?.listens === true
+  const midTurn = !closed && inTurn(session) && mail?.listens === true
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
   const keeps = held !== undefined && !midTurn
@@ -171,12 +172,13 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const submit = async (renew = false, given?: AskAnswers, fixed?: string) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
     const keep = asking || fixed !== undefined
+    const note = openTabNote(`${chat} ${session.sessionId}`, tabOnView(files), renew)
     // The reply's card stands in the feed before the server answers, so the question's panel and card never come back
     // in between; on `renew` the window shows the handover with the message instead (BTN-1281), and a kept answer stands
     // over the field, not in the feed: the session has not got it (BTN-2187).
     const show = () => {
       if (ask !== null) setPending(ask.id)
-      const words = fixed ?? (asking ? '' : message)
+      const words = fixed ?? (asking ? '' : note.line(message))
       const echo: Echo = renew
         ? { retract: onRenew(words.trim()), taken: () => {} }
         : keeps
@@ -193,8 +195,9 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
       project, task, sessionId: session.sessionId, ask: (kept === null ? ask : session.ask)?.id ?? null, answers, renew,
       text: fixed ?? message.text, files: fixed === undefined ? await Promise.all(message.files.map(encoded)) : [],
-    }), mailing, keep), draft.landing)
+    }), mailing, keep, note.line), draft.landing)
     if (!ok) return
+    note.told()
     setPicks((now) => now.map(() => NO_PICK))
     if (!keep) command.current?.sent()
     if (!midTurn && !renew && !keeps) sent.begin()
@@ -330,7 +333,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
           rows={ask?.permission === undefined ? 2 : 1}
           onText={setText}
           onFiles={setFiles}
-          onAttach={attach}
+          onAttach={(more) => void attach(more)}
           sendOff={sendOff}
           busy={sending}
           reason={reason}

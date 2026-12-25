@@ -24,6 +24,7 @@ export const NOTIFY_EVENTS = {
   fixRed: { group: 'important', action: false },
   signInEnds: { group: 'important', action: false },
   resetEnds: { group: 'important', action: false },
+  report: { group: 'info', action: false },
   queueEmpty: { group: 'info', action: false },
   update: { group: 'info', action: false },
 } as const satisfies Record<string, { group: NotifyGroup; action: boolean }>

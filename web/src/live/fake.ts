@@ -47,6 +47,7 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
+import { fakeReportsQuery, withFakeReports } from './fakeReports.js'
 import { fakeStop } from './fakeStop.js'
 import { withStopsPlaced } from './fakeStops.js'
 import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, fakeRunningCall, fakeChecks, fakeCheckCalls, FAKE_UNSAVED_ASK, FAKE_USUAL, FAKE_WORKDIR } from './fakeChat.js'
@@ -170,6 +171,7 @@ export function createFakeSource(search: string): LiveSource {
   if (current.state !== null) current.state.chain.active = current.state.chain.active.map((lane) => withFakeSpent(current.state!, lane))
   if (params.has('site') && current.state !== null) current.state = withFakeSite(current.state, params.get('site')!)
   if (params.has('badgeState') && current.state !== null) current.state = withFakeBadge(current.state, params.get('badgeState')!)
+  if (params.has('reportsState') && current.state !== null) current.state = withFakeReports(current.state)
   if (params.has('fillMilestone') && current.state !== null) current.state = withMilestonePreview(current.state, params.get('fillMilestone')!)
   if (params.has('landing') && current.state !== null) current.state = withFakeLanding(current.state, params.get('landing')!)
   if (params.get('models') === 'missing' && current.state !== null) {
@@ -710,6 +712,15 @@ export function createFakeSource(search: string): LiveSource {
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? waits : each))
     current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: waits.sessionId, since: ago(80) } }]
   }
+  // A turn that ended with an alarm the session set itself (BTN-2462).
+  if (params.get('chain') === 'asleep' && current.state !== null && active) {
+    const since = ago(8)
+    const base = session('ABC-5', contextTokens, 'working')
+    const feed: SessionView['feed'] = [...base.feed.filter((line) => line.at <= since), { at: since, kind: 'text', text: 'The limit resets soon. I go on by myself then: nothing is needed from you.' }]
+    const asleep: SessionView = { ...base, lastActivityAt: since, waitingFor: null, feed, action: feed.at(-1) ?? null, wake: { at: ago(-24) } }
+    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? asleep : each))
+    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: asleep.sessionId, since: ago(80) } }]
+  }
   if (params.get('chain') === 'hung' && current.state !== null && active) {
     const hung: SessionView = { ...session('ABC-5', contextTokens, 'waiting'), agent: OPENCODE, waitingFor: null, hungSince: ago(35), lastActivityAt: ago(35) }
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? hung : each))
@@ -844,7 +855,7 @@ export function createFakeSource(search: string): LiveSource {
       const [kind, text] = FEED_STEPS[(closing ? ticks : ++ticks) % FEED_STEPS.length]!
       const line: FeedLine = { at: ago(0), kind, text: content(text) }
       const sessions = state.sessions.map((view) =>
-        view.lamp === 'working' && view.contextTokens > 0
+        view.lamp === 'working' && view.wake === undefined && view.contextTokens > 0
           ? { ...view, contextTokens: view.contextTokens + 800, lastActivityAt: ago(0), action: line, feed: [...view.feed.slice(1), line] }
           : view,
       )
@@ -978,6 +989,7 @@ export function createFakeSource(search: string): LiveSource {
       if (sessionId.endsWith('999')) return null
       const view = current.state?.sessions.find((each) => each.sessionId === sessionId)
       const turn = view?.lamp === 'working' ? { startedAt: turnStartedAt, tool: view.task === 'ABC-5' ? 'Bash npx vitest run src/chain' : null } : null
+      if (view?.wake !== undefined) return { lines: view.feed.slice(after), turn: { startedAt: view.feed[0]?.at ?? '', tool: null, ended: true } }
       if (after === 0 && view?.task === 'ABC-5' && (['apiError', 'apiRetry', 'transient', 'streamError', 'modelError'].includes(params.get('chain') ?? '') || signInFeed(params.get('signin')))) return { lines: view.feed, turn }
       if (params.get('chain') === 'mail' && view?.task === 'ABC-5') {
         const mail = current.state?.mailbox[sessionId]?.mail ?? []
@@ -1017,6 +1029,7 @@ export function createFakeSource(search: string): LiveSource {
     },
     onMachines: (listener) => network.on(listener),
     onDevices: (listener) => fakeDevicesChanged(listener),
+    onReports: () => () => {},
     checkpoint: async (sessionId) => {
       await answer()
       const view = current.state?.sessions.find((each) => each.sessionId === sessionId)
@@ -1072,6 +1085,8 @@ export function createFakeSource(search: string): LiveSource {
         notify()
         return saved.answer as T
       }
+      const reported = await fakeReportsQuery(current.state, name, body, params.get('reportsState'))
+      if (reported !== undefined) return reported as T
       if (name === 'project/branches') return fakeRepoBranches(current.state, String(body.project)) as T
       if (name === 'project/usual') return FAKE_USUAL as T
       if (name === 'project/checks') return fakeChecks(body, params.get('checks')) as T

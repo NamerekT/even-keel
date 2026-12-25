@@ -10,6 +10,7 @@ import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
 import type { RuleFileMap } from './projects/ruleFiles.js'
+import type { ReportSettings } from './reports/model.js'
 import type { PoolEntry } from './account/model.js'
 import { launchLevel, settingsOver, type RunSettings } from './sessions/launch.js'
 import { profileOf, type RunProfile } from './sessions/profiles.js'
@@ -120,6 +121,9 @@ export interface EvenKeelConfig {
   fillMilestone: boolean
   /** No new task of a project starts while a session resolves its landing (BTN-1582); what each project ends up with is in `settings`. */
   landingHold: boolean
+  /** The shared waits of unattended mode, in minutes (BTN-2462, `QuietWaits`); what each project ends up with is in `settings`. */
+  quietMinutes: number
+  wakeMinutes: number
   /** Chains run at once; the rest wait in the queue. */
   parallel: number
   /** Hours a waiting chain session's cache is kept warm after its last answer (BTN-437); 0 — off. */
@@ -398,6 +402,8 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     ci: ciOf(shared),
     fillMilestone: shared.fillMilestone as boolean,
     landingHold: shared.landingHold as boolean,
+    quietMinutes: shared.quietMinutes as number,
+    wakeMinutes: shared.wakeMinutes as number,
     parallel: shared.parallel as number,
     keepWarm: shared.keepWarm as number,
     chatSessions: shared.chatSessions as number,
@@ -468,11 +474,14 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     carryAgent: values.carryAgent as boolean,
     fillMilestone: values.fillMilestone as boolean,
     landingHold: values.landingHold as boolean,
+    quietMinutes: values.quietMinutes as number,
+    wakeMinutes: values.wakeMinutes as number,
     milestoneOrder: values.milestoneOrder as string[],
     width: values.width as number,
     componentLanes: values.componentLanes as boolean,
     sessionLabels: values.sessionLabels as boolean,
     notify: values.notify as boolean,
+    reports: values.reports as ReportSettings,
     continueCutOff: values.continueCutOff as boolean,
     slotCleanup: { clean: values['slotCleanup.clean'] as string[], keep: values['slotCleanup.keep'] as string[] },
     browser: { own: values['browser.own'] as string[], allowed: values['browser.allowed'] as string[] },

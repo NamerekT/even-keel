@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { mainCheckoutBranch, relatedArgs } from './changed-tests.js'
+import { mainCheckoutBranch, relatedArgs, vitestEntry } from './changed-tests.js'
 
 /** Windows takes a command line of 32,767 characters. */
 const MAX_ARGS_LENGTH = 25_000
@@ -35,6 +35,5 @@ const related = relatedArgs(changed, new Map(tests.map((path) => [path, readFile
 const whole = related.join(' ').length > MAX_ARGS_LENGTH
 
 console.log(`${changed.length} changed files against ${base}${whole ? ': too many to name, the whole suite runs' : ''}`)
-const vitest = join(root, 'node_modules', 'vitest', 'vitest.mjs')
-const { status } = spawnSync(process.execPath, [vitest, ...(whole ? ['run'] : ['related', '--run', ...related]), ...passed], { cwd: root, stdio: 'inherit' })
+const { status } = spawnSync(process.execPath, [vitestEntry(root), ...(whole ? ['run'] : ['related', '--run', ...related]), ...passed], { cwd: root, stdio: 'inherit' })
 process.exit(status ?? 1)

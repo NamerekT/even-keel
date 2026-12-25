@@ -15,15 +15,18 @@ import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { useConsentShown, useTabAsks } from './consentPlace.js'
 import { ConsentSpot } from './ConsentSpot.js'
+import { engineDetail } from './browserOffer.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
-import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile, type FileLook } from './FileTab.js'
+import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile } from './FileTab.js'
+import type { FileLook } from './feedFiles.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
 import { forgetRefusal, isFileSite, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { isAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
+import { useFilePlaces } from './useFilePlaces.js'
 import { useLivePlaces, type PointMode } from './useLivePlaces.js'
 import { useOpenedTabs } from './useOpenedTabs.js'
 import './permission.css'
@@ -159,6 +162,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [look, setLook] = useState<FileLook>('preview')
   const source = onFile && look === 'source'
   const file = useTabFile(tab.file?.ref, source)
+  const fileText = useFilePlaces({ tab, file: onFile && file.source !== null ? { ref: tab.file!.ref, name: file.source.name, kind: file.kind } : null, read: file.read, look, onLook: setLook })
   const openTab = useOpenTab()
   const showAll = useOpenedTabs(page, strip)
   // The tab is named after the file, without its extension; the person's own name still wins.
@@ -377,32 +381,14 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         {source && (
           <div className="file-view__over">
             <TabFrame status={fileStatus(file.read, file.again)} onClose={onClose} foot={file.read.is === 'read' && <CutLine start={file.read.start} raw />}>
-              {file.read.is === 'read' && <SourceView text={file.read.start.text} kind={file.kind} />}
+              {file.read.is === 'read' && <SourceView text={file.read.start.text} kind={file.kind} box={fileText.box} />}
+              {fileText.menu}
             </TabFrame>
           </div>
         )}
       </div>
     </TabFrame>
   )
-}
-
-/** Why the machine has no browser that starts; the notices themselves are worded for the list of packages. */
-function engineDetail(cause: Notice | undefined): string | undefined {
-  const words = t.session.chat.live.engine
-  switch (cause?.code) {
-    // `installing` is what the button says already.
-    case undefined:
-    case 'browser.installing':
-      return undefined
-    case 'browser.offline':
-      return words.offline
-    case 'browser.installFailed':
-      return words.failed
-    case 'browser.noLibraries':
-      return words.libraries(cause.params.library, cause.params.command)
-    default:
-      return say(cause!)
-  }
 }
 
 interface ToolsProps {

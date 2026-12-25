@@ -27,7 +27,8 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/settings.md` | every setting and its levels |
 | `docs/stats.md` | the `/stats` page |
 | `docs/badge.md` | the README badge and its Worker |
-| `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
+| `docs/notify.md` | outside notifications: events, quiet hours, actions |
+| `docs/reports.md` | reports of a project's day and week |
 | `docs/tally.md` | the Tally collector and its database: sources, schema, views |
 | `docs/service.md` | the service on Windows, Linux and macOS |
 | `docs/releases.md` | branches, trackers, GitHub issues, releases and the CLI check |
@@ -75,7 +76,7 @@ The public documentation is `README.md`, `docs/guide/` and `LICENSE` (MIT). A ch
 
 ## Hosting
 
-One remote — `origin`, `github.com/NamerekT/even-keel` (public); the self-hosted Forgejo copy is a read-only pull mirror of it, never pushed to. `main`, `dev` and `release/*` are pushed only by `git sync` (a global alias: fetch, merge, push), never `git push origin <branch>`. Task branches are pushed by Even Keel alone.
+One remote — `origin`, `github.com/NamerekT/even-keel` (public); the self-hosted Forgejo copy is its read-only pull mirror. `main`, `dev` and `release/*` are pushed only by `git sync`, never `git push origin <branch>`. Even Keel pushes task branches; a session pushes its own (no force) only to run CI on it before the merge.
 
 Branches (`docs/releases.md`): `main` is the latest release and gets no commits of its own; the next version is built on `dev` (this checkout, `BTN`), fixes of the released one on `release/v<x.y>` (the clone `even-keel-github`, `EKR`), carried into `dev` by Even Keel. Both folders share one auto-memory: a memory that holds only for one branch or folder names it.
 
@@ -100,7 +101,7 @@ Even Keel prepares a task's worktree itself (`.claude/worktrees/<key>-<number>` 
 
 ## Service
 
-Without the service: `npm install`, `npm run build`, `npm start`. On Windows — the sign-in start with a tray icon (`even-keel install`) or the service `EvenKeel` (`service/install.ps1`), one per machine; on Linux and macOS — `service/install.sh`. The log is `logs/even-keel.log`.
+Without the service: `npm install`, `npm run build`, `npm start`. Installing it on each system: `docs/service/platforms.md`. The log is `logs/even-keel.log`.
 
 ## Tests
 

@@ -154,6 +154,14 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     expect(await network.foldersOf(LAPTOP)).toEqual([{ project: ABC, folder: '/home/example/work/abc', enabled: false }])
   })
 
+  it('leaves the folder of a project removed from the settings out, its row kept (BTN-2410)', async () => {
+    const LAPTOP = '99999999-9999-4999-8999-999999999999'
+    const { db, network } = await started()
+    await db.query("insert into project_machines (project_id, machine_id, folder) values ('removed-project', $1, '/home/example/work/removed')", [LAPTOP])
+    expect((await network.foldersOf(LAPTOP)).map(({ project }) => project)).toEqual([ABC])
+    expect((await db.query("select folder from project_machines where project_id = 'removed-project'")).rows).toEqual([{ folder: '/home/example/work/removed' }])
+  })
+
   it("names the projects' folders on the machines elsewhere without a query, off the link and after a revoke too (EKR-260)", async () => {
     const LAPTOP = '99999999-9999-4999-8999-999999999999'
     const { db, network } = await started()
@@ -543,7 +551,8 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       hook: () => Promise.resolve({ status: 200, body: '' }),
       write: async () => {},
     }
-    const { db, network, settings } = await started(peers)
+    const hubFolders = new Set<string>()
+    const { db, network, settings } = await started(peers, undefined, undefined, undefined, { exists: (folder) => hubFolders.has(folder) })
     settings.address = '127.0.0.1'
     await network.apply()
     const joined = await joinHub(parseToken((await network.invite('Example laptop')).line)!, ABOUT, 5_000)
@@ -632,7 +641,23 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
 
     await network.setEnabled(ABC, OWN, false)
     expect(network.poolOf(ABC)).toEqual([laptop])
+
+    // The project's folder is on no disk of the hub (BTN-2466): it lives on the laptop, and the hub is not turned on.
+    const home = { id: laptop, name: 'Example laptop', folder: '/home/example/projects/abc-work' }
+    expect((await network.pool(ABC)).home).toEqual(home)
+    await expect(network.setEnabled(ABC, OWN, true)).rejects.toMatchObject({ notice: { code: 'pool.addRemoteFirst', params: { name: 'Example laptop', repo: 'D:\\repos\\example' } } })
+    expect(network.poolOf(ABC)).toEqual([laptop])
+    await network.setEnabled(ABC, laptop, false)
+    expect(network.homeOf(ABC)).toEqual(home)
+    hubFolders.add('D:\\repos\\example')
+    expect((await network.pool(ABC)).home).toBeUndefined()
+    await network.setEnabled(ABC, OWN, true)
+    expect(network.poolOf(ABC)).toEqual([OWN])
+    await network.setEnabled(ABC, OWN, false)
+    hubFolders.clear()
+
     await network.unplace(laptop, ABC)
+    expect(network.homeOf(ABC)).toBeUndefined()
     expect(network.poolOf(ABC)).toEqual([])
     expect((await network.pool(ABC)).others.map((machine) => machine.id)).toEqual([laptop])
   })

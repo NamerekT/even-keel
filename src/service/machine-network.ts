@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import type { Duplex } from 'node:stream'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
@@ -12,7 +13,7 @@ import type { MachineRecord } from '../link/hub-store.js'
 import { KEPT_WRITE_EVENT } from '../taskmcp/machine.js'
 import { HubEnd } from '../link/hub.js'
 import { ASSIGN_COMMAND, HEARTBEAT_MS, type AssignPayload } from '../link/protocol.js'
-import type { AddressChoice, HubBuild, MachineProjectSettings, MachineView, StateTooLarge, TakenFolder } from '../link/view.js'
+import type { AddressChoice, HubBuild, MachineProjectSettings, MachineView, ProjectHome, StateTooLarge, TakenFolder } from '../link/view.js'
 import type { LimitsPlan, MachineAccounts } from '../limits/polls.js'
 import type { RemoteMachine } from '../machine/remote.js'
 import type { MachineBrowser } from '../machine/services.js'
@@ -86,6 +87,7 @@ export class MachineNetwork {
       foreign: (machine) => this.foreign(machine),
       folderOf: (project, folder, root) => this.folderOf(project, folder, root),
       folderOn: (machine, project, root) => this.folderOn(machine, project, root),
+      homeOf: (project) => this.homeOf(project),
       holds: (machine, project, owner) => this.holds(machine, project, owner),
       brief: (machine) => briefing.brief(this.host, machine),
     }
@@ -199,6 +201,21 @@ export class MachineNetwork {
       const folder = this.folderOf(project, named, root)
       return folder === undefined ? [] : [{ machine, project, folder }]
     })
+  }
+
+  /**
+   * The machine elsewhere a project lives on while the hub has no folder of it (BTN-2466): the wizard made it there
+   * without a remote, or the hub moved. One turned on goes first. `undefined` — the hub has the folder, or no machine
+   * elsewhere is in the project's list.
+   */
+  homeOf(project: string): ProjectHome | undefined {
+    const repo = this.options.repoOf(project)
+    if (repo === undefined || (this.options.exists ?? existsSync)(repo)) return undefined
+    const on = this.poolOf(project)
+    const live = this.live()
+    const folders = this.projectFolders().filter((each) => each.project === project && live.includes(each.machine))
+    const home = folders.find((each) => on.includes(each.machine)) ?? folders[0]
+    return home && { id: home.machine, name: this.machineNames[home.machine] ?? home.machine, folder: home.folder }
   }
 
   /** The hub's name of each machine it ever had, the own one and the revoked ones too, as `refresh` last read them. */

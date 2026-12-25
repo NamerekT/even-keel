@@ -45,7 +45,7 @@ import { settleMail } from '../sessions/mailRelay.js'
 import { isLive, lampOf, turnStatus } from '../sessions/agents.js'
 import { planOf, runChoice, type LaunchPlan, type RunChoice, type RunSettings } from '../sessions/launch.js'
 import type { RunLevels, TaskRun } from '../sessions/runs.js'
-import { taskMark } from '../sessions/orphans.js'
+import { killStopped, livePids, taskMark } from '../sessions/orphans.js'
 import { agentOfSession, liveViewOf, steers } from '../sessions/view-index.js'
 import { home as dataHome, inContainer, root, source } from '../locations.js'
 import { checkProfileRules } from '../profiles/rules.js'
@@ -614,7 +614,10 @@ export function wireEnvOf(ctx: MachineContext): (home: AccountHome) => NodeJS.Pr
 }
 
 export function wireStopIn(ctx: MachineContext): (home: AccountHome, session: SessionHandle) => Promise<void> {
-  return (home: AccountHome, session: SessionHandle) => ctx.agentOf(home).stop(home, session)
+  return async (home: AccountHome, session: SessionHandle) => {
+    await ctx.agentOf(home).stop(home, session)
+    await killStopped(session.sessionId, livePids(ctx.agents, [session.sessionId]))
+  }
 }
 
 export function wireEmailAt(ctx: MachineContext): (key: string, at: string | null) => string | null {

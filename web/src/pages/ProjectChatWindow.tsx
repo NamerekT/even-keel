@@ -4,6 +4,7 @@ import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { idleBeforePrompt } from '../../../src/sessions/boot.js'
 import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { guardWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { SessionView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
@@ -31,6 +32,7 @@ import { ChatMenu } from './ChatMenu.js'
 import { chatTone, type ChatAction } from './projectChats.js'
 import { ChatRenewDialog } from './ChatRenewDialog.js'
 import { shownAsk } from './composerHold.js'
+import { openTabNote, useTabOnView } from './openTabNote.js'
 import { useChatAccounts } from './useChatAccounts.js'
 import { useChatDraft } from './useChatDraft.js'
 import { ComposerBanner } from './ComposerBanner.js'
@@ -39,7 +41,8 @@ import type { Selected } from './SelectionReply.js'
 import type { RepliesHandle } from './useReplies.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { useChatMenu } from './useChatMenu.js'
-import { TranscriptWindow, type WindowFoot } from './TranscriptWindow.js'
+import { TranscriptWindow } from './TranscriptWindow.js'
+import type { WindowFoot } from './transcriptProps.js'
 
 const NO_MAIL: SessionMail = { listens: false, steers: false, mail: [] }
 
@@ -96,6 +99,8 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
       oneTalk
       panelKey={`chat:${chat.id}`}
       packagesOf={chat.project}
+      packages={chat.packages}
+      readOnly={archived}
       machine={chat.machine}
       sessionId={chat.sessionId}
       account={chat.account}
@@ -104,7 +109,7 @@ export function ProjectChatWindow({ chat, choice, onClose, onBack = onClose, onC
       known={{ agent: chat.agent, model: chat.model, ...(chat.modelTitle === undefined ? {} : { modelTitle: chat.modelTitle }), effort: chat.effort, branch: project?.git ? (branch === undefined ? project.branch : branch.current) : null }}
       blank={chat.sessionId === null ? t.chats.window.blank : undefined}
       initialPrompt={(chat.state === 'starting' || chat.state === 'working') && chat.last?.from === 'user' ?
-        { kind: 'prompt', at: chat.last.at, text: chat.last.text } : undefined}
+        { kind: 'prompt', at: chat.last.at, text: guardWords(chat.last.text) } : undefined}
       rename={rename}
       accountQuiet={chatTone(chat.state) === 'idle'}
       onOtherAccount={() => onAct(chat, 'continue')}
@@ -202,6 +207,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const secret = state?.secretRequests?.find((card) => card.chat === chat.id)
   const owner = ownerKey({ project: chat.project, task: null, chat: chat.id })
   const consent = useConsentShown(owner)
+  const tabOnView = useTabOnView()
   const { text, message, blocks, files, outgoing, setText, setFiles, keepBlock, dropBlock, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
@@ -223,7 +229,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   useImperativeHandle(parts.handle, () => ({
-    attach: (more: File[]) => void attach(more),
+    attach,
     ...(asking ? {} : {
       quote: (block: string) => command.current?.quote(block),
       reply: (selected: Selected) => replies.current?.open(selected),
@@ -234,10 +240,12 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const off = locked !== null || sending || !ready
   const submit = async (given?: AskAnswers) => {
     const answers = given ?? (ask === null ? {} : askAnswers(ask, picks))
-    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, message, outgoing), asking ? [] : outgoing, midTurn, decisionOf(ask, answers))
+    const note = openTabNote(owner, tabOnView(files))
+    const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, note.line(message), outgoing), asking ? [] : outgoing, midTurn, decisionOf(ask, answers))
     if (ask !== null) setPending(ask.id)
-    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking)
+    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking, note.line)
     if (ok) {
+      note.told()
       echo.taken()
       if (!asking) command.current?.sent()
       onChanged()
@@ -256,7 +264,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const siteHint = parts.siteHint !== null && chat.packages?.[parts.siteHint.name] === true ? null : parts.siteHint
   // A first message the session never got goes again in place of the reply, which the server decides (EKR-200).
   const goOn = async () => {
-    const shown = chat.unsent === true && chat.last?.from === 'user' ? chat.last.text : CHAT_CUT_OFF_REPLY
+    const shown = chat.unsent === true && chat.last?.from === 'user' ? guardWords(chat.last.text) : CHAT_CUT_OFF_REPLY
     const { retract } = parts.onSent(sentLine(null, {}, shown, []), [], false)
     const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId, goOn: true }), false, true)
     if (ok) {
@@ -267,11 +275,13 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
 
   const renew = async (picked: ChatChoice) => {
     const answers = ask === null ? {} : askAnswers(ask, picks)
+    const note = openTabNote(owner, tabOnView(files), true)
     const ok = await send(async (message) => {
       const next = await query<ChatCard>('chats/renew', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), ...picked })
+      note.told(ownerKey({ project: chat.project, task: null, chat: next.id }))
       onChanged()
       onRenewed(next)
-    }, false, asking)
+    }, false, asking, note.line)
     if (!ok) return
     if (!asking) command.current?.sent()
     setRenewal(null)

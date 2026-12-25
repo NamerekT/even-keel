@@ -1,8 +1,8 @@
-import type { ModelNames } from '../agent/models-dev.js'
+import { sameModel, type ModelNames } from '../agent/models-dev.js'
 import { englishOf, NoticeError, type Notice } from '../notice/notice.js'
 import type { LaunchProfilesControl } from '../service/launch-profiles.js'
 import { changedRun, runChoice, runProfile, type RunSettings } from '../sessions/launch.js'
-import { isEmptyProfile, PROFILE_FIELDS, profileFields, profileFieldsOf, profileNamed, sameProfile, type ProfileFields } from '../sessions/profiles.js'
+import { isEmptyProfile, PROFILE_FIELDS, profileFields, profileFieldsOf, profileNamed, sameProfile, type ProfileFields, type RunProfile } from '../sessions/profiles.js'
 import { profileText, type RunAccount, type RunPatch, type TaskRun } from '../sessions/runs.js'
 import { EditRefused } from '../tracker/editor.js'
 import { pinnedPatch, type PoolMachine } from './run-machines.js'
@@ -44,6 +44,8 @@ export class RunChange {
     private readonly project: string,
     private patch: RunPatch,
     private draft: (ProfileFields & { name: string }) | null,
+    /** The launch profiles of the model, where the call names nothing else of a profile. */
+    private readonly ofModel: readonly RunProfile[] = [],
   ) {}
 
   static async planned(deps: RunChangeDeps, project: string, ask: RunAsk): Promise<RunChange> {
@@ -58,9 +60,12 @@ export class RunChange {
       ...(profile !== undefined && { profile: profile === null ? null : profileId(deps, project, profile) }),
       ...(account !== undefined && { account: account === null ? null : accountNamed(deps.accounts?.() ?? [], account) }),
     }
-    if (saveAs === undefined) return new RunChange(deps, project, patch, null)
-    const own = profileFieldsOf(fields as Record<string, unknown>)
     const rest: RunPatch = { ...pinned, ...('account' in patch && { account: patch.account ?? null }) }
+    if (saveAs === undefined) {
+      const found = profilesOfModel(deps.runSettings(project).profiles, fields)
+      return new RunChange(deps, project, found.length === 1 ? { ...rest, profile: found[0]!.id } : patch, null, found)
+    }
+    const own = profileFieldsOf(fields as Record<string, unknown>)
     // A repeated call finds the profile it saved before: it is the same one, not a name taken.
     const kept = profileNamed(deps.runSettings(project).profiles, saveAs)
     if (kept !== undefined && sameProfile(kept, own)) return new RunChange(deps, project, { ...rest, profile: kept.id }, null)
@@ -88,6 +93,15 @@ export class RunChange {
     const run = this.runAfter(current)
     const warning = await this.checked(current, run)
     return { run, notes: [...notes, ...(warning === null ? [] : [`warning: ${englishOf(warning)}`]), ...this.waits(run)] }
+  }
+
+  /** What the answer says of the profiles a run of only a model has: the one it took, or how to take one of several. */
+  modelNote(key: string): string[] {
+    const [first, ...others] = this.ofModel
+    if (first === undefined) return []
+    const model = profileText({ ...first, effort: null })
+    if (others.length === 0) return [`launch profile "${first.name}" taken: the only one of ${model}`]
+    return [`launch profiles of ${model}: ${this.ofModel.map((each) => `"${each.name}"`).join(', ')}; to take one: task_update("${key}", run: {profile: "${first.name}"})`]
   }
 
   private runAfter(current: TaskRun | undefined): TaskRun | null {
@@ -120,6 +134,13 @@ export class RunChange {
     if (choice.mismatch.kind === 'account') return [`warning: the task will wait: ${choice.account === '' ? `no ${agent(choice.provider)} account is chosen` : `there is no ${agent(choice.provider)} account ${choice.account}`}; name an "account"`]
     return [`warning: the task will wait: its profile runs on ${agent(choice.mismatch.agent)}, its account ${choice.account} is ${agent(choice.provider)}'s; name a profile and an "account" of one agent`]
   }
+}
+
+/** The profiles of the model `fields` name; none when they name anything else of a profile: that is a run of its own. */
+function profilesOfModel(profiles: readonly RunProfile[], { provider, model, effort, window, prompt }: Partial<ProfileFields>): RunProfile[] {
+  if (provider == null || model == null || effort != null || window != null || prompt != null) return []
+  const want = { provider: provider.trim().toLowerCase(), model }
+  return profiles.filter((each) => each.provider !== null && each.model !== null && sameModel({ provider: each.provider, model: each.model }, want))
 }
 
 function profileId(deps: RunChangeDeps, project: string, name: string): string {

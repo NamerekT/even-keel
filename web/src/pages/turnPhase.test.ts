@@ -134,6 +134,14 @@ describe('turnPhase', () => {
     expect(turnPhase(facts({ background, turn: { ...turn, answered: true } }), at(37))).toBeNull()
   })
 
+  it('sleeps until the session\'s own alarm, and thinks once the alarm has begun a turn (BTN-2462)', () => {
+    const wake = { at: second(600), since: second(20) }
+    const over = { startedAt: second(0), tool: null, answered: true as const }
+    expect(turnPhase(facts({ wake, turn: over }), at(40))).toEqual({ kind: 'asleep', at: second(600), since: null })
+    expect(turnPhase(facts({ wake, turn: over, answers: [second(36)] }), at(40))).toEqual({ kind: 'delivering', since: second(36) })
+    expect(turnPhase(facts({ wake, turn: { startedAt: second(601), tool: null } }), at(602))).toEqual({ kind: 'thinking', since: second(601) })
+  })
+
   it('skips a moment that is not a time', () => {
     expect(turnPhase(facts({ answers: [''] }), at(10))).toEqual({ kind: 'thinking', since: second(0) })
   })

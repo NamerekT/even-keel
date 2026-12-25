@@ -69,6 +69,8 @@ export const FULL = {
       intakeLabel: ' accepted ',
       fillMilestone: true,
       landingHold: false,
+      quietMinutes: 25,
+      wakeMinutes: 0,
       changelog: '\\docs\\CHANGELOG.md',
       standards: [{ doc: 'docs\\design.md', files: ['web/**/*.tsx', ' web/**/*.css'], except: ['**/*.test.*'], shots: true }],
       provider: 'claude',

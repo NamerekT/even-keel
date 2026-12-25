@@ -39,6 +39,8 @@ To edit the settings as a file:
 | --- | --- | --- |
 | `parallel` | `1` | how many chains on different projects run at once; the rest wait in the queue. Lowered, it stops nothing: no new chain starts until fewer run. **Chains at once** in **Settings** → **Chain** |
 | `unattended` | `false` | [unattended mode](chain.md#unattended-mode). **Unattended** in the gear menu or **Settings** → **Chain** |
+| `quietMinutes` | `10` | shared and per project (`projects[].quietMinutes`): in unattended mode, how many minutes a session may stay quiet without its task done before the task is skipped; at least 1. **Skip a quiet session after, min** in **Settings** → **Chain** and the project's **Sessions** tab |
+| `wakeMinutes` | `60` | shared and per project (`projects[].wakeMinutes`): in unattended mode, how many minutes ahead an alarm a Claude session set itself may be for the chain to wait for it; a session with a later one is skipped like any quiet session. `0` — never wait. **Wait for a session's alarm, min**, in the same places |
 | `defaultGit` | `null` | what the project wizard starts on for a new project: `true` — in a git repository, `false` — without git; `null` — git if it is installed. Written by the setup's Git step and **Settings** → **Chain** → **New projects** |
 | `chain.active` | ready and in-progress categories | status names that enter the chain. **Statuses in work** ([Chain rules](chain.md#chain-rules)) |
 | `chain.terminal` | done and canceled categories | status names that close a task. **Closed statuses** |
@@ -82,6 +84,7 @@ How statuses are matched:
 | `projects[].testProject` | `false` | marks a sandbox: hides its card from the home page and its history from the home launch chart and the default statistics, without stopping collection or chains; `homeShowTests` and `statsShowTests` show them again. **Test project** |
 | `projects[].changelog` | `CHANGELOG.md` | the file the [changelog drafts](ci.md#changelog-drafts) are written into, relative to the repository's root, such as `docs/CHANGELOG.md`. **Changelog file** |
 | `projects[].badge` | `null` | the project's README badge: `{ "on": true, "url": "https://badge.example.com", "slug": "my-project", "fields": [...] }` — the Worker's address, the project's name on it and what the badge shows (`title`, `agent`, `model`, `time`, `action`, `context`, `chain`, `milestone`, `sessions`, `medianCost`, `medianMinutes`; left out — all). `null` — no badge. **README badge** on the **Repository** tab; the Worker and how to deploy it: [`deploy/badge`](../../deploy/badge/README.md) |
+| `projects[].reports` | off | the project's [reports](page.md#reports): `{ "on": true, "zone": "Europe/Berlin", "day": { "on": true, "at": "08:00", "from": "08:00", "to": "08:00" }, "week": { "on": false, "day": 1, "at": "08:00" }, "blocks": { "waits": true, "done": true, "limits": true, "code": true, "red": false, "cost": false } }`. `at` — when it comes, `from` and `to` — what the daily one covers (the same time — 24 hours), `week.day` — 1 is Monday; without `zone` none comes. The window of the reports' settings |
 
 ## A project's tracker
 

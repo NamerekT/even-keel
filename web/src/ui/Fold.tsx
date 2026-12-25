@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { ChevronIcon } from './icons.js'
+import { setFoldTime } from './foldTime.js'
 import { LateContents, pressedInside, takePress, triggerOf, unfoldingOf, viewOf, type LateContent, type Unfolding } from './unfold.js'
 import './fold.css'
 
@@ -19,6 +20,8 @@ interface BodyProps {
   preview?: boolean
   /** Mounted open, it grows in as a notice does; otherwise it stands at its full height from the first frame (BTN-2127). */
   appear?: boolean
+  /** A notice, which comes and goes by itself: the taller, the longer it folds (BTN-2359). What a press opens keeps the shared time. */
+  paced?: boolean
   onClosed?: () => void
   /** `li` for an item of a `ul`. */
   as?: 'div' | 'li'
@@ -26,7 +29,7 @@ interface BodyProps {
 }
 
 /** Shared height transition, also used by notices and disclosures whose header lives elsewhere. */
-export function FoldBody({ open, id, className = '', preview = false, appear = false, onClosed, as: Tag = 'div', children }: BodyProps) {
+export function FoldBody({ open, id, className = '', preview = false, appear = false, paced = false, onClosed, as: Tag = 'div', children }: BodyProps) {
   const ref = useRef<HTMLDivElement & HTMLLIElement>(null)
   const closed = useRef(onClosed)
   closed.current = onClosed
@@ -38,11 +41,12 @@ export function FoldBody({ open, id, className = '', preview = false, appear = f
 
   useLayoutEffect(() => {
     const node = ref.current!
+    if (paced) setFoldTime(node)
     // Commit the zero-height grid before opening newly mounted content.
     void node.offsetHeight
     setExpanded(open)
     if (open) opened.current = true
-  }, [open])
+  }, [open, paced])
 
   // Opened by a press on its line: the scroll goes along with the body as it grows (`unfold.ts`).
   const unfolding = useRef<Unfolding | null>(null)
@@ -131,7 +135,7 @@ export function FoldPresence({ children, className, appear = true, onClosed, as 
   const shown = children !== null && children !== undefined && children !== false
   const [last, setLast] = useState(children)
   if (shown && last !== children) setLast(children)
-  return <FoldBody open={shown} appear={appear} className={className} onClosed={onClosed} as={as}>{shown ? children : last}</FoldBody>
+  return <FoldBody open={shown} appear={appear} paced className={className} onClosed={onClosed} as={as}>{shown ? children : last}</FoldBody>
 }
 
 /**
@@ -178,7 +182,7 @@ export function FoldRows({ items, className }: { items: FoldItem[]; className: s
   return <FoldSlot>{items.length > 0 && <FoldList rows appear={false} items={items} className={className} />}</FoldSlot>
 }
 
-interface Props extends Omit<BodyProps, 'id' | 'open' | 'preview' | 'appear' | 'onClosed'> {
+interface Props extends Omit<BodyProps, 'id' | 'open' | 'preview' | 'appear' | 'paced' | 'onClosed'> {
   open?: boolean
   summary: ReactNode
   summaryClassName?: string

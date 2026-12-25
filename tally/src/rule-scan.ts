@@ -1,13 +1,11 @@
-import { execFile } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { lstat, readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import type { AccountHome } from '../../src/account/homes.js'
 import { repoTail } from '../../src/stats/model.js'
+import { gitOutput } from './git-output.js'
 import { canon, claudeJsonRules, isSkillFile, ruleFileOf, stripFrontmatter, type RuleFile } from './rules.js'
 
-const run = promisify(execFile)
 const MAX_BYTES = 1024 * 1024
 export const MAX_CLAUDE_JSON_BYTES = 64 * 1024 * 1024
 const SKIPPED_DIRS = new Set(['node_modules', '.git', '__pycache__'])
@@ -68,9 +66,7 @@ export async function ruleSources(homes: AccountHome[], projects: string[], home
     // Git ignores it, so ls-files never lists it.
     paths.push(join(repo, '.claude', 'settings.local.json'))
     try {
-      const { stdout } = await run('git', ['-C', repo, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...PROJECT_SPECS], {
-        maxBuffer: 16 * 1024 * 1024,
-      })
+      const stdout = await gitOutput(repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...PROJECT_SPECS], 16 * 1024 * 1024)
       for (const file of stdout.split('\0')) if (file !== '') paths.push(join(repo, file))
       listed.push(repoTail(repo))
     } catch (error) {

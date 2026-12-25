@@ -53,6 +53,7 @@ const MEDIA_MODES: Record<string, () => ChatTab[]> = {
 }
 
 /**
+ * `?panel=start` (BTN-2382): the panel open by hand, with no tab; an address given there opens the made-up page.
  * `?panel=media|film|mediaGone` (BTN-2387): the real tabs of a video, a group and a picture, with the last one on view.
  * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for a page, the real tab of a file (a stand-in in the states that are not `ready`) and ABC-5's chat with some open;
  * `live`, `person` and the rest of `fakeLiveTab` (BTN-2221) — the real tab of the browser over a made-up page, `html`, `htmlOffline` and `htmlLibraries` (BTN-2224) — an HTML in the isolated frame with the line over it. `english` — the made-up page and the tabs' names under `?content=en`. The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
@@ -102,6 +103,7 @@ export function fillPanel(mode: string, english = false): void {
   const seed = english ? `${mode} en` : mode
   if (localStorage.getItem(MODE_KEY) === seed) return
   localStorage.setItem(MODE_KEY, seed)
+  if (mode === 'start') return writeTabs(localStorage, CHAT, { ...NO_TABS, open: true })
   const all = MEDIA_MODES[mode] !== undefined ? MEDIA_MODES[mode]() : isHtmlMode(mode) ? [FILE, REPORT_TAB] : live ? [FILE, CART] : mode === 'many' ? [SHOP, ...LONG, FILE] : [FILE, SHOP]
   const tabs = (english ? withEnglishContent(all) : all).reduce<ChatTabs>(openTab, NO_TABS)
   writeTabs(localStorage, CHAT, mode === 'shut' ? { ...tabs, open: false } : tabs)

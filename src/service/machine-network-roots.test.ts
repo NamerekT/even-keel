@@ -99,6 +99,14 @@ describe("a machine's folders of projects on the hub (BTN-2126)", { timeout: 60_
     expect(done).toEqual([])
   })
 
+  it('takes off a folder that held only a project removed from the settings (BTN-2410)', async () => {
+    const { host, put, about } = await started()
+    await put(`${DISK}/abc`)
+    host.options.repoOf = () => undefined
+    await removeFolder(host, LAPTOP, DISK)
+    expect((await about()).roots).toEqual([{ folder: WORK }])
+  })
+
   it('takes off a folder whose project lies in another folder of the list too', async () => {
     const { host, put, about } = await started({ ...ABOUT, roots: [{ folder: WORK }, { folder: `${WORK}/abc` }] })
     await put(`${WORK}/abc`)

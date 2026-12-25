@@ -25,7 +25,6 @@
 
 /* The head is a band across the card's top, as a settings card's (BTN-343): the provider's icon, its name, "Add". */
 .account-group > .ui-card__head {
-  align-items: center;
   min-height: 30px;
   margin: -14px calc(-1 * var(--space-16)) 0;
   padding: var(--space-6) var(--space-16);
@@ -225,6 +224,7 @@ a.add-choice:focus-visible {
 .add-choice__title {
   font-size: var(--text-16);
   font-weight: 600;
+  --line-cap: 1cap;
 }
 
 .add-choice__desc {

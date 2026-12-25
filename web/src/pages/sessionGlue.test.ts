@@ -70,7 +70,7 @@ describe('the session glues no facts with a dot (BTN-1376)', () => {
 
   it("gives the glint the words of the turn's action, whatever they hold (BTN-2244)", () => {
     const markup = html(createElement(TurnRow, { drawing: 'scan', doing: 'Running: grep "a" <b>', elapsed: null, since: null }))
-    expect(markup).toContain('class="transcript__turn-text" data-text="Running: grep &quot;a&quot; &lt;b&gt;"')
+    expect(markup).toContain('class="transcript__turn-text cap-text" data-text="Running: grep &quot;a&quot; &lt;b&gt;"')
   })
 
   it("gives the loader's time a cell of its own", () => {

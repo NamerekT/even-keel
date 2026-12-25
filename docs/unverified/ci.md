@@ -83,7 +83,7 @@ A Forgejo remote whose repository has Actions turned off is `CiWatch.off`, with 
 
 ## The macOS night on dev (2026-11-23)
 
-`macos.yml` left the push check of `dev` for a night at 02:10 UTC that checks out `dev` ([`ci.md`](../ci/workflows.md#macos)); since EKR-252 it holds no release. Runs by hand on `dev` passed ([verified](../verified/ci.md), 2026-12-23). Not run: a green scheduled night, a push of `dev` that starts no macOS run. Assumed: the night's run is listed under `main` with event `schedule`, so no project's watch reads it; its jobs check out `dev`; GitHub's runners stay free at that hour. If wrong, a red night files a fix of `main`, or the night tests `main` instead of `dev`. **Workaround:** `gh workflow run macos.yml --ref dev` checks `dev` at once.
+`macos.yml` left the push check of `dev` for a night at 02:10 UTC that checks out `dev` ([`ci.md`](../ci/workflows.md#macos)); since EKR-252 it holds no release. Runs by hand on `dev` passed ([verified](../verified/ci.md), 2026-12-23). Not run: a green scheduled night, a push of `dev` that starts no macOS run. Assumed: the night's run is listed under `main` with event `schedule`, so no project's watch reads it; its jobs check out `dev`; GitHub's runners stay free at that hour. Not run either: the random file order of the night's unit tests (BTN-2341). A schedule takes the workflow of `main`, so it starts with the first release that has it; seen by hand on Linux only. If wrong, a red night files a fix of `main`, or the night tests `main` instead of `dev`. **Workaround:** `gh workflow run macos.yml --ref dev` checks `dev` at once.
 
 ## A GitHub run with one job waiting for a runner (BTN-1576)
 

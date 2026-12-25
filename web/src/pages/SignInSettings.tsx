@@ -129,7 +129,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                       </span>
                       <span className="sign-ins__side">
                         <Tipped tip={formatFullTime(passkey.createdAt)} inline>
-                          <span className="sign-ins__when">{t.signIn.added(formatStamp(passkey.createdAt, now))}</span>
+                          <span className="sign-ins__when cap-text">{t.signIn.added(formatStamp(passkey.createdAt, now))}</span>
                         </Tipped>
                         <button type="button" className="button button--small" disabled={busy} onClick={() => void act(() => post('auth/passkey/remove', { id: passkey.id }))}>
                           {t.signIn.remove}
@@ -179,7 +179,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                         </span>
                         <span className="sign-ins__side">
                           <Tipped tip={formatFullTime(seen)} inline>
-                            <span className="sign-ins__when">{formatAgo(seen, now)}</span>
+                            <span className="sign-ins__when cap-text">{formatAgo(seen, now)}</span>
                           </Tipped>
                           {here ? (
                             <span className="tag">{t.signIn.thisDevice}</span>

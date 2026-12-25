@@ -77,6 +77,8 @@ import { DemoNotice } from './Demo.js'
 import { FixButton } from './FixButtons.js'
 import { readLate } from './status.js'
 import { feedsUnread, termsRefused, unreadWhy } from './trackerDown.js'
+import { useReportAddress } from './reportAddress.js'
+import { ReportsCard } from './ReportsCard.js'
 import { StatsStrip, useStrip } from './StatsStrip.js'
 import { ToolsChip } from './ToolsLink.js'
 import { ADD_PARAM, PACKAGES_PARAM } from '../tools/packageGroups.js'
@@ -95,6 +97,7 @@ import './project.css'
 
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
 const badgeDialogChunk = chunkOf(async () => (await import('./BadgeDialog.js')).BadgeDialog)
+const reportWindowsChunk = chunkOf(async () => (await import('./ReportWindows.js')).ReportWindows)
 const projectPackagesChunk = chunkOf(async () => (await import('../tools/ProjectPackages.js')).ProjectPackages)
 
 /** The backlog of a narrow screen covers the chain: a ghost under it would only scroll the page unseen. */
@@ -240,6 +243,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const tracker = state.trackers.find((view) => view.projects.includes(key))
   const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key))
   const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
+  const reports = useReportAddress()
+  const reportsOpen = reports.reports.length > 0 || reports.archive !== null || reports.settings !== null
   // A key in a chat's feed: the card over the chat, which stays open under it.
   const openCardOver = (task: string) => {
     openCard(task)
@@ -260,7 +265,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
       <div className="page">
         <header className="project__head">
           <div className="project__ident">
-            <h1 className="page__title project__title">{settings?.name == null ? projectLabel(state, key) : (state.projectKeys[key] ?? key)}</h1>
+            <h1 className="page__title project__title cap-text">{settings?.name == null ? projectLabel(state, key) : (state.projectKeys[key] ?? key)}</h1>
             {settings !== undefined && <ProjectName project={key} form={settings} />}
           </div>
           {tracker !== undefined && <TrackerRead project={key} tracker={tracker} title={trackerTitle(state, tracker.kind) ?? tracker.title} />}
@@ -340,6 +345,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           </Loading>
         )}
         <StatsStrip project={statsKey} strip={strip} onCard={openCard} />
+        <ReportsCard key={`reports-${key}`} state={state} project={key} address={reports} />
       </div>
       {column && (
         <div className={tabs ? 'project__side project__side--tabs' : 'project__side'}>
@@ -427,6 +433,11 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
               onClose={() => leavePackages(PACKAGES_PARAM, ADD_PARAM)}
             />
           )}
+        </LazyWindow>
+      )}
+      {reportsOpen && (
+        <LazyWindow chunk={reportWindowsChunk} size="wide" label={t.common.opening} onClose={reports.close}>
+          {(ReportWindows) => <ReportWindows state={state} address={reports} onTask={openCard} onShown={() => setLift((count) => count + 1)} />}
         </LazyWindow>
       )}
       {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} fields={fields} onChanged={() => setEdits((count) => count + 1)} />}

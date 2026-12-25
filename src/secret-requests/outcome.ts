@@ -142,7 +142,7 @@ export function secretsHeardIn(output: unknown): string[] {
   return text.includes(' the secret ') ? [...new Set([...text.matchAll(HEARD)].map((match) => match[1]!))] : []
 }
 
-const LATE_OPENING =
+export const LATE_OPENING =
   'This is Even Keel, not the user typing: the answer to your secret_request came only now, after your turn had ended. Until now you had no answer, whatever you said about it.'
 
 /** What a session gets when its request was answered after its turn ended (BTN-2401); `lateAnswerLine` reads it back. */

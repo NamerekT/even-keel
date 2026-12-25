@@ -7,6 +7,7 @@ import { chainQuiet, ForwardMerger } from '../chain/forward.js'
 import { hubMainDeps } from '../chain/mainci.js'
 import type { CarrySession } from '../chain/model.js'
 import { PROMPTS } from '../chain/prompts.js'
+import { DEFAULT_QUIET } from '../chain/quiet.js'
 import { loadChainState, saveChainState, saveClosedTask } from '../chain/store.js'
 import { gitlabUrls } from '../ci/adapters.js'
 import { createCiWatches } from '../ci/wiring.js'
@@ -112,6 +113,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'readers'
   | 'refreshProject'
   | 'remotes'
+  | 'reports'
   | 'resumeIn'
   | 'resumeWith'
   | 'retryAfterLimit'
@@ -176,6 +178,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
   return new Dispatcher(await loadChainState(ctx.db), {
     machine,
     archiveClosed: ctx.archiveClosed,
+    recordClosed: (project, task, outcome) => ctx.reports.closed(project, task, outcome),
     event: (draft) => ctx.eventLog.add(draft),
     projects: () => Object.keys(ctx.configStore.current.projects),
     parallel: () => ctx.configStore.current.parallel,
@@ -183,6 +186,10 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     rules: ctx.rulesOf,
     fillsMilestone: (project) => ctx.configStore.current.settings[project]?.fillMilestone ?? false,
     landingHold: (project) => ctx.configStore.current.settings[project]?.landingHold ?? true,
+    quiet: (project) => {
+      const settings = ctx.configStore.current.settings[project]
+      return settings === undefined ? DEFAULT_QUIET : { quiet: settings.quietMinutes, wake: settings.wakeMinutes }
+    },
     milestoneOrder: (project) => ctx.configStore.current.settings[project]?.milestoneOrder ?? [],
     blocked: (project, task, lane) => {
       const reason = ctx.profileBlock(project) ?? ctx.pullBlock(project)
@@ -378,7 +385,8 @@ export function branchBusy(ctx: ChainContext, project: string): boolean {
   const own = new Set(ctx.launches.filter((entry) => entry.project === project).map((entry) => entry.sessionId))
   if (ctx.agents.some((agent) => own.has(agent.sessionId) && isLive(agent) && midTurn(agent))) return true
   // A session of the project on a machine elsewhere merges into that machine's folder, moved with the checkout (BTN-1567).
-  return ctx.machineLink.network.pages().some((page) => page.sessions().some((view) => own.has(view.sessionId) && view.lamp === 'working'))
+  // Asleep until its own alarm it is no more mid-turn than here (BTN-2462).
+  return ctx.machineLink.network.pages().some((page) => page.sessions().some((view) => own.has(view.sessionId) && view.lamp === 'working' && view.wake === undefined))
 }
 
 export function wireBranches(ctx: ChainContext): BranchControl {
@@ -388,6 +396,7 @@ export function wireBranches(ctx: ChainContext): BranchControl {
     repo: (project) => (isPlain(ctx.configStore.current, project) ? undefined : ctx.configStore.current.projects[project]),
     branch: ctx.branchOf,
     key: (project) => ctx.configStore.current.keys[project] ?? project,
+    elsewhere: (project) => ctx.machineLink.network.homeOf(project) !== undefined,
     busy: (project) => branchBusy(ctx, project),
     write: (project, branch) => {
       const base = ctx.configStore.view().projects[project]!

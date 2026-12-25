@@ -66,7 +66,7 @@ export function ProjectCard({ state, project, turn }: { state: EvenKeelState; pr
     <article {...pressBlock} data-place={project} className={`card card--${status.kind}${off === null ? '' : ' card--off'}`} style={seriesStyle(slot)}>
       <header className="card__head">
         <span className="card__swatch" aria-hidden="true" />
-        <Link {...pressKey} to={projectPath(project)} className="card__key">
+        <Link {...pressKey} to={projectPath(project)} className="card__key cap-text">
           <ProjectLabel project={project} nameClass="card__name" />
         </Link>
         {(status.kind === 'paused' || waits.length > 0) && <StatusChip status={status} wait={waits[0]} reason={false} />}

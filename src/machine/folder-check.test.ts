@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -26,7 +26,7 @@ const ON_TRUNK = { 'symbolic-ref --quiet --short HEAD': ok('trunk\n') }
 const idle: FolderCheckDeps['packages'] = { installingOf: () => [], unready: () => [], trackerMissing: () => undefined, localStdio: () => [] }
 
 function depsOf(git: Git, extra: Partial<FolderCheckDeps> = {}): FolderCheckDeps {
-  return { git, claudeConfigs: () => [], packages: idle, ...extra }
+  return { git, trust: () => {}, packages: idle, ...extra }
 }
 
 describe('checkFolderStep', () => {
@@ -120,23 +120,13 @@ describe('checkFolderStep', () => {
     })
   })
 
-  describe('trust', () => {
-    let root: string | undefined
-    afterEach(() => {
-      if (root !== undefined) rmSync(root, { recursive: true, force: true })
-      root = undefined
-    })
-
-    it('needs a trusted folder only for Claude Code', async () => {
-      root = mkdtempSync(join(tmpdir(), 'folder-check-'))
-      const folder = realpathSync.native(root)
-      const key = folder.replaceAll('\\', '/')
-      const trusted = depsOf(gitOf({}), { claudeConfigs: () => [undefined, { projects: { [key]: { hasTrustDialogAccepted: true } } }] })
-      expect(await checkFolderStep(trusted, 'trust', { ...spec, folder })).toBeNull()
-      const untrusted = depsOf(gitOf({}), { claudeConfigs: () => [{ projects: {} }] })
-      expect(await checkFolderStep(untrusted, 'trust', { ...spec, folder })).toMatchObject({ code: 'pool.untrusted' })
-      expect(await checkFolderStep(untrusted, 'trust', { ...spec, folder, claude: false })).toBeNull()
-    })
+  it('trust: marks the folder itself, only for Claude Code (BTN-2438)', async () => {
+    const marked: string[] = []
+    const deps = depsOf(gitOf({}), { trust: (folder) => void marked.push(folder) })
+    expect(await checkFolderStep(deps, 'trust', { ...spec, claude: false })).toBeNull()
+    expect(marked).toEqual([])
+    expect(await checkFolderStep(deps, 'trust', spec)).toBeNull()
+    expect(marked).toEqual(['/work/abc'])
   })
 
   it('packages: waits for an installation, then names what is not ready', async () => {

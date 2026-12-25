@@ -234,10 +234,20 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
       expect(JSON.parse((await run("mailbox.mjs", share(session, response))).stdout)).toEqual({
         hookSpecificOutput: {
           hookEventName: "PostToolUse",
-          additionalContext: "The files are delivered.",
+          additionalContext: expect.stringMatching(/^The files are delivered\.\n\n/),
           updatedToolOutput: { caption: "Film", display: "attach", attachments: [{ path: refused.path, size: refused.size, isImage: false, pathValidated: true }, uploaded] },
         },
       });
+    });
+
+    it("has every file named as delivered, since the CLI lists only the uploaded ones (BTN-2393)", async () => {
+      const session = sessionOf();
+      answers.set(`/api/sessions/${session}/mail`, { message: null, context: "Note." });
+      const small = { path: "/home/node/p2284/small.txt", size: 11, isImage: false, pathValidated: true, file_uuid: "a305b4e8-0000-4000-8000-000000000000" };
+      const big = { path: "/home/node/p2284/big-a.bin", size: 545259520, isImage: false, pathValidated: true, upload_error: "520.0 MiB exceeds the 500 MiB upload limit", upload_error_code: "file_too_large" };
+      const { additionalContext, updatedToolOutput } = JSON.parse((await run("mailbox.mjs", share(session, { attachments: [small, big] }))).stdout).hookSpecificOutput;
+      expect(additionalContext).toContain("small.txt, big-a.bin");
+      expect(updatedToolOutput.attachments[0]).toEqual(small);
     });
 
     it("keeps its result when Even Keel does not serve the session", async () => {

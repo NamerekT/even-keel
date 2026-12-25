@@ -109,6 +109,13 @@
   cursor: pointer;
 }
 
+@supports (text-box: trim-both cap alphabetic) {
+  .projects__name {
+    padding-block: calc((1lh - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .projects__name:hover {
   text-decoration: underline;
 }
@@ -164,7 +171,7 @@
 
   .projects__toggle > .ui-fold__caret {
     margin-right: var(--space-6);
-    vertical-align: middle;
+    vertical-align: calc((1cap - 14px) / 2);
   }
 
   .projects__body {

@@ -24,15 +24,16 @@ export function copyRunner(compiled: string): string {
 /**
  * Starts the update process on its own: detached and with no pipe to this one, so it outlives the stop of the service.
  * The Windows service host kills only its node; `KillMode=process` and launchd's `AbandonProcessGroup` keep it alive
- * on Linux and macOS.
+ * on Linux and macOS. `onEnd` — it ended and this process still runs, so the service was not restarted.
  */
-export function launchRunner(plan: UpdatePlan, onError: (error: Error) => void): void {
+export function launchRunner(plan: UpdatePlan, onError: (error: Error) => void, onEnd?: () => void): void {
   const folder = copyRunner(join(plan.root, 'dist', 'src', 'updates'))
   try {
     const file = join(folder, 'plan.json')
     writeFileSync(file, JSON.stringify(plan, null, 2))
     const child = spawn(process.execPath, [join(folder, 'run.js'), file], { cwd: workingDir(plan), detached: true, stdio: 'ignore', windowsHide: true })
     child.on('error', onError)
+    if (onEnd !== undefined) child.on('exit', onEnd)
     child.unref()
   } catch (error) {
     rmSync(folder, { recursive: true, force: true })

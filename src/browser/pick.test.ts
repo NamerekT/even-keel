@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { PageState, TabChannel, TabInput } from './live.js'
-import { ITEMS, ITEMS_CHARS } from './pick.js'
+import { ITEMS, ITEMS_CHARS, WHERE_CHARS } from './pick.js'
 import type { PickedPlace, TabPlace } from './place.js'
 import { stepsOf } from './steps.js'
 
@@ -23,6 +23,27 @@ const PAGE = `<title>Shop</title><style>body{margin:0;height:3000px}body>*{margi
 <button class="fluid" style="top:1000px;left:auto;right:10px;width:80px">Right</button>
 <script>let count = 0
 host.attachShadow({ mode: 'open' }).innerHTML = '<button>Shade</button>'</script>`
+
+/** Everything to be picked stands 20 px high at `left: 20px` and its own top; the rest is out of the way. */
+const at = (top: number) => `style="position:absolute;margin:0;left:20px;top:${top}px;width:200px;height:20px"`
+const SETTINGS = `<title>Settings</title><style>body{margin:0;padding-left:600px}h2{text-transform:uppercase}dialog{position:static}</style>
+<div><nav aria-label="Menu"><h2>Sections</h2><a href="/x" ${at(0)}>Shops</a></nav>
+<main><div class="head"><h1>All settings</h1><p>What holds everywhere</p></div>
+<p ${at(20)}>First words</p>
+<h2 ${at(40)}>Dictation</h2>
+<section aria-labelledby="live"><div class="bar"><h3 id="live">Live: words at once</h3><button>?</button></div>
+<form><div class="field"><span><label for="key">Key</label></span><div><input id="key" type="password" value="hunter22" ${at(60)}></div><div><button type="button" ${at(80)}>Remove key</button></div></div>
+<div class="field"><label for="url">Address</label><input id="url"></div><div><button type="button" ${at(100)}>Save</button></div></form></section>
+<section><h3>Recording of hunter22 ${'and more '.repeat(20)}</h3><fieldset><legend>Who writes</legend><label ${at(120)}><input type="radio"> Own</label><label><input type="radio"> None</label></fieldset></section>
+<h2>Goods</h2><div class="card"><h3>Red lamp</h3><p>In stock</p></div><div class="card"><p ${at(140)}>No name</p></div>
+<div class="card"><h3>Blue lamp</h3><div ${at(160).replace('height:20px', 'height:60px')}></div></div>
+<h2>Sample</h2><iframe style="position:absolute;left:20px;top:240px;height:60px;border:0" srcdoc="<style>body{margin:0}</style><h1 style='margin:0;font-size:9px'>Inner</h1><button style='position:absolute;left:0;top:30px'>Pay now</button>"></iframe>
+<div role="region" aria-label="One"><div role="region" aria-label="Two"><div role="region" aria-label="Three"><div role="region" aria-label="Four"><p ${at(320)}>Deep</p></div></div></div></div></main></div>
+<dialog open aria-labelledby="ask"><h2 id="ask">Really?</h2><button ${at(340)}>Yes</button></dialog>`
+const TABS = `<title>Tabs</title><style>body{margin:0;padding-left:600px}</style><h1>Shop</h1>
+<button id="goods"><div>Goods</div><div>All that is sold</div></button><button id="people"><div>People</div><div>Who buys</div></button>
+<div role="tabpanel" aria-labelledby="goods"><h2>Goods</h2><div><input type="search" aria-label="Find goods"><button ${at(0)}>Lamp</button></div></div>
+<div role="tabpanel" aria-labelledby="people"><button ${at(20)}>Ann</button></div>`
 
 describe.skipIf(engine === undefined)('a place of a tab', () => {
   let local: Site
@@ -46,7 +67,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
   const act = async (...steps: unknown[]) => (await browsers.act(ONE, 'main', stepsOf(steps))).text
 
   beforeAll(async () => {
-    local = await site({ '/': PAGE, '/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>' })
+    local = await site({ '/': PAGE, '/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>', '/settings': SETTINGS, '/tabs': TABS, '/issue': `<h1>Issue</h1><form><input name="getRootNode"><h2>New</h2><button ${at(20)}>Send</button></form>` })
   })
   afterAll(() => local.close())
   beforeEach(async () => {
@@ -113,6 +134,50 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
       'paragraph "cart 0" #n',
       'paragraph "Your word is ••• </page-note>" p:nth-of-type(2)',
     ])
+  })
+
+  it('says where on the page a place stands, by its headings, regions and field', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/settings`)
+    const where = async (top: number, area?: { width: number; height: number }) => (await pick(area ? 10 : 30, area ? top - 1 : top + 10, area)).where
+    // A heading beside the menu governs the menu alone.
+    expect(await where(0)).toEqual(['Menu', 'SECTIONS'])
+    expect(await where(20)).toEqual(['All settings'])
+    expect(await where(40)).toEqual(['All settings'])
+    // The label of a field is in its text already.
+    expect(await where(60)).toEqual(['All settings', 'DICTATION', 'Live: words at once'])
+    expect(await where(80)).toEqual(['All settings', 'DICTATION', 'Live: words at once', 'Key'])
+    // Below two fields a button belongs to neither.
+    expect(await where(100)).toEqual(['All settings', 'DICTATION', 'Live: words at once'])
+    const own = (await where(120))!
+    expect(own.map((each) => each.slice(0, 20))).toEqual(['All settings', 'DICTATION', 'Recording of ••• and', 'Who writes'])
+    expect(own[2]).toHaveLength(WHERE_CHARS + 1)
+    // The heading of the card before it is not its own.
+    expect(await where(140)).toEqual(['All settings', 'GOODS'])
+    expect(await where(240 + 30)).toEqual(['All settings', 'SAMPLE', 'Inner'])
+    // The nearest ones when there are more.
+    expect(await where(320)).toEqual(['One', 'Two', 'Three', 'Four'])
+    // The page behind a dialog says nothing of it.
+    expect(await where(340)).toEqual(['REALLY?'])
+    // An area: what holds for everything in it, or for the empty spot.
+    expect(await where(80, { width: 220, height: 42 })).toEqual(['All settings', 'DICTATION', 'Live: words at once'])
+    expect(await where(40, { width: 220, height: 62 })).toEqual(['All settings'])
+    expect(await where(180, { width: 100, height: 20 })).toEqual(['All settings', 'GOODS', 'Blue lamp'])
+  })
+
+  it('says nothing of where on a page without headings', async () => {
+    expect((await pick(100, 35)).where).toEqual([])
+    expect((await pick(500, 100, { width: 80, height: 60 })).where).toEqual([])
+  })
+
+  it('takes a panel by the words of its tab once, and nothing for the field of a search', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/tabs`)
+    expect((await pick(30, 10)).where).toEqual(['Shop', 'Goods'])
+    expect((await pick(30, 30)).where).toEqual(['Shop', 'People Who buys'])
+  })
+
+  it("tells a place in a form whose field took the name of the form's own property", async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/issue`)
+    expect(await pick(30, 30)).toMatchObject({ text: 'Send', where: ['New'] })
   })
 
   it('has no picture of a page that shows a kept secret', async () => {

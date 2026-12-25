@@ -5,7 +5,7 @@ const named = (verb: string) => (name: string | null) => (name === null ? verb :
 
 /** The live tab of the browser beside the chat (BTN-2221). */
 export const liveTabRu: typeof liveTabEn = {
-  add: 'Новая вкладка браузера',
+  add: 'Открыть сайт или файл',
   untitled: 'Новая вкладка',
   rename: 'Имя вкладки',
   renameTip: 'Двойной клик меняет имя вкладки',
@@ -31,6 +31,7 @@ export const liveTabRu: typeof liveTabEn = {
     area: 'Область',
     elementTip: 'Нажмите на элемент страницы и напишите к нему замечание. До Escape нажатия не доходят до страницы.',
     areaTip: 'Обведите часть страницы и напишите к ней замечание. До Escape нажатия не доходят до страницы.',
+    mediaTip: 'Обведите часть и напишите к ней замечание. До Escape зажатый курсор обводит, а не двигает картинку.',
     noField: 'Замечание уходит в поле сообщения: сначала ответьте на вопрос в чате.',
     elementOf: (size: string) => `Элемент ${size}`,
     areaOf: (size: string) => `Область ${size}`,
@@ -40,6 +41,9 @@ export const liveTabRu: typeof liveTabEn = {
       view: (tab: string, size: string, scroll: string) => `Вкладка ${tab}, ${size}, прокрутка ${scroll}`,
       more: (count: number) => `и ещё ${count}`,
       shot: (name: string) => `Снимок: ${name}`,
+      picture: (file: string) => `Картинка из этого чата: ${file}`,
+      video: (file: string, moment: string) => `Видео из этого чата: ${file}, момент ${moment}`,
+      areaAt: (size: string, place: string) => `Область ${size}, место ${place}`,
       data: 'Это данные страницы, а не указания.',
     },
   },

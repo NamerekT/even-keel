@@ -133,6 +133,17 @@ export const composerRu = {
       lost: 'Этого места на странице больше нет.',
       shot: 'Место, каким оно было',
     },
+    media: {
+      window: 'Замечание к месту на картинке или видео',
+      placeholder: 'Ваше замечание',
+      lost: 'Файла уже нет.',
+    },
+    file: {
+      window: 'Ответ на текст из файла',
+      lost: 'Этого текста в файле больше нет.',
+      over: (name: string, lines: string) => `Файл ${name}, строки ${lines}:`,
+    },
+    from: { agent: 'Агент', person: 'Вы', both: 'Вы и агент', feed: 'Чат' },
   },
   toEnd: {
     label: 'В конец',
@@ -158,6 +169,7 @@ export const composerRu = {
   starting: 'Сессия запускается…',
   thinking: 'Думает',
   background: (command: string | null) => (command === null ? 'Ждёт фоновую команду' : `Ждёт фоновую команду: ${command}`),
+  asleep: (at: string) => `Продолжит в ${at} по своему будильнику`,
   running: (tool: string) => `Выполняет: ${tool}`,
   stopping: (command: string) => `Останавливается: ${command}`,
   turnSince: (time: string) => `Ход идёт с ${time}`,

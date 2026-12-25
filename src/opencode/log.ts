@@ -1,5 +1,5 @@
 import { open } from 'node:fs/promises'
-import type { TurnError } from './cli.js'
+import type { TurnError } from './errors-v2.js'
 
 const CHUNK_BYTES = 64 * 1024
 

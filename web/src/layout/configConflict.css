@@ -8,13 +8,14 @@
 
 .config-conflict > :first-child { grid-column: 1 / -1; }
 
-/* The line between two files goes with the file above it as that one folds away. */
+/* The line between two files goes with the file above it as that one folds away, in that one's time. */
 .config-conflict {
+  --line-time: var(--fold-time-beside, var(--motion-fold));
   border-top: 0 solid color-mix(in srgb, currentColor 20%, transparent);
   transition:
-    margin-top var(--motion-fold) ease-out,
-    padding-top var(--motion-fold) ease-out,
-    border-top-width var(--motion-fold) ease-out;
+    margin-top var(--line-time) ease-out,
+    padding-top var(--line-time) ease-out,
+    border-top-width var(--line-time) ease-out;
 }
 
 .ui-fold__body--open ~ .config-conflict__slot .config-conflict {

@@ -599,14 +599,14 @@ describe('the live tab (BTN-2221)', () => {
     expect(last().retry).toHaveBeenCalledOnce()
   })
 
-  it('watches nothing while a new tab did not open, and says why', async () => {
+  it('watches nothing while a new tab did not open, says why, and tries again with its address', async () => {
     open.mockRejectedValueOnce(fail('browser.machineOld', { name: 'laptop' }))
-    const tab = await newTab('s-1', [], 'New tab')
+    const tab = await newTab('s-1', [], 'New tab', 'example.com')
     await show(tab)
     expect(watches).toHaveLength(0)
     expect(host.textContent).toContain('laptop')
     await does(() => find<HTMLButtonElement>('.tab-frame__band button')!.click())
-    expect(open).toHaveBeenLastCalledWith('s-1', { tab: tab.ref })
+    expect(open).toHaveBeenLastCalledWith('s-1', { tab: tab.ref, url: 'example.com' })
     expect(watches).toHaveLength(1)
   })
 

@@ -65,6 +65,16 @@ export function latestFamily({ provider, model }: NamedModel): string | null {
   return provider === CLAUDE ? (CLAUDE_LATEST[model] ?? null) : null
 }
 
+/** Whether two names of one agent mean one model: `sonnet` and `latest:claude-sonnet` do, the latest and a version of it do not. */
+export function sameModel(one: NamedModel, other: NamedModel): boolean {
+  const meant = ({ provider, model }: NamedModel) => {
+    const name = model.trim().toLowerCase()
+    const family = latestFamily({ provider, model: name })
+    return family === null ? name : `${LATEST}${family}`
+  }
+  return one.provider === other.provider && meant(one) === meant(other)
+}
+
 /** The name of a family's latest model for the agent: Claude's own alias where it has one. */
 export function latestName(agent: string, family: string): string {
   const alias = agent === CLAUDE ? Object.keys(CLAUDE_LATEST).find((each) => CLAUDE_LATEST[each] === family) : undefined

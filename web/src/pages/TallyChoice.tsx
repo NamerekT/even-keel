@@ -25,7 +25,7 @@ export function TallyModes({ chosen, current, disabled = false, onPick }: ModesP
         <li key={mode}>
           <button type="button" className="add-choice" aria-pressed={mode === chosen} disabled={disabled} onClick={() => onPick(mode)}>
             <span className="add-choice__title">
-              {t.tally.modes[mode]} {mode === current && <span className="tag">{t.tally.current}</span>}
+              {t.tally.modes[mode]} {mode === current && <span className="tag cap-mid">{t.tally.current}</span>}
             </span>
             <span className="add-choice__desc">{t.tally.modeHints[mode]}</span>
           </button>

@@ -9,6 +9,9 @@ import './blocks.css'
 
 const join = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ')
 
+/** A title of plain text is centred by its capitals; one built of parts (an icon and a name) puts the class on its own text. */
+const capText = (title: ReactNode) => typeof title === 'string' && 'cap-text'
+
 interface PageHeadProps {
   title: ReactNode
   /** The help tip next to the title. */
@@ -24,7 +27,7 @@ interface PageHeadProps {
 export function PageHead({ title, help, children, actions, className }: PageHeadProps) {
   return (
     <header className={join('ui-page-head', className)}>
-      <h1 className="page__title">{title}</h1>
+      <h1 className={join('page__title', capText(title))}>{title}</h1>
       {help}
       {children}
       {actions !== undefined && <div className="ui-page-head__actions">{actions}</div>}
@@ -65,7 +68,7 @@ interface CardHeadProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 export function CardHead({ title, id, children, actions, className, ...rest }: CardHeadProps) {
   return (
     <header className={join('ui-card__head', className)} {...rest}>
-      <h2 id={id} className="ui-card__title">
+      <h2 id={id} className={join('ui-card__title', capText(title))}>
         {title}
       </h2>
       {children}

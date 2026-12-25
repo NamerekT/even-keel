@@ -140,6 +140,7 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+  --line-cap: 1cap;
   /* Over the body's `anywhere`: a label wraps between words, and a box squeezed in WebKit never splits "Cancel" (BTN-2009). */
   overflow-wrap: break-word;
 }

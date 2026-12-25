@@ -7,6 +7,7 @@ import { fakeTask } from '../tracker/fixture.js'
 import type { Task, TaskStatus } from '../tracker/model.js'
 import { Dispatcher, emptyChainState, type ChainState, type LaunchEntry } from './dispatcher.js'
 import type { ChainMachines, DispatcherDeps, LimitsWait, MainCheckDeps, ModelWeekHold, PullCleanup, ReviewDeps, UnchangedDeps } from './model.js'
+import { DEFAULT_QUIET, type QuietWaits } from './quiet.js'
 import type { AccountNow, HandoffSession, LimitedSession } from './relay.js'
 import { DEFAULT_RULES, type ChainRules } from './rules.js'
 export const backlog: TaskStatus = { name: 'Backlog', category: 'UnStarted' }
@@ -92,6 +93,8 @@ export interface SetupOptions {
   fillMilestone?: boolean
   /** The `landingHold` setting of every project; absent — on, as the default. */
   landingHold?: boolean
+  /** The waits of unattended mode of every project (BTN-2462), read on every step; absent — the default. */
+  quiet?: QuietWaits
   /** The saved milestone order by project (BTN-792), read on every `setTasks`; none — automatic. */
   milestoneOrder?: Record<string, string[]>
   /** The status moves reject, as the service's never do. */
@@ -191,6 +194,7 @@ export function setup(options: SetupOptions = {}) {
   const saved: ChainState[] = []
   const journal: LaunchEntry[] = []
   const events: EventDraft[] = []
+  const recorded: { task: string; outcome: FinishOutcome | 'away' }[] = []
   /** The status moves asked for, `<when>/<task>`. */
   const moves: string[] = []
   /** What a read of the tracker out of turn (`refresh`) hands over, by project; none — the tracker does not answer. */
@@ -299,6 +303,7 @@ export function setup(options: SetupOptions = {}) {
     parallel: () => capacity.parallel,
     fillsMilestone: () => options.fillMilestone ?? false,
     landingHold: () => options.landingHold ?? true,
+    quiet: () => options.quiet ?? DEFAULT_QUIET,
     milestoneOrder: (project) => options.milestoneOrder?.[project] ?? [],
     rules: (project, task) => (task === undefined ? undefined : options.rules?.[task.slice(0, task.lastIndexOf('-'))]) ?? options.rules?.[project] ?? DEFAULT_RULES,
     blocked: (project, id, machine) => {
@@ -309,6 +314,7 @@ export function setup(options: SetupOptions = {}) {
     save: (state) => saved.push(structuredClone(state)),
     journal: (entry) => journal.push(entry),
     event: (draft) => events.push(draft),
+    recordClosed: (_project, task, outcome) => recorded.push({ task, outcome }),
     moveStatus: async (_project, id, when) => {
       moves.push(`${when}/${id}`)
       if (options.failMove) throw new Error(`tracker: could not move ${id}`)
@@ -352,6 +358,7 @@ export function setup(options: SetupOptions = {}) {
     saved,
     journal,
     events,
+    recorded,
     moves,
     clock,
     account,

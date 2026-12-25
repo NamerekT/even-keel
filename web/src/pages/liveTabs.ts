@@ -117,16 +117,19 @@ export const keepRefusal = (session: string, name: string, why: Notice): void =>
 
 export const forgetRefusal = (session: string, name: string): void => void refusals.delete(refusalKey(session, name))
 
-/** A new empty tab for the person, in the desktop app one of its own where the chat's `project` is known; one that did not open stands in the strip all the same and says why. */
-export async function newTab(session: string, there: readonly ChatTab[], title: string, project?: string): Promise<ChatTab> {
-  if (project !== undefined && appTabs() !== null) return { kind: 'page', ref: newAppTab(), title }
+/**
+ * A tab for the person with the page `url`, in the desktop app one of its own where the chat's `project` is known; one
+ * that did not open stands in the strip all the same, with its address, and says why.
+ */
+export async function newTab(session: string, there: readonly ChatTab[], title: string, url: string, project?: string): Promise<ChatTab> {
+  if (project !== undefined && appTabs() !== null) return { kind: 'page', ref: newAppTab(), title, url }
   try {
-    return { kind: 'page', ref: await tabWays.open(session), title }
+    return { kind: 'page', ref: await tabWays.open(session, { url }), title, url }
   } catch (error) {
     const taken = new Set(there.map(({ ref }) => ref))
     let name = 'tab'
     for (let n = 2; taken.has(name); n++) name = `tab-${n}`
     keepRefusal(session, name, noticeOf(error))
-    return { kind: 'page', ref: name, title }
+    return { kind: 'page', ref: name, title, url }
   }
 }

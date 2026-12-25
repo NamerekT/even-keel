@@ -10,6 +10,7 @@ import { OWN_KEYS } from './settings/registry.js'
 import type { AnswerRequest } from './server.js'
 import type { Language } from './language.js'
 import type { CacheTtl, CheckpointShares, CiSettings, ContextScale, DraftMachine, FeedDraft, OwnValues, ProjectDraft, ProjectForm, SharedForm, Standard, StatsConfig } from './state.js'
+import { DEFAULT_QUIET } from './chain/quiet.js'
 import type { ChainRules } from './chain/rules.js'
 import { CI_KINDS, type CiKind } from './ci/model.js'
 import { DEFAULT_SHARES } from './stats/checkpoint.js'
@@ -189,6 +190,9 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     fillMilestone,
     // What the project ends up with, never written: a page from before the switch (BTN-1582) sends none.
     landingHold: body.landingHold !== false,
+    // The same for the waits of unattended mode (BTN-2462).
+    quietMinutes: body.quietMinutes === undefined ? DEFAULT_QUIET.quiet : numberOf(body.quietMinutes, 'quietMinutes'),
+    wakeMinutes: body.wakeMinutes === undefined ? DEFAULT_QUIET.wake : numberOf(body.wakeMinutes, 'wakeMinutes'),
     changelog: changelog.trim() === '' ? DEFAULT_CHANGELOG : changelog,
     standards: (standards ?? []) as Standard[],
     provider,
@@ -283,6 +287,9 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     fillMilestone: fillMilestone === undefined ? false : switchOf(fillMilestone, 'fillMilestone'),
     // A page from before the switch (BTN-1582) sends none: on, as the default, so nothing is written.
     landingHold: landingHold === undefined ? true : switchOf(landingHold, 'landingHold'),
+    // A page from before the waits (BTN-2462) sends none: the defaults, so nothing is written.
+    quietMinutes: body.quietMinutes === undefined ? DEFAULT_QUIET.quiet : numberOf(body.quietMinutes, 'quietMinutes'),
+    wakeMinutes: body.wakeMinutes === undefined ? DEFAULT_QUIET.wake : numberOf(body.wakeMinutes, 'wakeMinutes'),
     allowedHosts: linesOf(allowedHosts, 'allowedHosts'),
     // A page from before the setting sends none: not set, as the default, so nothing is written.
     machinesAddress: (machinesAddress ?? null) as string | null,

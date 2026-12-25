@@ -494,7 +494,7 @@
   height: 7px;
   margin-right: 7px;
   border-radius: 50%;
-  vertical-align: 1px;
+  vertical-align: calc((1cap - 7px) / 2);
   background: var(--lamp-working);
   animation: blink var(--motion-blink) ease-in-out infinite var(--endless);
 }

@@ -141,14 +141,14 @@ function ProjectRow({ state, project, days, peak, turn }: { state: EvenKeelState
         ) : (
           <p className="ptable__line">
             <Lamp lamp={task.lamp} />
-            {task.next && <span className="card__task-label">{t.project.next}</span>}
+            {task.next && <span className="card__task-label cap-text">{t.project.next}</span>}
             {task.held !== undefined && (
-              <Tipped className="card__task-label card__task-label--held" tip={t.project.heldTip[task.held]} inline focusable>
+              <Tipped className="card__task-label card__task-label--held cap-text" tip={t.project.heldTip[task.held]} inline focusable>
                 {t.project.held[task.held]}
               </Tipped>
             )}
-            <span className="card__task-id">{task.id}</span>
-            {task.title !== null && <span className="ptable__title">{task.title}</span>}
+            <span className="card__task-id cap-text">{task.id}</span>
+            {task.title !== null && <span className="ptable__title cap-text">{task.title}</span>}
           </p>
         )}
         {error !== null && (
@@ -226,8 +226,8 @@ function LaneLine({ state, project, lane, rest, running }: { state: EvenKeelStat
           </Tipped>
         )}
         {task !== null && <Lamp lamp={task.lamp} />}
-        <span className="card__task-id">{id}</span>
-        {task?.title != null && <span className="ptable__title">{task.title}</span>}
+        <span className="card__task-id cap-text">{id}</span>
+        {task?.title != null && <span className="ptable__title cap-text">{task.title}</span>}
         {rest.length > 0 && (
           <Tipped
             className="ptable__more"

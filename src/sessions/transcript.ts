@@ -1,5 +1,6 @@
 import { cloudErrorNotice } from '../account/cloud-errors.js'
 import { badgeActionOf } from '../badge/action.js'
+import { Alarms } from './alarms.js'
 import { statusAsked, statusLineIn, statusTextOf, withoutStatusLine, type BadgeStatus } from '../badge/status.js'
 import { splitUserMessage } from '../chain/user-message.js'
 import { isSpendingLimit } from '../limits/spending.js'
@@ -28,7 +29,8 @@ import {
   type Usage,
 } from './entry.js'
 import { pageCallOf } from './page-call.js'
-import { idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
+import { plainNotes } from './page-note.js'
+import { IDLE_HEAD, idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
 import { RunningCommands } from './running-commands.js'
@@ -69,7 +71,6 @@ export const MESSAGE_LIMIT = 30_000
 const ERROR_LIMIT = 2000
 const WRAP_UP_TEXT = 'Usage limit reached: Claude Code told the session to wrap up the turn'
 const REMOTE_DROPPED = 'Remote Control disconnected'
-const IDLE_NOTICE = '[Cross-session idle notice]'
 const CONTEXT_BLOCK = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/
 const ASK_TOOL = 'AskUserQuestion'
 /** CLI 2.1.3xx: "…and no person did (the permission prompt timed out, or none was shown)" — or "…this session cannot prompt". */
@@ -129,6 +130,12 @@ export class TranscriptFold {
   private badgeStatus: BadgeStatus | null = null
   private lastPush: SessionPush | null = null
   private backgroundCommand: string | null = null
+  private readonly alarms = new Alarms()
+  /** An alarm went off and the prompt it begins a turn with has not come yet. */
+  private alarmFired = false
+  /** The turn was begun by an alarm, not by a word of the user or a notice. */
+  private alarmTurn = false
+  private ownReplyAt: string | null = null
   /** The tool lines of the turn's calls that have no result yet, by call id. */
   private readonly runningTools = new Map<string, string>()
   /** The tool of each call that has no result yet, by call id: an expired approval names it. */
@@ -196,6 +203,11 @@ export class TranscriptFold {
       this.turnEnded = this.turnStartedAt !== null
       return
     }
+    if (entry.type === 'system' && entry.subtype === 'scheduled_task_fire') {
+      this.alarms.fired(entry.taskId, entry.timestamp)
+      this.alarmFired = true
+      return
+    }
     if (entry.type === 'system' && entry.subtype === 'local_command') {
       this.endCommandTurn()
       return
@@ -248,6 +260,7 @@ export class TranscriptFold {
       this.cacheTtl === null || this.lastRequestAt === null
         ? null
         : { ttl: this.cacheTtl, until: new Date(Date.parse(this.lastRequestAt) + TTL_MS[this.cacheTtl]).toISOString() }
+    const alarms = this.alarms.list(this.lastActivityAt)
     return {
       contextTokens: this.compactedTo === undefined ? answered : Math.min(answered, (this.baseContext ?? 0) + this.compactedTo),
       ...(this.compactedTo !== undefined && { contextEstimated: true as const }),
@@ -288,6 +301,7 @@ export class TranscriptFold {
       badgeStatus: this.badgeStatus,
       push: this.lastPush,
       backgroundCommand: this.backgroundCommand,
+      ...(alarms.length > 0 && { alarms, ownReplyAt: this.ownReplyAt }),
       expiredApprovals: [...this.expiredApprovals],
       ...(this.whole && { commands: this.commands.list() }),
     }
@@ -314,7 +328,10 @@ export class TranscriptFold {
     if (typeof entry.message?.model === 'string' && entry.message.model !== '') this.model = entry.message.model
     if (typeof entry.effort === 'string' && entry.effort !== '') this.effort = entry.effort
     this.apiError = null
+    if (this.alarmFired && !this.running()) this.alarmTurn = true
+    this.alarmFired = false
     if (entry.timestamp !== undefined) this.lastReplyAt = entry.timestamp
+    if (entry.timestamp !== undefined && !this.alarmTurn) this.ownReplyAt = entry.timestamp
     const usage = entry.message?.usage
     if (usage !== undefined) {
       this.lastUsage = usage
@@ -375,6 +392,7 @@ export class TranscriptFold {
         if (background !== null) this.backgroundCommand = background
         this.lastPush = pushOf(block.name, input, block.id, at) ?? this.lastPush
         if (typeof block.id === 'string') {
+          this.alarms.called(block.id, block.name, input)
           this.runningTools.set(block.id, line.text)
           this.callTools.set(block.id, block.name)
         }
@@ -406,6 +424,7 @@ export class TranscriptFold {
         if (hits !== undefined) call.hits = hits
       }
       this.runningTools.delete(block.tool_use_id)
+      this.alarms.answered(block.tool_use_id, entry.toolUseResult, block.is_error === true, entry.timestamp)
       const name = this.callTools.get(block.tool_use_id)
       this.callTools.delete(block.tool_use_id)
       const answer = sendAnswer(name, resultText(block.content), entry.toolUseResult)
@@ -439,14 +458,15 @@ export class TranscriptFold {
       return
     }
     const mailed = isPrompt(content) && this.pushMail(entry.timestamp ?? '', promptOf(content), false)
-    if (startsPeerTurn(entry)) this.startTurn(entry.timestamp ?? '')
+    const byAlarm = isPrompt(content) && (this.alarmFired || this.alarms.says(promptOf(content)))
+    if (startsPeerTurn(entry) || (byAlarm && entry.isMeta === true)) this.startTurn(entry.timestamp ?? '', byAlarm)
     if (mailed) return
     if (entry.usageLimitNote === 'wrap_up') {
       const at = entry.timestamp ?? ''
       this.wrapUp = { kind: 'limit', text: WRAP_UP_TEXT, at }
       this.addAction({ at, kind: 'error', text: WRAP_UP_TEXT })
     } else if (entry.isMeta !== true && isPrompt(entry.message?.content)) {
-      this.startTurn(entry.timestamp ?? '')
+      this.startTurn(entry.timestamp ?? '', byAlarm)
       this.commandTurn = typeof content === 'string' && typedCommand(content) !== null
       if (entry.origin?.kind !== undefined && entry.origin.kind !== 'human') return
       // The summary a compaction resumes from is written as the user's line; the divider of its boundary stands for it.
@@ -463,7 +483,9 @@ export class TranscriptFold {
     }
   }
 
-  private startTurn(at: string): void {
+  private startTurn(at: string, byAlarm: boolean): void {
+    this.alarmTurn = byAlarm
+    this.alarmFired = false
     this.wrapUp = null
     this.checkpoint = null
     this.pullRequest = null
@@ -629,7 +651,7 @@ function savedOf(metadata: Entry['compactMetadata']): number | undefined {
 /**
  * The feed line of a prompt: an answer when it answers `answered` or carries the answers of a lost question, else a
  * prompt; `null` for a prompt with nothing of the user's in it. In a `whole` transcript the text is uncut, and the page
- * takes the user's message of a handover apart itself; a summary's one short line keeps only that message, taken out
+ * takes the user's message of a handover and its places apart itself; a summary's one short line keeps only that message, taken out
  * before the line breaks its head is known by are gone (BTN-2196).
  */
 export function userLine(at: string, prompt: string, answered: Ask | null, whole: boolean): FeedLine | null {
@@ -637,12 +659,19 @@ export function userLine(at: string, prompt: string, answered: Ask | null, whole
   const secret = lateAnswerLine(prompt)
   if (secret !== undefined) return whole ? { at, kind: 'tool', text: SECRET_TOOL, secret } : null
   const reply = replyParts(whole ? prompt : (splitUserMessage(prompt)?.message ?? prompt), answered)
-  const text = feedText(typedText(reply.text), whole)
+  const typed = asTyped(reply.text)
+  const text = feedText(whole ? typed : plainNotes(typed), whole)
   const files = reply.files.length > 0 ? { files: reply.files } : {}
   if (answered !== null) return { at, kind: 'answer', text, answers: { ask: answered.id, answers: reply.answers }, ...files }
   if (Object.keys(reply.answers).length > 0) return { at, kind: 'answer', text, answers: { answers: reply.answers }, ...files }
   if (text === '' && reply.files.length === 0) return null
   return { at, kind: 'prompt', text, ...files }
+}
+
+/** The words with an expanded chat command back as typed, also under the head of a handover. */
+function asTyped(text: string): string {
+  const message = splitUserMessage(text)?.message
+  return message === undefined ? typedText(text) : text.slice(0, text.length - message.length) + typedText(message)
 }
 
 function backgroundCommandOf(name: string, input: Record<string, unknown>): string | null {
@@ -714,12 +743,13 @@ function queuedOf(queue: { line: FeedLine | null }[]): Pick<Turn, 'queued'> {
   return queued.length === 0 ? {} : { queued }
 }
 
+/** A block of a client's context by its tag, whose name has two words; `<div>…</div>` alone is what a person pasted. */
 export function isContextBlock(text: string): boolean {
   const tag = CONTEXT_BLOCK.exec(text.trim())?.[1]
-  return tag !== undefined && tag !== 'pasted_content' && tag !== 'page-note'
+  return tag !== undefined && /[-_]/.test(tag) && tag !== 'pasted_content' && tag !== 'page-note'
 }
 
-const isIdleNotice = (text: string): boolean => text.startsWith(IDLE_NOTICE)
+const isIdleNotice = (text: string): boolean => text.startsWith(IDLE_HEAD)
 
 /**
  * A `user` line that starts a turn though no person wrote it: a message of another session, Even Keel's through the

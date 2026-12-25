@@ -95,6 +95,19 @@ The switch above the chain has a third view, the crossed-out eye: the open tasks
 - **Folding:** the milestone group starts folded, since it is mostly old milestones' leftovers, and the page remembers which groups you folded, per project on this device. A group shows 50 tasks and then **Show more**.
 - **A row** only opens the task's card: to bring a task into the chain, take its label off or change its milestone there. A status changed in the card moves the row at once. The view reads the tracker each time you open it.
 
+## Reports
+
+A report says what the chain did over a day or a week. Reports are a preview and are off until you press **Turn on** in the **Reports** card of the project page, under the strip of stats. Each project has its own.
+
+- **What is in one:** how many tasks were done, how many wait for you, how long the sessions worked and how often a limit ran out; then the tasks that wait, what each account's limits lost, the done tasks and the lines of code with the tests apart. The red branch and the cost are off at first; the cost needs the [statistics](stats.md).
+- **Opening things:** press a task to see its card over the report. **Open chat** is there while the task's session waits for your answer.
+- **The limits** are of whole accounts, with every project that used them: a provider does not say what one project took.
+- **The card** shows the last seven. **Show all** opens the rest, with a search by date (`24 Dec`) or by a task's key.
+- **Settings:** the sliders icon on the card, **What to show** in a report, or **Reports** on the **Notifications** tab of the project's settings. There you set when the daily one comes and what stretch it covers, the day and time of the weekly one, and the blocks you want to see. A block you hide is only hidden: turn it on, and the old reports show it too.
+- **The notification** goes to all your [channels](remote.md); turning the reports on switches it on in each. The reports of several projects that come at the same time are one notification and one window with a tab per project. In the quiet hours it waits for their end.
+- **When Even Keel was off,** you hear only of the last daily and the last weekly report, however many were missed. The other days with work go into the card without a word, and days when nothing could run have no report.
+- **A machine that was not connected:** the report says whose numbers are missing and fills them in by itself later, without another notification. What that machine's accounts spent meanwhile counts in the period in which it came back.
+
 ## Notices and warnings
 
 Notices under the header stay with it as you scroll; when there are many, their area scrolls separately.
@@ -190,7 +203,7 @@ The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even
 - Ctrl+. (Cmd+. on a Mac) opens the search bar on any page, even while you type in a field or with a window open.
 - On a project page Ctrl+Enter (Cmd+Enter on a Mac) starts the chain, or resumes it from a pause; a running chain is left as it is.
 - A double click on a chain task opens its card.
-- Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. Neither can be set to Enter, which the reply box keeps.
+- Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, Ctrl+Alt+B (Cmd+Option+B) [the panel beside the chat](chat-panel.md), and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. None of them can be set to Enter, which the reply box keeps.
 - In the settings and in a tracker's window Ctrl+S (Cmd+S) saves, like the save button, even while you type in a field; with a tracker's window open over the project settings it saves the window.
 - Ctrl+Z steps back the last field you changed in the open section, and Ctrl+Shift+Z (or Ctrl+Y) brings it back, until you save; in a text field they undo and redo the typing as usual. Undoing all the changes at once stays a button.
 

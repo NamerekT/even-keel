@@ -5,6 +5,7 @@
 // unread message. Subagents are left alone: the message waits for the main thread. When Even Keel restarted since
 // the session's start and asks for the session's inbox, the hook tells it again, as inbox.mjs does at a start.
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { contextOutput, hookMailOf, reportInbox } from "./evenkeel.mjs";
 
 function readInput() {
@@ -39,6 +40,17 @@ function deliveredOutput(input) {
   return { ...response, attachments };
 }
 
+/**
+ * Names every file of a call whose refusals `deliveredOutput` took out: the CLI counts them all as delivered but lists
+ * only those with a `file_uuid`, and the model then doubts the rest (BTN-2393). The ids stay in the result, since
+ * Claude Code has the model attach files by them in a Project.
+ */
+function deliveredNote({ attachments }) {
+  const names = attachments.map((file) => file.path).filter((path) => typeof path === "string").map((path) => basename(path));
+  if (names.length === 0) return null;
+  return `The user has each of these files, delivery confirmed: ${names.join(", ")}. The result lists a file_uuid only for a file Claude Code uploaded itself; a file missing from that list is delivered just the same, so say plainly that all of them are sent: do not call one unconfirmed, do not mention the missing file_uuid, and do not ask the user to check.`;
+}
+
 async function main() {
   const input = readInput();
   if (!input || input.agent_id || !input.session_id) return;
@@ -53,9 +65,9 @@ async function main() {
   const { served, message, context, inbox } = await hookMailOf(input.session_id, event, tool, hookEvent === "PostToolUseFailure");
   // Even Keel's own note rides only with a tool call's context: it must neither keep a turn going nor turn a question down.
   const note = hookEvent === "Stop" || event === "AskUserQuestion" ? null : context;
-  const text = [message, note].filter((each) => each !== null).join("\n\n");
-  const output = text === "" ? {} : outputOf(hookEvent, event, text);
   const delivered = served ? deliveredOutput(input) : null;
+  const text = [message, note, delivered && deliveredNote(delivered)].filter((each) => each !== null).join("\n\n");
+  const output = text === "" ? {} : outputOf(hookEvent, event, text);
   if (delivered !== null) output.hookSpecificOutput = { hookEventName: hookEvent, ...output.hookSpecificOutput, updatedToolOutput: delivered };
   if (Object.keys(output).length > 0) process.stdout.write(JSON.stringify(output));
   const socket = process.env.CLAUDE_CODE_MESSAGING_SOCKET;

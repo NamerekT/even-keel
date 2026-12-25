@@ -22,6 +22,14 @@ export function shiftFilm(video: HTMLVideoElement, seconds: number): void {
   if (Number.isFinite(video.duration)) video.currentTime = Math.min(Math.max(video.currentTime + seconds, 0), video.duration)
 }
 
+/** Stops the video at a moment; one that is not loaded will stand there. */
+export function stopFilmAt(id: string, video: HTMLVideoElement | null, seconds: number): void {
+  places.set(id, seconds)
+  if (video === null || video.readyState === 0) return
+  video.pause()
+  video.currentTime = seconds
+}
+
 interface Film {
   playing: boolean
   at: number
@@ -40,17 +48,21 @@ export function FilmRow({ id, video, off }: { id: string; video: HTMLVideoElemen
   useEffect(() => {
     if (video === null) return
     const listening = new AbortController()
+    // The length may be told first, at the video's start: that is not where it was left.
+    let started = false
     let measuring = false
     const back = () => {
       video.currentTime = places.get(id) ?? FIRST
     }
     const start = () => {
+      started = true
       measuring = video.duration === Infinity
       if (measuring) video.currentTime = FAR
       else if (places.has(id)) back()
       if (!measuring) tell()
     }
     const tell = (event?: Event) => {
+      if (!started) return
       if (measuring) {
         if (video.duration === Infinity && event?.type !== 'seeked') return
         measuring = false

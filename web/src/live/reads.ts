@@ -68,6 +68,12 @@ export function fetchStart(path: string, bytes: number, { signal, cache = 'defau
   }, send)
 }
 
+/** The same of a file the page holds itself. */
+export async function readStart(file: File, bytes: number): Promise<FileStart> {
+  const whole = file.size <= bytes
+  return { text: textOf(new Uint8Array(await file.slice(0, bytes).arrayBuffer()), whole), whole, size: file.size }
+}
+
 function sizeOf(response: Response): number | null {
   const told = response.status === 206 ? /\/(\d+)$/.exec(response.headers.get('content-range') ?? '')?.[1] : response.headers.get('content-length')
   return told == null ? null : Number(told)

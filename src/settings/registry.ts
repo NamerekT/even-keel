@@ -3,6 +3,7 @@ import { badgeSettingsOf } from '../badge/settings.js'
 import { DEFAULT_RISKY } from '../browser/risky.js'
 import { siteEntry } from '../browser/sites.js'
 import { statusMovesOf } from '../chain/moves.js'
+import { DEFAULT_QUIET } from '../chain/quiet.js'
 import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
 import { changelogPath, DEFAULT_CHANGELOG } from '../changelog/file.js'
 import { CI_KINDS, type CiKind, type RemoteProfiles } from '../ci/model.js'
@@ -17,7 +18,9 @@ import { notifySettingsOf } from '../notify/settings.js'
 import { isColor } from '../projects/colors.js'
 import { ruleOfKey, ruleSwitchesOf } from '../projects/ruleFiles.js'
 import { standardsOf } from '../projects/standards.js'
-import { ATTACHMENT_LIMIT_MB, MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
+import { DEFAULT_REPORTS } from '../reports/model.js'
+import { reportSettingsOf } from '../reports/settings.js'
+import { ATTACHMENT_LIMIT_MB,MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
 import { MAX_KEEP_WARM_HOURS } from '../sessions/keepwarm.js'
 import { DEFAULT_BACKUP, MAX_BACKUP_KEEP } from '../storage/backup-model.js'
 import { profilesOf } from '../sessions/profiles.js'
@@ -210,6 +213,18 @@ const ciSwitch = (key: 'guard' | 'recheckMain' | 'fixTask' | 'rerunFailed'): Set
   check: boolean(`ci.${key}`),
 })
 
+const minutes = (key: 'quietMinutes' | 'wakeMinutes', standard: number, from: number): SettingDefinition => ({
+  key,
+  kind: 'integer',
+  scopes: ['global', 'project'],
+  lands: [key, 'settings'],
+  default: standard,
+  check: (value, place) => {
+    if (!Number.isInteger(value) || (value as number) < from) throw fail('config.minutes', { where: at(place, key), from, value: json(value) })
+    return value
+  },
+})
+
 const rule = (key: keyof ChainRules): SettingDefinition => ({
   key: `chain.${key}`,
   kind: 'list',
@@ -341,6 +356,8 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   { key: 'notifications', kind: 'json', scopes: ['global'], lands: ['notifications'], default: DEFAULT_NOTIFY, check: (value) => notifySettingsOf(value) },
   // A project that sends no notification at all, as a test one (BTN-123); what and where stay shared.
   { key: 'notify', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: true, check: boolean('notify') },
+  // The project's reports of a day and a week (BTN-2430): when they come and what they show.
+  { key: 'reports', kind: 'json', scopes: ['project'], lands: ['settings'], default: DEFAULT_REPORTS, check: (value) => reportSettingsOf(value) },
   // A project's own only (BTN-345): a shared default silently moved every project that named none.
   { key: 'tracker', kind: 'enum', scopes: ['project'], lands: ['trackers'], default: DEFAULT_TRACKER, check: (value, place, { trackers }) => {
     const where = at(place, 'tracker')
@@ -501,6 +518,9 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   { key: 'statusMoves', kind: 'json', scopes: ['project'], lands: ['settings'], default: {}, check: (value, place) => statusMovesOf(value, at(place, 'statusMoves')) },
   { key: 'fillMilestone', kind: 'boolean', scopes: ['global', 'project'], lands: ['settings'], default: false, check: boolean('fillMilestone') },
   { key: 'landingHold', kind: 'boolean', scopes: ['global', 'project'], lands: ['landingHold', 'settings'], default: true, check: boolean('landingHold') },
+  // The two waits of unattended mode (BTN-2462): of a quiet session, and of one that set itself a turn ahead.
+  minutes('quietMinutes', DEFAULT_QUIET.quiet, 1),
+  minutes('wakeMinutes', DEFAULT_QUIET.wake, 0),
   // How many of the project's tasks run at once, each on a machine with a free place (BTN-993).
   { key: 'width', kind: 'integer', scopes: ['project'], lands: ['settings'], default: 1, check: (value, place) => {
     if (!Number.isInteger(value) || (value as number) < 1) throw fail('config.width', { where: at(place, 'width') })
@@ -536,7 +556,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
 export const CHECKPOINT_SHARE_KEYS = ['stats.checkpointShares.first', 'stats.checkpointShares.late', 'stats.checkpointShares.hard'] as const satisfies readonly OwnKey[]
 
 /** The keys of `ProjectSettings.own`: set at both levels, shown by the project's panel as its own or "as shared". */
-export const OWN_KEYS: readonly OwnKey[] = ['protection', 'ci.guard', 'ci.kinds', 'ci.waitMinutes', 'ci.recheckMain', 'ci.fixTask', 'ci.rerunFailed', 'fillMilestone', 'landingHold', 'promptLanguage', 'cacheTtl', 'contextHandoffs', 'stats.checkpointTokens', ...CHECKPOINT_SHARE_KEYS]
+export const OWN_KEYS: readonly OwnKey[] = ['protection', 'ci.guard', 'ci.kinds', 'ci.waitMinutes', 'ci.recheckMain', 'ci.fixTask', 'ci.rerunFailed', 'fillMilestone', 'landingHold', 'quietMinutes', 'wakeMinutes', 'promptLanguage', 'cacheTtl', 'contextHandoffs', 'stats.checkpointTokens', ...CHECKPOINT_SHARE_KEYS]
 
 /** The nested objects of the file whose parts are settings of their own. */
 export const OBJECTS: Readonly<Record<string, ObjectDefinition>> = {

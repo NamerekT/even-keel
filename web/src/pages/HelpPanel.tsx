@@ -59,7 +59,7 @@ export function HelpPanel({ blocks, ci, narrow, onClose }: Props) {
       <Card title={t.help.task} className="page-help__section">
         <SectionLabel>{t.help.chain}</SectionLabel>
         <ul className="page-help__signs">
-          {LEGEND.map((lamp) => <li key={lamp} className="page-help__mark"><Lamp lamp={lamp} /><span>{t.chain.legend[lamp]}</span></li>)}
+          {LEGEND.map((lamp) => <li key={lamp} className="page-help__mark"><Lamp lamp={lamp} /><span className="cap-text">{t.chain.legend[lamp]}</span></li>)}
         </ul>
         <ul className="page-help__signs"><TaskSigns blocks={blocks} /></ul>
         <SectionLabel>{t.help.priority}</SectionLabel>

@@ -1,4 +1,5 @@
 import { noteParts, type PageNote } from '../../../src/sessions/page-note.js'
+import { chatQuoteSource, type FileQuote, type QuoteSource } from '../../../src/sessions/quote-note.js'
 
 /**
  * "Reply" on text selected in the chat's feed (BTN-2028): the selection becomes a plain Markdown quote in the message
@@ -46,26 +47,37 @@ export function withQuote(text: string, caret: number, quote: string): { text: s
 export interface QuotePart {
   quote: boolean
   text: string
+  /** Whose words of the chat the quote holds, when the page wrote that over it (BTN-2385). */
+  source?: QuoteSource
 }
+
+const QUOTED = /^ {0,3}>/
 
 /** A message cut at its quotes: runs of lines starting with `>`; the blank lines around a quote go with it. */
 export function quoteParts(message: string): QuotePart[] {
   const parts: QuotePart[] = []
-  for (const line of message.split('\n')) {
-    const quote = /^ {0,3}>/.test(line)
+  const lines = message.split('\n')
+  let source: QuoteSource | null = null
+  for (const [index, line] of lines.entries()) {
+    const quote = QUOTED.test(line)
+    if (!quote && QUOTED.test(lines[index + 1] ?? '')) {
+      source = chatQuoteSource(line)
+      if (source !== null) continue
+    }
     const text = quote ? line.replace(/^ {0,3}> ?/, '') : line
     const last = parts.at(-1)
-    if (last !== undefined && last.quote === quote) last.text += `\n${text}`
-    else parts.push({ quote, text })
+    if (last !== undefined && last.quote === quote && source === null) last.text += `\n${text}`
+    else parts.push({ quote, text, ...(source !== null && { source }) })
+    source = null
   }
   return parts
     .map((part) => (part.quote ? part : { quote: false, text: part.text.replace(/^\n+|\n+$/g, '') }))
     .filter((part) => part.quote || part.text !== '')
 }
 
-export type MessagePart = QuotePart | { note: PageNote }
+export type MessagePart = QuotePart | { note: PageNote } | { file: FileQuote }
 
-/** A sent message as its bubble draws it: the places of a page (BTN-2222), the quotes and the words between them. */
+/** A sent message as its bubble draws it: the places of a page (BTN-2222), the quotes of files and of the chat, and the words between them. */
 export function messageParts(message: string): MessagePart[] {
-  return noteParts(message).flatMap((part): MessagePart[] => ('note' in part ? [part] : quoteParts(part.text)))
+  return noteParts(message).flatMap((part): MessagePart[] => ('text' in part ? quoteParts(part.text) : [part]))
 }

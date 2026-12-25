@@ -6,6 +6,7 @@ import { t } from '../i18n/index.js'
 import { noticeTexts } from '../i18n/notice-choices.js'
 import { notifyTexts } from '../i18n/notify-texts.js'
 import { protectionMessages } from '../i18n/protection.js'
+import { reportTexts } from '../i18n/report-texts.js'
 import { severalMachines } from '../machineView.js'
 import type { GroupId as ProjectGroup } from '../pages/projectSettingsDraft.js'
 import { SHARE_KEYS } from '../pages/settingsParts.js'
@@ -65,6 +66,11 @@ const feedParts = (state: EvenKeelState) => [
   t.settings.milestones,
   ...(state.trackers.some((view) => view.kind === BUILTIN) ? [t.labels.sessions] : []),
 ]
+/** What the window of the report settings holds. */
+const reportParts = () => {
+  const text = reportTexts()
+  return [text.on, text.everyDay, text.everyWeek, text.what, ...Object.values(text.blocks).map(([label]) => label!)]
+}
 /** The project's place in each tracker, its label naming the tracker. */
 const trackerParts = (state: EvenKeelState) => [
   t.profiles.field,
@@ -86,6 +92,8 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('packages', 'catalog', () => t.packages.catalog, () => t.packages.catalogHint),
   entry('packages', 'looseKeys', () => t.packages.looseKeys, () => t.packages.looseKeysTip),
   entry('chain', 'unattended', () => t.status.unattended, () => t.status.unattendedHint),
+  entry('chain', 'quietMinutes', () => t.settings.quietMinutes, () => t.settings.quietMinutesHint),
+  entry('chain', 'wakeMinutes', () => t.settings.wakeMinutes, () => t.settings.wakeMinutesHint),
   entry('chain', 'parallel', () => t.shared.parallel, () => t.shared.parallelHint, { when: (state) => !capacityOwn(state) }),
   entry('chain', 'capacity', () => t.machinePage.capacityOwn, () => t.machinePage.sharedHint, { when: capacityOwn }),
   entry('chain', 'switchOnLimit', () => t.shared.switchOnLimit, () => t.shared.switchOnLimitHint, { when: severalMachines }),
@@ -178,6 +186,8 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('tracker', 'feeds', () => t.settings.feeds, () => t.settings.feedsHint, { parts: feedParts }),
   entry('sessions', 'launch', () => t.launch.choice, () => t.launch.choiceProjectHint, { parts: launchParts }),
   entry('sessions', 'continueCutOff', () => t.settings.continueCutOff, () => t.settings.continueCutOffHint),
+  entry('sessions', 'quietMinutes', () => t.settings.quietMinutes, () => t.settings.quietMinutesHint),
+  entry('sessions', 'wakeMinutes', () => t.settings.wakeMinutes, () => t.settings.wakeMinutesHint),
   entry('sessions', 'brief', () => t.settings.brief, () => t.settings.briefHint),
   entry('sessions', 'prompt', () => t.settings.prompt, () => t.settings.promptHint),
   entry('sessions', 'promptLanguage', () => t.shared.promptLanguage),
@@ -206,6 +216,8 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('machines', 'width', () => t.pool.width, () => t.pool.widthHint, { when: severalMachines }),
   entry('machines', 'componentLanes', () => t.pool.componentLanes, () => t.pool.componentLanesHint, { when: severalMachines }),
   entry('notices', 'notify', () => notifyTexts().projectTitle, undefined, { parts: () => [notifyTexts().project] }),
+  // The schedule and the blocks are in the window "Set up" opens: found by their labels, landing on the row.
+  entry('notices', 'reports', () => reportTexts().title, () => reportTexts().setUpHint, { parts: reportParts }),
   ...PROJECT_KINDS.map(notice('notices' as const)),
 ]
 

@@ -79,6 +79,8 @@
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
+  /* Inside a title, at the middle of its capitals: the label's baseline is the foot of its 20px icon. */
+  vertical-align: calc((1cap - 20px) / 2);
 }
 
 .machine-labels__more {

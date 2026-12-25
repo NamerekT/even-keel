@@ -7,7 +7,7 @@ import { ChatFeed } from './chatFeed.js'
 import { ChatPlaces, ChatPlacesLink, type MarkSpot } from './chatPlaces.js'
 import type { CommandTextHandle } from './CommandText.js'
 import { ComposerBox } from './ComposerBox.js'
-import { placeBlock } from './placeBlock.fixture.js'
+import { fileBlock, mediaBlock, placeBlock } from './placeBlock.fixture.js'
 import type { ReplyBlock } from './replyBlocks.js'
 import { ChatPanelOpen } from './useChatPanel.js'
 import type { RepliesHandle } from './useReplies.js'
@@ -154,7 +154,7 @@ describe('a new reply', () => {
     await type('Why first?')
     await press('Enter')
     expect(window()).toBeNull()
-    expect(blocks).toEqual([{ id: expect.any(String), kind: 'text', quote: 'Run the tests first.', reply: 'Why first?', place: { at: '10:00', start: 0 } }])
+    expect(blocks).toMatchObject([{ id: expect.any(String), kind: 'text', quote: 'Run the tests first.', reply: 'Why first?', place: { at: '10:00', start: 0 } }])
     expect(document.activeElement).toBe(field())
     expect(field().value).toBe('')
     expect(sent).not.toHaveBeenCalled()
@@ -417,6 +417,116 @@ describe('a remark to a place of a page (BTN-2222)', () => {
     await moves('a', stands())
     expect(place()).toEqual(AT_PLACE)
     expect(window()!.querySelector('img')).toBeNull()
+  })
+
+  describe('of a picture or a video (BTN-2388)', () => {
+    const shows = (ref: string, ...pictures: string[]) => act(async () => void places.setTab({ ref, pictures: () => pictures, over: () => false, where: (id) => spots.get(id), view: () => PAGE, show: asked }))
+    const words = t.session.chat.selection.media
+
+    it('has its piece and its number on the block, the name and the moment in the window', async () => {
+      const film = mediaBlock('a', 'Too fast', 4)
+      await show([film])
+      await shows(film.on.ref, film.on.ref)
+      expect(buttons()[0]!.textContent).toBe('1Too fast')
+      expect(buttons()[0]!.querySelector('img')!.getAttribute('src')).toBe('blob:shot')
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(place()).toEqual(AT_PLACE)
+      expect(window()!.querySelector('.reply-editor__head')!.textContent).toBe('1motion.webm0:04')
+      expect(area().placeholder).toBe(words.placeholder)
+    })
+
+    it('opens its closed tab whole, and waits for the picture to load', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await act(async () => buttons()[0]!.click())
+      expect(openTab).toHaveBeenCalledExactlyOnceWith({ kind: 'media', ...picture.tab })
+      spots.set('a', { box: null, seen: false, away: true })
+      await shows(picture.tab.ref, picture.on.ref)
+      expect(window()).toBeNull()
+      expect(asked).toHaveBeenCalledExactlyOnceWith('a')
+      await moves('a', stands())
+      expect(place()).toEqual(AT_PLACE)
+    })
+
+    it('is at home in another tab with the same picture', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await shows('group/1', 'other', picture.on.ref)
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(openTab).not.toHaveBeenCalled()
+      expect(place()).toEqual(AT_PLACE)
+    })
+
+    it('opens over the field with its piece when the file is gone, and says so', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await shows(picture.tab.ref, picture.on.ref)
+      spots.set('a', { box: null, seen: false })
+      await act(async () => buttons()[0]!.click())
+      expect(place()).toEqual(OVER_FIELD)
+      expect(window()!.textContent).toContain(words.lost)
+      expect(window()!.querySelector('img')!.getAttribute('src')).toBe('blob:shot')
+    })
+
+    it('has only its piece while another picture or moment is on view: nothing is lost', async () => {
+      const picture = mediaBlock('a', 'Darker')
+      await show([picture])
+      await shows(picture.tab.ref, picture.on.ref)
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(window()!.querySelector('img')).toBeNull()
+      await moves('a', { box: null, seen: false, away: true })
+      expect(window()!.querySelector('img')).not.toBeNull()
+      expect(window()!.textContent).not.toContain(words.lost)
+    })
+  })
+
+  describe('to the text of a file (BTN-2385)', () => {
+    const quoted = fileBlock('a', 'export const LIMIT = 30', 'Why 30?')
+    const shows = (ref = quoted.on.ref) => act(async () => void places.setFile({ ref, over: () => false, where: (each) => spots.get(each.id), view: () => PAGE, show: (each) => asked(each.id) }))
+
+    it('has the name and the lines of the file on its block and in its window, and no number', async () => {
+      await show([quoted, placeBlock('b', 'Red')])
+      await shows()
+      expect(buttons().map((each) => each.textContent)).toEqual(['order.ts:12–14Why 30?', '1Red'])
+      spots.set('a', stands())
+      await act(async () => buttons()[0]!.click())
+      expect(place()).toEqual(AT_PLACE)
+      expect(window()!.querySelector('.quote-from')!.textContent).toBe('order.ts:12–14')
+    })
+
+    it('opens its closed tab, and waits for the text to be scrolled to', async () => {
+      await show([quoted])
+      await shows('shared/other')
+      await act(async () => buttons()[0]!.click())
+      expect(openTab).toHaveBeenCalledExactlyOnceWith(quoted.tab)
+      spots.set('a', { box: null, seen: false, away: true })
+      await shows()
+      expect(window()).toBeNull()
+      expect(asked).toHaveBeenCalledExactlyOnceWith('a')
+      await moves('a', stands())
+      expect(place()).toEqual(AT_PLACE)
+    })
+
+    it('opens over the field when the text is no longer in the file, and says so', async () => {
+      await show([quoted])
+      await shows()
+      spots.set('a', { box: null, seen: false })
+      await act(async () => buttons()[0]!.click())
+      expect(place()).toEqual(OVER_FIELD)
+      expect(window()!.textContent).toContain(t.session.chat.selection.file.lost)
+      expect(window()!.querySelector('.reply-editor__quote')!.textContent).toBe(quoted.quote)
+    })
+
+    it("opens over the field at once when a file from the person's device went with its tab", async () => {
+      const ref = 'local/1/notes.md'
+      await show([{ ...quoted, tab: { kind: 'file', ref, title: 'notes.md' }, on: { ...quoted.on, ref, path: 'notes.md' } }])
+      await act(async () => buttons()[0]!.click())
+      expect(openTab).not.toHaveBeenCalled()
+      expect(place()).toEqual(OVER_FIELD)
+    })
   })
 
   it('is kept by a press on the page, and not closed by one on a mark', async () => {

@@ -191,8 +191,8 @@ function CiSection({ view, now, urls, fixes, extras }: { view: CiView; now: Date
     <section className={sectionClass(view, now)}>
       <header className="ci__head">
         <Lamp view={view} now={now} />
-        <span className="ci__name">{t.ci.kinds[view.kind]}</span>
-        <span className="ci__remote">{view.remote}</span>
+        <span className="ci__name cap-text">{t.ci.kinds[view.kind]}</span>
+        <span className="ci__remote cap-text">{view.remote}</span>
         <Uncounted view={view} />
         <AllRuns url={view.url} />
       </header>
@@ -294,8 +294,8 @@ function CiMirror({ view, now, urls, fixes }: { view: CiView; now: Date; urls: T
         )}
         summary={
           <span className="ci__mirror-line">
-            <span className="ci__name">{t.ci.kinds[view.kind]}</span>
-            <span className="ci__remote">{view.remote}</span>
+            <span className="ci__name cap-text">{t.ci.kinds[view.kind]}</span>
+            <span className="ci__remote cap-text">{view.remote}</span>
             <Uncounted view={view} />
             <MirrorTime length={length ?? 0} />
           </span>

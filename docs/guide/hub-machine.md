@@ -60,6 +60,8 @@ A machine runs the hub's version. A machine of another version gets no new tasks
 
 When the link between the two versions changed and the hub refuses the machine outright, the machine updates itself — to the hub's version if it is a global npm install, to the hub's commit if it runs from a git checkout — and comes back. When it cannot, its page on the hub says why: local changes in its checkout, no service, or a failed update (not retried until the hub moves to another version).
 
+A machine on a git checkout that was switched off or signed out in the middle of its update finishes it at its next start. Until then its page on the hub says **update cut off** next to the version, and the machine goes on working. If the mark stays, press **Update** there.
+
 ## Projects folders of a machine
 
 Even Keel touches projects on a machine only inside its projects folders. The first one is named when the machine joins; a project on another disk needs its folder added. Adding is done on the machine itself, never from the hub:
@@ -85,7 +87,7 @@ A folder marked **not on the disk** is one the machine does not find now, such a
 - Once the project has a remote — an address typed, or a folder that has one — **Also on machines** shows under the field: tick each other machine the project runs on too. A ticked row opens its folder there — the machine's folder of projects and a name, or **another folder…** with a full path — and says whether the folder is free (the project is cloned there), already holds a clone of this repository (it is taken as it is) or holds something else (with what to do).
 - A clone, made or taken, is put on the project's main branch: a clean one standing elsewhere is switched, one with uncommitted changes is refused until you commit them or put them aside.
 - With another machine picked, the hub keeps a clone of its own but does not run the project's tasks unless you tick it under **Also on machines**.
-- A new folder or a repository without a remote lives on the picked machine alone, since the other machines take a project only through its remote; **Also on machines** is hidden until it has one, and what you ticked there comes back with it. A machine is added later from the project's settings, **Machines**, once the folder has a remote; a machine off the link is connected there too.
+- A new folder or a repository without a remote lives on the picked machine alone, since the other machines take a project only through its remote; **Also on machines** is hidden until it has one, and what you ticked there comes back with it. A machine is added later from the project's settings, **Machines**, once the folder has a remote; a machine off the link is connected there too. The hub's own switch there is refused until the hub has a clone of the project at its path in the project's settings, **Repository**.
 - A machine where no agent is signed in is connected all the same, with **Sign in on …**: tasks do not go there until an agent signs in.
 
 Creating the project connects each ticked machine in turn in the progress window; one machine failing leaves the others connected, and the window names it with its fix above **Retry**.

@@ -1,0 +1,23 @@
+/* A framed thing or an icon beside text stands at the middle of the text's capitals (docs/design/blocks.md, "Beside text"). */
+
+/* The capital height of a line, for a badge of a smaller font inside it: the line sets `--line-cap: 1cap`. Registered,
+   so the badge inherits the length and not the words `1cap`, which would count from its own font. */
+@property --line-cap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Text in a row of `align-items: center`: its box is centred on the capitals and keeps the height of its lines.
+   Without `text-box` (Firefox) the line box stays as it is. Only for a block of text, never a flex box. */
+@supports (text-box: trim-both cap alphabetic) {
+  .cap-text {
+    padding-block: calc((1lh - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* A badge with letters inside a line of text. One without letters counts from its height: `calc((1cap - 8px) / 2)`. */
+.cap-mid {
+  vertical-align: calc((var(--line-cap) - 1cap) / 2);
+}

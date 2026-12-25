@@ -14,6 +14,10 @@ describe('lockReason', () => {
     expect(lockReason({ ...stopped, lamp: 'working' }, false)).toBe(t.session.chat.working)
   })
 
+  it('takes a message to a session asleep until its own alarm (BTN-2462)', () => {
+    expect(lockReason({ ...stopped, lamp: 'working', wake: { at: '2026-12-25T16:51:00.000Z' } }, false)).toBeNull()
+  })
+
   it.each(['background', 'sdk'])('uses the turn status after a Claude %s API error', (kind) => {
     const agent = { kind, pid: 123, cwd: 'C:/repos/example', sessionId: 'example', startedAt: Date.now() }
     const idle = lampOf({ ...agent, status: 'idle' }, 'error')

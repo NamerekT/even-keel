@@ -133,6 +133,19 @@ export const composerEn = {
       lost: 'This place is no longer on the page.',
       shot: 'The place as it was',
     },
+    media: {
+      window: 'Remark to an area of a picture or a video',
+      placeholder: 'Your remark',
+      lost: 'The file is no longer there.',
+    },
+    file: {
+      window: 'Reply to the text of a file',
+      lost: 'This text is no longer in the file.',
+      /** Over a quote in a phone's message field: the agent reads it, the person may cut it. */
+      over: (name: string, lines: string) => `File ${name}, lines ${lines}:`,
+    },
+    /** Whose words of the chat a quote holds. */
+    from: { agent: 'Agent', person: 'You', both: 'You and the agent', feed: 'Chat' },
   },
   toEnd: {
     label: 'To the end',
@@ -158,6 +171,7 @@ export const composerEn = {
   starting: 'Starting the session…',
   thinking: 'Thinking',
   background: (command: string | null) => (command === null ? 'Waiting for its background command' : `Waiting for its background command: ${command}`),
+  asleep: (at: string) => `Continues at ${at} by its own alarm`,
   running: (tool: string) => `Running: ${tool}`,
   stopping: (command: string) => `Stopping: ${command}`,
   turnSince: (time: string) => `The turn has been going since ${time}`,

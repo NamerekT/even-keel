@@ -13,6 +13,7 @@ export const TEXT_CHARS = 400
 export const ITEMS = 40
 export const ITEMS_CHARS = 2_000
 const ITEM_CHARS = 80
+export const WHERE_CHARS = 60
 const SELECTOR_CHARS = 100
 const ADDRESS_CHARS = 2_000
 /** Around a small thing, so that its picture says where it is. */
@@ -162,6 +163,7 @@ export class Places {
       scroll: raw.scroll,
       page: raw.page,
       box: raw.box,
+      where: raw.where.map((each) => this.cut(each, WHERE_CHARS)),
       on: await this.reaching(ask.id, raw.on.filter((each) => clean([each]))),
       role: raw.role,
       text: this.cut(raw.text, TEXT_CHARS),

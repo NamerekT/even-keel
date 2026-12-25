@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { SeededFiles, shufflesFiles } from './scripts/vitest-file-order.js'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
 import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
+import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
 const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
@@ -21,6 +23,7 @@ export default defineConfig(({ mode }) => {
     // `E2E_SLOW_RUNNER` of the macOS e2e job: the default timeouts scaled, one retry of a test that timed out (docs/ci/workflows.md, "macOS").
     ...slowRunnerConfig(process.env),
   }
+  const sharedSetup = [...project.setupFiles, 'test/shared-worker.ts']
   return {
     test: {
       // The failed tests' names as the last lines and `.temp/vitest-last.json`, beside vitest's own reporters (docs/chain/e2e.md).
@@ -31,11 +34,13 @@ export default defineConfig(({ mode }) => {
       // On a 12-core workstation half the cores run `npm test` in 105 s; all of them in 90 s, but then tests that wait on
       // a child process (the SDK executor's socket, the CLI samples, a plugin hook) time out (2026-11-02). A CI runner keeps the default.
       maxWorkers: process.env.CI ? undefined : '50%',
+      // `--sequence.shuffle.files`: the macOS night and the hunt for a leak between files (docs/tests.md, "Sharing a worker").
+      ...(shufflesFiles(args) ? { sequence: { sequencer: SeededFiles } } : {}),
       // A file that mocks a module, and every end-to-end scenario, in a worker of its own; the rest share workers, which
       // saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [
         { resolve, test: { ...project, name: 'isolated', include: isolated } },
-        { resolve, test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: [...project.setupFiles, 'test/shared-worker.ts'] } },
+        { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },
       ],
     },
   }

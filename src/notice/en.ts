@@ -267,15 +267,17 @@ export const en = {
   'pool.remotesRefused': (p: { folder: string; names: string }) =>
     `git did not add the remotes ${p.names} to ${p.folder} on the machine: a remote of that name is there with another address, so rename it there, then press Add remotes again`,
   'pool.folderNoRemote': (p: { folder: string }) => `The repository in ${p.folder} on the machine has no remote: a machine elsewhere gets its work only through one, so add one there, then Retry`,
-  'pool.addRemoteFirst': (p: { name: string }) =>
-    `The project has no remote yet: its repository lives only on ${p.name}. Add a remote to its folder there and push the main branch to it, then connect this machine again`,
+  // `repo` — of the hub's own machine: the folder a clone of the project goes into.
+  'pool.addRemoteFirst': (p: { name: string; repo?: string }) =>
+    p.repo === undefined
+      ? `The project has no remote yet: its repository lives only on ${p.name}. Add a remote to its folder there and push the main branch to it, then connect this machine again`
+      : `This machine has no folder of the project: its repository is only on ${p.name}. Add a remote there if it has none, push the main branch and clone it here into ${p.repo}, then turn this machine on again`,
   'pool.otherRemote': (p: { folder: string; remote: string }) => `The repository in ${p.folder} is not this project's: none of its remotes is ${p.remote}`,
   'pool.noBranch': (p: { folder: string; branch: string }) => `The repository in ${p.folder} has no branch ${p.branch}: fetch it there (git fetch), then Retry`,
   'pool.dirtyBranch': (p: { folder: string; branch: string; current: string | null }) =>
     `The repository in ${p.folder} stands ${p.current === null ? 'on a detached HEAD' : `on ${p.current}`}, not on the project's main branch ${p.branch}, and has uncommitted changes: commit them or put them aside there, then Retry, and Even Keel switches it`,
   'pool.switchFailed': (p: { folder: string; branch: string; current: string | null }) =>
     `The repository in ${p.folder} could not go ${p.current === null ? '' : `from ${p.current} `}to the project's main branch ${p.branch}: switch it there by hand, then Retry`,
-  'pool.untrusted': (p: { folder: string }) => `Claude Code on the machine does not trust ${p.folder}: start claude in that folder there once, accept the dialog, then Retry`,
   'pool.packagesInstalling': (p: { names: string }) => `The project's packages are still installing on the machine (${p.names}): Retry in a minute`,
   'pool.packagesUnready': (p: { names: string }) => `The project's packages are not ready on the machine (${p.names}): open the project packages and finish them, then Retry`,
   'pool.packagesNoTracker': (p: { server: string }) =>
@@ -448,9 +450,10 @@ export const en = {
   'claude.untrusted': (p: { task: string; folder: string; platform: string; user: string; service?: boolean; recovery?: ClaudeRecovery; script?: string }) =>
     `Claude Code does not trust ${p.folder}. Run the command and press Check again and resume`,
   // `file` and `reason` came with EKR-87; a pause written before it has only the folder.
-  'claude.trustWriteFailed': (p: { folder: string; file?: string; reason?: 'access' | 'invalid' }) =>
+  // `retry` — a step of a job (BTN-2438): its window has Retry, not a pause's button.
+  'claude.trustWriteFailed': (p: { folder: string; file?: string; reason?: 'access' | 'invalid'; retry?: boolean }) =>
     p.file === undefined ? `Could not save Claude Code trust for ${p.folder}. Fix the account's .claude.json and press Check again and resume`
-    : `Could not save Claude Code trust: ${p.reason === 'invalid' ? `${p.file} is damaged` : `no access to ${p.file}`}. Fix it and press Check again and resume`,
+    : `Could not save Claude Code trust: ${p.reason === 'invalid' ? `${p.file} is damaged` : `no access to ${p.file}`}. Fix it and press ${p.retry === true ? 'Retry' : 'Check again and resume'}`,
   'claude.resumeFailed': (p: { task: string; cwd: string; recovery?: ClaudeRecovery }) => `claude: could not resume ${p.task} in ${p.cwd}`,
   'claude.notShown': (p: { task: string }) => `claude: ${p.task} was started but did not show up in claude agents`,
   'claude.resumedNotShown': (p: { task: string }) => `claude: ${p.task} was resumed but did not show up in claude agents`,
@@ -1023,6 +1026,7 @@ export const en = {
   'config.ciKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a CI setting, known: ${list(p.known)}`,
   'config.ciKinds':(p: { where: string; known: string[] }) => `config: ${p.where} must be a list of CIs, known: ${list(p.known)}`,
   'config.ciWait': (p: { where: string }) => `config: ${p.where} must be a whole number of minutes, 0 or more, or null`,
+  'config.minutes': (p: { where: string; from: number; value: string }) => `config: ${p.where} must be a whole number of minutes from ${p.from}, got ${p.value}`,
   'config.remoteProfiles': (p: { where: string; known: string[] }) =>
     `config: ${p.where} must map a remote's kind (${list(p.known)}) to a profile's id`,
   'config.standards': (p: { where: string }) =>

@@ -397,18 +397,18 @@ export function pushTip(push: PushRuns, by: PushBy | undefined, brought?: string
  */
 export function PushTitle({ title, brought, urls, className }: { title: string; brought: string[] | undefined; urls: TrackerUrls; className: string }) {
   const label = pushLabel(title, brought)
-  if (label.kind === 'title') return <span className={className}>{label.title}</span>
-  if (label.kind === 'sync') return <span className={`${className} ci__sync`}>{t.ci.sync}</span>
+  if (label.kind === 'title') return <span className={`${className} cap-text`}>{label.title}</span>
+  if (label.kind === 'sync') return <span className={`${className} ci__sync cap-text`}>{t.ci.sync}</span>
   if (label.kind === 'commit')
     return (
       // Only the subject gives way to a narrow line: "+N" stays in view.
       <span className={`${className} ci__brought`}>
-        <span className="ci__subject">{label.subject}</span>
-        {label.more > 0 && <span className="ci__more-commits">{t.ci.more(label.more)}</span>}
+        <span className="ci__subject cap-text">{label.subject}</span>
+        {label.more > 0 && <span className="ci__more-commits cap-text">{t.ci.more(label.more)}</span>}
       </span>
     )
   return (
-    <span className={className}>
+    <span className={`${className} cap-text`}>
       {label.keys.map((key, index) => {
         const href = issueLink(urls, key)
         return (

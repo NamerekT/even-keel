@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addTab, closeTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
+import { addTab, closeTab, findTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, startTab, tabId, writeTabs,type ChatTab, type ChatTabs } from './chatTabs.js'
 
 const file = (ref: string, title = ref): ChatTab => ({ kind: 'file', ref, title })
 const page = (ref: string, title = ref): ChatTab => ({ kind: 'page', ref, title })
@@ -40,6 +40,13 @@ describe('opening a tab', () => {
     expect(refs(openTab(tabs, file('b'), 0))).toEqual(['a', 'c', 'b'])
   })
 
+  it('a group of pictures opened again only grows (BTN-2388)', () => {
+    const group = (count: number): ChatTab => ({ ...picture, title: `${count} pictures`, media: Array.from({ length: count }, (_, index) => ({ ...picture.media![0]!, ref: `s-1/${index}` })) })
+    const three = opened(group(3), file('a'))
+    expect(openTab(three, group(2))).toEqual({ ...three, active: tabId(picture) })
+    expect(openTab(three, group(5)).tabs[0]).toEqual(group(5))
+  })
+
   it('a page and a file of one address are two tabs', () => {
     expect(opened(file('a'), page('a')).tabs).toHaveLength(2)
   })
@@ -68,6 +75,53 @@ describe('closing a tab', () => {
   it('the only one closes the panel', () => {
     expect(closeTab(opened(file('a')), tabId(file('a')))).toEqual(NO_TABS)
   })
+})
+
+describe('the start screen (BTN-2382)', () => {
+  const start = tabId(file('b'))
+
+  it('comes over the tabs, which stay, and a tab opened from it takes its place', () => {
+    const now = startTab(opened(file('a'), file('b')))
+    expect([refs(now), now.active, now.open]).toEqual([['a', 'b'], null, true])
+    expect(openTab(now, page('c')).active).toBe(tabId(page('c')))
+  })
+
+  it('stays on view as a tab beside it is closed, the last one too, and as one is added quietly', () => {
+    const now = startTab(opened(file('b')))
+    expect(closeTab(now, start)).toEqual({ tabs: [], active: null, open: true })
+    expect(addTab(now, page('c'))).toMatchObject({ active: null, open: true })
+    expect(addTab(startTab(NO_TABS), page('c')).active).toBeNull()
+    // A shut panel opens on the tab that came, not on the start screen.
+    expect(addTab(NO_TABS, page('c'))).toMatchObject({ active: tabId(page('c')), open: false })
+  })
+
+  it('is remembered open, with and without tabs, and forgotten once shut with none', () => {
+    const storage = memory()
+    for (const now of [startTab(NO_TABS), startTab(opened(file('a')))]) {
+      writeTabs(storage, 'one', now)
+      expect(readTabs(storage, 'one', any)).toEqual(now)
+    }
+    writeTabs(storage, 'one', { ...startTab(NO_TABS), open: false })
+    expect(storage.getItem('even-keel.chat.tabs')).toBeNull()
+  })
+
+  it('does not come in place of tabs that cannot be shown any more', () => {
+    const storage = memory()
+    writeTabs(storage, 'one', opened(file('a')))
+    expect(readTabs(storage, 'one', () => false)).toEqual(NO_TABS)
+    writeTabs(storage, 'one', startTab(opened(file('a'))))
+    expect(readTabs(storage, 'one', () => false)).toEqual({ tabs: [], active: null, open: true })
+  })
+})
+
+it("goes to the tab a picture was opened in from the person's device, once the feed has it (BTN-2382)", () => {
+  const own: ChatTab = { ...picture, ref: 'local/1/shot.png' }
+  const tabs = opened(own, file('a'))
+  expect(findTab(tabs.tabs, picture)).toBe(own)
+  const next = openTab(tabs, picture)
+  expect([refs(next), next.active]).toEqual([['local/1/shot.png', 'a'], tabId(own)])
+  // A group that has the picture among others is a tab of its own.
+  expect(findTab(tabs.tabs, { ...picture, ref: 'group/1', media: [...picture.media!, { ...picture.media![0]!, ref: 's-1/2' }] })).toBeUndefined()
 })
 
 describe('what a tab says of itself', () => {
@@ -131,7 +185,7 @@ describe('tabs kept in the browser', () => {
   it('a kind this page cannot show is left out, and the active tab moves on', () => {
     const storage = memory()
     writeTabs(storage, 'one', opened(file('a'), page('b')))
-    const tabs = readTabs(storage, 'one', (kind) => kind === 'file')
+    const tabs = readTabs(storage, 'one', ({ kind }) => kind === 'file')
     expect(refs(tabs)).toEqual(['a'])
     expect(tabs.active).toBe(tabId(file('a')))
     expect(readTabs(storage, 'one', () => false)).toEqual(NO_TABS)

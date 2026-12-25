@@ -36,7 +36,7 @@
 .ui-card__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-4) var(--space-8);
 }
 

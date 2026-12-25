@@ -21,6 +21,7 @@ interface Options {
   approval?: boolean
   typed?: boolean
   account?: boolean
+  asleep?: boolean
 }
 
 function setup(options: Options = {}) {
@@ -34,6 +35,7 @@ function setup(options: Options = {}) {
     hungSince: options.hung === true ? '2026-11-28T10:00:00Z' : null,
     lastActivityAt: new Date(Date.now() - (options.silentMs ?? 60_000)).toISOString(),
     lamp: 'working',
+    ...(options.asleep === true && { wake: { at: new Date(Date.now() + 12 * 60_000).toISOString() } }),
     checkpoint: false,
   }
   const ctx = {
@@ -60,6 +62,8 @@ function setup(options: Options = {}) {
 describe('a message typed into a session that ended its turn (BTN-1824)', () => {
   it.each([
     ['idle', { status: 'idle' as const }],
+    // Its lamp says `working` till its alarm, but the message does not wait for it (BTN-2462).
+    ['asleep until its own alarm', { status: 'idle' as const, asleep: true }],
     // The chain's own status takes such a session for busy for an hour (`turnStatus`): the daemon's says the turn ended (BTN-1842).
     ['whose turn ended on a background command', { status: 'shell' as const }],
     ['on a background command taken for hung', { status: 'shell' as const, silentMs: 2 * 60 * 60_000 }],

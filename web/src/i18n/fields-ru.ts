@@ -16,6 +16,7 @@ export const fieldsRu: FieldTexts = {
   'config.providerName': () => 'Нужен текст',
   'config.commandList': () => 'По команде на строку',
   'config.ciWait': () => 'Целое число минут от 0 или пусто',
+  'config.minutes': (p) => `Целое число минут от ${p.from}, а не ${p.value}`,
   'config.ciKinds': (p) => `Только ${list(p.known)}`,
   'config.remoteProfiles': () => 'Выберите профиль для каждого вида remote',
   'config.standards': () => 'У каждого стандарта — документ внутри репозитория и хотя бы одна маска файлов; документ — только один раз',

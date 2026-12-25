@@ -55,6 +55,8 @@ export const valuesOf = (form: SharedForm): Values => ({
   updatesNotify: form.updates.notify,
   fillMilestone: form.fillMilestone,
   landingHold: form.landingHold,
+  quietMinutes: String(form.quietMinutes),
+  wakeMinutes: String(form.wakeMinutes),
   defaultGit: form.defaultGit === null ? '' : String(form.defaultGit),
   // No field of its own: the setup writes it, the form carries it as it is.
   setupPassed: form.setupPassed,
@@ -76,11 +78,11 @@ export function formOf(values: Values): SharedForm | undefined {
   const text = (key: string) => values[key] as string
   const protection = protectionOf(text('protection'))
   if (protection === undefined) return undefined
-  const numbers = ['parallel', 'minTasks', 'minSessions', 'days', 'keepWarm', 'attachmentLimit', 'backupKeep', 'chatSessions'].map((key) => wholeOf(text(key), 0))
+  const numbers = ['parallel', 'minTasks', 'minSessions', 'days', 'keepWarm', 'attachmentLimit', 'backupKeep', 'chatSessions', 'quietMinutes', 'wakeMinutes'].map((key) => wholeOf(text(key), 0))
   const [warn, danger, otherBelow] = ['warn', 'danger', 'otherBelow'].map((key) => amountOf(text(key)))
   const checkpointTokens = countFrom(text('checkpointTokens'), 0)
   const waitMinutes = minutesOf(text('wait'))
-  const [parallel, minTasks, minSessions, days, keepWarm, attachmentLimit, backupKeep, chatSessions] = numbers
+  const [parallel, minTasks, minSessions, days, keepWarm, attachmentLimit, backupKeep, chatSessions, quietMinutes, wakeMinutes] = numbers
   const moves = linesOf(text('moves')).map(pairOf)
   const checkpointShares = sharesOf(values)
   if (numbers.includes(undefined) || warn === undefined || danger === undefined || otherBelow === undefined || checkpointTokens === undefined || waitMinutes === undefined) return undefined
@@ -139,5 +141,7 @@ export function formOf(values: Values): SharedForm | undefined {
     },
     fillMilestone: values.fillMilestone as boolean,
     landingHold: values.landingHold as boolean,
+    quietMinutes: quietMinutes!,
+    wakeMinutes: wakeMinutes!,
   }
 }

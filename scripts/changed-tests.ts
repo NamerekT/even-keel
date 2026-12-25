@@ -1,8 +1,14 @@
-import { posix } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join, posix } from 'node:path'
 
 const END_TO_END = /^src\/e2e(?:-cli|-trackers)?\//
 /** A quoted relative path up to its first glob or template part: `'../docs/**'` is `../docs/`. */
 const RELATIVE_PATH = /['"`](\.{1,2}(?:\/[^'"`?*{$\s]*)?)/g
+
+/** vitest's command file as Node finds it from `root`: a worktree without its own `node_modules` takes the main checkout's. */
+export function vitestEntry(root: string): string {
+  return join(dirname(createRequire(join(root, 'package.json')).resolve('vitest/package.json')), 'vitest.mjs')
+}
 
 /** The branch of the main checkout, out of `git worktree list --porcelain`: the branch a task merges into. */
 export function mainCheckoutBranch(worktrees: string): string | undefined {

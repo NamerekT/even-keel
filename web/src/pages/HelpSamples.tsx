@@ -19,7 +19,7 @@ function Sign({ sample, wide = false, children }: { sample: ReactNode; wide?: bo
   return (
     <li className={`page-help__sign${wide ? ' page-help__sign--wide' : ''}`}>
       <span className="page-help__sample" aria-hidden="true" inert>{sample}</span>
-      <span>{children}</span>
+      <span className="cap-text">{children}</span>
     </li>
   )
 }

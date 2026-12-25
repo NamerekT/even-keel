@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import type { GithubUsers } from '../account/github-user.js'
 import type { AccountHome } from '../account/homes.js'
 import type { AccountStatus } from '../account/model.js'
-import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionStart } from '../agent/contract.js'
+import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionMcp, type SessionStart } from '../agent/contract.js'
 import { npmCliBinary, thisMachine, type BinaryMachine, type NpmCli } from '../agent/npm-global.js'
 import { runWithInput } from '../agent/oneturn.js'
 import { yieldMemory } from '../agent/oom.js'
@@ -23,7 +23,7 @@ import { binaryPath, samePath } from '../paths.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { credentialTable } from './credentials-v2.js'
 import { sessionList, sessionRows, sessionStamp } from './db.js'
-import { errorV1, standingRetry } from './errors-v2.js'
+import { errorV1, standingRetry, type TurnError } from './errors-v2.js'
 import { authFile, copilotTokenOf, databaseFile, keepOwnInstructions, parseAuth, readAuth } from './home.js'
 import { answerOnQuestion, COPILOT_QUESTION } from './login.js'
 import { OPENCODE } from './name.js'
@@ -154,9 +154,9 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
   }
   const config: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json', permission, ...(marks === undefined ? CONTINUE_ON_DENY : {}) }
   if (start.mcp !== undefined) {
-    const gateway = Object.fromEntries(start.mcp.map((server) => [gatewayName(server), { type: 'remote', url: server.url, enabled: true }]))
+    const gateway = Object.fromEntries(start.mcp.map((server) => [gatewayName(server), remoteServer(server, marks === undefined ? 1 : 2)]))
     const own = projectServers.filter((name) => !Object.hasOwn(gateway, name))
-    config.mcp = marks === undefined ? { ...Object.fromEntries(own.map((name) => [name, { enabled: false }])), ...gateway } : gateway
+    config.mcp = marks === undefined ? { ...Object.fromEntries(own.map((name) => [name, { enabled: false }])), ...gateway } : { servers: gateway }
     if (marks !== undefined && own.length > 0) config.policies = own.map((name) => denied('mcp.use', name))
   }
   if (skillDirs.length > 0) config.skills = { paths: skillDirs }
@@ -165,6 +165,16 @@ export function sessionConfig(start: Pick<SessionStart, 'mcp' | 'plugins' | 'pro
   config.plugin = [...plugins, ownPlugin('user-env', {}, marks), ...overlay]
   if (window !== undefined) Object.assign(config, windowConfig(window))
   return JSON.stringify(config)
+}
+
+/**
+ * A gateway server's entry. Its own `timeout` lifts 1.x's 60 s cut of a call; the one number there bounds the connection
+ * and the list of tools too. OpenCode 2 waits 12 hours for a call by default and has a key for each, so only the calls'
+ * one is set, in the version's own form: it reads 1.x's number as all three (BTN-2433).
+ */
+function remoteServer({ url, timeout }: SessionMcp, major: number) {
+  if (major >= 2) return { type: 'remote', url, ...(timeout !== undefined && { timeout: { execution: timeout } }) }
+  return { type: 'remote', url, enabled: true, ...(timeout !== undefined && { timeout }) }
 }
 
 /** The tools `Agent.write`'s turn may not use: it only reads, with Read, Grep and Glob. */
@@ -318,12 +328,6 @@ export function turnEnded(stdout: string, waited = false): boolean {
 /** Whether the model has begun a step of the turn: OpenCode 2 sets every plugin up before the first one. */
 export function stepStarted(stdout: string): boolean {
   return stdout.split('\n').some((line) => parse(line)?.type === 'step_start')
-}
-
-/** An error that ended a turn: OpenCode leaves no row of it in `opencode.db` (a model it does not know). */
-export interface TurnError {
-  at: number
-  error: Record<string, unknown>
 }
 
 /** The error a turn of the session ended or stands on, read from the end of its output: it is always the last event. */

@@ -19,6 +19,8 @@ export const machinePageEn: Messages['machinePage'] = {
   },
   otherBuildTag: 'another build',
   otherBuild: (hub) => `Not the hub's build (${hub}), on the same link protocol: the machine works. "Update" moves it to the hub's build.`,
+  unfinishedTag: 'update cut off',
+  unfinished: 'The update was cut off before its build ended: the machine\'s server is new already, the sessions\' hooks are still the old ones. The machine works and should finish the update by itself. If this mark stays, press "Update".',
   moving: (to) => `updating to ${to}`,
   update: 'Update',
   updateTip: "Move the machine to the hub's build: it waits until its tasks are not starting, handing over or closing, updates and restarts. Sessions live through the restart.",

@@ -298,14 +298,15 @@ export const noticesRu: NoticeTexts = {
     `git не добавил remotes ${p.names} в ${p.folder} на машине: remote с таким именем там уже есть с другим адресом — переименуйте его там и снова нажмите «Дописать remotes»`,
   'pool.folderNoRemote': (p) => `У репозитория в ${p.folder} на машине нет remote: машина в другом месте получает работу только через него — добавьте его там и нажмите «Повторить»`,
   'pool.addRemoteFirst': (p) =>
-    `У проекта пока нет remote: его репозиторий есть только на ${p.name}. Добавьте remote папке проекта там и отправьте в него главную ветку, затем подключите эту машину снова`,
+    p.repo === undefined
+      ? `У проекта пока нет remote: его репозиторий есть только на ${p.name}. Добавьте remote папке проекта там и отправьте в него главную ветку, затем подключите эту машину снова`
+      : `На этой машине нет папки проекта: его репозиторий есть только на ${p.name}. Добавьте там remote, если его нет, отправьте в него главную ветку и склонируйте его сюда в ${p.repo}, затем включите эту машину снова`,
   'pool.otherRemote': (p) => `Репозиторий в ${p.folder} — не этого проекта: ни один его remote не ${p.remote}`,
   'pool.noBranch': (p) => `В репозитории ${p.folder} нет ветки ${p.branch}: получите её там (git fetch) и нажмите «Повторить»`,
   'pool.dirtyBranch': (p) =>
     `Репозиторий в ${p.folder} стоит ${p.current === null ? 'на отсоединённом HEAD' : `на ${p.current}`}, а не на основной ветке проекта ${p.branch}, и в нём есть незакоммиченные изменения: закоммитьте или отложите их там и нажмите «Повторить» — Even Keel переключит его сам`,
   'pool.switchFailed': (p) =>
     `Репозиторий в ${p.folder} не перешёл ${p.current === null ? '' : `с ${p.current} `}на основную ветку проекта ${p.branch}: переключите его там руками и нажмите «Повторить»`,
-  'pool.untrusted': (p) => `Claude Code на машине не доверяет ${p.folder}: запустите там claude в этой папке один раз, примите диалог и нажмите «Повторить»`,
   'pool.packagesInstalling': (p) => `Пакеты проекта на машине ещё ставятся (${p.names}): нажмите «Повторить» через минуту`,
   'pool.packagesUnready': (p) => `Пакеты проекта на машине не готовы (${p.names}): откройте пакеты проекта, доведите их и нажмите «Повторить»`,
   'pool.packagesNoTracker': (p) =>
@@ -455,7 +456,7 @@ export const noticesRu: NoticeTexts = {
   'claude.untrusted': (p) => `Claude Code не доверяет папке ${p.folder}. Выполните команду и нажмите «Проверить и продолжить»`,
   'claude.trustWriteFailed': (p) =>
     p.file === undefined ? `Не удалось сохранить доверие Claude Code к ${p.folder}. Исправьте .claude.json аккаунта и нажмите «Проверить и продолжить»`
-    : `Не удалось сохранить доверие Claude Code: ${p.reason === 'invalid' ? `файл ${p.file} повреждён` : `нет доступа к ${p.file}`}. Исправьте и нажмите «Проверить и продолжить»`,
+    : `Не удалось сохранить доверие Claude Code: ${p.reason === 'invalid' ? `файл ${p.file} повреждён` : `нет доступа к ${p.file}`}. Исправьте и нажмите «${p.retry === true ? 'Повторить' : 'Проверить и продолжить'}»`,
   'claude.resumeFailed': (p) => `не удалось продолжить ${p.task} в ${p.cwd}`,
   'claude.notShown': (p) => `${p.task} запущена, но не появилась в claude agents`,
   'claude.resumedNotShown': (p) => `${p.task} продолжена, но не появилась в claude agents`,
@@ -1025,6 +1026,7 @@ export const noticesRu: NoticeTexts = {
   'config.ciKey': (p) => `${p.where}.${p.key} — не настройка CI, есть: ${list(p.known)}`,
   'config.ciKinds':(p) => `${p.where} должен быть списком CI, есть: ${list(p.known)}`,
   'config.ciWait': (p) => `${p.where} должен быть целым числом минут от 0 или null`,
+  'config.minutes': (p) => `${p.where} должен быть целым числом минут от ${p.from}, а не ${p.value}`,
   'config.remoteProfiles': (p) => `${p.where} должен сопоставлять виду remote (${list(p.known)}) id профиля`,
   'config.standards': (p) =>
     `${p.where} должен быть списком { doc, files, except, shots }: путь к файлу внутри репозитория, хотя бы одна маска, по одной записи на документ`,

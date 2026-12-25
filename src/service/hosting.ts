@@ -30,7 +30,7 @@ import { credentialedRemote } from '../git/credentials.js'
 import { cloner, remoteReader, restorer, runRemoteGit } from '../git/remote-run.js'
 import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
-import { trustFolder } from '../claude/trust.js'
+import { trustInJob } from '../claude/trust.js'
 import { leaksInventory } from './leaks-inventory.js'
 import { askedSecretsControl, secretUsed } from './secret-requests.js'
 import { useSecret } from '../secret-requests/use.js'
@@ -166,6 +166,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'memory'
   | 'mergeMarks'
   | 'notify'
+  | 'reports'
   | 'models'
   | 'modelsDev'
   | 'modelNames'
@@ -516,11 +517,12 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
             const run = runSettings(ctx.configStore.current, undefined)
             return (each.provider ?? run.provider) === CLAUDE ? ctx.claudeConfigs() : []
           },
-          trust: (file, folder) => trustFolder(file, folder),
+          trust: (file, folder) => trustInJob([file], folder),
           packages: {
             // The own machine's brief names the new project only after the next send: the hub's config does now (EKR-195).
             turnOnTasks: (project) => ctx.packages.turnOnTasks(project, trackerServer(ctx.configStore.current, ctx.briefOn, project)),
             installingOf: (project) => ctx.packages.installingOf(project),
+            briefed: async () => ctx.machineLink.port.catchUp?.(),
             unready: (project) => ctx.packages.unready(project),
           },
         }
@@ -927,6 +929,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return commandChecks(ctx.configStore.current.projects[project], settings.check, commands)
     },
     notify: ctx.notify.control,
+    reports: ctx.reports.control,
     leaks: {
       inventory: (query) =>
         leaksInventory(

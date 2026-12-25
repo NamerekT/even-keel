@@ -770,6 +770,9 @@ export function cacheFreshness(cache: CacheWindow, now: Date): { left: number; l
   return { left, level }
 }
 
+/** The session is in its turn, or waits for its own command: asleep until its own alarm (BTN-2462) it takes a message as at rest, though its lamp says `working`. */
+export const inTurn = (session: Pick<SessionView, 'lamp' | 'wake'>): boolean => session.lamp === 'working' && session.wake === undefined
+
 /**
  * The cache window the page counts down: the transcript's, unless a keep-warm ping read the cache later — its fork
  * writes no transcript, so the cache lives a lifetime after the last ping (EKR-143).

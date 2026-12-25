@@ -58,7 +58,7 @@ export function MachineRootsCard({ page, reload }: { page: MachinePageView; relo
             <li key={root.folder} className="machine-page__row">
               <span className="machine-page__main">
                 <span className="machine-page__root">
-                  <bdi dir="ltr">{root.folder}</bdi>
+                  <bdi className="cap-text" dir="ltr">{root.folder}</bdi>
                   {root.main === true && <span className="tag">{text.main}</span>}
                   {root.missing === true && (
                     <Tipped tip={text.missingTip} inline>

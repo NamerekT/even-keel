@@ -15,7 +15,7 @@ const TAIL = /\n\s*This (?:came|is) from another Claude session\b[\s\S]*$/
 /** A subagent's report comes as a peer's too: it is not another session's. */
 const SUBAGENT = /^\s*(?:<agent-message\b|\[Subagent hand-back\])/
 
-const IDLE_HEAD = '[Cross-session idle notice]'
+export const IDLE_HEAD = '[Cross-session idle notice]'
 const IDLE_NOW = /^"([^"]*)", which you asked to be notified about, is idle now\b/
 
 /** What a peer's record holds: its words without the CLI's frame, who sent them and from which address. */

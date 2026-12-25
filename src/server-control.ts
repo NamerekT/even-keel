@@ -44,6 +44,7 @@ import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from './stats/rules.js'
 import type { StatsSteps } from './stats/steps.js'
 import type { NotifyControl } from './notify/control.js'
+import type { ReportsControl } from './reports/control.js'
 import type { LeakApplyItem, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
@@ -219,8 +220,11 @@ export interface SettingsControl {
   check(draft: ProjectDraft, options: { tracker: boolean }): Promise<ProjectCheck>
   /** Claude Code's trust in the project's checkout as the Claude account folder `account` (blank — the project's own) sees it. */
   trust(project: string, account: string | null): Promise<ProjectTrust>
-  /** The main checkout's branches for the main branch field; reading them notes a checkout moved by hand (BTN-754). */
-  branches(project: string): Promise<RepoBranches>
+  /**
+   * The main checkout's branches for the main branch field; reading them notes a checkout moved by hand (BTN-754).
+   * `null` — the hub has no folder of the project (BTN-2466).
+   */
+  branches(project: string): Promise<RepoBranches | null>
   /**
    * "Make it the main branch": the checkout's branch becomes the project's, git is not touched; of a `machine`
    * elsewhere, the branch its folder stands on is saved as a new one (BTN-1567).
@@ -605,6 +609,8 @@ export interface ServerDeps {
   leaks?: { inventory(query: LeaksQuery): Promise<LeaksInventory | null> }
   /** The page's "Notifications" group and the actions channels send back (BTN-123); absent — its commands do nothing. */
   notify?: NotifyControl
+  /** The reports of a project's days and weeks (BTN-2430, `docs/reports.md`); absent — it has none. */
+  reports?: ReportsControl
   /** The project's README badge as SVG, for the page's preview (BTN-915), `still` for its PNG (BTN-920); `undefined` — no such project. */
   badge?: (project: string, theme: 'dark' | 'light', still: boolean) => string | undefined
   /** Read per request: `allowedHosts` is live. */

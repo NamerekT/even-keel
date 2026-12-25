@@ -109,6 +109,8 @@ export const FAKE_SHARED: SharedForm = {
   ci: CI_ALL,
   fillMilestone: false,
   landingHold: true,
+  quietMinutes: 10,
+  wakeMinutes: 60,
   ruleFiles: FAKE_SHARED_SWITCHES,
 }
 
@@ -137,6 +139,8 @@ const project =(repo: string, change: Partial<ProjectForm>): ProjectForm => ({
   carryAgent: false,
   fillMilestone: false,
   landingHold: true,
+  quietMinutes: 10,
+  wakeMinutes: 60,
   changelog: 'CHANGELOG.md',
   standards: [],
   provider: null,

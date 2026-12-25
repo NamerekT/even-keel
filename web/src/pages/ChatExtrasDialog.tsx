@@ -18,7 +18,7 @@ export function ChatExtrasButton({ own, onOpen }: { own: OwnPackages; onOpen: ()
     <button type="button" className="button" aria-haspopup="dialog" onClick={onOpen}>
       {t.chats.dialog.more}
       {count > 0 && (
-        <span className="new-chat__more-count" title={t.chats.dialog.moreOwn(count)}>
+        <span className="new-chat__more-count cap-mid" title={t.chats.dialog.moreOwn(count)}>
           {count}
         </span>
       )}

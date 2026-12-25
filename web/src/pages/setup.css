@@ -377,7 +377,7 @@
   width: 14px;
   height: 14px;
   margin-right: var(--space-6);
-  vertical-align: -2px;
+  vertical-align: calc((1cap - 14px) / 2);
 }
 
 .setup-profiles .tracker-fields__status {

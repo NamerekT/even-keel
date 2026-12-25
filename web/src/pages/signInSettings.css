@@ -83,6 +83,7 @@
 }
 
 .sign-ins__when {
+  display: block;
   white-space: nowrap;
 }
 

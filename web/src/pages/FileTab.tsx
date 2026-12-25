@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type RefCallback } from 'react'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import type { FileStart } from '../live/reads.js'
@@ -6,16 +6,16 @@ import { CheckIcon, CopyIcon, DownloadIcon } from '../ui/icons.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
-import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind } from './feedFiles.js'
+import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind, type FileLook } from './feedFiles.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { useDownload } from './Download.js'
 import { FileHintBand } from './FileHintBand.js'
+import { openedFile } from './openedFiles.js'
 import type { TabViewProps } from './useChatPanel.js'
+import { useFilePlaces } from './useFilePlaces.js'
 import { useFileStart, type FileRead } from './useFileStart.js'
 import './liveTab.css'
 import './chatFile.css'
-
-export type FileLook = 'preview' | 'source'
 
 /** What a tab reads of a file. Rendering markdown costs far more than showing text; a page cut in two is no page. */
 const TAB_BYTES: Record<FileKind, number> = { text: 524_288, code: 524_288, other: 524_288, markdown: 131_072, html: 4_194_304 }
@@ -23,14 +23,17 @@ const TAB_BYTES: Record<FileKind, number> = { text: 524_288, code: 524_288, othe
 const SHOWN_CHARS = 524_288
 const COPIED_MS = 2_000
 
-/** A file of the chat by the `ref` of its tab: what it is called, its address now, and what has been read of it. */
-export function useTabFile(ref: string | undefined, wanted = true) {
+/**
+ * A file of the chat by the `ref` of its tab: what it is called, its address now, and what has been read of it. `own` —
+ * one the page holds itself, opened from the person's device (BTN-2382): it has no address.
+ */
+export function useTabFile(ref: string | undefined, wanted = true, own: File | null = null) {
   const live = useLive()
   const [attempt, setAttempt] = useState(0)
-  const source = useMemo(() => (ref === undefined ? null : parseFileRef(ref)), [ref])
-  const url = source === null ? null : fileUrl(source, live)
+  const source = useMemo(() => (own !== null ? { name: own.name } : ref === undefined ? null : parseFileRef(ref)), [ref, own])
+  const url = source === null || !('session' in source) ? null : fileUrl(source, live)
   const kind = fileKind(source?.name ?? '')
-  const read = useFileStart(url, attempt, { bytes: wanted ? TAB_BYTES[kind] : null, cache: 'no-store' })
+  const read = useFileStart(own ?? url, attempt, { bytes: wanted ? TAB_BYTES[kind] : null, cache: 'no-store' })
   return { source, url, kind, read, again: () => setAttempt((now) => now + 1) }
 }
 
@@ -44,10 +47,14 @@ export function fileStatus(read: FileRead, again: () => void): TabStatus {
 /** A file of the chat the page shows by itself, with no browser on the session's machine (BTN-2217). */
 export function FileTab({ tab, onClose }: TabViewProps) {
   const words = t.session.chat.file
-  const { source, url, kind, read, again } = useTabFile(tab.ref)
+  const [own] = useState(() => openedFile(tab.ref))
+  const { source, url, kind, read, again } = useTabFile(tab.file?.ref ?? tab.ref, true, own)
   const [look, setLook] = useState<FileLook>('preview')
-  if (source === null || url === null) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
+  const { box, menu } = useFilePlaces({ tab, file: source && { ref: tab.ref, name: source.name, kind }, read, look, onLook: setLook })
   const start = read.is === 'read' ? read.start : null
+  // One element for one text: the field beside the tab draws it anew at each reply, and laying a page out costs much.
+  const page = useMemo(() => (start === null || kind !== 'markdown' ? null : <SessionMarkdown text={start.text} lines />), [start?.text, kind])
+  if (source === null || (url === null && own === null)) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
   const raw = !hasSource(kind) || look === 'source'
   return (
     <TabFrame
@@ -58,7 +65,7 @@ export function FileTab({ tab, onClose }: TabViewProps) {
           {hasSource(kind) && <LookSwitch look={look} onLook={setLook} />}
           <span className="file-tools__room" />
           {start !== null && start.text !== '' && <CopyText text={start.text} whole={start.whole} />}
-          {read.is !== 'gone' && <DownloadButton name={source.name} url={url} />}
+          {url !== null && read.is !== 'gone' && <DownloadButton name={source.name} url={url} />}
         </>
       }
       foot={start !== null && <CutLine start={start} raw={raw} />}
@@ -66,10 +73,10 @@ export function FileTab({ tab, onClose }: TabViewProps) {
       {start === null ? null : start.text === '' ? (
         <p className="file-view__empty">{words.empty}</p>
       ) : raw ? (
-        <SourceView text={start.text} kind={kind} />
+        <SourceView text={start.text} kind={kind} box={box} />
       ) : kind === 'markdown' ? (
-        <div className="file-view file-view--markdown">
-          <SessionMarkdown text={start.text} />
+        <div ref={box} className="file-view file-view--markdown">
+          {page}
         </div>
       ) : (
         <>
@@ -77,6 +84,7 @@ export function FileTab({ tab, onClose }: TabViewProps) {
           <PageView html={start.text} name={source.name} />
         </>
       )}
+      {menu}
     </TabFrame>
   )
 }
@@ -129,13 +137,13 @@ export function CutLine({ start, raw }: { start: FileStart; raw: boolean }) {
 }
 
 /** The text as it is in the file: code by numbered lines that never wrap, a text and a log wrapped. */
-export function SourceView({ text, kind }: { text: string; kind: FileKind }) {
+export function SourceView({ text, kind, box }: { text: string; kind: FileKind; box: RefCallback<HTMLElement> }) {
   const shown = text.length > SHOWN_CHARS ? text.slice(0, SHOWN_CHARS) : text
   // Two columns of one text each: a row of its own for each of ten thousand lines takes the page a second.
   const numbers = useMemo(() => shown.replace(/\n$/, '').split('\n').map((_, index) => index + 1).join('\n'), [shown])
-  if (kind === 'text') return <pre className="file-view file-view--text" tabIndex={0}>{shown}</pre>
+  if (kind === 'text') return <pre ref={box} className="file-view file-view--text" tabIndex={0}>{shown}</pre>
   return (
-    <div className="file-view file-view--code" tabIndex={0}>
+    <div ref={box} className="file-view file-view--code" tabIndex={0}>
       <pre className="file-view__numbers" aria-hidden="true">{numbers}</pre>
       <pre className="file-view__lines">{shown}</pre>
     </div>

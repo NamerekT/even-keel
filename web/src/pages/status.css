@@ -59,6 +59,13 @@
   box-shadow: inset 3px 0 0 var(--machine);
 }
 
+/* The mark and the name in one row, not a box standing on the title's line of letters. */
+.status-machine .ui-card__title,
+.status-connection .ui-card__title,
+.status-connection .ui-card__actions > .tipped {
+  display: flex;
+}
+
 .status-machine .status-check__state {
   align-items: center;
 }
@@ -105,18 +112,13 @@
   margin-top: auto;
   margin-bottom: calc(-1 * var(--fold-gap));
   transition:
-    grid-template-rows var(--motion-fold) ease-out,
-    opacity var(--motion-fold) ease-out,
-    margin-bottom var(--motion-fold) ease-out;
+    grid-template-rows var(--fold-time) ease-out,
+    opacity var(--fold-time) ease-out,
+    margin-bottom var(--fold-time) ease-out;
 }
 
 .status-check__action.ui-fold__body--open {
   margin-bottom: 0;
-}
-
-.status-check .ui-card__head,
-.status-connection .ui-card__head {
-  align-items: center;
 }
 
 /* A long name wraps itself; its "?" stays next to it. */
@@ -206,7 +208,7 @@
   height: 6px;
   margin-right: var(--space-4);
   border-radius: 50%;
-  vertical-align: middle;
+  vertical-align: calc((1cap - 6px) / 2);
   background: var(--lamp-waiting);
 }
 

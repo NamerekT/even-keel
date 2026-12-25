@@ -3,7 +3,7 @@ import { isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { SidePanelIcon } from '../ui/icons.js'
 import { focusMedia } from './chatMedia.js'
-import { tabId, type ChatTab } from './chatTabs.js'
+import { findTab, tabId, type ChatTab } from './chatTabs.js'
 import { tabOfFile, useChatFiles, type ChatFile } from './feedFiles.js'
 import { edgeAt, tabPlace, within, type EdgeWatch, type Point, type Side } from './tileDrop.js'
 import { liftGhost, type Ghost } from './tileGhost.js'
@@ -102,7 +102,7 @@ export function useTileDrag(frame: RefObject<HTMLElement | null>, panel: ChatPan
           room.dataset.lifting = ''
           room.setPointerCapture(pointerId)
           const { tabs } = now.current.panel
-          const open = 'file' in carried ? tabOfFile(tabs, carried.file) : tabs.find((each) => tabId(each) === tabId(carried.tab))
+          const open = 'file' in carried ? tabOfFile(tabs, carried.file) : findTab(tabs, carried.tab)
           there = open === undefined ? null : tabId(open)
           window.addEventListener('keydown', escape, { capture: true, signal })
           setCarry({ there, target: null })

@@ -134,7 +134,7 @@ it('signs out of the sites of its own project', async () => {
 })
 
 it('comes over the site while a place is pointed at, and back after', async () => {
-  const field: PlacesField = { marks: [], active: null, start() {}, open() {}, point() {}, quote() {}, attach() {} }
+  const field: PlacesField = { marks: [], quotes: [], active: null, start() {}, open() {}, point() {}, quote() {}, attach() {} }
   await does(() => places.setField(field))
   await page()
   const mode = () => find('.live-tools__mode')!

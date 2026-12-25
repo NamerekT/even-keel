@@ -59,7 +59,7 @@ export function StateDbSettings({ state }: { state: EvenKeelState }) {
           <li key={mode}>
             <button type="button" className="add-choice" aria-pressed={mode === chosen} disabled={sending} onClick={() => setPicked(mode)}>
               <span className="add-choice__title">
-                {t.stateDb.modes[mode]} {mode === current && <span className="tag">{t.stateDb.current}</span>}
+                {t.stateDb.modes[mode]} {mode === current && <span className="tag cap-mid">{t.stateDb.current}</span>}
               </span>
               <span className="add-choice__desc">{t.stateDb.modeHints[mode]}</span>
             </button>

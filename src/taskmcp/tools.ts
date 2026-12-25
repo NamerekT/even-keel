@@ -32,7 +32,7 @@ const run = {
   },
   additionalProperties: false,
   description:
-    "what the task's sessions run on, kept by Even Keel: a launch profile or its fields, an account, the machines; only when the user named one. A model needs its provider; null clears a field",
+    "what the task's sessions run on, kept by Even Keel: a launch profile or its fields, an account, the machines; only when the user named one. A model that has a launch profile goes by that profile; a model needs its provider; null clears a field",
 }
 const runChange = { ...run, description: `${run.description}, every field null — the whole run` }
 const tracker = (fallback: string) => ({ type: 'string', description: `one tracker of the project by its key prefix (GH of GH-12); none — ${fallback}` })

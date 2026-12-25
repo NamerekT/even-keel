@@ -18,6 +18,9 @@
     content: attr(data-text) / '';
     position: absolute;
     inset: 0;
+    /* The same trim as the words under it (`.cap-text`), or the copy stands a pixel off them. */
+    padding-block: inherit;
+    text-box: inherit;
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--fg);

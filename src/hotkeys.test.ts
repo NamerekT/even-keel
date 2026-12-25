@@ -39,7 +39,7 @@ describe('hotkeyBindingsOf', () => {
 })
 
 it('a browser without its own layout gets the defaults', () => {
-  expect(resolvedHotkeys(undefined, false)).toEqual({ chainRun: 'Mod+Enter', chatTask: 'Mod+B', dictate: 'Mod+M', search: 'Mod+Period' })
+  expect(resolvedHotkeys(undefined, false)).toEqual({ chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', dictate: 'Mod+M', search: 'Mod+Period' })
   expect(resolvedHotkeys({ chainRun: 'F9' }, false)).toEqual({ ...defaultHotkeys(false), chainRun: 'F9' })
 })
 

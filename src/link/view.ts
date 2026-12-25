@@ -36,6 +36,8 @@ export interface MachineAbout {
   cli?: string
   /** The commit of the checkout Even Keel runs from there (BTN-1275); none — a package of npm or an older machine. */
   commit?: string
+  /** What is built there is not of `commit`: an update was cut off (BTN-2439). The machine finishes it itself after its start. */
+  unfinished?: true
   /** Why the machine did not move itself to the hub's version (BTN-1275); none — it had no need or is moving. */
   follow?: MachineFollow
   /** Even Keel runs there in a container (BTN-1440): Docker updates it, the page gives the Compose commands. */
@@ -263,6 +265,15 @@ export interface ProjectPool {
   servers: PoolServer[]
   /** The project's own command lists: what a machine with none of its own runs. */
   commands?: { beforeStart: string[]; check: string[]; afterGreen: string[] }
+  /** Where the project lives when the hub has no folder of it (BTN-2466); absent — the hub has one. */
+  home?: ProjectHome
+}
+
+/** The machine elsewhere with the folder of a project the hub has none of, and that folder (BTN-2466). */
+export interface ProjectHome {
+  id: string
+  name: string
+  folder: string
 }
 
 /**

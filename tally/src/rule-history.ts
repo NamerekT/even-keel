@@ -1,13 +1,11 @@
-import { execFile } from 'node:child_process'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { promisify } from 'node:util'
 import type { AccountHome } from '../../src/account/homes.js'
+import { gitOutput } from './git-output.js'
 import { addRuleText, addRuleVersion, emptyRuleRows, type RuleRows } from './rule-parse.js'
 import { MAX_CLAUDE_JSON_BYTES, PROJECT_SPECS, textOf } from './rule-scan.js'
 import { ruleFileOf } from './rules.js'
 
-const run = promisify(execFile)
 const CLAUDE_MD_BACKUP = /^CLAUDE\.md\..+\.bak$|^CLAUDE \(backup\)\.md$/i
 const CLAUDE_JSON_BACKUP = /^\.claude\.json\.(?:backup|corrupted)\.(\d{10,})$/
 
@@ -74,7 +72,7 @@ export async function backupVersions(homes: AccountHome[], home: string): Promis
 
 // Rule file versions on the project's branch since the last read head (first parent only: a merge lands at its own time).
 export async function gitVersions(repo: string, branch: string, home: string, known: string | null): Promise<{ head: string; rows: RuleRows }> {
-  const git = async (args: string[]) => (await run('git', ['-C', repo, ...args], { maxBuffer: 64 * 1024 * 1024 })).stdout
+  const git = (args: string[]) => gitOutput(repo, args, 64 * 1024 * 1024)
   const ref = `refs/heads/${branch}`
   const head = (await git(['rev-parse', '--verify', ref])).trim()
   const rows = emptyRuleRows()

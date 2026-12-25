@@ -12,7 +12,7 @@ The page language, the translation of server messages, and how a message a perso
 
 The page translates its own chrome (`web/src/i18n/`, `ru.ts` is the source of the type, `en.ts` equals it) and server messages: pause reasons, cleanup, config, sign-in and command errors arrive as a code with values (`{ code, params, detail, cause, items }`, `src/notice/notice.ts`). The English text and the list of codes are in `src/notice/en.ts`, the Russian in `web/src/i18n/notices-ru.ts`, and the page builds the text with `say()`. A new code is an entry in both files; the type checks that the sets are equal.
 
-There are over 1000 codes, each a member of the `Notice` union, and TypeScript refuses to reduce a union that long: an array of a `Notice` and other objects, such as a hook's dependencies, fails with TS2590 ("too complex to represent"), often in a file the new code has nothing to do with. Write the array `as const`: a tuple reduces nothing.
+TypeScript refuses to reduce a union of over 1000 members: an array of a `Notice` and other objects, such as a hook's dependencies, or a bare `condition ? undefined : notice(…)`, then fails with TS2590 ("too complex to represent"), in files the new code has nothing to do with. There are over 1000 codes, so those without values are one member of `Notice` together (BTN-2430), which leaves room for more. If it comes back, group more codes by their values; for one array `as const` is enough: a tuple reduces nothing.
 
 ## Errors in the page's words (BTN-297)
 

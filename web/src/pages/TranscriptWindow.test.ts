@@ -9,7 +9,8 @@ import type { SessionView } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { LOADER_MS } from '../ui/loaderPhase.js'
 import type { Draft } from './chatDraft.js'
-import { TranscriptWindow, type ChatTarget } from './TranscriptWindow.js'
+import { TranscriptWindow } from './TranscriptWindow.js'
+import type { ChatTarget } from './transcriptProps.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 Object.defineProperties(HTMLElement.prototype, {
@@ -407,6 +408,39 @@ describe('what the window does with a press, a timer and a title (BTN-2296)', ()
     await act(async () => toggle().click())
     expect(panel()).toBeNull()
     expect(toggle().getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('the panel beside the chat opens with no tab, by its button and its keys, and its file goes into the message field (BTN-2382)', async () => {
+    localStorage.removeItem('even-keel.chat.tabs')
+    await drawChat()
+    const start = () => host.querySelector('.side-panel:not([inert]) .panel-start')
+    const keys = () => act(async () => host.querySelector('.chat textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })))
+    await act(async () => host.querySelector<HTMLButtonElement>('.chat__panel-toggle')!.click())
+    expect(start()).not.toBeNull()
+    await keys()
+    expect(start()).toBeNull()
+    await keys()
+    const input = start()!.querySelector<HTMLInputElement>('input[type=file]')!
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['x'], 'budget.xlsx')] })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((done) => setTimeout(done, 20))
+    })
+    expect(host.querySelector('.chat')!.textContent).toContain('budget')
+    localStorage.removeItem('even-keel.chat.tabs')
+  })
+
+  it('a chat only read has no button of the panel while it has no tab (BTN-2382)', async () => {
+    const read = (key: string, more: object) => draw(createElement(TranscriptWindow, { key, sessionId: 'session-1', account: null, live: true, onClose, ...more }))
+    const toggle = () => host.querySelector('.chat__panel-toggle')
+    await read('feed', {})
+    expect(toggle()).toBeNull()
+    await read('closed', { chat, task: { key: 'BTN-1', title: 'Tests', project: 'project-1', closed: true } })
+    expect(toggle()).toBeNull()
+    await read('archived', { foot: () => null, readOnly: true })
+    expect(toggle()).toBeNull()
+    await read('open', { foot: () => null })
+    expect(toggle()).not.toBeNull()
   })
 
   it("the panel's button closes the chat and opens the task's card", async () => {

@@ -336,6 +336,11 @@ export const settingsEN: Messages['settings'] = {
     continueCutOff: 'Continue a broken-off turn',
     continueCutOffHint:
       'A restart of Even Keel ends the turns of Codex, OpenCode and Copilot sessions midway. On — three minutes later the chain tells such a session to check what it did and go on, unless someone wrote to it first. Off — the session waits for Continue in the chat.',
+    quietMinutes: 'Skip a quiet session after, min',
+    quietMinutesHint: 'Unattended, a task whose session has been quiet this long without Done is skipped, and the chain goes on with the next one.',
+    wakeMinutes: "Wait for a session's alarm, min",
+    wakeMinutesHint:
+      'Claude can end its turn and set itself an alarm to go on later. Unattended, the chain waits for a session whose alarm is no further ahead than this; with a later one it is skipped as any quiet session. 0 — never wait for an alarm.',
     asShared: (value: string) => `${value} (shared)`,
     sharedChip: 'shared',
     sharedTip: 'The shared value. A change here makes it the project’s own.',
@@ -509,6 +514,12 @@ export const settingsEN: Messages['settings'] = {
     off: 'off',
     repo: 'Repository',
     repoHint: "Path to the project's main checkout.",
+    repoAway: {
+      hint: "The project's folder on its main machine. The hub's own machine has none, so the project's tasks do not run on it.",
+      open: "Use a folder on the hub's machine",
+      here: "Folder on the hub's machine",
+      hereHint: 'There is no folder at this path yet. Clone the project into it, or name the folder of a clone you already have.',
+    },
     plain: {
       section: 'Folder',
       mode: 'How tasks work',

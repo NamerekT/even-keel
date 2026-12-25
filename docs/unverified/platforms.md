@@ -209,7 +209,7 @@ The app from the sources set hubs up on one Windows 11 computer with Docker Desk
 
 - a user outside the group `docker-users` gets the words `troubleOf` takes for "no permission";
 - with Windows containers switched on, `docker version` answers `windows`;
-- a first download with its long output goes through, and a connection lost in the middle ends the step in about a minute;
+- a first download with its long output goes through, and a connection lost in the middle ends the step with the sentence about the connection: at once where Docker gives up with its own words (BTN-2469, all but `short read` are from the sources of containerd and Go), in about a minute where it stands still;
 - the system's own dialog gives the folder, a new one too;
 - the installed app does the same as the one from the sources;
 - the lines the app changes in our Compose files are the same in later releases.
@@ -233,8 +233,16 @@ If it is wrong: the row has the bare name or "does not answer" while the hub wor
 
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
-A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.
+A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live, on Windows a wait of the full 10 minutes and a hung run passed by ([verified](../verified/platforms.md)). Not seen on Windows and macOS: two runs seconds apart, a small one beside them, and a killed one. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.
 
 **Check:** in two worktrees start `npm test` a few seconds apart, and a single test file beside them. The second prints whose run it waits for, the small one goes at once. End the first with `taskkill /T /F`: the second starts within seconds.
 
 If it is wrong: a run fails at its start with an error of `run.json`, two large runs go together as before the queue, or one waits for nobody, 10 minutes at most.
+
+## The collector's git beside a session that starts on Windows (BTN-2426)
+
+Tally's collector starts `git` from a thread of the service. On Windows a session the service starts at that moment can inherit the pipes of that `git`, and the collector used to wait until the session exited. Now it waits for the exit of `git` and a second without output ([how](../tally/collector.md)). It was found in the code and never seen in a service; the leak itself was measured with bare threads (BTN-2425). `tally/src/git-output.test.ts` hands the pipes to another process on purpose and ran on Linux. Assumed on Windows: closing the pipe from the service's side ends the wait there too.
+
+**Check:** on Windows run `npx vitest run tally/src/git-output.test.ts`. In a hub's `logs/even-keel.log` the lines `tally: … files …` come about every 5 minutes through hours of sessions starting; the number of seconds at a line's end is the length of the run.
+
+If it is wrong: those lines stop while an agent's session works and go on after it exits, and `/stats` stands still meanwhile. Restart the service.

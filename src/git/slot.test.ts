@@ -297,6 +297,7 @@ describe('finishSlot', () => {
     expect(await finishSlot(git, repo, 'ABC-7')).toEqual({ warnings: [], syncError: null })
     expect(calls.filter((call) => !/^(@slot status|worktree (list|prune))/.test(call))).toEqual([
       '@slot switch --detach main',
+      'reflog show --format=%H %gs refs/heads/abc-7/task --',
       'branch -d abc-7/task',
       'remote',
       'ls-remote --exit-code --heads origin refs/heads/abc-7/task',

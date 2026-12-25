@@ -190,7 +190,7 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
     <div className="machine-page__body">
       <PageHead
         className="machine-page__head"
-        title={<span className="machine-page__title"><MachineMark id={page.id} color={shown} size={32} label />{page.name}</span>}
+        title={<span className="machine-page__title"><MachineMark id={page.id} color={shown} size={32} label /><span className="cap-text">{page.name}</span></span>}
         actions={more.length > 0 ? <MoreMenu items={more} label={text.more} /> : undefined}
       >
         <span className={`chip machine-page__state${page.online ? ' machine-page__state--online' : ''}`}>{page.online ? text.online : text.offline}</span>
@@ -480,17 +480,19 @@ const offersUpdate = (page: MachinePageView): boolean => page.build?.update === 
 
 /**
  * The quiet mark of another build on the hub's protocol by the Even Keel fact (BTN-1609): it works, the hub's build is
- * the tip; while it moves, the build it moves to. Another protocol has its band at the page's top instead.
+ * the tip; while it moves, the build it moves to; the hub's commit with its build cut off says that instead (BTN-2439).
+ * Another protocol has its band at the page's top.
  */
-function BuildMark({ page }: { page: MachinePageView }) {
+export function BuildMark({ page }: { page: MachinePageView }) {
   const build = page.build
   if (build === undefined || build.gap !== 'build') return null
   const text = t.machinePage
   if (build.moving !== undefined) return <span className="tag">{text.moving(shortRef(build.moving))}</span>
   const hub = page.about?.commit !== undefined && build.hub.commit !== undefined ? shortRef(build.hub.commit) : (build.hub.evenKeel ?? page.hubVersion)
+  const cut = page.about?.unfinished === true && page.about.commit === build.hub.commit
   return (
-    <Tipped tip={text.otherBuild(hub)} inline>
-      <span className="tag">{text.otherBuildTag}</span>
+    <Tipped tip={cut ? text.unfinished : text.otherBuild(hub)} inline>
+      <span className="tag">{cut ? text.unfinishedTag : text.otherBuildTag}</span>
     </Tipped>
   )
 }

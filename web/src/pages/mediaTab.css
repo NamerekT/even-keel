@@ -31,6 +31,42 @@
   cursor: pointer;
 }
 
+/* The stage with the numbers of the remarks over it (BTN-2388): inside the stage a press on one would be the picture's. */
+.media-tab__view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.media-tab .viewer__stage[data-pointing],
+.media-tab .viewer__stage[data-pointing] .viewer__media {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Together with the picture's own glide (media.css). */
+.media-tab__view[data-glide] :is(.live-mark, .live-marks__frame) {
+  transition:
+    left var(--motion-appear) ease-out,
+    top var(--motion-appear) ease-out,
+    width var(--motion-appear) ease-out,
+    height var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-tab__view[data-glide] :is(.live-mark, .live-marks__frame) {
+    transition: none;
+  }
+}
+
+/* The width a word beside its icon goes by (liveTab.css). */
+.media-tab .tab-frame__tools {
+  container: live-tools / inline-size;
+}
+
 .media-tab__wait {
   width: 70%;
   height: 60%;

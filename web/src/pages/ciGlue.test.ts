@@ -101,7 +101,7 @@ describe("a push's line names what it brought (BTN-1586)", () => {
   })
 
   it('says the first commit and +N, a sync for merges alone, the title when unknown', () => {
-    expect(title(['Fix a typo', 'Lint'])).toContain(`<span class="ci__subject">Fix a typo</span><span class="ci__more-commits">${t.ci.more(1)}</span>`)
+    expect(title(['Fix a typo', 'Lint'])).toContain(`<span class="ci__subject cap-text">Fix a typo</span><span class="ci__more-commits cap-text">${t.ci.more(1)}</span>`)
     expect(title([])).toContain(t.ci.sync)
     expect(title(undefined)).toContain('Merge remote-tracking branch')
   })

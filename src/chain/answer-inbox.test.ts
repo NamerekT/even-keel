@@ -81,3 +81,26 @@ describe('a chat message to a working session elsewhere (BTN-1633)', () => {
     expect(there.waiting()).toEqual([])
   })
 })
+
+describe('a chat message to a session asleep until its own alarm (BTN-2462)', () => {
+  it('goes to it at once, never into the mailbox its hooks would read only after the alarm', async () => {
+    const context = setup({
+      state: { ...emptyChainState(), active: [{ project: 'ABC', current: { task: 'ABC-1', sessionId: session.sessionId, since: '2026-09-26T11:00:00Z' }, paused: false, error: null }] },
+    })
+    context.handoffs['ABC-1'] = { ...session, wake: { at: '2026-09-26T12:30:00.000Z' } }
+    context.dispatcher.setTasks('ABC', [task('ABC-1')])
+    await context.dispatcher.idle()
+    const mailbox = memoryMailbox(() => context.clock.now)
+    const { answerSession } = createChat({
+      dispatcher: context.dispatcher, mailbox, configuredProject: () => 'ABC',
+      liveView: () => ({ sessionId: session.sessionId, asking: false, ask: null }),
+      midTurn: () => false, steering: () => false, steer: async () => false,
+      language: () => 'en', changed: () => {}, log: (line) => context.log.push(line), now: () => context.clock.now,
+    })
+    mailbox.take(session.sessionId)
+    await answerSession('ABC', 'ABC-1', session.sessionId, null, reply('Smaller font, please'))
+    await context.dispatcher.idle()
+    expect(mailbox.waiting()).toEqual([])
+    expect(context.relays).toEqual([expect.objectContaining({ task: 'ABC-1' })])
+  })
+})

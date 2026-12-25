@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext } from 'playwright-core'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { site, testEngine, type Site } from './engine.fixture.js'
 import { NO_GATE } from './gate.js'
 import { Hidden } from './hidden.js'
@@ -174,6 +174,27 @@ describe.skipIf(engine === undefined)('Tab', () => {
   it('refuses an address that does not open, and works on after it', async () => {
     await expect(tab.open('http://127.0.0.1:1/')).rejects.toThrow('http://127.0.0.1:1/ did not open: ERR_')
     expect(await tab.open(`${local.origin}/done`)).toContain('Thank you')
+  })
+
+  /** The system has no socket for the next `times` addresses: the browser shows its own error page, as for a closed port. */
+  const socketless = (times: number) => {
+    const goto = tab.page.goto.bind(tab.page)
+    return vi.spyOn(tab.page, 'goto').mockImplementation((url, options) =>
+      times-- > 0
+        ? goto('http://127.0.0.1:1/', options).catch(() => Promise.reject(new Error(`page.goto: net::ERR_NO_BUFFER_SPACE at ${url}`)))
+        : goto(url, options),
+    )
+  }
+
+  it('opens an address again when the system had no socket for it', async () => {
+    socketless(2)
+    expect(await tab.open(`${local.origin}/done`)).toContain('Thank you')
+  })
+
+  it('says so when the system has no socket at all', async () => {
+    const goto = socketless(Infinity)
+    await expect(tab.open(`${local.origin}/done`)).rejects.toThrow('/done did not open: ERR_NO_BUFFER_SPACE')
+    expect(goto).toHaveBeenCalledTimes(3)
   })
 
   it('answers for a page whose script hangs', async () => {

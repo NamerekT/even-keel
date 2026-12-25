@@ -27,7 +27,8 @@ export interface FollowOptions {
   record?: () => UpdateRecord | null
   packageName?: string
   platform?: NodeJS.Platform
-  launch?: (plan: UpdatePlan, onError: (error: Error) => void) => void
+  /** `onEnd` — the update process ended and this one still runs. */
+  launch?: (plan: UpdatePlan, onError: (error: Error) => void, onEnd: () => void) => void
   /** The keep-warm route of the machine's hooks' receiver its update process asks ahead of the stop (BTN-1888). */
   warm?: () => string
   /**
@@ -35,7 +36,7 @@ export interface FollowOptions {
    * done — `false` when it gave up waiting — so the restart cuts none (`MachineEnd.drain`).
    */
   quiet?: () => Promise<boolean>
-  /** The update did not start after all: the machine takes commands again (`MachineEnd.undrain`). */
+  /** The update did not start, or failed without a restart: the machine takes commands again (`MachineEnd.undrain`). */
   resume?: () => void
   log: (line: string) => void
 }
@@ -52,15 +53,39 @@ interface Target {
 /**
  * A machine of a hub catching up with it (BTN-1275): at a refusal of its API version, or when a hub of the same API
  * asks it to come to its build (BTN-1609), it moves itself to the hub's commit (a checkout) or version (a global
- * package of npm) through the update process, once per process, and never again to a target it already failed at
- * unless the person asks. What keeps it where it is goes to its report (`MachineAbout.follow`).
+ * package of npm) through the update process, one at a time, and never again to a target it already failed at unless
+ * the person asks. What keeps it where it is goes to its report (`MachineAbout.follow`). A build cut off before its end
+ * is finished the same way at the next start (`finish`, BTN-2439).
  */
 export class HubFollower {
   private stuck: MachineFollow | undefined
-  /** A refusal or an ask is being looked at, or the update process took one: the next ones wait for this process to stop. */
+  /** A refusal or an ask is being looked at, or the update process works on one: the next ones are let pass. */
   private taken = false
+  /** The last target whose update left this process running; `logs/update.json` has none of one that was killed. */
+  private missed: string | undefined
+  private cut = false
 
   constructor(private readonly options: FollowOptions) {}
+
+  /** `dist/` is not of the checkout's commit until this process is replaced (`MachineAbout.unfinished`). */
+  get unfinished(): boolean {
+    return this.cut
+  }
+
+  /**
+   * At the start, when `dist/` is not of the checkout's `commit` (`unfinishedBuild`): builds that commit and restarts,
+   * through the update process. Without a service manager, such as a developer's own run, it is only a line in the log.
+   */
+  async finish(commit: string): Promise<void> {
+    const { options } = this
+    if ((await options.control()) === null) {
+      options.log(`machine: what is built in dist is not of the checkout's commit ${commit}: run npm run build:machine`)
+      return
+    }
+    this.cut = true
+    options.log(`machine: the build of the checkout's commit ${commit} was cut off or never began: it is built now`)
+    await this.take({ evenKeel: options.current, commit }, true, false)
+  }
 
   view(): MachineFollow | undefined {
     return this.stuck
@@ -110,6 +135,7 @@ export class HubFollower {
     const to = npm ? target.version : target.ref
     const last = options.record ? options.record() : readRecord(join(options.home, RESULT_FILE))
     if (!force && last?.mode === 'follow' && last.failed !== null && last.to?.tag === target.ref) return this.stay(to, 'failed', `its update to ${to} failed at ${last.failed.step}`)
+    if (!force && this.missed === target.ref) return this.stay(to, 'failed', `its update to ${to} failed`)
     const control = await options.control()
     if (control === null) return this.stay(to, 'manual', 'no service manager runs it here')
     const prefix = npm ? globalPrefixOf(options.root, options.platform ?? process.platform) : null
@@ -117,7 +143,7 @@ export class HubFollower {
     const checkout = npm ? null : await (options.checkout ?? readCheckout)(options.root)
     if (!npm && checkout === null) return this.stay(to, 'manual', `${options.root} is no git checkout`)
     if (checkout?.dirty === true) return this.stay(to, 'dirty', 'its checkout has changes in tracked files')
-    if (checkout?.commit === target.ref) return asked ? this.arrived() : this.stay(to, 'failed', 'it runs that commit already, rebuild it')
+    if (checkout?.commit === target.ref && !this.cut) return asked ? this.arrived() : this.stay(to, 'failed', 'it runs that commit already, rebuild it')
     const plan: UpdatePlan = {
       mode: 'follow',
       install: null,
@@ -139,17 +165,21 @@ export class HubFollower {
     if (options.quiet !== undefined && !(await options.quiet())) {
       options.log(`link: commands under way on this machine are not done yet; it moves to the hub's ${to} anyway and they are cut`)
     }
-    const failed = (error: Error) => {
+    const missed = (why: string) => {
+      this.missed = target.ref
+      this.stay(to, 'failed', why)
+      this.taken = false
+      // Last: the report sent at the new connection names the failure.
       options.resume?.()
-      return this.stay(to, 'failed', `the update process did not start: ${error.message}`)
     }
+    const failed = (error: Error) => missed(`the update process did not start: ${error.message}`)
+    this.stuck = undefined
     try {
-      ;(options.launch ?? launchRunner)(plan, failed)
+      ;(options.launch ?? launchRunner)(plan, failed, () => missed(`the update ended without a restart, its log is ${LOG_FILE}`))
     } catch (error) {
       failed(error instanceof Error ? error : new Error(String(error)))
-      return true
+      return false
     }
-    this.stuck = undefined
     options.log(`link: this machine moves itself to the hub's ${npm ? 'version' : 'commit'} ${to}; the update's log is ${LOG_FILE}`)
     return true
   }

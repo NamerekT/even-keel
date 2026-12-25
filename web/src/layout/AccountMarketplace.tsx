@@ -12,7 +12,7 @@ export function AccountMarketplace({ marketplace, send, sending }: { marketplace
     <CommandBlock command={marketplaceCommand(marketplace.dir)} />
     <CommandBlock command="claude plugin install huly@even-keel" />
   </>}>
-    {marketplace.known ? <span className="account-marketplace__known">✓ {t.account.marketplace}</span> :
+    {marketplace.known ? <span className="account-marketplace__known cap-text">✓ {t.account.marketplace}</span> :
       <button type="button" className="button button--small" disabled={sending} onClick={() => void send('packages/marketplace', {})}>+ {t.account.marketplace}</button>}
   </Tipped>
 }

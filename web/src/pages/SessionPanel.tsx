@@ -15,7 +15,7 @@ import { useNow } from '../layout/useNow.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { useLive } from '../live/context.js'
 import { useCommand, useHold } from '../live/useCommand.js'
-import { answersInChat, cacheTone, sessionCache, sessionElapsed, taskProject, type ChainBlock } from '../state.js'
+import { answersInChat, cacheTone, inTurn, sessionCache, sessionElapsed, taskProject, type ChainBlock } from '../state.js'
 import { AccountTag } from '../ui/AccountTag.js'
 import { Band, Fact, FactList, SectionLabel } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
@@ -46,7 +46,7 @@ import { feedKeys } from './feedKeys.js'
 import { useFeedPin } from './feedPin.js'
 import './facts.css'
 
-import type { WindowTask } from './TranscriptWindow.js'
+import type { WindowTask } from './transcriptProps.js'
 import { fromLayerAbove } from '../ui/layers.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { transcriptWindowChunk } from './chunks.js'
@@ -243,7 +243,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
   const lastTalking = useRef(talking)
   if (talking !== null) lastTalking.current = talking
   const { session: chatSession, live: chatLive } = chatSessionOf({ talking, last: lastTalking.current, chatting, open: block.open, sessions: state?.sessions ?? [] })
-  const midTurn = live !== null && (live.lamp === 'working' || live.waitingFor !== null)
+  const midTurn = live !== null && (inTurn(live) || live.waitingFor !== null)
   const quietSince = live === null ? null : shownSilence(live.lamp, live.waitingFor, live.silentSince, now.getTime())
   const quietAt = quietSince === null ? null : Date.parse(quietSince)
   const earlyRestart = quietAt !== null && now.getTime() - quietAt >= TURN_RESTART_MS
@@ -559,7 +559,9 @@ function SessionList({ rows, current, onOpen }: SessionListProps) {
                 <span className="sessions__seg sessions__account">
                   <AccountTag account={row.account} agent={row.agent ?? state?.sessions.find((session) => session.sessionId === row.sessionId)?.agent} />
                 </span>
-                <span className="sessions__seg sessions__id">{row.sessionId.slice(0, 8)}</span>
+                <span className="sessions__seg sessions__id">
+                  <span className="cap-text">{row.sessionId.slice(0, 8)}</span>
+                </span>
                 {row.sessionId === current && <span className="sessions__now">{t.session.current}</span>}
               </span>
             </button>

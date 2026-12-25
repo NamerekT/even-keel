@@ -24,7 +24,7 @@ export function LinkState({ tracker, now, open }: { tracker: TrackerView; now: D
   const state = (
     <span className="status-connection__state">
       <span className="system__dot" aria-hidden="true" />
-      {tail === null ? word : <span className="status-connection__word">{word}</span>}
+      <span className={tail === null ? 'cap-text' : 'status-connection__word cap-text'}>{word}</span>
     </span>
   )
   if (tail === null) return state

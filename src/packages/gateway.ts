@@ -17,24 +17,23 @@ import { isCiUrl } from '../ci/mcp.js'
 import { isBrowserUrl } from '../browser/server.js'
 import { isLogbookUrl } from '../logbook/server.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
+import { HeldAnswer } from './held-answer.js'
 import { takeHeldPort } from './held-port.js'
 import { parseRoute } from './launch.js'
 import { LiveSet, type LiveSetDeps } from './live-set.js'
 import type { ServerEntry } from './model.js'
+import { Bridge, stopProcess, type BridgeTiming } from './stdio-bridge.js'
 
 const IDLE_MS = 30 * 60_000
-/** The CLI's fetch (Bun) cuts a stream after ~5 min with no bytes: a comment keeps a bridge's GET stream alive (BTN-1543). */
+/** A CLI's fetch (Bun) cuts an answer after ~5 min with no bytes: a comment keeps alive a bridge's GET stream (BTN-1543) and a held call (BTN-2455). */
 const STREAM_PING_MS = 30_000
 const READY_TIMEOUT_MS = 60_000
 const READY_POLL_MS = 200
 const READY_TRY_MS = 1_000
-const REQUEST_TIMEOUT_MS = 10 * 60_000
-/** Well inside the 15 s a stop signal gives the whole shutdown. */
-const STOP_GRACE_MS = 5_000
-const KILL_WAIT_MS = 1_000
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 const FORWARD = ['accept', 'content-type', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']
 const BACK = ['content-type', 'mcp-session-id']
+const JSON_TYPE = { 'content-type': 'application/json' }
 
 /** A stdio server that can serve HTTP itself: one process for every session, on a port and token of the gateway's. */
 interface HttpMode {
@@ -93,20 +92,8 @@ export interface GatewayDeps {
   browser?: LocalMcp
   /** The sets of the Claude `--bg` sessions that change while they live (BTN-2319); only a machine's own gateway has them. */
   live?: Pick<LiveSetDeps, 'wants' | 'pathOf' | 'opened'>
-  /** For tests: how often a bridge's GET streams get a keep-alive comment and how long a bridge lives with no request and no stream. */
+  /** For tests: how often a bridge's GET streams and a held call get a keep-alive comment and how long a bridge lives with no request and no stream. */
   bridgeTiming?: BridgeTiming
-}
-
-export interface BridgeTiming {
-  pingMs: number
-  idleMs: number
-  /** Arms the idle close and returns its cancel; a test fires it by hand instead of racing a real timer (BTN-1938). */
-  armIdle?: (fire: () => void, ms: number) => () => void
-}
-
-function armTimer(fire: () => void, ms: number): () => void {
-  const timer = setTimeout(fire, ms).unref()
-  return () => clearTimeout(timer)
 }
 
 /** An MCP server answered in the gateway itself: a reply to one JSON-RPC message, `null` for none. */
@@ -181,7 +168,7 @@ export class McpGateway {
   readonly live: LiveSet | undefined
 
   constructor(private readonly deps: GatewayDeps) {
-    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: deps.bridgeTiming?.pingMs ?? STREAM_PING_MS, ...deps.live, origin: () => this.origin })
+    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: this.pingMs,...deps.live, origin: () => this.origin })
   }
 
   /** From now on the servers holding keys and the tasks server are the hub's, reached over the link. */
@@ -334,26 +321,28 @@ export class McpGateway {
   private async relayed(req: IncomingMessage, res: ServerResponse, url: URL, label: string, hub: GatewayHub): Promise<void> {
     const method = req.method ?? 'GET'
     if (method === 'GET') return void res.writeHead(405, { allow: 'POST, DELETE' }).end()
+    let held: HeldAnswer | undefined
     try {
       const body = method === 'POST' ? (await readBody(req)).toString('utf8') : undefined
+      held = new HeldAnswer(req, res, body, this.pingMs)
       const headers = Object.fromEntries(FORWARD.flatMap((name) => (typeof req.headers[name] === 'string' ? [[name, req.headers[name]]] : [])))
       const answer = await hub.relay({ path: `${url.pathname}${url.search}`, method, headers, ...(body === undefined ? {} : { body }) })
       if (answer !== undefined) {
         const back = Object.fromEntries(Object.entries(answer.headers).filter(([name]) => BACK.includes(name.toLowerCase())))
-        return void res.writeHead(answer.status, back).end(answer.body)
+        return held.end(answer.status, back, answer.body)
       }
       const replies = body === undefined ? undefined : awayReplies(body)
-      if (replies === undefined) return void res.writeHead(503).end()
-      if (replies.length === 0) return void res.writeHead(202).end()
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(replies.length === 1 && !body!.trimStart().startsWith('[') ? replies[0] : replies))
+      if (replies === undefined) return held.end(503)
+      if (replies.length === 0) return held.end(202)
+      held.end(200, JSON_TYPE, JSON.stringify(replies.length === 1 && !body!.trimStart().startsWith('[') ? replies[0] : replies))
     } catch (error) {
       this.deps.log(`mcp gateway: ${label} through the hub: ${errorReason(error)}`)
-      if (!res.headersSent) res.writeHead(502)
-      res.end()
+      if (held === undefined) res.writeHead(502).end()
+      else held.end(502)
     }
   }
 
-  /** Streamable HTTP with JSON replies only: no stream to open (GET) and no MCP session to end (DELETE). */
+  /** Streamable HTTP with no stream to open (GET) and no MCP session to end (DELETE); a held call's answer is a stream (`HeldAnswer`). */
   private async local(req: IncomingMessage, res: ServerResponse, server: LocalMcp, scope: TasksScope): Promise<void> {
     if (req.method !== 'POST') return void res.writeHead(405, { allow: 'POST' }).end()
     let parsed: unknown
@@ -364,6 +353,7 @@ export class McpGateway {
     }
     const batch = Array.isArray(parsed)
     const messages = (batch ? (parsed as unknown[]) : [parsed]).filter((each): each is Record<string, unknown> => typeof each === 'object' && each !== null)
+    const held = new HeldAnswer(req, res, parsed, this.pingMs)
     const replies: Record<string, unknown>[] = []
     try {
       for (const message of messages) {
@@ -372,11 +362,10 @@ export class McpGateway {
       }
     } catch (error) {
       this.deps.log(`mcp gateway: tasks: ${errorReason(error)}`)
-      if (!res.headersSent) res.writeHead(500)
-      return void res.end()
+      return held.end(500)
     }
-    if (replies.length === 0) return void res.writeHead(202).end()
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(batch ? replies : replies[0]))
+    if (replies.length === 0) return held.end(202)
+    held.end(200, JSON_TYPE, JSON.stringify(batch ? replies : replies[0]))
   }
 
   /** One process per server and its settings: another value of a setting is another process. */
@@ -480,35 +469,25 @@ export class McpGateway {
       this.bridges.set(session, bridge)
       res.setHeader('mcp-session-id', session)
     }
-    const replies = await bridge.send(messages)
+    const held = new HeldAnswer(req, res, body, this.pingMs)
+    let replies: unknown[]
+    try {
+      replies = await bridge.send(messages)
+    } catch (error) {
+      held.end(502)
+      throw error
+    }
     if (replies.length === 0) {
-      res.writeHead(202).end()
+      held.end(202)
       return false
     }
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(body) ? replies : replies[0]))
+    held.end(200, JSON_TYPE, JSON.stringify(Array.isArray(body) ? replies : replies[0]))
     return true
   }
-}
 
-/**
- * Stops a server process and resolves once it has exited: SIGTERM, SIGKILL after the grace, and no longer than a
- * second after that. Under systemd (`KillMode=process`) a child still alive when node exits outlives the unit (BTN-723).
- */
-export function stopProcess(child: ChildProcess, graceMs = STOP_GRACE_MS): Promise<void> {
-  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
-  return new Promise((resolve) => {
-    let timer: NodeJS.Timeout | undefined
-    const done = () => {
-      clearTimeout(timer)
-      resolve()
-    }
-    child.once('exit', done)
-    child.kill('SIGTERM')
-    timer = setTimeout(() => {
-      child.kill('SIGKILL')
-      timer = setTimeout(done, KILL_WAIT_MS)
-    }, graceMs)
-  })
+  private get pingMs(): number {
+    return this.deps.bridgeTiming?.pingMs ?? STREAM_PING_MS
+  }
 }
 
 class SharedServer {
@@ -547,115 +526,6 @@ class SharedServer {
   touch(): void {
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.child.kill(), IDLE_MS).unref()
-  }
-}
-
-/** A stdio server for one MCP session: JSON lines to and from its process, its replies matched to requests by id. */
-class Bridge {
-  private buffer = ''
-  private readonly waiting = new Map<string, (reply: unknown) => void>()
-  private readonly streams = new Set<ServerResponse>()
-  private disarm: (() => void) | undefined
-  private ping: NodeJS.Timeout | undefined
-  private exited: Promise<void> | undefined
-  /** Why the process failed, such as a spawn ENOENT: the request gets it instead of a bare "the server exited". */
-  private failure: Error | undefined
-
-  constructor(
-    private readonly child: ChildProcess,
-    private readonly gone: () => void,
-    private readonly timing: BridgeTiming,
-  ) {
-    child.stdout?.on('data', (chunk: Buffer) => this.read(chunk.toString('utf8')))
-    child.on('exit', () => this.close())
-    child.on('error', (error) => {
-      this.failure ??= error
-      void this.close()
-    })
-    child.stdin?.on('error', () => this.close())
-    this.touch()
-  }
-
-  async send(messages: Record<string, unknown>[]): Promise<unknown[]> {
-    if (this.exited !== undefined) throw this.failure ?? new Error('the server exited')
-    this.touch()
-    const replies = messages
-      .filter((each) => typeof each?.method === 'string' && each.id !== undefined && each.id !== null)
-      .map(
-        (each) =>
-          new Promise<unknown>((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error(`no reply to ${String(each.method)}`)), REQUEST_TIMEOUT_MS)
-            this.waiting.set(JSON.stringify(each.id), (reply) => {
-              clearTimeout(timer)
-              if (reply === undefined) reject(this.failure ?? new Error('the server exited'))
-              else resolve(reply)
-            })
-          }),
-      )
-    for (const each of messages) this.child.stdin?.write(`${JSON.stringify(each)}\n`)
-    return Promise.all(replies)
-  }
-
-  /**
-   * Messages of the server that answer no request go to the session's GET stream. An open stream is a live session: the
-   * bridge does not close idle while one is open, and each gets a keep-alive comment so the client does not cut it.
-   */
-  stream(res: ServerResponse): void {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
-    res.flushHeaders()
-    this.streams.add(res)
-    this.disarm?.()
-    this.ping ??= setInterval(() => {
-      for (const each of this.streams) each.write(': keep-alive\n\n')
-    }, this.timing.pingMs).unref()
-    res.on('close', () => {
-      this.streams.delete(res)
-      if (this.streams.size > 0) return
-      clearInterval(this.ping)
-      this.ping = undefined
-      if (this.exited === undefined) this.touch()
-    })
-  }
-
-  close(): Promise<void> {
-    if (this.exited !== undefined) return this.exited
-    this.exited = stopProcess(this.child)
-    this.disarm?.()
-    clearInterval(this.ping)
-    for (const reply of this.waiting.values()) reply(undefined)
-    this.waiting.clear()
-    for (const each of this.streams) each.end()
-    this.gone()
-    return this.exited
-  }
-
-  private read(text: string): void {
-    this.buffer += text
-    let end: number
-    while ((end = this.buffer.indexOf('\n')) >= 0) {
-      const line = this.buffer.slice(0, end).trim()
-      this.buffer = this.buffer.slice(end + 1)
-      if (line === '') continue
-      let message: Record<string, unknown>
-      try {
-        message = JSON.parse(line) as Record<string, unknown>
-      } catch {
-        continue
-      }
-      const key = message.method === undefined && message.id !== undefined ? JSON.stringify(message.id) : undefined
-      const reply = key === undefined ? undefined : this.waiting.get(key)
-      if (reply !== undefined) {
-        this.waiting.delete(key!)
-        reply(message)
-      } else for (const each of this.streams) each.write(`event: message\ndata: ${line}\n\n`)
-    }
-  }
-
-  private touch(): void {
-    this.disarm?.()
-    this.disarm = undefined
-    if (this.streams.size > 0) return
-    this.disarm = (this.timing.armIdle ?? armTimer)(() => void this.close(), this.timing.idleMs)
   }
 }
 

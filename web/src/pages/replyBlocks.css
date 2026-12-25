@@ -39,6 +39,15 @@
     border-color var(--motion-fast);
 }
 
+/* The file's name and lines, then the words: room for both (BTN-2385). */
+.chat__reply--file {
+  max-width: min(320px, 100%);
+}
+
+.chat__reply--file .quote-from__name {
+  max-width: 140px;
+}
+
 .chat__reply--open {
   border-color: var(--accent);
 }
@@ -112,6 +121,26 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+}
+
+/* The moment of a video, beside its name. */
+.reply-editor__moment {
+  flex: none;
+  color: var(--fg-muted);
+  font: var(--text-12)/1.55 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat__reply-quote .reply-editor__moment {
+  margin-left: var(--space-8);
+}
+
+/* The piece of a picture a remark is to. */
+.chat__reply-piece {
+  flex: none;
+  max-width: 34px;
+  max-height: 20px;
+  border-radius: var(--radius-small);
 }
 
 /* The files under the blocks give up the box's top edge to them. */
@@ -237,10 +266,12 @@
   }
 }
 
-::highlight(reply-quote) {
+::highlight(reply-quote),
+::highlight(file-quote) {
   background-color: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-::highlight(reply-quote-active) {
+::highlight(reply-quote-active),
+::highlight(file-quote-active) {
   background-color: color-mix(in srgb, var(--accent) 44%, transparent);
 }

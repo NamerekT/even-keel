@@ -1,17 +1,19 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BuiltinStore } from '../builtin/store.js'
 import type { StepJob } from '../jobs/model.js'
+import type { ProjectPool } from '../link/view.js'
 import { commitAndMerge } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
+import { isTrusted } from '../projects/check.js'
 import { scaled } from '../../test/slow-runner.js'
 
 const TASKS = 'tasks@even-keel'
 
-/** A project the wizard makes on its main machine elsewhere, a new folder without a remote: the hub has none (BTN-2091). */
+/** A project the wizard makes on its main machine elsewhere, its folder without a remote: the hub has none (BTN-2091). */
 describe("a project whose main machine is a machine elsewhere", { timeout: scaled(240_000) }, () => {
   let run: Harness
   let elsewhere: Elsewhere
@@ -28,18 +30,24 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
 
   const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' }).toString().trim()
 
-  it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {
-    const solo = join(elsewhere.root, 'solo')
+  /** The bench with the machine joined and `solo` of its folder of projects made the project SOLO: the machine and the job, done or failed. */
+  async function added(solo: string, prepared?: () => void): Promise<{ machine: string; job: StepJob }> {
     run.forge = true
     run.project.tracker = 'builtin'
-    run.agent.script('SOLO-1', commitAndMerge('SOLO-1.txt'))
-    await run.start(() => elsewhere.prepare())
+    await run.start(() => {
+      elsewhere.prepare()
+      prepared?.()
+    })
     run.checkouts.push(solo)
     // The tasks package on the hub, so that the new project's packages step finds it installed.
     await run.post('packages/plugin', { plugin: 'tasks', marketplace: 'even-keel', project: PROJECT_ID })
     await run.until(() => run.service.packages.view().packages.some((each) => each.name === TASKS && each.installed), 'the tasks package installed on the hub')
     const machine = await elsewhere.join()
+    return { machine, job: await addSolo(solo, machine) }
+  }
 
+  /** The wizard's job that makes `solo` on the machine the project SOLO, done or failed. */
+  async function addSolo(solo: string, machine: string): Promise<StepJob> {
     await run.post('project/add', {
       repo: '', target: solo, branch: '', key: 'SOLO', name: 'Solo', tracker: 'builtin', trackerProject: '',
       profile: null, slot: 0, milestones: [], provider: null, main: machine, here: false,
@@ -49,8 +57,35 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
       job = run.service.getState().jobs?.find((each) => each.kind === 'project' && each.subject === solo)
       return job !== undefined && (job.done || job.failure !== null)
     }, `the project's job: ${JSON.stringify(job)}`, { step: 500, limitMs: 3 * 60_000 })
+    return job!
+  }
+
+  it('takes a repository already there that Claude Code does not trust yet, and marks it (BTN-2438)', async () => {
+    const solo = join(elsewhere.root, 'solo')
+    const { machine, job } = await added(solo, () => {
+      execFileSync('git', ['init', '-q', '-b', 'main', solo], { stdio: 'pipe' })
+      git(solo, 'commit', '-q', '--allow-empty', '-m', 'first')
+    })
     expect(job).toMatchObject({ done: true, failure: null })
-    expect(job!.steps[0]?.id).toBe(`machine-init@${machine}`)
+    expect(job.steps[0]?.id).toBe('project')
+    expect(job.steps.find((step) => step.id === `machine-enable@${machine}`)?.state).toBe('done')
+    expect(elsewhere.context.claudeConfigs().map((file) => isTrusted(JSON.parse(readFileSync(file, 'utf8')), solo))).not.toContain(false)
+
+    // Removed, the project no longer takes the folder: it is added again as a new one (BTN-2410).
+    const projects = () => Object.entries(run.service.configStore.current.keys).filter(([, key]) => key === 'SOLO').map(([project]) => project)
+    const [removed] = projects()
+    await run.post('project/remove', { project: removed })
+    await run.until(() => !run.service.getState().jobs?.some((each) => each.subject === solo), 'the job gone with its project')
+    expect(await addSolo(solo, machine)).toMatchObject({ done: true, failure: null })
+    expect(projects()).toEqual([expect.not.stringMatching(removed!)])
+  })
+
+  it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {
+    const solo = join(elsewhere.root, 'solo')
+    run.agent.script('SOLO-1', commitAndMerge('SOLO-1.txt'))
+    const { machine, job } = await added(solo)
+    expect(job).toMatchObject({ done: true, failure: null })
+    expect(job.steps[0]?.id).toBe(`machine-init@${machine}`)
 
     const project = Object.entries(run.service.configStore.current.keys).find(([, key]) => key === 'SOLO')![0]
     const hubFolder = run.service.configStore.current.projects[project]!
@@ -78,5 +113,36 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     await run.until(() => git(solo, 'worktree', 'list').split('\n').length === 1, `the worktree removed: ${git(solo, 'worktree', 'list')}`, { limitMs: 5 * 60_000 })
     expect(lane()?.error ?? null).toBeNull()
     expect(run.log.join('\n')).not.toMatch(/chain: \S+ paused/)
+
+    // The hub has no folder of it (BTN-2466): it is not turned on, its settings name the machine's folder, git is not asked.
+    const own = run.service.machineLink.own()
+    const pool = () => run.answer<ProjectPool>('machines/pool', { project })
+    const name = (await pool()).machines.find((each) => each.id === machine)!.name
+    expect((await pool()).home).toEqual({ id: machine, name, folder: solo })
+    expect(await run.refused('machines/enable', { project, machine: own, enabled: true })).toEqual({ code: 'pool.addRemoteFirst', params: { name, repo: hubFolder } })
+    expect((await pool()).machines.find((each) => each.id === own)?.enabled).toBe(false)
+    expect(await run.answer('project/branches', { project })).toBeNull()
+    expect(run.log.join('\n')).not.toMatch(/were not read/)
+
+    // Another main branch moves the machine's folder alone (BTN-2468), saved in the settings or taken from the folder.
+    const form = () => run.service.configStore.view().projects[project]!
+    const save = (branch: string) => ({ project, ...form(), branch, base: form() })
+    expect(await run.refused('project/settings', save('bad..name'))).toMatchObject({ code: 'config.branch' })
+    await run.post('project/settings', save('next'))
+    expect(form().branch).toBe('next')
+    expect(git(solo, 'symbolic-ref', '--short', 'HEAD')).toBe('next')
+    git(solo, 'switch', '-q', 'main')
+    const drift = () => run.service.getState().machineDrift?.[project]?.[machine]
+    await run.until(() => drift()?.current === 'main', `the machine's folder off the branch: ${JSON.stringify(drift())}`)
+    await run.post('project/branch/adopt', { project, machine })
+    expect(form().branch).toBe('main')
+    expect(git(solo, 'symbolic-ref', '--short', 'HEAD')).toBe('main')
+    expect(existsSync(hubFolder)).toBe(false)
+
+    // A clone made in its place is a folder of the hub's like any other.
+    git(elsewhere.root, 'clone', '-q', solo, hubFolder)
+    expect((await pool()).home).toBeUndefined()
+    await run.post('machines/enable', { project, machine: own, enabled: true })
+    expect(await run.answer('project/branches', { project })).toMatchObject({ current: 'main' })
   })
 })

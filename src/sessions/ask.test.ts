@@ -145,6 +145,18 @@ describe('replyParts', () => {
     expect(replyParts('- "Which color?" → Blue', null)).toEqual({ answers: {}, text: '- "Which color?" → Blue', files: [] })
   })
 
+  // BTN-2384: a pasted answer is the person's text, not an answer they gave.
+  it.each([
+    ['an answered one', { 'Which color?': 'Blue' }],
+    ['no answered one', {}],
+  ])('keeps pasted answer lines in the words beside %s', (_name, answers) => {
+    const text = '- "Which color?" → Red\n- "Which sizes?" → S'
+    for (const [ask, known] of [[ASK, ASK], [{ ...ASK, unsaved: true as const }, null]]) {
+      const prompt = replyPrompt({ from: 'page', answers, text, files: [] }, ask, 'en')
+      expect(replyParts(prompt, known)).toEqual({ answers, text, files: [] })
+    }
+  })
+
   it('reads a reply prompt of the old shape, with the source and the explanations', () => {
     const page = [
       "The user's reply from the Even Keel page.",

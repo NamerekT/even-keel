@@ -140,6 +140,9 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
       return event('resetEnds', String(params.at))
     case 'eventLog.chainEnded':
       return event('queueEmpty', String(params.project))
+    // The key is the kind alone: on a phone a new day's report replaces the last one nobody opened.
+    case 'eventLog.report':
+      return event('report', String(params.kind))
     case 'eventLog.update':
       return event('update', String(params.version))
     default:

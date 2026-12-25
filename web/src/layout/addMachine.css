@@ -255,7 +255,6 @@
 /* A check's detail (git's name and e-mail) is the help mark right after its fact. */
 .add-machine__fact .help {
   margin-left: var(--space-6);
-  vertical-align: middle;
 }
 
 .add-machine__key {

@@ -236,15 +236,22 @@ export class Cleanups {
 
   /** `away` — the task's machine is off the link and the cleanup waits for it (`machinePool.finish`, BTN-1627). */
   private async cleanUp(project: string, task: string, pull?: PullCleanup): Promise<FinishOutcome | 'away'> {
+    const done = !isOwnName(task) && pull?.unmerged !== true
     let outcome: FinishOutcome
     try {
       outcome = await (pull === undefined ? this.deps.machine.finish(project, task) : this.deps.machine.finish(project, task, pull))
     } catch (error) {
       const failure = noticeOf(error)
-      if (failure.code === 'machine.away') return 'away'
+      if (failure.code === 'machine.away') {
+        if (done) this.deps.recordClosed?.(project, task, 'away')
+        return 'away'
+      }
       outcome = { warnings: [notice('cleanup.failed', {}, { cause: failure })], syncError: null }
     }
-    if (!isOwnName(task) && pull?.unmerged !== true) this.deps.archiveClosed?.(project, task)
+    if (done) {
+      this.deps.archiveClosed?.(project, task)
+      this.deps.recordClosed?.(project, task, outcome)
+    }
     return outcome
   }
 

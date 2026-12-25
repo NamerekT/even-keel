@@ -4,10 +4,11 @@ import { needsCheckedCli } from './agent/providers.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
-import { formsOf, trackerChoices, withAllowedSite, withOwnSite, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import { formsOf, trackerChoices, withAllowedSite, withOwnSite, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withReports, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
 import type { RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { NoticeKind } from './notice/kinds.js'
 import type { NotifySettings } from './notify/model.js'
+import type { ReportSettings } from './reports/model.js'
 import { idPrefixOf, parseConfig, readersOf, trackerKeysOf, type EvenKeelConfig } from './config.js'
 import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
 import type { RunProfile } from './sessions/profiles.js'
@@ -290,6 +291,11 @@ export class ConfigStore {
   /** Writes the project's "Send" of notifications (BTN-123). */
   saveNotifyProject(project: string, on: boolean): void {
     this.write(withNotifyProject(this.raw(), this.idOf(project), on))
+  }
+
+  /** Writes the project's reports (BTN-2430) whole. */
+  saveReports(project: string, settings: ReportSettings): void {
+    this.write(withReports(this.raw(), this.idOf(project), settings))
   }
 
   saveTally(mode: TallyMode): void {

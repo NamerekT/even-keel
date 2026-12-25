@@ -34,6 +34,7 @@
 }
 
 .machine-page__head .page__title {
+  display: flex;
   margin-inline-end: var(--space-4);
 }
 

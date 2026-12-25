@@ -24,6 +24,7 @@ export function sessionStatus(session: SessionView, refused = false, landing = f
   if (refused && !needsReply(session)) return say(notice('tracker.closePending', {}))
   if (landing && !needsReply(session)) return t.session.landing
   if (session.lamp === 'working' && session.background != null) return t.session.background.status
+  if (session.lamp === 'working' && session.wake !== undefined) return t.session.wakes(formatMoment(session.wake.at, new Date()))
   if (session.lamp === 'waiting' && session.apiErrorKind === 'transient') return say(notice('session.transient', {}))
   if (session.lamp === 'waiting' && session.cutOff === true) return say(notice('session.cutOffShort', {}))
   if (session.lamp === 'limit' && session.apiErrorKind === 'spend') return t.session.spendEmpty
@@ -36,13 +37,15 @@ export function lampLabel(lamp: BlockLamp, session: SessionView | null | undefin
   if (lamp === 'working' && landing && session.lamp !== 'working') return t.session.landing
   if (lamp === 'waiting' && (session.apiErrorKind === 'transient' || session.cutOff === true)) return sessionStatus(session)
   if (lamp === 'working' && session.background != null) return `${t.session.background.status}\n${backgroundTip(session.background, now)}`
+  if (lamp === 'working' && session.wake !== undefined) return sessionStatus(session)
   return undefined
 }
 
-/** The line of a card's action screen: the wait for a background command over the ended turn's last action. */
+/** The line of a card's action screen: the wait for a background command or for the session's own alarm over the ended turn's last action. */
 export function cardAction(session: SessionView): FeedLine | null {
   // A turn a restart broke off ends on a call like any turn at work: the row says why it stands (BTN-1966).
   if (session.lamp === 'waiting' && session.cutOff === true) return { at: session.lastActivityAt ?? '', kind: 'error', text: say(notice('session.cutOffShort', {})) }
+  if (session.lamp === 'working' && session.wake !== undefined) return { at: session.lastActivityAt ?? '', kind: 'text', text: t.session.chat.asleep(formatMoment(session.wake.at, new Date())) }
   if (session.lamp !== 'working' || session.background == null) return session.action
   return { at: session.lastActivityAt ?? '', kind: 'text', text: t.session.chat.background(session.background.command) }
 }

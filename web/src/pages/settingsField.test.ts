@@ -16,6 +16,8 @@ describe('fieldOf', () => {
     expect(fieldOf(notice('config.commandList', { where: 'ABC.commands.check' }), keys)).toEqual({ project: 'ABC', field: 'check' })
     expect(fieldOf(notice('config.ciWait', { where: 'ABC.ci.waitMinutes' }), keys)).toEqual({ project: 'ABC', field: 'ci' })
     expect(fieldOf(notice('config.brief', { where: 'ABC.fillMilestone' }), keys)).toEqual({ project: 'ABC', field: 'fillMilestone' })
+    expect(fieldOf(notice('config.minutes', { where: 'ABC.quietMinutes', from: 1, value: '0' }), keys)).toEqual({ project: 'ABC', field: 'quietMinutes' })
+    expect(fieldOf(notice('config.minutes', { where: 'wakeMinutes', from: 0, value: '-1' }), keys)).toEqual({ project: null, field: 'wakeMinutes' })
   })
 
   it('points a shared error at the field of the settings page', () => {

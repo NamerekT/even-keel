@@ -10,7 +10,10 @@ import type { NetworkHost, PoolTarget } from './machine-network-options.js'
 import { outsideRoots } from './machine-roots.js'
 import { afterGreenOn, settingsColumn, settingsFromColumn } from './machine-settings.js'
 
-/** The projects of the machine's pool, each with its folder there and whether the machine takes its tasks. */
+/**
+ * The projects of the machine's pool, each with its folder there and whether the machine takes its tasks. A project
+ * removed from the settings keeps its rows (`docs/machines/pool.md`, "Two tables") but holds no folder (BTN-2410).
+ */
 export async function foldersOf(host: NetworkHost, machine: string): Promise<Array<{ project: string; folder: string; enabled: boolean }>> {
   const own = machine === host.options.own()
   const root = own ? null : ((await host.options.store.machine(machine))?.about?.root ?? null)
@@ -19,7 +22,9 @@ export async function foldersOf(host: NetworkHost, machine: string): Promise<Arr
     [machine],
   )
   return rows.flatMap((row) => {
-    const folder = own ? host.options.repoOf(row.project_id) : host.folderOf(row.project_id, row.folder, root)
+    const repo = host.options.repoOf(row.project_id)
+    if (repo === undefined) return []
+    const folder = own ? repo : host.folderOf(row.project_id, row.folder, root)
     return folder === undefined ? [] : [{ project: row.project_id, folder, enabled: row.enabled }]
   })
 }
@@ -62,6 +67,7 @@ export async function pool(host: NetworkHost, project: string): Promise<ProjectP
   const settings = host.options.projectSettings?.(project)
   const folderIn = (record: MachineRecord, folder: string | null) => (record.id === own ? repo : host.folderOf(project, folder, record.about?.root ?? null) ?? null)
   const online = (record: MachineRecord) => record.id === own || host.hub.connected(record.id)
+  const home = host.homeOf(project)
   return {
     machines: rows.flatMap((row) => {
       const record = records.find((each) => each.id === row.machine_id)
@@ -83,6 +89,7 @@ export async function pool(host: NetworkHost, project: string): Promise<ProjectP
       })),
     servers: host.options.servers?.(project) ?? [],
     ...(settings !== undefined && { commands: { beforeStart: settings.beforeStart, check: settings.check, afterGreen: settings.afterGreen } }),
+    ...(home !== undefined && { home }),
   }
 }
 
@@ -146,11 +153,15 @@ export async function markAfterGreen(host: NetworkHost, project: string, machine
 
 /**
  * Turns the machine's taking of the project's tasks on or off; a task it holds goes on either way. The own machine
- * is put into the pool by this alone: its folder is the project's repository, checked when the project was added.
+ * is put into the pool by this alone: its folder is the project's repository, checked when the project was added. It is
+ * not turned on in a project it has no folder of (`homeOf`, BTN-2466).
  */
 export async function setEnabled(host: NetworkHost, project: string, machine: string, enabled: boolean): Promise<void> {
-  if (host.options.repoOf(project) === undefined) throw fail('machines.unknownProject', {})
+  const repo = host.options.repoOf(project)
+  if (repo === undefined) throw fail('machines.unknownProject', {})
   if (machine === host.options.own()) {
+    const home = enabled ? host.homeOf(project) : undefined
+    if (home !== undefined) throw fail('pool.addRemoteFirst', { name: home.name, repo })
     await host.options.db.query(
       'insert into project_machines (project_id, machine_id, enabled) values ($1, $2, $3) on conflict (project_id, machine_id) do update set enabled = $3',
       [project, machine, enabled],

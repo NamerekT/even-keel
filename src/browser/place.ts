@@ -57,6 +57,8 @@ export interface TabPlace {
   scroll: { x: number; y: number }
   page: { width: number; height: number }
   box: Box
+  /** The headings, regions and the field's label around it, outermost first; none from a machine or a draft of before BTN-2381. */
+  where?: string[]
   /** An element's selector as `tab_act` takes it; `null` — an area, or an element none was found for. */
   on: string | null
   role: string

@@ -20,6 +20,7 @@ export const fieldsEn = {
   'config.providerName': () => 'Must be text',
   'config.commandList': () => 'One command per line',
   'config.ciWait': () => 'A whole number of minutes, 0 or more, or empty',
+  'config.minutes': (p) => `A whole number of minutes from ${p.from}, not ${p.value}`,
   'config.ciKinds': (p) => `Only ${list(p.known)}`,
   'config.remoteProfiles': () => 'Pick a profile for each kind of remote',
   'config.standards': () => 'Each standard needs a document inside the repository and at least one file mask; a document only once',

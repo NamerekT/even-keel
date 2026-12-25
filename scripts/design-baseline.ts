@@ -3,11 +3,13 @@
  * (`web/src/ui/cssRules.ts`) each stylesheet of `web/src` still has, and `web/src/glue-baseline.json`, how many facts each
  * file still glues with `·` (`web/src/ui/glueRules.ts`), and `web/src/note-baseline.json`, how many notes and hints under
  * fields each file still has (`web/src/ui/noteRules.ts`), and `web/src/row-baseline.json`, how many settings each file
- * still lays out with the control at the right of the name (`web/src/ui/rowRules.ts`). The test fails when a file has
- * more and asks to run this when it has fewer.
+ * still lays out with the control at the right of the name (`web/src/ui/rowRules.ts`), and
+ * `web/src/align-baseline.json`, how many `vertical-align` each stylesheet still sets off the middle of the capitals
+ * (`web/src/ui/alignRules.ts`). The test fails when a file has more and asks to run this when it has fewer.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { alignCounts } from '../web/src/ui/alignRules.js'
 import { violationCounts } from '../web/src/ui/cssRules.js'
 import { glueCounts, glueScanned } from '../web/src/ui/glueRules.js'
 import { noteCounts, noteScanned } from '../web/src/ui/noteRules.js'
@@ -36,3 +38,7 @@ console.log(`${sum(notes)} notes under fields in ${Object.keys(notes).length} fi
 const rows = rowCounts(read(rowScanned))
 writeFileSync(join(root, 'row-baseline.json'), `${JSON.stringify(rows, null, 2)}\n`)
 console.log(`${sum(rows)} settings with the control at the right of the name in ${Object.keys(rows).length} files`)
+
+const aligned = alignCounts(read((path) => path.endsWith('.css')))
+writeFileSync(join(root, 'align-baseline.json'), `${JSON.stringify(aligned, null, 2)}\n`)
+console.log(`${sum(aligned)} vertical-align off the middle of the capitals in ${Object.keys(aligned).length} files`)

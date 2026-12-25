@@ -130,7 +130,7 @@ export function ChatStatus({ facts, scale, edits, session, starting, quiet: told
           {facts.branch !== null && (
             <span className="chat-status__branch">
               <BranchIcon />
-              <span className="chat-status__branch-name">{facts.branch}</span>
+              <span className="chat-status__branch-name cap-text">{facts.branch}</span>
             </span>
           )}
           {edits !== null && <EditSize added={edits.added} removed={edits.removed} />}
