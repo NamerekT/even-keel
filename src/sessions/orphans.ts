@@ -2,8 +2,10 @@ import { execFile } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
-import { descendants, killLeftovers, type ProcessRef } from '../claude/tree.js'
+import { descendantProcesses, killLeftovers, type ProcessRef } from '../claude/tree.js'
 import { processStartedAt } from '../codex/process.js'
+import { isLive, type AgentEntry } from './agents.js'
+import { windowsTable } from './windows-table.js'
 
 const run = promisify(execFile)
 const LIST_TIMEOUT_MS = 15_000
@@ -37,10 +39,14 @@ export function turnEnv(env: NodeJS.ProcessEnv, start: { mark?: string; env?: Re
   return { ...markedEnv(env, start.mark), ...start.env }
 }
 
-/** A process with its environment as `NAME=value` lines; `env` absent — it could not be read. */
+/**
+ * A process with its environment as `NAME=value` lines; `env` absent — it could not be read. `startedAt` only where the
+ * listing gives it (Windows, whose `env` holds the marks alone).
+ */
 export interface ProcessEnv {
   pid: number
   ppid: number
+  startedAt?: number
   command: string
   env?: string[]
 }
@@ -51,6 +57,7 @@ export interface Orphan {
   pid: number
   command: string
   session: string
+  startedAt?: number
 }
 
 /** The session of `ids` a process's environment names. */
@@ -64,24 +71,47 @@ export function markOf(env: string[], ids: ReadonlySet<string>): string | undefi
 
 /**
  * The processes marked with one of `ids` and every process under them: Chrome clears the environment of what it
- * starts, so its processes are found by a marked parent. `self` and the processes above it are never taken.
+ * starts, so its processes are found by a marked parent. `self` and the processes above it are never taken, nor is a
+ * session of `live` with what is above and under it: a daemon that a command of a gone session started carries that
+ * session's mark, and so does all it runs.
  */
-export function orphansIn(table: ProcessEnv[], ids: ReadonlySet<string>, self = process.pid): Orphan[] {
-  const parents = new Map(table.map(({ pid, ppid }) => [pid, ppid]))
+export function orphansIn(table: ProcessEnv[], ids: ReadonlySet<string>, self = process.pid, live: Iterable<number> = []): Orphan[] {
+  const byPid = new Map(table.map((each) => [each.pid, each]))
+  const rows = table.map(({ pid, ppid, startedAt }): [number, number, number?] => (startedAt === undefined ? [pid, ppid] : [pid, ppid, startedAt]))
+  const under = (pid: number) => descendantProcesses(rows, { pid }).map((each) => each.pid)
   const spared = new Set<number>()
-  for (let pid: number | undefined = self; pid !== undefined && pid > 0 && !spared.has(pid); pid = parents.get(pid)) spared.add(pid)
-  const commands = new Map(table.map(({ pid, command }) => [pid, command]))
-  const pairs = table.map(({ pid, ppid }): [number, number] => [pid, ppid])
+  const spareUp = (from: number) => {
+    const seen = new Set<number>()
+    for (let pid: number | undefined = from; pid !== undefined && pid > 0 && !seen.has(pid); pid = byPid.get(pid)?.ppid) seen.add(pid)
+    for (const pid of seen) spared.add(pid)
+  }
+  spareUp(self)
+  for (const pid of live) {
+    spareUp(pid)
+    for (const child of under(pid)) spared.add(child)
+  }
   const found = new Map<number, Orphan>()
-  for (const { pid, command, env } of table) {
+  const take = (pid: number, session: string) => {
+    if (spared.has(pid) || found.has(pid)) return
+    const { command = '?', startedAt } = byPid.get(pid) ?? {}
+    found.set(pid, { pid, command, session, ...(startedAt === undefined ? {} : { startedAt }) })
+  }
+  for (const { pid, env } of table) {
     const session = env === undefined || spared.has(pid) ? undefined : markOf(env, ids)
     if (session === undefined || found.has(pid)) continue
-    found.set(pid, { pid, command, session })
-    for (const child of descendants(pairs, pid)) {
-      if (!spared.has(child) && !found.has(child)) found.set(child, { pid: child, command: commands.get(child) ?? '?', session })
-    }
+    take(pid, session)
+    for (const child of under(pid)) take(child, session)
   }
   return [...found.values()]
+}
+
+/**
+ * The processes of the live sessions but `gone`, for `orphansIn` to spare. Only the ones Even Keel can stop: a one-off
+ * `claude -p` that a gone session's command started is its leftover, not a session of its own.
+ */
+export function livePids(agents: readonly AgentEntry[], gone: Iterable<string>): number[] {
+  const ended = new Set(gone)
+  return agents.flatMap((agent) => (isLive(agent) && agent.id !== undefined && agent.pid !== undefined && !ended.has(agent.sessionId) ? [agent.pid] : []))
 }
 
 /** The parent and the name from `/proc/<pid>/stat`, whose name is in parentheses and may hold either. */
@@ -124,8 +154,8 @@ async function darwinTable(): Promise<ProcessEnv[]> {
   return parseDarwinTable(stdout)
 }
 
-/** Windows has no plain way to read another process's environment: there the stop's own tree listing has to do. */
 function systemScan(): ProcessScan | undefined {
+  if (process.platform === 'win32') return () => windowsTable(SESSION_MARKS)
   return process.platform === 'linux' ? linuxTable : process.platform === 'darwin' ? darwinTable : undefined
 }
 
@@ -135,31 +165,46 @@ export interface OrphanOptions {
   startedAt?: (pid: number) => Promise<number | undefined>
   log?: (line: string) => void
   now?: () => number
+  /** Processes of live sessions, see `orphansIn`. */
+  live?: Iterable<number>
+  /** What the log lines begin with; none — the cleanup of the task. */
+  by?: string
 }
 
 /**
  * Kills the live processes of the given sessions of a task (BTN-1268): those the stop's tree listing misses, because
  * the session had died before the cleanup and its children went to init, or they detached themselves (`setsid`,
- * `nohup`, a double fork). Only the ids the cleanup gives are looked for, so a hand session, a live one and the
- * package gateway are never touched. Linux and macOS only, see `systemScan`.
+ * `nohup`, a double fork, a script of Git Bash). Only the ids the cleanup gives are looked for, so a hand session, a live one and the
+ * package gateway are never touched.
  */
 export async function killOrphans(ids: Iterable<string>, task: string, options: OrphanOptions = {}): Promise<void> {
-  const { scan = systemScan(), kill = killLeftovers, startedAt = processStartedAt, log = console.log, now = Date.now } = options
+  const { scan = systemScan(), kill = killLeftovers, startedAt = processStartedAt, log = console.log, now = Date.now, live = [], by = `cleanup: ${task}` } = options
   const wanted = new Set(ids)
   if (wanted.size === 0 || scan === undefined) return
   let orphans: Orphan[]
   try {
-    orphans = orphansIn(await scan(), wanted)
+    orphans = orphansIn(await scan(), wanted, process.pid, live)
   } catch (error) {
-    log(`cleanup: ${task}: looking for its sessions' orphaned processes failed: ${error instanceof Error ? error.message : String(error)}`)
+    log(`${by}: looking for its sessions' orphaned processes failed: ${error instanceof Error ? error.message : String(error)}`)
     return
   }
   if (orphans.length === 0) return
-  const starts = await Promise.all(orphans.map(({ pid }) => startedAt(pid)))
+  const starts = await Promise.all(orphans.map((each) => each.startedAt ?? startedAt(each.pid)))
   await kill(orphans.map(({ pid }, index) => ({ pid, ...(starts[index] === undefined ? {} : { startedAt: starts[index] }) })))
   orphans.forEach(({ pid, command, session }, index) => {
     const start = starts[index]
     const alive = start === undefined ? '' : `, alive ${Math.round((now() - start) / 60_000)} min`
-    log(`cleanup: ${task}: killed the orphaned process ${pid} (${command}) of the ${session.includes('/') ? 'task mark' : 'session'} ${session}${alive}`)
+    log(`${by}: killed the orphaned process ${pid} (${command}) of the ${session.includes('/') ? 'task mark' : 'session'} ${session}${alive}`)
   })
+}
+
+/**
+ * What the session `sessionId` left running once it is stopped, on Windows (BTN-2457). Git Bash starts a script, `npm`
+ * among them, through a process that exits at once, so the script and all under it have no way up to the session and
+ * the stop's own tree listing misses them. Elsewhere that listing sees such a script, and the cleanup after Done takes
+ * the rest.
+ */
+export async function killStopped(sessionId: string, live: Iterable<number>, options: OrphanOptions = {}): Promise<void> {
+  if (process.platform !== 'win32') return
+  await killOrphans([sessionId], sessionId, { live, by: `sessions: ${sessionId}`, ...options })
 }

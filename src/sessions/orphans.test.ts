@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { killOrphans, markedEnv, markOf, orphansIn, parseDarwinTable, parseLinuxStat, TASK_MARK, taskMark, turnEnv, type ProcessEnv } from './orphans.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { killOrphans, killStopped, livePids, markedEnv, markOf, orphansIn, parseDarwinTable, parseLinuxStat, TASK_MARK, taskMark, turnEnv, type ProcessEnv } from './orphans.js'
 
 const row = (pid: number, ppid: number, command: string, env?: string[]): ProcessEnv => ({ pid, ppid, command, ...(env === undefined ? {} : { env }) })
 
@@ -60,6 +60,42 @@ describe('orphansIn', () => {
     ]
     expect(orphansIn(table, new Set(['gone']), 6)).toEqual([{ pid: 7, command: 'git', session: 'gone' }])
   })
+
+  it('takes a script of Git Bash whose parent is gone from the table, with all under it (BTN-2457)', () => {
+    const table = [
+      { ...row(30, 29, 'sh.exe', ['CLAUDE_CODE_SESSION_ID=gone']), startedAt: 100 },
+      { ...row(31, 30, 'node.exe', ['CLAUDE_CODE_SESSION_ID=gone']), startedAt: 110 },
+      { ...row(32, 31, 'node.exe', []), startedAt: 120 },
+    ]
+    expect(orphansIn(table, new Set(['gone']), 999).map(({ pid }) => pid)).toEqual([30, 31, 32])
+  })
+
+  it('leaves a process older than the marked one whose pid its dead parent had: Windows keeps old parent pids', () => {
+    const table = [
+      { ...row(30, 29, 'node.exe', ['CLAUDE_CODE_SESSION_ID=gone']), startedAt: 500 },
+      { ...row(31, 30, 'explorer.exe', []), startedAt: 100 },
+      { ...row(32, 30, 'esbuild.exe', []), startedAt: 600 },
+    ]
+    expect(orphansIn(table, new Set(['gone']), 999).map(({ pid }) => pid)).toEqual([30, 32])
+  })
+
+  it('never takes another live session, the daemon above it or what it runs, when a command of the gone one started that daemon', () => {
+    const table = [
+      row(40, 1, 'claude', ['CLAUDE_CODE_SESSION_ID=gone']),
+      row(41, 40, 'claude', ['CLAUDE_CODE_SESSION_ID=gone']),
+      row(42, 41, 'mcp-server', ['CLAUDE_CODE_SESSION_ID=gone']),
+      row(43, 41, 'bash', ['CLAUDE_CODE_SESSION_ID=other']),
+      row(50, 1, 'node', ['CLAUDE_CODE_SESSION_ID=gone']),
+    ]
+    expect(orphansIn(table, new Set(['gone']), 999, [41]).map(({ pid }) => pid)).toEqual([50])
+  })
+})
+
+describe('livePids', () => {
+  it('gives the processes of the sessions Even Keel can stop, without those just stopped and a nested one-off run', () => {
+    const agent = (sessionId: string, pid?: number, id?: string) => ({ sessionId, cwd: '/repo', kind: 'background', startedAt: 0, ...(pid === undefined ? {} : { pid }), ...(id === undefined ? {} : { id }) })
+    expect(livePids([agent('gone', 1001, 'a'), agent('other', 1002, 'b'), agent('ended', undefined, 'c'), agent('nested', 1003)], ['gone'])).toEqual([1002])
+  })
 })
 
 describe('the process listings', () => {
@@ -112,5 +148,30 @@ describe('killOrphans', () => {
     const log = vi.fn()
     await killOrphans(['gone'], 'ABC-1', { scan: async () => { throw new Error('ps: not found') }, kill: vi.fn(), log })
     expect(log).toHaveBeenCalledWith("cleanup: ABC-1: looking for its sessions' orphaned processes failed: ps: not found")
+  })
+})
+
+describe('killStopped', () => {
+  const table: ProcessEnv[] = [{ ...row(30, 29, 'node.exe', ['CLAUDE_CODE_SESSION_ID=gone']), startedAt: 60_000 }]
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const on = (value: string) => Object.defineProperty(process, 'platform', { value })
+  afterEach(() => void Object.defineProperty(process, 'platform', platform))
+
+  it("kills on Windows what a stopped session's scripts left, with the creation time the listing gave", async () => {
+    on('win32')
+    const kill = vi.fn(async () => {})
+    const startedAt = vi.fn(async () => undefined)
+    const log = vi.fn()
+    await killStopped('gone', [], { scan: async () => table, kill, startedAt, log, now: () => 3 * 60_000 })
+    expect(kill).toHaveBeenCalledWith([{ pid: 30, startedAt: 60_000 }])
+    expect(startedAt).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith('sessions: gone: killed the orphaned process 30 (node.exe) of the session gone, alive 2 min')
+  })
+
+  it('leaves Linux and macOS to the tree listing the stop takes itself', async () => {
+    on('linux')
+    const scan = vi.fn(async () => table)
+    await killStopped('gone', [], { scan, kill: vi.fn(), log: vi.fn() })
+    expect(scan).not.toHaveBeenCalled()
   })
 })

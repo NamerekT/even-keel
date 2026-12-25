@@ -5,7 +5,7 @@ import { removeLeftFolder, taskPlace, type Git } from '../git/worktree.js'
 import { englishOf, notice, noticeOf, type Notice } from '../notice/notice.js'
 import { isInside } from '../paths.js'
 import { isLive, type AgentEntry } from '../sessions/agents.js'
-import { killOrphans, taskMark } from '../sessions/orphans.js'
+import { killOrphans, livePids, taskMark } from '../sessions/orphans.js'
 import { rareEvents } from '../sessions/rare.js'
 import type { MachineContext, MachineTell } from './machine-context.js'
 
@@ -35,7 +35,7 @@ export async function stopTaskSessions(
   task: string,
   count: number,
   shared = false,
-  sweep: Sweep = killOrphans,
+  sweep: Sweep = sweepOf(ctx),
 ): Promise<{ warnings: Notice[]; retrying: boolean }> {
   const own = new Set(ctx.journal.filter((entry) => entry.task === task).map((entry) => entry.sessionId))
   // A session launched just before the Done may not be listed yet (BTN-1880): it is waited for, not taken as gone.
@@ -86,6 +86,10 @@ export async function stopTaskSessions(
 /** Kills the processes the given gone sessions of a task left behind; the cleanup's default is `killOrphans`. */
 export type Sweep = (sessions: string[], task: string) => Promise<void>
 
+function sweepOf(ctx: CleanupContext): Sweep {
+  return (sessions, task) => killOrphans(sessions, task, { live: livePids(ctx.agents, sessions) })
+}
+
 /**
  * The cleanup's warnings without the worktree folder a process still holds: a session whose stop is tried again
  * (EKR-99), or one just stopped whose process or children have not let go yet (BTN-870). The folder is tried again on
@@ -106,7 +110,7 @@ export function deferLeftFolder(ctx: CleanupContext, project: string, repo: stri
  * out, and removes the folders they held (`stopTaskSessions`). What still fails once the wait is over is warned about
  * on the task, as the cleanup itself would have.
  */
-export function stopLingering(ctx: CleanupContext, git: Git = runGit, sweep: Sweep = killOrphans): Promise<void> {
+export function stopLingering(ctx: CleanupContext, git: Git = runGit, sweep: Sweep = sweepOf(ctx)): Promise<void> {
   return ctx.lingering.alone(async () => {
     for (const { task, sessionId, project } of ctx.lingering.lapsed(ctx.agents, Date.now())) {
       console.log(`cleanup: the session ${sessionId} of ${task} was never listed after its Done, taken as gone`)
