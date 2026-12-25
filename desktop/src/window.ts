@@ -6,6 +6,8 @@ import { checkHub, findHub, isAway, type Get, type HubFound } from './hub.js'
 import { defaultStrip, opensIn, siteOf, staysInWindow, stripOf, type Strip } from './rules.js'
 import { boundsOn, deviceOf, placeToKeep, type Settings, type SettingsFile } from './settings.js'
 import type { Language } from './settings.js'
+import { setupScreenOf, type SetupAct } from './setup-screen.js'
+import type { LocalSetup } from './setup.js'
 import { Stage } from './stage.js'
 import { textsOf } from './texts.js'
 
@@ -36,6 +38,8 @@ export interface AppContext {
   menu(window: AppWindow, at: { x: number; y: number }): void
   /** The hub changed: the other windows show the old one. */
   hubChanged(by: AppWindow): void
+  /** Even Keel set up on this computer; `null` — the app cannot do it on this system. */
+  setup: LocalSetup | null
 }
 
 /** A window of the app: its own page with the strip, and the hub's page in a view of its own right under it. */
@@ -132,8 +136,9 @@ export class AppWindow {
   /** The person asked for a page: in front, the hub's address with this path, or the first screen without a hub. */
   open(path = '/'): void {
     const { hub } = this.app.settings.current
-    if (hub === null) this.askAddress()
-    else this.load(new URL(path, hub).href)
+    if (hub !== null) this.load(new URL(path, hub).href)
+    else if (this.app.setup === null) this.askAddress()
+    else this.show('start')
   }
 
   bringForward(): void {
@@ -142,12 +147,39 @@ export class AppWindow {
     this.window.focus()
   }
 
-  askAddress(): void {
-    this.leave('address')
+  askAddress(address = this.app.settings.current.hub ?? ''): void {
     this.failure = null
-    this.address = this.app.settings.current.hub ?? ''
+    this.address = address
+    this.show('address')
+  }
+
+  /** The setup moved on. */
+  setupChanged(): void {
+    if (this.screen === 'setup') this.draw()
+  }
+
+  /** Even Keel set up here answers: its page, unless the person has gone to another screen meanwhile. */
+  setupReady(url: string): void {
+    if (this.screen === 'setup') void this.connect(url, false)
+  }
+
+  private show(screen: 'start' | 'setup' | 'address'): void {
+    this.leave(screen)
     this.draw()
     this.window.webContents.focus()
+  }
+
+  private setUp(act: SetupAct): void {
+    const { setup } = this.app
+    if (setup === null) return
+    if (act === 'site') return void shell.openExternal('https://nodejs.org/en/download')
+    if (act === 'hub') return this.askAddress(setup.view.at === 'machine' ? setup.view.hub : undefined)
+    if (act === 'back') return this.app.settings.current.hub === null ? this.show('start') : this.askAddress()
+    if (act === 'begin') void setup.begin()
+    if (act === 'node') void setup.installNode()
+    if (act === 'retry') void setup.retry()
+    if (act === 'open') void setup.openHub()
+    if (this.screen !== 'setup') this.show('setup')
   }
 
   handle(ask: ShellAsk): void {
@@ -158,6 +190,7 @@ export class AppWindow {
     if (ask.do === 'retry') return void this.tryAgain()
     if (ask.do === 'address') return this.askAddress()
     if (ask.do === 'cancel') return this.cancelAddress()
+    if (ask.do === 'setup') return this.setUp(ask.act)
     if (ask.do === 'connect') void this.connect(String(ask.address), ask.anyway === true)
   }
 
@@ -167,6 +200,8 @@ export class AppWindow {
     const texts = textsOf(this.app.language())
     const { failure } = this
     const version = this.app.update()
+    const { setup } = this.app
+    const { hub } = this.app.settings.current
     const state: ShellState = {
       screen: this.screen,
       strip: this.strip,
@@ -175,11 +210,18 @@ export class AppWindow {
       address: this.address,
       failure: failure === null || failure.kind === 'ok' ? null : texts.failure[failure.kind]('origin' in failure ? new URL(failure.origin).host : '', 'to' in failure ? failure.to : ''),
       anyway: failure?.kind === 'elsewhere',
-      cancel: this.view !== null || this.app.settings.current.hub !== null,
+      cancel: hub !== null ? texts.cancel : setup !== null ? texts.back : null,
+      install: hub !== null && setup !== null,
+      setup: this.screen === 'setup' && setup !== null ? setupScreenOf(setup.view, texts) : null,
+      // Only these: the rest of the setup's texts are functions, which no message carries.
+      start: {
+        startTitle: texts.setup.startTitle, startHint: texts.setup.startHint, connect: texts.setup.connect, connectHint: texts.setup.connectHint,
+        install: texts.setup.install, installHint: texts.setup.installHint,
+      },
       update: version === null ? null : texts.updateReady(version),
       texts: {
         menu: texts.menu, addressTitle: texts.addressTitle, addressHint: texts.addressHint, addressLabel: texts.addressLabel, connect: texts.connect, connecting: texts.connecting,
-        cancel: texts.cancel, openAnyway: texts.openAnyway, awayTitle: texts.awayTitle, awayHint: texts.awayHint, retry: texts.retry, otherAddress: texts.otherAddress,
+        openAnyway: texts.openAnyway, awayTitle: texts.awayTitle, awayHint: texts.awayHint, retry: texts.retry, otherAddress: texts.otherAddress,
         updateLater: texts.updateLater,
       },
     }

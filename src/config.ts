@@ -185,8 +185,6 @@ export interface Feed {
 export const RULE_KEYS = ['active', 'terminal', 'requiredLabels', 'excludedLabels', 'requiredMilestones', 'excludedMilestones'] as const
 /** Keys an older config had; the address now comes from `EVEN_KEEL_HOST` and `EVEN_KEEL_PORT`. */
 const IGNORED_KEYS = ['host', 'port'] as const
-const DEFAULT_HOST = '127.0.0.1'
-const DEFAULT_PORT = 4747
 const DEFAULT_MCP_PORT = 4748
 
 type AdapterShapes = Readonly<Record<string, Pick<TrackerAdapter, 'projectKey'>>>
@@ -658,20 +656,7 @@ export function withIds(raw: unknown, newId: () => string = randomUUID): { raw: 
   return keys.length === 0 ? { raw, keys } : { raw: { ...(raw as Record<string, unknown>), projects: filled }, keys }
 }
 
-/** Where the service listens: `EVEN_KEEL_HOST` and `EVEN_KEEL_PORT`, loopback and 4747 without them. */
-export function listenOf(env: NodeJS.ProcessEnv): { host: string; port: number } {
-  const host = env.EVEN_KEEL_HOST?.trim() || DEFAULT_HOST
-  const text = env.EVEN_KEEL_PORT?.trim() || String(DEFAULT_PORT)
-  const port = /^\d+$/.test(text) ? Number(text) : NaN
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw fail('config.port', { value: text })
-  return { host, port }
-}
-
-/** The address this machine reaches the service on: a wildcard `host` through loopback, IPv6 in brackets. */
-export function localUrlOf(listen: { host: string; port: number }): string {
-  const reach = ['', '0.0.0.0', '::'].includes(listen.host) ? '127.0.0.1' : listen.host
-  return `http://${reach.includes(':') ? `[${reach}]` : reach}:${listen.port}`
-}
+export { listenOf, localUrlOf } from './listen.js'
 
 /** The port of the MCP gateway (`src/packages/gateway.ts`), always on 127.0.0.1. */
 export function mcpPortOf(env: NodeJS.ProcessEnv): number {

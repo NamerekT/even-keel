@@ -2,6 +2,8 @@
 
 `desktop/` (BTN-2363, the frame is BTN-2362) is an Electron app around the hub's page: a window with its own strip, the hub's address, a tray icon, notifications without a push service, an installer and updates. What a person sees is in [the guide](guide/desktop.md). Only Windows is built for now; the paths, menus and keys are written for macOS and Linux as well.
 
+On its first start the app can also set an Even Keel up on the computer, Node.js included: [`desktop/setup.md`](desktop/setup.md).
+
 The person's own tabs in the chat's side panel, sites in views of the app, are in [`desktop/tabs.md`](desktop/tabs.md); a tab of a session that stands in the app, driven by the agent from any machine, in [`browser/app.md`](browser/app.md).
 
 - [The parts](#the-parts)
@@ -27,6 +29,7 @@ The folder has a `package.json` and a lock file of its own: Electron gets neithe
 | `src/updates.ts` | `electron-updater` |
 | `src/menu.ts`, `src/context-menu.ts`, `src/texts.ts` | the menus and the app's own words, English and Russian |
 | `src/shell.cts`, `assets/shell.html` | the window's own page: the strip and the screens shown while the hub's page is not there |
+| `src/here.ts`, `setup.ts`, `connection.ts`, `setup-screen.ts`, `setup-texts.ts` | [Even Keel set up from the app](desktop/setup.md#the-parts) |
 | `src/page.cts` | the preload of the hub's page: the bridge |
 | `src/site-tabs.ts`, `site-tab.ts`, `site-permissions.ts`, `site.cts`, `stage.ts`, `mark-layer.ts`, `tab-rules.ts` | [the app's own tabs](desktop/tabs.md#the-parts) |
 
