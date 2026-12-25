@@ -164,7 +164,7 @@ The app, the hub and a second machine joined to it all ran on one Windows 11 com
 
 **Check:** with the app on one computer and a session on another, ask it to open its dev server while the chat is before you, then lock the computer and ask again; move a tab of a site you are signed in to with **Open here**; leave the app overnight and ask in the morning.
 
-If it is wrong: the session's answer says where the tab is and why. Ask it to open the page on its machine: the tab is then a picture as in a browser.
+If it is wrong: the session's answer says where the tab is and why. Ask it to open the page on its machine: the tab is then shown as in a browser.
 
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
