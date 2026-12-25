@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOTE_HEAD } from "./handoff.mjs";
-import { markOf, nudge, planOf } from "./nudges.mjs";
+import { markOf, nudge, planOf, spentMarkOf } from "./nudges.mjs";
 
 const marksOf = (plan, sizes) => sizes.map((size) => markOf(size, plan));
 
@@ -16,12 +16,15 @@ describe("planOf", () => {
       handoffs: 0,
       held: false,
       off: false,
+      spentStep: 2_000_000,
+      spentLimit: null,
+      spentFloor: 0,
     });
   });
 
   it("is off when Even Keel says handoffs by context are off", () => {
     expect(planOf({}, { first: 187_000, source: "off", handoffs: 0 })).toMatchObject({ off: true });
-    expect(planOf({ CHECKPOINT_FIRST_TOKENS: "120000" }, { first: 187_000, source: "calibrated", handoffs: 0 }).off).toBe(false);
+    expect(planOf({ CHECKPOINT_FIRST_TOKENS: "120000" }, { first: 187_000, source: "spent", handoffs: 0 }).off).toBe(false);
   });
 
   it("takes thresholds from the environment and ignores what is not a positive number", () => {
@@ -29,20 +32,20 @@ describe("planOf", () => {
     expect(planOf(env, null)).toMatchObject({ first: 120_000, step: 50_000, hard: 300_000, maxHandoffs: 5 });
   });
 
-  it("takes a calibrated or pinned threshold from Even Keel over the environment", () => {
+  it("takes the context ceiling or a pinned threshold from Even Keel over the environment", () => {
     const env = { CHECKPOINT_FIRST_TOKENS: "120000" };
-    expect(planOf(env, { first: 187_000, source: "calibrated", handoffs: 1 })).toMatchObject({ first: 187_000, handoffs: 1, held: false });
+    expect(planOf(env, { first: 187_000, source: "spent", handoffs: 1 })).toMatchObject({ first: 187_000, handoffs: 1, held: false });
     expect(planOf(env, { first: 160_000, source: "config", handoffs: 0 }).first).toBe(160_000);
   });
 
   it("keeps its own threshold when Even Keel has only the default", () => {
     expect(planOf({ CHECKPOINT_FIRST_TOKENS: "120000" }, { first: 200_000, source: "default", handoffs: 0 }).first).toBe(120_000);
-    expect(planOf({}, { first: "many", source: "calibrated", handoffs: 0 }).first).toBe(200_000);
+    expect(planOf({}, { first: "many", source: "spent", handoffs: 0 }).first).toBe(200_000);
   });
 
   it("holds the nudges until the hard threshold once the task has had its handoffs", () => {
-    expect(planOf({}, { first: 187_000, source: "calibrated", handoffs: 2 })).toMatchObject({ first: 187_000, held: false });
-    expect(planOf({}, { first: 187_000, source: "calibrated", handoffs: 3 })).toMatchObject({ first: 300_000, handoffs: 3, held: true });
+    expect(planOf({}, { first: 187_000, source: "spent", handoffs: 2 })).toMatchObject({ first: 187_000, held: false });
+    expect(planOf({}, { first: 187_000, source: "spent", handoffs: 3 })).toMatchObject({ first: 300_000, handoffs: 3, held: true });
     expect(planOf({ CHECKPOINT_MAX_HANDOFFS: "1" }, { first: 200_000, source: "default", handoffs: 1 })).toMatchObject({ first: 300_000, held: true });
   });
 
@@ -68,13 +71,13 @@ describe("markOf", () => {
   });
 
   it("skips a step that lands right before the late threshold", () => {
-    const plan = planOf({}, { first: 193_000, source: "calibrated", handoffs: 0 });
+    const plan = planOf({}, { first: 193_000, source: "spent", handoffs: 0 });
     expect(marksOf(plan, [193_000, 243_000, 249_999, 250_000])).toEqual([193_000, 193_000, 193_000, 250_000]);
     expect(markOf(240_000, planOf({ CHECKPOINT_FIRST_TOKENS: "240000" }, null))).toBe(240_000);
   });
 
   it("is silent below the hard threshold for a held task", () => {
-    const plan = planOf({}, { first: 187_000, source: "calibrated", handoffs: 3 });
+    const plan = planOf({}, { first: 187_000, source: "spent", handoffs: 3 });
     expect(marksOf(plan, [250_000, 299_999, 300_000, 330_000])).toEqual([0, 0, 300_000, 325_000]);
   });
 
@@ -100,7 +103,62 @@ describe("markOf", () => {
   });
 });
 
+describe("spentMarkOf", () => {
+  const answer = { first: 288_000, source: "spent", late: 323_000, hard: 323_000, spentLimit: 8_000_000, spentFloor: 150_000, handoffs: 0 };
+
+  /** The first request a nudge falls on, its context and what the session has spent, for a context growing by `step`. */
+  const firstNudge = (step, plan = planOf({}, answer), base = 80_000) => {
+    let spent = 0;
+    for (let request = 1, context = base; context < 2_000_000; request++, context += step) {
+      spent += context;
+      if (spentMarkOf(spent, context, plan) > 0 || markOf(context, plan) > 0) return { request, context, spent };
+    }
+    return null;
+  };
+
+  it("asks a context growing by small steps at 8M spent, long before its ceiling", () => {
+    const { context, spent } = firstNudge(2_000);
+    expect(spent).toBeGreaterThanOrEqual(8_000_000);
+    expect(spent).toBeLessThan(8_300_000);
+    expect(context).toBeLessThan(220_000);
+  });
+
+  it("lets a context growing by large steps go up to the ceiling of its window", () => {
+    const { context, spent } = firstNudge(15_000);
+    expect(context).toBeGreaterThanOrEqual(288_000);
+    expect(context).toBeLessThan(288_000 + 15_000);
+    expect(spent).toBeLessThan(8_000_000);
+  });
+
+  it("does not ask a session of a small context, however much it has spent", () => {
+    const plan = planOf({}, answer);
+    expect(spentMarkOf(30_000_000, 149_999, plan)).toBe(0);
+    expect(spentMarkOf(30_000_000, 150_000, plan)).toBe(30_000_000);
+  });
+
+  it("asks again every 2M, or the step of the environment", () => {
+    const marks = (plan) => [7_999_999, 8_000_000, 9_999_999, 10_000_000, 12_500_000].map((spent) => spentMarkOf(spent, 200_000, plan));
+    expect(marks(planOf({}, answer))).toEqual([0, 8_000_000, 8_000_000, 10_000_000, 12_000_000]);
+    expect(marks(planOf({ CHECKPOINT_SPENT_STEP_TOKENS: "4000000" }, answer))).toEqual([0, 8_000_000, 8_000_000, 8_000_000, 12_000_000]);
+  });
+
+  it("is silent for a pinned threshold, a held task, handoffs off, an unknown sum and an older Even Keel", () => {
+    const pinned = { first: 250_000, source: "config", late: null, hard: null, spent: 20_000_000, spentLimit: null, spentFloor: null, handoffs: 0 };
+    expect(spentMarkOf(20_000_000, 240_000, planOf({}, pinned))).toBe(0);
+    expect(spentMarkOf(20_000_000, 240_000, planOf({}, { ...answer, handoffs: 3 }))).toBe(0);
+    expect(spentMarkOf(20_000_000, 240_000, planOf({}, { ...answer, source: "off" }))).toBe(0);
+    expect(spentMarkOf(null, 240_000, planOf({}, answer))).toBe(0);
+    expect(spentMarkOf(undefined, 240_000, planOf({}, { first: 187_000, source: "calibrated", handoffs: 0 }))).toBe(0);
+  });
+});
+
 describe("nudge", () => {
+  it("names what the session has read when that is why it asks", () => {
+    const plan = planOf({}, { first: 288_000, source: "spent", spentLimit: 8_000_000, spentFloor: 150_000, handoffs: 0 });
+    expect(nudge(201_400, 0, plan, 8_260_000)).toMatch(/^Context is now ~201k tokens, and every further turn re-reads all of it: ~8\.3M tokens read in this session so far\. If the code/);
+    expect(nudge(201_400, 0, planOf({}, null), null)).toMatch(/^Context is now ~201k tokens, and every further turn re-reads all of it\. If the code/);
+  });
+
   it("lets the session pick the moment the first time and not after", () => {
     const plan = planOf({}, null);
     expect(nudge(201_400, 0, plan)).toMatch(/^Context is now ~201k tokens.*checkpoint at the next stable point instead\.$/s);
@@ -108,7 +166,7 @@ describe("nudge", () => {
   });
 
   it("tells a held task why it was not asked earlier", () => {
-    const plan = planOf({}, { first: 187_000, source: "calibrated", handoffs: 4 });
+    const plan = planOf({}, { first: 187_000, source: "spent", handoffs: 4 });
     const text = nudge(300_500, 0, plan);
     expect(text).toMatch(/already been handed over 4 times/);
     expect(text).not.toMatch(/next stable point/);

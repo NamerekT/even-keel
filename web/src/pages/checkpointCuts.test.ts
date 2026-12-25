@@ -14,9 +14,13 @@ describe('checkpointCuts', () => {
     expect(checkpointCuts(250_000, { first: 65, late: 80, hard: 90 })).toEqual({ shareFirst: null, shareLate: 173_000, shareHard: 173_000 })
   })
 
-  it('says nothing where a threshold of the plugin or of the calibration comes first anyway', () => {
-    expect(checkpointCuts(400_000, { first: 90, late: 92, hard: 95 })).toEqual(none)
+  it("says nothing where the plugin's own late and hard thresholds come first anyway", () => {
+    expect(checkpointCuts(400_000, shares)).toEqual(none)
     expect(checkpointCuts(1_000_000, shares)).toEqual(none)
+  })
+
+  it('names the first threshold on a large window too: it has no context size of its own to come before (BTN-2436)', () => {
+    expect(checkpointCuts(400_000, { first: 90, late: 92, hard: 95 })).toEqual({ ...none, shareFirst: 323_000 })
   })
 
   it('says nothing while the window or a share is not known', () => {

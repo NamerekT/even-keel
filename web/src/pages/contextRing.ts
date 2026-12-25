@@ -20,7 +20,17 @@ export function ringFacts(tokens: number, window: number | null, scale: ContextS
   return { tokens, window, percent, level, mark }
 }
 
-/** The context size the agent-bridge hook first asks the session for a handoff at; `null` — it asks at none. */
-export function checkpointMark(found: SessionCheckpoint | null): number | null {
-  return found === null || found.source === 'off' ? null : found.first
+/** When the agent-bridge hook first asks the session for a handoff. */
+export interface HandoffAsk {
+  /** At this context size, whatever the session has spent. */
+  context: number
+  /** Before it, once the session has read `limit` tokens in all; `null` — by the context alone. */
+  spent: { now: number; limit: number } | null
+}
+
+/** `null` — it asks at no size: the project's handoffs are off, or the chain did not start the session. */
+export function handoffAsk(found: SessionCheckpoint | null): HandoffAsk | null {
+  if (found === null || found.source === 'off') return null
+  const { first, spent, spentLimit } = found
+  return { context: first, spent: spent === null || spentLimit === null ? null : { now: spent, limit: spentLimit } }
 }

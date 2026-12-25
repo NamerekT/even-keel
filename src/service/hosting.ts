@@ -71,7 +71,7 @@ import { LiveDictations } from '../dictation/live.js'
 import { DictationSetup } from '../dictation/setup.js'
 import { Dictation } from '../dictation/transcribe.js'
 import { createMenuSource } from '../sessions/menuSource.js'
-import { withinWindow } from '../stats/checkpoint.js'
+import { sessionThreshold } from '../stats/checkpoint.js'
 import { taskCheckpoint } from '../stats/task-checkpoint.js'
 import { setStateValue } from '../storage/service-state.js'
 import { checkServer, serverValues } from '../stats/connect.js'
@@ -737,14 +737,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return undefined
       const view = ctx.machineLink.sessions.sessions().find((each) => each.sessionId === sessionId)
-      const { context, compactAt } = await transcripts.context(sessionId)
+      const { context, compactAt, spent = null } = await transcripts.context(sessionId)
       const window = view?.contextWindow ?? null
       const task = ctx.tasksByProject.get(run.project)?.find((each) => each.id === run.task)
       const pinned = taskCheckpoint(ctx.pinnedCheckpoint(run.project), task?.labels)
-      const { first, source } = await ctx.stats.checkpoint(ctx.configStore.current.keys[run.project] ?? run.project, pinned)
       const settings = ctx.configStore.current.settings[run.project]
       const shares = settings?.checkpointShares ?? ctx.configStore.current.stats.checkpointShares
-      const threshold = withinWindow({ first, source }, window, shares, view?.agent ?? null, compactAt)
+      const threshold = sessionThreshold({ pinned, spent, window, shares, agent: view?.agent ?? null, compactAt })
       const off = !(settings?.contextHandoffs ?? ctx.configStore.current.contextHandoffs)
       const note = taskNoteOf(ctx.configStore.current, ctx.packages, run.project, run.task)
       return { ...run, ...threshold, ...(off ? { source: 'off' as const } : {}), context, note }

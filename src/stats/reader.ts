@@ -4,7 +4,7 @@ import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
 import { SharesRefresh, type SharesRefreshOptions } from './shares-refresh.js'
-import { checkpointThreshold, type CheckpointMeasure, type CheckpointThreshold } from './checkpoint.js'
+import { checkpointThreshold, type CheckpointThreshold } from './checkpoint.js'
 import { folderGroups, placeKey, repoTail } from './model.js'
 import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } from './reader-maps.js'
 import type { ArchivedRow } from '../logbook/archive.js'
@@ -22,8 +22,6 @@ import type { CompareQuery, CompareSettings, RuleDiffFile, RulesQuery, StatsComp
 const CACHE_MS = 60_000
 /** How long the stored attribution's mark is trusted before it is read again (BTN-2039). */
 const MARK_MS = 10_000
-/** How long the hook's checkpoint waits for Tally before it answers with the last measures read (BTN-1634). */
-export const CHECKPOINT_WAIT_MS = 300
 /** An error is kept only this long: a queue that overflowed once must not show the page a refusal for a minute. */
 const ERROR_CACHE_MS = 5_000
 const TOP_STUCK = 20
@@ -339,78 +337,6 @@ const TASK_COMPONENT = `select component from tasks where task = $1::text`
 
 const ARCHIVED = `select l.at, r.raw from lines l join line_raws r on r.uuid = l.uuid where l.session_id = $1::text order by l.at`
 
-// $1 project keys. Requests are those of the main thread, numbered within the session; a successor is a
-// session started from a checkpoint note. The note is whatever a session spent from writing it to its end,
-// the recovery is what a successor spent before its first edit. A note is a write of the note file or a call of the
-// tasks server's handoff_write under any agent name of it (BTN-1240), as `isKept` in src/sessions/note.ts, or a text
-// that is a note (BTN-2124): `note` of its block in `session_activity`, set by the collector through `messageNoteOf`, or,
-// in a row kept before it did (BTN-2180), the head at the start of the text, which is flattened to one line there.
-const CHECKPOINT = `
-with own as (
-  select s.session_id, coalesce(s.launch_reason = 'checkpoint', false) as handed, split_part(st.task, '-', 1) as key
-  from sessions s
-  join session_tasks st on st.session_id = s.session_id
-  where split_part(st.task, '-', 1) = any($1::text[])
-), reqs as (
-  select c.session_id, c.message_id, c.cost, c.price_model,
-    c.input + c.cache_write_5m + c.cache_write_1h + c.cache_read as ctx,
-    row_number() over (partition by c.session_id order by c.at, c.message_id) as n
-  from message_costs_stored c
-  join own o on o.session_id = c.session_id
-  where c.agent_id is null and c.entrypoint is distinct from 'tally-classify'
-), marks as (
-  select r.session_id,
-    min(r.n) filter (where not t.kept and t.brief not like '%.temp/handoff%.md') as edit_n,
-    min(r.n) filter (where t.kept or t.brief like '%.temp/handoff%.md') as note_n
-  from (
-    select message_id, name, brief, name ~'(^|[_.])handoff_write$' as kept from tool_calls
-  ) t
-  join reqs r on r.message_id = t.message_id
-  where t.kept or t.name in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
-  group by r.session_id
-), said as (
-  select r.session_id, min(r.n) as note_n
-  from session_activity a
-  join reqs r on r.session_id = a.session_id and r.message_id = a.event->'message'->>'id'
-  where a.event->>'type' = 'assistant' and jsonb_typeof(a.event->'message'->'content') = 'array'
-    and exists (
-      select 1 from jsonb_array_elements(a.event->'message'->'content') b
-      where b->>'type' = 'text'
-        and (b->>'note' = 'true' or b->>'text' ~* '^(status:.*?)?(#{1,6} ?|[*_]{1,3})Handoff note([^a-z]|$)')
-    )
-  group by r.session_id
-), per as (
-  select o.session_id, o.key, o.handed,
-    max(r.ctx) as peak,
-    max(r.ctx) filter (where r.n = 15) as ctx15,
-    sum(r.cost) filter (where r.n < m.edit_n) as recovery,
-    sum(r.cost) filter (where r.n >= least(m.note_n, s.note_n)) as note,
-    (array_agg(r.price_model order by r.n))[1] as price_model
-  from own o
-  join reqs r on r.session_id = o.session_id
-  left join marks m on m.session_id = o.session_id
-  left join said s on s.session_id = o.session_id
-  group by o.session_id, o.key, o.handed
-), total as (
-  select key,
-    count(*) filter (where handed) as handoffs,
-    count(*) filter (where peak > 150000) as sessions,
-    percentile_cont(0.5) within group (order by ctx15) filter (where handed) as base,
-    percentile_cont(0.5) within group (order by recovery) filter (where handed) as recovery,
-    percentile_cont(0.5) within group (order by note) as note,
-    mode() within group (order by price_model) filter (where handed) as price_model
-  from per
-  group by key
-)
--- The row the model was priced by. One key may be in two sources, the order is Tally's price_rank (BTN-2228); inline,
--- so a database before step 36 reads too.
-select t.key, t.handoffs, t.sessions, t.base, t.recovery, t.note, (
-  select p.cache_read from model_prices p
-  where p.model = t.price_model
-  order by case p.source when 'config' then 1 when 'fixed' then 2 when 'catalogue' then 3 else 4 end limit 1
-) as cache_read
-from total t`
-
 interface Folders {
   dirs: string[]
   labels: string[]
@@ -432,14 +358,12 @@ export class StatsReader {
   private readonly shares: SharesRefresh | null
   /** The stored attribution's mark as last read; `null` value — none stored. */
   private mark: { at: number; value: Promise<string | null> } | null = null
-  /** The checkpoint measures of the last read that came, for the hook while the next one is slow. */
-  private lastCheckpoint: Record<string, CheckpointMeasure> | undefined
 
   constructor(
     settings: ReaderSettings | string | Promise<ReaderSettings>,
     private readonly projects: () => Record<string, string>,
     private readonly statsConfig: () => StatsConfig,
-    /** The project's pinned checkpoint threshold, its own over the shared one; `null` — calibrated. */
+    /** The project's pinned checkpoint threshold, its own over the shared one; `null` — by the tokens spent. */
     private readonly pinnedOf: (project: string) => number | null = () => statsConfig().checkpointTokens,
     private readonly testProjects: () => string[] = () => [],
     /** The schema version of the build on disk: a database newer than this service but not than it asks for a restart. */
@@ -506,7 +430,6 @@ export class StatsReader {
     this.flying.clear()
     this.folders = null
     this.mark = null
-    this.lastCheckpoint = undefined
     void before?.then((pool) => (typeof pool === 'string' ? undefined : pool.end())).catch(() => {})
   }
 
@@ -582,50 +505,9 @@ export class StatsReader {
     })
   }
 
-  /** The checkpoint threshold of every tracked project, for the page. */
+  /** The checkpoint threshold of every tracked project, for the page: from the settings alone, no read of Tally. */
   async checkpoints(): Promise<StatsAnswer<CheckpointThreshold[]>> {
-    const answer = await this.checkpointMeasures()
-    if (answer.state !== 'ok') return answer
-    return { state: 'ok', data: this.keys.map((key) => checkpointThreshold(key, answer.data[key] ?? null, this.pinnedOf(key))) }
-  }
-
-  /**
-   * For the hook, so it never fails: without statistics the project runs on the default or the pinned number. `project`
-   * is its key, as Tally knows it; `pinned` — the session's own project's, where projects share the key. A read slower
-   * than `CHECKPOINT_WAIT_MS` (the cache expired, Tally far away) is not waited for: the hook gives up on Even Keel in
-   * 2 s, a machine's over the link sooner (BTN-1634), so the answer is the last measures read, and the read goes on into
-   * the cache.
-   */
-  async checkpoint(project: string, pinned: number | null = this.pinnedOf(project)): Promise<CheckpointThreshold> {
-    const pool = this.pool
-    const reading = this.checkpointMeasures().then((answer) => {
-      if (answer.state === 'ok' && this.pool === pool) this.lastCheckpoint = answer.data
-      return answer
-    })
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), CHECKPOINT_WAIT_MS)))
-    const answer = await Promise.race([reading, late]).finally(() => clearTimeout(timer))
-    const data = answer === undefined ? this.lastCheckpoint : answer.state === 'ok' ? answer.data : undefined
-    return checkpointThreshold(project, data?.[project] ?? null, pinned)
-  }
-
-  private checkpointMeasures(): Promise<StatsAnswer<Record<string, CheckpointMeasure>>> {
-    return this.cached('checkpoint', async (pool) => {
-      const { rows } = await pool.query<Row>(CHECKPOINT, [this.keys])
-      return Object.fromEntries(
-        rows.map((row): [string, CheckpointMeasure] => [
-          String(row.key),
-          {
-            handoffs: number(row.handoffs),
-            sessions: number(row.sessions),
-            base: maybe(row.base),
-            note: maybe(row.note),
-            recovery: maybe(row.recovery),
-            cacheRead: maybe(row.cache_read),
-          },
-        ]),
-      )
-    })
+    return { state: 'ok', data: this.keys.map((key) => checkpointThreshold(key, this.pinnedOf(key))) }
   }
 
   /** The spend in dollars of today and of 30 days by account folder key, for the accounts panel; an API account pays it from its key. */

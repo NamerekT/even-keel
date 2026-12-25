@@ -16,7 +16,7 @@ import { modelTip } from '../ui/modelLabel.js'
 import { ModelName } from '../ui/ModelName.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { Tipped } from '../ui/Tipped.js'
-import { checkpointMark, ringFacts, type RingFacts } from './contextRing.js'
+import { handoffAsk, ringFacts, type HandoffAsk, type RingFacts } from './contextRing.js'
 import { EditSize } from './ToolCalls.js'
 import type { ChatEdits } from './chatEdits.js'
 import { accountQuiet } from './projectChats.js'
@@ -161,23 +161,23 @@ export function ChatStatus({ facts, scale, edits, session, starting, quiet: told
 const RING_RADIUS = 7
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
-/** The ring of the session's context; the checkpoint threshold is read while what shows its mark is open. */
-function useRing(facts: StatusFacts, scale: ContextScale | null, open: boolean): { ring: RingFacts | null; threshold: number | null } {
+/** The ring of the session's context; when it hands off is read while what shows it is open. */
+function useRing(facts: StatusFacts, scale: ContextScale | null, open: boolean): { ring: RingFacts | null; handoff: HandoffAsk | null } {
   const { checkpoint } = useLive()
-  const [threshold, setThreshold] = useState<number | null>(null)
+  const [handoff, setHandoff] = useState<HandoffAsk | null>(null)
   useEffect(() => {
     if (!open || facts.sessionId === '') return
     let alive = true
     checkpoint(facts.sessionId).then(
-      (found) => alive && setThreshold(checkpointMark(found)),
+      (found) => alive && setHandoff(handoffAsk(found)),
       () => {},
     )
     return () => {
       alive = false
     }
   }, [open, facts.sessionId])
-  const ring = facts.context === null ? null : ringFacts(facts.context.tokens, facts.context.window, scale, threshold)
-  return { ring, threshold }
+  const ring = facts.context === null ? null : ringFacts(facts.context.tokens, facts.context.window, scale, handoff?.context ?? null)
+  return { ring, handoff }
 }
 
 /** The ring itself, filled by the context's share; dashed and empty while the window or the context is unknown. */
@@ -193,8 +193,17 @@ function RingIcon({ ring }: { ring: RingFacts | null }) {
 
 const ringLook = (ring: RingFacts | null) => `context-ring--${ring?.level ?? 'ok'}${ring?.percent == null ? ' context-ring--unknown' : ''}`
 
-/** How full the context is: the figures, a bar with the checkpoint's mark and the threshold under it. */
-function ContextFill({ ring, threshold }: { ring: RingFacts; threshold: number | null }) {
+/** When the session hands off, in words; by the context alone only where the bar has its mark. */
+function handoffText(ring: RingFacts, handoff: HandoffAsk | null): string | null {
+  if (handoff === null) return null
+  const { head } = t.session.chat
+  if (handoff.spent !== null) return head.checkpointSpent(formatTokens(handoff.spent.limit), formatTokens(handoff.spent.now), formatTokens(handoff.context))
+  return ring.mark === null ? null : head.checkpoint(formatTokens(handoff.context))
+}
+
+/** How full the context is: the figures, a bar with the checkpoint's mark and when the session hands off under it. */
+function ContextFill({ ring, handoff }: { ring: RingFacts; handoff: HandoffAsk | null }) {
+  const text = handoffText(ring, handoff)
   return (
     <>
       <span className="context-pop__figures">{ringFigures(ring)}</span>
@@ -204,7 +213,7 @@ function ContextFill({ ring, threshold }: { ring: RingFacts; threshold: number |
           {ring.mark !== null && <span className="context-pop__mark" style={{ left: `${ring.mark}%` }} />}
         </span>
       )}
-      {ring.mark !== null && threshold !== null && <span className="context-pop__checkpoint">{t.session.chat.head.checkpoint(formatTokens(threshold))}</span>}
+      {text !== null && <span className="context-pop__checkpoint">{text}</span>}
     </>
   )
 }
@@ -245,7 +254,7 @@ export function ModelPart({ facts }: { facts: StatusFacts }) {
  */
 export function ChatUsageButton({ facts, scale, check }: { facts: StatusFacts; scale: ContextScale | null; check?: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
-  const { ring, threshold } = useRing(facts, scale, open)
+  const { ring, handoff } = useRing(facts, scale, open)
   const head = t.session.chat.head
   return (
     <>
@@ -264,7 +273,7 @@ export function ChatUsageButton({ facts, scale, check }: { facts: StatusFacts; s
             <section className="usage-sheet__part">
               <SectionLabel>{t.session.context}</SectionLabel>
               <div className="usage-sheet__card">
-                <ContextFill ring={ring} threshold={threshold} />
+                <ContextFill ring={ring} handoff={handoff} />
               </div>
             </section>
           )}
@@ -288,7 +297,7 @@ function ContextRing({ facts, scale }: { facts: StatusFacts; scale: ContextScale
   const rootRef = useRef<HTMLSpanElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const popId = useId()
-  const { ring, threshold } = useRing(facts, scale, open)
+  const { ring, handoff } = useRing(facts, scale, open)
 
   // A press outside closes it; Escape closes only it, not the chat window around it. A dialog over the chat — a task's
   // card, a sheet — takes its own press and Escape, and this stays as it was under it (BTN-2027).
@@ -330,7 +339,7 @@ function ContextRing({ facts, scale }: { facts: StatusFacts; scale: ContextScale
         <div id={popId} className="context-pop" role="dialog" aria-label={t.session.chat.head.ring}>
           <section className="context-pop__part">
             <SectionLabel>{t.session.context}</SectionLabel>
-            <ContextFill ring={ring} threshold={threshold} />
+            <ContextFill ring={ring} handoff={handoff} />
           </section>
           <AccountPart facts={facts} className="context-pop__part" />
         </div>

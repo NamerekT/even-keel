@@ -15,7 +15,7 @@ import type {
   StatsTaskRow,
   StatsTotals,
 } from '../../../src/stats/model.js'
-import type { CheckpointThreshold } from '../../../src/stats/checkpoint.js'
+import { SPENT_LIMIT, type CheckpointThreshold } from '../../../src/stats/checkpoint.js'
 import { TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
 import { addDays, bucketOf, dayCount, localDay, previousRange, type DayRange } from '../stats/period.js'
 import { fakeTaskSteps } from './fakeSteps.js'
@@ -87,10 +87,10 @@ export function fakeCheckpoints(mode: string | null): StatsAnswer<CheckpointThre
     failure<CheckpointThreshold[]>(mode) ?? {
       state: 'ok',
       data: [
-        { project: 'ABC', first: 187_000, source: 'calibrated', handoffs: 163, sessions: 446 },
-        { project: 'DEMO', first: 200_000, source: 'default', handoffs: 12, sessions: 31 },
-        { project: 'XYZ', first: 200_000, source: 'default', handoffs: 0, sessions: 0 },
-        { project: 'OPS', first: 215_000, source: 'calibrated', handoffs: 24, sessions: 58 },
+        { project: 'ABC', source: 'spent', tokens: SPENT_LIMIT },
+        { project: 'DEMO', source: 'config', tokens: 180_000 },
+        { project: 'XYZ', source: 'spent', tokens: SPENT_LIMIT },
+        { project: 'OPS', source: 'spent', tokens: SPENT_LIMIT },
       ],
     }
   )

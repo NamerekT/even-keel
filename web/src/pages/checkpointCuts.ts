@@ -9,16 +9,16 @@ export interface CheckpointCuts {
   shareHard: number | null
 }
 
-/** Where each nudge comes without a share: the most the calibration gives, the plugin's own late and hard thresholds. */
-const WITHOUT_SHARES: CheckpointShares = { first: 250_000, late: 250_000, hard: 300_000 }
+/** Where each nudge comes without a share: the first at no context size of its own, the plugin's own late and hard thresholds. */
+const WITHOUT_SHARES: CheckpointShares = { first: Infinity, late: 250_000, hard: 300_000 }
 
 /**
- * The thresholds in force for the shares that Claude's own compaction brings down (EKR-206); one of the plugin or of
- * the calibration that comes before both is no news about the share. `undefined` — the form's value is not valid.
+ * The thresholds in force for the shares that Claude's own compaction brings down (EKR-206); one of the plugin that
+ * comes before both is no news about the share. `undefined` — the form's value is not valid.
  */
 export function checkpointCuts(window: number | null | undefined, shares: CheckpointShares | undefined): CheckpointCuts {
   if (window == null || shares === undefined) return { shareFirst: null, shareLate: null, shareHard: null }
-  const uncut = { first: Infinity, source: 'calibrated' as const }
+  const uncut = { first: Infinity, source: 'spent' as const }
   const asked = withinWindow(uncut, window, shares)
   const held = withinWindow(uncut, window, shares, CLAUDE)
   const cut = (key: keyof CheckpointShares) => (held[key]! < Math.min(asked[key]!, WITHOUT_SHARES[key]) ? held[key] : null)

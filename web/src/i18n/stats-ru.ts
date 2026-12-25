@@ -274,15 +274,9 @@ export const statsRU = {
     },
     checkpoint: {
       title: 'Порог контрольной точки',
-      defaults: (count: number) => `Остальные проекты: ${count} — 200k по умолчанию`,
-      note: 'размер контекста, на котором сессию впервые просят передать дела',
-      sources: {
-        default: () => 'по умолчанию',
-        config: () => 'задан в конфиге',
-        calibrated: (sessions: number) => `по ${sessions} ${forms('сессии', 'сессиям', 'сессиям')(sessions)} проекта`,
-      },
-      waiting: (handoffs: number, sessions: number, needHandoffs: number, needSessions: number) =>
-        `Калибровка включается с ${needHandoffs} передач и ${needSessions} сессий больше 150k; у проекта ${handoffs} и ${sessions}`,
+      spent: (tokens: string, count: number) => `После ${tokens} токенов, прочитанных сессией: ${count} ${forms('проект', 'проекта', 'проектов')(count)}`,
+      pinned: 'контекста, задан в настройках',
+      note: 'Когда сессию впервые просят передать дела. Каждый запрос читает весь контекст заново; когда сумма этих чтений доходит до порога, новая сессия выходит дешевле. Сессию, чей контекст подходит к концу окна, просят раньше.',
     },
     steps: {
       title: 'Шаги',

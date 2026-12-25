@@ -1,5 +1,5 @@
 import { useRef, type CSSProperties } from 'react'
-import { MIN_HANDOFFS, MIN_SESSIONS, type CheckpointThreshold } from '../../../src/stats/checkpoint.js'
+import type { CheckpointThreshold } from '../../../src/stats/checkpoint.js'
 import type { StatsPeriod, StatsShare } from '../../../src/stats/model.js'
 import { folderLabel } from '../accountName.js'
 import { formatTokens } from '../format.js'
@@ -184,21 +184,22 @@ export function Limits({ period, fold }: { period: StatsPeriod; fold: FoldContro
 export function Checkpoints({ thresholds, projects, fold }: { thresholds: CheckpointThreshold[]; projects: string[] | null; fold: FoldControl }) {
   const shown = thresholds.filter((each) => projects === null || projects.includes(each.project))
   if (shown.length === 0) return null
-  const waiting = (each: CheckpointThreshold) => t.stats.checkpoint.waiting(each.handoffs, each.sessions, MIN_HANDOFFS, MIN_SESSIONS)
+  const pinned = shown.filter((each) => each.source === 'config')
+  const spent = shown.filter((each) => each.source === 'spent')
   return (
     <Section title={t.stats.checkpoint.title} fold={fold} help={t.stats.checkpoint.note} aside={<span className="stats-section__count">{shown.length}</span>}>
-      <ul className="checkpoints">
-        {shown.filter(each => each.source !== 'default').map((each) => (
-          <li key={each.project} title={each.source === 'default' ? waiting(each) : undefined}>
+      {spent[0] !== undefined && <Tipped focusable tip={spent.map((each) => each.project).join(', ')}>
+        <span className="checkpoints__defaults">{t.stats.checkpoint.spent(formatTokens(spent[0].tokens), spent.length)}</span>
+      </Tipped>}
+      {pinned.length > 0 && <ul className="checkpoints">
+        {pinned.map((each) => (
+          <li key={each.project}>
             <span className="checkpoints__project">{each.project}</span>
-            <span className="checkpoints__first">{formatTokens(each.first)}</span>
-            <span className="checkpoints__source">{t.stats.checkpoint.sources[each.source](each.handoffs)}</span>
+            <span className="checkpoints__first">{formatTokens(each.tokens)}</span>
+            <span className="checkpoints__source">{t.stats.checkpoint.pinned}</span>
           </li>
         ))}
-      </ul>
-      {shown.some(each => each.source === 'default') && <Tipped focusable tip={shown.filter(each => each.source === 'default').map(each => <div key={each.project}>{each.project}: {waiting(each)}</div>)}>
-        <span className="checkpoints__defaults">{t.stats.checkpoint.defaults(shown.filter(each => each.source === 'default').length)}</span>
-      </Tipped>}
+      </ul>}
     </Section>
   )
 }
