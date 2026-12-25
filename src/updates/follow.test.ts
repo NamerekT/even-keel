@@ -259,6 +259,32 @@ describe('HubFollower.asked', () => {
     expect(steps).toEqual([])
   })
 
+  it('takes commands again when the update process ends and this one still runs: its build failed ahead of the stop (BTN-2439)', async () => {
+    const steps: string[] = []
+    let end = () => {}
+    const { made, plans } = follower({
+      quiet: async () => {
+        steps.push('quiet')
+        return true
+      },
+      resume: () => void steps.push('resume'),
+      launch: (plan, _onError, onEnd) => {
+        plans.push(plan)
+        end = onEnd
+      },
+    })
+    const hub = { evenKeel: '0.4.0', commit: HUB }
+    expect(await made.asked(hub, false)).toBeNull()
+    end()
+    expect(steps).toEqual(['quiet', 'resume'])
+    expect(made.view()).toEqual({ to: HUB, stuck: 'failed' })
+    // Not tried again by itself, even when the process died without a record; the person's "Update" does.
+    expect(await made.asked(hub, false)).toEqual({ to: HUB, stuck: 'failed' })
+    expect(plans).toHaveLength(1)
+    expect(await made.asked(hub, true)).toBeNull()
+    expect(plans).toHaveLength(2)
+  })
+
   it('takes one update per process, the refusal\'s and the hub\'s together', async () => {
     const { made, plans } = follower()
     await made.refused(REFUSAL)
