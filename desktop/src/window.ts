@@ -1,7 +1,9 @@
 import { join } from 'node:path'
-import { BrowserWindow, nativeTheme, screen, shell, WebContentsView, type WebContents } from 'electron'
-import type { HubPageArgs, ShellAsk, ShellState } from './channels.js'
+import { BrowserWindow, dialog, nativeTheme, screen, shell, WebContentsView, type WebContents } from 'electron'
+import type { HubPageArgs, SetupWay, ShellAsk, ShellState } from './channels.js'
 import { showContextMenu } from './context-menu.js'
+import { dockerScreenOf, type DockerAct } from './docker-screen.js'
+import type { DockerSetup } from './docker.js'
 import { checkHub, findHub, isAway, type Get, type HubFound } from './hub.js'
 import { defaultStrip, opensIn, siteOf, staysInWindow, stripOf, type Strip } from './rules.js'
 import { boundsOn, deviceOf, placeToKeep, type Settings, type SettingsFile } from './settings.js'
@@ -40,6 +42,8 @@ export interface AppContext {
   hubChanged(by: AppWindow): void
   /** Even Keel set up on this computer; `null` — the app cannot do it on this system. */
   setup: LocalSetup | null
+  /** A hub in Docker on this computer; `null` where `setup` is. */
+  docker: DockerSetup | null
 }
 
 /** A window of the app: its own page with the strip, and the hub's page in a view of its own right under it. */
@@ -50,6 +54,7 @@ export class AppWindow {
   readonly stage: Stage
   private view: WebContentsView | null = null
   private screen: ShellState['screen'] = 'connecting'
+  private way: SetupWay = 'setup'
   private strip: Strip
   private address = ''
   private failure: HubFound | null = null
@@ -160,7 +165,7 @@ export class AppWindow {
 
   /** Even Keel set up here answers: its page, unless the person has gone to another screen meanwhile. */
   setupReady(url: string): void {
-    if (this.screen === 'setup') void this.connect(url, false)
+    if (this.screen === 'setup' && this.way === 'setup') void this.connect(url, false)
   }
 
   private show(screen: 'start' | 'setup' | 'address'): void {
@@ -174,12 +179,52 @@ export class AppWindow {
     if (setup === null) return
     if (act === 'site') return void shell.openExternal('https://nodejs.org/en/download')
     if (act === 'hub') return this.askAddress(setup.view.at === 'machine' ? setup.view.hub : undefined)
-    if (act === 'back') return this.app.settings.current.hub === null ? this.show('start') : this.askAddress()
+    if (act === 'back') return this.leaveSetup()
     if (act === 'begin') void setup.begin()
     if (act === 'node') void setup.installNode()
     if (act === 'retry') void setup.retry()
     if (act === 'open') void setup.openHub()
-    if (this.screen !== 'setup') this.show('setup')
+    this.showSetup('setup')
+  }
+
+  private setUpDocker(act: DockerAct): void {
+    const { docker } = this.app
+    if (docker === null) return
+    if (act === 'site') return void shell.openExternal('https://www.docker.com/products/docker-desktop/')
+    if (act === 'back') return this.leaveSetup()
+    if (act === 'file') return docker.view.at === 'done' && docker.view.env !== null ? shell.showItemInFolder(docker.view.env) : undefined
+    if (act === 'open') return void this.openDocker(docker)
+    if (act === 'folder') return void this.chooseFolder(docker)
+    if (act === 'begin') void docker.begin()
+    if (act === 'alone') docker.choose(0)
+    if (act === 'machines') docker.choose(1)
+    if (act === 'fewer') docker.more(-1)
+    if (act === 'more') docker.more(1)
+    if (act === 'install') void docker.install()
+    if (act === 'existing') void docker.startExisting()
+    if (act === 'retry') void docker.retry()
+    this.showSetup('docker')
+  }
+
+  private async openDocker(docker: DockerSetup): Promise<void> {
+    const url = await docker.open()
+    if (url !== null && this.screen === 'setup') await this.connect(url, false)
+  }
+
+  private async chooseFolder(docker: DockerSetup): Promise<void> {
+    const { filePaths } = await dialog.showOpenDialog(this.window, { title: textsOf(this.app.language()).docker.folder, properties: ['openDirectory', 'createDirectory', 'promptToCreate'] })
+    if (filePaths[0] !== undefined) void docker.putInto(filePaths[0])
+  }
+
+  private showSetup(way: SetupWay): void {
+    if (this.screen === 'setup' && this.way === way) return
+    this.way = way
+    this.show('setup')
+  }
+
+  private leaveSetup(): void {
+    if (this.app.settings.current.hub === null) this.show('start')
+    else this.askAddress()
   }
 
   handle(ask: ShellAsk): void {
@@ -191,6 +236,7 @@ export class AppWindow {
     if (ask.do === 'address') return this.askAddress()
     if (ask.do === 'cancel') return this.cancelAddress()
     if (ask.do === 'setup') return this.setUp(ask.act)
+    if (ask.do === 'docker') return this.setUpDocker(ask.act)
     if (ask.do === 'connect') void this.connect(String(ask.address), ask.anyway === true)
   }
 
@@ -200,7 +246,7 @@ export class AppWindow {
     const texts = textsOf(this.app.language())
     const { failure } = this
     const version = this.app.update()
-    const { setup } = this.app
+    const { setup, docker } = this.app
     const { hub } = this.app.settings.current
     const state: ShellState = {
       screen: this.screen,
@@ -212,11 +258,12 @@ export class AppWindow {
       anyway: failure?.kind === 'elsewhere',
       cancel: hub !== null ? texts.cancel : setup !== null ? texts.back : null,
       install: hub !== null && setup !== null,
-      setup: this.screen === 'setup' && setup !== null ? setupScreenOf(setup.view, texts) : null,
+      setup: this.screen !== 'setup' ? null : this.way === 'docker' ? docker && dockerScreenOf(docker.view, texts) : setup && setupScreenOf(setup.view, texts),
+      way: this.way,
       // Only these: the rest of the setup's texts are functions, which no message carries.
       start: {
         startTitle: texts.setup.startTitle, startHint: texts.setup.startHint, connect: texts.setup.connect, connectHint: texts.setup.connectHint,
-        install: texts.setup.install, installHint: texts.setup.installHint,
+        install: texts.setup.install, installHint: texts.setup.installHint, docker: texts.docker.choice, dockerHint: texts.docker.choiceHint,
       },
       update: version === null ? null : texts.updateReady(version),
       texts: {

@@ -1,6 +1,6 @@
 # Setting Even Keel up from the app
 
-On Windows the app's first screen offers two ways: connect to an Even Keel by its address, or set one up on this computer (BTN-2375). The second is for a person without Node.js and without a terminal. It ends on the page of the new hub, and the page's own setup goes on from there. What a person sees is in [the guide](../guide/desktop.md#setting-even-keel-up-on-this-computer).
+On Windows the app's first screen offers three ways: connect to an Even Keel by its address, set one up on this computer (BTN-2375), or set one up in Docker ([`docker.md`](docker.md)). The second, described here, is for a person without Node.js and without a terminal. It ends on the page of the new hub, and the page's own setup goes on from there. What a person sees is in [the guide](../guide/desktop.md#setting-even-keel-up-on-this-computer).
 
 The hub does not depend on the app. It is the ordinary install at sign-in ([`service/platforms.md`](../service/platforms.md)), on the computer's own Node.js: with the app closed or removed the chain works on. Electron's built-in Node.js is not used for it on purpose, since the hub would then hang on the app and its updates.
 
@@ -16,11 +16,13 @@ The hub does not depend on the app. It is the ordinary install at sign-in ([`ser
 | --- | --- |
 | `desktop/src/here.ts` | what this computer has: `readHere` (an Even Keel, a machine of a hub, a taken port), `findNode`; `setupDeps` holds the real commands |
 | `desktop/src/setup.ts` | `LocalSetup`: the order of the steps, the retry, `nodeFailureOf` for winget's codes |
+| `desktop/src/steps.ts` | `Steps`: steps one after another and a retry from the failed one, for both ways to set up |
+| `desktop/src/run.ts` | a command with its output, an ending and a standard input |
 | `desktop/src/connection.ts` | whether the connection went away during the download |
 | `desktop/src/setup-screen.ts`, `setup-texts.ts` | a state as what the screen shows, English and Russian |
 | `desktop/src/window.ts`, `shell.cts`, `assets/shell.html` | the screens `start` and `setup` |
 
-`main.ts` makes `LocalSetup` on Windows only; elsewhere the app starts with the address screen, as before. `#screen-start` in `shell.html` is a list of `.choice` buttons: another way to set up is one more of them.
+`main.ts` makes `LocalSetup` and `DockerSetup` on Windows only; elsewhere the app starts with the address screen, as before. `#screen-start` in `shell.html` is a list of `.choice` buttons, one for each way.
 
 `readHere` needs a few pure functions of the service. They are in `src/listen.ts` (`listenOf`, `localUrlOf`, `dataDirOf`), apart from `config.ts` and `locations.ts`, which re-export them: the import of the config would bring some 130 files into the installer.
 

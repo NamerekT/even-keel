@@ -1,35 +1,23 @@
 // Even Keel installed on this computer by the app (docs/desktop/setup.md): Node.js with winget, then the ordinary
 // `npm install --global even-keel` and `even-keel install`. What the steps do is theirs; here only their order.
 import { win32 } from 'node:path'
-import { stripAnsi } from '../../src/ansi.js'
 import type { Here, NodeFound, NodeHere } from './here.js'
+import type { Ran, RunOptions } from './run.js'
+import { Steps, type StepsView } from './steps.js'
 
 export type SetupStep = 'node' | 'package' | 'service' | 'page'
 
 /** `nodeHidden` — installed, yet not found; `restart` — Windows wants a restart first. */
 export type SetupFailure = 'offline' | 'refused' | 'restart' | 'node' | 'nodeHidden' | 'package' | 'service' | 'page'
 
-export type SetupView =
-  | { at: 'checking' }
+type Asked =
   /** The person decides about Node.js: `old` — the version there is, too old. */
   | { at: 'node'; old: string | null; winget: boolean }
-  | { at: 'steps'; steps: readonly SetupStep[]; now: SetupStep; failure: SetupFailure | null; output: string }
   | { at: 'hub'; url: string }
   | { at: 'machine'; hub: string }
   | { at: 'taken'; port: number }
 
-export interface Ran {
-  /** `null` — it did not start, or was killed. */
-  code: number | null
-  output: string
-}
-
-export interface RunOptions {
-  /** The Node.js the command's own children get. */
-  node?: string | undefined
-  /** Ends the command; its `code` is then `null`. */
-  stop?: AbortSignal | undefined
-}
+export type SetupView = { at: 'checking' } | StepsView<SetupStep, SetupFailure> | Asked
 
 export interface SetupDeps {
   here(): Promise<Here>
@@ -39,7 +27,7 @@ export interface SetupDeps {
   node(): Promise<NodeHere>
   winget(): boolean
   /** Runs a command with no window; `heard` gets all it has printed so far. */
-  run(command: string[], heard: (output: string) => void, options?: RunOptions): Promise<Ran>
+  run(command: string[], heard: (output: string) => void, options?: Pick<RunOptions, 'node' | 'stop'>): Promise<Ran>
   /** `true` — the connection to the internet went away before `done`. */
   lost(done: AbortSignal): Promise<boolean>
   /** Whether Even Keel answers there, waiting up to `ms`. */
@@ -51,10 +39,7 @@ const PACKAGE = 'even-keel'
 /** `even-keel install` has waited 30 s of its own by then. */
 const PAGE_MS = 90_000
 
-export class LocalSetup {
-  view: SetupView = { at: 'checking' }
-  private busy = false
-  private steps: readonly SetupStep[] = []
+export class LocalSetup extends Steps<SetupStep, SetupFailure, Asked> {
   private node: NodeFound | null = null
   private url = ''
   /** What starts the Even Keel that is here already. */
@@ -62,10 +47,12 @@ export class LocalSetup {
 
   constructor(
     private readonly deps: SetupDeps,
-    private readonly changed: () => void,
+    changed: () => void,
     /** Even Keel answers at the address. */
     private readonly ready: (url: string) => void,
-  ) {}
+  ) {
+    super(changed)
+  }
 
   /** The first press, and "Check again": looks at the computer and goes on as far as nothing has to be asked. */
   begin(): Promise<void> {
@@ -96,12 +83,6 @@ export class LocalSetup {
     })
   }
 
-  retry(): Promise<void> {
-    return this.alone(async () => {
-      if (this.view.at === 'steps') await this.go(this.steps, this.view.now)
-    })
-  }
-
   /** Opens the Even Keel that is here already, started first when it does not answer. */
   openHub(): Promise<void> {
     return this.alone(async () => {
@@ -109,34 +90,11 @@ export class LocalSetup {
     })
   }
 
-  private async alone(act: () => Promise<void>): Promise<void> {
-    if (this.busy) return
-    this.busy = true
-    try {
-      await act()
-    } finally {
-      this.busy = false
-    }
-  }
-
-  private show(view: SetupView): void {
-    this.view = view
-    this.changed()
-  }
-
-  private async go(steps: readonly SetupStep[], from: SetupStep = steps[0]!): Promise<void> {
-    this.steps = steps
-    for (const now of steps.slice(steps.indexOf(from))) {
-      this.show({ at: 'steps', steps, now, failure: null, output: '' })
-      const failure = await this.take(now)
-      if (failure === null) continue
-      this.show({ at: 'steps', steps, now, failure, output: this.view.at === 'steps' ? this.view.output : '' })
-      return
-    }
+  protected done(): void {
     this.ready(this.url)
   }
 
-  private take(step: SetupStep): Promise<SetupFailure | null> {
+  protected take(step: SetupStep): Promise<SetupFailure | null> {
     if (step === 'node') return this.takeNode()
     if (step === 'package') return this.takePackage()
     return step === 'service' ? this.takeService() : this.takePage()
@@ -182,10 +140,7 @@ export class LocalSetup {
   }
 
   private run(command: string[], stop?: AbortSignal): Promise<Ran> {
-    const heard = (output: string) => {
-      if (this.view.at === 'steps') this.show({ ...this.view, output: tidyOutput(output) })
-    }
-    return this.deps.run(command, heard, { node: this.node?.path, stop })
+    return this.deps.run(command, (output) => this.printed(output), { node: this.node?.path, stop })
   }
 }
 
@@ -206,14 +161,4 @@ export function nodeFailureOf({ code, output }: Ran): SetupFailure {
   if (NO_NETWORK.includes(code) || isWinInet(code)) return 'offline'
   if (RESTART.includes(code)) return 'restart'
   return THERE_ALREADY.includes(code) ? 'nodeHidden' : 'node'
-}
-
-const LINES = 200
-
-/** A command's output as a person reads it: a line drawn over by `\r` in its last state, no colours, no blank lines. */
-export function tidyOutput(text: string): string {
-  const lines = stripAnsi(text)
-    .split(/\r?\n/)
-    .map((line) => line.split('\r').findLast((part) => part.trim() !== '') ?? '')
-  return lines.filter((line) => line.trim() !== '').slice(-LINES).join('\n')
 }

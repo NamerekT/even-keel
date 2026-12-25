@@ -203,6 +203,21 @@ The whole way from the installer to the page's setup was run in Windows Sandbox 
 
 If it is wrong: the step says only that Node.js is not installed, with winget's output under **What the command printed**. Press **Try again**, or install Node.js from nodejs.org and press **Check again**.
 
+## A hub in Docker set up from the desktop app elsewhere than the author's Docker Desktop (BTN-2376)
+
+The app from the sources set hubs up on one Windows 11 computer with Docker Desktop, its user allowed to use it and the image downloaded before ([verified](../verified/platforms.md), [how](../desktop/docker.md)). The folder's dialog was answered by a script. Assumed:
+
+- a user outside the group `docker-users` gets the words `troubleOf` takes for "no permission";
+- with Windows containers switched on, `docker version` answers `windows`;
+- a first download with its long output goes through, and a connection lost in the middle ends the step in about a minute;
+- the system's own dialog gives the folder, a new one too;
+- the installed app does the same as the one from the sources;
+- the lines the app changes in our Compose files are the same in later releases.
+
+**Check:** on a computer with a fresh Docker Desktop press **Set it up in Docker**, choose a new folder by hand and two machines, and cut the network during the download once. Then switch Docker to Windows containers, and once more sign in as a user outside `docker-users`.
+
+If it is wrong: the screen says "Docker is not running" where the reason is another one, or a step fails with the output under **What the command printed**. The guide's [Docker page](../guide/docker.md) does the same by hand.
+
 ## Large test runs waiting for each other on Windows (BTN-2428)
 
 A large vitest run waits until no other one is at work on the machine ([how](../tests.md#large-runs-wait-for-each-other-btn-2428)). On Linux the wait, a killed run, a small run and two shards were checked live ([verified](../verified/platforms.md)). Not seen: the same on Windows and macOS, where the load that made the queue was measured (Windows, 12 cores), and a run that starts after the full 10 minutes. Assumed on Windows: other runs read `run.json` while its owner replaces it, and the retry of the rename covers that; a run killed with `taskkill` stops counting at once.

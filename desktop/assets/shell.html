@@ -27,7 +27,7 @@
     #later:hover { background: color-mix(in srgb, var(--symbol) 16%, transparent); }
     #later svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
-    main { display: grid; place-items: center; padding: 24px; overflow: auto; }
+    main { display: grid; place-items: safe center; padding: 24px; overflow: auto; }
     section { width: min(440px, 100%); }
     h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
     p { margin: 0; color: var(--muted); }
@@ -52,6 +52,22 @@
     .choice span { color: var(--muted); font-size: 13px; }
     .link { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--accent); font: 14px system-ui, 'Segoe UI', sans-serif; }
     .link:hover { text-decoration: underline; }
+    .choice--radio { grid-template-columns: auto 1fr; column-gap: 12px; }
+    .choice--radio:has(:checked) { border-color: var(--accent); }
+    .choice--radio:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .choice--radio input { grid-row: span 2; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); outline: none; }
+    .field { margin-top: 18px; }
+    .field-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; font-weight: 600; }
+    .field p { margin-top: 2px; font-size: 13px; }
+    .counter { display: flex; align-items: center; gap: 4px; }
+    .counter output { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+    .counter button { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font: 16px/1 system-ui, 'Segoe UI', sans-serif; }
+    .counter button:hover { background: color-mix(in srgb, var(--fg) 7%, var(--surface)); }
+    .counter button[aria-disabled='true'] { opacity: 0.4; background: var(--surface); }
+    .path { overflow-wrap: anywhere; color: var(--fg); font: 13px/1.5 ui-monospace, Consolas, monospace; user-select: text; }
+    #setup-path { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    .field .path { margin: 2px 0 4px; }
+    .note { margin-top: 18px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); font-size: 13px; }
     #setup-steps { display: grid; gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
     .step { display: flex; align-items: center; gap: 10px; color: var(--muted); }
     .step::before { content: ''; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 50%; }
@@ -87,11 +103,33 @@
       <div class="choices">
         <button id="to-address" class="choice" type="button"><strong id="start-connect"></strong><span id="start-connect-hint"></span></button>
         <button id="to-setup" class="choice" type="button"><strong id="start-install"></strong><span id="start-install-hint"></span></button>
+        <button id="to-docker" class="choice" type="button"><strong id="start-docker"></strong><span id="start-docker-hint"></span></button>
       </div>
     </section>
     <section id="screen-setup" hidden>
       <h1 id="setup-title"></h1>
       <p id="setup-hint" hidden></p>
+      <p id="setup-path" class="path" hidden></p>
+      <div id="setup-form" hidden>
+        <div id="setup-choices" class="choices" role="radiogroup" aria-labelledby="setup-title"></div>
+        <div id="setup-count" class="field" role="group" aria-labelledby="setup-count-label">
+          <div class="field-line">
+            <span id="setup-count-label"></span>
+            <span class="counter">
+              <button id="setup-fewer" type="button">−</button>
+              <output id="setup-count-value"></output>
+              <button id="setup-more" type="button">+</button>
+            </span>
+          </div>
+          <p id="setup-count-hint"></p>
+        </div>
+        <div class="field">
+          <div class="field-line"><span id="setup-folder-label"></span><button id="setup-folder-change" class="link" type="button" aria-describedby="setup-folder-path"></button></div>
+          <p id="setup-folder-path" class="path"></p>
+          <p id="setup-folder-hint"></p>
+        </div>
+        <p id="setup-notes" class="note" role="status" hidden></p>
+      </div>
       <ol id="setup-steps" aria-live="polite" hidden></ol>
       <p id="setup-failure" class="failure" role="alert" hidden></p>
       <details id="setup-output" hidden>
@@ -112,6 +150,7 @@
           <button id="cancel" class="button" type="button" hidden></button>
         </div>
         <button id="address-install" class="link" type="button" hidden></button>
+        <button id="address-docker" class="link" type="button" hidden></button>
       </form>
     </section>
     <section id="screen-connecting" role="status" hidden>

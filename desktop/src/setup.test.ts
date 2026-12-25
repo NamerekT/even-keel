@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Here, NodeHere } from './here.js'
-import { LocalSetup, nodeFailureOf, tidyOutput, type Ran, type SetupDeps, type SetupView } from './setup.js'
+import { tidyOutput, type Ran } from './run.js'
+import { LocalSetup, nodeFailureOf, type SetupDeps, type SetupView } from './setup.js'
 
 const URL_HERE = 'http://127.0.0.1:4747'
 const NODE = 'C:\\Program Files\\nodejs\\node.exe'

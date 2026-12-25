@@ -1,6 +1,7 @@
 import type { TabInput } from '../../src/browser/tab-input.js'
 import type { Box } from '../../src/browser/place.js'
 import type { AppTab, AppTabCover, AppTabMark, EvenKeelApp } from '../../web/src/desktop/bridge.js'
+import type { DockerAct } from './docker-screen.js'
 import type { Strip } from './rules.js'
 import type { SetupAct, SetupScreen } from './setup-screen.js'
 
@@ -22,18 +23,24 @@ export interface ShellState {
   /** Whether the address screen offers to set Even Keel up here: the first screen, which does, comes only without a hub. */
   install: boolean
   /** The screen `setup`; `null` — another one is shown. */
-  setup: SetupScreen | null
+  setup: SetupScreen<SetupAct | DockerAct> | null
+  /** Which way of setting up the screen is of: its presses go there. */
+  way: SetupWay
   /** The label of the update's button in the strip; `null` — none is ready, or it was put off. */
   update: string | null
   texts: Record<'menu' | 'addressTitle' | 'addressHint' | 'addressLabel' | 'connect' | 'connecting' | 'openAnyway' | 'awayTitle' | 'awayHint' | 'retry' | 'otherAddress' | 'updateLater', string>
-  start: Record<'startTitle' | 'startHint' | 'connect' | 'connectHint' | 'install' | 'installHint', string>
+  start: Record<'startTitle' | 'startHint' | 'connect' | 'connectHint' | 'install' | 'installHint' | 'docker' | 'dockerHint', string>
 }
+
+/** `setup` — on this computer itself. */
+export type SetupWay = 'setup' | 'docker'
 
 /** What the window's own page asks for. */
 export type ShellAsk =
   | { do: 'connect'; address: string; anyway: boolean }
   | { do: 'menu'; x: number; y: number }
   | { do: 'setup'; act: SetupAct }
+  | { do: 'docker'; act: DockerAct }
   | { do: 'retry' | 'cancel' | 'address' | 'update' | 'later' | 'ready' }
 
 /** `page:tabs`: the calls of `AppTabs` but `signOut`, which is answered. */
