@@ -67,6 +67,7 @@ export class FakeNetwork {
     // (BTN-1275); `container`: the laptop runs in a container, an older image the hub refused (BTN-1440); `pooled`: the
     // laptop is in every project's pool, with a long commit author and folder (BTN-1564); `pooledOff`: the same, the
     // laptop off in the first project's pool (BTN-1562); `tooLarge`: the laptop's state is over the link's limit (BTN-1560);
+    // `unfinished`: it runs the hub's commit, its update was cut off before the end of the build (BTN-2439);
     // `streamHeld`: a proxy holds the laptop's stream back, so it is offline for work (BTN-1844). The laptop has three
     // folders of projects (BTN-2126), one in a container, and in `version` and `protocol` it is older than the list.
     const laptop: Partial<MachineAbout> =
@@ -77,6 +78,7 @@ export class FakeNetwork {
       : mode === 'protocol' ? { evenKeel: '0.3.9', api: FAKE_API - 1, ...ONE_ROOT }
       : mode === 'container' ? { evenKeel: '0.3.9', api: FAKE_API - 1, container: true, root: '/home/node/.local/share/even-keel/projects', follow: { to: '0.4.0', stuck: 'manual' } }
       : mode === 'follow' ? { api: FAKE_API - 1, commit: '4b1d2c3e5f60718293a4b5c6d7e8f90123456789', follow: { to: FAKE_HUB_COMMIT, stuck: 'failed' } }
+      : mode === 'unfinished' ? { api: FAKE_API, commit: FAKE_HUB_COMMIT, unfinished: true }
       : mode === 'tooLarge' || mode === 'streamHeld' ? {}
       : { gitUser: false, gitName: undefined, roots: laptopRoots('/home/example/projects'), cli: 'even-keel' }
     this.machines = [
@@ -362,7 +364,7 @@ export class FakeNetwork {
   private buildOf(report: MachineAbout, online: boolean, id: string): Pick<MachinePage, 'build'> {
     const hub = { evenKeel: '0.4.0', ...(report.commit !== undefined && { commit: FAKE_HUB_COMMIT }) }
     const protocol = report.api !== undefined && report.api !== FAKE_API
-    if (!protocol && (report.commit !== undefined ? report.commit === FAKE_HUB_COMMIT : report.evenKeel === hub.evenKeel)) return {}
+    if (!protocol && report.unfinished !== true && (report.commit !== undefined ? report.commit === FAKE_HUB_COMMIT : report.evenKeel === hub.evenKeel)) return {}
     const moving = this.moving.get(id)
     return { build: { gap: protocol ? 'protocol' : 'build', hub, hubApi: FAKE_API, update: !protocol && online && report.container !== true, ...(moving !== undefined && { moving }) } }
   }

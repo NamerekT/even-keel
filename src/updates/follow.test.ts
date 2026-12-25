@@ -137,6 +137,45 @@ describe('HubFollower', () => {
   })
 })
 
+describe('HubFollower.finish', () => {
+  const at = (more: Partial<Checkout> = {}) => async () => ({ ...CLEAN, commit: HUB, ...more })
+
+  it('builds the commit the checkout is on, which an ask alone takes for arrived (BTN-2439)', async () => {
+    const { made, plans } = follower({ checkout: at() })
+    expect(made.unfinished).toBe(false)
+    await made.finish(HUB)
+    expect(plans.map((plan) => [plan.mode, plan.target?.tag, plan.from])).toEqual([['follow', HUB, { version: '0.4.0', commit: HUB, branch: 'dev', tag: null, storage: null }]])
+    expect(made.unfinished).toBe(true)
+    // The hub sees the unfinished build and asks as well: one update is under way.
+    expect(await made.asked({ evenKeel: '0.4.0', commit: HUB }, false)).toBeNull()
+    expect(plans).toHaveLength(1)
+  })
+
+  it('leaves a build that failed there to the person, whose "Update" tries it again', async () => {
+    const { made, plans } = follower({ checkout: at(), record: () => failedAt(HUB) })
+    await made.finish(HUB)
+    expect(plans).toEqual([])
+    expect([made.unfinished, made.view()]).toEqual([true, { to: HUB, stuck: 'failed' }])
+    expect(await made.asked({ evenKeel: '0.4.0', commit: HUB }, true)).toBeNull()
+    expect(plans).toHaveLength(1)
+  })
+
+  it('leaves a checkout with changes alone and tells of it', async () => {
+    const { made, plans } = follower({ checkout: at({ dirty: true }) })
+    await made.finish(HUB)
+    expect(plans).toEqual([])
+    expect([made.unfinished, made.view()]).toEqual([true, { to: HUB, stuck: 'dirty' }])
+  })
+
+  it('only logs what to run where nothing starts the service, such as a developer\'s own run', async () => {
+    const { made, plans, log } = follower({ checkout: at(), control: async () => null })
+    await made.finish(HUB)
+    expect(plans).toEqual([])
+    expect([made.unfinished, made.view()]).toEqual([false, undefined])
+    expect(log.join('\n')).toContain('npm run build:machine')
+  })
+})
+
 describe('HubFollower.asked', () => {
   it('moves a checkout to the commit the hub of the same API asks for', async () => {
     const { made, plans } = follower()

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { MachinePage } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
-import { VersionBands } from './MachinePage.js'
+import { BuildMark, VersionBands } from './MachinePage.js'
 
 const text = t.machinePage
 const HUB_COMMIT = '0123456789abcdef0123456789abcdef01234567'
@@ -47,5 +47,23 @@ describe('the bands of a machine on another protocol (BTN-1945)', () => {
     const markup = html({ ...page, build: { ...page.build!, gap: 'build' } })
     expect(markup).toContain(text.follow.dirty('0123456'))
     expect(markup).not.toContain(text.otherProtocol(1, 2, false))
+  })
+})
+
+describe('the mark of a machine whose update was cut off (BTN-2439)', () => {
+  const mark = (about: Partial<NonNullable<MachinePage['about']>>, build: Partial<NonNullable<MachinePage['build']>> = {}): string => {
+    const page = pageOf(about)
+    return renderToStaticMarkup(createElement(BuildMark, { page: { ...page, build: { ...page.build!, gap: 'build', hub: { evenKeel: '0.4.0', commit: HUB_COMMIT }, ...build } } }))
+  }
+
+  it('says so instead of "another build" at the hub\'s own commit', () => {
+    const markup = mark({ commit: HUB_COMMIT, unfinished: true })
+    expect(markup).toContain(text.unfinishedTag)
+    expect(markup).not.toContain(text.otherBuildTag)
+  })
+
+  it('stays "another build" at another commit, and names the build it moves to while it does', () => {
+    expect(mark({ commit: 'f'.repeat(40), unfinished: true })).toContain(text.otherBuildTag)
+    expect(mark({ commit: HUB_COMMIT, unfinished: true }, { moving: HUB_COMMIT })).toContain(text.moving('0123456'))
   })
 })

@@ -22,6 +22,7 @@ import { folderSides } from './limit-accounts.js'
 import { listenOf, localUrlOf, projectLabel, readerIds, runSettings } from '../config.js'
 import { fitWidths } from './width-cap.js'
 import { inContainer, root, source } from '../locations.js'
+import { readBuild, runningCommit, unfinishedBuild } from '../updates/build.js'
 import { headOf } from '../updates/checkout.js'
 import { busyChains } from '../updates/settle.js'
 import { installed } from '../updates/watcher.js'
@@ -499,7 +500,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   const token = await ownMachine({ hub, hubStore, db: ctx.db, machineDb, name: hostname() })
   own = token.machine
   // Read once: a push moves the checkout before the rebuild restarts this process on it.
-  const hubCommit = source === 'git' ? await headOf(root) : null
+  const head = source === 'git' ? await headOf(root) : null
+  const build = readBuild(root)
+  const hubCommit = runningCommit(head, build, !import.meta.url.endsWith('.ts'))
+  if (unfinishedBuild(build, head)) log(`updates: what is built in dist, the page and the sessions' hooks among it, is not of the checkout's commit ${head}: its build was cut off or never began, run npm run build and restart Even Keel`)
   const hubVersion = installed(root).version
   // The machines elsewhere come to the hub's build once their lanes settle (BTN-1609).
   const hubBuild: HubBuild = { evenKeel: hubVersion, ...(hubCommit !== null && { commit: hubCommit }) }

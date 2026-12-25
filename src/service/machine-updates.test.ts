@@ -32,6 +32,13 @@ describe('buildGap', () => {
   })
 })
 
+it('takes a machine on the hub\'s commit whose build was cut off for another build, moved by "Update" (BTN-2439)', () => {
+  const cut: MachineAbout = { ...ABOUT, commit: HUB_COMMIT, unfinished: true }
+  expect(buildGap(HUB, cut)).toBe('build')
+  expect(followTarget(HUB, cut)).toEqual(HUB)
+  expect(followTarget({ evenKeel: '0.4.0' }, cut)).toBeUndefined()
+})
+
 describe('followTarget', () => {
   it('moves a checkout to the hub\'s commit and a package to its version', () => {
     expect(followTarget(HUB, ABOUT)).toEqual(HUB)

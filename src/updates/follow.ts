@@ -53,14 +53,36 @@ interface Target {
  * A machine of a hub catching up with it (BTN-1275): at a refusal of its API version, or when a hub of the same API
  * asks it to come to its build (BTN-1609), it moves itself to the hub's commit (a checkout) or version (a global
  * package of npm) through the update process, once per process, and never again to a target it already failed at
- * unless the person asks. What keeps it where it is goes to its report (`MachineAbout.follow`).
+ * unless the person asks. What keeps it where it is goes to its report (`MachineAbout.follow`). A build cut off before
+ * its end is finished the same way at the next start (`finish`, BTN-2439).
  */
 export class HubFollower {
   private stuck: MachineFollow | undefined
   /** A refusal or an ask is being looked at, or the update process took one: the next ones wait for this process to stop. */
   private taken = false
+  private cut = false
 
   constructor(private readonly options: FollowOptions) {}
+
+  /** `dist/` is not of the checkout's commit until this process is replaced (`MachineAbout.unfinished`). */
+  get unfinished(): boolean {
+    return this.cut
+  }
+
+  /**
+   * At the start, when `dist/` is not of the checkout's `commit` (`unfinishedBuild`): builds that commit and restarts,
+   * through the update process. Without a service manager, such as a developer's own run, it is only a line in the log.
+   */
+  async finish(commit: string): Promise<void> {
+    const { options } = this
+    if ((await options.control()) === null) {
+      options.log(`machine: what is built in dist is not of the checkout's commit ${commit}: run npm run build:machine`)
+      return
+    }
+    this.cut = true
+    options.log(`machine: the build of the checkout's commit ${commit} was cut off or never began: it is built now`)
+    await this.take({ evenKeel: options.current, commit }, true, false)
+  }
 
   view(): MachineFollow | undefined {
     return this.stuck
@@ -117,7 +139,7 @@ export class HubFollower {
     const checkout = npm ? null : await (options.checkout ?? readCheckout)(options.root)
     if (!npm && checkout === null) return this.stay(to, 'manual', `${options.root} is no git checkout`)
     if (checkout?.dirty === true) return this.stay(to, 'dirty', 'its checkout has changes in tracked files')
-    if (checkout?.commit === target.ref) return asked ? this.arrived() : this.stay(to, 'failed', 'it runs that commit already, rebuild it')
+    if (checkout?.commit === target.ref && !this.cut) return asked ? this.arrived() : this.stay(to, 'failed', 'it runs that commit already, rebuild it')
     const plan: UpdatePlan = {
       mode: 'follow',
       install: null,

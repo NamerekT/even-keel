@@ -36,6 +36,8 @@ export interface MachineAbout {
   cli?: string
   /** The commit of the checkout Even Keel runs from there (BTN-1275); none — a package of npm or an older machine. */
   commit?: string
+  /** What is built there is not of `commit`: an update was cut off (BTN-2439). The machine finishes it itself after its start. */
+  unfinished?: true
   /** Why the machine did not move itself to the hub's version (BTN-1275); none — it had no need or is moving. */
   follow?: MachineFollow
   /** Even Keel runs there in a container (BTN-1440): Docker updates it, the page gives the Compose commands. */

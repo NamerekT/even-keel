@@ -24,6 +24,7 @@ import { machineValue } from './machine/state.js'
 import { machineMarks, startMachineTally } from './machine/tally.js'
 import { KEEP_WARM_TICK_MS } from './sessions/keepwarm.js'
 import { Writes } from './storage/database.js'
+import { readBuild, runningCommit, unfinishedBuild } from './updates/build.js'
 import { headOf } from './updates/checkout.js'
 import { serviceControl } from './updates/control.js'
 import { DRAIN_MS, HubFollower } from './updates/follow.js'
@@ -77,7 +78,9 @@ const roots = new ProjectRoots({
   },
 })
 const version = installed(root).version
-const commit = source === 'git' ? await headOf(root) : null
+const head = source === 'git' ? await headOf(root) : null
+const build = readBuild(root)
+const commit = runningCommit(head, build, !import.meta.url.endsWith('.ts'))
 const writes = new Writes((text) => console.warn(text))
 const tell = laterTell()
 // There is no page here: the sessions' hooks ask this receiver at the page's port, and it carries them to the hub's page.
@@ -162,7 +165,7 @@ const side = wireMachineSide(machine, {
     const clis = () => sweptClis(host.runtimes, host.cliVersions)
     const about = await machineAbout({ evenKeel: version, ...roots.view, cli: cliOf({ source, root, container: inContainer }), commit, container: inContainer, git: runGit, home: homedir(), clis })
     const follow = follower.view()
-    return follow === undefined ? about : { ...about, follow }
+    return { ...about, ...(follower.unfinished && { unfinished: true as const }), ...(follow !== undefined && { follow }) }
   },
   versionRefused: (refusal) => void follower.refused(refusal).catch((error: unknown) => log(`link: the move to the hub's version failed: ${String(error)}`)),
   update: { follow: (build, force) => follower.asked(build, force) },
@@ -216,6 +219,8 @@ await side.end.settleMarks()
 // Before the link: a hub's move that comes at once must find the moves made without it read back.
 await side.moves.start()
 side.checkouts.start()
+// Before the link: the first report names the build cut off, and no command is taken only to be cut by the restart.
+if (head !== null && unfinishedBuild(build, head)) await follower.finish(head).catch((error: unknown) => log(`machine: the build cut off is not finished: ${String(error)}`))
 await side.end.start()
 log(`machine: connecting to the hub ${token.hub} as machine ${token.machine}`)
 // The hub's servers are reached over the link once the first connection may have brought the brief that names them.

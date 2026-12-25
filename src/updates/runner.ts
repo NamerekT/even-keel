@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { isAncestor, readCheckout } from './checkout.js'
+import { headOf, isAncestor, readCheckout } from './checkout.js'
 import type { ServiceControl } from './control.js'
 import { recordOf, type UpdateRecord, type UpdateStep, type UpdateTarget } from './model.js'
 import { busyChains } from './settle.js'
@@ -53,7 +53,33 @@ const OUTPUT_CHARS = 4_000
 export const LOG_FILE = join('logs', 'update.log')
 export const RESULT_FILE = join('logs', 'update.json')
 
+/** Beside `node_modules`, so the swap is a rename on one disk; git ignores it. */
+const STAGED_INSTALL = '.update-install'
+const MOVE_TRIES = 20
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** A rename tried again for ~5 s: on Windows a virus scanner holds files just written, and the folder with them. */
+async function move(from: string, to: string): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return renameSync(from, to)
+    } catch (error) {
+      if (tries === MOVE_TRIES) throw error
+      await sleep(250)
+    }
+  }
+}
+
+/** `false` — something in the folder is in use, so a part of it stays. */
+function drop(folder: string): boolean {
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** How many more builds a rebuild runs after a chain moved its checkout on along the branch (BTN-1426). */
 export const CATCH_UP_BUILDS = 3
@@ -101,9 +127,13 @@ class Runner {
       case 'start':
         return this.run(plan.service.start)
       case 'fetch':
+        // An update cut off after its checkout is finished without the network, which may not be up yet after a sign-in.
+        if (await this.arrived()) return this.log('the checkout is on the commit already, nothing to fetch')
         // The hub's commit may be on any remote of the machine's checkout.
         return this.run(plan.mode === 'follow' ? ['git', 'fetch', '--all', '--tags'] : ['git', 'fetch', '--tags'])
       case 'checkout':
+        // A checkout finished on its branch stays on it.
+        if (await this.arrived()) return this.log('the checkout is on the commit already')
         // Following the hub leaves the branch where it was: its commits stay, and a rollback puts HEAD back on it.
         return this.run(plan.mode === 'follow' ? ['git', 'checkout', '--detach', plan.target!.tag] : this.checkout(plan.target!.tag))
       case 'restore':
@@ -111,9 +141,9 @@ class Runner {
         return this.run(plan.package === undefined ? this.checkout(plan.from.commit) : this.installPackage(plan.from.version))
       case 'install':
         if (plan.package !== undefined) return this.run(this.installPackage(plan.target!.version))
-        if (rollback && plan.mode === 'rebuild') return this.run(npm('ci', '--no-audit', '--no-fund'))
+        if (rollback && plan.mode === 'rebuild') return this.installClean()
         if (plan.install === null && !dependenciesChanged(plan.root)) return this.log('package-lock.json did not change, nothing to install')
-        return this.run(npm(plan.install === 'install' ? 'install' : 'ci', '--no-audit', '--no-fund'))
+        return plan.install === 'install' ? this.run(npm('install', '--no-audit', '--no-fund')) : this.installClean()
       case 'build':
         if (plan.mode === 'follow' && !rollback) {
           if (this.built) return this.log('built before the stop, nothing to build')
@@ -222,7 +252,7 @@ class Runner {
       if (drift === 'away') return this.log('the checkout changed during the rebuild and is left as it is')
       if (builds === CATCH_UP_BUILDS) throw new StepError(`The checkout kept moving during the rebuild: ${CATCH_UP_BUILDS} more builds did not catch up with ${drift.tag}`)
       this.aimAt(drift, rollback, 'building again')
-      if (dependenciesChanged(this.plan.root)) await this.run(npm(rollback ? 'ci' : (this.plan.install ?? 'install'), '--no-audit', '--no-fund'))
+      if (dependenciesChanged(this.plan.root)) await (rollback || this.plan.install === 'ci' ? this.installClean() : this.run(npm('install', '--no-audit', '--no-fund')))
       await this.run(this.buildCommand())
     }
   }
@@ -250,12 +280,47 @@ class Runner {
     return npm('install', '--global', '--prefix', prefix, `${name}@${version}`, '--no-audit', '--no-fund')
   }
 
-  private run(argv: string[]): Promise<void> {
+  /** A machine whose checkout is on the commit it moves to: its update was cut off before the end of the build (BTN-2439). */
+  private async arrived(): Promise<boolean> {
+    return this.plan.mode === 'follow' && (await headOf(this.plan.root)) === this.plan.target?.tag
+  }
+
+  /**
+   * `npm ci` in a folder of its own, then a swap by rename. In place it empties `node_modules` first, and a run cut off
+   * there left the service without tsx, unable to start and to repair itself (BTN-2439). A `node_modules` that cannot
+   * be moved, such as one a process on Windows holds, is installed in place.
+   */
+  private async installClean(): Promise<void> {
+    const { root } = this.plan
+    const ci = npm('ci', '--no-audit', '--no-fund')
+    const staged = join(root, STAGED_INSTALL)
+    const modules = join(root, 'node_modules')
+    const fresh = join(staged, 'node_modules')
+    const old = join(staged, 'old')
+    drop(staged)
+    mkdirSync(staged, { recursive: true })
+    for (const name of ['package.json', 'package-lock.json', '.npmrc']) {
+      if (existsSync(join(root, name))) copyFileSync(join(root, name), join(staged, name))
+    }
+    await this.run(ci, staged)
+    // A lock without packages leaves none.
+    mkdirSync(fresh, { recursive: true })
+    try {
+      if (existsSync(modules)) await move(modules, old)
+      await move(fresh, modules)
+    } catch (error) {
+      this.log(`the new packages could not be put in place (${error instanceof Error ? error.message : String(error)}), installing over the old ones`)
+      if (!existsSync(modules) && existsSync(old)) await move(old, modules)
+      await this.run(ci)
+    }
+    if (!drop(staged)) this.log(`${STAGED_INSTALL} is left behind: a file in it is in use; the next install removes it`)
+  }
+
+  private run(argv: string[], cwd = workingDir(this.plan)): Promise<void> {
     const [command, ...args] = argv
     this.log(`$ ${argv.join(' ')}`)
     return new Promise((resolve, reject) => {
       let output = ''
-      const cwd = workingDir(this.plan)
       const child = spawn(command!, args, { cwd, windowsHide: true, shell: process.platform === 'win32' && command === 'npm' })
       const take = (chunk: Buffer) => {
         const text = chunk.toString()

@@ -1,4 +1,6 @@
 node_modules/
+# Where an update installs the packages before it puts them in place of node_modules (docs/service/updates.md).
+/.update-install/
 dist/
 .temp/
 .env

@@ -8,12 +8,14 @@ const SETTLE_POLL_MS = 5_000
 
 /**
  * How a machine's build stands to the hub's (BTN-1609): `protocol` — another API of the link, which the handshake
- * refuses, so it takes no work; `build` — another commit or version on the same API: it works, its page marks it.
+ * refuses, so it takes no work; `build` — another commit or version on the same API, or the hub's commit with its build
+ * cut off (BTN-2439): it works, its page marks it.
  */
 export type BuildGap = 'protocol' | 'build' | null
 
 export function buildGap(hub: HubBuild, about: MachineAbout): BuildGap {
   if (about.api !== undefined && about.api !== API_VERSION) return 'protocol'
+  if (about.unfinished === true) return 'build'
   if (hub.commit !== undefined && about.commit !== undefined) return hub.commit === about.commit ? null : 'build'
   return about.evenKeel === hub.evenKeel && (hub.commit === undefined) === (about.commit === undefined) ? null : 'build'
 }
@@ -24,7 +26,7 @@ export function buildGap(hub: HubBuild, about: MachineAbout): BuildGap {
  */
 export function followTarget(hub: HubBuild, about: MachineAbout): HubBuild | undefined {
   if (about.container === true) return undefined
-  if (about.commit !== undefined) return hub.commit !== undefined && hub.commit !== about.commit ? hub : undefined
+  if (about.commit !== undefined) return hub.commit !== undefined && (hub.commit !== about.commit || about.unfinished === true) ? hub : undefined
   return hub.evenKeel !== undefined && hub.evenKeel !== about.evenKeel ? { evenKeel: hub.evenKeel } : undefined
 }
 
