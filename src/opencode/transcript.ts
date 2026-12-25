@@ -28,8 +28,7 @@ import {
 } from '../sessions/transcript.js'
 import type { UnansweredMail } from '../state.js'
 import { opencodeTtl } from './cache.js'
-import type { TurnError } from './cli.js'
-import { refusalOf } from './errors-v2.js'
+import { refusalOf, type TurnError } from './errors-v2.js'
 
 /**
  * An OpenCode session's transcript: the rows of tables `message` and `part` of `opencode.db` (OpenCode 1.18.25), each

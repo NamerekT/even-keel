@@ -1,4 +1,8 @@
-import type { TurnError } from './cli.js'
+/** An error that ended a turn: OpenCode leaves no row of it in `opencode.db` (a model it does not know). */
+export interface TurnError {
+  at: number
+  error: Record<string, unknown>
+}
 
 type Json = Record<string, unknown>
 
