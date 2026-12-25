@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { mainCheckoutBranch, readsChanged, relatedArgs } from './changed-tests.js'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mainCheckoutBranch, readsChanged, relatedArgs, vitestEntry } from './changed-tests.js'
 
 describe('mainCheckoutBranch', () => {
   it("is the branch of the first folder of `git worktree list`, whatever the worktree's own is", () => {
@@ -10,6 +12,33 @@ describe('mainCheckoutBranch', () => {
 
   it('is unknown when the main checkout stands on no branch', () => {
     expect(mainCheckoutBranch('worktree /src/acme\nHEAD 1111\ndetached\n\nworktree /src/acme/wt\nHEAD 2222\nbranch refs/heads/x\n')).toBeUndefined()
+  })
+})
+
+describe('vitestEntry', () => {
+  let checkout: string
+  beforeEach(() => { checkout = realpathSync.native(mkdtempSync(join(tmpdir(), 'vitest-entry-'))) })
+  afterEach(() => rmSync(checkout, { recursive: true, force: true }))
+
+  const install = (folder: string): string => {
+    const vitest = join(folder, 'node_modules', 'vitest')
+    mkdirSync(vitest, { recursive: true })
+    writeFileSync(join(vitest, 'package.json'), '{ "name": "vitest", "exports": { "./package.json": "./package.json" } }')
+    return join(vitest, 'vitest.mjs')
+  }
+
+  it("is the main checkout's vitest for a worktree without dependencies of its own", () => {
+    const entry = install(checkout)
+    const worktree = join(checkout, '.claude', 'worktrees', 'abc-1')
+    mkdirSync(worktree, { recursive: true })
+    expect(vitestEntry(worktree)).toBe(entry)
+  })
+
+  it("is the worktree's own vitest when it has one", () => {
+    install(checkout)
+    const worktree = join(checkout, '.claude', 'worktrees', 'abc-1')
+    const own = install(worktree)
+    expect(vitestEntry(worktree)).toBe(own)
   })
 })
 
