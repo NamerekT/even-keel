@@ -44,6 +44,10 @@
   max-width: min(320px, 100%);
 }
 
+.chat__reply--file .quote-from__name {
+  max-width: 140px;
+}
+
 .chat__reply--open {
   border-color: var(--accent);
 }
