@@ -55,13 +55,14 @@ const heardWhole = (why: DictationProblem | Notice | null): boolean =>
   why === null || why === 'silence' || (typeof why === 'object' && ['dictation.limit', 'dictation.empty'].includes(why.code))
 
 /**
- * The microphone of a chat field. With a Google key (BTN-1532) the words come into the field as they are said, in
- * whatever language, until the second press. With LiteLLM set (BTN-1391), and while Google refuses, a press records, the
- * second one stops and the service transcribes the sound in whatever language it was spoken; the text comes after the
- * stop. Otherwise, and for a while after the model refused, it is the browser's recognition (BTN-1343): what is heard goes
- * into the field as it comes, in the browser's first language, and a second press, a pause or typing stops it. Sending
- * stops all three and waits for the last words. The key `dictate` (BTN-2370) is the same press. No button where the page
- * can do neither, or is not on HTTPS; no tip on a touch screen, where a refusal goes to `onTrouble` (BTN-2372).
+ * The microphone of a chat field. With live dictation set (BTN-1532) the words come into the field as they are said, in
+ * whatever language, until the second press. With a server of recordings (BTN-1391), and while the live one refuses, a
+ * press records, the second one stops and the service transcribes the sound in whatever language it was spoken; the text
+ * comes after the stop. Otherwise, and for a while after the model refused, it is the browser's recognition (BTN-1343):
+ * what is heard goes into the field as it comes, in the browser's first language, and a second press, a pause or typing
+ * stops it. Sending stops all three and waits for the last words. The key `dictate` (BTN-2370) is the same press. No
+ * button where the page can do neither, or is not on HTTPS; no tip on a touch screen, where a refusal goes to
+ * `onTrouble` (BTN-2372).
  */
 export function DictateButton({ project, text, onText, sending, field: ownField, handle, onLate, yields = false, onTrouble }: Props) {
   const coarse = useCoarsePointer()
@@ -95,7 +96,7 @@ export function DictateButton({ project, text, onText, sending, field: ownField,
   const active = listening || recordingNow || live.phase === 'opening'
   const going = active || waiting
   const shown = going ? null : (problem ?? refusal ?? live.refusal)
-  // Google refused while the person speaks: why the words stopped coming.
+  // The live service refused while the person speaks: why the words stopped coming.
   const instead = recordingNow || waiting ? live.recorded : null
 
   const forget = () => {

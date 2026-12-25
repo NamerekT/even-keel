@@ -38,12 +38,16 @@ const TALLY = [
 /** The Google key of the chat microphone's live dictation (BTN-1532), read by the service itself. */
 export const DICTATION_KEY = 'EVEN_KEEL_DICTATION_KEY'
 /**
- * The choices of Settings → Dictation and its own server for recordings (BTN-2379), read by the service itself. They
- * stand beside the key and not in the database: an address and its key change in one write. `way` is how that server
- * takes sound, found by the check.
+ * The choices of Settings → Dictation and its own servers, for live words (BTN-2380) and for recordings (BTN-2379), read
+ * by the service itself. They stand beside the key and not in the database: an address and its key change in one write.
+ * `way` and `liveWay` are how a server takes sound, found by the check.
  */
 export const DICTATION = {
   liveMode: 'EVEN_KEEL_DICTATION_LIVE_MODE',
+  liveUrl: 'EVEN_KEEL_DICTATION_LIVE_URL',
+  liveKey: 'EVEN_KEEL_DICTATION_LIVE_KEY',
+  liveModel: 'EVEN_KEEL_DICTATION_LIVE_MODEL',
+  liveWay: 'EVEN_KEEL_DICTATION_LIVE_WAY',
   recordingMode: 'EVEN_KEEL_DICTATION_RECORDING_MODE',
   url: 'EVEN_KEEL_DICTATION_RECORDING_URL',
   key: 'EVEN_KEEL_DICTATION_RECORDING_KEY',

@@ -78,7 +78,7 @@ const SHARED_NOTICE_KINDS = (Object.keys(NOTICE_KINDS) as NoticeKind[]).filter((
 const capacityOwn = (state: EvenKeelState) => severalMachines(state) && state.ownMachine !== undefined
 
 /** A choice of a dictation card with what it needs, found while another one is picked too. */
-const dictationParts = (mode: 'google' | 'classifier' | 'own') => [t.dictation.who, t.dictation.modes[mode], t.dictation.modeHints[mode], t.dictation.key]
+const dictationParts = (card: 'live' | 'recording', mode: 'google' | 'classifier') => [t.dictation.who, t.dictation.modes[mode], t.dictation.modeHints[mode], t.dictation.modes.own, t.dictation[card].own, t.dictation.address, t.dictation.key, t.dictation.model]
 
 /** The fields of Even Keel's own settings page, by its groups. */
 export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
@@ -111,8 +111,8 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('machines', 'machinesAddress', () => t.shared.machinesAddress, () => t.shared.machinesAddressHint),
   // With several machines "+ Machine" is at the foot of the machines panel instead.
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
-  entry('dictation', 'dictationLive', () => t.dictation.live.title, () => t.dictation.live.hint, { parts: () => dictationParts('google') }),
-  entry('dictation', 'dictationRecording', () => t.dictation.recording.title, () => t.dictation.recording.hint, { parts: () => [...dictationParts('classifier'), ...dictationParts('own'), t.dictation.address, t.dictation.model] }),
+  entry('dictation', 'dictationLive', () => t.dictation.live.title, () => t.dictation.live.hint, { parts: () => dictationParts('live', 'google') }),
+  entry('dictation', 'dictationRecording', () => t.dictation.recording.title, () => t.dictation.recording.hint, { parts: () => dictationParts('recording', 'classifier') }),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
   entry('sessions', 'browserRisky', () => t.shared.browserRisky, () => t.shared.browserRiskyHint),

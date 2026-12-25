@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { FORCEABLE, type CheckTrouble, type DictationAnswer } from '../../../src/dictation/modes.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -9,6 +9,7 @@ import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
+import { stillMotion } from '../ui/landing.js'
 import { secretInput } from '../ui/secret.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import {
@@ -18,16 +19,16 @@ import {
   draftOf,
   formOf,
   incomplete,
-  keptKey,
+  keptKeys,
   keyState,
-  KEY_VARIABLE,
   modelsRequest,
   MODE_VARIABLE,
+  moveOf,
   pickMode,
   roleOf,
   savedOf,
   troubleAt,
-  VARIABLES,
+  variablesOf,
   type CardId,
   type CardMode,
   type Edits,
@@ -40,9 +41,10 @@ import { openTab, SHARED_SCOPE } from './settingsStore.js'
 import '../stats/overview.css'
 import './dictationSettings.css'
 
-const MODES: Record<CardId, readonly CardMode[]> = { live: ['google', 'off'], recording: ['classifier', 'own', 'off'] }
+const MODES: Record<CardId, readonly CardMode[]> = { live: ['google', 'own', 'off'], recording: ['classifier', 'own', 'off'] }
 const FIELDS: Record<CardMode, readonly FieldId[]> = { google: ['key'], classifier: ['model'], own: ['url', 'key', 'model'], off: [] }
-const EXAMPLES = { url: 'https://api.openai.com/v1', model: 'whisper-1' }
+const EXAMPLES = { url: 'https://api.openai.com/v1', live: 'gpt-live-transcribe', recording: 'whisper-1' }
+const OTHER: Record<CardId, CardId> = { live: 'recording', recording: 'live' }
 /** As many models as the list draws at once; the rest is found by typing. */
 const LISTED = 200
 /** What is wrong with the classifier's own address or key, and so is put right in Stats. */
@@ -51,20 +53,56 @@ const IN_STATS: readonly CheckTrouble[] = ['key', 'silent', 'address']
 /** Settings → Dictation (BTN-2379): who hears the chat microphone, live and after the stop. `docs/web/session-panel/dictation.md`. */
 export function DictationSettings({ state }: { state: EvenKeelState }) {
   const saved = savedOf(state.secrets.variables)
+  const [edits, setEdits] = useState<Record<CardId, Edits>>({ live: {}, recording: {} })
+  // A card that takes a model starts anew: its last check was of something else.
+  const [moved, setMoved] = useState({ live: 0, recording: 0 })
+
+  const move = (from: CardId, { goes, stays }: { goes: Edits; stays: Edits }) => {
+    const to = OTHER[from]
+    setEdits((now) => ({ ...now, [from]: stays, [to]: goes }))
+    setMoved((now) => ({ ...now, [to]: now[to] + 1 }))
+  }
+
+  const cardOf = (id: CardId) => (
+    <DictationCard
+      key={`${id}-${moved[id]}`}
+      id={id}
+      state={state}
+      all={saved}
+      edits={edits[id]}
+      arrived={moved[id] > 0}
+      onEdits={(next) => setEdits((now) => ({ ...now, [id]: typeof next === 'function' ? next(now[id]) : next }))}
+      onMove={(what) => move(id, what)}
+    />
+  )
   return (
     <>
-      <DictationCard id="live" state={state} all={saved} />
-      <DictationCard id="recording" state={state} all={saved} />
+      {cardOf('live')}
+      {cardOf('recording')}
       <p className="dictation-settings__browser">{browserOnly(saved) ? t.dictation.browserOnly : t.dictation.browserAfter}</p>
     </>
   )
 }
 
+interface CardProps {
+  id: CardId
+  state: EvenKeelState
+  all: Saved
+  edits: Edits
+  onEdits: (next: Edits | ((now: Edits) => Edits)) => void
+  /** A model has just been moved here from the other card. */
+  arrived: boolean
+  onMove: (what: { goes: Edits; stays: Edits }) => void
+}
+
 /** One card: what is picked is tried with a real phrase and written only when words come back. */
-function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; all: Saved }) {
+function DictationCard({ id, state, all, edits, onEdits: setEdits, arrived, onMove }: CardProps) {
   const { query } = useLive()
   const drop = useCommand()
-  const [edits, setEdits] = useState<Edits>({})
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (arrived) form.current?.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' })
+  }, [])
   const [result, setResult] = useState<DictationAnswer | null>(null)
   const [failure, setFailure] = useState<Notice | null>(null)
   const [checking, setChecking] = useState(false)
@@ -72,7 +110,7 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
   const draft = draftOf(saved, edits)
   const { mode } = draft
   const clean = cleanOf(saved, edits)
-  const models = useServerModels(saved, edits)
+  const models = useServerModels(id, saved, edits)
   const busy = checking || drop.sending
   const text = t.dictation[id]
   const outer = (name: string) => state.secrets.variables.find((each) => each.name === name)?.outer === true
@@ -97,7 +135,8 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
         setResult(answer)
         if (answer.ok) {
           landing()
-          setEdits({})
+          // A model moved here meanwhile stays.
+          setEdits((now) => (now === edits ? {} : now))
         }
       } catch (reason) {
         setFailure(noticeOf(reason))
@@ -118,6 +157,7 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
     if (mode === 'off') return null
     if (why !== null) {
       if (troubleAt(mode, why) !== field) return null
+      if (why === 'kind') return { tone: 'error', text: text.kind }
       return { tone: 'error', text: why === 'key' && clean && mode !== 'classifier' ? t.dictation.savedKey : t.dictation.troubles[mode][why] }
     }
     if (unready) return { tone: 'warn', text: t.dictation.noClassifier }
@@ -129,9 +169,22 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
     const here = why !== null && mode !== 'off' && troubleAt(mode, why) === field
     const force = here && !clean && FORCEABLE.includes(why)
     const stats = mode === 'classifier' && (unready || (here && IN_STATS.includes(why)))
-    if (!force && !stats) return null
+    const move = here && why === 'kind' ? moveOf(saved, edits) : null
+    if (!force && !stats && move === null) return null
     return (
       <div className="settings__line-extra">
+        {move !== null && (
+          <button
+            type="button"
+            className="button button--small"
+            onClick={() => {
+              setResult(null)
+              onMove(move)
+            }}
+          >
+            {text.move}
+          </button>
+        )}
         {stats && (
           <button type="button" className="button button--small" onClick={() => openTab(SHARED_SCOPE, 'stats')}>
             {t.dictation.openStats}
@@ -163,7 +216,7 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
           limit={LISTED}
           saving={busy}
           invalid={line?.tone === 'error'}
-          placeholder={mode === 'classifier' ? t.dictation.modelDefault : EXAMPLES.model}
+          placeholder={mode === 'classifier' ? t.dictation.modelDefault : EXAMPLES[id]}
           onChange={(value) => change({ ...edits, model: value })}
         />
       )
@@ -182,11 +235,15 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
   }
 
   const { label, hint } = fieldTexts(mode)
-  const kept = keptKey(saved, edits)
+  const { kept, removable } = keptKeys(saved, edits)
+  const droppable = kept.map((each) => variablesOf(id, each).key!).filter((name) => !outer(name))
+  const variables = variablesOf(id, mode)
+  const modeHint = mode === 'off' ? '' : mode === 'own' ? text.own : t.dictation.modeHints[mode]
 
   return (
     <Section title={text.title} hint={text.hint} aside={role === null ? undefined : <span className="tag">{t.dictation.roles[role]}</span>}>
       <form
+        ref={form}
         className="settings__fields"
         onSubmit={submit}
         onFocus={(event) => {
@@ -196,7 +253,7 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
         <Field
           className="settings__field"
           label={t.dictation.who}
-          hint={[mode === 'off' ? '' : t.dictation.modeHints[mode], modeOuter ? `${t.secrets.variable(MODE_VARIABLE[id])} ${t.secrets.outerHint}` : ''].filter((part) => part !== '').join(' ') || undefined}
+          hint={[modeHint, modeOuter ? `${t.secrets.variable(MODE_VARIABLE[id])} ${t.secrets.outerHint}` : ''].filter((part) => part !== '').join(' ') || undefined}
           width="fit"
           control={
             <div className="segmented dictation-settings__modes" role="group" aria-label={t.dictation.who}>
@@ -217,16 +274,16 @@ function DictationCard({ id, state, all }: { id: CardId; state: EvenKeelState; a
         />
         {mode === 'off' ? (
           <div className="dictation-settings__kept">
-            <p className="dictation-settings__off">{kept.kept ? `${text.off} ${text.kept}` : text.off}</p>
-            {kept.removable && !outer(KEY_VARIABLE[id]) && (
-              <button type="button" className="button button--small" disabled={busy} onClick={() => void drop.send('secrets/remove', { name: KEY_VARIABLE[id] })}>
-                {t.dictation.dropKey}
+            <p className="dictation-settings__off">{kept.length === 0 ? text.off : `${text.off} ${t.dictation.kept[kept.length > 1 ? 'both' : kept[0]!]}`}</p>
+            {removable && droppable.length > 0 && (
+              <button type="button" className="button button--small" disabled={busy} onClick={() => void drop.send('secrets/update', { values: Object.fromEntries(droppable.map((name) => [name, null])) })}>
+                {droppable.length > 1 ? t.dictation.dropKeys : t.dictation.dropKey}
               </button>
             )}
           </div>
         ) : (
           FIELDS[mode].map((field) => {
-            const name = VARIABLES[mode][field]!
+            const name = variables[field]!
             const fixed = outer(name)
             const line = lineOf(field)
             return (
@@ -294,10 +351,10 @@ function useSaved(card: SavedCard): [SavedCard, (next: SavedCard) => () => void]
 }
 
 /** The models of the server in the fields, asked for when the model field takes the focus; an empty answer is asked again. */
-function useServerModels(saved: SavedCard, edits: Edits): { list: string[]; reading: boolean; ask: () => void } {
+function useServerModels(card: CardId, saved: SavedCard, edits: Edits): { list: string[]; reading: boolean; ask: () => void } {
   const { read } = useLive()
   const [found, setFound] = useState<Record<string, string[] | 'reading'>>({})
-  const request = modelsRequest(saved, edits)
+  const request = modelsRequest(card, saved, edits)
   const key = request === null ? '' : JSON.stringify([request, saved.url])
   const models = found[key]
   const ask = () => {

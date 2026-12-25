@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkGoogle } from './google-check.js'
-import { FALLBACK_LIVE_MODEL, LIVE_MODEL, type UpstreamHandlers } from './live.js'
+import { FALLBACK_LIVE_MODEL, LIVE_MODEL, type UpstreamHandlers } from './google.js'
 
 type Sent = Record<string, any>
 interface Line {

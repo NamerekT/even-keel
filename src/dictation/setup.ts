@@ -2,27 +2,38 @@ import { readFile } from 'node:fs/promises'
 import { llmSettings } from '../../tally/src/classify.js'
 import { fail } from '../notice/notice.js'
 import { DICTATION, DICTATION_KEY } from '../secrets/catalog.js'
-import { askSpeech, authorizationOf, WAYS, type Refusal, type SpeechServer } from './ask.js'
-import { checkGoogle, type LiveCheck } from './google-check.js'
-import { addressOf, envVariables, liveModeOf, recordingModeOf, type CheckTrouble, type DictationAnswer, type DictationForm, type ModelsRequest } from './modes.js'
+import { askSpeech, WAYS, type Refusal, type SpeechServer } from './ask.js'
+import { checkGoogle } from './google-check.js'
+import { checkOwn, type LineCheck, type OwnCheck } from './live-check.js'
+import { liveTarget } from './live.js'
+import { askModels } from './models.js'
+import { addressOf, envVariables, keyHolders, liveModeOf, recordingModeOf, type CheckTrouble, type DictationAnswer, type DictationForm, type ModelsRequest } from './modes.js'
+import type { LiveServer } from './own-line.js'
 import { promptOf, recordingTarget } from './transcribe.js'
 
 const MODELS_MS = 10_000
 /** All three ways together: a model may wake up at its first request. */
 const CHECK_MS = 60_000
+/** Whether a model that cannot go live hears a recording: asked after a check that has taken its time already. */
+const OTHER_WAY_MS = 20_000
 /** "Hello world, this is a test.", recorded as a browser records (`webm`) and as live dictation sends it (`wav`). */
 const phrase = (kind: 'webm' | 'wav'): Promise<Buffer> => readFile(new URL(`./phrase.${kind}`, import.meta.url))
 const WAV_HEAD_BYTES = 44
+const spoken = async (): Promise<Buffer> => (await phrase('wav')).subarray(WAV_HEAD_BYTES)
 const PHRASE_WORDS = [/hello/i, /world/i, /test/i]
 /** A model that hears nothing answers too, and politely: one word of the phrase proves nothing, "Hello!" is its own. */
 const heardPhrase = (text: string): boolean => PHRASE_WORDS.filter((word) => word.test(text)).length > 1
 
+type Values = Record<string, string | null>
+type Card = DictationForm['card']
+
 export interface DictationSetupDeps {
   /** One write of `.env`; `null` removes a variable. */
-  update: (values: Record<string, string | null>) => void
+  update: (values: Values) => void
   env?: () => NodeJS.ProcessEnv
   request?: typeof fetch
-  live?: (key: string, sound: Buffer) => Promise<LiveCheck>
+  live?: (key: string, sound: Buffer) => Promise<LineCheck>
+  own?: (server: LiveServer, sound: Buffer) => Promise<OwnCheck>
 }
 
 /**
@@ -46,59 +57,90 @@ export class DictationSetup {
   }
 
   /** The models the server names, for the field's list; none — the name is typed. */
-  async models({ mode, url, key }: ModelsRequest): Promise<string[]> {
+  async models({ card, mode, url, key }: ModelsRequest): Promise<string[]> {
     const llm = llmSettings(this.env())
-    const server = mode === 'classifier' ? llm : isAddress(url) ? { url: addressOf(url), key: this.keyFor(url, key) } : undefined
+    const server = mode === 'classifier' ? llm : isAddress(url) ? { url: addressOf(url), key: this.keyFor(card, url, key) } : undefined
     if (server === undefined) return []
-    const listed = await this.list(server)
+    const listed = await askModels(server, (...call) => this.request(...call), MODELS_MS)
     return listed.models ?? []
   }
 
   /** What the variables of the form become, written whole: they may have changed while the check ran. */
-  private wanted(form: DictationForm): { values: Record<string, string | null> } | { why: CheckTrouble } {
+  private wanted(form: DictationForm): { values: Values } | { why: CheckTrouble } {
     if (form.card === 'live') {
-      if (form.mode === 'off') return { values: { [DICTATION.liveMode]: 'off' } }
+      const mode = { [DICTATION.liveMode]: form.mode }
+      if (form.mode === 'off') return { values: mode }
+      if (form.mode === 'own') return this.wantedServer(form, mode)
       const key = form.key.trim() || this.variables().value(DICTATION_KEY)
-      return key === undefined ? { why: 'key' } : { values: { [DICTATION.liveMode]: 'google', [DICTATION_KEY]: key } }
+      return key === undefined ? { why: 'key' } : { values: { ...mode, [DICTATION_KEY]: key } }
     }
     const mode = { [DICTATION.recordingMode]: form.mode }
     if (form.mode === 'off') return { values: mode }
     if (form.mode === 'classifier') return { values: { ...mode, TALLY_LLM_DICTATION_MODEL: form.model.trim() || null } }
+    return this.wantedServer(form, mode)
+  }
+
+  private wantedServer(form: DictationForm, mode: Values): { values: Values } | { why: CheckTrouble } {
+    const names = SERVERS[form.card]
     const model = form.model.trim()
     if (model === '') throw fail('request.required', { field: 'model' })
     if (!isAddress(form.url)) return { why: 'address' }
     const url = addressOf(form.url)
     const saved = this.variables()
     // Another server or model may take sound another way.
-    const way: Record<string, null> = saved.value(DICTATION.url) === url && saved.value(DICTATION.model) === model ? {} : { [DICTATION.way]: null }
-    return { values: { ...mode, [DICTATION.url]: url, [DICTATION.key]: this.keyFor(url, form.key) ?? null, [DICTATION.model]: model, ...way } }
+    const way: Record<string, null> = saved.value(names.url) === url && saved.value(names.model) === model ? {} : { [names.way]: null }
+    return { values: { ...mode, [names.url]: url, [names.key]: this.keyFor(form.card, url, form.key) ?? null, [names.model]: model, ...way } }
   }
 
-  private keyFor(url: string, typed: string): string | undefined {
-    const { value } = this.variables()
-    const saved = value(DICTATION.url)
-    return typed.trim() || (saved !== undefined && addressOf(saved) === addressOf(url) ? value(DICTATION.key) : undefined)
+  private keyFor(card: Card, url: string, typed: string): string | undefined {
+    if (typed.trim() !== '') return typed.trim()
+    const variables = this.variables()
+    const holder = keyHolders(variables, card).find((each) => each.url === addressOf(url) && variables.set(each.name))
+    return holder && variables.value(holder.name)
   }
 
-  private async checkLive(values: Record<string, string | null>): Promise<Checked> {
-    const sound = (await phrase('wav')).subarray(WAV_HEAD_BYTES)
-    return (this.deps.live ?? checkGoogle)(values[DICTATION_KEY]!, sound)
+  private async checkLive(values: Values): Promise<Checked> {
+    const target = liveTarget(this.with(values))
+    if (target === undefined) throw fail('dictation.off', {})
+    if (target.mode === 'google') {
+      const result = await (this.deps.live ?? checkGoogle)(target.key, await spoken())
+      return result
+    }
+    const { url, key, model } = target
+    const server = { url, model, ...(key === undefined ? {} : { key }) }
+    const result = await this.checkOwn(server)
+    if (result.ok) return { ok: true, ms: result.ms, found: { [DICTATION.liveWay]: result.way } }
+    if (!OTHER_WAY.includes(result.why)) return result
+    const recorded = await this.hear({ ...server, ways: WAYS }, OTHER_WAY_MS)
+    return { ok: false, why: recorded.heard.ok ? 'kind' : result.why }
   }
 
-  private async checkRecording(mode: 'classifier' | 'own', values: Record<string, string | null>): Promise<Checked> {
-    const filled = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value ?? undefined]))
-    const target = recordingTarget({ ...this.env(), ...filled })
+  private async checkRecording(mode: 'classifier' | 'own', values: Values): Promise<Checked> {
+    const target = recordingTarget(this.with(values))
     if (target === undefined) throw fail('dictation.off', {})
     const server: SpeechServer = mode === 'own' ? { ...target, ways: WAYS } : target
+    const { heard, ms } = await this.hear(server, CHECK_MS)
+    if (heard.ok) return { ok: true, ms, ...(mode === 'own' ? { found: { [DICTATION.way]: heard.way } } : {}) }
+    const why = await this.troubleOf(server, heard.refusals)
+    if (why !== 'model') return { ok: false, why }
+    const live = await this.checkOwn({ url: server.url, model: server.model, ...(server.key === undefined ? {} : { key: server.key }) })
+    return { ok: false, why: live.ok ? 'kind' : why }
+  }
+
+  private async checkOwn(server: LiveServer): Promise<OwnCheck> {
+    return (this.deps.own ?? ((...call) => checkOwn(...call, { request: (...asked) => this.request(...asked) })))(server, await spoken())
+  }
+
+  /** `ms` — the last request's own. */
+  private async hear(server: SpeechServer, limit: number) {
     let asked = 0
     const request: typeof fetch = (...call) => {
       asked = Date.now()
       return this.request(...call)
     }
     const recording = { audio: (await phrase('webm')).toString('base64'), format: 'audio/webm', prompt: promptOf(undefined) }
-    const heard = await askSpeech(server, recording, { request, signal: AbortSignal.timeout(CHECK_MS), accept: heardPhrase })
-    if (!heard.ok) return { ok: false, why: await this.troubleOf(server, heard.refusals) }
-    return { ok: true, ms: Date.now() - asked, ...(mode === 'own' ? { found: { [DICTATION.way]: heard.way } } : {}) }
+    const heard = await askSpeech(server, recording, { request, signal: AbortSignal.timeout(limit), accept: heardPhrase })
+    return { heard, ms: Date.now() - asked }
   }
 
   private async troubleOf(server: SpeechServer, refusals: readonly Refusal[]): Promise<CheckTrouble> {
@@ -106,34 +148,14 @@ export class DictationSetup {
     if (last.why === 'network') return 'silent'
     if (last.why === 'status' && (last.status === 401 || last.status === 403)) return 'key'
     if (last.why === 'status' && last.status === 429) return 'quota'
-    const { models, page } = await this.list(server)
+    const { models, page } = await askModels(server, (...call) => this.request(...call), MODELS_MS)
     if (models !== undefined) return 'model'
     const nowhere = (refusal: Refusal) => refusal.why === 'invalid' || (refusal.why === 'status' && (refusal.status === 404 || refusal.status === 405))
     if (page || refusals.every(nowhere)) return 'address'
     return refusals.some((refusal) => refusal.why === 'status' && refusal.status >= 500) ? 'failed' : 'model'
   }
 
-  /** `page` — a page of a site answered in place of a list. */
-  private async list({ url, key }: { url: string; key?: string | undefined }): Promise<{ models?: string[]; page?: boolean }> {
-    let response: Response
-    let text: string
-    try {
-      response = await this.request(`${url}/models`, { headers: authorizationOf(key), signal: AbortSignal.timeout(MODELS_MS) })
-      text = await response.text()
-    } catch {
-      return {}
-    }
-    if (!response.ok) return {}
-    try {
-      const data = (JSON.parse(text) as { data?: unknown } | null)?.data
-      if (!Array.isArray(data)) return {}
-      return { models: [...new Set(data.map((each: { id?: unknown } | null) => each?.id).filter((id) => typeof id === 'string'))] }
-    } catch {
-      return { page: true }
-    }
-  }
-
-  private save(values: Record<string, string | null>): void {
+  private save(values: Values): void {
     const now = this.variables()
     const same = (name: string, value: string | null) => {
       // An installation from before the section has no choice written: it stays so until the choice changes.
@@ -153,12 +175,25 @@ export class DictationSetup {
     return (this.deps.env ?? (() => process.env))()
   }
 
+  /** The environment as it will be once these are written. */
+  private with(values: Values): NodeJS.ProcessEnv {
+    return { ...this.env(), ...Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value ?? undefined])) }
+  }
+
   private request(...call: Parameters<typeof fetch>): Promise<Response> {
     return (this.deps.request ?? fetch)(...call)
   }
 }
 
 type Checked = { ok: true; ms: number; found?: Record<string, string> } | { ok: false; why: CheckTrouble }
+
+/** Troubles of the live way alone: the same model may still hear a recording. */
+const OTHER_WAY: readonly CheckTrouble[] = ['model', 'failed', 'address']
+
+const SERVERS = {
+  live: { url: DICTATION.liveUrl, key: DICTATION.liveKey, model: DICTATION.liveModel, way: DICTATION.liveWay },
+  recording: { url: DICTATION.url, key: DICTATION.key, model: DICTATION.model, way: DICTATION.way },
+} as const satisfies Record<Card, object>
 
 function isAddress(url: string): boolean {
   if (!URL.canParse(url.trim())) return false

@@ -4,7 +4,8 @@ import { fail } from '../notice/notice.js'
 import type { Db } from '../storage/database.js'
 import { memoryDatabase } from '../storage/memory.js'
 import type { LiveEvent } from './live-model.js'
-import { FALLBACK_LIVE_MODEL, LIVE_MODEL, LIVE_LIMIT_MS, LiveDictations, wavOf, type Upstream, type UpstreamHandlers } from './live.js'
+import { FALLBACK_LIVE_MODEL, LIVE_MODEL, type Upstream, type UpstreamHandlers } from './google.js'
+import { LIVE_LIMIT_MS, LiveDictations, wavOf } from './live.js'
 import type { RecordingDetails } from './transcribe.js'
 
 /** A connection to Google as the test drives it. */

@@ -56,6 +56,8 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'memory.mirrorPrivate': { to: 'shared', tab: 'backup' },
   'memory.mirrorBehind': { to: 'shared', tab: 'backup' },
   'dictation.liveKey': DICTATION,
+  'dictation.ownKey': DICTATION,
+  'dictation.ownFailed': DICTATION,
   'dictation.refusedKey': DICTATION,
   'dictation.off': DICTATION,
   'agent.copyMissing': { to: 'shared', tab: 'models' },

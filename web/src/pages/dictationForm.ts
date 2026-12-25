@@ -1,4 +1,4 @@
-import { addressOf, classifierSet, liveModeOf, recordingModeOf, type CheckTrouble, type DictationForm, type LiveMode, type ModelsRequest, type RecordingMode, type Variables } from '../../../src/dictation/modes.js'
+import { addressOf, classifierSet, keyHolders, liveModeOf, recordingModeOf, type CheckTrouble, type DictationForm, type LiveMode, type ModelsRequest, type RecordingMode, type Variables } from '../../../src/dictation/modes.js'
 import { DICTATION, DICTATION_KEY } from '../../../src/secrets/catalog.js'
 import type { SecretView } from '../../../src/state.js'
 
@@ -6,15 +6,20 @@ export type CardId = 'live' | 'recording'
 export type CardMode = LiveMode | RecordingMode
 type Listed = 'classifier' | 'own'
 export type FieldId = 'url' | 'key' | 'model'
+/** The keys a card can keep. */
+export type KeyId = 'google' | 'own'
 
 /** A card as `.env` has it. */
 export interface SavedCard {
   mode: CardMode
   url: string
   models: Record<Listed, string>
-  /** The card's own key: Google's, or the own server's. */
-  keySet: boolean
+  keys: Record<KeyId, boolean>
+  /** The addresses some card has a key for: a model moved here needs none typed. */
+  keyed: string[]
   classifierReady: boolean
+  /** The classifier's address, for a model moved from it. */
+  classifierUrl: string
 }
 
 export type Saved = Record<CardId, SavedCard>
@@ -37,30 +42,36 @@ export interface Draft {
   model: string
 }
 
-/** The variable behind each field of a mode. */
-export const VARIABLES: Record<Exclude<CardMode, 'off'>, Partial<Record<FieldId, string>>> = {
-  google: { key: DICTATION_KEY },
-  classifier: { model: 'TALLY_LLM_DICTATION_MODEL' },
-  own: { url: DICTATION.url, key: DICTATION.key, model: DICTATION.model },
+const OWN: Record<CardId, Record<FieldId, string>> = {
+  live: { url: DICTATION.liveUrl, key: DICTATION.liveKey, model: DICTATION.liveModel },
+  recording: { url: DICTATION.url, key: DICTATION.key, model: DICTATION.model },
+}
+
+/** The variable behind each field of a card's mode. */
+export function variablesOf(card: CardId, mode: CardMode): Partial<Record<FieldId, string>> {
+  if (mode === 'google') return { key: DICTATION_KEY }
+  if (mode === 'classifier') return { model: 'TALLY_LLM_DICTATION_MODEL' }
+  return mode === 'own' ? OWN[card] : {}
 }
 
 export const MODE_VARIABLE: Record<CardId, string> = { live: DICTATION.liveMode, recording: DICTATION.recordingMode }
-export const KEY_VARIABLE: Record<CardId, string> = { live: DICTATION_KEY, recording: DICTATION.key }
 
 export function savedOf(views: readonly SecretView[]): Saved {
   const view = (name: string) => views.find((each) => each.name === name)
   const variables: Variables = { value: (name) => view(name)?.value?.trim() || undefined, set: (name) => view(name)?.set === true }
   const text = (name: string) => variables.value(name) ?? ''
-  const classifierReady = classifierSet(variables)
+  const card = (id: CardId, mode: CardMode, google: boolean, classifier: string): SavedCard => ({
+    mode,
+    url: text(OWN[id].url),
+    models: { classifier, own: text(OWN[id].model) },
+    keys: { google, own: variables.set(OWN[id].key) },
+    keyed: keyHolders(variables, id).filter(({ name }) => variables.set(name)).map(({ url }) => url),
+    classifierReady: classifierSet(variables),
+    classifierUrl: text('TALLY_LLM_URL'),
+  })
   return {
-    live: { mode: liveModeOf(variables), url: '', models: { classifier: '', own: '' }, keySet: variables.set(DICTATION_KEY), classifierReady },
-    recording: {
-      mode: recordingModeOf(variables),
-      url: text(DICTATION.url),
-      models: { classifier: text('TALLY_LLM_DICTATION_MODEL'), own: text(DICTATION.model) },
-      keySet: variables.set(DICTATION.key),
-      classifierReady,
-    },
+    live: card('live', liveModeOf(variables), variables.set(DICTATION_KEY), ''),
+    recording: card('recording', recordingModeOf(variables), false, text('TALLY_LLM_DICTATION_MODEL')),
   }
 }
 
@@ -81,6 +92,19 @@ export function pickMode(saved: SavedCard, edits: Edits, mode: CardMode): Edits 
   return { mode, left, ...(edits.url !== undefined && { url: edits.url }), ...(model !== undefined && { model }) }
 }
 
+/**
+ * A model that hears only the other card's way goes there with its address and key, saved in neither card yet (BTN-2380).
+ * `stays` is what is left of this card: turned off when it is the saved server that moved, else as it was saved. `null` —
+ * there is nothing to move.
+ */
+export function moveOf(saved: SavedCard, edits: Edits): { goes: Edits; stays: Edits } | null {
+  const { mode, url, key, model } = draftOf(saved, edits)
+  if (!listed(mode) || model.trim() === '') return null
+  const address = mode === 'own' ? url : saved.classifierUrl
+  if (address.trim() === '') return null
+  return { goes: { mode: 'own', url: address, key, model }, stays: mode === 'own' && cleanOf(saved, edits) ? { mode: 'off' } : {} }
+}
+
 const sameAddress = (saved: SavedCard, draft: Draft): boolean => addressOf(draft.url) === addressOf(saved.url)
 
 export function cleanOf(saved: SavedCard, edits: Edits): boolean {
@@ -94,13 +118,14 @@ export function cleanOf(saved: SavedCard, edits: Edits): boolean {
 
 export function formOf(card: CardId, saved: SavedCard, edits: Edits, force: boolean): DictationForm {
   const { mode, url, key, model } = draftOf(saved, edits)
-  return card === 'live' ? { card, mode: mode as LiveMode, key, force } : { card, mode: mode as RecordingMode, url, key, model, force }
+  const fields = { url, key, model, force }
+  return card === 'live' ? { card, mode: mode as LiveMode, ...fields } : { card, mode: mode as RecordingMode, ...fields }
 }
 
 /** Something the check needs is not there yet. */
 export function incomplete(saved: SavedCard, edits: Edits): boolean {
   const { mode, url, key, model } = draftOf(saved, edits)
-  if (mode === 'google') return !saved.keySet && key.trim() === ''
+  if (mode === 'google') return !saved.keys.google && key.trim() === ''
   if (mode === 'classifier') return !saved.classifierReady
   return mode === 'own' && (url.trim() === '' || model.trim() === '')
 }
@@ -108,14 +133,15 @@ export function incomplete(saved: SavedCard, edits: Edits): boolean {
 /** What a blank key field stands for. */
 export function keyState(saved: SavedCard, edits: Edits): 'kept' | 'newAddress' | 'optional' | 'unset' {
   const draft = draftOf(saved, edits)
-  if (draft.mode === 'google') return saved.keySet ? 'kept' : 'unset'
-  if (!saved.keySet) return 'optional'
-  return sameAddress(saved, draft) ? 'kept' : 'newAddress'
+  if (draft.mode === 'google') return saved.keys.google ? 'kept' : 'unset'
+  if (saved.keyed.includes(addressOf(draft.url))) return 'kept'
+  return saved.keys.own && !sameAddress(saved, draft) ? 'newAddress' : 'optional'
 }
 
-/** The key a card turned off still has; it is removed only once "Off" is saved. */
-export function keptKey(saved: SavedCard, edits: Edits): { kept: boolean; removable: boolean } {
-  return { kept: saved.keySet, removable: saved.keySet && saved.mode === 'off' && cleanOf(saved, edits) }
+/** The keys a card turned off still has; they are removed only once "Off" is saved. */
+export function keptKeys(saved: SavedCard, edits: Edits): { kept: KeyId[]; removable: boolean } {
+  const kept = (['google', 'own'] as const).filter((each) => saved.keys[each])
+  return { kept, removable: kept.length > 0 && saved.mode === 'off' && cleanOf(saved, edits) }
 }
 
 /** Whether the saved card can hear at all: a choice may outlive the key or the classifier it stands on. */
@@ -130,13 +156,13 @@ export function roleOf(card: CardId, saved: Saved): 'main' | 'fallback' | null {
 export const browserOnly = (saved: Saved): boolean => !works(saved.live) && !works(saved.recording)
 
 /** Whose models the field lists; `null` — there is nobody to ask yet. */
-export function modelsRequest(saved: SavedCard, edits: Edits): ModelsRequest | null {
+export function modelsRequest(card: CardId, saved: SavedCard, edits: Edits): ModelsRequest | null {
   const { mode, url, key } = draftOf(saved, edits)
-  if (mode === 'classifier') return saved.classifierReady ? { mode, url: '', key: '' } : null
-  return mode === 'own' && url.trim() !== '' ? { mode, url: addressOf(url), key: key.trim() } : null
+  if (mode === 'classifier') return saved.classifierReady ? { card, mode, url: '', key: '' } : null
+  return mode === 'own' && url.trim() !== '' ? { card, mode, url: addressOf(url), key: key.trim() } : null
 }
 
-const OWN_PLACES: Record<CheckTrouble, FieldId> = { silent: 'url', address: 'url', failed: 'url', key: 'key', quota: 'key', model: 'model' }
+const OWN_PLACES: Record<CheckTrouble, FieldId> = { silent: 'url', address: 'url', failed: 'url', key: 'key', quota: 'key', model: 'model', kind: 'model' }
 
 /** The field an answer of the check stands under. */
 export function troubleAt(mode: CardMode, why: CheckTrouble): FieldId {
@@ -147,9 +173,11 @@ export function troubleAt(mode: CardMode, why: CheckTrouble): FieldId {
 export function afterSave(saved: SavedCard, edits: Edits): SavedCard {
   const draft = draftOf(saved, edits)
   const typed = draft.key.trim() !== ''
-  if (draft.mode === 'google') return { ...saved, mode: draft.mode, keySet: saved.keySet || typed }
+  if (draft.mode === 'google') return { ...saved, mode: draft.mode, keys: { ...saved.keys, google: saved.keys.google || typed } }
   if (!listed(draft.mode)) return { ...saved, mode: draft.mode }
   const models = { ...saved.models, [draft.mode]: draft.model.trim() }
   if (draft.mode === 'classifier') return { ...saved, mode: draft.mode, models }
-  return { ...saved, mode: draft.mode, models, url: addressOf(draft.url), keySet: typed || (saved.keySet && sameAddress(saved, draft)) }
+  const url = addressOf(draft.url)
+  const own = typed || saved.keyed.includes(url)
+  return { ...saved, mode: draft.mode, models, url, keys: { ...saved.keys, own }, keyed: own ? [...new Set([url, ...saved.keyed])] : saved.keyed }
 }

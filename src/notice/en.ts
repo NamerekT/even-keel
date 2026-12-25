@@ -138,7 +138,10 @@ export const en = {
   'dictation.liveQuota': () => 'Live dictation is off for a minute: Google’s quota is used up. Meanwhile the microphone works without it.',
   'dictation.liveKey': () => 'Google refused the key of live dictation: enter a new one in Settings → Dictation.',
   'dictation.liveFailed': () => 'Live dictation is off for a few minutes: Google did not answer. Meanwhile the microphone works without it.',
-  'dictation.limit': () => 'Dictation stopped: Google hears up to ten minutes at a time. The text is in the field; press the microphone again to go on.',
+  'dictation.ownQuota': () => 'Live dictation is off for a minute: the quota of your own server is used up. Meanwhile the microphone works without it.',
+  'dictation.ownKey': () => 'Your own server refused the key of live dictation: enter a new one in Settings → Dictation.',
+  'dictation.ownFailed': () => 'Live dictation is off for a few minutes: your own server did not write the words down. Check it in Settings → Dictation. Meanwhile the microphone works without it.',
+  'dictation.limit': () => 'Dictation stopped: it listens up to ten minutes at a time. The text is in the field; press the microphone again to go on.',
   'chain.queueChanged': (p: { queue: string[] }) => `chain: the queue has changed, it is now ${list(p.queue) || 'empty'}`,
   'chain.queueHeldAway': (p: { name: string; machine: string; tasks: string[] }) =>
     `A place is free, but the chain waits: ${list(p.tasks)} stay with machine ${p.name}, which is off the link. Bring it back, or Reassign the tasks in the list below.`,

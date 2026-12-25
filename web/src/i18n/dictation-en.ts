@@ -7,21 +7,29 @@ export const dictationEn: typeof dictationRu = {
   modeHints: {
     google: 'Needs only a key of the Gemini API from Google AI Studio. Even Keel picks the models itself. On the free tier Google may use the sound to improve its products, on a paid one it does not.',
     classifier: 'The address and the key are the span classifier’s, from Stats; only the model is picked here.',
-    own: 'Anything OpenAI-compatible: a chat model that hears sound, or a transcriber such as Whisper. Even Keel finds out which of the two it is.',
   },
   live: {
     title: 'Live: words at once',
     hint: 'The words come into the field as you speak. If the service refuses in the middle of a phrase, “After you stop” transcribes the rest.',
     off: 'No words come while you speak.',
-    kept: 'The Google key is kept: turn it on again and there is nothing to type.',
     works: (seconds) => `Works: the first words in ${seconds}`,
+    own: 'OpenAI, LiteLLM, vLLM and others with an OpenAI-compatible /v1/realtime. The sound goes to this address.',
+    kind: 'The model cannot dictate live: it answers only a finished recording.',
+    move: 'Move to “After you stop”',
   },
   recording: {
     title: 'After you stop',
     hint: 'The microphone records up to two minutes, and the whole text comes when you stop the recording.',
     off: 'Recordings are sent nowhere.',
-    kept: 'The key of your own server is kept: turn it on again and there is nothing to type.',
     works: (seconds) => `Works: an answer in ${seconds}`,
+    own: 'Anything OpenAI-compatible: a chat model that hears sound, or a transcriber such as Whisper. Even Keel finds out which of the two it is.',
+    kind: 'The model takes only live sound, not a finished recording.',
+    move: 'Move to “Live”',
+  },
+  kept: {
+    google: 'The Google key is kept: turn it on again and there is nothing to type.',
+    own: 'The key of your own server is kept: turn it on again and there is nothing to type.',
+    both: 'The keys of Google and of your own server are kept: turn it on again and there is nothing to type.',
   },
   roles: { main: 'main', fallback: 'fallback' },
   address: 'Address',
@@ -42,6 +50,7 @@ export const dictationEn: typeof dictationRu = {
   force: 'Save anyway',
   cancel: 'Cancel',
   dropKey: 'Remove the key',
+  dropKeys: 'Remove the keys',
   savedKey: 'The service refused the key. Enter a new one.',
   troubles: {
     google: {

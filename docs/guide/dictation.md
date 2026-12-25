@@ -2,13 +2,13 @@
 
 The microphone beside the send button of a [chat](chat.md) types what you say into the reply box, where the cursor is. It works in one of three ways, the first one that is set up:
 
-- [Live, through Google](#live-through-google) — the words appear as you say them, in any language; needs a Google key.
+- Live — the words appear as you say them, in any language: [through Google](#live-through-google), which needs only a key, or [through your own server](#live-through-your-own-server), which is any provider or server with OpenAI's live protocol.
 - [A recording, after you stop](#a-recording-after-you-stop) — any language the model knows, but the text comes after you stop; needs a server of yours or of any provider.
 - [The browser's recognition](#the-browsers-recognition) — nothing to set up, one language, not in every browser.
 
 The first two are the two cards of **Settings** → **Dictation**, each with its own **Off**. With both on the live one is **main** and the recording is the **fallback** for when it refuses. **Check and save** says a short phrase to the service and saves only when the words come back; otherwise the reason stands under the field it is about, nothing is saved, and what you typed stays. When the service is silent, out of quota or answers with an error of its own, **Save anyway** saves without the check. It all works from the next press of the microphone; there is nothing to restart.
 
-A card you turn off keeps its key, so you can turn it on again without typing; **Remove the key** beside it deletes the key.
+A card you turn off keeps its key, so you can turn it on again without typing; **Remove the key** beside it deletes the key (**Remove the keys** when both Google's and your own server's are kept).
 
 A browser gives no microphone to a page over plain HTTP: open Even Keel over HTTPS or on `localhost`.
 
@@ -29,12 +29,28 @@ Make a key of the Gemini API in [Google AI Studio](https://aistudio.google.com/a
 - **Where the sound goes:** through Even Keel to Google; the key stays in Even Keel. On the free tier Google may use the sound to improve its products, on a paid one it does not ([Google's terms](https://ai.google.dev/gemini-api/terms)). Even Keel keeps neither the sound nor the text, and sends Google a list of words to expect with it: common terms of development and your project's name.
 - **Its tokens** are counted on `/stats` under the account `google`, without a price.
 
+## Live, through your own server
+
+In **Settings** → **Dictation** → **Live: words at once** pick **Own server**. It takes any server that speaks OpenAI's live protocol, `/v1/realtime`: OpenAI itself, a LiteLLM proxy, vLLM in your own network, or another one compatible with them. Enter:
+
+- **Address** — the ordinary one, usually ending with `/v1`, such as `https://api.openai.com/v1`. Even Keel turns it into the live one and finds out which kind of server it is.
+- **Key** — if the server asks for one.
+- **Model** — one that transcribes live, such as OpenAI's `gpt-live-transcribe`. The list comes from the server and names all its models; not every one can do this.
+
+Speaking, editing meanwhile and the ten minutes at a time are the same as [with Google](#live-through-google). What differs:
+
+- **A phrase is ready at a pause** of about 0.7 seconds. Some models write words down only then, not while you speak.
+- **A model of the other kind.** When the check finds that the model hears only finished recordings, press **Move to “After you stop”** under it: the address, the key and the model go to the other card, where you press **Check and save**. A live model entered there has **Move to “Live”** in the same way. Gemini behind LiteLLM is such a case: it works only as a recording; for live words take **Google**.
+- **When the server refuses** or the connection breaks, **After you stop** goes on with what is not written yet, if that card is on. For a minute after a used up quota, and for five after another failure, the microphone works in the next way of the list at the top.
+- **Where the sound goes:** through Even Keel to the address you entered, and from there to the model's provider if the server passes it on. With it goes a list of words to expect — common terms of development and your project's name — and your browser's languages; a server that knows neither works without them.
+- **Its tokens** are counted on `/stats` under the account `own-server`. A server that counts none leaves nothing there.
+
 ## A recording, after you stop
 
 The card **After you stop** in **Settings** → **Dictation**. The microphone records, and the text comes whole when you stop. It is used when the live card is off or refused. Pick who transcribes:
 
 - **Classifier** — the server of the span classifier: its **Address** and **Key** are in **Settings** → **Stats**, and here you pick only the model. Left empty it is `google-gemini-3.5-flash-lite`, not the classifier's own, so a day of dictation does not eat the classifier's free quota. With the classifier set up this is on by itself.
-- **Own server** — anything OpenAI-compatible, from any provider or in your own network: its **Address**, usually ending with `/v1`, a **Key** if it asks for one, and a **Model**. The model may be a transcriber such as Whisper or a chat model that hears sound: Even Keel finds out which. The list of models comes from the server; when it gives none, type the name. A new address asks for its key again: the saved key is never sent to another server.
+- **Own server** — anything OpenAI-compatible, from any provider or in your own network: its **Address**, usually ending with `/v1`, a **Key** if it asks for one, and a **Model**. The model may be a transcriber such as Whisper or a chat model that hears sound: Even Keel finds out which. The list of models comes from the server; when it gives none, type the name. A new address asks for its key: a saved key is used only for the address it was saved with, on either card or in **Stats**, and never sent to another server.
 
 A chat model hears the language itself: speak Russian, German or English, or switch between them in one phrase. The page tells it which languages to expect — the page's own, your browser's languages and English — so put the languages you speak into the browser's language settings.
 

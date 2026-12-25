@@ -33,7 +33,7 @@ interface Options {
 interface LiveDictation {
   phase: LivePhase
   elapsed: number
-  /** Why Google's models do not hear this one: its words come after the stop. */
+  /** Why no live model hears this one: its words come after the stop. */
   recorded: Notice | null
   refusal: Notice | MicrophoneProblem | null
   start(): void
@@ -48,7 +48,7 @@ interface Talk {
   microphone?: Microphone
   line?: LiveTalk
   stopping: boolean
-  /** Its words come from LiteLLM, whose refusal is another thing than Google's. */
+  /** Its words come from the server of recordings, whose refusal is another thing than the live one's. */
   recorded: boolean
 }
 

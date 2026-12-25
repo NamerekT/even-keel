@@ -82,9 +82,10 @@ const linesOf = async (response: Response) => (await response.text()).trim().spl
 
 describe('the form of Settings → Dictation (BTN-2379)', () => {
   it('is taken by its card and choice; what is not one is refused', () => {
-    expect(setupFormOf({ card: 'live', mode: 'google', key: 'k' })).toEqual({ card: 'live', mode: 'google', key: 'k', force: false })
+    expect(setupFormOf({ card: 'live', mode: 'google', key: 'k' })).toMatchObject({ card: 'live', mode: 'google', key: 'k', force: false })
     expect(setupFormOf({ card: 'recording', mode: 'own', url: 'u', model: 'm', force: true })).toEqual({ card: 'recording', mode: 'own', url: 'u', key: '', model: 'm', force: true })
-    for (const body of [{}, { card: 'live', mode: 'own' }, { card: 'recording', mode: 'google' }, { card: 'live' }]) expect(() => setupFormOf(body)).toThrow()
+    expect(setupFormOf({ card: 'live', mode: 'own', url: 'u', model: 'm' })).toMatchObject({ card: 'live', mode: 'own', url: 'u', key: '', model: 'm' })
+    for (const body of [{}, { card: 'live', mode: 'classifier' }, { card: 'recording', mode: 'google' }, { card: 'live' }]) expect(() => setupFormOf(body)).toThrow()
   })
 })
 

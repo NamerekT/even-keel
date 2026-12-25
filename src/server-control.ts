@@ -473,7 +473,7 @@ export interface ServerDeps {
   dictationSetup?: import('./server-dictation.js').DictationSetupRoutes
   /** The chat microphone's recordings to text through a model (BTN-1391); without it `dictation/transcribe` is refused. */
   dictation?: Pick<import('./dictation/transcribe.js').Dictation, 'transcribe'>
-  /** Dictation whose words come as they are said, through Google (BTN-1532); without it its routes are refused. */
+  /** Dictation whose words come as they are said (BTN-1532); without it its routes are refused. */
   dictationLive?: import('./server-dictation.js').LiveDictationRoutes
   launches: () => unknown
   /**

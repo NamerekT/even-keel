@@ -104,5 +104,5 @@ const FAILURE_PAUSE_MS = 5 * 60_000
 /** Until when the microphone works another way after live dictation ended with this code; `null` — the next press is live again. */
 export function liveOffUntil(code: string, now: number): number | null {
   if (code === 'dictation.limit' || code === 'request.noAnswer') return null
-  return now + (code === 'dictation.liveQuota' ? QUOTA_PAUSE_MS : FAILURE_PAUSE_MS)
+  return now + (code === 'dictation.liveQuota' || code === 'dictation.ownQuota' ? QUOTA_PAUSE_MS : FAILURE_PAUSE_MS)
 }

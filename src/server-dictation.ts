@@ -33,16 +33,15 @@ export const DICTATION_SETUP_QUERIES = {
     return dictationSetup.apply(setupFormOf(body))
   },
   'dictation/models': async ({ dictationSetup }: SetupDeps, body: Record<string, unknown>) => ({
-    models: (await dictationSetup?.models({ mode: body.mode === 'classifier' ? 'classifier' : 'own', url: wordOf(body.url), key: wordOf(body.key) })) ?? [],
+    models: (await dictationSetup?.models({ card: body.card === 'live' ? 'live' : 'recording', mode: body.mode === 'classifier' ? 'classifier' : 'own', url: wordOf(body.url), key: wordOf(body.key) })) ?? [],
   }),
 }
 
 export function setupFormOf(body: Record<string, unknown>): DictationForm {
   const { card, mode } = body
-  const key = wordOf(body.key)
-  const force = body.force === true
-  if (card === 'live' && (mode === 'google' || mode === 'off')) return { card, mode, key, force }
-  if (card === 'recording' && (mode === 'classifier' || mode === 'own' || mode === 'off')) return { card, mode, url: wordOf(body.url), key, model: wordOf(body.model), force }
+  const fields = { url: wordOf(body.url), key: wordOf(body.key), model: wordOf(body.model), force: body.force === true }
+  if (card === 'live' && (mode === 'google' || mode === 'own' || mode === 'off')) return { card, mode, ...fields }
+  if (card === 'recording' && (mode === 'classifier' || mode === 'own' || mode === 'off')) return { card, mode, ...fields }
   throw fail('request.required', { field: card === 'live' || card === 'recording' ? 'mode' : 'card' })
 }
 

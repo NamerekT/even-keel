@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DICTATION, DICTATION_KEY, isSecret, secretCatalog } from '../../../src/secrets/catalog.js'
 import type { SecretView } from '../../../src/state.js'
-import { afterSave, browserOnly, cleanOf, draftOf, formOf, incomplete, keptKey, keyState, modelsRequest, pickMode, roleOf, savedOf, troubleAt, type Saved } from './dictationForm.js'
+import { afterSave, browserOnly, cleanOf, draftOf, formOf, incomplete, keptKeys, keyState, modelsRequest, moveOf, pickMode, roleOf, savedOf, troubleAt, type Saved } from './dictationForm.js'
 
 const variables = (values: Record<string, string>): SecretView[] =>
   secretCatalog().map((spec) => ({ ...spec, set: spec.name in values, value: isSecret(spec.name) ? null : (values[spec.name] ?? null), outer: false, sessions: null, required: false }))
@@ -10,12 +10,13 @@ const saved = (values: Record<string, string> = {}): Saved => savedOf(variables(
 const CLASSIFIER = { TALLY_LLM_URL: 'https://llm.example.com', TALLY_LLM_KEY: 'x' }
 const GOOGLE = { [DICTATION_KEY]: 'x' }
 const OWN = { [DICTATION.recordingMode]: 'own', [DICTATION.url]: 'https://own.example.com/v1', [DICTATION.key]: 'x', [DICTATION.model]: 'whisper-1' }
+const LIVE = { [DICTATION.liveMode]: 'own', [DICTATION.liveUrl]: 'https://live.example.com/v1', [DICTATION.liveKey]: 'x', [DICTATION.liveModel]: 'voxtral' }
 
 describe('savedOf', () => {
   it('reads the choices an installation from before the section never wrote', () => {
     const { live, recording } = saved({ ...GOOGLE, ...CLASSIFIER, TALLY_LLM_DICTATION_MODEL: 'listener' })
-    expect(live).toMatchObject({ mode: 'google', keySet: true })
-    expect(recording).toMatchObject({ mode: 'classifier', keySet: false, models: { classifier: 'listener', own: '' }, classifierReady: true })
+    expect(live).toMatchObject({ mode: 'google', keys: { google: true, own: false } })
+    expect(recording).toMatchObject({ mode: 'classifier', keys: { own: false }, models: { classifier: 'listener', own: '' }, classifierReady: true })
   })
 
   it('has both cards off with nothing set', () => {
@@ -45,7 +46,8 @@ describe('a draft over the saved card', () => {
 
   it('sends the fields of its card', () => {
     expect(formOf('recording', own, { key: 'new' }, false)).toEqual({ card: 'recording', mode: 'own', url: 'https://own.example.com/v1', key: 'new', model: 'whisper-1', force: false })
-    expect(formOf('live', saved(GOOGLE).live, {}, true)).toEqual({ card: 'live', mode: 'google', key: '', force: true })
+    expect(formOf('live', saved(GOOGLE).live, {}, true)).toMatchObject({ card: 'live', mode: 'google', key: '', force: true })
+    expect(formOf('live', saved(LIVE).live, {}, false)).toMatchObject({ card: 'live', mode: 'own', url: 'https://live.example.com/v1', model: 'voxtral' })
   })
 })
 
@@ -74,9 +76,38 @@ describe('the key', () => {
 
   it('may be removed only from a card saved off', () => {
     const off = saved({ ...GOOGLE, [DICTATION.liveMode]: 'off' }).live
-    expect(keptKey(off, {})).toEqual({ kept: true, removable: true })
-    expect(keptKey(saved(GOOGLE).live, { mode: 'off' })).toEqual({ kept: true, removable: false })
-    expect(keptKey(saved().live, {})).toEqual({ kept: false, removable: false })
+    expect(keptKeys(off, {})).toEqual({ kept: ['google'], removable: true })
+    expect(keptKeys(saved(GOOGLE).live, { mode: 'off' })).toEqual({ kept: ['google'], removable: false })
+    expect(keptKeys(saved().live, {})).toEqual({ kept: [], removable: false })
+    expect(keptKeys(saved({ ...GOOGLE, ...LIVE, [DICTATION.liveMode]: 'off' }).live, {})).toEqual({ kept: ['google', 'own'], removable: true })
+  })
+
+  it('is kept for an address another card has it for', () => {
+    expect(keyState(saved(OWN).live, { mode: 'own', url: 'https://own.example.com/v1/' })).toBe('kept')
+    expect(keyState(saved(CLASSIFIER).live, { mode: 'own', url: 'https://llm.example.com' })).toBe('kept')
+    expect(keyState(saved(OWN).live, { mode: 'own', url: 'https://third.example.com' })).toBe('optional')
+  })
+})
+
+describe('moveOf: a model that hears only the other card\'s way (BTN-2380)', () => {
+  it('takes what was typed over, and leaves the card as it was saved', () => {
+    expect(moveOf(saved().live, { mode: 'own', url: 'https://own.example.com/v1', key: 'new', model: 'whisper-1' }))
+      .toEqual({ goes: { mode: 'own', url: 'https://own.example.com/v1', key: 'new', model: 'whisper-1' }, stays: {} })
+  })
+
+  it('turns the card off when the saved server itself moves', () => {
+    expect(moveOf(saved(OWN).recording, {})).toEqual({ goes: { mode: 'own', url: 'https://own.example.com/v1', key: '', model: 'whisper-1' }, stays: { mode: 'off' } })
+    expect(moveOf(saved(OWN).recording, { model: 'whisper-2' })?.stays).toEqual({})
+  })
+
+  it('takes a model of the classifier with the classifier\'s address, and leaves the classifier alone', () => {
+    const { recording } = saved(CLASSIFIER)
+    expect(moveOf(recording, { model: 'live-model' })).toEqual({ goes: { mode: 'own', url: 'https://llm.example.com', key: '', model: 'live-model' }, stays: {} })
+    expect(moveOf(recording, {})).toBeNull()
+  })
+
+  it('has nothing to move from Google', () => {
+    expect(moveOf(saved(GOOGLE).live, {})).toBeNull()
   })
 })
 
@@ -98,10 +129,10 @@ describe('roleOf', () => {
 
 describe('modelsRequest', () => {
   it('asks the classifier’s server without an address, and an own one only once it has one', () => {
-    expect(modelsRequest(saved(CLASSIFIER).recording, {})).toEqual({ mode: 'classifier', url: '', key: '' })
-    expect(modelsRequest(saved().recording, { mode: 'classifier' })).toBeNull()
-    expect(modelsRequest(saved().recording, { mode: 'own' })).toBeNull()
-    expect(modelsRequest(saved(OWN).recording, { key: 'new' })).toEqual({ mode: 'own', url: 'https://own.example.com/v1', key: 'new' })
+    expect(modelsRequest('recording', saved(CLASSIFIER).recording, {})).toEqual({ card: 'recording', mode: 'classifier', url: '', key: '' })
+    expect(modelsRequest('recording', saved().recording, { mode: 'classifier' })).toBeNull()
+    expect(modelsRequest('live', saved().live, { mode: 'own' })).toBeNull()
+    expect(modelsRequest('recording', saved(OWN).recording, { key: 'new' })).toEqual({ card: 'recording', mode: 'own', url: 'https://own.example.com/v1', key: 'new' })
   })
 })
 
@@ -116,9 +147,10 @@ describe('troubleAt', () => {
 describe('afterSave', () => {
   it('is the card as the next state will show it', () => {
     const own = saved(OWN).recording
-    expect(afterSave(own, { url: 'https://other.example.com/v1/', model: ' whisper-2 ' })).toMatchObject({ mode: 'own', url: 'https://other.example.com/v1', keySet: false, models: { own: 'whisper-2' } })
-    expect(afterSave(own, { key: 'new' })).toMatchObject({ keySet: true })
-    expect(afterSave(own, { mode: 'off' })).toMatchObject({ mode: 'off', url: 'https://own.example.com/v1', keySet: true, models: { own: 'whisper-1' } })
-    expect(afterSave(saved().live, { mode: 'google', key: 'new' })).toMatchObject({ mode: 'google', keySet: true })
+    expect(afterSave(own, { url: 'https://other.example.com/v1/', model: ' whisper-2 ' })).toMatchObject({ mode: 'own', url: 'https://other.example.com/v1', keys: { own: false }, models: { own: 'whisper-2' } })
+    expect(afterSave(own, { key: 'new' })).toMatchObject({ keys: { own: true } })
+    expect(afterSave(own, { mode: 'off' })).toMatchObject({ mode: 'off', url: 'https://own.example.com/v1', keys: { own: true }, models: { own: 'whisper-1' } })
+    expect(afterSave(saved(LIVE).live, { mode: 'google', key: 'new' })).toMatchObject({ mode: 'google', keys: { google: true, own: true }, url: 'https://live.example.com/v1' })
+    expect(afterSave(saved(OWN).live, { mode: 'own', url: 'https://own.example.com/v1', model: 'voxtral' })).toMatchObject({ keys: { own: true } })
   })
 })

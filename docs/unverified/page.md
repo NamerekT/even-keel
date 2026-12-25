@@ -190,6 +190,21 @@ With a Google key set the page sends the microphone's sound through the service 
 
 **If it is wrong:** a right key or model is refused by the check, or the reason stands under the wrong field; press **Save anyway** where it shows, or write the variables into `.env` ([the reference](../guide/reference.md)).
 
+## Live dictation through one's own server (BTN-2380)
+
+The live card takes a server of the user's own by the OpenAI realtime protocol, in three dialects: OpenAI's, LiteLLM's and vLLM's ([`dictation.md`](../web/session-panel/dictation.md#live-through-ones-own-server)). They were written from the providers' documentation and from the sources of LiteLLM and vLLM, and are held by unit tests with fake servers; none was tried on a real one, and there is no paid OpenAI key to do it with.
+
+**What to check:**
+
+- vLLM with a model that transcribes live (`vllm serve mistralai/Voxtral-Mini-4B-Realtime-2602`, a GPU needed): the check passes, words come while one speaks, two phrases with a pause between them lose nothing at the seam, and a phrase said right after another one comes whole.
+- OpenAI with `gpt-live-transcribe`: the check passes and finds the dialect `openai` (`EVEN_KEEL_DICTATION_LIVE_WAY` in `.env`), or `litellm` if OpenAI takes the model in the address too; "worktree" is written as one word, so the hints were taken; the pauses of 0.7 s do not cut words.
+- LiteLLM before OpenAI: the same by the dialect `litellm`, and the usage of its ready phrases on `/stats` under `own-server`.
+- A model of the wrong kind on each card: `whisper-1` in "Live" offers **Move to “After you stop”**, `gpt-live-transcribe` in "After you stop" offers **Move to “Live”**.
+- A wrong key: the trouble stands under the key field, not under the model.
+- A noisy room: phrases still end at pauses, else each lasts its longest, 45 s.
+
+**If it is wrong:** a right server is refused by the check, words are lost at the end of a phrase, or nothing comes; turn the live card **Off** or pick **Google**, and **After you stop** works with the same server.
+
 ## The microphone's key in a real browser (BTN-2370)
 
 Ctrl+M presses the microphone of the reply window or of the message field ([`hotkeys.md`](../web/hotkeys.md#actions)), and the page takes the key from the browser with `preventDefault`. Firefox mutes the tab by the same key, and Playwright's Firefox has no window whose own shortcuts could show who wins: there the page got the key and the dictation went on and off ([verified](../verified/page.md)). On a Mac the default is Control+M, checked by a unit test of the layout only.

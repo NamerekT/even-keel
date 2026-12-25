@@ -1,126 +1,100 @@
 import { randomUUID } from 'node:crypto'
-import { WebSocket } from 'undici'
 import type { ModelUsage } from '../../tally/src/classify.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
-import { DICTATION_KEY } from '../secrets/catalog.js'
+import { DICTATION, DICTATION_KEY } from '../secrets/catalog.js'
 import type { Db } from '../storage/database.js'
+import { googleVoices, type ConnectGoogle } from './google.js'
+import type { Line, LineEnd, Voice, Voices } from './live-line.js'
 import { LIVE_CHUNK_BYTES, LIVE_RATE, type LiveEvent } from './live-model.js'
-import { envVariables, liveModeOf } from './modes.js'
+import { addressOf, envVariables, liveModeOf } from './modes.js'
+import { isLiveWay, type LiveWay, type OwnOptions } from './own-line.js'
+import { ownVoices, type LiveOwn } from './own-voices.js'
+import { Rests } from './rests.js'
 import { keepSpend } from './spend.js'
 import type { Dictation } from './transcribe.js'
-
-export const LIVE_MODEL = 'gemini-transcribe-live-1'
-/** The generation before, by the same protocol: it takes over once the main one refuses. */
-export const FALLBACK_LIVE_MODEL = 'gemini-3.5-transcribe-live'
-export const LIVE_MODELS = [LIVE_MODEL, FALLBACK_LIVE_MODEL]
-const ADDRESS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'
 
 /** Google ends a session at ten minutes; the dictation stops before it, with time for the last words. */
 export const LIVE_LIMIT_MS = 9.5 * 60_000
 const READY_MS = 8_000
-/** After the stop: how long an open phrase has to become ready. */
-const FINAL_WAIT_MS = 3_000
-/** After the stop with no phrase open: a word said just before it still needs about 0.6 s to show. */
-const QUIET_WAIT_MS = 1_000
 /** The page sends sound all the time, silence too: without any it is gone, though its stream still stands. */
 const IDLE_MS = 30_000
-/** The free quota is counted by the minute. */
-const QUOTA_PAUSE_MS = 60_000
-const FAILURE_PAUSE_MS = 5 * 60_000
 /** The sound of the open phrase kept for the next model, at the most. */
 const HELD_CHUNKS = 600
 /** A ready phrase comes after its pause: the sound just before it may already be the next phrase's first word. */
 const TAIL_CHUNKS = 3
 /** As long as the page's recording: one request. */
 const RECORDED_CHUNKS = 1_200
-const MAX_WORDS = 20
-const MAX_WORD = 60
-
-/** What a developer says and a speech model hears as something else ("work tree"); the page adds its project's name. */
-const WORDS = [
-  'Even Keel', 'Tally', 'Claude', 'Claude Code', 'Codex', 'OpenCode', 'Copilot', 'Gemini', 'worktree', 'pull request', 'merge', 'commit',
-  'branch', 'rebase', 'push', 'dev', 'main', 'release', 'npm', 'typecheck', 'TypeScript', 'JavaScript', 'Python', 'React', 'Node.js', 'Vite',
-  'WebSocket', 'API', 'JSON', 'backend', 'frontend', 'backlog', 'milestone', 'handoff', 'subagent', 'prompt', 'MCP', 'Docker', 'GitHub', 'GitLab', 'Linear', 'Jira',
-]
-
-export interface UpstreamHandlers {
-  open(): void
-  message(message: ServerMessage): void
-  /** Once, however it ended. */
-  close(code: number, reason: string): void
-}
-
-export interface Upstream {
-  send(message: object): void
-  close(): void
-}
-
-interface ServerMessage {
-  setupComplete?: object
-  goAway?: object
-  serverContent?: { interimInputTranscription?: { text?: string }; inputTranscription?: { text?: string } }
-  usageMetadata?: { promptTokenCount?: number; responseTokenCount?: number }
-}
 
 interface Options {
   env?: () => NodeJS.ProcessEnv
   log?: (line: string) => void
-  connect?: (key: string, on: UpstreamHandlers) => Upstream
+  /** The line to Google. */
+  connect?: ConnectGoogle
+  /** The lines to the user's own server. */
+  own?: OwnOptions
 }
 
 /** What the page says of a dictation as it starts. */
 export interface LiveDetails {
-  /** Names to expect besides `WORDS`: the project's. */
+  /** Names to expect besides the common ones (`vocabularyOf`): the project's. */
   words: readonly string[]
-  /** For the server of recordings, when it takes over (`RecordingDetails`). */
+  /** For the user's own server, and for the server of recordings when it takes over (`RecordingDetails`). */
   languages: readonly string[]
 }
 
 type Recorder = Pick<Dictation, 'available' | 'transcribe'>
 
-/** The key of live dictation, if it is chosen and there is one. */
-export function liveKey(env: NodeJS.ProcessEnv): string | undefined {
+export type LiveTarget = { mode: 'google'; key: string } | ({ mode: 'own' } & LiveOwn)
+
+/** Who writes the words as they are said, by the choice of Settings → Dictation, if it is filled in. */
+export function liveTarget(env: NodeJS.ProcessEnv): LiveTarget | undefined {
   const variables = envVariables(env)
-  return liveModeOf(variables) === 'google' ? variables.value(DICTATION_KEY) : undefined
+  const mode = liveModeOf(variables)
+  if (mode === 'google') {
+    const key = variables.value(DICTATION_KEY)
+    return key === undefined ? undefined : { mode, key }
+  }
+  const url = variables.value(DICTATION.liveUrl)
+  const model = variables.value(DICTATION.liveModel)
+  if (mode === 'off' || url === undefined || model === undefined || !URL.canParse(url)) return undefined
+  const key = variables.value(DICTATION.liveKey)
+  const way = variables.value(DICTATION.liveWay)
+  return { mode, url: addressOf(url), ...(key === undefined ? {} : { key }), model, ...(isLiveWay(way) ? { way } : {}) }
 }
 
 /**
- * Dictation whose words come as they are said (BTN-1532, `docs/web/session-panel/dictation.md`): the page's sound goes
- * through here to Gemini Transcribe Live, so the key never reaches the browser. A model that refuses gives way to the
- * next one, and both to a recording (`transcribe.ts`), each hearing what is not written yet.
+ * Dictation whose words come as they are said (BTN-1532, BTN-2380, `docs/web/session-panel/dictation.md`): the page's
+ * sound goes through here to Gemini Transcribe Live or to the user's own server, so the key never reaches the browser.
+ * A model that refuses gives way to the next one, and the last to a recording (`transcribe.ts`), each hearing what is
+ * not written yet.
  */
 export class LiveDictations {
   private readonly sessions = new Map<string, { device: string | undefined; session: LiveSession }>()
-  /** Until when a model is left out after a refusal, by the key and the model: a new key is tried at once. */
-  private readonly refused = new Map<string, { until: number; why: Notice }>()
+  private readonly rests = new Rests()
+  private readonly found = new Map<string, LiveWay>()
 
   constructor(private readonly db: () => Promise<Db> | Db, private readonly recorder: Recorder, private readonly options: Options = {}) {}
 
   /** Read on every call: the `.env` settings apply live. */
   available(): boolean {
-    return liveKey(this.env()) !== undefined
+    return liveTarget(this.env()) !== undefined
   }
 
   /** Starts a dictation and gives the name its sound comes under; `tell` gets everything up to `end`. */
   open(details: LiveDetails, device: string | undefined, tell: (event: LiveEvent) => void): string {
-    const key = liveKey(this.env())
-    if (key === undefined) throw fail('dictation.off', {})
+    const target = liveTarget(this.env())
+    if (target === undefined) throw fail('dictation.off', {})
+    const voices = target.mode === 'google' ? googleVoices(target.key, details.words, this.rests, this.options.connect) : ownVoices(target, details, this.rests, this.found, this.options.own)
     const id = randomUUID()
     const session = new LiveSession({
-      key,
-      details,
+      voices,
+      languages: details.languages,
       recorder: this.recorder,
-      connect: this.options.connect ?? connectGoogle,
-      refusal: (model) => {
-        const found = this.refused.get(`${key} ${model}`)
-        return found !== undefined && found.until > Date.now() ? found.why : undefined
-      },
-      refuse: (model, why, ms) => void this.refused.set(`${key} ${model}`, { until: Date.now() + ms, why }),
       tell: (event) => {
         if (event.type === 'end') this.sessions.delete(id)
         tell(event)
       },
-      spend: (usage, at) => void this.spend(usage, at),
+      spend: (usage, at) => void this.spend(usage, voices.spender, at),
       log: (line) => this.log(line),
     })
     this.sessions.set(id, { device, session })
@@ -145,10 +119,10 @@ export class LiveDictations {
     found?.session.drop()
   }
 
-  private async spend(usage: ModelUsage[], at: number): Promise<void> {
+  private async spend(usage: ModelUsage[], spender: string, at: number): Promise<void> {
     if (usage.length === 0) return
     try {
-      await keepSpend(await this.db(), usage, 'google', at)
+      await keepSpend(await this.db(), usage, spender, at)
     } catch (error) {
       this.log(`the spend is not written (${(error as Error).message})`)
     }
@@ -164,12 +138,9 @@ export class LiveDictations {
 }
 
 interface SessionDeps {
-  key: string
-  details: LiveDetails
+  voices: Voices
+  languages: readonly string[]
   recorder: Recorder
-  connect: (key: string, on: UpstreamHandlers) => Upstream
-  refusal(model: string): Notice | undefined
-  refuse(model: string, why: Notice, ms: number): void
   tell(event: LiveEvent): void
   spend(usage: ModelUsage[], at: number): void
   log(line: string): void
@@ -179,17 +150,22 @@ const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`
 const msOf = (bytes: number): number => (bytes / LIVE_CHUNK_BYTES) * 100
 
 class LiveSession {
-  private upstream: Upstream | undefined
-  private model = ''
+  private line: Line | undefined
+  private voice: Voice | undefined
+  private name = ''
   private ready = false
   /** A phrase is open: words of it are on the page, not ready yet. */
   private pending = false
   private stopped = false
   private over = false
   private recorded = false
-  /** The sound no ready phrase covers yet; the model on the line has heard `sent` chunks of it. */
+  /**
+   * The sound no ready phrase covers yet; the model on the line has heard `sent` chunks of it, and `before` chunks that
+   * are written and gone.
+   */
   private held: Buffer[] = []
   private sent = 0
+  private before = 0
   private why: Notice | undefined
   private wait: NodeJS.Timeout | undefined
   private idle: NodeJS.Timeout | undefined
@@ -200,7 +176,7 @@ class LiveSession {
   private stoppedAt: number | undefined
   private bytes = 0
   private chars = 0
-  private readonly usage = new Map<string, { messages: number; input: number; output: number }>()
+  private readonly usage = new Map<string, { account: string; messages: number; input: number; output: number }>()
 
   constructor(private readonly deps: SessionDeps) {}
 
@@ -245,98 +221,103 @@ class LiveSession {
   }
 
   private connect(): void {
-    const model = LIVE_MODELS.find((each) => this.deps.refusal(each) === undefined)
-    if (model === undefined) return this.record(this.deps.refusal(FALLBACK_LIVE_MODEL)!)
-    this.model = model
+    const voice = this.deps.voices.next()
+    if ('none' in voice) return this.record(voice.none)
+    this.voice = voice
+    this.name = voice.name
     this.ready = false
     this.pending = false
     this.sent = 0
+    this.before = 0
     this.connectedAt = Date.now()
     // What a connection given up says later is nobody's.
-    let mine = true
-    const lose = (code: number, reason: string) => {
-      if (!mine || this.over) return
-      mine = false
-      this.lost(code, reason)
+    let given = false
+    const mine = () => !given && !this.over
+    const lose = (end: LineEnd) => {
+      if (!mine()) return
+      given = true
+      this.lost(voice, end)
     }
-    const upstream = this.deps.connect(this.deps.key, {
-      open: () => {
-        if (mine && !this.over) upstream.send(setupOf(model, this.deps.details.words))
-      },
-      message: (message) => {
-        if (mine && !this.over) this.take(message)
-      },
-      close: lose,
+    this.line = voice.open({
+      ready: () => mine() && this.begin(),
+      interim: (text) => mine() && this.interim(text),
+      final: (text, covers) => mine() && this.final(text, covers),
+      usage: (input, output) => mine() && this.count(voice, input, output),
+      leaving: () => mine() && this.reachLimit(),
+      end: lose,
     })
-    this.upstream = upstream
-    this.wait = setTimeout(() => {
-      lose(0, 'not ready in time')
-    }, READY_MS)
+    this.give = lose
+    this.wait = setTimeout(() => lose({ why: 'failed', detail: '0 not ready in time' }), READY_MS)
   }
 
-  private take(message: ServerMessage): void {
-    this.count(message.usageMetadata)
-    if (message.setupComplete !== undefined) {
-      this.ready = true
-      this.readyMs = Date.now() - this.connectedAt
-      clearTimeout(this.wait)
-      this.flush()
-      if (this.stopped) this.finish()
-    }
-    const interim = message.serverContent?.interimInputTranscription
-    const final = message.serverContent?.inputTranscription
-    if (interim !== undefined) {
-      if (this.stopped && !this.pending) this.waitFor(FINAL_WAIT_MS)
-      this.pending = true
-      this.deps.tell({ type: 'interim', text: interim.text ?? '' })
-    }
-    if (final !== undefined) {
-      this.pending = false
-      this.forget(Math.max(0, this.sent - TAIL_CHUNKS))
-      this.write(final.text ?? '')
-      if (this.stopped) return this.end()
-    }
-    if (message.goAway !== undefined) this.reachLimit()
+  /** Gives up the line in hand. */
+  private give: (end: LineEnd) => void = () => {}
+
+  private begin(): void {
+    if (this.ready) return
+    this.ready = true
+    this.readyMs = Date.now() - this.connectedAt
+    clearTimeout(this.wait)
+    this.flush()
+    if (this.stopped) this.finish()
+  }
+
+  private interim(text: string): void {
+    if (this.stopped && !this.pending) this.waitFor(this.voice!.patience.finalMs)
+    this.pending = true
+    this.voice!.heard?.()
+    this.deps.tell({ type: 'interim', text })
+  }
+
+  private final(text: string, covers: number | undefined): void {
+    this.pending = false
+    this.voice!.heard?.()
+    this.forget(Math.max(0, covers === undefined ? this.sent - TAIL_CHUNKS : covers - this.before))
+    this.write(text)
+    if (this.stopped && !this.line!.owes()) this.end()
   }
 
   private flush(): void {
     if (!this.ready) return
-    for (; this.sent < this.held.length; this.sent++) {
-      this.upstream!.send({ realtimeInput: { audio: { data: this.held[this.sent]!.toString('base64'), mimeType: `audio/pcm;rate=${LIVE_RATE}` } } })
-    }
+    // A line may break off on the sound itself.
+    for (const line = this.line!; this.line === line && !this.recorded && !this.over && this.sent < this.held.length; ) line.hear(this.held[this.sent++]!)
   }
 
   private forget(chunks: number): void {
     this.held.splice(0, chunks)
+    this.before += Math.min(chunks, this.sent)
     this.sent = Math.max(0, this.sent - chunks)
   }
 
   private finish(): void {
-    this.upstream!.send({ realtimeInput: { audioStreamEnd: true } })
-    this.waitFor(this.pending ? FINAL_WAIT_MS : QUIET_WAIT_MS)
+    this.line!.finish()
+    const { finalMs, quietMs } = this.voice!.patience
+    this.waitFor(this.pending || this.line!.owes() ? finalMs : quietMs)
   }
 
   private waitFor(ms: number): void {
     clearTimeout(this.wait)
-    this.wait = setTimeout(() => this.end(), ms)
+    this.wait = setTimeout(() => {
+      // Words on view stay as they are; sound that gave none yet goes to the recording.
+      if (this.line!.owes() && !this.pending) this.give({ why: 'failed', detail: 'no last words in time' })
+      else this.end()
+    }, ms)
   }
 
-  private lost(code: number, reason: string): void {
+  private lost(voice: Voice, end: LineEnd): void {
     clearTimeout(this.wait)
-    this.upstream?.close()
-    if (this.stopped && this.ready && !this.pending) return this.end()
-    const { why, pause } = refusalOf(reason)
-    this.deps.log(`live, ${this.model} refused after ${seconds(Date.now() - this.connectedAt)}: ${code} ${reason}`.trimEnd())
-    // The key is the same for both models.
-    if (why.code === 'dictation.liveKey') return this.record(why)
-    this.deps.refuse(this.model, why, pause)
+    const owes = this.pending || this.line?.owes() === true
+    this.line?.close()
+    if (this.stopped && this.ready && !owes) return this.end()
+    this.deps.log(`live, ${voice.name} refused after ${seconds(Date.now() - this.connectedAt)}: ${end.detail}`)
+    voice.refused(end)
     this.connect()
   }
 
-  /** Neither model hears: the server of recordings gets the sound after the stop, or the dictation is over. */
+  /** Nobody hears live any more: the server of recordings gets the sound after the stop, or the dictation is over. */
   private record(why: Notice): void {
-    this.upstream = undefined
-    this.model = 'as a recording'
+    this.line = undefined
+    this.name = 'as a recording'
     if (!this.deps.recorder.available()) {
       this.why = why
       return this.end()
@@ -351,7 +332,7 @@ class LiveSession {
     if (this.held.length > 0) {
       const ms = msOf(this.held.reduce((sum, each) => sum + each.length, 0))
       try {
-        const text = await this.deps.recorder.transcribe(wavOf(this.held).toString('base64'), 'audio/wav', { languages: this.deps.details.languages, ms })
+        const text = await this.deps.recorder.transcribe(wavOf(this.held).toString('base64'), 'audio/wav', { languages: this.deps.languages, ms })
         if (this.over) return
         if (text !== '') this.write(text)
       } catch (error) {
@@ -378,11 +359,10 @@ class LiveSession {
     this.idle = setTimeout(() => this.stopItself(), IDLE_MS)
   }
 
-  /** The API does not say whether the counts add up; its other sessions bill each message, so they are summed here. */
-  private count(usage: ServerMessage['usageMetadata']): void {
-    if (usage === undefined) return
-    const sum = this.usage.get(this.model) ?? { messages: 0, input: 0, output: 0 }
-    this.usage.set(this.model, { messages: sum.messages + 1, input: sum.input + (usage.promptTokenCount ?? 0), output: sum.output + (usage.responseTokenCount ?? 0) })
+  /** Google does not say whether the counts add up; its other sessions bill each message, so they are summed here. */
+  private count({ name, account }: Voice, input: number, output: number): void {
+    const sum = this.usage.get(name) ?? { account, messages: 0, input: 0, output: 0 }
+    this.usage.set(name, { account, messages: sum.messages + 1, input: sum.input + input, output: sum.output + output })
   }
 
   private end(): void {
@@ -396,37 +376,19 @@ class LiveSession {
     clearTimeout(this.wait)
     clearTimeout(this.idle)
     clearTimeout(this.limit)
-    this.upstream?.close()
+    this.line?.close()
     // One line a dictation, never its text.
     this.deps.log([
       'live',
       seconds(msOf(this.bytes)),
-      this.model,
+      this.name,
       ...(this.readyMs === undefined ? [] : [`ready in ${seconds(this.readyMs)}`]),
       ...(this.stoppedAt === undefined ? [] : [`last words in ${seconds(Date.now() - this.stoppedAt)}`]),
-      ...[...this.usage].map(([model, { messages, input, output }]) => `${model} ${input}+${output} tokens in ${messages} messages`),
+      ...[...this.usage].map(([name, { messages, input, output }]) => `${name} ${input}+${output} tokens in ${messages} messages`),
       `${this.chars} chars`,
     ].join(', '))
-    this.deps.spend([...this.usage].map(([model, { input, output }]) => ({ model: `google-${model}`, input, output, cacheRead: 0, cacheWrite: 0 })), this.began)
+    this.deps.spend([...this.usage.values()].map(({ account, input, output }) => ({ model: account, input, output, cacheRead: 0, cacheWrite: 0 })), this.began)
   }
-}
-
-/** Without a mode: verbatim is the default, and `SMART` rewrites the text and obeys commands said in it. */
-export function setupOf(model: string, words: readonly string[]): object {
-  const own = words.map((word) => word.trim()).filter((word) => word !== '' && word.length <= MAX_WORD).slice(0, MAX_WORDS)
-  return {
-    setup: {
-      model: `models/${model}`,
-      generationConfig: { responseModalities: ['TEXT'] },
-      inputAudioTranscription: { languageCodes: [], customVocabulary: [...new Set([...WORDS, ...own])] },
-    },
-  }
-}
-
-export function refusalOf(reason: string): { why: Notice; pause: number } {
-  if (/quota|exhausted|rate limit/i.test(reason)) return { why: notice('dictation.liveQuota', {}), pause: QUOTA_PAUSE_MS }
-  if (/api key|unauthenticated|permission/i.test(reason)) return { why: notice('dictation.liveKey', {}), pause: 0 }
-  return { why: notice('dictation.liveFailed', {}), pause: FAILURE_PAUSE_MS }
 }
 
 /** The page's sound as a WAV file. */
@@ -446,31 +408,4 @@ export function wavOf(chunks: readonly Buffer[]): Buffer {
   head.write('data', 36)
   head.writeUInt32LE(sound.length, 40)
   return Buffer.concat([head, sound])
-}
-
-/** `undici`'s own `WebSocket`: the browser's shape of it takes no headers, and the key must not stand in the address. */
-export function connectGoogle(key: string, on: UpstreamHandlers): Upstream {
-  const socket = new WebSocket(ADDRESS, { headers: { 'x-goog-api-key': key } })
-  socket.binaryType = 'arraybuffer'
-  let failure = ''
-  socket.addEventListener('open', () => on.open())
-  socket.addEventListener('message', ({ data }) => {
-    let message: ServerMessage
-    try {
-      message = JSON.parse(typeof data === 'string' ? data : Buffer.from(data as ArrayBuffer).toString('utf8')) as ServerMessage
-    } catch {
-      return
-    }
-    on.message(message)
-  })
-  socket.addEventListener('error', (event) => {
-    failure = event.message
-  })
-  socket.addEventListener('close', ({ code, reason }) => on.close(code, reason || failure))
-  return {
-    send: (message) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
-    },
-    close: () => socket.close(),
-  }
 }
