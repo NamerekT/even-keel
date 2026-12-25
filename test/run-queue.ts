@@ -5,6 +5,8 @@ import { liveRuns, markOf, pidAlive, writeMark, type LiveRun, type QueuePlace } 
 export const LARGE_RUN_FILES = 40
 /** The merge check gives a command 20 minutes and the hook 30 (`plugins/agent-bridge/hooks`): the wait and a suite of 5-8 minutes fit into both, a suite slowed to 16 does not fit into the first. */
 export const MAX_WAIT_MS = 10 * 60_000
+/** A run this long after its start holds nobody, whatever its process does: a suite slowed by another takes 16 minutes (docs/tests.md, "A hung run"). */
+export const HUNG_MS = 30 * 60_000
 const POLL_MS = 1000
 const NOTE_MS = 60_000
 
@@ -56,23 +58,38 @@ function isAhead({ mark, name }: LiveRun, own: { ticket: number, name: string })
 
 const began = (run: LiveRun): number | null => (isOlder(run) ? run.mark.started : run.mark.queue?.began ?? null)
 
+/** A run waits for {@link MAX_WAIT_MS} at most, so one that has not begun is told by its arrival as well. */
+const startOf = (run: LiveRun): number => began(run) ?? run.mark.started
+
+const isHung = (run: LiveRun, now: number): boolean => now - startOf(run) > HUNG_MS
+
+function describe(run: LiveRun): string {
+  const who = run.mark.folder ?? `an older checkout's run, pid ${run.mark.pid}`
+  return `${who}, started ${new Date(startOf(run)).toTimeString().slice(0, 8)}`
+}
+
 function describeAhead(ahead: LiveRun[]): string {
   const running = ahead.filter((run) => began(run) !== null)
   const first = running[0] ?? ahead.toSorted((a, b) => (a.mark.queue?.ticket ?? Infinity) - (b.mark.queue?.ticket ?? Infinity))[0]!
-  const who = first.mark.folder ?? `an older checkout's run, pid ${first.mark.pid}`
-  const time = new Date(began(first) ?? first.mark.started).toTimeString().slice(0, 8)
-  return `${who}, started ${time}${ahead.length > 1 ? `, and ${ahead.length - 1} more in line` : ''}`
+  return `${describe(first)}${ahead.length > 1 ? `, and ${ahead.length - 1} more in line` : ''}`
 }
 
-/** Waits until no large run is ahead of this one, {@link MAX_WAIT_MS} at most; returns the milliseconds it waited. */
+/** Waits until no large run but a hung one is ahead of this one, {@link MAX_WAIT_MS} at most; returns the milliseconds it waited. */
 export async function waitForTurn(options: QueueOptions): Promise<number> {
   const { root, now = Date.now, sleep = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)), print = console.error, signal } = options
   const arrived = now()
   const own = { ticket: markOf(root)?.queue?.ticket ?? takeTicket(options), name: basename(root) }
   let nextNote = arrived
   let queued = false
+  const named = new Set<string>()
   for (;;) {
-    const ahead = others(options).filter((run) => isAhead(run, own))
+    const before = others(options).filter((run) => isAhead(run, own))
+    const ahead = before.filter((run) => !isHung(run, now()))
+    for (const run of before) {
+      if (ahead.includes(run) || named.has(run.name)) continue
+      named.add(run.name)
+      print(`vitest queue: not waiting for ${describe(run)}${run.mark.folder === undefined ? '' : `, pid ${run.mark.pid}`}: it has run for over ${HUNG_MS / 60_000} min and counts as hung`)
+    }
     const waited = queued ? now() - arrived : 0
     if (ahead.length === 0 || waited >= MAX_WAIT_MS) {
       place(options, { ticket: own.ticket, began: now() })
