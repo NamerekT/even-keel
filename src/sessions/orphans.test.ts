@@ -70,6 +70,12 @@ describe('orphansIn', () => {
     expect(orphansIn(table, new Set(['gone']), 999).map(({ pid }) => pid)).toEqual([30, 31, 32])
   })
 
+  it('names a script before what it runs, whatever their order in the listing (BTN-2471)', () => {
+    const mark = ['CLAUDE_CODE_SESSION_ID=gone']
+    const table = [row(12, 11, 'node.exe', mark), row(11, 30, 'sh.exe', mark), row(40, 1, 'vite', mark), row(30, 29, 'sh.exe', mark)]
+    expect(orphansIn(table, new Set(['gone']), 999).map(({ pid }) => pid)).toEqual([40, 30, 11, 12])
+  })
+
   it('leaves a process older than the marked one whose pid its dead parent had: Windows keeps old parent pids', () => {
     const table = [
       { ...row(30, 29, 'node.exe', ['CLAUDE_CODE_SESSION_ID=gone']), startedAt: 500 },
@@ -142,6 +148,20 @@ describe('killOrphans', () => {
     await killOrphans(['other'], 'ABC-1', { scan, kill, log: vi.fn() })
     expect(scan).toHaveBeenCalledTimes(1)
     expect(kill).not.toHaveBeenCalled()
+  })
+
+  it('looks again after a kill, for the step a script started meanwhile, and no more than three times (BTN-2471)', async () => {
+    const step = (pid: number) => row(pid, 1, 'node', ['CLAUDE_CODE_SESSION_ID=gone'])
+    const kill = vi.fn(async () => {})
+    const looks = [[step(10)], [step(10), step(11)], []]
+    const scan = vi.fn(async () => looks.shift() ?? [])
+    await killOrphans(['gone'], 'ABC-1', { scan, kill, log: vi.fn(), startedAt: async () => undefined })
+    expect(kill.mock.calls).toEqual([[[{ pid: 10 }]], [[{ pid: 11 }]]])
+
+    let next = 100
+    const endless = vi.fn(async () => [step(next++)])
+    await killOrphans(['gone'], 'ABC-1', { scan: endless, kill, log: vi.fn(), startedAt: async () => undefined })
+    expect(endless).toHaveBeenCalledTimes(3)
   })
 
   it('logs a failed listing and goes on', async () => {

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { msysArguments, msysFailures, MSYS_PRINT, MSYS_START, withMsys } from './msys-marks.js'
 import type { ProcessEnv } from './orphans.js'
 
 const run = promisify(execFile)
@@ -60,30 +61,38 @@ public static class Marks {
 }
 `
 
-/** `<pid> <ppid> <created, ms> <name> [NAME=value …]` lines, tab-separated. Only the marks: an environment holds secrets. */
-const SCRIPT = `
+/**
+ * `<pid> <ppid> <created, ms> <name> [NAME=value …]` lines, tab-separated, then what the copies of Git Bash say. Only the
+ * marks: an environment holds secrets.
+ */
+export const SCRIPT = `
 $ErrorActionPreference = 'Stop'
 if ([IntPtr]::Size -ne 8) { throw 'a 64-bit PowerShell is needed' }
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$msysArguments = $env:EVEN_KEEL_MSYS_ARGUMENTS
+$list = @(Get-CimInstance Win32_Process)
+${MSYS_START}
 Add-Type -TypeDefinition @'
 ${READER}
 '@
 $names = $env:EVEN_KEEL_MARK_NAMES -split ' '
-Get-CimInstance Win32_Process | ForEach-Object {
+$list | ForEach-Object {
   $start = ''; try { $start = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } catch {}
   (@($_.ProcessId, $_.ParentProcessId, $start, $_.Name) + [Marks]::Of($_.ProcessId, $names)) -join "\`t"
 }
+${MSYS_PRINT}
 `
 
 /** Every process with those of the variables `names` its environment holds. */
-export async function windowsTable(names: readonly string[]): Promise<ProcessEnv[]> {
+export async function windowsTable(names: readonly string[], log: (line: string) => void = console.log): Promise<ProcessEnv[]> {
   const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], {
     timeout: LIST_TIMEOUT_MS,
     maxBuffer: LIST_BYTES,
     windowsHide: true,
-    env: { ...process.env, EVEN_KEEL_MARK_NAMES: names.join(' ') },
+    env: { ...process.env, EVEN_KEEL_MARK_NAMES: names.join(' '), EVEN_KEEL_MSYS_ARGUMENTS: msysArguments(names) },
   })
-  return parseWindowsTable(stdout)
+  for (const failure of msysFailures(stdout)) log(`sessions: the session marks of Git Bash's processes could not be read, ${failure}`)
+  return withMsys(parseWindowsTable(stdout), stdout)
 }
 
 export function parseWindowsTable(text: string): ProcessEnv[] {

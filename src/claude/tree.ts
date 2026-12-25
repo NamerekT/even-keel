@@ -117,23 +117,41 @@ export async function leftoversAfterStop(
 /**
  * Kills what is left of a stopped session's processes. `claude stop` ends the session's own process but leaves the
  * background commands it started running (CLI 2.1.302 on Windows: the `bash.exe` of a `run_in_background` command
- * outlives it), and they keep the worktree busy. Most exit with the session, and a `taskkill` costs about half a second
- * even on a dead pid, so only the live ones get one, all at once. Each saved process is checked again, without `/T`:
- * an unchecked descendant of a reused pid must never be killed with it.
+ * outlives it), and they keep the worktree busy. Each saved process is checked again, and only it is killed: an
+ * unchecked descendant of a reused pid must never go with it. They go in the given order, parents first: a script
+ * whose child ends before it goes on to its next step (BTN-2471).
  */
-export async function killLeftovers(processes: ProcessRef[]): Promise<void> {
-  await Promise.all(
-    processes.map(async (saved) => {
-      const { pid } = saved
-      if (!signalable(pid) || !isAlive(pid) || !sameProcess(saved, await processStartedAt(pid))) return
-      try {
-        if (process.platform === 'win32') await run('taskkill', ['/PID', String(pid), '/F'], { windowsHide: true })
-        else signal(pid, 'SIGTERM')
-      } catch {
-        // already gone
-      }
-    }),
-  )
+export async function killLeftovers(processes: ProcessRef[], log: (line: string) => void = console.log): Promise<void> {
+  const alive = processes.filter(({ pid }) => signalable(pid) && isAlive(pid))
+  if (alive.length === 0) return
+  if (process.platform === 'win32') {
+    await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', killScript(alive)], { timeout: LIST_TIMEOUT_MS, windowsHide: true })
+      .catch((error: unknown) => log(`sessions: ending the processes left behind failed: ${error instanceof Error ? error.message : String(error)}`))
+    return
+  }
+  const same = await Promise.all(alive.map(async (saved) => sameProcess(saved, await processStartedAt(saved.pid))))
+  alive.forEach(({ pid }, index) => {
+    if (!same[index]) return
+    try {
+      signal(pid, 'SIGTERM')
+    } catch {
+      // already gone
+    }
+  })
+}
+
+/** One PowerShell for all: a start and a `taskkill` a process take half a second each, and end in no known order. */
+export function killScript(processes: readonly ProcessRef[]): string {
+  const list = processes.map(({ pid, startedAt }) => `'${pid} ${startedAt ?? ''}'`).join(',')
+  return `foreach ($each in ${list}) {
+  $id, $saved = $each -split ' '
+  try {
+    $process = Get-Process -Id $id -ErrorAction Stop
+    $start = ''; try { $start = ([DateTimeOffset]$process.StartTime).ToUnixTimeMilliseconds() } catch {}
+    if ($saved -eq '' -or $start -eq '' -or $saved -eq [string]$start) { $process.Kill() }
+  } catch {}
+}
+exit 0`
 }
 
 export function sameProcess(saved: ProcessRef, currentStart: number | undefined): boolean {

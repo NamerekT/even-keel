@@ -50,6 +50,11 @@ describe('a pid that is not one process', () => {
     expect(sent()).toEqual([[2147483647, 'SIGTERM']])
   })
 
+  it('killLeftovers signals the others in their order, a script before what it runs (BTN-2471)', async () => {
+    await killLeftovers([{ pid: 2147483647 }, { pid: 2147483645 }, { pid: 2147483646 }])
+    expect(sent().map(([pid]) => pid)).toEqual([2147483647, 2147483645, 2147483646])
+  })
+
   it('killBrowser sends nothing to it or to what runs under it', async () => {
     await killBrowser({ pid: 1 }, () => {})
     expect(sent()).toEqual([])

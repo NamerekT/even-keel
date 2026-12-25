@@ -1,5 +1,10 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
+import { killOrphans, SESSION_MARKS } from './orphans.js'
 import { parseWindowsTable, windowsTable } from './windows-table.js'
 
 describe('parseWindowsTable', () => {
@@ -26,6 +31,29 @@ describe.runIf(process.platform === 'win32')('windowsTable', { timeout: 60_000 }
       expect(JSON.stringify(rows)).not.toContain('not-printed')
     } finally {
       child.kill('SIGKILL')
+    }
+  })
+
+  it('finds a script Git Bash started with the sleep in it, and ends both before its next step (BTN-2471)', async () => {
+    const bash = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true }).trim(), '../../../usr/bin/bash.exe')
+    const dir = mkdtempSync(join(tmpdir(), 'windows-table-'))
+    const mark = `windows-table-${process.pid}`
+    const marked = async () => (await windowsTable(SESSION_MARKS)).filter(({ env }) => env?.includes(`CLAUDE_CODE_SESSION_ID=${mark}`))
+    writeFileSync(join(dir, 'loop.sh'), '#!/bin/sh\n/usr/bin/sleep 120\necho next > next.txt\n/usr/bin/sleep 120\n')
+    try {
+      spawn(bash, ['-c', './loop.sh > /dev/null 2>&1 &'], { cwd: dir, stdio: 'ignore', windowsHide: true, env: { ...process.env, CLAUDE_CODE_SESSION_ID: mark } })
+      await expect.poll(async () => (await marked()).map(({ command }) => command), { timeout: 30_000 }).toContain('sleep.exe')
+      const found = await marked()
+      expect(found.find(({ command }) => command === 'sleep.exe')?.ppid).toBe(found.find(({ command }) => command !== 'sleep.exe')?.pid)
+
+      await killOrphans([mark], 'ABC-1', { log: () => {} })
+
+      expect(await marked()).toEqual([])
+      await delay(500)
+      expect(existsSync(join(dir, 'next.txt'))).toBe(false)
+    } finally {
+      await killOrphans([mark], 'ABC-1', { log: () => {} })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
     }
   })
 })

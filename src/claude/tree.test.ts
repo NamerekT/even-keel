@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { descendantProcesses, descendants, descendantsOf, leftoversAfterStop, listFailure, parseProcessTable, sameProcess } from './tree.js'
+import { descendantProcesses, descendants, descendantsOf, leftoversAfterStop, killScript, listFailure, parseProcessTable, sameProcess } from './tree.js'
 
 const timedOut = Object.assign(new Error('Command failed: powershell.exe'), { killed: true, signal: 'SIGTERM', code: null })
 
@@ -113,4 +113,8 @@ describe('the process tree of a session', () => {
     expect(descendants([[2, 3], [3, 2]], 2)).toEqual([3])
     expect(descendants([[7, 1]], 7)).toEqual([])
   })
+})
+
+it('checks and ends the leftovers on Windows in one PowerShell, in their order', () => {
+  expect(killScript([{ pid: 30, startedAt: 1782000000123 }, { pid: 12 }])).toContain("foreach ($each in '30 1782000000123','12 ') {")
 })
