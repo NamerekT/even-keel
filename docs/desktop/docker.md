@@ -63,5 +63,5 @@ Our Compose file is changed as text, not parsed and written anew, so its comment
 A failed step shows a sentence by `DockerFailure`, the output in a fold and "Try again", which goes on from that step.
 
 - **Docker stopped on the way** is told apart in every step by the command's words, and "Try again" after its start finishes the set-up.
-- **The connection** lost during the download is seen as in [the ordinary install](setup.md#failures), by asking the image's registry.
+- **The connection** lost during the download is seen in two ways. Docker may stand still: then as in [the ordinary install](setup.md#failures), by asking the image's registry, after a minute of silence. Or it ends at once with its own words (`OFFLINE`), such as `short read: expected … bytes but got …: unexpected EOF`. A full disk, a missing image and a bare `unexpected EOF`, which is Docker itself cut off, are not the connection.
 - **A port taken** between the files and the start: the person closes that program or changes `compose.yaml`; the next try reads the files anew.
