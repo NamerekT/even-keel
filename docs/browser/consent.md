@@ -119,7 +119,7 @@ Every answer with a page's text opens with a line that says so, and the tools' d
 - A label over 80 characters is not matched: it is taken for the text of a card or an article. What it sends still asks.
 - Whatever a person turned off, on a site or anywhere.
 - A name that leads elsewhere between our lookup and Chromium's own, on its first visit: once its page has come from another computer it is foreign for good.
-- **A request from the session's shell.** On the hub's own machine a request by a loopback name is let in as the owner's ([sign-in.md](../web/sign-in.md)), so a session there that runs `curl` can send any command, `consent/answer`, `consent/ownSite` and the settings among them. The gate stands in the browser alone.
+- **A request from the session's shell.** On the hub's own machine any command sent by a loopback name is let in as the owner's ([sign-in.md](../web/sign-in.md)), `consent/answer`, `consent/ownSite` and the settings among them. The gate stands in the browser alone. A plain `curl` there is refused by the Protection group "Requests to Even Keel's address", on by default ([protection.md](../sessions/protection.md#even-keels-address-btn-1127)); a script the session wrote, or a project with the group off, gets past. The cards stop a session that a page talked into something, not one that looks for a way round: against that, a separate OS account or machine ([the guide](../guide/security.md)).
 - A script that waits longer than 5 s after the step, or sends once its page has moved on.
 - A foreign frame or script on a page that was let in, beyond what a step makes it send.
 
