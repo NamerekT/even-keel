@@ -239,6 +239,13 @@ export class SiteTab {
     this.changed()
   }
 
+  /** What the site is drawn at, in the window or out of sight. */
+  get size(): { width: number; height: number } | undefined {
+    if (this.isClosed) return undefined
+    const { width, height } = this.view.getBounds()
+    return { width, height }
+  }
+
   /** Whoever watches it elsewhere gives it their size; `false` — the person has it before them here, at the size of its place. */
   resized(size: { width: number; height: number }): boolean {
     if (this.parked === null || this.agent === null) return false

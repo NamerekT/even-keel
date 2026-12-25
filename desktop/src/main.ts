@@ -158,6 +158,7 @@ function start(): void {
     context: (place, downloads) => siteTabs.context(place, downloads),
     came: (tab) => siteTabs.came(tab),
     resize: (tab, size) => siteTabs.resize(tab, size),
+    sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
     list: (page) => sendList(page, siteTabs.agents()),
   })

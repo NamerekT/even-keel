@@ -66,6 +66,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   /** The sizes asked for, and whether the tab takes them. */
   let sizes: string[]
   let takesSize: boolean
+  let viewSize: { width: number; height: number } | undefined
   let calls = 0
 
   let askForeign: boolean | undefined
@@ -102,6 +103,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'even-keel-agent-tabs-'))
     ;[said, came, places, browsers, sizes, takesSize] = [[], [], [], [], [], false]
+    viewSize = undefined
     carry = async () => {}
     askForeign = undefined
     tabs = new AgentTabs({
@@ -121,6 +123,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
         sizes.push(`${width}x${height}`)
         return takesSize
       },
+      sizeOf: () => viewSize,
       paints: () => false,
       log: () => {},
     })
@@ -204,8 +207,8 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     }
     let seen: Shown | undefined
     let refused: unknown
-    const watch = async (name: string, id = 'watch') => {
-      tabs.take({ kind: 'watch', id, machine: 'server', scope: SCOPE, name, channel: 'c1', cast: { picture: false, mirror: true }, ...RULES })
+    const watch = async (name: string, id = 'watch', cast = { picture: false, mirror: true }) => {
+      tabs.take({ kind: 'watch', id, machine: 'server', scope: SCOPE, name, channel: 'c1', cast, ...RULES })
       return answered(id)
     }
 
@@ -249,6 +252,29 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       // Set by the library it would be another than the view's.
       expect(came[0]!.tab.page.viewportSize()).toBeNull()
       seen!.shown.close()
+    })
+
+    it('shows no picture of a part of the page in the place of the whole', async () => {
+      await call('tab_open', { url: `${local.origin}/` })
+      const { page } = came[0]!.tab
+      viewSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+      const frames: string[] = []
+      let placed = 0
+      carry = async (_channel, open) => {
+        const shown = await open({ frame: async ({ info }) => void frames.push(`${Math.round(info.width)}x${Math.round(info.height)}`), mirror: async () => {}, files: () => {}, page: () => {}, place: () => void placed++, ended: () => {} })
+        seen = { channel: '', mirrored: 0, saved: 0, states: [], shown }
+      }
+      await watch('main', 'watch', { picture: true, mirror: false })
+      await vi.waitFor(() => expect(frames).not.toEqual([]), 5_000)
+      const { x, y } = (await page.locator('button').boundingBox())!
+      for (const id of ['p1', 'p2', 'p3']) seen!.shown.input([{ kind: 'point', id, x: x + 5, y: y + 5 }])
+      await vi.waitFor(() => expect(placed).toBe(3), 5_000)
+      // A frame after them all: whatever the pictures sent has come by then.
+      const before = frames.length
+      await page.evaluate(() => document.body.append('later'))
+      await vi.waitFor(() => expect(frames.length).toBeGreaterThan(before), 5_000)
+      seen!.shown.close()
+      expect([...new Set(frames)]).toEqual([`${viewSize.width}x${viewSize.height}`])
     })
 
     it('does not offer there the files that are on this computer', async () => {

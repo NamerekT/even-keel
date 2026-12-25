@@ -17,6 +17,8 @@ const SCOPE = { project: 'project', task: 'ABC-1' }
 const TAB = 'agent:project/ABC-1/main'
 const RULES = { rules: { own: [], allowed: [] }, risky: [], unattended: false, closed: [] }
 app.setPath('userData', join(dirname(said), 'profile'))
+// As in `main.ts`: a window another one covers draws nothing otherwise.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
@@ -70,6 +72,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     came: (tab) => void siteTabs.came(tab),
     carry: async (_channel, watch) => void (shown = await watch(sink)),
     resize: (tab, size) => siteTabs.resize(tab, size),
+    sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
     log: () => {},
   })

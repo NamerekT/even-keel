@@ -94,6 +94,8 @@ export interface BrowsersDeps {
   shownElsewhere?: () => ReadonlySet<string>
   /** Gives a page of `context` the size of who watches it; `false` — it keeps its own. None — the size is the browser's to set. */
   resize?: (tab: Tab, size: { width: number; height: number }) => boolean
+  /** The size a page of `context` stands at; `undefined` — not known. */
+  sizeOf?: (tab: Tab) => { width: number; height: number } | undefined
   /** A tab of `context` takes the theme of who watches it; `false` — it has one of its own. None — no tab of `context` does. */
   paints?: (tab: Tab) => boolean
   /** A tab came, one a page opened too: the desktop app shows it itself. */
@@ -404,7 +406,7 @@ export class Browsers {
     }
     try {
       const paint = (dark: boolean) => this.paint(caller.project, browser, tab, dark)
-      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, paint, ...(cast !== undefined && { cast }) })
+      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.onResized(() => channel.resized()))

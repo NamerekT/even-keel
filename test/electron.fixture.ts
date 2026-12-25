@@ -26,7 +26,8 @@ export async function runElectron<T>(name: string, args: string[], timeout = 45_
     const env = { ...process.env }
     delete env.ELECTRON_RUN_AS_NODE
     const file = join(folder, 'said.json')
-    await promisify(execFile)(electron!, [join(folder, 'main.mjs'), ...args, file], { env, timeout })
+    // Without `--` Electron on Windows does not start when anything follows an argument that is an address.
+    await promisify(execFile)(electron!, [join(folder, 'main.mjs'), '--', ...args, file], { env, timeout })
     return JSON.parse(readFileSync(file, 'utf8')) as T
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
