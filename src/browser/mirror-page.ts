@@ -58,6 +58,9 @@ export const recording = (name: string): string => `(() => {
     }
   }
   const flush = () => {
+    // Before the batch is closed: what a component draws goes together with its styles.
+    styles(drawn)
+    drawn.clear()
     waits = false
     const list = events
     events = []
@@ -101,14 +104,51 @@ export const recording = (name: string): string => `(() => {
     if (!node.complete) node.addEventListener('load', loaded, { once: true })
     shown.set(node, attributes.src)
   }
-  /** The elements with a shadow root: no selector reaches into them. */
-  const hosts = new Set()
+  /** The documents and the shadow roots: no selector reaches into them. */
+  const roots = new Set()
+  /** Those the batch in hand draws in. */
+  const drawn = new Set()
+  const know = (root) => {
+    if (root.nodeType !== 9 && !root.host) return
+    roots.add(root)
+    drawn.add(root)
+    listen(root)
+  }
+  /** The style sheets each of them had when the mirror was told of them last. */
+  let worn = new WeakMap()
   const walk = (node) => {
-    if (node.isShadowHost) hosts.add(mirror.getNode(node.id))
+    if (node.isShadowHost) {
+      const { shadowRoot } = mirror.getNode(node.id)
+      if (shadowRoot) {
+        // The mirror draws a moved element anew, with an empty root.
+        worn.delete(shadowRoot)
+        know(shadowRoot)
+      }
+    }
     // A root made in an element that stood here already is told of by what is in it alone.
-    if (node.isShadow || node.type === 0) listen(mirror.getNode(node.id).getRootNode())
+    if (node.isShadow || node.type === 0) know(mirror.getNode(node.id).getRootNode())
     if (node.attributes) picture(mirror.getNode(node.id), node.attributes)
     if (node.childNodes) for (const each of node.childNodes) walk(each)
+  }
+  const setterOf = (object) => (Object.getOwnPropertyDescriptor(object, 'adoptedStyleSheets') || {}).set
+  /** The recorder hears only of a list put in place of the old one, not of a sheet added to it, as Stencil does, nor of an empty list. */
+  const styles = (some) => {
+    for (const root of some) {
+      const list = root.adoptedStyleSheets
+      const known = worn.get(root) || []
+      let same = list.length === known.length
+      for (let at = 0; same && at < known.length; at++) same = list[at] === known[at]
+      if (same) continue
+      const view = (root.ownerDocument || root).defaultView
+      if (!view || !root.isConnected) continue
+      const sheets = [...list]
+      const heard = setterOf(root)
+      // The recorder does not follow this root yet: it reads the list itself when it begins to.
+      if (!heard || heard === setterOf((root.host ? view.ShadowRoot : view.Document).prototype)) continue
+      worn.set(root, sheets)
+      if (sheets.length > 0) root.adoptedStyleSheets = sheets
+      else add({ type: 3, data: { source: 15, id: mirror.getId(root.host || root), styleIds: [] }, timestamp: Date.now() })
+    }
   }
   const add = (event) => {
     if (event.type === 4) {
@@ -117,6 +157,8 @@ export const recording = (name: string): string => `(() => {
       return
     }
     if (event.type === 2) {
+      roots.clear()
+      worn = new WeakMap()
       walk(event.data.node)
       const snapshot = [...(whole || []), event]
       whole = null
@@ -131,6 +173,11 @@ export const recording = (name: string): string => `(() => {
     if (event.type === 3 && event.data.source === 0) {
       for (const { node } of event.data.adds) walk(node)
       for (const { id, attributes } of event.data.attributes) picture(mirror.getNode(id), attributes)
+    }
+    if (event.type === 3 && event.data.source === 15) {
+      const node = mirror.getNode(event.data.id)
+      const root = node && (node.shadowRoot || node)
+      if (root && root.adoptedStyleSheets) worn.set(root, [...root.adoptedStyleSheets])
     }
     events.push(event)
     if (!waits) {
@@ -234,10 +281,7 @@ export const recording = (name: string): string => `(() => {
     const found = []
     const whole = [0, 0, innerWidth, innerHeight]
     boxesIn(document, 0, 0, whole, found)
-    for (const host of hosts) {
-      if (!host.isConnected) hosts.delete(host)
-      else if (host.shadowRoot && host.ownerDocument === document) boxesIn(host.shadowRoot, 0, 0, whole, found)
-    }
+    for (const root of roots) if (root.host && root.isConnected && root.ownerDocument === document) boxesIn(root, 0, 0, whole, found)
     return found
   }
   const look = () => {
@@ -262,7 +306,19 @@ export const recording = (name: string): string => `(() => {
   }
   const seen = (at) => at && at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight
   let stop
-  const timer = setInterval(look, 500)
+  const timer = setInterval(() => {
+    look()
+    for (const root of roots) if (!root.isConnected || !(root.ownerDocument || root).defaultView) roots.delete(root)
+    styles(roots)
+  }, 500)
+  // One made in an element that stands here already, and still empty, is told of by nothing.
+  const { attachShadow } = Element.prototype
+  const attaching = function (options) {
+    const root = attachShadow.call(this, options)
+    if (this.shadowRoot && this.isConnected) know(root)
+    return root
+  }
+  Element.prototype.attachShadow = attaching
   addEventListener('scroll', look, { capture: true, passive: true })
   document.addEventListener('selectionchange', caret, true)
   addEventListener('input', typed, true)
@@ -324,6 +380,7 @@ export const recording = (name: string): string => `(() => {
       document.removeEventListener('load', loaded, true)
       removeEventListener('toggle', popover, true)
       if (stop) stop()
+      if (Element.prototype.attachShadow === attaching) Element.prototype.attachShadow = attachShadow
       delete window[KEY]
     },
   }

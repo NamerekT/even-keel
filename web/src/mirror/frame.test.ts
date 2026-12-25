@@ -27,6 +27,12 @@ const PAGE = `<script>new EventSource('/run').onmessage = (e) => (0, eval)(e.dat
 /** A page whose field has the focus as soon as it is there. */
 const FOCUSED = '<title>Focused</title><input id="first"><script>document.querySelector("#first").focus()</script>'
 
+/** Components that take their styles into the list they have, as Stencil does, one of them while the page is still read. */
+const COMPONENTS = `<script>new EventSource('/run').onmessage = (e) => (0, eval)(e.data)
+const sheet = (css) => { const made = new CSSStyleSheet(); made.replaceSync(css); return made }
+const rooted = (id, html = '<p>words</p>') => { const at = document.getElementById(id); at.attachShadow({ mode: 'open' }).innerHTML = html; return at.shadowRoot }</script>
+<title>Components</title><div id="early"></div><div id="late"></div><div id="room"></div><script>rooted('early').adoptedStyleSheets.push(sheet('p{color:rgb(1, 2, 3)}')); rooted('late')</script>`
+
 /** Keeps what the frame says for the test to read: a function given to the page by the driver would hold up every frame that runs no scripts. */
 const LISTENER = `const said = []; let wake = () => {}
 addEventListener('message', (e) => { said.push(e.data); wake() })
@@ -58,6 +64,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     real = await site({
       '/': PAGE,
       '/focused': FOCUSED,
+      '/components': COMPONENTS,
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
       '/seen': (req, res) => {
         seen.push(new URL(req.url!, real.origin).search.slice(1))
@@ -301,6 +308,53 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(() => expect(inputs().filter((each) => each.kind === 'scroll').at(-1)).toMatchObject({ x: 0, y: 700 }), 5_000)
     expect(await inner().evaluate('scrollY')).toBe(700)
     expect(inputs().some((each) => each.kind === 'wheel')).toBe(false)
+  })
+
+  describe('a component with styles of its own', () => {
+    beforeEach(async () => {
+      run(`location.href = '/components'`)
+      await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Components'), 10_000)
+    })
+    const color = (id: string) => inner().evaluate(`(() => { const at = document.getElementById(${JSON.stringify(id)}); return at && getComputedStyle(at.shadowRoot?.querySelector('p') ?? at).color })()`)
+    const drawn = (id: string, value: string) => vi.waitFor(async () => expect(await color(id)).toBe(value), 5_000)
+
+    it('is drawn with those it took before the page was recorded', () => drawn('early', 'rgb(1, 2, 3)'))
+
+    it('is drawn with those it takes later, another component with the same ones too, and loses them with the page', async () => {
+      await page.waitForTimeout(300)
+      run(`globalThis.shared = sheet('p{color:rgb(4, 5, 6)}'); document.getElementById('late').shadowRoot.adoptedStyleSheets.push(shared)`)
+      await drawn('late', 'rgb(4, 5, 6)')
+      run(`document.getElementById('early').shadowRoot.adoptedStyleSheets.push(shared)`)
+      await drawn('early', 'rgb(4, 5, 6)')
+      run(`document.getElementById('early').shadowRoot.adoptedStyleSheets.pop()`)
+      await drawn('early', 'rgb(1, 2, 3)')
+      run(`document.getElementById('late').shadowRoot.adoptedStyleSheets = []`)
+      await drawn('late', 'rgb(0, 0, 0)')
+    })
+
+    it('is drawn with them when its root came later, still empty', async () => {
+      run(`rooted('room', '').adoptedStyleSheets = [sheet(':host{color:rgb(7, 8, 9)}')]`)
+      await drawn('room', 'rgb(7, 8, 9)')
+      run(`{ const other = document.createElement('div'); other.id = 'other'; document.body.append(other) }`)
+      run(`{ const root = rooted('other', ''); setTimeout(() => root.adoptedStyleSheets.push(sheet(':host{color:rgb(9, 8, 7)}')), 300) }`)
+      await drawn('other', 'rgb(9, 8, 7)')
+    })
+
+    it('keeps them when it is moved, and when another viewer joins', async () => {
+      await drawn('early', 'rgb(1, 2, 3)')
+      run(`document.getElementById('room').append(document.getElementById('early'))`)
+      await inner().locator('#room #early').waitFor({ state: 'attached' })
+      await drawn('early', 'rgb(1, 2, 3)')
+      await joined()
+      await drawn('early', 'rgb(1, 2, 3)')
+    })
+
+    it('is drawn with them in a frame of the page', async () => {
+      run(`{ const frame = document.createElement('iframe'); frame.srcdoc = '<div id="in"></div><p id="plain">plain</p>'; document.getElementById('room').append(frame); frame.onload = () => setTimeout(() => { const made = (css) => { const one = new frame.contentWindow.CSSStyleSheet(); one.replaceSync(css); return one }; const root = frame.contentDocument.getElementById('in').attachShadow({ mode: 'open' }); root.innerHTML = '<p>words</p>'; setTimeout(() => { root.adoptedStyleSheets.push(made('p{color:rgb(1, 1, 1)}')); frame.contentDocument.adoptedStyleSheets.push(made('p{color:rgb(2, 2, 2)}')) }, 300) }, 300) }`)
+      const field = inner().frameLocator('#room iframe')
+      const colorOf = (at: Locator) => at.evaluate((each) => getComputedStyle(each).color, undefined, { timeout: 1_000 })
+      await vi.waitFor(async () => expect([await colorOf(field.locator('#in p')), await colorOf(field.locator('#plain'))]).toEqual(['rgb(1, 1, 1)', 'rgb(2, 2, 2)']), 8_000)
+    })
   })
 
   it('draws many words written anew in the turn of one change', async () => {
