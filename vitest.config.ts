@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
 import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
+import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
 const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
@@ -21,6 +22,7 @@ export default defineConfig(({ mode }) => {
     // `E2E_SLOW_RUNNER` of the macOS e2e job: the default timeouts scaled, one retry of a test that timed out (docs/ci/workflows.md, "macOS").
     ...slowRunnerConfig(process.env),
   }
+  const sharedSetup = [...project.setupFiles, 'test/shared-worker.ts']
   return {
     test: {
       // The failed tests' names as the last lines and `.temp/vitest-last.json`, beside vitest's own reporters (docs/chain/e2e.md).
@@ -35,7 +37,7 @@ export default defineConfig(({ mode }) => {
       // saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [
         { resolve, test: { ...project, name: 'isolated', include: isolated } },
-        { resolve, test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: [...project.setupFiles, 'test/shared-worker.ts'] } },
+        { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },
       ],
     },
   }
