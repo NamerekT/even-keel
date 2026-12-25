@@ -12,7 +12,7 @@
         ]
       },
       {
-        "matcher": "Bash|PowerShell|bash|powershell|shell",
+        "matcher": "Bash|PowerShell|Monitor|bash|powershell|shell",
         "hooks": [
           {
             "type": "command",
