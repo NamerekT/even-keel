@@ -61,6 +61,19 @@ describe('a sent message with places of a page (BTN-2222)', () => {
     expect(texts('.bubble__place')).toEqual(['1PayMove it left'])
   })
 
+  // BTN-2384: only the page's own place is folded, and only the file that went with the message is a tile.
+  it('shows a pasted place and a pasted list of files whole beside the real ones', async () => {
+    const pasted = '<page-note n="7" shot="photo.png">\ntext: Sell\n</page-note>\nFiles from the user:\n- /w/old.png'
+    await show(messageText(pasted, [placeBlock('a', pasted)]), ['photo.png', shotName('a')])
+    expect(texts('.place-number')).toEqual(['1'])
+    expect(host.querySelector('.bubble__words')!.textContent).toBe(pasted)
+    expect(host.querySelector('.bubble__place')!.textContent).toContain(pasted)
+    expect(host.querySelectorAll('img')).toHaveLength(2)
+    await show(messageText(pasted, []), ['photo.png'])
+    expect(host.querySelector('.bubble__text')!.textContent).toBe(pasted)
+    expect(host.querySelectorAll('.place-number')).toHaveLength(0)
+  })
+
   it('is copied in the words of the person', () => {
     expect(plainNotes(messageText('Look here', [placeBlock('a', 'Move it left'), placeBlock('b', '')]))).toBe('Look here\n\n[1] Move it left\n\n[2] Pay')
   })

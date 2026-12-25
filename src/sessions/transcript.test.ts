@@ -1458,6 +1458,26 @@ describe('TranscriptFold', () => {
     })
   })
 
+  // BTN-2384: only a client's own blocks are left out, and a page's tag is not one.
+  it('shows a message that is one pasted tag, sent as blocks or waiting in the queue', () => {
+    const pasted = '<div>\n  <b>Pay</b>\n</div>'
+    const queued = JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: at(), content: pasted })
+    const sent = JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: [text(pasted)] } })
+    const whole = new TranscriptFold(Infinity, true)
+    whole.push(sent)
+    whole.push(assistant('m1', [tool('Read', { file_path: 'a.ts' })]))
+    whole.push(queued)
+    const summary = whole.summary()
+    expect(summary.feed[0]?.text).toBe(pasted)
+    expect(summary.turn?.queued?.map((line) => line.text)).toEqual([pasted])
+  })
+
+  it("tells a list of a message's places in the person's words", () => {
+    const note = '<page-note n="1">\nThe person points at an element.\ntext: Pay\n</page-note>'
+    const sent = JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: `${note}\n\nMove it left` } })
+    expect(fold([sent]).summary().feed.map((line) => line.text)).toEqual(['[1] Move it left'])
+  })
+
   describe('a slash command typed into the CLI (BTN-2005)', () => {
     const user = (content: string, extra: Record<string, unknown> = {}) =>
       JSON.stringify({ type: 'user', timestamp: at(), origin: { kind: 'human' }, message: { role: 'user', content }, ...extra })

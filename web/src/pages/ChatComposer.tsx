@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { notice, type Notice } from '../../../src/notice/notice.js'
 import { CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
+import { ownWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
@@ -139,7 +140,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   useEffect(() => {
     if (restore !== null && restore.key !== restored.current) {
       restored.current = restore.key
-      if (message.trim() === '') setText(restore.text)
+      if (message.trim() === '') setText(ownWords(restore.text))
     }
   }, [restore, message, setText])
   const attach = async (more: File[]): Promise<Attached> => (accept.sending ? { added: [], unread: [] } : draft.attach(more))

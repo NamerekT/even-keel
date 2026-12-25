@@ -1,7 +1,7 @@
 import type { Language } from '../language.js'
 
 /** The call the note is about: the feed marks it as stopped by the user and leaves the note itself out (BTN-2129). */
-const MARK = /<even-keel-stopped call="([\w-]+)">/
+const MARK = /^<even-keel-stopped call="([\w-]+)">/m
 const TITLE_CHARS = 200
 
 const TEXTS: Record<Language, (title: string) => string> = {
