@@ -21,6 +21,7 @@ A session runs before its merge only the files of the area it touched; the whole
 | carries of a release project | `carry`, `carry-agent` |
 | limits and accounts | `limits`, `accounts`, `cloud` |
 | the demo (`src/demo/`, `src/service/demo.ts`) | `demo`, `builtin`, `restarts` |
+| the reports of a day and a week (`src/reports/`) | `reports` |
 | machines elsewhere: the link, the pool's connection, the pool's chain, the followed catalog | `elsewhere`, `elsewhere-setup`, `elsewhere-main`, `elsewhere-pool`, `elsewhere-levels`, `elsewhere-tabs`, `own-plugins` |
 
 A chain bug found live gets a scenario here besides its unit test, when the scripted agent reproduces it. A bug in the format of a CLI's output gets a sample instead (BTN-568); one in the live process of a particular CLI belongs to [e2e-cli.md](e2e-cli.md).
@@ -100,3 +101,4 @@ The unit suite's pool, workers and speed are in [tests.md](../tests.md), "The un
 - `elsewhere-tabs` (BTN-2208): a tab of a task's session on a machine, watched from the page — a frame up, a click down, the held button let go when the page leaves; a second page that asks for the mirror gets a batch and the page's picture by its key; the machine's own refusal, a session of nobody and a closed task named to the page.
 - `own-plugins` (BTN-1689): an older seeded `agent-bridge` replaced on the hub's own machine, left on a machine elsewhere.
 - `demo` (BTN-776): the demo on its real agent through a restart, a chat answer and the end card; `demo/remove`; `demo/again` in Russian; the demo without git (EKR-108).
+- `reports` (BTN-2430): a task the chain closed in the report of its hour, with its lines; one notification, none more after a restart.

@@ -114,3 +114,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### Several people on one hub
 
 - **Step 105** (BTN-2299, `docs/web/rights.md`): `people.owner`, true on everybody from before the step; the new table `project_roles`, empty at the update; `access_tokens.rights` goes, since a token acts with its person's rights. Sample `database-v105/`: the owner and a member with a role in each project. Test `database-access.test.ts`.
+
+### Reports of a day and a week
+
+- **Step 106** (BTN-2430, [`docs/reports.md`](../reports.md)): six new tables, empty at the update — `report_tasks`, `work_spans`, `limit_samples`, `limit_waits`, `reports`, `report_marks`. Nothing is filled in for the time before: the reports are off until a person turns them on, and the records start with the update. Sample `database-v106/`. Test `database-reports.test.ts`.
