@@ -116,6 +116,17 @@ describe('dictated', () => {
     expect(put('Open |.env', 'the file')).toBe('Open [the file] .env')
   })
 
+  it('puts no space before words that begin with punctuation', () => {
+    for (const mark of ['.', ',', '!', '?', ':', ';', '…']) expect(put('Auf German|', `${mark} In German.`)).toBe(`Auf German[${mark} In German.]`)
+    expect(put('Auf German|', '.')).toBe('Auf German[.]')
+    expect(put('Wait|', '...')).toBe('Wait[...]')
+  })
+
+  it('keeps the space before words that begin with a name after a dot', () => {
+    expect(put('Look into|', '.tmp')).toBe('Look into [.tmp]')
+    expect(put('Look into|', '.env first')).toBe('Look into [.env first]')
+  })
+
   it('keeps to the inside of brackets and quotes', () => {
     expect(put('call (|)', 'later')).toBe('call ([later])')
     expect(put('say "|"', 'yes')).toBe('say "[yes]"')

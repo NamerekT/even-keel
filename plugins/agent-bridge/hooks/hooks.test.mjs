@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -439,6 +439,13 @@ describe.each(Object.entries(agents))("the merge check on %s input", (_agent, in
   });
 });
 
+it("hangs the shell bans on every tool that runs a shell command, Claude Code's Monitor too (BTN-2449)", () => {
+  const { hooks } = JSON.parse(readFileSync(join(HOOKS, "hooks.json"), "utf8"));
+  const { matcher } = hooks.PreToolUse.find((each) => each.hooks.some(({ command }) => command.includes("git-ban.mjs")));
+  for (const tool of ["Bash", "PowerShell", "Monitor", "bash", "powershell", "shell"]) expect(tool, tool).toMatch(new RegExp(`^(?:${matcher})$`));
+  expect("Read").not.toMatch(new RegExp(`^(?:${matcher})$`));
+});
+
 describe.each(Object.entries(agents))("the git ban on %s input", (_agent, input) => {
   const shell = (session, command, tool = "Bash") => input(session, "PreToolUse", { tool_name: tool, tool_input: { command } });
 
@@ -472,7 +479,7 @@ describe.each(Object.entries(agents))("the git ban on %s input", (_agent, input)
     answers.set(`/api/sessions/${session}/check`, { commands: [], branch: "main" });
     expect(await run("git-ban.mjs", shell(session, request))).toEqual({ code: 0, stdout: "" });
     answers.set(`/api/sessions/${session}/check`, { commands: [], branch: "main", ownAddress: true });
-    for (const tool of ["Bash", "PowerShell"]) {
+    for (const tool of ["Bash", "PowerShell", "Monitor"]) {
       const denied = await run("git-ban.mjs", shell(session, request, tool));
       expect(JSON.parse(denied.stdout).hookSpecificOutput).toEqual({
         hookEventName: "PreToolUse",

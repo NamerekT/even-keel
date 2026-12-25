@@ -94,8 +94,12 @@ export interface Dictated {
 const QUOTES = '"\'`«»„“”‚‘’'
 /** Nothing, a space, an opening bracket or an opening quote. A quote opens where a word could begin: `“` closes in German. */
 const OPEN_BEFORE = new RegExp(`(?:^|[\\s([{]|(?:^|[\\s([{])[${QUOTES}])$`)
-/** Nothing, a space, punctuation or a closing quote. A dot with a letter behind it begins a name, such as `.env`. */
-const CLOSED_AFTER = new RegExp(`^(?:$|\\s|[,;:!?…)\\]}]|\\.(?![\\p{L}\\p{N}])|[${QUOTES}](?:$|[\\s.,;:!?…)\\]}]))`, 'u')
+/** A dot with a letter behind it begins a name, such as `.env`. */
+const PUNCTUATION = '[,;:!?…]|\\.(?![\\p{L}\\p{N}])'
+/** Nothing, a space, punctuation, a closing bracket or a closing quote. */
+const CLOSED_AFTER = new RegExp(`^(?:$|\\s|${PUNCTUATION}|[)\\]}]|[${QUOTES}](?:$|[\\s.,;:!?…)\\]}]))`, 'u')
+/** Live dictation may cut speech so that a phrase begins with the full stop of the one before it. */
+const PUNCTUATED = new RegExp(`^(?:${PUNCTUATION})`, 'u')
 
 /**
  * The field with what was said in its place: the one insertion of every way of dictation. The words come as they are,
@@ -103,7 +107,8 @@ const CLOSED_AFTER = new RegExp(`^(?:$|\\s|[,;:!?…)\\]}]|\\.(?![\\p{L}\\p{N}])
  */
 export function dictated({ before, selected, after }: Place, said: string): Dictated {
   if (said === '') return { before, words: selected, after }
-  return { before: OPEN_BEFORE.test(before) ? before : `${before} `, words: said, after: CLOSED_AFTER.test(after) ? after : ` ${after}` }
+  const joined = OPEN_BEFORE.test(before) || PUNCTUATED.test(said)
+  return { before: joined ? before : `${before} `, words: said, after: CLOSED_AFTER.test(after) ? after : ` ${after}` }
 }
 
 export type DictationProblem = 'blocked' | 'noMicrophone' | 'network' | 'silence' | 'failed'

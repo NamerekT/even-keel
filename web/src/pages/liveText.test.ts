@@ -68,6 +68,15 @@ describe('LiveText', () => {
     expect(text.final('Two.')).toBe('work One. Two. tree')
   })
 
+  it('writes a phrase that begins with punctuation right behind the last one, the open one too', () => {
+    const text = at('|')
+    text.final('Auf German')
+    expect(text.interim('.')).toBe('Auf German.')
+    expect(text.interim('. In')).toBe('Auf German. In')
+    expect(text.final('. In German.')).toBe('Auf German. In German.')
+    expect(text.final('.env')).toBe('Auf German. In German. .env')
+  })
+
   it('writes over the selection once, and gives it back when nothing was said after all', () => {
     const text = at('Open [the old] file')
     expect(text.interim('')).toBe('Open the old file')
