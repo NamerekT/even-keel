@@ -3,38 +3,51 @@
 import { IMAGE, MACHINES_PORT, PAGE_PORT } from './compose.js'
 import { troubleOf } from './docker.js'
 import type { Installation } from './here.js'
+import { startHub, type HubStartDeps, type HubStartFailure } from './hub-start.js'
 import type { HubFailure, HubFound } from './hub.js'
 import type { Told } from './run.js'
 
-/** `here` — it answers on this computer, and nothing says who starts it; `docker` — by the container's name. */
-export type HubSource = { kind: 'installed' | 'here' | 'machine' } | { kind: 'docker'; name: string }
+/** `here` — it answers on this computer, and nothing says who starts it; `docker` — by the container's name, `project` empty without Compose. */
+export type HubSource = { kind: 'installed' | 'here' | 'machine' } | { kind: 'docker'; name: string; project: string }
 
 export interface HubSeen {
   address: string
   source: HubSource
-  /** It is known of, but does not answer. */
-  silent: boolean
+  /** `asked` — it is known of, and its answer is still waited for; `stopped` — its container is, and a press starts it. */
+  state: 'answers' | 'asked' | 'silent' | 'stopped'
 }
 
 export interface SearchView {
   looking: boolean
-  /** In the order they were found, so that none moves under the person's hand. */
+  /** The first seconds of a search, when nothing is shown yet. */
+  waiting: boolean
+  /** In the order they were found, so that none moves under the person's hand; a search again keeps their places. */
   hubs: readonly HubSeen[]
   /** Docker is on this computer, but could not be asked. */
   docker: 'stopped' | 'denied' | null
+  /** The start of a stopped Docker by the person's press. */
+  dockerStart: 'now' | 'failed' | null
+  /** The hub this computer is a machine of; `null` — it is none. */
+  machine: string | null
+  /** An Even Keel is installed here, whether it answers or not. */
+  installed: boolean
 }
 
-export interface SearchDeps {
+export interface SearchDeps extends HubStartDeps {
   installation(): Promise<Installation>
   /** Whether there is a `docker` to run. */
   docker(): Promise<boolean>
-  run(args: string[]): Promise<Told>
+  run(args: string[], limitMs?: number): Promise<Told>
   find(address: string): Promise<HubFound>
+  /** `true` — Docker is started, and answers. */
+  startDocker(): Promise<boolean>
 }
 
 /** A page a container publishes on this computer. */
 export interface Published {
   name: string
+  /** The Compose project; empty — none. */
+  project: string
   address: string
   running: boolean
   /** By the usual port of a page inside it; another one is a page only if it answers as one. */
@@ -45,12 +58,13 @@ export interface Published {
  * Only these fields: the environment of a container has its owner key. `Config.Image` is the image as it was asked for,
  * while `docker ps` shows a bare id once a newer image has taken the tag.
  */
-const FORMAT = '{"name":{{json .Name}},"image":{{json .Config.Image}},"running":{{json .State.Running}},"ports":{{json .NetworkSettings.Ports}},"bound":{{json .HostConfig.PortBindings}}}'
+const FORMAT = '{"name":{{json .Name}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"image":{{json .Config.Image}},"running":{{json .State.Running}},"ports":{{json .NetworkSettings.Ports}},"bound":{{json .HostConfig.PortBindings}}}'
 
 type Bindings = Record<string, { HostIp?: string; HostPort?: string }[] | null> | null
 
 interface Container {
   name: string
+  project: string
   image: string
   running: boolean
   ports: Bindings
@@ -70,7 +84,7 @@ export function publishedBy(lines: string): Published[] {
     } catch {
       return []
     }
-    const { name, image, running, ports, bound } = container
+    const { name, project, image, running, ports, bound } = container
     if (!isOurs(image)) return []
     return Object.entries((running ? ports : bound) ?? {}).flatMap(([port, places]) => {
       const inside = Number(/^(\d+)\/tcp$/.exec(port)?.[1])
@@ -78,7 +92,7 @@ export function publishedBy(lines: string): Published[] {
       if (!inside || inside === MACHINES_PORT || !Number(place?.HostPort)) return []
       const ip = place?.HostIp ?? ''
       const host = EVERYWHERE.includes(ip) ? 'localhost' : ip.includes(':') ? `[${ip}]` : ip
-      return [{ name: name.replace(/^\//, ''), address: `http://${host}:${place!.HostPort}`, running, usual: inside === PAGE_PORT }]
+      return [{ name: name.replace(/^\//, ''), project, address: `http://${host}:${place!.HostPort}`, running, usual: inside === PAGE_PORT }]
     })
   })
 }
@@ -92,12 +106,23 @@ export function samePlace(a: string, b: string): boolean {
 /** Which words tell most of where an address is from, the last one. */
 const TELLING: HubSource['kind'][] = ['here', 'machine', 'installed', 'docker']
 
-const NOTHING: SearchView = { looking: false, hubs: [], docker: null }
+const NOTHING: SearchView = { looking: false, waiting: false, hubs: [], docker: null, dockerStart: null, machine: null, installed: false }
+
+/** How long nothing is shown: not a flash, and not until the slowest place has answered. */
+const WAIT = { least: 600, most: 3_000 }
 
 type Answer = HubFailure | 'ok'
 const isHub = (kind: Answer): boolean => kind === 'ok' || kind === 'refusedName'
 /** The machine's hub may be anywhere: behind a sign-in of another site, or a certificate this computer does not trust. */
 const isThere = (kind: Answer): boolean => isHub(kind) || kind === 'elsewhere' || kind === 'certificate'
+
+/** What a search says as it goes. */
+interface Tell {
+  /** An address asked; `known` — there is a hub there for sure, whatever it answers. */
+  ask(address: string, known: HubSource | null): Promise<HubFound>
+  found(hub: HubSeen): void
+  show(change: Partial<SearchView>): void
+}
 
 export class HubSearch {
   view: SearchView = NOTHING
@@ -107,68 +132,122 @@ export class HubSearch {
   constructor(
     private readonly deps: SearchDeps,
     private readonly changed: () => void,
+    private readonly wait = WAIT,
   ) {}
 
-  /** Looks anew; each hub is shown as soon as it is known. */
-  async look(): Promise<void> {
+  /**
+   * Each hub is shown as soon as it is known. `again` — over the list there is: a line stays in its place, and goes only
+   * when the search is over without it.
+   */
+  async look(again = false): Promise<void> {
     const turn = ++this.turn
     const show = (change: Partial<SearchView>) => {
-      if (turn !== this.turn) return
-      this.view = { ...this.view, ...change }
-      this.changed()
+      if (turn === this.turn) this.show(change)
     }
-    const add = (hub: HubSeen) => show({ hubs: withHub(this.view.hubs, hub) })
-    this.view = NOTHING
-    show({ looking: true })
-    await Promise.allSettled([this.lookHere(add), this.lookInDocker(add, (docker) => show({ docker }))])
-    show({ looking: false })
+    const waited = new Map<string, HubSource>()
+    const told: string[] = []
+    const tell: Tell = {
+      show,
+      ask: async (address, known) => {
+        if (known !== null) waited.set(address, known)
+        const found = await this.deps.find(address)
+        waited.delete(address)
+        return found
+      },
+      found: (hub) => {
+        if (turn !== this.turn) return
+        show({ hubs: withHub(this.view.hubs, hub, told) })
+        told.push(hub.address)
+      },
+    }
+    this.show(again ? { looking: true, waiting: false } : { ...NOTHING, looking: true, waiting: true })
+    const least = new Promise((done) => setTimeout(done, again ? 0 : this.wait.least))
+    // What is known of is listed before it has answered: "nothing found" would not be true.
+    const most = setTimeout(() => {
+      const asked = [...waited].filter(([address]) => !this.view.hubs.some((hub) => samePlace(hub.address, address)))
+      show({ waiting: false, hubs: [...this.view.hubs, ...asked.map(([address, source]): HubSeen => ({ address, source, state: 'asked' }))] })
+    }, this.wait.most)
+    await Promise.allSettled([this.lookHere(tell), this.lookInDocker(tell), least])
+    clearTimeout(most)
+    show({ looking: false, waiting: false, hubs: this.view.hubs.filter(({ address }) => told.some((each) => samePlace(each, address))) })
   }
 
-  private async lookHere(add: (hub: HubSeen) => void): Promise<void> {
+  /** A stopped hub with its machines; `null` — its page answers. */
+  async start({ address, source }: HubSeen): Promise<HubStartFailure | null> {
+    if (source.kind !== 'docker') return null
+    const failure = await startHub(this.deps, source, address)
+    if (failure?.why === 'docker') this.show({ docker: 'stopped', dockerStart: null })
+    return failure
+  }
+
+  async startDocker(): Promise<void> {
+    if (this.view.dockerStart === 'now') return
+    this.show({ dockerStart: 'now' })
+    if (await this.deps.startDocker()) await this.look(true)
+    else this.show({ dockerStart: 'failed' })
+  }
+
+  private show(change: Partial<SearchView>): void {
+    this.view = { ...this.view, ...change }
+    this.changed()
+  }
+
+  private async lookHere({ ask, found, show }: Tell): Promise<void> {
     const { url, installed, machine } = await this.deps.installation()
+    show({ installed: installed && machine === null, machine: machine === null ? null : machine.page === undefined ? machine.hub : new URL(machine.page).host })
     const page = async () => {
-      const { kind } = await this.deps.find(url)
       // The process of a machine listens there too, for its sessions' hooks, and has no page: an answer is not yet a hub.
-      if (installed && machine === null) add({ address: url, source: { kind: 'installed' }, silent: !isHub(kind) })
-      else if (isHub(kind)) add({ address: url, source: { kind: 'here' }, silent: false })
+      const source: HubSource = { kind: installed && machine === null ? 'installed' : 'here' }
+      const { kind } = await ask(url, source.kind === 'installed' ? source : null)
+      if (isHub(kind)) found({ address: url, source, state: 'answers' })
+      else if (source.kind === 'installed') found({ address: url, source, state: 'silent' })
     }
     const hubOfMachine = async () => {
       if (machine === null) return
       const address = machine.page ?? machine.hub
-      const found = await this.deps.find(address)
-      add({ address: 'origin' in found && isThere(found.kind) ? found.origin : address, source: { kind: 'machine' }, silent: !isThere(found.kind) })
+      const source: HubSource = { kind: 'machine' }
+      const answer = await ask(address, source)
+      found({ address: 'origin' in answer && isThere(answer.kind) ? answer.origin : address, source, state: isThere(answer.kind) ? 'answers' : 'silent' })
     }
     await Promise.all([page(), hubOfMachine()])
   }
 
-  private async lookInDocker(add: (hub: HubSeen) => void, cannot: (why: 'stopped' | 'denied') => void): Promise<void> {
-    if (!(await this.deps.docker())) return
+  private async lookInDocker({ ask, found, show }: Tell): Promise<void> {
+    if (!(await this.deps.docker())) return show({ docker: null, dockerStart: null })
     const listed = await this.deps.run(['ps', '--all', '--quiet', '--no-trunc'])
-    if (listed.code !== 0) return cannot(troubleOf(listed.output) ?? 'stopped')
+    show({ docker: listed.code === 0 ? null : (troubleOf(listed.output) ?? 'stopped'), dockerStart: null })
     const ids = listed.stdout.split(/\s+/).filter((id) => id !== '')
-    if (ids.length === 0) return
+    if (listed.code !== 0 || ids.length === 0) return
     // One removed meanwhile makes it fail and leaves the lines of the others.
     const { stdout } = await this.deps.run(['container', 'inspect', '--format', FORMAT, ...ids])
-    const published = publishedBy(stdout)
+    const published = publishedBy(stdout).map(({ name, project, ...rest }) => ({ ...rest, source: { kind: 'docker', name, project } satisfies HubSource }))
     await Promise.all(
       published
         .filter(({ running }) => running)
-        .map(async ({ name, address, usual }) => {
-          const { kind } = await this.deps.find(address)
-          if (isHub(kind)) add({ address, source: { kind: 'docker', name }, silent: false })
-          else if (kind === 'unreachable' && usual) add({ address, source: { kind: 'docker', name }, silent: true })
+        .map(async ({ source, address, usual }) => {
+          const { kind } = await ask(address, usual ? source : null)
+          if (isHub(kind)) found({ address, source, state: 'answers' })
+          else if (kind === 'unreachable' && usual) found({ address, source, state: 'silent' })
         }),
     )
     // Known at once, but a leftover may have had the port a running one has now, and is not what is looked for.
-    for (const { name, address, running, usual } of published) if (!running && usual) add({ address, source: { kind: 'docker', name }, silent: true })
+    for (const { source, address, running, usual } of published) if (!running && usual) found({ address, source, state: 'stopped' })
   }
 }
 
-/** One line for one address: of two sources the more telling one, and one that answers before one that does not. */
-function withHub(hubs: readonly HubSeen[], hub: HubSeen): readonly HubSeen[] {
-  const at = hubs.findIndex(({ address }) => samePlace(address, hub.address))
+/**
+ * One line for one address. A line of the search before (not in `told`) gives its place to what is found now; of two
+ * sources of one search the more telling one stays, and one that answers before one that does not.
+ */
+function withHub(hubs: readonly HubSeen[], hub: HubSeen, told: readonly string[]): readonly HubSeen[] {
+  const isTold = (address: string) => told.some((each) => samePlace(each, address))
+  const same = hubs.findIndex(({ address }) => samePlace(address, hub.address))
+  // There is one hub of the machine, and its address may have another scheme or port than before it answered.
+  const at = same !== -1 || hub.source.kind !== 'machine' ? same : hubs.findIndex(({ address, source }) => source.kind === 'machine' && !isTold(address))
   if (at === -1) return [...hubs, hub]
   const held = hubs[at]!
-  const better = held.silent === hub.silent ? TELLING.indexOf(hub.source.kind) > TELLING.indexOf(held.source.kind) : held.silent
+  if (!isTold(held.address)) return hubs.with(at, hub)
+  const [was, is] = [held.state === 'answers', hub.state === 'answers']
+  const better = was === is ? TELLING.indexOf(hub.source.kind) > TELLING.indexOf(held.source.kind) : is
   return better ? hubs.with(at, hub) : hubs
 }

@@ -51,7 +51,7 @@ export interface DockerDeps {
 /** More are added by hand, as the guide says. */
 export const MOST_MACHINES = 5
 
-const PAGE_MS = 90_000
+export const PAGE_MS = 90_000
 /** Docker Desktop holds a command while it starts. */
 const VERSION_MS = 20_000
 const LABEL = 'com.docker.compose.project'
@@ -253,7 +253,7 @@ export class DockerSetup extends Steps<DockerStep, DockerFailure, Asked> {
     this.hub = hubIn(config.stdout)
     if (this.hub === null) return failureOf(config, 'start')
     const ran = await this.deps.run(['compose', 'up', '-d'], (output) => this.printed(output), { cwd: this.folder })
-    if (ran.code !== 0) return PORT.test(ran.output) ? 'port' : failureOf(ran, 'start')
+    if (ran.code !== 0) return failureOfStart(ran)
     return (await this.deps.answers(urlOf(this.hub.port), PAGE_MS)) ? null : 'page'
   }
 
@@ -279,6 +279,9 @@ export class DockerSetup extends Steps<DockerStep, DockerFailure, Asked> {
     }
   }
 }
+
+/** Why containers did not start. */
+export const failureOfStart = (ran: Told): 'port' | 'docker' | 'start' => (PORT.test(ran.output) ? 'port' : troubleOf(ran.output) !== null ? 'docker' : 'start')
 
 function failureOf({ output }: Told, usual: DockerFailure): DockerFailure {
   if (troubleOf(output) !== null) return 'docker'

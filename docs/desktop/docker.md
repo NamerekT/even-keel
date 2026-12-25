@@ -1,6 +1,6 @@
 # A hub in Docker, set up from the app
 
-The third way of the app's first screen (BTN-2376), beside the address and [the ordinary install](setup.md): the hub in Docker, alone or with machines. The app does what [the guide's Docker page](../guide/docker.md) tells a person to do by hand, with the same files, so the folder can be driven by `docker compose` afterwards. An update stays the guide's one. What a person sees is in [the guide](../guide/desktop.md#setting-it-up-in-docker).
+The second way to set up a new hub (BTN-2376), beside [the ordinary install](setup.md): in Docker, alone or with machines. A hub that is in Docker already is [found and started](search.md#a-stopped-hub) by the search. The app does what [the guide's Docker page](../guide/docker.md) tells a person to do by hand, with the same files, so the folder can be driven by `docker compose` afterwards. An update stays the guide's one. What a person sees is in [the guide](../guide/desktop.md#setting-it-up-in-docker).
 
 The app does not install Docker. It is offered on Windows only, as the ordinary install is.
 

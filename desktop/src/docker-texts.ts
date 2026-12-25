@@ -1,8 +1,6 @@
 import type { DockerFailure, DockerStep, DockerTrouble } from './docker.js'
 
 export const dockerEn = {
-  choice: 'Set it up in Docker',
-  choiceHint: 'Apart from this computer’s own programs. Docker has to be here already.',
   trouble: {
     none: ['Docker is needed', 'It is not on this computer, and the app does not install it. Install Docker Desktop, start it and come back here.'],
     stopped: ['Docker is not running', 'Start Docker Desktop and wait until it says it is running. The first start can take a minute.'],
@@ -51,8 +49,6 @@ export const dockerEn = {
 }
 
 export const dockerRu: typeof dockerEn = {
-  choice: 'Поставить в Docker',
-  choiceHint: 'Отдельно от программ этого компьютера. Docker уже должен здесь стоять.',
   trouble: {
     none: ['Нужен Docker', 'На этом компьютере его нет, а само приложение его не ставит. Поставь Docker Desktop, запусти его и вернись сюда.'],
     stopped: ['Docker не запущен', 'Запусти Docker Desktop и дождись, пока он скажет, что работает. Первый запуск может занять минуту.'],

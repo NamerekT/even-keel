@@ -3,13 +3,13 @@ import type { Box } from '../../src/browser/place.js'
 import type { AppTab, AppTabCover, AppTabMark, EvenKeelApp } from '../../web/src/desktop/bridge.js'
 import type { DockerAct } from './docker-screen.js'
 import type { Strip } from './rules.js'
-import type { FoundScreen } from './search-screen.js'
+import type { SearchScreen, WaysScreen } from './search-screen.js'
 import type { SetupAct, SetupScreen } from './setup-screen.js'
 
 /** What the window's own page draws (`shell.cts`): the strip always, a screen under it while the hub's page is not there. */
 export interface ShellState {
-  /** `start` — the first one, without a hub: connect to one or set one up here (`setup`). */
-  screen: 'hub' | 'start' | 'setup' | 'address' | 'connecting' | 'away'
+  /** `search` — the first one without a hub: the hubs found; `ways` — where to set up a new one, `setup` — setting it up. */
+  screen: 'hub' | 'search' | 'ways' | 'setup' | 'address' | 'connecting' | 'away'
   strip: Strip
   /** The strip's caption: the hub page's title. */
   title: string
@@ -19,20 +19,17 @@ export interface ShellState {
   failure: string | null
   /** Whether "Open anyway" is offered over the failure. */
   anyway: boolean
-  /** The label of the way back from the address; `null` — nowhere to go. */
-  cancel: string | null
-  /** Whether the address screen offers to set Even Keel up here: the first screen, which does, comes only without a hub. */
-  install: boolean
-  /** The hubs found, on the screens `start` and `address`; `null` — nothing to show. */
-  found: FoundScreen | null
-  /** The screen `setup`; `null` — another one is shown. */
+  /** The typed address is being tried. */
+  trying: boolean
+  /** Each of the three screens; `null` — another one is shown. */
+  search: SearchScreen | null
+  ways: WaysScreen | null
   setup: SetupScreen<SetupAct | DockerAct> | null
   /** Which way of setting up the screen is of: its presses go there. */
   way: SetupWay
   /** The label of the update's button in the strip; `null` — none is ready, or it was put off. */
   update: string | null
-  texts: Record<'menu' | 'addressTitle' | 'addressHint' | 'addressLabel' | 'connect' | 'connecting' | 'openAnyway' | 'awayTitle' | 'awayHint' | 'retry' | 'otherAddress' | 'updateLater', string>
-  start: Record<'startTitle' | 'startHint' | 'connect' | 'connectHint' | 'install' | 'installHint' | 'docker' | 'dockerHint', string>
+  texts: Record<'menu' | 'addressTitle' | 'addressHint' | 'back' | 'connect' | 'connecting' | 'openAnyway' | 'awayTitle' | 'awayHint' | 'retry' | 'otherAddress' | 'updateLater', string>
 }
 
 /** `setup` — on this computer itself. */
@@ -44,7 +41,11 @@ export type ShellAsk =
   | { do: 'menu'; x: number; y: number }
   | { do: 'setup'; act: SetupAct }
   | { do: 'docker'; act: DockerAct }
-  | { do: 'retry' | 'cancel' | 'address' | 'update' | 'later' | 'ready' }
+  /** A line of the hubs found. */
+  | { do: 'open'; address: string }
+  /** `choose` — the hubs found, from the screen of a silent hub. */
+  | { do: 'choose' | 'again' | 'startDocker' | 'ways' | 'address' | 'back' | 'cancel' }
+  | { do: 'retry' | 'update' | 'later' | 'ready' }
 
 /** `page:tabs`: the calls of `AppTabs` but `signOut`, which is answered. */
 export type TabsAsk =

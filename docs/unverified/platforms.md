@@ -199,7 +199,7 @@ The whole way from the installer to the page's setup was run in Windows Sandbox 
 - the setup works for a user who is not an administrator, who types another account's password there;
 - the winget that comes with Windows, never opened before on that account, installs without a question of its own.
 
-**Check:** on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set it up on this computer**, answer "No" once, then **Try again** and "Yes". Once more as an ordinary user.
+**Check:** on a computer or a virtual machine with Windows 11, no Node.js and UAC on, press **Set up a new one**, then **On this computer**, answer "No" once, then **Try again** and "Yes". Once more as an ordinary user.
 
 If it is wrong: the step says only that Node.js is not installed, with winget's output under **What the command printed**. Press **Try again**, or install Node.js from nodejs.org and press **Check again**.
 
@@ -214,7 +214,7 @@ The app from the sources set hubs up on one Windows 11 computer with Docker Desk
 - the installed app does the same as the one from the sources;
 - the lines the app changes in our Compose files are the same in later releases.
 
-**Check:** on a computer with a fresh Docker Desktop press **Set it up in Docker**, choose a new folder by hand and two machines, and cut the network during the download once. Then switch Docker to Windows containers, and once more sign in as a user outside `docker-users`.
+**Check:** on a computer with a fresh Docker Desktop press **Set up a new one**, then **In Docker**, choose a new folder by hand and two machines, and cut the network during the download once. Then switch Docker to Windows containers, and once more sign in as a user outside `docker-users`.
 
 If it is wrong: the screen says "Docker is not running" where the reason is another one, or a step fails with the output under **What the command printed**. The guide's [Docker page](../guide/docker.md) does the same by hand.
 
@@ -229,7 +229,20 @@ The app listed two hubs in Docker and the hub of its machine on one Windows 11 c
 
 **Check:** update a hub and its machine, open the hub's page by its outside name, and look at `page` in the machine's `machine-link.json`. Then open **Hub address…** in the app on that computer and press the row "This computer is its machine".
 
-If it is wrong: the row has the bare name or "does not answer" while the hub works. Type its address in the field above.
+If it is wrong: the row has the bare name or "does not answer" while the hub works. Press **Enter an address** and type it.
+
+## Docker Desktop started from the desktop app (BTN-2467)
+
+A stopped hub was started from the app's list, also one whose containers were only created and one whose port was taken ([verified](../verified/platforms.md), [how](../desktop/search.md#docker-that-is-not-running)). The strip came with Docker Desktop really closed, but the button was not pressed then: its start was played by a wrong `DOCKER_HOST` put right again. Assumed:
+
+- `docker desktop start` brings a closed Docker Desktop up and ends with 0 once the engine answers, within 150 s after a cold start of the computer;
+- where that command is missing (Docker Desktop before 4.37), `Docker Desktop.exe` lies in `Program Files` and starts from there;
+- a Docker Desktop that waits for the person (its terms, a sign-in, an update) ends in "Docker did not start" and not in an endless wait;
+- a stopped container without a Compose project is started by `docker start` (a unit test only).
+
+**Check:** quit Docker Desktop, open **Hub address…** in the app, press **Start Docker** and wait: the search repeats by itself and lists the hubs in Docker. Then the same with a container of `docker run` that is stopped: press its row.
+
+If it is wrong: the strip says that Docker did not start, or keeps saying "Starting…". Start Docker Desktop by hand and press **Search again**.
 
 ## Large test runs waiting for each other on Windows (BTN-2428)
 

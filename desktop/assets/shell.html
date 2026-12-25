@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
   <title>Even Keel</title>
   <style>
-    :root { --bg: #f4f3ef; --surface: #ffffff; --border: #dddbd3; --fg: #1c1c1a; --muted: #66645d; --accent: #2f5fd0; --bad: #b3261e; --strip: #f4f3ef; --symbol: #4d4b45; color-scheme: light; }
-    :root[data-theme='dark'] { --bg: #141413; --surface: #1d1d1b; --border: #34332f; --fg: #ecebe6; --muted: #9a988f; --accent: #7ea2ff; --bad: #ff8a80; color-scheme: dark; }
+    :root { --bg: #f4f3ef; --surface: #ffffff; --border: #dddbd3; --fg: #1c1c1a; --muted: #66645d; --accent: #2f5fd0; --bad: #b3261e; --warn: #8a6100; --keel: #237a45; --shadow: 0 8px 24px rgb(0 0 0 / 0.16); --strip: #f4f3ef; --symbol: #4d4b45; color-scheme: light; }
+    :root[data-theme='dark'] { --bg: #141413; --surface: #1d1d1b; --border: #34332f; --fg: #ecebe6; --muted: #9a988f; --accent: #7ea2ff; --bad: #ff8a80; --warn: #e3b565; --keel: #2e9d57; --shadow: 0 8px 24px rgb(0 0 0 / 0.55); color-scheme: dark; }
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
     body { margin: 0; height: 100vh; display: grid; grid-template-rows: 36px 1fr; overflow: hidden; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, 'Segoe UI', sans-serif; user-select: none; }
@@ -27,7 +27,7 @@
     #later:hover { background: color-mix(in srgb, var(--symbol) 16%, transparent); }
     #later svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
-    main { display: grid; place-items: safe center; padding: 24px; overflow: auto; }
+    main { display: grid; place-items: safe center; padding: 24px; overflow: auto; scrollbar-gutter: stable; }
     section { width: min(440px, 100%); }
     h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
     p { margin: 0; color: var(--muted); }
@@ -52,17 +52,107 @@
     .choice span { color: var(--muted); font-size: 13px; }
     .link { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--accent); font: 14px system-ui, 'Segoe UI', sans-serif; }
     .link:hover { text-decoration: underline; }
-    /* The hubs come one after another: under the rest, and from a fixed top, so that nothing moves under the hand. */
-    #screen-start, #screen-address { align-self: start; margin-top: clamp(0px, 12vh, 140px); }
-    .found { display: grid; gap: 10px; margin-top: 28px; }
-    .found h2 { margin: 0; font-size: 14px; font-weight: 600; }
-    .found p { font-size: 13px; }
-    .hubs { display: grid; gap: 8px; }
-    .hubs:empty { display: none; }
-    .hub { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 14px; }
-    .hub strong { font-size: 14px; overflow-wrap: anywhere; }
-    .hub span:last-child { grid-column: 1 / -1; overflow-wrap: anywhere; }
-    .choice .hub-mark--silent { color: var(--bad); }
+
+    /* The screens before a hub is chosen: from a fixed top, so that nothing moves under the hand as hubs come. */
+    .page { width: min(520px, 100%); align-self: start; margin-top: clamp(0px, 9vh, 84px); animation: come 0.2s ease-out; }
+    .came-back .page { animation-name: come-back; }
+    #screen-search:has(> #boat:not([hidden])) { animation: none; }
+    @keyframes come { from { opacity: 0; transform: translateX(14px); } }
+    @keyframes come-back { from { opacity: 0; transform: translateX(-14px); } }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes fade { from { opacity: 0; } }
+    h1:focus { outline: none; }
+    .icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .page .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+    .page .button .icon { width: 16px; height: 16px; }
+    .button--quiet { padding: 0 10px; border-color: transparent; color: var(--muted); }
+    .button--quiet:hover { color: var(--fg); }
+    .turns .icon { animation: turn 0.8s linear infinite; }
+
+    /* The page's loader (web/src/ui/loader.css). */
+    #boat { display: grid; width: 120px; margin: 24px auto 0; animation: fade 0.3s ease-out; }
+    #boat > svg { grid-area: 1 / 1; width: 100%; overflow: visible; }
+    .hull { transform-box: fill-box; transform-origin: 50% 85%; animation: rock 2.4s ease-in-out infinite; }
+    .sail { fill: var(--fg); }
+    .jib { fill: var(--muted); }
+    .keel { fill: var(--keel); }
+    .sea { mask-image: linear-gradient(to right, transparent, black 30%, black 70%, transparent); }
+    .wave { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; animation: sea 1.2s linear infinite; }
+    .wave--deep { opacity: 0.4; animation-duration: 2.4s; }
+    @keyframes rock { 0%, 100% { transform: rotate(-5deg); } 50% { transform: translateY(-0.6px) rotate(5deg); } }
+    @keyframes sea { to { transform: translateX(-16px); } }
+    #search-waiting { margin-top: 18px; font-size: 13px; text-align: center; animation: fade 0.3s ease-out; }
+
+    #search-none > h1, #search-none > p { text-align: center; animation: rise 0.35s ease-out both; }
+    #search-none > h1 { margin: 18px 0 2px; font-size: 24px; }
+    #search-none > .lines { margin-top: 28px; animation: rise 0.35s 0.06s ease-out both; }
+    #search-none > .foot { margin-top: 16px; animation: rise 0.35s 0.12s ease-out both; }
+
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+    .head h1 { margin: 0; }
+    .lines { display: grid; gap: 8px; margin-top: 20px; }
+    #hubs, #quiet { display: grid; gap: 8px; }
+    #hubs:empty, #quiet:empty { display: none; }
+    .hub { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; width: 100%; min-height: 64px; padding: 10px 16px 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; transition: border-color 0.15s, background 0.15s; }
+    .hub:hover, .way:not([aria-disabled='true']):hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: color-mix(in srgb, var(--fg) 4%, var(--surface)); }
+    .hub strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+    .hub small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+    .badge { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--muted); }
+    .end { display: grid; place-items: center; min-width: 20px; color: var(--muted); font-size: 12px; }
+    .hub:hover .end, .hub--main .end { color: var(--accent); }
+    .mark { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+    .mark--bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+    .hub--main { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+    .hub--main .badge { background: var(--accent); color: var(--bg); }
+    .fold { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: 13px/1.5 system-ui, 'Segoe UI', sans-serif; }
+    .fold:hover { color: var(--fg); }
+    .fold .icon { width: 14px; height: 14px; transition: transform 0.15s; }
+    .fold[aria-expanded='true'] .icon { transform: rotate(180deg); }
+    .docker { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 12px; padding: 8px 8px 8px 16px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; }
+    .docker span { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; }
+    .docker--bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--fg); }
+    .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
+    .foot > .cancel { margin-left: auto; }
+    .foot--middle { justify-content: center; }
+    .foot--middle > .cancel { margin-left: 0; }
+
+    .back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 14px -6px; padding: 4px 8px 4px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: 13px/1.5 system-ui, 'Segoe UI', sans-serif; }
+    .back:hover { color: var(--fg); }
+    .back .icon { width: 16px; height: 16px; }
+    .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    .way { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: start; gap: 4px; min-width: 0; min-height: 200px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; transition: border-color 0.15s, background 0.15s; }
+    .way .badge { width: 44px; height: 44px; margin-bottom: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+    .way .badge .icon { width: 24px; height: 24px; }
+    .way strong { font-weight: 600; }
+    .way .what { color: var(--muted); font-size: 13px; }
+    .note-of-way { min-width: 0; min-height: 18px; margin-top: 12px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .note-of-way--warn { color: var(--warn); }
+    .way[aria-disabled='true'] { background: transparent; }
+    .way[aria-disabled='true'] > :not(.note-of-way) { opacity: 0.45; }
+
+    #form { gap: 8px; }
+    .line { display: flex; gap: 8px; }
+    .line input { flex: 1; min-width: 0; height: 40px; }
+    .line .button { height: 40px; }
+    #address-hint, #failure { min-height: 40px; font-size: 13px; overflow-wrap: anywhere; user-select: text; }
+    #failure { color: var(--bad); }
+    #failure:empty { display: none; }
+    #anyway { justify-self: start; }
+    [aria-disabled='true'].button { opacity: 0.75; }
+
+    #tip { position: fixed; z-index: 1; display: grid; gap: 2px; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; animation: fade 0.15s ease-out; }
+    #tip :first-child { font-weight: 600; }
+    #tip :not(:first-child) { color: var(--muted); }
+
+    @media (max-width: 520px) {
+      main:has(> .page:not([hidden])) { padding: 20px 16px; }
+      .head h1 { font-size: 19px; }
+      .ways { grid-template-columns: 1fr; }
+      .way { grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto; column-gap: 14px; min-height: 0; padding: 14px; }
+      .way .badge { grid-row: span 3; margin: 0; }
+      .note-of-way { margin-top: 4px; }
+      .note-of-way:empty { display: none; }
+    }
     .choice--radio { grid-template-columns: auto 1fr; column-gap: 12px; }
     .choice--radio:has(:checked) { border-color: var(--accent); }
     .choice--radio:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -87,12 +177,15 @@
     .step--done::before { content: '✓'; display: grid; place-items: center; border-color: var(--accent); color: var(--accent); font: 700 10px/1 system-ui, 'Segoe UI', sans-serif; }
     .step--failed::before { content: '!'; display: grid; place-items: center; border-color: var(--bad); color: var(--bad); font: 700 11px/1 system-ui, 'Segoe UI', sans-serif; }
     @keyframes turn { to { transform: rotate(1turn); } }
-    @media (prefers-reduced-motion: reduce) { .step--now::before { animation: none; } }
     #setup-failure { margin-top: 20px; }
     #setup-output { margin-top: 16px; color: var(--muted); font-size: 13px; }
     #setup-output-text { max-height: 180px; margin: 8px 0 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
     #setup-buttons { margin-top: 20px; }
     #setup-buttons:empty { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      #screen-connecting { opacity: 1; }
+    }
   </style>
 </head>
 <body>
@@ -108,15 +201,52 @@
     </span>
   </header>
   <main>
-    <section id="screen-start" hidden>
-      <h1 id="start-title"></h1>
-      <p id="start-hint"></p>
-      <div class="choices">
-        <button id="to-address" class="choice" type="button"><strong id="start-connect"></strong><span id="start-connect-hint"></span></button>
-        <button id="to-setup" class="choice" type="button"><strong id="start-install"></strong><span id="start-install-hint"></span></button>
-        <button id="to-docker" class="choice" type="button"><strong id="start-docker"></strong><span id="start-docker-hint"></span></button>
+    <section id="screen-search" class="page" hidden>
+      <!-- One boat for the search and for the empty screen: it stays where it is, and the sea calms down. -->
+      <div id="boat" aria-hidden="true">
+        <svg viewBox="0 0 48 34"><g class="hull"><path class="sail" d="M23.4 3h1.3v15h-1.3Z"/><path class="sail" d="M23 4.5V16.4H14.6Z"/><path class="jib" d="M25.1 6.5V16.4H33.4Z"/><path class="sail" d="M11.8 17.8H36.2Q35 23.6 30.5 24H17.5Q13 23.6 11.8 17.8Z"/><path class="keel" d="M22.4 23.8h3.3L25.1 28.4h-2.1Z"/></g></svg>
+        <svg class="sea" viewBox="0 0 48 34"><path class="wave" d="M-16 24q4-2.4 8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0"/><path class="wave wave--deep" d="M-16 27.4q4-2.4 8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0"/></svg>
       </div>
-      <div id="start-found" class="found" hidden><h2></h2><div class="hubs"></div><p role="status"></p></div>
+      <p id="search-waiting" role="status" hidden></p>
+      <div id="search-none" hidden>
+        <h1 id="none-title" tabindex="-1"></h1>
+        <p id="none-hint" role="status"></p>
+        <div class="lines">
+          <button id="none-setup" class="hub hub--main" type="button"><span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span><strong></strong><small></small></span><span class="end"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+          <button id="none-address" class="hub" type="button"><span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span><strong></strong><small></small></span><span class="end"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+        </div>
+        <div class="docker"><span role="status"></span><button class="button" type="button"></button></div>
+        <div class="foot foot--middle">
+          <button class="button button--quiet again" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg><span></span></button>
+          <button class="button button--quiet cancel" type="button"></button>
+        </div>
+      </div>
+      <div id="search-found" hidden>
+        <div class="head">
+          <h1 id="found-title" tabindex="-1"></h1>
+          <button class="button button--quiet again" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg><span></span></button>
+        </div>
+        <div class="lines">
+          <div id="hubs"></div>
+          <button id="more" class="fold" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span></span></button>
+          <button id="folded" class="fold" type="button" aria-controls="quiet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span></span></button>
+          <div id="quiet"></div>
+        </div>
+        <div class="docker"><span role="status"></span><button class="button" type="button"></button></div>
+        <div class="foot">
+          <button id="found-setup" class="button" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span></span></button>
+          <button id="found-address" class="button button--quiet" type="button"></button>
+          <button class="button button--quiet cancel" type="button"></button>
+        </div>
+      </div>
+    </section>
+    <section id="screen-ways" class="page" hidden>
+      <button class="back" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span></span></button>
+      <h1 id="ways-title" tabindex="-1"></h1>
+      <div class="ways">
+        <button id="way-here" class="way" type="button"><span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><strong></strong><span class="what"></span><span class="note-of-way"></span></button>
+        <button id="way-docker" class="way" type="button"><span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><strong></strong><span class="what"></span><span class="note-of-way"></span></button>
+      </div>
     </section>
     <section id="screen-setup" hidden>
       <h1 id="setup-title"></h1>
@@ -150,21 +280,18 @@
       </details>
       <div id="setup-buttons" class="row"></div>
     </section>
-    <section id="screen-address" hidden>
+    <section id="screen-address" class="page" hidden>
+      <button class="back" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span></span></button>
       <h1 id="address-title"></h1>
-      <p id="address-hint"></p>
       <form id="form">
-        <label><span id="address-label"></span><input id="address" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="hub.example.com"></label>
-        <p id="failure" class="failure" role="alert" hidden></p>
-        <div class="row">
+        <div class="line">
+          <input id="address" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="hub.example.com" aria-labelledby="address-title" aria-describedby="address-hint failure">
           <button id="connect" class="button button--primary" type="submit"></button>
-          <button id="anyway" class="button" type="button" hidden></button>
-          <button id="cancel" class="button" type="button" hidden></button>
         </div>
-        <button id="address-install" class="link" type="button" hidden></button>
-        <button id="address-docker" class="link" type="button" hidden></button>
+        <p id="address-hint"></p>
+        <p id="failure" role="alert"></p>
+        <button id="anyway" class="button" type="button" hidden></button>
       </form>
-      <div id="address-found" class="found" hidden><h2></h2><div class="hubs"></div><p role="status"></p></div>
     </section>
     <section id="screen-connecting" role="status" hidden>
       <h1 id="connecting-title"></h1>
@@ -180,5 +307,6 @@
       </div>
     </section>
   </main>
+  <div id="tip" aria-hidden="true" hidden></div>
 </body>
 </html>
