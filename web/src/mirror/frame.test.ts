@@ -490,6 +490,62 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     })
   })
 
+  describe('a modal dialog of the page', () => {
+    const dialog = () => inner().locator('#ask')
+    const opened = async () => {
+      run(`document.querySelector('#ask').showModal()`)
+      await vi.waitFor(async () => expect(await dialog().evaluate((each) => each.matches(':modal'), undefined, { timeout: 1_000 })).toBe(true), 5_000)
+    }
+    /** The button that was under the dialog reaches the page. */
+    const free = async () => {
+      await inner().locator('#two').click({ timeout: 5_000 })
+      await vi.waitFor(() => expect(seen).toEqual(['two']), 5_000)
+    }
+
+    beforeEach(async () => {
+      run(`{ const ask = document.createElement('dialog'); ask.id = 'ask'; ask.innerHTML = '<button id="close">Close it</button>'; ask.firstChild.onclick = () => ask.close(); document.body.append(ask) }`)
+      await dialog().waitFor({ state: 'attached' })
+      await opened()
+    })
+
+    it('leaves the page to be pressed once it is closed, the second time too', async () => {
+      await dialog().locator('#close').click()
+      await dialog().waitFor({ state: 'hidden' })
+      await free()
+      seen.length = 0
+      await opened()
+      await dialog().locator('#close').click()
+      await dialog().waitFor({ state: 'hidden' })
+      await free()
+    })
+
+    it('leaves the page to be pressed once Escape has closed it', async () => {
+      await dialog().locator('#close').focus()
+      await page.keyboard.press('Escape')
+      await dialog().waitFor({ state: 'hidden' })
+      await free()
+    })
+
+    it('leaves the page to be pressed once the page has taken it away open', async () => {
+      run(`document.querySelector('#ask').remove()`)
+      await dialog().waitFor({ state: 'detached' })
+      await free()
+    })
+
+    it('leaves the keyboard to the chat when it closes, though a field of the page had it before', async () => {
+      run(`document.querySelector('#ask').close()`)
+      await dialog().waitFor({ state: 'hidden' })
+      await inner().locator('#word').click()
+      await page.waitForTimeout(1_000)
+      await opened()
+      await page.evaluate(`{ const chat = document.createElement('textarea'); chat.id = 'chat'; document.body.prepend(chat); chat.focus() }`)
+      run(`document.querySelector('#ask').close()`)
+      await dialog().waitFor({ state: 'hidden' })
+      await page.waitForTimeout(1_000)
+      expect(await page.evaluate('document.activeElement.id')).toBe('chat')
+    })
+  })
+
   it('draws many words written anew in the turn of one change', async () => {
     run(`document.querySelector('#room').innerHTML = Array.from({ length: 600 }, (_, i) => '<i>w' + i + '</i> ').join('')`)
     await vi.waitFor(async () => expect(await inner().locator('#room i').count()).toBe(600), 5_000)

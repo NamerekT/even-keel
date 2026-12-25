@@ -244,6 +244,7 @@ export class Drawn {
     if (isElement(wears) && !wears.shadowRoot) wears.attachShadow({ mode: 'open' })
     const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
     for (const { node } of added) if (node.type === DOCUMENT) this.forget(node.id)
+    if (type === CHANGE && source === Source.mutation) for (const { id, attributes } of data.attributes ?? []) if (attributes.open === null) this.shut(id)
     this.insides.getCastFn(event, true)()
     if (type === FULL) {
       this.document.documentElement.classList.remove('rrweb-paused')
@@ -269,6 +270,18 @@ export class Drawn {
   private forget(id: number): void {
     const known = this.mirror.getNode(id)
     if (known !== null) this.mirror.removeNodeFromMap(known)
+  }
+
+  /** The library only takes `open` off: the browser would hold the dialog modal still, unseen, and no press would reach the page under it. */
+  private shut(id: number): void {
+    const node = this.mirror.getNode(id)
+    if (!isElement(node) || node.localName !== 'dialog') return
+    const root = node.ownerDocument.documentElement
+    // Closing gives the focus back to the field that had it, out of the chat too; an inert page takes none.
+    const holds = !document.hasFocus() && !root.inert
+    if (holds) root.inert = true
+    ;(node as HTMLDialogElement).close()
+    if (holds) root.inert = false
   }
 
   /** Where the written elements were scrolled to. */
