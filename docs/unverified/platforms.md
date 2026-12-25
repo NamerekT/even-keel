@@ -238,3 +238,11 @@ A large vitest run waits until no other one is at work on the machine ([how](../
 **Check:** in two worktrees start `npm test` a few seconds apart, and a single test file beside them. The second prints whose run it waits for, the small one goes at once. End the first with `taskkill /T /F`: the second starts within seconds.
 
 If it is wrong: a run fails at its start with an error of `run.json`, two large runs go together as before the queue, or one waits for nobody, 10 minutes at most.
+
+## The collector's git beside a session that starts on Windows (BTN-2426)
+
+Tally's collector starts `git` from a thread of the service. On Windows a session the service starts at that moment can inherit the pipes of that `git`, and the collector used to wait until the session exited. Now it waits for the exit of `git` and a second without output ([how](../tally/collector.md)). It was found in the code and never seen in a service; the leak itself was measured with bare threads (BTN-2425). `tally/src/git-output.test.ts` hands the pipes to another process on purpose and ran on Linux. Assumed on Windows: closing the pipe from the service's side ends the wait there too.
+
+**Check:** on Windows run `npx vitest run tally/src/git-output.test.ts`. In a hub's `logs/even-keel.log` the lines `tally: … files …` come about every 5 minutes through hours of sessions starting; the number of seconds at a line's end is the length of the run.
+
+If it is wrong: those lines stop while an agent's session works and go on after it exits, and `/stats` stands still meanwhile. Restart the service.
