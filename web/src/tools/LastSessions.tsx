@@ -77,7 +77,7 @@ function Received({ received }: { received: ReceivedView }) {
                   <Chip key={server.name} tone={server.failed ? 'lost' : 'plain'} title={server.failed ? t.tools.mcpFailed : t.tools.mcpTools(server.tools)}>
                     <span className="tools__server">
                       {server.failed && <BangIcon />}
-                      {server.name}
+                      <span className="cap-text">{server.name}</span>
                       {!server.failed && <span className="count-badge">{server.tools}</span>}
                     </span>
                   </Chip>

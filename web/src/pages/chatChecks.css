@@ -216,7 +216,7 @@
   font: 600 var(--text-12) var(--mono);
 }
 
-/* The tab's mark of a failed check: a dot centred on the word's letters. */
+/* The tab's mark of a failed check. */
 .chat-checks__mark {
   display: inline-block;
   width: 6px;
@@ -224,7 +224,7 @@
   margin-left: var(--space-6);
   border-radius: 50%;
   background: var(--lamp-error);
-  vertical-align: 0.15em;
+  vertical-align: calc((1cap - 6px) / 2);
 }
 
 /* `block-glow` comes from chain.css: the call a jump from the checks brought into view. */

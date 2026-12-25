@@ -259,7 +259,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--series);
-  vertical-align: 1px;
+  vertical-align: calc((1cap - 8px) / 2);
 }
 
 .rule-dot--shared {
@@ -408,12 +408,11 @@
 .rule-card__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 12px;
 }
 
 .rule-card__head--fold {
-  align-items: center;
   cursor: pointer;
 }
 
@@ -670,8 +669,12 @@
   color: var(--lamp-error);
 }
 
+.family-compare__head {
+  margin-top: 8px;
+}
+
 .family-compare__title {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: var(--text-14);
 }
 

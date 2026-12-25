@@ -297,7 +297,7 @@
 
 .notify-table__legend .icon {
   flex: none;
-  margin-top: var(--space-2);
+  margin-top: calc((1lh - 14px) / 2);
   color: var(--accent);
 }
 

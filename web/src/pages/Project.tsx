@@ -265,7 +265,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
       <div className="page">
         <header className="project__head">
           <div className="project__ident">
-            <h1 className="page__title project__title">{settings?.name == null ? projectLabel(state, key) : (state.projectKeys[key] ?? key)}</h1>
+            <h1 className="page__title project__title cap-text">{settings?.name == null ? projectLabel(state, key) : (state.projectKeys[key] ?? key)}</h1>
             {settings !== undefined && <ProjectName project={key} form={settings} />}
           </div>
           {tracker !== undefined && <TrackerRead project={key} tracker={tracker} title={trackerTitle(state, tracker.kind) ?? tracker.title} />}

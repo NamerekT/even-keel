@@ -13,9 +13,8 @@
   min-width: 0;
 }
 
-.stats-section .stats-section__head { align-items: center; }
 /* As a line of text the title would stand higher than its toggle by the line's descent. */
-.stats-section__head > .ui-card__title { display: flex; }
+.stats-section__head--fold > .ui-card__title { display: flex; }
 .stats-section .ui-fold { display: flex; flex-direction: column; }
 .stats-section .ui-fold__clip > .stats-section__body { padding-top: var(--space-12); }
 

@@ -91,13 +91,14 @@
 .event-log__text {
   min-width: 0;
   overflow-wrap: anywhere;
+  --line-cap: 1cap;
 }
 
 .event-log__fresh {
   margin-left: var(--space-8);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--fg);
-  vertical-align: 1px;
+  vertical-align: calc((var(--line-cap) - 1cap) / 2);
 }
 
 .event-log__open {

@@ -89,7 +89,7 @@ function StatusMachines({ state, now }: { state: EvenKeelState; now: Date }) {
           const id = `${anchorOf(`machine-${card.id}`)}-title`
           return (
             <Card key={card.id} id={anchorOf(`machine-${card.id}`)} aria-labelledby={id} className="status-machine" style={{ '--machine': card.color } as CSSProperties}>
-              <CardHead title={<Link to={machinePath(card.id)} className="status-machine__name"><MachineMark id={card.id} color={card.color} />{card.name}</Link>} id={id}>
+              <CardHead title={<Link to={machinePath(card.id)} className="status-machine__name"><MachineMark id={card.id} color={card.color} /><span className="cap-text">{card.name}</span></Link>} id={id}>
                 {card.own && <span className="tag">{t.pool.own}</span>}
               </CardHead>
               <p className="status-check__state">
@@ -241,7 +241,7 @@ function Connection({ state, tracker, now, className }: { state: EvenKeelState; 
         title={
           <span className="status-connection__name">
             <TrackerIcon kind={tracker.kind} />
-            {own ? t.system.builtin : tracker.title}
+            <span className="cap-text">{own ? t.system.builtin : tracker.title}</span>
           </span>
         }
         actions={<LinkState tracker={tracker} now={now} open={own ? openTasks(state, tracker.projects) : null} />}

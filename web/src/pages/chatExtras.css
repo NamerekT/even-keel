@@ -76,7 +76,6 @@
   display: inline-block;
   min-width: 18px;
   margin-inline-start: var(--space-6);
-  vertical-align: middle;
   padding: 0 var(--space-6);
   border-radius: var(--radius-pill);
   background: var(--accent);
@@ -85,6 +84,13 @@
   font-weight: 600;
   line-height: 18px;
   text-align: center;
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+  .new-chat__more-count {
+    padding-block: calc((18px - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
 }
 
 @media (max-width: 640px) {

@@ -559,7 +559,9 @@ function SessionList({ rows, current, onOpen }: SessionListProps) {
                 <span className="sessions__seg sessions__account">
                   <AccountTag account={row.account} agent={row.agent ?? state?.sessions.find((session) => session.sessionId === row.sessionId)?.agent} />
                 </span>
-                <span className="sessions__seg sessions__id">{row.sessionId.slice(0, 8)}</span>
+                <span className="sessions__seg sessions__id">
+                  <span className="cap-text">{row.sessionId.slice(0, 8)}</span>
+                </span>
                 {row.sessionId === current && <span className="sessions__now">{t.session.current}</span>}
               </span>
             </button>

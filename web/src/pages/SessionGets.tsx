@@ -123,7 +123,7 @@ function Fact({ label, tips = [], children }: { label: string; tips?: (string | 
   return (
     <div className="gets__fact">
       <dt>
-        {label}
+        <span className="cap-text">{label}</span>
         {lines.length > 0 && <HelpTip text={lines.join('\n')} lines />}
       </dt>
       <dd>{children}</dd>

@@ -33,7 +33,7 @@
 }
 
 .page-help__mark > .lamp {
-  margin: var(--space-4) auto 0;
+  margin: calc((1lh - 10px) / 2) auto 0;
 }
 
 .page-help__hints,
@@ -55,10 +55,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 20px;
+  min-height: 1lh;
   min-width: 0;
   max-width: 100%;
   color: var(--fg-muted);
+}
+
+.page-help__sample > .tipped {
+  display: flex;
 }
 
 .page-help__sign--wide {

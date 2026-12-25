@@ -619,7 +619,7 @@
   margin-right: 6px;
   border-radius: 50%;
   background: currentColor;
-  vertical-align: 1px;
+  vertical-align: calc((1cap - 6px) / 2);
 }
 
 .gear__update:hover {

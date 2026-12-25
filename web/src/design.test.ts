@@ -2,11 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import alignBaselineText from './align-baseline.json?raw'
 import baselineText from './design-baseline.json?raw'
 import glueBaselineText from './glue-baseline.json?raw'
 import noteBaselineText from './note-baseline.json?raw'
 import rowBaselineText from './row-baseline.json?raw'
-import { buttonOrderScanned, buttonOrderSpots } from './ui/buttonOrderRules.js'
+import { alignCounts, alignSpots } from './ui/alignRules.js'
+import { buttonOrderScanned,buttonOrderSpots } from './ui/buttonOrderRules.js'
 import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.js'
 import { endlessSpots } from './ui/endlessRules.js'
 import { iconButtonLookalikes, listedExceptions } from './ui/iconButtonRules.js'
@@ -159,6 +161,16 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', { ti
     })
     expect(added, 'Use a token of web/src/styles.css :root instead of the literal value').toEqual([])
     expect(fewer, 'Fewer violations than the baseline: run `npm run design-baseline` and commit web/src/design-baseline.json').toEqual([])
+  })
+  it('no stylesheet puts more marks beside text by `middle` or a pixel shift than the baseline, and the baseline is not above what is left', () => {
+    const baseline = JSON.parse(alignBaselineText) as Record<string, number>
+    const { more, fewer } = compareBaseline(alignCounts(sheets), baseline)
+    const added = more.map((file) => {
+      const lines = alignSpots(sheets[file] ?? '').map((spot) => `  ${file}:${spot.line} ${spot.text}`)
+      return `${file}: ${lines.length}, the baseline allows ${baseline[file] ?? 0}\n${lines.join('\n')}`
+    })
+    expect(added, 'Put the mark at the middle of the capitals: a shift counted from 1cap (docs/design/blocks.md, "Beside text")').toEqual([])
+    expect(fewer, 'Fewer than the baseline: run `npm run design-baseline` and commit web/src/align-baseline.json').toEqual([])
   })
   it('an icon button has no style of its own outside controls.css, unless blocks.md lists it as an exception', () => {
     const doc = readFileSync(join(root, '../../docs/design/blocks.md'), 'utf8')

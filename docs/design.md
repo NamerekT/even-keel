@@ -11,7 +11,7 @@ This file holds what every screen needs: the bar, the layout, the content and th
 | File | What is in it |
 | --- | --- |
 | [`tokens.md`](design/tokens.md) | Colour, type, space, radius and motion tokens, a component's own variables; the guards of `design.test.ts` and their baselines |
-| [`blocks.md`](design/blocks.md) | Cards, facts, nested groups, dividers; plaques, count badges, centring by letter height, the run label; bands, toasts, downloads; folds, the loader, modals, the wizard; command and code blocks; buttons, row actions, the ⋯ menu, close, targets |
+| [`blocks.md`](design/blocks.md) | Cards, facts, nested groups, dividers; plaques, count badges, centring by letter height, a plaque or an icon beside text, the run label; bands, toasts, downloads; folds, the loader, modals, the wizard; command and code blocks; buttons, row actions, the ⋯ menu, close, targets |
 | [`fields.md`](design/fields.md) | Setting, switch, segmented choice, provider choice, text area, secret and suggest fields, the tag list; the "?" instead of a line under a field, the field strip, the error of a whole form |
 | [`tips.md`](design/tips.md) | When a tip opens and closes, the "?" of a setting, an action button with help |
 

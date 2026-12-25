@@ -76,8 +76,11 @@
   font-size: var(--text-14);
 }
 
-.card__task .lamp {
-  align-self: center;
+/* From the letters' line up to the middle of their capitals, on the first line when the title wraps. */
+.card__task .lamp,
+.chart__key .chart__swatch {
+  align-self: baseline;
+  translate: 0 calc((10px - 1cap) / 2);
 }
 
 .card__task--empty,
@@ -215,6 +218,11 @@
   font-size: var(--text-13);
 }
 
+/* Text beside text: one line of letters, not one middle. */
+.ui-card__head:has(> .ui-card__actions > .chart__total) {
+  align-items: baseline;
+}
+
 .chart__legend {
   display: flex;
   flex-wrap: wrap;
@@ -225,7 +233,7 @@
   font-size: var(--text-13);
 }
 
-/* Projects in even columns; the key, the name and the count share one baseline, the count is a plaque. */
+/* Projects in even columns; the key and the name share one baseline, the count is a plaque at the middle of the capitals. */
 .chart__legend--projects {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -240,10 +248,7 @@
   min-width: 0;
   font-family: var(--mono);
   overflow-wrap: normal;
-}
-
-.chart__key .chart__swatch {
-  align-self: center;
+  --line-cap: 1cap;
 }
 
 /* A project of the config leads to its page; the key and its name keep the row's layout inside the link. */
@@ -278,6 +283,7 @@
   font-size: var(--text-12);
   font-weight: 600;
   line-height: 18px;
+  translate: 0 calc((1cap - var(--line-cap)) / 2);
 }
 
 @supports (text-box: trim-both cap alphabetic) {

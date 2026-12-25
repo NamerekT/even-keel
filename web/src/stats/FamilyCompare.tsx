@@ -51,7 +51,7 @@ export function FamilyCompare({ compare, beside = false }: { compare: StatsCompa
   const words = t.stats.compare.families
   return (
     <>
-      <div className="rule-card__head"><h4 className="family-compare__title">{words.title}</h4><HelpTip text={words.note} /></div>
+      <div className="rule-card__head family-compare__head"><h4 className="family-compare__title cap-text">{words.title}</h4><HelpTip text={words.note} /></div>
       <div className="tasks__scroll"><table className="tasks family-compare">
         <thead>
           <tr>

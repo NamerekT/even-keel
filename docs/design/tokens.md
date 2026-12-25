@@ -119,8 +119,9 @@ Folds and their carets have no transition with reduced motion. A new animation t
 | Notes | every element of a note or a hint class (`*__note`, `*__hint`, `*-note`, `*-hint`) in the code; a line inside a tip (`panel__tip-note`, `mark-tip__hint`) is not counted | `noteRules.ts` (`noteSpots`) | `note-baseline.json` | `NOTE_EXCEPTIONS`: the short list of warning lines, each with its file, its element's own class and the reason |
 | Glued facts | every `·` the page can show: in a string, a template or JSX text (the dictionaries `web/src/i18n/*` included) and in a stylesheet's `content`; comments and regular expressions are not read | `glueRules.ts` (`glueSpots`) | `glue-baseline.json` | `GLUE_EXCEPTIONS`: the dots that are marks, not separators, each with its reason — the basement's caution tape (`Basement.tsx`), the mark of an option not picked (`AskPanel.tsx`), the avatar of a nameless author (`CardJournal.tsx`) |
 | Settings rows | each `Row` whose `control` is not a `Switch` | `rowRules.ts` | `row-baseline.json` | — |
+| Beside text | in every `web/src/**/*.css`: a `vertical-align` of `middle`, or of px or em without `cap` in it; an `align-items: baseline` is not counted, since a stylesheet does not show what stands in the row | `alignRules.ts` (`alignSpots`) | `align-baseline.json` | — (a table cell's `middle` is right and simply stays in the baseline) |
 
-The rules each guard holds are in [`blocks.md`](blocks.md) and [`fields.md`](fields.md) (Notes), in [`docs/design.md`](../design.md) (Glued facts: "Facts are never glued"; Settings rows: "Settings form") and above (Tokens).
+The rules each guard holds are in [`blocks.md`](blocks.md) (Beside text) and [`fields.md`](fields.md) (Notes), in [`docs/design.md`](../design.md) (Glued facts: "Facts are never glued"; Settings rows: "Settings form") and above (Tokens).
 
 **Refusals without a baseline** — `design.test.ts` fails at once on:
 

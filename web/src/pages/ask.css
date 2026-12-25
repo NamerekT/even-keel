@@ -446,7 +446,7 @@
 /* Inline, not a flex button: a flex container drops the button's `text-box` trim and grows it by a line. */
 .ask__keys {
   margin-left: 8px;
-  vertical-align: 1px;
+  vertical-align: calc((var(--line-cap) - 1cap) / 2);
   padding: 0 4px;
   border: 1px solid currentColor;
   border-radius: var(--radius-small);

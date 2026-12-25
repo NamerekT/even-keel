@@ -29,6 +29,11 @@
   min-width: 0;
 }
 
+/* A chip in a tip's anchor is the row's item, not a word of a line; the name keeps its ellipsis. */
+.profile-row__head > .tipped:not(.profile-row__name) {
+  display: flex;
+}
+
 .profile-row__head > .lamp {
   width: 8px;
   height: 8px;

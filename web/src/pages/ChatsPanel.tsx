@@ -310,7 +310,7 @@ function ChatCardButton({ chat, machine, now, narrow, onOpen }: { chat: ChatCard
         {chip !== null && <span className={`chip chat-card__chip chat-card__chip--${chip}`}>{(narrow ? t.chats.chipsShort : t.chats.chips)[chip]}</span>}
       </span>
       <span className="chat-card__when">
-        <time dateTime={chat.lastAt} title={time}>{formatAgoShort(chat.lastAt, now)}</time>
+        <time className="cap-text" dateTime={chat.lastAt} title={time}>{formatAgoShort(chat.lastAt, now)}</time>
       </span>
       <span className="chat-card__strip">
         {machine !== null && (

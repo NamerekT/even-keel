@@ -51,6 +51,14 @@
   cursor: text;
 }
 
+/* `.cap-text` with the padding of a field. */
+@supports (text-box: trim-both cap alphabetic) {
+  .project__name {
+    padding-block: calc((1lh - 1cap) / 2 + 2px);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .project__name:hover,
 .project__name:focus-visible {
   border-color: var(--border);
@@ -94,6 +102,12 @@
   font-size: var(--text-14);
   line-height: 1.45;
   text-align: left;
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+  .settings__stack-control > .project__name {
+    padding-block: calc((1lh - 1cap) / 2 + 8px);
+  }
 }
 
 .settings__stack-control > .project__name-input {

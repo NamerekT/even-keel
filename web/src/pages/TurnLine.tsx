@@ -97,8 +97,8 @@ export function TurnRow({ drawing, doing, elapsed, since, usual, action }: { dra
       ) : (
         pill
       )}
-      {usual !== undefined && <span className="transcript__turn-usual">{usual}</span>}
-      <span key={doing} className="transcript__turn-text" data-text={doing}>{doing}</span>
+      {usual !== undefined && <span className="transcript__turn-usual cap-text">{usual}</span>}
+      <span key={doing} className="transcript__turn-text cap-text" data-text={doing}>{doing}</span>
       {action}
     </span>
   )

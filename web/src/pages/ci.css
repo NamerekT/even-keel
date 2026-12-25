@@ -262,11 +262,11 @@
   font-size: var(--text-12);
 }
 
-/* On the first line when the text wraps. */
+/* From the letters' line up to the middle of their capitals, on the first line when the text wraps. */
 .ci__hold .ci-status-dot,
 .ci__after .ci-status-dot {
-  align-self: flex-start;
-  margin-top: calc((1lh - 8px) / 2);
+  align-self: baseline;
+  translate: 0 calc((8px - 1cap) / 2);
 }
 
 /* The last run of the project's after-green commands: a muted line like the hints, its label as the card's labels. */
@@ -298,7 +298,7 @@
 .ci__after-mark {
   display: inline-flex;
   margin-left: var(--space-4);
-  vertical-align: -2px;
+  vertical-align: calc((1cap - 12px) / 2);
 }
 
 .ci__after-mark .icon,
@@ -507,7 +507,7 @@
   --press-offset: 1px;
   position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   color: var(--fg);
   text-decoration: none;

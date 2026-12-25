@@ -263,6 +263,13 @@
   cursor: pointer;
 }
 
+@supports (text-box: trim-both cap alphabetic) {
+  .backlog__key {
+    padding-block: calc((1lh - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .backlog__meta > :not(.backlog__key),
 .backlog__ready {
   position: relative;

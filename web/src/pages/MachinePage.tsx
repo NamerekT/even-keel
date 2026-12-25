@@ -190,7 +190,7 @@ function MachineView({ state, page, reload }: { state: EvenKeelState; page: Mach
     <div className="machine-page__body">
       <PageHead
         className="machine-page__head"
-        title={<span className="machine-page__title"><MachineMark id={page.id} color={shown} size={32} label />{page.name}</span>}
+        title={<span className="machine-page__title"><MachineMark id={page.id} color={shown} size={32} label /><span className="cap-text">{page.name}</span></span>}
         actions={more.length > 0 ? <MoreMenu items={more} label={text.more} /> : undefined}
       >
         <span className={`chip machine-page__state${page.online ? ' machine-page__state--online' : ''}`}>{page.online ? text.online : text.offline}</span>

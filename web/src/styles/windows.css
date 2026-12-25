@@ -137,6 +137,7 @@ dialog.card-fields[data-leaving]::backdrop {
 }
 
 .panel__task {
+  --line-cap: 1cap;
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -147,7 +148,7 @@ dialog.card-fields[data-leaving]::backdrop {
 
 .panel__task .account-tag {
   margin-left: 8px;
-  vertical-align: 2px;
+  vertical-align: calc((var(--line-cap) - 1cap) / 2);
 }
 
 .panel__card {
@@ -465,13 +466,20 @@ dialog.card-fields[data-leaving]::backdrop {
 .sessions__now {
   flex: none;
   margin-left: auto;
-  /* "now" has only x-height letters: centred by the line box it sits low, so it is lifted 1 px. */
-  padding: 0 8px 2px;
+  padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
   font-size: var(--text-12);
   line-height: 16px;
+}
+
+/* "now" has only small letters: centred by their height. */
+@supports (text-box: trim-both ex alphabetic) {
+  .sessions__now {
+    padding-block: calc((18px - 1ex) / 2);
+    text-box: trim-both ex alphabetic;
+  }
 }
 
 .sessions__how {

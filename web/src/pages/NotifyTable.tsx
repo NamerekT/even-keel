@@ -104,7 +104,7 @@ export function NotifyTable({ channels }: { channels: readonly NotifyChannel[] }
       </div>
       <p className="notify-table__legend">
         <UndoIcon />
-        {text.action}
+        <span className="cap-text">{text.action}</span>
       </p>
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
     </Section>

@@ -161,6 +161,11 @@
   font-size: var(--text-12);
 }
 
+/* Text beside text: one line of letters, not one middle. */
+.ui-card__head:has(> .ui-card__actions > :is(.report-scope, .report-sum, .report-change)) {
+  align-items: baseline;
+}
+
 .report-table--done .report-line {
   grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) 88px;
 }

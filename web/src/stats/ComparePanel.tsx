@@ -31,7 +31,7 @@ interface Props {
 export function ComparePanel(props: Props) {
   const beside = props.query.from !== undefined
   const [open, setOpen] = useState(props.models.beforeModels != null || props.models.afterModels != null)
-  if (beside) return <Fold className="rule-card" summary={<span className="rule-card__title">{t.stats.compare.beside}</span>} open={open} onOpenChange={setOpen}
+  if (beside) return <Fold className="rule-card" summary={<span className="rule-card__title cap-text">{t.stats.compare.beside}</span>} open={open} onOpenChange={setOpen}
     header={(toggle) => <div className="rule-card__head rule-card__head--fold" onClick={(event) => {
       if (!(event.target as HTMLElement).closest('button')) setOpen(!open)
     }}>{toggle}<HelpTip text={t.stats.compare.foot} /></div>}
@@ -55,7 +55,7 @@ function CompareBody({ query, defaultDays, models, onModels, options }: Props) {
   const same = models.beforeModels != null && models.afterModels != null && [...models.beforeModels].sort().join(',') === [...models.afterModels].sort().join(',')
   return <div className="rule-compare">
     {!beside && <header className="rule-card__head">
-      <h3 className="rule-card__title">{t.stats.rules.compare}</h3>
+      <h3 className="rule-card__title cap-text">{t.stats.rules.compare}</h3>
       <HelpTip text={t.stats.compare.foot} />
       <div className="segmented" role="group" aria-label={t.stats.rules.days}>
         {COMPARE_DAYS.map(each => <button key={each} type="button" className={each === days ? 'segmented__item segmented__item--on' : 'segmented__item'} aria-pressed={each === days} onClick={() => setDays(each)}>{t.stats.rules.dayCount(each)}</button>)}

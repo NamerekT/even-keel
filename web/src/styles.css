@@ -1,5 +1,6 @@
 @import './layout/banners.css';
 @import './styles/base.css';
+@import './styles/capLine.css';
 @import './styles/header.css';
 @import './styles/accounts.css';
 @import './styles/controls.css';

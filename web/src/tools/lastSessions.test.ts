@@ -46,11 +46,11 @@ describe('the last session on /tools (BTN-1383)', () => {
   it("counts a source's skills and a server's tools in a badge", () => {
     const html = render(received)
     expect(html).toContain(`${t.tools.source.plugin}<span class="count-badge">2</span>`)
-    expect(html).toContain('plugin_tasks_tasks<span class="count-badge">96</span>')
+    expect(html).toContain('plugin_tasks_tasks</span><span class="count-badge">96</span>')
   })
 
   it('marks a failed server with an icon and leaves the words to its tip', () => {
     const html = render(received)
-    expect(html).toMatch(new RegExp(`title="${t.tools.mcpFailed}"><span class="tools__server"><svg[^]*?</svg>forgejo</span>`))
+    expect(html).toMatch(new RegExp(`title="${t.tools.mcpFailed}"><span class="tools__server"><svg[^]*?</svg><span class="cap-text">forgejo</span></span>`))
   })
 })
