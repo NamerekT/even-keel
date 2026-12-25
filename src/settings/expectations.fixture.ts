@@ -36,6 +36,13 @@ const project: ProjectSettings = {
   componentLanes: false,
   sessionLabels: false,
   notify: true,
+  reports: {
+    on: false,
+    zone: null,
+    day: { on: true, at: '08:00', from: '08:00', to: '08:00' },
+    week: { on: false, day: 1, at: '08:00' },
+    blocks: { waits: true, done: true, limits: true, code: true, red: false, cost: false },
+  },
   continueCutOff: false,
   slotCleanup: { clean: ['.temp/**'], keep: [] },
   browser: { own: [], allowed: [] },

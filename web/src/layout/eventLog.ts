@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { EventEntry, EventPlace } from '../../../src/event-log/model.js'
+import { REPORT_PARAM } from '../../../src/reports/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { BACKLOG_HASH } from '../pages/BacklogPanel.js'
 import { CI_HASH } from '../pages/CiChip.js'
@@ -31,6 +32,7 @@ export function placePath(place: EventPlace | null, state: Pick<EvenKeelState, '
   if (place.view === 'chat') return { pathname, hash: place.chat }
   if (place.view === 'backlog') return { pathname, hash: BACKLOG_HASH }
   if (place.view === 'task') return { pathname, search: `?task=${encodeURIComponent(place.task)}` }
+  if (place.view === 'report') return { pathname, search: `?${REPORT_PARAM}=${encodeURIComponent(place.reports.join(','))}` }
   if (place.view === 'ci' && state.ci[place.project] !== undefined) return { pathname, hash: CI_HASH }
   return { pathname }
 }

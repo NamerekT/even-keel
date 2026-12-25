@@ -10,13 +10,14 @@ import { countDownload, downloadRunning } from './downloads.js'
 import { formatEvent } from './events.js'
 import { fromThisMachine, type GuardSettings, type Visitor } from './guard.js'
 import { lets, needOf } from './access/needs.js'
-import { ROLES } from './access/rights.js'
+import { permits, ROLES } from './access/rights.js'
 import { accessRoute } from './access/routes.js'
 import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
 import { isAppEndpoint } from './notify/webpush/devices.js'
 import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { asksTunnel } from './browser/tunnel.js'
+import { isReportKind } from './reports/model.js'
 import { APP_BODY_LIMITS, appRoute, appTunnel } from './server-app.js'
 import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
@@ -47,7 +48,7 @@ export { answerOf } from './server-request.js'
 import type { ServerDeps } from './server-control.js'
 
 /** POST calls that answer with their own result rather than the state; each needs its action in `src/access/needs.ts`. */
-export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>> = {
+export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage, visitor: Pick<Visitor, 'rights'>) => Promise<unknown>> = {
   ...PROFILE_QUERIES,
   ...LAUNCH_QUERIES,
   ...BUILTIN_QUERIES,
@@ -73,6 +74,17 @@ export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unk
   'notify/push/key': async ({ notify }) => {
     if (notify === undefined) throw fail('notify.unknownChannel', { id: 'webpush' })
     return notify.pushKey()
+  },
+  'reports/list': async ({ reports }, body) => (await reports?.list(projectOf(body))) ?? { rows: [], total: 0 },
+  'reports/page': async ({ reports }, body) => {
+    const [kind, after] = [optionalText(body.kind, 'kind'), optionalText(body.after, 'after')]
+    if (kind !== null && !isReportKind(kind)) throw fail('request.required', { field: 'kind' })
+    return (await reports?.page({ project: projectOf(body), find: optionalText(body.find, 'find') ?? '', kind, after })) ?? { rows: [], next: null }
+  },
+  // The accounts are the hub's, not the project's: only who may see them there gets them here.
+  'reports/get': async ({ reports }, body, _, { rights }) => {
+    if (reports === undefined) throw fail('reports.gone', {})
+    return reports.get(projectOf(body), textOf(body.report, 'report'), permits(rights, 'hub.accounts'))
   },
   'project/usual': async ({ usual }, body) =>
     (await usual?.(projectOf(body), textOf(body.session, 'session'), Array.isArray(body.commands) ? body.commands.filter((each) => typeof each === 'string') : [])) ?? {},
@@ -668,7 +680,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     let result: unknown
     try {
       await deps.catchUp?.()
-      result = await query(deps, await readJsonBody(request, BODY_LIMITS[path] ?? MAX_BODY_BYTES), request)
+      result = await query(deps, await readJsonBody(request, BODY_LIMITS[path] ?? MAX_BODY_BYTES), request, visitor)
     } catch (error) {
       sendFailure(response, error)
       return

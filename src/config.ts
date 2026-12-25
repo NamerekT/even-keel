@@ -10,6 +10,7 @@ import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
 import type { RuleFileMap } from './projects/ruleFiles.js'
+import type { ReportSettings } from './reports/model.js'
 import type { PoolEntry } from './account/model.js'
 import { launchLevel, settingsOver, type RunSettings } from './sessions/launch.js'
 import { profileOf, type RunProfile } from './sessions/profiles.js'
@@ -473,6 +474,7 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     componentLanes: values.componentLanes as boolean,
     sessionLabels: values.sessionLabels as boolean,
     notify: values.notify as boolean,
+    reports: values.reports as ReportSettings,
     continueCutOff: values.continueCutOff as boolean,
     slotCleanup: { clean: values['slotCleanup.clean'] as string[], keep: values['slotCleanup.keep'] as string[] },
     browser: { own: values['browser.own'] as string[], allowed: values['browser.allowed'] as string[] },

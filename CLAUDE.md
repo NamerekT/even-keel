@@ -27,7 +27,8 @@ This file holds only the rules and traps every session needs. How things are bui
 | `docs/settings.md` | every setting and its levels |
 | `docs/stats.md` | the `/stats` page |
 | `docs/badge.md` | the README badge and its Worker |
-| `docs/notify.md` | notifications to outside channels: events, quiet hours, actions |
+| `docs/notify.md` | outside notifications: events, quiet hours, actions |
+| `docs/reports.md` | reports of a project's day and week |
 | `docs/tally.md` | the Tally collector and its database: sources, schema, views |
 | `docs/service.md` | the service on Windows, Linux and macOS |
 | `docs/releases.md` | branches, trackers, GitHub issues, releases and the CLI check |

@@ -71,6 +71,7 @@ const HUB_ONLY: ReadonlySet<string> = new Set([
   'project/moves',
   'project/milestone-order',
   'project/badge',
+  'reports/settings',
   'updates/dismiss',
   'updates/mute',
   'updates/seen',
@@ -176,6 +177,7 @@ export const COMMANDS: Record<string, Command> = {
   'notify/channel/remove': ({ notify }, body) => notify?.remove(textOf(body.channel, 'channel')),
   'notify/channel/test': ({ notify }, body) => notify?.test(textOf(body.channel, 'channel')),
   'notify/act': ({ notify }, body) => notify?.act(textOf(body.id, 'id'), textOf(body.choice, 'choice'), textOf(body.via, 'via')),
+  'reports/settings': ({ reports }, body) => reports?.save(projectOf(body), body.settings),
   'notify/project': ({ notify }, body) => notify?.project(projectOf(body), switchOf(body.on, 'on')),
   'notify/push/add': ({ notify }, body) =>
     notify?.pushAdd(body.subscription as PushSubscriptionJson, typeof body.agent === 'string' ? body.agent : undefined),

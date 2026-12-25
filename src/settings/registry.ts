@@ -17,7 +17,9 @@ import { notifySettingsOf } from '../notify/settings.js'
 import { isColor } from '../projects/colors.js'
 import { ruleOfKey, ruleSwitchesOf } from '../projects/ruleFiles.js'
 import { standardsOf } from '../projects/standards.js'
-import { ATTACHMENT_LIMIT_MB, MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
+import { DEFAULT_REPORTS } from '../reports/model.js'
+import { reportSettingsOf } from '../reports/settings.js'
+import { ATTACHMENT_LIMIT_MB,MAX_ATTACHMENT_LIMIT_MB } from '../builtin/model.js'
 import { MAX_KEEP_WARM_HOURS } from '../sessions/keepwarm.js'
 import { DEFAULT_BACKUP, MAX_BACKUP_KEEP } from '../storage/backup-model.js'
 import { profilesOf } from '../sessions/profiles.js'
@@ -341,6 +343,8 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   { key: 'notifications', kind: 'json', scopes: ['global'], lands: ['notifications'], default: DEFAULT_NOTIFY, check: (value) => notifySettingsOf(value) },
   // A project that sends no notification at all, as a test one (BTN-123); what and where stay shared.
   { key: 'notify', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: true, check: boolean('notify') },
+  // The project's reports of a day and a week (BTN-2430): when they come and what they show.
+  { key: 'reports', kind: 'json', scopes: ['project'], lands: ['settings'], default: DEFAULT_REPORTS, check: (value) => reportSettingsOf(value) },
   // A project's own only (BTN-345): a shared default silently moved every project that named none.
   { key: 'tracker', kind: 'enum', scopes: ['project'], lands: ['trackers'], default: DEFAULT_TRACKER, check: (value, place, { trackers }) => {
     const where = at(place, 'tracker')

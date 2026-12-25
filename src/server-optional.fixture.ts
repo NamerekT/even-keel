@@ -58,6 +58,7 @@ export function optionalDeps(calls: unknown[][]): OptionalDeps {
     leaks: all('leaks'),
     siteOffers: all('siteOffers'),
     notify: all('notify'),
+    reports: all('reports'),
     badge: (project, theme, still) => (project === 'p 1' ? `<svg data-theme="${theme}"${still ? ' data-still=""' : ''}/>` : undefined),
   }
 }

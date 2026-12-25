@@ -1,7 +1,9 @@
 import type { Language } from '../language.js'
+import { REPORT_PARAM } from '../reports/model.js'
 import type { NotifyEvent } from './classify.js'
 import type { Closing } from './closing.js'
 import type { NotifyEventKind, NotifyPreview } from './model.js'
+import { reportText } from './report-text.js'
 import { resetText } from './reset-text.js'
 
 /**
@@ -21,6 +23,7 @@ const TEXTS = {
       fixRed: 'The fix of main is red too',
       signInEnds: 'A sign-in ends soon',
       resetEnds: 'A limit reset burns soon',
+      report: 'A report is ready',
       queueEmpty: 'The queue is empty',
       update: 'A new version of Even Keel',
     },
@@ -68,6 +71,7 @@ const TEXTS = {
       fixRed: 'Починка main тоже красная',
       signInEnds: 'Вход в аккаунт скоро истечёт',
       resetEnds: 'Сброс лимита скоро сгорит',
+      report: 'Готов отчёт',
       queueEmpty: 'Очередь пуста',
       update: 'Новая версия Even Keel',
     },
@@ -168,6 +172,7 @@ export function eventPath(event: NotifyEvent): string {
   if (event.project === null) return '/'
   const project = `/p/${encodeURIComponent(event.project)}`
   // The hash of a chat's id opens its window over the project (BTN-2056).
+  if (event.kind === 'report') return `${project}?${REPORT_PARAM}=${encodeURIComponent((event.notice.params as { reports: string[] }).reports.join(','))}`
   if (event.chat !== null) return `${project}#${encodeURIComponent(event.chat.id)}`
   if (event.task === null) return project
   return event.kind === 'ask' || event.kind === 'push' ? `${project}#${event.task}` : `${project}?task=${encodeURIComponent(event.task)}`
@@ -197,6 +202,7 @@ export function messageText(event: NotifyEvent, preview: NotifyPreview, language
   const name = event.notice.code === 'eventLog.skipped' ? texts.skipped : texts.events[event.kind]
   if (preview === 'event') return { title: project, body: name }
   if (event.kind === 'resetEnds') return resetText(event, language, zone)
+  if (event.kind === 'report') return reportText(event, language, project)
   const detail = detailOf(event)
   const subject = event.chat !== null ? (event.chat.name ?? texts.chat) : event.task
   const title = subject === null ? project : `${project} · ${subject}`

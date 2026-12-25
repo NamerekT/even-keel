@@ -1,5 +1,7 @@
 // The server's messages of notifications to outside channels (BTN-123, `docs/notify.md`), spread into `en`.
 import type { ResetGift, ResetKind } from '../limits/resets.js'
+import { reportLabel } from '../reports/label.js'
+import type { ReportKind } from '../reports/model.js'
 
 const day = (at: string) => at.slice(0, 10)
 
@@ -12,6 +14,19 @@ export interface ResetAccount {
 }
 
 const RESET_KINDS: Record<ResetKind, string> = { full: 'full', week: 'week', fable: 'Fable', fiveHour: '5-hour', other: 'other' }
+
+/** Reports of one kind that came at once (BTN-2430), one a project: `project` — the first one's, `done` and `waits` — of them all. */
+export interface ReportTold {
+  project: string
+  kind: ReportKind
+  reports: string[]
+  from: string
+  to: string
+  zone: string
+  done: number
+  /** `null` — not known. */
+  waits: number | null
+}
 
 /** What an action from a notification did: an answer by its option, a switch to an account. */
 export type NotifyActionWhat = 'answer' | 'switch'
@@ -29,6 +44,8 @@ export const NOTIFY_NOTICES = {
     `${p.accounts.length === 1 ? 'a limit reset ends' : 'limit resets end'} on ${day(p.at)}: ${p.accounts.map((each) => `${each.name} (${RESET_KINDS[each.kind]})`).join(', ')}`,
   'eventLog.resetUsed': (p: { key: string; kind: ResetKind }) => `a limit reset is used (${RESET_KINDS[p.kind] ?? p.kind})`,
   'eventLog.resetExpired': (p: { key: string; kind: ResetKind }) => `a limit reset expired, not used (${RESET_KINDS[p.kind] ?? p.kind})`,
+  'eventLog.report': (p: ReportTold) =>
+    `${p.reports.length === 1 ? `the report for ${reportLabel(p, 'en')} is ready` : `the reports of ${p.reports.length} projects for ${reportLabel(p, 'en')} are ready`}: ${p.done} done${p.waits === null || p.waits === 0 ? '' : `, ${p.waits} ${p.waits === 1 ? 'waits' : 'wait'} for you`}`,
   'eventLog.update': (p: { version: string }) => `Even Keel ${p.version} is out`,
   // `via` — the channel's name; `closed` — the question was answered elsewhere or the account cannot be switched to now.
   'eventLog.notifyAction': (p: { what: NotifyActionWhat; via: string; choice: string; task?: string; key?: string; closed?: true }) =>
@@ -60,4 +77,7 @@ export const NOTIFY_NOTICES = {
   'notify.hookIsKind': (p: { kind: string }) => `this is a ${p.kind} address: add it as a ${p.kind} channel`,
   'notify.hookNotSet': () => 'the channel has no address kept: remove it and add it again',
   'notify.hookFailed': (p: { kind: string; reason: string }) => `${HOOK_NAMES[p.kind] ?? p.kind} did not take the message (${p.reason})`,
+  // The reports of a project's day and week (BTN-2430, `docs/reports.md`).
+  'config.reports': (p: { field: string }) => `config: projects[].reports.${p.field} is not valid: fix it in the report settings of the project or remove the key`,
+  'reports.gone': () => 'there is no such report in this project: open the list of its reports',
 }

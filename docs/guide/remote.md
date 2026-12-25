@@ -54,7 +54,7 @@ These four only send: a notification has no buttons and comes with a link to its
   }
   ```
 
-  `event` is the kind of event (`ask`, `chainHeld`, `chainAtStop`, `limitSwitch`, `limitWait`, `red`, `fixRed`, `signInEnds`, `resetEnds`, `queueEmpty`, `update`), `digest` for what quiet hours held, or `test`; `group` is `need` ("You are needed"), `important`, `info`, or `null`. `project`, `task` and `url` are `null` when there are none. A project chat's question has `task` `null` and `chat` with the chat's `id` and `name` (`null` until it has a title); otherwise `chat` is `null`. **What the notification itself shows** changes only `title` and `text`. A Slack or Discord address is refused here: add it as its own channel.
+  `event` is the kind of event (`ask`, `chainHeld`, `chainAtStop`, `limitSwitch`, `limitWait`, `red`, `fixRed`, `signInEnds`, `resetEnds`, `queueEmpty`, `update`, `report`), `digest` for what quiet hours held, or `test`; `group` is `need` ("You are needed"), `important`, `info`, or `null`. `project`, `task` and `url` are `null` when there are none. A project chat's question has `task` `null` and `chat` with the chat's `id` and `name` (`null` until it has a title); otherwise `chat` is `null`. **What the notification itself shows** changes only `title` and `text`. A Slack or Discord address is refused here: add it as its own channel.
 
 A link uses an address the page was already opened at from another device, an HTTPS one first ([below](#reaching-the-page-from-another-machine)); until then a message comes without a link. When a channel stops taking messages, its card says "not answering" and the reason is in its tip; **Check** sends a test message again.
 

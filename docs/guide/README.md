@@ -26,7 +26,7 @@ The pages in the order a new installation meets them.
 | [Dictation](dictation.md) | the microphone of a chat: live through Google or your own server, a recording through any server you pick, the browser's own recognition, and where the sound goes |
 | [The browser tab beside the chat](browser-tab.md) | the page a session works on, live: taking it over, typing, files, on a phone |
 | [Project chats](project-chats.md) | a project's sessions without a task: starting one, its packages, renaming, the archive, going on in a new session |
-| [The page](page.md) | the project page and its legend, task cards, notices, the event log, the status screen, hotkeys, language and theme |
+| [The page](page.md) | the project page and its legend, task cards, reports of a day and a week, notices, the event log, the status screen, hotkeys, language and theme |
 
 ## Sessions and agents
 

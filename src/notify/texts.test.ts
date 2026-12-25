@@ -90,6 +90,22 @@ describe('messageText', () => {
   })
 })
 
+describe('reports that came (BTN-2430)', () => {
+  const told = { project: 'p1', kind: 'day' as const, reports: ['r1'], from: '2026-12-23T07:00:00Z', to: '2026-12-24T07:00:00Z', zone: 'Europe/Berlin', done: 14, waits: 2 }
+  const came = (fields: Partial<typeof told> = {}) => event({ kind: 'report', project: 'p1', notice: notice('eventLog.report', { ...told, ...fields }) })
+
+  it('name the project and the day, and say what was done and what waits', () => {
+    expect(messageText(came(), 'full', 'en', label)).toEqual({ title: 'Demo: report for Dec 24', body: '14 done, 2 wait for you.' })
+    expect(messageText(came({ done: 0, waits: 0 }), 'full', 'ru', label)).toEqual({ title: 'Demo: отчёт за 24 дек.', body: 'Ни одной сделанной задачи.' })
+  })
+
+  it('come as one message for several projects, which opens them all', () => {
+    const several = came({ reports: ['r1', 'r2', 'r3'], done: 31 })
+    expect(messageText(several, 'full', 'en', label)).toEqual({ title: 'Reports for Dec 24 are ready', body: '31 done in 3 projects, 2 wait for you.' })
+    expect(eventPath(several)).toBe('/p/p1?report=r1%2Cr2%2Cr3')
+  })
+})
+
 describe('sourceOf', () => {
   it('gives a chat’s question its chat and no task', () => {
     expect(sourceOf(event({ kind: 'ask', project: 'p1', chat: { id: chat, name: 'Review' } }), label)).toEqual({

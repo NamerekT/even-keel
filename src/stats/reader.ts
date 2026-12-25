@@ -72,6 +72,14 @@ const ACCOUNTS = `select distinct account from messages order by account`
 const MACHINES = `select distinct coalesce(machine, '') as machine from messages
 where at >= ($2::date::timestamp at time zone $1::text) and at < (($3::date + 1)::timestamp at time zone $1::text)`
 
+// $8 the project's key, $9 and $10 the ends of a stretch of time; $3, which it has no use for, is named for its type.
+const SPENT = `${BASE}
+select coalesce(sum(b.cost), 0) as usd,
+  coalesce(sum(m.input + m.cache_write_5m + m.cache_write_1h + m.cache_read + m.output), 0) as tokens
+from base b
+join messages m on m.message_id = b.message_id
+where b.project = $8::text and b.at >= $9::timestamptz and b.at < $10::timestamptz and $3::text is not null`
+
 // $1 time zone: the spend since local midnight and over the last 30 days, per account folder key; a session's real
 // spend on its key where Even Keel read one (BTN-860), the estimate by price otherwise.
 const SPEND = `
@@ -345,6 +353,14 @@ export class StatsReader {
     return this.cached(`spend|${tz}`, async (pool) => {
       const { rows } = await pool.query<Row>(SPEND, [tz])
       return Object.fromEntries(rows.map((row) => [String(row.account), { day: number(row.day), month: number(row.month) }]))
+    })
+  }
+
+  /** What the project's sessions spent between two moments (ms), the tokens of the cache too: its report's (BTN-2430). */
+  spent(project: string, from: number, to: number): Promise<StatsAnswer<{ usd: number; tokens: number }>> {
+    return this.cached(`spent|${project}|${from}|${to}`, async (pool) => {
+      const [row] = await this.query(pool, SPENT, { scope: 'all', account: null, tz: 'UTC', includeTests: true }, [project, new Date(from).toISOString(), new Date(to).toISOString()])
+      return { usd: number(row!.usd), tokens: number(row!.tokens) }
     })
   }
 

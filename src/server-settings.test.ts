@@ -19,7 +19,7 @@ describe('Even Keel settings HTTP routes', () => {
   })
 
   // These fields have dedicated routes or are set by hand only, and are not forwarded by project/settings.
-  const { protection, notices, notify, milestoneOrder, badge, slotCleanup, leaks, ownLeaks, ruleFiles, ownRuleFiles, ...defaults } = projectFormDefaults()
+  const { protection, notices, notify, reports, milestoneOrder, badge, slotCleanup, leaks, ownLeaks, ruleFiles, ownRuleFiles, ...defaults } = projectFormDefaults()
   const chain = { ...defaults.chain, terminal: ['Done'], excludedLabels: ['Manual'] }
   const form = { ...defaults, width: 2, name: 'Web shop', branch: 'master', tracker: 'github', trackerProject: 'octo-org/abc', slot: 2, color: 3, brief: false, chain, provider: 'codex', profile: 'sol', accounts: { codex: 'codex-2' }, remoteProfiles: { forgejo: 'own' } }
 

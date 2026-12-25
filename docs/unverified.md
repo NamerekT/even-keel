@@ -498,6 +498,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 557 | [A hub in Docker set up from the desktop app elsewhere than the author's Docker Desktop](unverified/platforms.md#a-hub-in-docker-set-up-from-the-desktop-app-elsewhere-than-the-authors-docker-desktop-btn-2376) | anyone who presses **Set it up in Docker** | the screen says "Docker is not running" where the reason is another one, or a step fails; **Try again**, or do it by the guide's Docker page | BTN-2366 |
 | 558 | [The page's address a hub tells its machine for the desktop app](unverified/platforms.md#the-pages-address-a-hub-tells-its-machine-for-the-desktop-app-btn-2377) | anyone with the desktop app on a machine of a hub whose page is on a port or a name of its own | the hub's row has a bare name or "does not answer" while the hub works; type its address | BTN-2366 |
 | 559 | [A site's theme on a real phone and in the desktop app](unverified/page.md#a-sites-theme-on-a-real-phone-and-in-the-desktop-app-btn-2441) | anyone who watches a site with a dark theme from a phone or in the desktop app | the site keeps the old theme after a switch; reload the page or open the site's address again | — |
+| 560 | [A project's reports over real days](unverified/notify.md#a-projects-reports-over-real-days-btn-2430) | anyone who turned the reports on | a number differs from the header, `/stats` or `git log`, a report comes twice or not at all, or several come after a time off | — |
 
 ### Waiting for the event / not checked by choice
 
