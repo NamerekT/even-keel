@@ -6,7 +6,7 @@ import { MachineEnd, type FolderMarks, type HubTransport } from '../link/machine
 import type { MachineStore } from '../link/machine-store.js'
 import type { CarryTab } from '../link/tab-line.js'
 import type { CarryTunnel } from '../link/tunnel.js'
-import type { MachineAbout, VersionRefusal } from '../link/protocol.js'
+import type { HookAnswer, HookRequest, MachineAbout, VersionRefusal } from '../link/protocol.js'
 import { accountsHere, freeMissing } from '../machine/account-here.js'
 import { NO_SIGN_IN } from '../agent/providers.js'
 import { OPENCODE } from '../opencode/name.js'
@@ -18,7 +18,8 @@ import { machineValue, setMachineValue } from '../machine/state.js'
 import { MachineRecords } from '../machine/records.js'
 import { CheckoutWatch } from '../machine/branch-here.js'
 import { isPlain } from '../config.js'
-import { HANDOFF_EVENT, HUB_MAIL_EVENT, LEFTOVER_EVENT, MachineRunner, TRANSCRIPT_EVENT } from '../machine/runner.js'
+import { HubWords } from '../machine/hub-words.js'
+import { HANDOFF_EVENT, LEFTOVER_EVENT, MachineRunner, TRANSCRIPT_EVENT } from '../machine/runner.js'
 import { briefAsks, factsScope, scopedDeps, type FactsScope } from '../machine/scope.js'
 import { byTrial } from '../sessions/cache.js'
 import type { SessionMail } from '../sessions/mail.js'
@@ -76,6 +77,8 @@ export interface MachineSide {
   online: Promise<void>
   /** The branch of each project's folder; `start` on a machine of its own, whose folders the hub cannot read (BTN-1567). */
   checkouts: CheckoutWatch
+  /** A session's hook asking the hub's page (`MachineEnd.hook`), its mail behind the words on their way there (BTN-2360). */
+  hook(request: HookRequest): Promise<HookAnswer | undefined>
   /** From here the servers holding keys are reached over the link (BTN-990): once the first brief may have come. */
   throughHub(): void
 }
@@ -323,15 +326,13 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     log,
   })
   const records = new MachineRecords((type, payload) => end.emit(type, payload), machine.journal)
+  const words = new HubWords(end, options.store, log)
   machine.tell.connect({
     record: async (type, payload) => void await end.emit(type, payload),
     leftover: (project, task, notice) => void end.emit(LEFTOVER_EVENT, { project, task, notice }).catch((error: unknown) => log(`machine: what the cleanup left on ${task} was not told: ${messageOf(error)}`)),
     transcript: (sessionId) => void end.emit(TRANSCRIPT_EVENT, { sessionId }).catch(() => {}),
     // A machine of its own has no page: its sessions' hooks ask the hub's (`HookReceiver`), and so does their mail.
-    ...(options.alone === true && {
-      mail: (task: string, sessionId: string, text: string, files: string[]) =>
-        void end.emit(HUB_MAIL_EVENT, { task, sessionId, text, files }).catch((error: unknown) => log(`machine: the words for the session ${sessionId} of ${task} did not go to the hub: ${messageOf(error)}`)),
-    }),
+    ...(options.alone === true && { mail: (task: string, sessionId: string, text: string, files: string[]) => words.send(task, sessionId, text, files) }),
     changed: () => runner.changed(),
     credentials: (project, urls) => end.credentials(project, urls),
   })
@@ -347,6 +348,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     moves,
     online,
     checkouts,
+    hook: (request) => words.hook(request),
     throughHub: () => {
       machine.packages.throughHub({ servers: () => machine.brief.hubServers(), relay: (request) => end.mcp(request), tasks: machineTasks(machine, end), logbook: machineLogbook(machine, services.transcript, end) })
       machine.packages.appsThrough(appsOverLink(end))
