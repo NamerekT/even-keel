@@ -1,5 +1,6 @@
 import type { Box, PlaceAnchor, PlaceMark, PlaceSpot } from './place.js'
 import { NAMED } from './person-page.js'
+import { WHERE } from './where-page.js'
 
 /** What runs in a page to pick a place and to find it again (BTN-2222), as text for the reason of `in-page.ts`. */
 
@@ -227,6 +228,8 @@ export interface RawPlace {
   scroll: { x: number; y: number }
   page: { width: number; height: number }
   box: Box
+  /** What stands around it, outermost first. */
+  where: string[]
   /** The short selector and the whole one, for an element. */
   on: string[]
   role: string
@@ -240,6 +243,7 @@ export interface RawPlace {
 export const pick = (ask: PickAsk, maxItems: number) => `(() => {
   ${FOUND}
   ${PICKED}
+  ${WHERE}
   const { id, x, y, area } = ${JSON.stringify(ask)}
   const page = { width: innerWidth, height: innerHeight }
   const common = { url: location.href, title: document.title, scroll: { x: Math.round(scrollX), y: Math.round(scrollY) }, page }
@@ -257,7 +261,7 @@ export const pick = (ask: PickAsk, maxItems: number) => `(() => {
     keep([element])
     const box = cross(boxOf(element), windowOf(element))
     const anchor = { url: addressOf(), tight: false, nodes: [nodeOf(element)], left: [0, 0], top: [0, 0], right: [0, 0], bottom: [0, 0] }
-    return { ...common, box, on: [pathOf(element, shortWay).on, pathOf(element, wholeWay).on], role: roleOf(element), text: wordsOf(element), items: [], more: 0, anchor }
+    return { ...common, box, where: whereOf([element]), on: [pathOf(element, shortWay).on, pathOf(element, wholeWay).on], role: roleOf(element), text: wordsOf(element), items: [], more: 0, anchor }
   }
   const box = cross({ x, y, ...area }, { x: 0, y: 0, ...page })
   if (box.width === 0 || box.height === 0) return null
@@ -281,7 +285,8 @@ export const pick = (ask: PickAsk, maxItems: number) => `(() => {
     const role = roleOf(element)
     return { role: ROLES[element.localName] || role !== element.localName ? role : 'text', text: wordsOf(element), on: pathOf(element, shortWay).on }
   })
-  return { ...common, box, on: [], role: '', text: '', items: said, more: items.length - said.length, anchor: { url: addressOf(), tight: items.length > 0, nodes: nodes.map(nodeOf), ...edges } }
+  const where = items.length > 0 ? whereOf(items.map(({ element }) => element)) : whereAt(found[0].element, box.y + box.height / 2)
+  return { ...common, box, where, on: [], role: '', text: '', items: said, more: items.length - said.length, anchor: { url: addressOf(), tight: items.length > 0, nodes: nodes.map(nodeOf), ...edges } }
 })()`
 
 /** Whether the element is the one the place `id` was picked at. */
