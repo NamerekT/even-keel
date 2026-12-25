@@ -67,7 +67,19 @@ export function troubleOf(output: string): 'stopped' | 'denied' | null {
   return /failed to connect to the docker API|cannot connect to the docker daemon|is the docker daemon running|error during connect/i.test(output) ? 'stopped' : null
 }
 
-const OFFLINE = /no such host|dial tcp|i\/o timeout|handshake timeout|network is unreachable|connection reset/i
+/**
+ * An `EOF` counts only behind the words of a transfer: alone it is Docker itself that stopped, and after "failed to
+ * register layer" the download was whole.
+ */
+const OFFLINE = new RegExp(
+  [
+    'no such host|(?:dial|read|write) tcp|i/o timeout|handshake timeout|network is unreachable|connection reset',
+    'client connection lost|Client\\.Timeout',
+    '(?:short read|failed to copy): .*EOF',
+    'https?://[^"\\s]+"?: (?:unexpected )?EOF',
+  ].join('|'),
+  'i',
+)
 const PORT = /port is already allocated|ports are not available|address already in use|bind: /i
 
 export class DockerSetup extends Steps<DockerStep, DockerFailure, Asked> {

@@ -209,7 +209,16 @@ describe('DockerSetup', () => {
 
   it.each([
     ['pull', 'dial tcp: lookup ghcr.io: no such host', 'image', 'offline'],
+    ['pull', 'short read: expected 37311183 bytes but got 9657536: unexpected EOF', 'image', 'offline'],
+    ['pull', 'failed to copy: read tcp 172.17.0.2:50312->140.82.121.33:443: read: connection timed out', 'image', 'offline'],
+    ['pull', 'failed to copy: http2: client connection lost', 'image', 'offline'],
+    ['pull', 'failed to copy: httpReadSeeker: failed open: failed to do request: Get "https://ghcr.io/v2/x": EOF', 'image', 'offline'],
+    ['pull', 'Get "https://ghcr.io/v2/": context deadline exceeded (Client.Timeout exceeded while awaiting headers)', 'image', 'offline'],
     ['pull', 'manifest unknown', 'image', 'image'],
+    ['pull', 'failed to copy: write /var/lib/docker/ingest/data: no space left on device', 'image', 'image'],
+    ['pull', 'failed to register layer: Error processing tar file(exit status 1): unexpected EOF', 'image', 'image'],
+    // The stream from Docker to its own command was cut: Docker stopped, not the network.
+    ['pull', 'unexpected EOF', 'image', 'image'],
     ['pull', 'failed to connect to the docker API', 'image', 'docker'],
     [' up ', 'Bind for 127.0.0.1:4747 failed: port is already allocated', 'start', 'port'],
     [' up ', 'ports are not available: exposing port TCP 127.0.0.1:4747', 'start', 'port'],

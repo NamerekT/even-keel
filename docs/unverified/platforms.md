@@ -209,7 +209,7 @@ The app from the sources set hubs up on one Windows 11 computer with Docker Desk
 
 - a user outside the group `docker-users` gets the words `troubleOf` takes for "no permission";
 - with Windows containers switched on, `docker version` answers `windows`;
-- a first download with its long output goes through, and a connection lost in the middle ends the step in about a minute;
+- a first download with its long output goes through, and a connection lost in the middle ends the step with the sentence about the connection: at once where Docker gives up with its own words (BTN-2469, all but `short read` are from the sources of containerd and Go), in about a minute where it stands still;
 - the system's own dialog gives the folder, a new one too;
 - the installed app does the same as the one from the sources;
 - the lines the app changes in our Compose files are the same in later releases.
