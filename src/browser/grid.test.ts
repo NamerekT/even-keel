@@ -59,6 +59,7 @@ const PAGE = `<!doctype html><title>Site</title><style>
 describe.skipIf(engine === undefined)('gridOf', { timeout: 30_000 }, () => {
   let browser: Browser
   let own: BrowserContext
+  let contexts: BrowserContext[]
   let local: Site
   let seen: string[]
   const take = (cases: Partial<Record<keyof Case, unknown>>[], steps: unknown[] = [], path = '/', limits?: Parameters<typeof gridOf>[4]) =>
@@ -85,6 +86,7 @@ describe.skipIf(engine === undefined)('gridOf', { timeout: 30_000 }, () => {
   beforeEach(async () => {
     seen = []
     own = await browser.newContext()
+    contexts = browser.contexts()
   })
   afterEach(() => own.close())
 
@@ -105,7 +107,7 @@ describe.skipIf(engine === undefined)('gridOf', { timeout: 30_000 }, () => {
       '390x844, light, en-US, moving, a new visitor',
       '768x1024, light, en-US, still, a new visitor',
     ])
-    expect(browser.contexts()).toEqual([own])
+    expect(browser.contexts()).toEqual(contexts)
   })
 
   it('names a sideways scroll and what sticks out, and a step that failed in its case only', async () => {
@@ -129,7 +131,7 @@ describe.skipIf(engine === undefined)('gridOf', { timeout: 30_000 }, () => {
     expect(late.text).toMatch(/each has something wrong:\n1\. 1280x800: no picture: it was not ready in 1 s\n2\. /)
     expect(late.pictures).toHaveLength(1)
     expect((await take([{}], [], '/', { gridMs: 0, caseMs: 700 })).text).toContain('there was no time left for it: ask for it in another call')
-    expect(browser.contexts()).toEqual([own])
+    expect(browser.contexts()).toEqual(contexts)
   })
 
   it('goes on to a second sheet', async () => {

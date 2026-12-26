@@ -49,6 +49,7 @@ The first four are in **Settings** → **Launch profiles**, most of the others i
 | `browser.risky` | words such as `pay`, `send`, `delete` in English, German and Russian | **Button words**, shared only: the words of `browser.askRisky`; `pay*` is any word that begins so. Kept while the switch is off |
 | `browser.askSend` | `true` | **Sending data to a foreign site**, shared only: what a session's step sends to one waits for your answer even when the button's words are not in the list |
 | `browser.askFiles` | `true` | **Giving files to a foreign site**, shared only: files a session gives to one wait for your answer |
+| `browser.video` | `false` | **Show tabs as** in **Settings** → **Interface**, shared only: `true` — the tabs of the sessions' browser are shown as video, `false` — as a mirror. A choice made at a tab for its site goes before it ([a session's browser](browser-tab.md#opening-a-tab)) |
 | `projects[].browser.own` | `[]` | **The project's own sites**: sessions open them in the browser, press and send there without asking, such as `staging.example.com`; subdomains are covered. **Don't ask…** on a card adds one |
 | `projects[].browser.allowed` | `[]` | **Foreign sites that open** without asking while `browser.askForeign` is on, without effect and hidden while it is off; pressing and sending there still ask. **Allow for the project** on a card adds one |
 

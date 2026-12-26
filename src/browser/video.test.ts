@@ -39,6 +39,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
   let viewer: Page
   let dir: string
   let browsers: Browsers
+  let failures: string[]
 
   beforeAll(async () => {
     local = await site({ '/': PAGE, '/moving': MOVING })
@@ -48,18 +49,20 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
   }, 60_000)
   afterAll(() => Promise.all([local.close(), other.close()]))
   beforeEach(() => {
+    failures = []
     dir = mkdtempSync(join(tmpdir(), 'even-keel-video-'))
     browsers = new Browsers({
       ...ALL_FREE,
       dir,
       env: () => process.env,
       live: () => new Set(['ABC-1']),
-      log: () => {},
+      log: (line) => void (line.includes('video failed') && failures.push(line)),
       onChange: () => {},
       engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
   })
   afterEach(async () => {
+    expect(failures).toEqual([])
     await browsers.close()
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })

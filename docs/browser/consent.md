@@ -125,4 +125,4 @@ Every answer with a page's text opens with a line that says so, and the tools' d
 
 ## Tests
 
-`gate.test.ts` runs the gate on the real headless shell and local sites, one foreign by its port, with each question on and off; `addresses.test.ts` and `risky.test.ts` cover the places and the words, `src/service/consents.test.ts` the hub's side, `web/src/pages/ConsentSpot.test.ts` the card, its menu and its place. The card on fake data: `?consent=open|press|send|long|secret|file|files|two`, with `&panel=live` beside its tab, `&refuse=consent` for a refusal.
+`gate.test.ts` runs the gate on the real Chromium and local sites, one foreign by its port, with each question on and off; `addresses.test.ts` and `risky.test.ts` cover the places and the words, `src/service/consents.test.ts` the hub's side, `web/src/pages/ConsentSpot.test.ts` the card, its menu and its place. The card on fake data: `?consent=open|press|send|long|secret|file|files|two`, with `&panel=live` beside its tab, `&refuse=consent` for a refusal.

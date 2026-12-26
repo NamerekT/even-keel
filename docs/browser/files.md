@@ -50,4 +50,4 @@ The routes go by the rule of the live picture (`sessionPlace`, `src/service/tab-
 
 ## Tests
 
-`files.test.ts` runs both ways on the real headless shell with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `folder.test.ts`, `session-files.test.ts` cover the paths. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.
+`files.test.ts` runs both ways on the real Chromium with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `folder.test.ts`, `session-files.test.ts` cover the paths. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.

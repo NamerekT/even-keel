@@ -52,6 +52,7 @@ export const CAPTURE = `(() => {
   const STOPPED_SLOW_MS = 600
   const SLEEP_MS = 300
   const AWAKE_MS = 80
+  const FIRST_MS = 1000
   const MOST_PIXELS = 9400000
   const all = new Map()
   const tell = (id, head, body) => ${TOLD}(id + ' ' + JSON.stringify(head) + '\\n' + (body || ''))
@@ -74,23 +75,32 @@ export const CAPTURE = `(() => {
     }
     return navigator.mediaDevices.getUserMedia({ video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, maxWidth: width, maxHeight: height, maxFrameRate: FPS } } })
   }
+  const small = new OffscreenCanvas(16, 16).getContext('2d', { willReadFrequently: true })
+  const isBlack = (frame) => {
+    small.drawImage(frame, 0, 0, 16, 16)
+    return small.getImageData(0, 0, 16, 16).data.every((value, at) => at % 4 === 3 || value === 0)
+  }
 
   class Captured {
     constructor(id, source) {
-      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, over: false, turn: Promise.resolve() })
+      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, beginning: 0, over: false, turn: Promise.resolve() })
     }
 
     /** Captures the tab at this size from now on. The capture before goes first: a tab gives one at a time. */
     begin(size) {
       clearTimeout(this.wakes)
-      this.turn = this.turn.then(() => this.open(size)).catch((error) => this.fail(error))
+      this.asked = size
+      this.beginning++
+      this.turn = this.turn.then(() => this.open(size)).catch((error) => this.fail(error)).then(() => void this.beginning--)
       return this.turn
     }
     async open(asked) {
-      if (this.over) return
+      if (this.over || asked !== this.asked) return
       const most = Math.sqrt(MOST_PIXELS / (asked.width * asked.height))
       const size = { ...asked, density: Math.min(asked.density, 2, most) }
       if (size.density > 1 && !(await VideoEncoder.isConfigSupported(configOf(sizeAt(size, size.density)))).supported) size.density = 1
+      clearTimeout(this.stops)
+      this.sharpen = this.still = false
       this.track?.stop()
       this.track = undefined
       this.drop('raw')
@@ -100,7 +110,10 @@ export const CAPTURE = `(() => {
       if (this.over) return track.stop()
       this.track = track
       this.size = size
+      this.doubted = false
       track.enabled = !this.held
+      // The first frame of a page that stands still comes once, and on a busy machine it may be lost.
+      if (!this.held) this.wakes = setTimeout(() => this.begin(this.asked), FIRST_MS)
       void this.read(track, new MediaStreamTrackProcessor({ track }).readable.getReader())
     }
     async read(track, reader) {
@@ -108,10 +121,12 @@ export const CAPTURE = `(() => {
         const { value, done } = await reader.read()
         if (this.track !== track || this.over) return void value?.close()
         if (done) return this.fail(new Error('the capture ended'))
-        if (this.held) {
+        // A track that is off gives black frames in the place of the tab's, and one may come after it is on again.
+        if (!track.enabled || (this.doubted && isBlack(value))) {
           value.close()
           continue
         }
+        this.doubted = false
         clearTimeout(this.wakes)
         this.drop('raw')
         this.raw = value
@@ -121,7 +136,7 @@ export const CAPTURE = `(() => {
     }
 
     moves() {
-      this.sharpen = false
+      this.sharpen = this.still = false
       clearTimeout(this.stops)
       this.stops = setTimeout(() => {
         this.sharpen = true
@@ -131,7 +146,11 @@ export const CAPTURE = `(() => {
     }
     rest() {
       clearTimeout(this.stops)
-      this.stops = setTimeout(() => (this.sharpen || this.encoding > 0 || this.raw ? this.rest() : tell(this.id, { is: 'still' })), SLEEP_MS)
+      this.stops = setTimeout(() => {
+        if (this.sharpen || this.encoding > 0 || this.raw) return this.rest()
+        this.still = true
+        tell(this.id, { is: 'still' })
+      }, SLEEP_MS)
     }
 
     push() {
@@ -193,16 +212,18 @@ export const CAPTURE = `(() => {
     }
     /** Nothing is taken off the tab, and it costs nothing, until \`wake\`. */
     sleep() {
-      if (!this.track || this.raw || this.held) return
+      // A frame that came since it was told still is to be followed by another word of it.
+      if (!this.still || this.held) return
       clearTimeout(this.wakes)
       this.track.enabled = false
     }
     wake() {
       if (!this.track || this.held) return
+      this.doubted ||= !this.track.enabled
       this.track.enabled = true
       // What changed while nothing was taken may bring no frame: a capture begun anew always gives one.
       clearTimeout(this.wakes)
-      this.wakes = setTimeout(() => this.begin(this.size), AWAKE_MS)
+      if (this.beginning === 0) this.wakes = setTimeout(() => this.begin(this.asked), AWAKE_MS)
     }
     /** A picture is taken of a part of the page: what the tab shows meanwhile is not the page. */
     hold(on) {

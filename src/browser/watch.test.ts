@@ -28,7 +28,8 @@ addEventListener('click', (e) => fetch('/seen', { method: 'POST', body: (e.targe
 </script>`
 const MOVING ='<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
 
-describe.skipIf(engine === undefined)('a watched tab', () => {
+// Opening `/moving` alone takes 3 s: it never comes to rest.
+describe.skipIf(engine === undefined)('a watched tab', { timeout: 20_000 }, () => {
   let local: Site
   let dir: string
   let now: number

@@ -17,6 +17,6 @@ A headless browser for Even Keel's sessions: a session opens the page it works o
 - The value of a password field is never in the list, and what was typed into one is hidden in later answers. A picture cannot hide a password that the page itself prints.
 - The machine's own addresses and the project's sites from its settings are free. Any other site, and a press there that sends, pays, deletes, publishes or signs, waits for the user's yes on Even Keel's page: a call waits up to 10 minutes, then says "Still waiting" and is made again. Even Keel's own addresses, files and a cloud's metadata never open ([`docs/browser/consent.md`](../../docs/browser/consent.md)).
 - A tab unused for 15 minutes closes, the tabs of an ended session close with it, and the browser goes with its last tab.
-- Chromium's headless shell (about 130 MB to download) comes to a machine when a project there turns the package on. Until it is there, or where Linux lacks its libraries, a call says so and what to do.
+- Chromium (about 200 MB to download) comes to a machine when a project there turns the package on. Until it is there, or where Linux lacks its libraries, a call says so and what to do.
 
 How it is built: [`docs/browser.md`](../../docs/browser.md).

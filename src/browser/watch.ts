@@ -33,6 +33,8 @@ const DRAWN_MS = 250
 
 /** The pictures of a page whose video sleeps only tell that something moves: as small as they come. */
 const WATCHMAN = { quality: 10, maxWidth: 64, maxHeight: 64 }
+/** The watchman's first frame may hold a change already: this is enough for the video to get it too, and then it stays awake. */
+const DOZE_MS = 120
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'video' | 'mirror' | 'ended'>
@@ -96,6 +98,7 @@ class WatchedPage implements PageChannel {
   private counted: number[] = []
   private calms: NodeJS.Timeout | undefined
   private stills: NodeJS.Timeout | undefined
+  private dozes: NodeJS.Timeout | undefined
   private casting: Promise<void> = Promise.resolve()
   /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
   private shot = false
@@ -149,8 +152,10 @@ class WatchedPage implements PageChannel {
   private watch(): void {
     if (this.film === 'resting') {
       this.film = 'asleep'
-      return this.video?.sleep()
+      this.dozes = setTimeout(() => this.video?.sleep(), DOZE_MS)
+      return
     }
+    clearTimeout(this.dozes)
     this.film = 'shown'
     this.video?.wake()
     void this.recast(this.want).catch(() => {})
@@ -311,6 +316,7 @@ class WatchedPage implements PageChannel {
   private refilm(): void {
     const size = this.viewed
     if (this.video === undefined || isShot(this.page)) return
+    clearTimeout(this.dozes)
     if (this.film === 'resting' || this.film === 'asleep') this.film = 'shown'
     if (size !== undefined) this.video.resize(size)
     this.video.hold(false)
@@ -328,6 +334,7 @@ class WatchedPage implements PageChannel {
     this.closed = true
     clearTimeout(this.calms)
     clearTimeout(this.stills)
+    clearTimeout(this.dozes)
     this.newest = undefined
     this.queue.length = 0
     this.noShots()

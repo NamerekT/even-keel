@@ -157,7 +157,7 @@ function projectOf(catalog: Catalog, project: string): PackagesView['projects'][
     else if (catalog.probing && each.installed) problems.push({ kind: 'probing' })
     else if (catalog.silent && each.name === 'forgejo') problems.push({ kind: 'noResponse', servers: each.servers })
     if (catalog.browser && each.name === BROWSER_PACKAGE) {
-      const lacking = { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps chromium-headless-shell' }
+      const lacking = { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps chromium' }
       problems.push({ kind: 'browser', notice: project === 'DEMO' ? notice('browser.noLibraries', lacking) : notice('browser.installing', {}) })
     }
     if (each.extras && project === 'OPS') problems.push({ kind: 'unsupported', agent: 'Codex' })

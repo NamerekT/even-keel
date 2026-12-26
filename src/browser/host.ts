@@ -679,7 +679,7 @@ export class Browsers {
       context,
       anchor: context.pages()[0],
       hidden,
-      capture: given === undefined ? new Capture(() => captureRoom(context, (page) => (browser.behind = page))) : undefined,
+      capture: given === undefined ? new Capture(() => captureRoom(context, (page) => (browser.behind = page)), this.deps.log) : undefined,
       behind: undefined,
       gate,
       downloads,

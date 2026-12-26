@@ -43,6 +43,7 @@ export class Capture {
 
   constructor(
     private readonly open: () => Promise<CaptureRoom>,
+    private readonly log: (line: string) => void,
     private readonly keepMs = KEEP_MS,
   ) {}
 
@@ -69,8 +70,13 @@ export class Capture {
       }
     } catch (error) {
       this.left(id)
+      this.fell((error as Error).message)
       throw error
     }
+  }
+
+  private fell(why: string): void {
+    this.log(`browser: a tab goes as pictures, its video failed: ${why.split('\n', 1)[0]}`)
   }
 
   private left(id: string): void {
@@ -91,6 +97,7 @@ export class Capture {
         if (this.room !== room) return
         this.room = undefined
         const left = [...this.events.values()]
+        if (left.length > 0) this.fell('the page of the captures is gone')
         this.events.clear()
         for (const events of left) events.failed('the page of the captures is gone')
       })
@@ -114,6 +121,7 @@ export class Capture {
     if (head.is === 'frame') return events.frame({ ...head, body: Buffer.from(payload.slice(line + 1), 'base64') })
     if (head.is === 'still') return events.still()
     this.left(id)
+    this.fell(head.why)
     events.failed(head.why)
   }
 }

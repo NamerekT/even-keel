@@ -66,7 +66,8 @@ export async function bridgedBrowser(engine: string, downloads?: string): Promis
     userAgent: 'Mozilla/5.0 Chrome/140.0.0.0',
     create: async (asked) => {
       scratch = asked
-      const { targetId } = (await send('Target.createTarget', { url: 'about:blank' })) as { targetId: string }
+      // A window each, as the app has a view each: of the tabs of one window only the one in front is drawn.
+      const { targetId } = (await send('Target.createTarget', { url: 'about:blank', newWindow: true })) as { targetId: string }
       await making
       return targetId
     },

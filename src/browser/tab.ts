@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CDPSession, Dialog, Frame, Locator, Page, Request } from 'playwright-core'
+import type { CDPSession, Dialog, Frame, Locator, Page, Request, Response } from 'playwright-core'
 import { readAddress } from './address.js'
 import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
@@ -25,6 +25,7 @@ const ERROR_PAGE_MS = 1_000
 /** A busy Windows has no socket to give for a moment (BTN-2451): nothing was sent, so the address is opened again. */
 const NO_SOCKET = 'ERR_NO_BUFFER_SPACE'
 const SOCKET_MS = 500
+const EMPTY_ERROR = 'ERR_HTTP_RESPONSE_CODE_FAILURE'
 const SNAPSHOT_MS = 10_000
 const FRAME_MS = 2_000
 /** The page counts as settled after this long without a change and with no request of the action's left. */
@@ -252,8 +253,13 @@ export class Tab {
     const since = this.begun()
     const files = this.files.begun
     let failure: string | undefined
+    let status: number | undefined
+    const answered = (response: Response) => {
+      if (response.request().isNavigationRequest() && response.frame() === this.page.mainFrame()) status = response.status()
+    }
     this.guard.begin()
     for (let attempt = 0; attempt < 3; attempt++) {
+      this.page.on('response', answered)
       try {
         await this.clocked(this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 0 }), OPEN_MS)
         failure = undefined
@@ -279,8 +285,12 @@ export class Tab {
         if (!interrupted && failure !== NO_SOCKET) break
         // An attempt made at once would be interrupted by the one before it.
         await pause(interrupted ? POLL_MS * 2 : SOCKET_MS)
+      } finally {
+        this.page.off('response', answered)
       }
     }
+    // The browser puts its own page in the place of an error answer without a body.
+    if (failure === EMPTY_ERROR && status !== undefined) failure = `it answered ${status} with an empty page`
     this.guard.settled()
     if (failure !== undefined) {
       this.seen = undefined

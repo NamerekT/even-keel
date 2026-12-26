@@ -47,8 +47,9 @@ describe.skipIf(engine === undefined)('drawSheets', () => {
 
   it('draws a caption as text, and closes its context', async () => {
     const sheets = sheetsOf([cell(300, 200, ['<img src=x onerror=alert(1)> & "more"'])], BOX)
+    const before = browser.contexts()
     const [picture] = await drawSheets(browser, sheets)
     expect(picture!.subarray(0, 2).toString('hex')).toBe('ffd8')
-    expect(browser.contexts()).toHaveLength(0)
+    expect(browser.contexts()).toEqual(before)
   })
 })

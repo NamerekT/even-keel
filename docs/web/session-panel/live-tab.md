@@ -45,7 +45,13 @@ In the desktop app a tab of the session may stand in the app itself, in a view o
 
 ## The mirror and the picture
 
-The tab draws the page from its markup (BTN-2369, [`mirror.md`](../../browser/mirror.md)): the person scrolls it, selects in it and copies from it as in any page of their own browser. **Show as a picture** in the row of controls turns the whole tab to the stream of pictures and back, for a captcha or a page that looks broken; the choice holds for that tab until Even Keel's page is reloaded. A page that cannot be mirrored goes over to the picture by itself. A tab of the desktop app has no such button.
+The tab draws the page from its markup (BTN-2369, [`mirror.md`](../../browser/mirror.md)): the person scrolls it, selects in it and copies from it as in any page of their own browser. The other way is the picture: the page as video (BTN-2480, [`live.md`](../../browser/live.md#the-video)), or as JPEG frames where the video does not work. **Show as video** in the row of controls turns the tab over and back, for a captcha or a page that looks broken. A tab of the desktop app has no such button.
+
+**Which of the two** a tab shows, the first that says so:
+
+1. A page that could not be mirrored is video until the person presses the button or its site changes.
+2. The person's choice for the site (`tabViews.ts`), by the host with its port, kept in this browser's `localStorage` (`even-keel.tabViews`, the 200 newest). The HTML files of the sessions are one site: their addresses come once.
+3. The setting **Show tabs as** (`browser.video`), the mirror by default. A change of it leaves the choices of the sites as they are.
 
 In the mirror there are neither the copy button nor the phone's keyboard button: a selection is the person's own, and a tap on a field brings the keyboard up. What is said below of the two, of the field out of sight and of a finger is of the picture; the rest holds for both.
 

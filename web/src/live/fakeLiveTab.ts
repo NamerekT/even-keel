@@ -87,7 +87,7 @@ const OVER: Record<string, Notice> = {
   engineOffline: notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }),
   html: notice('browser.noEngine', {}),
   htmlOffline: notice('browser.noEngine', {}, { cause: notice('browser.offline', {}) }),
-  htmlLibraries: notice('browser.noEngine', {}, { cause: notice('browser.noLibraries', { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps chromium-headless-shell' }) }),
+  htmlLibraries: notice('browser.noEngine', {}, { cause: notice('browser.noLibraries', { library: 'libnss3.so', command: 'sudo npx playwright-core install-deps chromium' }) }),
   offline: notice('browser.machineOffline', { name: 'laptop' }),
   old: notice('browser.machineOld', { name: 'laptop' }),
 }

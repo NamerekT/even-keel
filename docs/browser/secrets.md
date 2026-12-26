@@ -56,4 +56,4 @@ The card is of the kind `secret` ([consent.md](consent.md)): "The session wants 
 
 ## Tests
 
-`secret-step.test.ts` on the real headless shell with two sites: another origin, a foreign frame, a page that leaves between the check and the typing, the value printed by the page, a hub that is away; it looks for the value in every answer, card and log line. `secret-answer.test.ts` covers the hub's answers, `run-key.test.ts` the hub's side of the route, `database-asked-secrets.test.ts` the bindings, `src/service/consents.test.ts` the order of the yes. Fake data: `?consent=secret`, `?asked=chat` for the list.
+`secret-step.test.ts` on the real Chromium with two sites: another origin, a foreign frame, a page that leaves between the check and the typing, the value printed by the page, a hub that is away; it looks for the value in every answer, card and log line. `secret-answer.test.ts` covers the hub's answers, `run-key.test.ts` the hub's side of the route, `database-asked-secrets.test.ts` the bindings, `src/service/consents.test.ts` the order of the yes. Fake data: `?consent=secret`, `?asked=chat` for the list.
