@@ -90,6 +90,7 @@ One row a name, the value JSON:
 - `config.own` — the machines, the hub's own one too, whose `settings.json` and `CLAUDE.md` stay out of the global configuration's sync, ids (`OwnConfigs`, `docs/sessions/memory.md`).
 - `reports.alive` — when the reports' look last ran and the stretches of the last two weeks the hub was off (`docs/reports.md`).
 - `notify.secrets`, `notify.held`, `notify.actions` — the notification channels' secrets by channel id, in the clear like the profiles' secrets; the events held over the quiet hours for the digest; the actions notifications offered and not done yet (`docs/notify.md`).
+- `projects.order` — the projects in the person's own order, ids (`docs/web/rail.md`, "The order").
 - `cliCheck.history`, `cli.downloaded`, `accounts.adoptLegacy` — kept in the machine's database now and read here no more (`docs/sessions/cli-versions.md`, `docs/releases.md`).
 
 ### Tables the machine's database took over

@@ -224,6 +224,35 @@
   align-items: start;
 }
 
+/* A page this narrow leaves the chain under 400 px beside the panel (BTN-2528): the title goes under the key's line. */
+@media (min-width: 761px) {
+  [data-under~='900'] .project--panel .block {
+    grid-template-columns: 2.5ch auto minmax(0, 1fr);
+    grid-template-areas: 'number head side' '. title title';
+  }
+
+  [data-under~='900'] .project--panel .block--acting {
+    grid-template-areas: 'number head side' '. title title' '. action action';
+  }
+
+  [data-under~='900'] .project--panel .block__divider {
+    display: none;
+  }
+
+  [data-under~='900'] .project--panel .chain__archive .chain__toggle {
+    gap: var(--space-4);
+  }
+
+  [data-under~='900'] .project--panel .chain__archive .chain__chevron {
+    margin-right: 0;
+  }
+
+  [data-under~='900'] .project--panel .chain__archive .chain__milestone-name,
+  [data-under~='900'] .project--panel .chain__milestone-count {
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 760px) {
   .project--panel {
     display: block;

@@ -37,6 +37,8 @@ async function shoot(browser: Browser, base: string, frame: Frame): Promise<{ by
   })
   try {
     context.setDefaultTimeout(5000)
+    // The first page waits for a fresh Vite to build every module: over 5 s on a slow machine.
+    context.setDefaultNavigationTimeout(30_000)
     await context.addInitScript({ path: join(ROOT, 'scripts/guide-shots.page.js') })
     const page = await context.newPage()
     const errors: string[] = []
