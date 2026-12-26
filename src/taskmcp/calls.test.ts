@@ -731,17 +731,35 @@ describe('a run pinned to machines (BTN-1623)', () => {
     expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]).toContain('run Claude · machines home-server, Desk-PC')
   })
 
-  it('a change of the model keeps the pin, null or an empty list clears it', async () => {
+  it('a change of the model keeps the pin, null or an empty list clears it, "any" is any machine over the component (BTN-2512)', async () => {
     runs.set(ABC, 'ABC-1', taskRun({ provider: 'claude', machines: ['pc-0001'] }))
     expect(await call('task_update', { key: 'ABC-1', run: { effort: 'high' } })).toBe('ABC-1: run → Claude · high · machines Desk-PC')
     expect(await call('task_update', { key: 'ABC-1', run: { machines: null } })).toBe('ABC-1: run → Claude · high')
     runs.set(ABC, 'ABC-1', taskRun({ machines: ['pc-0001'] }))
+    expect(await call('task_update', { key: 'ABC-1', run: { machines: ['Any'] } })).toBe('ABC-1: run → machines any')
+    expect(runs.of(ABC, 'ABC-1')).toEqual(taskRun({ machines: [] }))
     expect(await call('task_update', { key: 'ABC-1', run: { machines: [] } })).toBe('ABC-1: run → as the project says')
     expect(runs.of(ABC, 'ABC-1')).toBeUndefined()
   })
 
+  it('takes a system by its name, a machine called so going first, and warns when the pool has none (BTN-2512)', async () => {
+    const pool = [{ id: 'pc-0001', name: 'Desk-PC', system: 'windows' as const }, { id: 'srv-0002', name: 'Linux', system: 'linux' as const }]
+    tools = new TasksTools({ ...deps(), poolMachines: () => pool, machineNames: () => ({ 'pc-0001': 'Desk-PC', 'srv-0002': 'Linux' }) })
+    expect(await call('task_update', { key: 'ABC-1', run: { machines: ['windows', 'linux'] } })).toBe('ABC-1: run → machines any Windows, Linux')
+    expect(runs.of(ABC, 'ABC-1')?.machines).toEqual(['os:windows', 'srv-0002'])
+    expect(await call('task_update', { key: 'ABC-1', run: { machines: ['macOS'] } })).toMatch(/^ABC-1: run → machines any macOS.*warning: no macOS machine in the project's pool: the task waits for one/s)
+  })
+
+  it('tells a session started by hand the machines with their systems, where there is more than one system (BTN-2512)', async () => {
+    const mixed = [{ id: 'pc-0001', name: 'Desk-PC', system: 'windows' as const }, { id: 'srv-0002', name: 'home-server', system: 'linux' as const }]
+    const listedIn = (pool: typeof mixed, task: string | null) => new TasksTools({ ...deps(), poolMachines: () => pool }).call('tasks_list', {}, { ...CHAIN, task })
+    expect((await listedIn(mixed, null)).split('\n').at(-1)).toBe('machines: Desk-PC (Windows), home-server (Linux)')
+    expect(await listedIn(mixed, 'ABC-1')).not.toContain('machines:')
+    expect(await listedIn([mixed[0]!], null)).not.toContain('machines:')
+  })
+
   it('a machine off the pool is refused with the names of the pool, and nothing is kept', async () => {
-    expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: ['Old-Box'] } }))).toBe('"Old-Box" is no machine of the project\'s pool (Desk-PC, home-server)')
+    expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: ['Old-Box'] } }))).toBe('"Old-Box" is no machine of the project\'s pool (Desk-PC, home-server) and no system (Windows, Linux, macOS)')
     expect(await refusal(call('tasks_create', { tasks: [{ title: 'A', run: { machines: ['nope'] } }] }))).toMatch(/^task 1: "nope" is no machine/)
     expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: 'Desk-PC, home-server' } }))).toMatch(/is no machine/)
     expect(await refusal(call('task_update', { key: 'ABC-1', run: { machines: [1] } }))).toBe('"machines" must be a list of strings')

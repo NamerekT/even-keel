@@ -1,3 +1,4 @@
+import type { System } from '../../../src/machine/choice.js'
 import { useLive } from '../live/context.js'
 import { inkOn, machineLook, machineWords, type MachineGlyph, type MachineLook } from '../machineIcon.js'
 import './machineIcon.css'
@@ -53,6 +54,11 @@ export function MachineIcon({ look, color, size = 20, label = false }: { look: M
 export function MachineMark({ id, color, size, label }: { id: string; color?: string | undefined; size?: number; label?: boolean }) {
   const { state } = useLive()
   return <MachineIcon look={machineLook(state, id)} color={color ?? state?.machineColors?.[id]} {...(size !== undefined && { size })} {...(label !== undefined && { label })} />
+}
+
+/** The icon of any machine of a system (BTN-2512): its sign on the neutral colour, no machine's own. */
+export function SystemMark({ system, size }: { system: System; size?: number }) {
+  return <MachineIcon look={{ hub: false, glyph: system, docker: false }} color={undefined} {...(size !== undefined && { size })} />
 }
 
 /** A machine's icon in words by its id, for a tip: "Hub, Linux, in Docker". */

@@ -102,4 +102,20 @@ export const machinesRu = {
   requestDecline: 'Отклонить',
   requestAdmit: 'Пустить',
   requestAdmitted: 'Машина пущена, ждём, пока она подключится…',
+  /** The choice of machines of a task and of a component (BTN-2512). */
+  choice: {
+    systems: 'Системы',
+    any: 'любая',
+    anySystem: (system: string) => `любая ${system}`,
+    or: ' или ',
+    more: (count: number) => `ещё ${count}`,
+    missing: (systems: string) => `В пуле нет машины с ${systems}: задача ждёт её.`,
+    missingAll: (systems: string) => `В пуле нет машины с ${systems}: задачи компонента ждут её.`,
+    noneHere: 'здесь нет',
+    noneHereTip: 'В проекте нет такой машины: задачи этого компонента ждут её.',
+    from: (component: string) => `от ${component}`,
+    fromTip: (component: string) => `Задачи компонента ${component} идут на этих машинах. Отметка здесь — только для этой задачи.`,
+    toComponent: (component: string) => `Вернуть машины компонента ${component}`,
+    toAny: 'Вернуть любую машину',
+  },
 }

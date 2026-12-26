@@ -1,3 +1,4 @@
+import { fits, SYSTEM_NAMES, systemEntry, systemNamed, systemOfEntry, type System } from '../machine/choice.js'
 import { EditRefused } from '../tracker/editor.js'
 import { profileText, type RunPatch, type TaskRun } from '../sessions/runs.js'
 
@@ -5,23 +6,49 @@ import { profileText, type RunPatch, type TaskRun } from '../sessions/runs.js'
 export interface PoolMachine {
   id: string
   name: string
+  /** Absent — the hub does not know it yet. */
+  system?: System
 }
 
 /**
- * The patch with its `machines` named by id (`docs/machines/pool.md`, "A task pinned to machines"): each given name or id is
- * a machine of the pool, the name in any case; another is refused with the pool's names. An empty list clears the pin.
+ * The patch with its `machines` as a choice (`docs/machines/pins.md`): each given name or id is
+ * a machine of the pool, the name in any case, or a system (BTN-2512), a machine called so going first; another is
+ * refused with what it may be. The word `any` is the task's own "any machine", kept as an empty list; an empty list given,
+ * as `null`, leaves the task to its component: the schema has no null for a list (EKR-162).
  */
 export function pinnedPatch(patch: RunPatch, pool: readonly PoolMachine[]): RunPatch {
   if (patch.machines === undefined || patch.machines === null) return patch
   if (patch.machines.length === 0) return { ...patch, machines: null }
-  const ids = patch.machines.map((given) => {
+  const isAny = (given: string) => given.trim().toLowerCase() === 'any' && !pool.some((each) => each.name.toLowerCase() === 'any')
+  if (patch.machines.every(isAny)) return { ...patch, machines: [] }
+  const entries = patch.machines.map((given) => {
     const wanted = given.trim()
     const found = pool.find((each) => each.id === wanted) ?? pool.find((each) => each.name.toLowerCase() === wanted.toLowerCase())
     if (found !== undefined) return found.id
+    const system = systemNamed(wanted)
+    if (system !== undefined) return systemEntry(system)
     const names = pool.map((each) => each.name).join(', ')
-    throw new EditRefused(`"${wanted}" is no machine of the project's pool${names === '' ? '' : ` (${names})`}`)
+    throw new EditRefused(`"${wanted}" is no machine of the project's pool${names === '' ? '' : ` (${names})`} and no system (${Object.values(SYSTEM_NAMES).join(', ')})`)
   })
-  return { ...patch, machines: [...new Set(ids)] }
+  return { ...patch, machines: [...new Set(entries)] }
+}
+
+/** The warning of a run no machine of the pool fits: the task waits for one; `null` — some fits, or the pool is not known. */
+export function noMachineLine(run: TaskRun | null, pool: readonly PoolMachine[]): string | null {
+  const choice = run?.machines ?? []
+  const systems = Object.fromEntries(pool.flatMap(({ id, system }) => (system === undefined ? [] : [[id, system]])))
+  if (pool.length === 0 || pool.some(({ id }) => fits(choice, id, systems))) return null
+  const wanted = choice.flatMap((entry) => systemOfEntry(entry) ?? []).map((system) => SYSTEM_NAMES[system])
+  return `warning: no ${wanted.length === 0 ? 'such' : wanted.join(' or ')} machine in the project's pool: the task waits for one`
+}
+
+/**
+ * The line of the project's machines with their systems, for a session that files tasks (BTN-2512); `null` — they are
+ * all of one system, and there is nothing to choose.
+ */
+export function machinesLine(pool: readonly PoolMachine[]): string | null {
+  if (new Set(pool.flatMap(({ system }) => system ?? [])).size < 2) return null
+  return `machines: ${pool.map(({ name, system }) => (system === undefined ? name : `${name} (${SYSTEM_NAMES[system]})`)).join(', ')}`
 }
 
 /** How many of the nearest models a warning names. */
@@ -47,12 +74,16 @@ export interface RunNames {
 /** The run in a line of the card's head: its profile or its own fields, its account and the machines it is pinned to. */
 export function runLine(run: TaskRun, names: RunNames): string {
   // A change kept before BTN-2104 has only a provider, a model, an effort and the machines.
-  const { profile = null, account = null, window = null, prompt = null, machines = [] } = run as Partial<TaskRun>
+  const { profile = null, account = null, window = null, prompt = null, machines } = run as Partial<TaskRun>
+  const entryName = (entry: string) => {
+    const system = systemOfEntry(entry)
+    return system === undefined ? names.machine(entry) : `any ${SYSTEM_NAMES[system]}`
+  }
   const own = [profileText(run), ...(window === null ? [] : [`window ${window}`]), ...(prompt === null ? [] : ['own prompt'])]
   const parts = [
     ...(profile === null ? own : [`profile "${names.profile(profile)}"`]),
     ...(account === null ? [] : [`account ${account.key}`]),
-    ...(machines.length === 0 ? [] : [`machines ${machines.map((id) => names.machine(id)).join(', ')}`]),
+    ...(machines === undefined ? [] : [`machines ${machines.length === 0 ? 'any' : machines.map(entryName).join(', ')}`]),
   ]
   return parts.filter((part) => part !== '').join(' · ')
 }

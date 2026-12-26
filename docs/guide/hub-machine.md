@@ -92,7 +92,15 @@ A folder marked **not on the disk** is one the machine does not find now, such a
 
 Creating the project connects each ticked machine in turn in the progress window; one machine failing leaves the others connected, and the window names it with its fix above **Retry**.
 
-**A task only on some machines.** A task that must run on one computer — a check that needs something only that computer has — can be pinned: on the task card, **Launch** has **Machines** while the project has more than one machine; tick the ones it may run on, or **any machine of the pool**. A machine turned off in the project can be ticked too, so you can set tasks aside for it: it is marked "turned off", and the tasks wait until you turn it on. A session that files tasks through the tasks server can pin one by machine name. Other machines pass the task over and take the next ones; while its machines are busy, off the link or turned off the task waits, and the chain goes on with the rest: the machines' tag on its row says why on pointing, and is dimmed while they are off the link or turned off. A pin to a machine revoked or taken out of the project says so on the row, with a button to the card. A task already running stays where it is: to move it, use **Reassign**.
+**A task only on some machines.** On the task card, **Launch** has **Machines** while the project has more than one machine:
+
+- **Windows**, **Linux** or **macOS** — any machine with that system, one you add later too;
+- a tick at a machine — that computer, for a check that needs something only it has;
+- **any** — every machine.
+
+With the [built-in tracker](tracker-builtin.md#components) you can set this once for a component: its tasks show "from" and the component's name, and a choice on a task's card is over it. **own** beside the label goes back to the component's.
+
+A machine turned off in the project can be ticked too, so you can set tasks aside for it: it is marked "turned off", and the tasks wait until you turn it on. A session that files tasks can set a system by itself when the work needs it, and a machine by name when you ask. Other machines pass the task over and take the next ones; while its machines are busy, off the link or turned off the task waits, and the chain goes on with the rest: the machines' tag on its row says why on pointing, and is dimmed while they are off the link or turned off. When the project has no machine of the system asked for, or the machine was revoked or taken out of it, the row says so with a button to the card. A task already running stays where it is: to move it, use **Reassign**.
 
 **A machine that goes away** — switched off, off the network, or revoked — keeps the tasks it was running: the chain does not hand them to another machine by itself, since the machine may come back with its work. Such a task's row in the chain shows **Reassign** once its branch is on the remote: another machine then goes on with it from the pushed branch and the last handoff note, and the machine that left does not take it back. Only the commits of a turn still running when the machine went away are lost: the branch is pushed at the end of every turn. A task the machine had taken but not started yet — waiting for a limit or for main, say — is not kept: another machine takes it by itself, since nothing of it was there.
 

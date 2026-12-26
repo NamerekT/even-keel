@@ -1,4 +1,5 @@
 import { EFFORTS } from '../agent/providers.js'
+import { choiceOf } from '../machine/choice.js'
 import { fail } from '../notice/notice.js'
 import { isOpen, runLabelOf, runLabelText, type RunLabel, type Task } from '../tracker/model.js'
 import { isEmptyProfile, NO_PROFILE, PROFILE_FIELDS, profileFields, profileFieldsOf, profileOf, type ProfileFields, type RunProfile } from './profiles.js'
@@ -48,8 +49,8 @@ export interface TaskRun extends ProfileFields {
   profile: string | null
   account: RunAccount | null
   /**
-   * The machines of the pool the task is pinned to, by id, each once (BTN-1623, `docs/machines.md`, "A task pinned to
-   * machines"): the chain gives it to no other. Absent — any machine; never an empty list.
+   * Where the task itself says it runs (BTN-1623, BTN-2512, `docs/machines/pins.md`): machines
+   * by id and systems (`MachineChoice`), each once. Absent — as its component says; empty — any machine, over the component.
    */
   machines?: string[]
 }
@@ -71,11 +72,11 @@ export function taskRunOf(raw: Record<string, unknown>, profiles: readonly RunPr
   const profile = raw.profile ?? null
   if (profile !== null && typeof profile !== 'string') throw fail('request.required', { field: 'profile' })
   if (profile !== null && profileOf(profiles, profile) === undefined) throw fail('profile.unknown', { name: profile, known: profiles.map((each) => each.name) })
-  const run: TaskRun = { profile, account: accountOf(raw.account), ...(profile === null ? profileFieldsOf(raw) : NO_PROFILE), ...(machines.length > 0 && { machines }) }
+  const run: TaskRun = { profile, account: accountOf(raw.account), ...(profile === null ? profileFieldsOf(raw) : NO_PROFILE), ...(machines !== undefined && { machines }) }
   return isEmptyRun(run) ? null : run
 }
 
-export const isEmptyRun = (run: TaskRun): boolean => run.profile === null && run.account === null && isEmptyProfile(run) && (run.machines ?? []).length === 0
+export const isEmptyRun = (run: TaskRun): boolean => run.profile === null && run.account === null && isEmptyProfile(run) && run.machines === undefined
 
 /** A machine's launch level as the page sends it, checked as a run's profile and account are (BTN-2106). */
 export function runLevelOf(raw: Record<string, unknown>, profiles: readonly RunProfile[]): RunLevel {
@@ -90,16 +91,17 @@ function accountOf(raw: unknown): RunAccount | null {
   return { provider, key: key.trim() }
 }
 
-/** The machine ids a run names, trimmed, each once; none — `[]`. */
-function machinesOf(raw: unknown): string[] {
-  if (raw === undefined || raw === null) return []
-  if (!Array.isArray(raw) || raw.some((each) => typeof each !== 'string')) throw fail('request.required', { field: 'machines' })
-  return [...new Set((raw as string[]).map((each) => each.trim()).filter((each) => each !== ''))]
+/** The choice of machines a run names; `undefined` — it names none, so does a list of blanks. */
+function machinesOf(raw: unknown): string[] | undefined {
+  if (raw === undefined || raw === null) return undefined
+  const choice = choiceOf(raw)
+  if (choice === null) throw fail('request.required', { field: 'machines' })
+  return choice.length === 0 && (raw as string[]).length > 0 ? undefined : choice
 }
 
 /**
- * A change of a run: the parts named, `null` to clear one; a profile by its id, `machines` by theirs — a tasks server
- * call's names resolved.
+ * A change of a run: the parts named, `null` to clear one; a profile by its id, `machines` as `MachineChoice` — a tasks
+ * server call's names resolved; an empty list of them is a choice too, any machine.
  */
 export type RunPatch = Partial<ProfileFields> & { profile?: string | null; account?: RunAccount | null; machines?: string[] | null }
 
@@ -125,16 +127,16 @@ export function patchedRun(current: TaskRun | undefined, patch: RunPatch, profil
 
 export function sameRun(one: TaskRun | null | undefined, other: TaskRun | null | undefined): boolean {
   const text = (run: TaskRun | null | undefined) => {
-    const { machines = [], ...rest } = runFields(run ?? taskRun({}))
-    return JSON.stringify([rest, [...machines].sort()])
+    const { machines, ...rest } = runFields(run ?? taskRun({}))
+    return JSON.stringify([rest, machines === undefined ? null : [...machines].sort()])
   }
   return text(one) === text(other)
 }
 
-/** The run's fields without its record's project and task, the machines only where there are some. */
+/** The run's fields without its record's project and task, the machines only where the task has its own choice. */
 export function runFields(run: TaskRun): TaskRun {
   const account = run.account == null ? null : { provider: run.account.provider, key: run.account.key }
-  return { profile: run.profile, account, ...profileFields(run), ...(run.machines !== undefined && run.machines.length > 0 && { machines: [...run.machines] }) }
+  return { profile: run.profile, account, ...profileFields(run), ...(run.machines !== undefined && { machines: [...run.machines] }) }
 }
 
 /** The effort as a session of the provider gets it: none where the provider does not take that level. */

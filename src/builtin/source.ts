@@ -84,6 +84,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
     // TrackerTask counts hours, the store minutes.
     estimate: task.estimate === null ? null : task.estimate / 60,
     ...(task.component === null ? {} : { component: task.component }),
+    ...(task.componentMachines === undefined ? {} : { componentMachines: task.componentMachines }),
   })
   const refs = async (keys: TaskKey[]): Promise<TaskRef[]> => {
     const found: TaskRef[] = []

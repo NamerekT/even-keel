@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
+import { fits, systemOfEntry, type MachineChoice } from '../../../src/machine/choice.js'
+import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { entryName, listedMachines, systemsOf } from '../machineChoice.js'
 import { PencilIcon } from '../ui/icons.js'
+import { MachineMark, SystemMark } from '../ui/MachineIcon.js'
+import { Tipped } from '../ui/Tipped.js'
 import { ComponentEditor, ComponentRemoval, type ComponentRow } from './ComponentDialogs.js'
 import { keepRows, useKeptRows } from './keptRows.js'
 import { LABELS_ROUTE } from './LabelList.js'
@@ -31,11 +36,13 @@ export function useEarlyRows(project: string, on: boolean): void {
 
 /**
  * "Components" of the built-in tracker's window (BTN-1288): the project's components by name with their task counts. A
- * row opens its editor; the chain does not read them, a person sorts tasks by them on the card.
+ * row opens its editor. The chain reads only their machines (BTN-2512), a column of a project with several.
  */
 export function ComponentList({ project }: { project: string }) {
   const { rows, failure, load } = useKeptRows<ComponentRow>(ROUTE, project)
   const [open, setOpen] = useState<Open>(null)
+  const { state } = useLive()
+  const placed = state !== null && (listedMachines(state, project).length > 1 || rows?.some((row) => row.machines.length > 0) === true)
 
   const done = () => {
     setOpen(null)
@@ -57,10 +64,11 @@ export function ComponentList({ project }: { project: string }) {
       {rows === null && failure === null && <p className="placeholder">{t.components.loading}</p>}
       {rows !== null && rows.length === 0 && <p className="placeholder">{t.components.empty}</p>}
       {rows !== null && rows.length > 0 && (
-        <div className="component-list__table">
+        <div className={placed ? 'component-list__table component-list__table--placed' : 'component-list__table'}>
           <div className="component-list__head" aria-hidden="true">
             <span>{t.components.name}</span>
             <span className="component-list__description">{t.components.description}</span>
+            {placed && <span className="component-list__machines">{t.components.machines}</span>}
             <span className="component-list__count">{t.components.open}</span>
             <span className="component-list__count">{t.components.total}</span>
             <span />
@@ -76,6 +84,7 @@ export function ComponentList({ project }: { project: string }) {
                       {row.total === 0 && <span className="tag">{t.components.fresh}</span>}
                     </span>
                     <span className="component-list__description">{line === '' ? <span className="component-list__none">{t.components.none}</span> : line}</span>
+                    {placed && <Machines state={state} project={project} choice={row.machines} />}
                     <span className="component-list__count component-list__count--open">{count(row.open)}</span>
                     <span className="component-list__count">{count(row.total)}</span>
                     <span className="component-list__pencil" aria-hidden="true">
@@ -102,5 +111,33 @@ export function ComponentList({ project }: { project: string }) {
         <ComponentRemoval project={project} row={open.row} others={(rows ?? []).filter((each) => each.id !== open.row.id)} onDone={done} onClose={() => setOpen(null)} />
       )}
     </Section>
+  )
+}
+
+/** Where a component's tasks run in one line: the first machine or system, "+N" for the rest, "none here" where the project has none of them. */
+function Machines({ state, project, choice }: { state: EvenKeelState; project: string; choice: MachineChoice }) {
+  const words = t.machines.choice
+  const [first, ...rest] = choice
+  if (first === undefined) return <span className="component-list__machines component-list__none">{words.any}</span>
+  const system = systemOfEntry(first)
+  const name = entryName(state, first)
+  const listed = listedMachines(state, project)
+  return (
+    <span className="component-list__machines">
+      {system === undefined ? <MachineMark id={first} size={18} /> : <SystemMark system={system} size={18} />}
+      <span className="component-list__machine" title={name}>
+        {name}
+      </span>
+      {rest.length > 0 && (
+        <Tipped tip={rest.map((entry) => entryName(state, entry)).join(', ')} inline>
+          <span className="tag">+{rest.length}</span>
+        </Tipped>
+      )}
+      {!listed.some((id) => fits(choice, id, systemsOf(state))) && (
+        <Tipped tip={words.noneHereTip} inline>
+          <span className="chip component-list__missing">{words.noneHere}</span>
+        </Tipped>
+      )}
+    </span>
   )
 }

@@ -118,3 +118,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### Reports of a day and a week
 
 - **Step 106** (BTN-2430, [`docs/reports.md`](../reports.md)): six new tables, empty at the update — `report_tasks`, `work_spans`, `limit_samples`, `limit_waits`, `reports`, `report_marks`. Nothing is filled in for the time before: the reports are off until a person turns them on, and the records start with the update. Sample `database-v106/`. Test `database-reports.test.ts`.
+
+### Machines by system and by component
+
+- **Step 107** (BTN-2512, [`docs/machines/pins.md`](../machines/pins.md)): `builtin_components.machines`, a JSON list of machine ids and systems (`os:windows`), null on every component at the update — any machine. `task_runs.machines` keeps its column: `null` is "no choice", and `[]`, never written before, is the task's own "any". Sample `database-v107/`. Test `database-component-machines.test.ts`.

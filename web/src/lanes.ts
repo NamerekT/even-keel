@@ -1,6 +1,8 @@
 import type { ActiveChain } from '../../src/chain/dispatcher.js'
 import type { TaskSession } from '../../src/chain/launches.js'
+import { systemOfEntry, type MachineChoice, type System } from '../../src/machine/choice.js'
 import type { ActiveChainView, EvenKeelState } from '../../src/state.js'
+import { entryName } from './machineChoice.js'
 
 /** The project's lanes (BTN-993): its active chains, the head first. */
 export function lanesOf(chain: EvenKeelState['chain'], project: string): ActiveChainView[] {
@@ -17,6 +19,8 @@ export interface TaskMachine {
   id: string
   name: string
   color?: string
+  /** No machine but any of this system (`pinnedMachines`): it has a sign and no page. */
+  system?: System
 }
 
 /**
@@ -36,14 +40,14 @@ export function taskMachines(state: Pick<EvenKeelState, 'machineNames' | 'machin
 }
 
 /**
- * The machines a task's run pins it to (BTN-1623), as `taskMachines` names them: what its block shows before it ran
- * anywhere. `undefined` — not pinned, or the hub has one machine.
+ * The machines and systems a task may run on (BTN-1623, BTN-2512), as `taskMachines` names them: what its block shows
+ * before it ran anywhere. `undefined` — anywhere, or the hub has one machine.
  */
-export function pinnedMachines(state: Pick<EvenKeelState, 'machineNames' | 'machineColors'>, pins: readonly string[] | undefined): TaskMachine[] | undefined {
-  const names = state.machineNames
-  if (names === undefined || Object.keys(names).length < 2 || pins === undefined || pins.length === 0) return undefined
-  return pins.map((id) => {
+export function pinnedMachines(state: Pick<EvenKeelState, 'machineNames' | 'machineColors'>, choice: MachineChoice): TaskMachine[] | undefined {
+  if (Object.keys(state.machineNames ?? {}).length < 2 || choice.length === 0) return undefined
+  return choice.map((id) => {
+    const system = systemOfEntry(id)
     const color = state.machineColors?.[id]
-    return { id, name: names[id] ?? id, ...(color !== undefined && { color }) }
+    return { id, name: entryName(state, id), ...(color !== undefined && { color }), ...(system !== undefined && { system }) }
   })
 }

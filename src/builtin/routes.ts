@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http'
+import { choiceOf } from '../machine/choice.js'
 import { fail } from '../notice/notice.js'
 import type { ServerDeps } from '../server.js'
 import { labelList, numberOf, projectOf, taskOf, textOf } from '../server-request.js'
@@ -51,6 +52,7 @@ export const BUILTIN_QUERIES: Record<string, Query> = {
     control(deps).saveComponent(projectOf(body), nullableText(body.id ?? null, 'id'), {
       name: textOf(body.name, 'name'),
       description: textOf(body.description ?? '', 'description'),
+      ...(body.machines === undefined ? {} : { machines: machinesOf(body.machines) }),
     }),
   'builtin/component/delete': async (deps, body) => {
     await control(deps).removeComponent(projectOf(body), textOf(body.id, 'id'), nullableText(body.to ?? null, 'to'))
@@ -208,6 +210,12 @@ function priorityOf(raw: unknown, field: string): TaskPriority {
 
 function nullableText(raw: unknown, field: string): string | null {
   return raw === null ? null : textOf(raw, field)
+}
+
+function machinesOf(raw: unknown): string[] {
+  const choice = choiceOf(raw)
+  if (choice === null) throw fail('request.required', { field: 'machines' })
+  return choice
 }
 
 function dateOf(raw: unknown): number | null {

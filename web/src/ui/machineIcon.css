@@ -67,3 +67,8 @@
   flex: none;
   white-space: pre;
 }
+
+/* A comma stands right after the name. */
+.machine-tag__between--comma {
+  margin-left: calc(-1 * var(--space-4));
+}

@@ -51,7 +51,20 @@ describe('a pinned task waiting for its machines (BTN-1807)', () => {
     expect(tag.classList.contains('machine-tag--offline')).toBe(true)
   })
 
-  it.each(['gone', 'elsewhere'] as const)('keeps %s a button that opens the card', async (why) => {
+  it('names a system without a page of its own, and the component it comes from (BTN-2512)', async () => {
+    const host = await draw(createElement(MachineTag, { machines: [{ id: 'os:windows', name: 'any Windows', system: 'windows' as const }, ...laptop], pinned: true, from: 'Desktop app' }))
+    expect([...host.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Laptop'])
+    const title = host.querySelector<HTMLElement>('.machine-tag')!.title
+    expect(title).toContain('any Windows, Laptop')
+    expect(title).toContain(t.chain.machinesFrom('Desktop app'))
+  })
+
+  it('says which system no machine of the project has', async () => {
+    const host = await draw(createElement(PinWaitChip, { wait: { why: 'none', machines: ['Windows', 'macOS'] }, onOpen: () => {} }))
+    expect(host.querySelector('button.block__pin')!.textContent).toBe(t.chain.pinWait.none(`Windows${t.machines.choice.or}macOS`))
+  })
+
+  it.each(['gone', 'elsewhere', 'none'] as const)('keeps %s a button that opens the card', async (why) => {
     const opened = vi.fn()
     const host = await draw(createElement(PinWaitChip, { wait: wait(why), onOpen: opened }))
     const button = host.querySelector<HTMLButtonElement>('button.block__pin')

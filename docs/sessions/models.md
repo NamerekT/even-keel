@@ -44,7 +44,7 @@ The page and the tasks server go through one control, `LaunchProfilesControl`:
 
 ### The run of a task (BTN-983, `src/sessions/runs.ts`)
 
-A task's run is Even Keel's own record, not the tracker's: a launch profile, an account, and the machines it is pinned to (`machines`, BTN-1623, `docs/machines/pool.md`, "A task pinned to machines"), by project id and task in the table `task_runs` (`docs/storage.md`), kept in memory by `TaskRuns` and written behind by `runs-store.ts`. Each part may be empty, "as the project says"; nothing set is no record.
+A task's run is Even Keel's own record, not the tracker's: a launch profile, an account, and where it runs (`machines`, BTN-1623, `docs/machines/pins.md`), by project id and task in the table `task_runs` (`docs/storage.md`), kept in memory by `TaskRuns` and written behind by `runs-store.ts`. Each part may be empty, "as the project says"; nothing set is no record.
 
 - **The profile** is a named one by its id, or an unnamed one: the profile's fields in the run itself, "Own setup" on the card, for this task only. A field changed on a task with a named profile makes an unnamed copy of it (`patchedRun`); a change of the provider drops the model, the window and the prompt the change does not name.
 - **What the project says already is not kept** (`keptRun`), so a later change of the project reaches the task. Where the run ends up on another agent than its account's and the change named no account, that agent's shared or project account goes into the run with it.

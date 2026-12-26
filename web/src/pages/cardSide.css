@@ -187,6 +187,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
+  min-width: 0;
 }
 
 .task-card__run-title .inherit {
@@ -199,37 +200,22 @@
 .task-card__run-part {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-8);
   min-width: 0;
 }
 
-/* The machines a task is pinned to (BTN-1623): a fieldset with no box of its own, a row a machine. */
-.task-card__machines {
-  margin: 0;
-  padding: 0;
-  border: 0;
+.task-card__run-part .task-card__run-label {
+  flex: none;
 }
 
-.task-card__machines legend {
-  padding: 0;
-  margin-bottom: var(--space-4);
-}
-
-.task-card__machine {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  min-height: 24px;
-  min-width: 0;
-  font-size: var(--text-14);
-  cursor: pointer;
-}
-
-.task-card__machine-name {
+/* The component a choice of machines is from (BTN-2512): its name may be long, the whole of it in the tip. */
+.task-card__run-part .task-card__run-title > span.inherit {
+  display: block;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  line-height: 18px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .task-card__run-state {

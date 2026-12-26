@@ -6,6 +6,18 @@ import type { ChainContext } from './chain.js'
 import { wireMachine } from './machine-chain.js'
 import type { MachineContext } from './machine-context.js'
 
+/** A project's two machines of different systems, neither the hub's own. */
+const machineLink = {
+  own: () => 'm0',
+  network: {
+    names: () => ({ m1: 'Workstation', m2: 'home-server' }),
+    kinds: () => ({ m1: { platform: 'win32' }, m2: { platform: 'linux' } }),
+    listedOf: () => ['m1', 'm2'],
+    poolOf: () => ['m1', 'm2'],
+    live: () => ['m0', 'm1', 'm2'],
+  },
+}
+
 describe('a brief carried from the hub', () => {
   it('reads the task on the hub without adding it to the machine cache', async () => {
     const task = { title: 'Example', description: 'Task text' }
@@ -19,6 +31,7 @@ describe('a brief carried from the hub', () => {
       packages: { bringsServer: () => false },
       linkOf: () => ({ run: async (call: (tracker: { brief: typeof read }) => unknown) => call({ brief: read }) }),
       intake: { outsider: () => false },
+      machineLink,
     } as unknown as ChainContext
     const hub = wireBriefed(ctx)
     const sent = await hub.prepare('ABC-1', 'p1')
@@ -44,6 +57,7 @@ describe('a brief carried from the hub', () => {
       packages: { bringsServer: (_project: string, server: string) => memory && server === 'memory' },
       memory: { index },
       intake: { outsider: () => false },
+      machineLink,
     }) as unknown as ChainContext
     const sent = await wireBriefed(ctx(true)).prepare('ABC-1', 'p1')
     expect(index).toHaveBeenCalledExactlyOnceWith('p1')
@@ -73,6 +87,7 @@ describe('a brief carried from the hub', () => {
       briefOn: () => false,
       packages: { bringsServer: () => false },
       intake: { outsider: (project: string, task: string) => project === 'p1' && task === 'ABC-1' && outsider },
+      machineLink,
     } as unknown as ChainContext
     const hub = wireBriefed(ctx)
     expect((await hub.prepare('ABC-1', 'p1')).own).toBe(true)

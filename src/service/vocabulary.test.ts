@@ -30,6 +30,13 @@ describe('promptTrackers', () => {
     ])
   })
 
+  it('names the machines after the trackers, and not alone when no tracker was read (BTN-2512)', async () => {
+    const machines = 'machines: Desk-PC (Windows), home-server (Linux)'
+    const trackers = await promptTrackers(context(), 'p1')
+    expect(promptLines(trackers, 'BTN', machines)).toEqual([...promptLines(trackers, 'BTN'), machines])
+    expect(promptLines([], 'BTN', machines)).toEqual([])
+  })
+
   it('offers new labels only where the project allows them and the tracker can make one (BTN-2279)', async () => {
     const offers = async (createLabel: boolean, allowed: boolean) => {
       const tracker = { vocabulary: async () => VOCABULARY, editor: createLabel ? { createLabel: async () => '' } : {} } as unknown as Tracker

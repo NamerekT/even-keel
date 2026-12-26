@@ -336,8 +336,11 @@ export const chainRU = {
     interruptedTitle: 'Main покраснел: сессия этой задачи остановлена и продолжит, когда main починят',
     machinesTitle: 'Машины, на которых шла задача; последняя — где она сейчас',
     machinesPinned: 'Эту задачу берут только эти машины',
+    machinesFrom: (component: string) => `От компонента ${component}`,
     pinWait: {
       gone: (machines: string) => `${machines} нет`,
+      none: (systems: string) => `нет машины с ${systems}`,
+      noneTip: (systems: string) => `В пуле проекта нет машины с ${systems}: задача ждёт её, цепочка идёт дальше по другим. Откройте карточку, чтобы сменить машины.`,
       elsewhere: 'на другой машине',
       busy: 'Сейчас занята другой задачей: эта ждёт, цепочка идёт дальше по другим.',
       offline: 'Не на связи: задача ждёт её, цепочка идёт дальше по другим.',

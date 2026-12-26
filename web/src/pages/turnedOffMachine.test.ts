@@ -62,7 +62,7 @@ async function draw(source: LiveSource, element: ReactElement): Promise<HTMLElem
 }
 
 describe("the card's machines (BTN-2424)", () => {
-  const rows = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('.task-card__machine')]
+  const rows = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('.machine-picker__machine')]
   const Launch = ({ task }: { task: string }) => createElement(TaskRunPick, { task, launch: useRunSaver('ABC', task, () => {}) })
   const card = (source: LiveSource, task: string) => draw(source, createElement(Launch, { task }))
 
@@ -81,7 +81,7 @@ describe("the card's machines (BTN-2424)", () => {
     const { source, become } = bench()
     await become(() => ({ pools: { ABC: ['machine-1'] }, projectMachines: { ABC: ['machine-1', MINI] }, runs: {} }))
     const host = await card(source, 'ABC-6')
-    expect(rows(host).map((row) => row.querySelector('.tag')?.textContent ?? null)).toEqual([null, null, t.card.run.turnedOff])
+    expect(rows(host).map((row) => row.querySelector('.tag')?.textContent ?? null)).toEqual([null, t.card.run.turnedOff])
   })
 
   it('keeps "not in the pool" for a pinned machine that is no longer in the project', async () => {

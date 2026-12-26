@@ -108,9 +108,15 @@ export interface PromptTracker {
 
 /**
  * The lines of a session's prompt about its project's trackers: the roles line and the labels of the task's tracker, and,
- * with feeds, the list of the trackers and the same of each other one, its roles line short. Empty — nothing was read.
+ * with feeds, the list of the trackers and the same of each other one, its roles line short; `machines` (`machinesLine`)
+ * goes last. Empty — nothing was read.
  */
-export function promptLines(trackers: PromptTracker[], own: string): string[] {
+export function promptLines(trackers: PromptTracker[], own: string, machines: string | null = null): string[] {
+  const lines = trackerLines(trackers, own)
+  return lines.length === 0 || machines === null ? lines : [...lines, machines]
+}
+
+function trackerLines(trackers: PromptTracker[], own: string): string[] {
   const mine = trackers.find((each) => each.prefix === own)
   const labels = (terms: TrackerTerms, prefix = '') => {
     const line = labelsLine(terms)

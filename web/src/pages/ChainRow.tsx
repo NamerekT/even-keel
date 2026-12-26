@@ -213,7 +213,7 @@ function BlockRow(props: BlockProps) {
         )}
       </div>
       {narrow && (
-        <BlockTail run={block.run} machines={block.machines} pinned={block.pinned === true} wait={tagWait(block.pinWait)} links={links} onCard={onCard}>
+        <BlockTail run={block.run} machines={block.machines} pinned={block.pinned === true} pinnedBy={block.pinnedBy} wait={tagWait(block.pinWait)} links={links} onCard={onCard}>
           {readyButton ?? unreadyButton}
         </BlockTail>
       )}
@@ -226,7 +226,7 @@ function BlockRow(props: BlockProps) {
       {field}
       <div className="block__side">
         {block.subtasks !== undefined && <SubtasksChip family={block.id} subtasks={block.subtasks} />}
-        {!narrow && block.machines !== undefined && <MachineTag machines={block.machines} pinned={block.pinned === true} wait={tagWait(block.pinWait)} />}
+        {!narrow && block.machines !== undefined && <MachineTag machines={block.machines} pinned={block.pinned === true} from={block.pinnedBy} wait={tagWait(block.pinWait)} />}
         {!narrow && block.run !== null && <RunLabelTag run={block.run} />}
         {block.pinWait !== undefined && <PinWaitChip wait={block.pinWait} onOpen={() => onCard(block.id)} />}
         {block.skipped && <span className="chip">{t.chain.skipped}</span>}

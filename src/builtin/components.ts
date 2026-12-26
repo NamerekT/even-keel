@@ -6,12 +6,14 @@ import { lineDiff } from './diff.js'
 import { logComponent, logTask, type Writer } from './history-log.js'
 import { builtinStatus } from './model.js'
 
-/** A component of a built-in project (BTN-1288): what part of it a task is about. The chain never reads it. */
+/** A component of a built-in project (BTN-1288): what part of it a task is about. The chain reads only its machines. */
 export interface BuiltinComponent {
   id: string
   name: string
   /** Markdown; empty — none. */
   description: string
+  /** Where its tasks run (BTN-2512, `MachineChoice`): Even Keel's own setting, neither copied to another tracker nor in the history; empty — anywhere. */
+  machines: string[]
   createdAt: string
   /** Its tasks not closed yet, and all of them. */
   open: number
@@ -21,6 +23,8 @@ export interface BuiltinComponent {
 export interface ComponentFields {
   name: string
   description: string
+  /** Absent — they stay as they are. */
+  machines?: string[]
 }
 
 /** When and by whom a write is made: every change of it goes into the history so. */
@@ -31,8 +35,8 @@ export interface Stamp {
 
 /** The project's components by name, ignoring case. */
 export async function listComponents(db: Db, project: string): Promise<BuiltinComponent[]> {
-  const { rows } = await db.query<{ id: string; name: string; description: string; created_at: string }>(
-    'select id, name, description, created_at from builtin_components where project_id = $1 order by lower(name), id',
+  const { rows } = await db.query<{ id: string; name: string; description: string; machines: string | null; created_at: string }>(
+    'select id, name, description, machines, created_at from builtin_components where project_id = $1 order by lower(name), id',
     [project],
   )
   const { rows: tasks } = await db.query<{ component_id: string; status: string; count: number }>(
@@ -44,23 +48,26 @@ export async function listComponents(db: Db, project: string): Promise<BuiltinCo
     const mine = tasks.filter((each) => each.component_id === row.id)
     const sum = (list: typeof mine) => list.reduce((total, each) => total + each.count, 0)
     const open = mine.filter((each) => isOpen(builtinStatus(each.status) ?? { name: each.status, category: 'UnStarted' }))
-    return { id: row.id, name: row.name, description: row.description, createdAt: row.created_at, open: sum(open), total: sum(mine) }
+    const machines = row.machines === null ? [] : (JSON.parse(row.machines) as string[])
+    return { id: row.id, name: row.name, description: row.description, machines, createdAt: row.created_at, open: sum(open), total: sum(mine) }
   })
 }
 
-/** Creates the component (`id` `null`) or changes its name and description; returns its id. */
+/** Creates the component (`id` `null`) or changes its name, description and machines; returns its id. */
 export async function saveComponent(tx: Tx, stamp: Stamp, project: string, id: string | null, fields: ComponentFields): Promise<string> {
   const name = nameOf(fields.name)
   const { rows: same } = await tx.query<{ id: string }>('select id from builtin_components where project_id = $1 and lower(name) = lower($2)', [project, name])
   if (same.some((each) => each.id !== id)) throw fail('builtin.componentTaken', { name })
+  const machines = fields.machines === undefined || fields.machines.length === 0 ? null : JSON.stringify(fields.machines)
   if (id === null) {
     const made = randomUUID()
-    await tx.query('insert into builtin_components (id, project_id, name, description, created_at) values ($1, $2, $3, $4, $5)', [made, project, name, fields.description, stamp.at])
+    await tx.query('insert into builtin_components (id, project_id, name, description, machines, created_at) values ($1, $2, $3, $4, $5, $6)', [made, project, name, fields.description, machines, stamp.at])
     await logComponent(tx, stamp.at, stamp.writer, project, made, { field: 'created', from: null, to: name })
     return made
   }
   const was = await rowOf(tx, project, id)
   await tx.query('update builtin_components set name = $2, description = $3 where id = $1', [id, name, fields.description])
+  if (fields.machines !== undefined) await tx.query('update builtin_components set machines = $2 where id = $1', [id, machines])
   if (was.name !== name) await logComponent(tx, stamp.at, stamp.writer, project, id, { field: 'name', from: was.name, to: name })
   if (was.description !== fields.description) {
     await logComponent(tx, stamp.at, stamp.writer, project, id, { field: 'description', from: null, to: JSON.stringify(lineDiff(was.description, fields.description)) })

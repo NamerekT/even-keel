@@ -23,7 +23,9 @@ import { isOpen, type Task } from '../tracker/model.js'
 import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
 import type { SessionReads } from '../machine/page.js'
+import { placeOf } from '../machine/choice.js'
 import { pinnable, pinWaits, projectMachines } from '../machine/pins.js'
+import { hubSystems } from './task-place.js'
 import { queueWaits } from '../machine/queue-wait.js'
 import type { HostingContext } from './hosting.js'
 import { inContainer } from '../locations.js'
@@ -215,10 +217,13 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     })),
     pinWaits: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {
       const runs = ctx.runsOfProject(project)
-      const open = (ctx.tasksByProject.get(project) ?? []).filter((task) => (runs[task.id]?.machines?.length ?? 0) > 0)
-      if (open.length === 0) return []
-      const pins = Object.fromEntries(open.map((task) => [task.id, runs[task.id]!.machines!]))
-      const waits = pinWaits(project, pins, ctx.dispatcher.state, ctx.machineLink.machines)
+      const pins = Object.fromEntries((ctx.tasksByProject.get(project) ?? []).flatMap((task) => {
+        const { choice, own } = placeOf(runs[task.id], task)
+        // A closed task keeps its component and waits for nothing.
+        return choice.length === 0 || !isOpen(task.status) ? [] : [[task.id, { choice, inherited: !own }]]
+      }))
+      if (Object.keys(pins).length === 0) return []
+      const waits = pinWaits(project, pins, ctx.dispatcher.state, ctx.machineLink.machines, hubSystems(ctx.machineLink.network, ctx.machineLink.own()))
       return Object.keys(waits).length === 0 ? [] : [[project, waits]]
     })),
     jobs: stepJobs.view(),

@@ -21,6 +21,8 @@ export interface BuiltinTask extends TaskKey {
   milestone: BuiltinMilestone | null
   /** The component's name (BTN-1288); `null` — none. */
   component: string | null
+  /** Where the component's tasks run (BTN-2512, `MachineChoice`): Even Keel's own, not the task's data; absent — anywhere. */
+  componentMachines?: string[]
   /** The parent's number in the same project. */
   parent: number | null
   subtasks: number
@@ -131,7 +133,7 @@ export const fileOf = ({ width, height, ...row }: FileRow): BuiltinFile => ({
 export type BuiltinTaskHead = Omit<BuiltinTask, 'description'>
 
 type HeadRow = Omit<TaskRow, 'description' | 'milestone_id' | 'parent_id'> & {
-  estimate: number | null; milestone: string | null; milestone_date: number | null; component: string | null; parent: number | null; subtasks: number
+  estimate: number | null; milestone: string | null; milestone_date: number | null; component: string | null; component_machines: string | null; parent: number | null; subtasks: number
   status_at: string
 }
 
@@ -141,7 +143,7 @@ type LinkRow = { from_id: string; to_id: string; kind: RelationKind; from_projec
 
 const HEAD_SELECT = `select t.id, t.project_id, t.number, t.title, t.description_rev, t.status, t.priority, t.version,
             t.created_at, t.updated_at, t.estimate, m.name as milestone, m.date::float8 as milestone_date, k.name as component,
-            p.number as parent, (select count(*)::int from builtin_tasks c where c.parent_id = t.id) as subtasks, ${STATUS_AT} as status_at`
+            k.machines as component_machines, p.number as parent, (select count(*)::int from builtin_tasks c where c.parent_id = t.id) as subtasks, ${STATUS_AT} as status_at`
 const HEAD_JOINS = `left join builtin_milestones m on m.id = t.milestone_id
        left join builtin_components k on k.id = t.component_id
        left join builtin_tasks p on p.id = t.parent_id`
@@ -237,6 +239,7 @@ async function withRelations(db: Db, rows: readonly HeadRow[]): Promise<BuiltinT
       priority: priorityOf(row.priority),
       milestone: row.milestone === null ? null : { name: row.milestone, date: row.milestone_date },
       component: row.component,
+      ...(row.component_machines === null ? {} : { componentMachines: JSON.parse(row.component_machines) as string[] }),
       parent: row.parent,
       subtasks: row.subtasks,
       labels: (labelsOf.get(row.id) ?? []).map((label) => label.name),

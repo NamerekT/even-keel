@@ -34,7 +34,7 @@ import { EditRefused } from '../tracker/editor.js'
 import { runLabelText } from '../tracker/model.js'
 import { installed } from '../updates/watcher.js'
 import type { AccountsContext } from './accounts.js'
-import { projectMachines } from '../machine/pins.js'
+import { poolMachines } from './task-place.js'
 import { missingModelOf } from './missing-models.js'
 import { hubRunSettings } from './run-levels.js'
 import { unattendedGitOf } from './unattended-git.js'
@@ -213,11 +213,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
           return ctx.homes.list().map(({ agent, key }) => ({ provider: agent, key, name: accounts.find((each) => each.key === key)?.name ?? key }))
         },
         missingModel: (project, task, run) => missingModelOf(ctx, project, task, run),
-        poolMachines: (project) => {
-          const network = ctx.machineLink.network
-          const names = network.names()
-          return projectMachines(network.listedOf(project), network.poolOf(project), network.live(), ctx.machineLink.own()).map((id) => ({ id, name: names[id] ?? id }))
-        },
+        poolMachines: (project) => poolMachines(ctx, project),
         machineNames: () => ctx.machineLink.network.names(),
         refresh: (project) => ctx.refreshProject(project),
         attachmentLimit: () => ctx.configStore.current.attachmentLimit * 1024 * 1024,

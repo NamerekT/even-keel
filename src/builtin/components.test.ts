@@ -32,7 +32,7 @@ describe('the components of the built-in tracker (BTN-1288)', () => {
     await store.create({ project: ABC, title: 'One', component: 'ui' })
     await store.create({ project: ABC, title: 'Two', component: 'UI', status: 'Done' })
     await store.create({ project: ABC, title: 'Three' })
-    expect(await store.components(ABC)).toEqual([
+    expect(await store.components(ABC)).toMatchObject([
       { id: expect.any(String), name: 'server', description: '', createdAt: '2026-11-19T10:00:00.000Z', open: 0, total: 0 },
       { id: ui, name: 'UI', description: 'The page', createdAt: '2026-11-19T10:00:00.000Z', open: 1, total: 2 },
     ])
@@ -50,6 +50,23 @@ describe('the components of the built-in tracker (BTN-1288)', () => {
     expect(await codeOf(store.saveComponent(XYZ, ui, { name: 'Web', description: '' }))).toBe('builtin.noComponent')
     await store.saveComponent(ABC, ui, { name: 'ui', description: '' })
     expect((await store.components(ABC)).map((each) => each.name)).toEqual(['Server', 'ui'])
+  })
+
+  it('keeps where the tasks of a component run: they follow a change, a move to another component and its deletion (BTN-2512)', async () => {
+    const app = await store.saveComponent(ABC, null, { name: 'App', description: '', machines: ['os:windows'] })
+    const web = await store.saveComponent(ABC, null, { name: 'Web', description: '', machines: ['pc-1'] })
+    await store.create({ project: ABC, title: 'One', component: 'App' })
+    const machines = async () => (await store.get(abc(1)))?.componentMachines
+    expect(await machines()).toEqual(['os:windows'])
+    await store.saveComponent(ABC, app, { name: 'App', description: 'Sent by a page that knows no machines' })
+    expect(await machines()).toEqual(['os:windows'])
+    await store.saveComponent(ABC, app, { name: 'App', description: '', machines: ['os:linux', 'pc-1'] })
+    expect(await machines()).toEqual(['os:linux', 'pc-1'])
+    await store.removeComponent(ABC, app, web)
+    expect(await machines()).toEqual(['pc-1'])
+    await store.saveComponent(ABC, web, { name: 'Web', description: '', machines: [] })
+    expect(await machines()).toBeUndefined()
+    expect((await store.components(ABC)).map((each) => each.machines)).toEqual([[]])
   })
 
   it('renames a component: its tasks carry the new name, their history keeps the old one', async () => {

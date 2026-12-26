@@ -42,9 +42,9 @@ One task can run on something else: pick it under **Launch** on the task's card.
 
 - **As the project** leaves both to the project; picking just another account keeps the project's profile.
 - **Own setup for the task…** opens the same window without a name: a model, an effort, a window or a prompt for this task alone.
-- In a project with several [machines](hub-machine.md#projects-and-tasks-on-machines), **Machines** under it pins the task to the ones ticked.
+- In a project with several [machines](hub-machine.md#projects-and-tasks-on-machines), **Machines** under it says where the task runs: any of them, a system or the ones ticked.
 
-![Launch on a task card: the launch profile with its account, and the project's machines with any machine ticked, one of them turned off](images/task-card-runs-on.webp)
+![Launch on a task card: the launch profile with its account, and under Machines the buttons of the systems with "any" picked and the project's machines, one of them turned off](images/task-card-runs-on.webp)
 
 For a task with a session at work, the card says that the change takes effect from its next session. A session that files tasks through the tasks server can set the run too.
 
