@@ -48,6 +48,16 @@ The button in the address line holds every file the tabs of the chat have taken,
 - **The way out is closed**: nothing above the file's folder, no hidden file or folder, no link that leads out, no other method than GET and HEAD. The token is in the host's name, so another page neither guesses nor reads it (`no-referrer`, `Cross-Origin-Resource-Policy: same-origin`). It is good while the session has a tab.
 - **For the person**: `POST /api/tab/open {session, file}` opens it in the tab that shows it already, or in a new one named by the file, and answers `{tab}`. It never downloads Chromium: without one the answer is `browser.noEngine` at once, and the page shows the file in a frame of its own, with a line that offers the package or names the `cause`; a browser that is late or did not start has a button there ([media.md](../web/session-panel/media.md#a-files-tile-and-tab)).
 
+## The reminder about a file only named
+
+A model skips a line in a skill, so a hook of the package (`plugins/browser/hooks/named-page.mjs`, BTN-2574) looks at the last message of each turn. An HTML file named there by its path and shown in no tab brings the session a reminder of `tab_open`, with the turn going on (`decision: block`). The person has read the answer by then, so the reminder says not to write it again. It is only a reminder: a session that thinks the file is not for the person ends the turn.
+
+- **The paths** (`named.mjs`): relative or whole, with either slash, spaces, quotes or as a link. A name counts only when the file is on the disk. Several files make one reminder.
+- **Which of them the session could show** Even Keel of the session's machine says, not the transcript, which every agent writes its own way: `POST /api/sessions/<id>/pages {files}` answers `{pages: [{path, file}]}` (`UnshownPages`, `src/browser/unshown.ts`). Left out are a file `tab_open` would refuse and one shown by a tab, on the machine or in the desktop app. A machine elsewhere answers it itself ([link-hooks.md](../machines/link-hooks.md)).
+- **It is silent** for a chain session (nobody watches its answer, and its folder goes after Done), a subagent, a turn that a `Stop` hook has already continued, and a file git tracks: that is the project's code. The same goes for a machine with no browser yet and an Even Keel or an app that does not answer.
+- **Once a file and session**: the paths told are in `even-keel-named-pages/<session>.json` of the system's temporary folder, written before the reminder.
+- **Agents**: Claude Code, Codex and Copilot run the plugin's hook. OpenCode does not: a turn of `opencode run` has no stop that could be continued, so there is no reminder there.
+
 ## Who may
 
 The routes go by the rule of the live picture (`sessionPlace`, `src/service/tab-place.ts`): a session Even Keel started, its task not closed. An upload and a choice are taken only from the device that opened the watch.
@@ -59,4 +69,4 @@ The routes go by the rule of the live picture (`sessionPlace`, `src/service/tab-
 
 ## Tests
 
-`files.test.ts` runs both ways on the real Chromium with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `folder.test.ts`, `session-files.test.ts` cover the paths. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.
+`files.test.ts` runs both ways on the real Chromium with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `folder.test.ts`, `session-files.test.ts` cover the paths. The reminder: `unshown.test.ts` and the tests in `plugins/browser/hooks/`. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.

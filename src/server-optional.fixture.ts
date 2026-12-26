@@ -53,6 +53,7 @@ export function optionalDeps(calls: unknown[][]): OptionalDeps {
     inboxWanted: () => false,
     inbox: call('inbox', false),
     testRun: call('testRun', Promise.resolve(null)),
+    unshownPages: call('unshownPages', Promise.resolve([])),
     usual: call('usual'),
     checks: call('checks'),
     leaks: all('leaks'),

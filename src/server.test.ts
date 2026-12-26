@@ -335,6 +335,15 @@ describe('Even Keel HTTP server', () => {
     expect((await post('chain-session', { command: 'npm test' })).status).toBe(400)
   })
 
+  it('answers the browser hook which of the named HTML files no tab shows, 400 without them (BTN-2574)', async () => {
+    const post = (id: string, body: unknown) => fetch(base + `/api/sessions/${id}/pages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const asked = await post('chat-session', { files: ['/work/a.html'] })
+    expect(asked.status).toBe(200)
+    expect(await asked.json()).toEqual({ pages: [{ path: '/work/a.html', file: 'a.html' }] })
+    expect(await (await post('other', { files: ['/work/a.html'] })).json()).toEqual({ pages: [] })
+    expect((await post('chat-session', {})).status).toBe(400)
+  })
+
   it("gives the standards hook the standards of a chain session, a project chat's rules alone and 404 for any other", async () => {
     const found = await fetch(base + '/api/sessions/chain-session/standards')
     expect(found.status).toBe(200)

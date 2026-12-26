@@ -25,6 +25,7 @@ import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projec
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
 import { DICTATION_SETUP_QUERIES, LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
 import { tabRoute } from './server-tab.js'
+import { namedFilesOf, type UnshownPage } from './browser/unshown.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
@@ -353,6 +354,21 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       return
     }
     sendJson(response, 200, { running })
+    return
+  }
+
+  const namedPages = /^\/api\/sessions\/([^/]+)\/pages$/.exec(path)
+  if (request.method === 'POST' && namedPages !== null) {
+    let pages: UnshownPage[]
+    try {
+      const files = namedFilesOf(await readJsonBody(request, MAX_BODY_BYTES))
+      if (files === undefined) throw fail('request.required', { field: 'files' })
+      pages = (await deps.unshownPages?.(decodeURIComponent(namedPages[1]!), files)) ?? []
+    } catch (error) {
+      sendFailure(response, error)
+      return
+    }
+    sendJson(response, 200, { pages })
     return
   }
 

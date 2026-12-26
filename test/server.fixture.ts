@@ -195,6 +195,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       calls.push(['testRun', id, ...asked])
       return { id: 'b1', since: '', others: false }
     },
+    unshownPages: async (id, files) => (id === 'chat-session' ? files.map((path) => ({ path, file: path.slice('/work/'.length) })) : []),
     mail: (id, event) => (id !== 'chain-session' ? undefined : Promise.resolve(event === 'PostToolUse' ? { message: `mail on ${event}`, ids: [2], finish: () => {} } : null)),
     tools: async (project) => (project === 'ABC' ? { project } : undefined),
     sharedRules: () => [{ file: 'comments.md', paths: ['**/*.ts'] }, { file: 'language.md', paths: [] }],

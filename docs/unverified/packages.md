@@ -116,3 +116,11 @@ To check, on the bench: download a file in a tab of the app and save it from a b
 The picking runs in an isolated world over a CDP session of the page (`own-world.ts`). Seen in a real Chromium by the tests. Not seen: the same calls through the app's bridge to Electron (`bridge.ts`), which forwards them to the page's debugger as it does those of the watching.
 
 To check: in an app of a build with BTN-2571, open a session's tab on a page with `const CSS = ''`, pick an element and an area. Both make a remark. If wrong, each press says the place could not be picked: open the page on the session's machine (`tab_open` with `where: machine`); the app's log says why.
+
+## The reminder about a file only named, in the app and on Copilot (BTN-2574)
+
+A session that only named an HTML file by its path is reminded that it can open it (`docs/browser/files.md`, "The reminder about a file only named"). Seen on Claude and Codex with the tab on the hub's own machine ([verified/packages.md](../verified/packages.md)). Assumed: the desktop app's `tab_list` shows a session's file under the address the machine gives it, so a file open there brings no reminder; Copilot continues a turn its `Stop` hook has blocked and gives the hook the last message; a machine elsewhere answers its own sessions.
+
+If wrong, the session is told once of a file the person already sees, or is never told on Copilot or on that machine.
+
+To check, on a bench with the app: a chat whose tabs stand in the app opens an HTML file and then answers with its path alone, and nothing follows. A chat on Copilot, and one on a machine elsewhere, asked for an HTML file and only its path: the tab opens by itself.

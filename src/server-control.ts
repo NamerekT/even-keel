@@ -28,8 +28,9 @@ import type { StateDbControl } from './service/state-db.js'
 import type { ProfilesControl } from './profiles/routes.js'
 import type { RepoBranches } from './projects/branch.js'
 import type { HeldRule, RuleFile, RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
+import type { UnshownPages } from './browser/unshown.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
-import type { CallIo, CallIoQuery } from './sessions/callIo.js'
+import type { CallIo,CallIoQuery } from './sessions/callIo.js'
 import type { Check } from './sessions/checks.js'
 import type { TestRunGuard } from './sessions/test-run-guard.js'
 import type { MailEvent } from './sessions/mail.js'
@@ -528,6 +529,8 @@ export interface ServerDeps {
    * would begin the same one beside it; `null` — none, not known for sure, or a session of another machine.
    */
   testRun?: TestRunGuard
+  /** For the `browser` package's hook (BTN-2574): of the files a chat's message names, those `tab_open` takes and no tab shows; empty for a session of another machine. */
+  unshownPages?: UnshownPages
   /**
    * For the merge hook: the project's check commands to run before the merge, empty — none, its main branch and its
    * standards (BTN-359); `undefined` for a session the chain did not start.

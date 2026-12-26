@@ -53,6 +53,7 @@ describe('BrowserRoad', () => {
       folder: () => folder,
       fileAddress: async (_, file) => `http://127.0.0.1:4000/x/${file}`,
       has: async (_, name) => here.has(name),
+      unshown: async (_, files) => files.filter((file) => !here.has(file)).map((file) => ({ path: `/work/${file}`, file, address: `http://token.localhost:4000/${file}` })),
       log: () => {},
     })
   })
@@ -264,6 +265,30 @@ describe('BrowserRoad', () => {
     expect(name).not.toBe('bill.pdf')
     expect(readFileSync(join(folder, '.temp', 'downloads', name), 'utf8')).toBe('new')
     expect(readFileSync(join(folder, '.temp', 'downloads', 'bill.pdf'), 'utf8')).toBe('mine')
+  })
+
+  describe('the files no tab shows (BTN-2574)', () => {
+    const unshown = async (...files: string[]) => (await road.unshown(SCOPE, files)).map(({ file }) => file)
+
+    it('leaves out those of a tab here, and asks the app only about the rest', async () => {
+      here.add('a.html')
+      expect(await unshown('a.html')).toEqual([])
+      expect(asked).toEqual([])
+      answers.push({ at: 'machine', why: 'away', tabs: [] })
+      expect(await road.unshown(SCOPE, ['a.html', 'b.htm'])).toEqual([{ path: '/work/b.htm', file: 'b.htm' }])
+      expect(asked).toMatchObject([{ want: 'known', scope: SCOPE, message: { params: { name: 'tab_list' } } }])
+    })
+
+    it('leaves out those of a tab in the app, by the whole address', async () => {
+      answers.push(inApp('data\nmain: http://token.localhost:4000/b.html#top "B"'))
+      expect(await unshown('b.html', 'b.htm')).toEqual(['b.htm'])
+    })
+
+    it('names none while the app cannot be asked', async () => {
+      expect(await unshown('b.html')).toEqual([])
+      answers.push({ at: 'lost', tabs: [] })
+      expect(await unshown('b.html')).toEqual([])
+    })
   })
 
   it('opens a page file in the app by the address this machine serves it at', async () => {

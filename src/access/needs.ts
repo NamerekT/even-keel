@@ -384,7 +384,7 @@ const ROUTES = [
   route('GET', /^downloads\/[^/]+$/, 'self'),
   route('GET', /^profiles\/oauth\/callback$/, 'hub.trackers'),
   route('GET', /^sessions\/[^/]+\/(checkpoint|note|check|standards)$/, 'hub.hooks'),
-  route('POST', /^sessions\/[^/]+\/(check|outsider|mail|inbox|permission|tests)$/, 'hub.hooks'),
+  route('POST', /^sessions\/[^/]+\/(check|outsider|mail|inbox|permission|tests|pages)$/, 'hub.hooks'),
   route('GET', /^projects\/[A-Z][A-Z0-9]*\/calibration$/, 'hub.hooks'),
   route('GET', /^sessions\/(?<session>[^/]+)(\/transcript|\/calls\/[^/]+|\/(images|shared)\/[^/]+\/\d+|\/files\/[^/]+)?$/, 'project.view', 'path', 'session'),
   route('GET', /^projects\/(?<project>[^/]+)\/(badge\.svg|tools|vocabulary)$/, 'project.view', 'path', 'project'),
