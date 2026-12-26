@@ -363,6 +363,7 @@ const POSTS: Record<string, Declared> = {
   'tab/open': ['project.work', 'session'],
   'tab/close': ['project.work', 'session'],
   'tab/engine': ['project.work', 'session'],
+  'tab/warm': ['project.work', 'session'],
   // They name a watch, which `tab/watch` gave to this device alone (`TabWatches`).
   'tab/input': ['self'],
   'tab/files': ['self'],

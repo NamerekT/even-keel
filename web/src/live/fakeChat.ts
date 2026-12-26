@@ -290,7 +290,7 @@ const SHARED_CODE = [
 
 const SHARED_PAGE = `<!doctype html><meta charset="utf-8"><title>Отчёт</title>
 <style>body{margin:0;font:16px system-ui;background:#f4f3ef;color:#1c1c1a}header{padding:48px;background:#2a78d6;color:#fff}h1{margin:0;font-size:44px}main{display:flex;flex-wrap:wrap;gap:24px;padding:48px}section{flex:1;min-width:160px;padding:24px;border-radius:12px;background:#fff}b{font-size:40px}</style>
-<header><h1>Отчёт о прогоне</h1></header><main><section><b>128</b><p>сценариев</p></section><section><b>3</b><p>упали</p></section><section><b id="n">0</b><p>нажатий</p><button>Нажми</button></section></main>
+<header><h1>Отчёт о прогоне</h1></header><main><section><b>128</b><p>сценариев</p></section><section><b>3</b><p>упали</p></section><section><b id="n">0</b><p>нажатий</p><button>Нажми</button></section></main><img src="chart.png" alt="chart.png" style="margin:0 48px">
 <script>let n=0;document.querySelector('button').onclick=()=>{document.querySelector('#n').textContent=++n}</script>`
 
 /** The files of `fakeShare` the page shows by their text, by their place in it. */

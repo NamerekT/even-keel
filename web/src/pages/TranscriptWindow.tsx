@@ -256,7 +256,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
   useOpenChat(tabHost === null || side.folded ? null : appChat(tabHost))
   const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded, commands)
-  const openFile = useOpenFile(side, tabHost)
+  const openFile = useOpenFile(side)
   const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])
   const paneled = side.shown && !narrow
   const taskPanel = useTaskPanelOpen(paneled)

@@ -102,9 +102,11 @@ export const tabWays = {
   move: (session: string, tab: string, app: string): Promise<unknown> => ask('/api/app/move', { session, tab, app }),
   /** Asks the session's machine for the browser; it comes in the background. */
   install: (session: string): Promise<unknown> => ask('/api/tab/engine', { session }),
+  /** Has the browser of the session's project started ahead of a file, where its machine has one (BTN-2476). */
+  warm: (session: string): Promise<unknown> => ask('/api/tab/warm', { session }),
 }
 
-/** Why a tab did not open, by its name, until the tab on the page shows it; of a file's tab, by its `ref`. */
+/** Why a tab did not open, by its name, until the tab on the page shows it. */
 const refusals = new Map<string, Notice>()
 
 const refusalKey = (session: string, name: string) => `${session} ${name}`

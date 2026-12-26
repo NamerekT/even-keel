@@ -108,7 +108,9 @@ A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video
 
 ## HTML files
 
-An HTML file from the chat opens in the session's browser, with what lies beside it; **Source** over it shows its code.
+An HTML file from the chat opens in the session's browser, with what lies beside it; **Source** over it shows its code. The tab is there as soon as you press the file.
+
+A browser that takes longer than 3 seconds to start does not keep you waiting: you see the file without it, and what lies beside the file is missing. A line over the page says so and has a button: **Browser is starting…** until it is ready, then **Open in the browser**, or **Did not start, retry**. The page does not change by itself while you read it. A file with everything inside has no such line.
 
 Where the session's machine has no browser, Even Keel shows the file closed off from everything: its scripts work, but only what is inside the file itself is drawn. A line over it says so:
 

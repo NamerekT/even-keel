@@ -25,7 +25,7 @@ Type an address under **Site** and press Enter: it opens in the session's own br
 
 **Files** lists what you and the session sent in this chat, the newest first, ten at a time: **‹** and **›** under the list go to the newer and the older ones. Press a file to open it in a tab. The page cannot show an archive, a table or a PDF: those have an arrow and are downloaded.
 
-You can also press the file's tile in the chat: a text, a log, code, markdown or an HTML page opens as a tab next to the feed. Above the file are the buttons to copy the text and to download it, and for markdown and HTML **Preview** and **Source**. Of a very large file only the start is shown; the download gives the whole. An HTML page opens in the session's browser, with the pictures and styles beside it; without a browser on that machine they are missing, and a line over the page offers to [turn it on](browser-tab.md#html-files).
+You can also press the file's tile in the chat: a text, a log, code, markdown or an HTML page opens as a tab next to the feed. Above the file are the buttons to copy the text and to download it, and for markdown and HTML **Preview** and **Source**. Of a very large file only the start is shown; the download gives the whole. An HTML page opens in the session's browser, with the pictures and styles beside it; without a browser on that machine they are missing, and a line over the page offers to [turn it on](browser-tab.md#html-files). A browser that is slow to start is not waited for: the line has a button to go to it.
 
 ## Replying to the text of a file
 

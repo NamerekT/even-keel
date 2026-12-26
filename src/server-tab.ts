@@ -18,6 +18,7 @@ export const TAB_DOWNLOAD = '/api/tab/download'
 export const TAB_OPEN = '/api/tab/open'
 export const TAB_CLOSE = '/api/tab/close'
 export const TAB_ENGINE = '/api/tab/engine'
+export const TAB_WARM = '/api/tab/warm'
 /** A pasted text of the longest kind `inputsOf` takes, every character of it escaped. */
 const MAX_INPUT_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BYTES = 64 * 1024
@@ -36,6 +37,8 @@ export interface TabRoutes {
   close(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine, in the background. */
   install(sessionId: string): Promise<void>
+  /** Starts the browser of the session's project ahead of a file the person may open (BTN-2476), in the background. */
+  warm(sessionId: string): Promise<void>
 }
 
 /** The page's end of a watched tab (BTN-2208, `docs/browser/live.md`): `false` — the request is not for it. */
@@ -55,7 +58,8 @@ export async function tabRoute(
   else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams)
   else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openTab(tabs, request, response, device)
   else if (request.method === 'POST' && url.pathname === TAB_CLOSE) await closeTab(tabs, request, response)
-  else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await installEngine(tabs, request, response)
+  else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await askEngine(request, response, (session) => tabs.install(session))
+  else if (request.method === 'POST' && url.pathname === TAB_WARM) await askEngine(request, response, (session) => tabs.warm(session))
   else return false
   return true
 }
@@ -215,9 +219,9 @@ async function closeTab(tabs: TabRoutes, request: IncomingMessage, response: Ser
   }
 }
 
-async function installEngine(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+async function askEngine(request: IncomingMessage, response: ServerResponse, ask: (sessionId: string) => Promise<void>): Promise<void> {
   try {
-    await tabs.install(textOf((await readJsonBody(request, MAX_JSON_BYTES)).session, 'session'))
+    await ask(textOf((await readJsonBody(request, MAX_JSON_BYTES)).session, 'session'))
     sendJson(response, 200, {})
   } catch (error) {
     sendFailure(response, error)

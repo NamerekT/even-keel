@@ -268,15 +268,9 @@ function MediaRow({ file, onOpen }: { file: StartFile; onOpen: () => void }) {
 
 function ChatFileRow({ file }: { file: ChatFile }) {
   const chat = useChatFiles()
-  const [opening, setOpening] = useState(false)
   if (fileKind(file.name) === 'other' || chat === null) return <DownloadRow file={file} />
-  const open = async () => {
-    setOpening(true)
-    await chat.open(file)
-    setOpening(false)
-  }
   return (
-    <button type="button" className="panel-start__file" title={file.path} disabled={opening} aria-busy={opening || undefined} onClick={() => void open()}>
+    <button type="button" className="panel-start__file" title={file.path} onClick={() => chat.open(file)}>
       <Face icon={<FileIcon />} name={file.name} />
     </button>
   )

@@ -26,9 +26,9 @@ export function loaderStep(phase: LoaderPhase, busy: boolean): { next: LoaderPha
   }
 }
 
-/** The loader's phase for `busy`; nothing was loading at the first render — `done` at once, with no loader. */
-export function useLoader(busy: boolean): LoaderPhase {
-  const [phase, setPhase] = useState<LoaderPhase>(busy ? 'in' : 'done')
+/** The loader's phase for `busy`; nothing was loading at the first render — `done` at once, with no loader. `goesOn` — the entrance is over already. */
+export function useLoader(busy: boolean, goesOn = false): LoaderPhase {
+  const [phase, setPhase] = useState<LoaderPhase>(busy ? (goesOn ? 'wait' : 'in') : 'done')
   const step = loaderStep(phase, busy)
   const next = step?.next ?? null
   const after = step?.after ?? 0

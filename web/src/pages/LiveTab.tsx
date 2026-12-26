@@ -20,6 +20,7 @@ import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { FileAskCard, SavedFiles } from './LiveFiles.js'
 import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile } from './FileTab.js'
 import type { FileLook } from './feedFiles.js'
+import { takesLoader } from './fileOpening.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
@@ -98,6 +99,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [page, setPage] = useState<PageState | null>(null)
   const [files, setFiles] = useState<FilesState | null>(null)
   const [seen, setSeen] = useState(app !== null)
+  const [goesOn] = useState(() => takesLoader(session, tab.ref))
   const [keys, setKeys] = useState(false)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   /** Why the tab did not open: nothing is watched until it does. */
@@ -279,7 +281,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     else void openAgain(url)
   }
 
-  let status: TabStatus = { is: seen ? 'ready' : 'loading' }
+  let status: TabStatus = seen ? { is: 'ready' } : { is: 'loading', goesOn }
   if ((opening && !waitsForEngine) || moving) status = { is: 'loading' }
   else if (over !== null) status = statusOf(over)
 

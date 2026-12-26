@@ -37,7 +37,7 @@ A session gives files of its folder to a page and gets those a page gives; a per
 
 - **It is a site of its own** (`SessionFiles`, `src/browser/session-files.ts`): a server on loopback gives the file's folder at `http://` and a random token, `.localhost` and the port. `file:` stays closed. The page keeps its own storage, and the files beside it work by relative links.
 - **The way out is closed**: nothing above the file's folder, no hidden file or folder, no link that leads out, no other method than GET and HEAD. The token is in the host's name, so another page neither guesses nor reads it (`no-referrer`, `Cross-Origin-Resource-Policy: same-origin`). It is good while the session has a tab.
-- **For the person**: `POST /api/tab/open {session, file}` opens it in the tab that shows it already, or in a new one named by the file, and answers `{tab}`. It never downloads Chromium: without one the answer is `browser.noEngine` at once, and the page shows the file in a frame of its own, with a line that offers the package or names the `cause` ([media.md](../web/session-panel/media.md#a-files-tile-and-tab)).
+- **For the person**: `POST /api/tab/open {session, file}` opens it in the tab that shows it already, or in a new one named by the file, and answers `{tab}`. It never downloads Chromium: without one the answer is `browser.noEngine` at once, and the page shows the file in a frame of its own, with a line that offers the package or names the `cause`; a browser that is late or did not start has a button there ([media.md](../web/session-panel/media.md#a-files-tile-and-tab)).
 
 ## Who may
 

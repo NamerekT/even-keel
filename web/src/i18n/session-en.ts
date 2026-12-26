@@ -253,6 +253,9 @@ export const sessionEn = {
       cut: (size: string | null) => `Only the start of the file is shown${size === null ? '' : `, its size is ${size}`}. Download it to see the whole.`,
       hint: {
         notLoaded: 'Pictures and styles beside the file are not loaded here.',
+        starting: 'Browser is starting…',
+        open: 'Open in the browser',
+        again: 'Did not start, retry',
         offer: "A browser on the session's machine shows the page whole.",
         retry: 'Retry',
         close: 'Close',

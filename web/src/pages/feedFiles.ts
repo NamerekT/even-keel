@@ -95,8 +95,8 @@ export const tabOfFile = (tabs: ChatTab[], file: Pick<ChatFile, 'ref'>): ChatTab
 export interface ChatFilesState {
   shared(share: Share, tool: string, index: number): ChatFile
   sent(path: string): ChatFile
-  /** Shows a file beside the chat, at a place among the tabs; it ends once its tab is there. */
-  open(file: ChatFile, at?: number): Promise<void>
+  /** Shows a file beside the chat, at a place among the tabs. */
+  open(file: ChatFile, at?: number): void
 }
 
 export const ChatFiles = createContext<ChatFilesState | null>(null)

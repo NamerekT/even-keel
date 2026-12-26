@@ -72,16 +72,15 @@ export function useTileDrag(frame: RefObject<HTMLElement | null>, panel: ChatPan
 
   // One value for the life of the window: the feed is not rendered anew for it.
   const lift = useMemo<TileLift>(() => {
-    const open = (carried: Carried, at?: number): Promise<void> | undefined => {
+    const open = (carried: Carried, at?: number): void => {
       const { panel, files } = now.current
       const place = at === undefined ? [] : ([at] as const)
-      if ('file' in carried) return files?.open(carried.file, ...place)
+      if ('file' in carried) return void files?.open(carried.file, ...place)
       panel.open(carried.tab, ...place)
       focusMedia(frame.current)
-      return undefined
     }
     return {
-      beside: (carried) => void open(carried),
+      beside: (carried) => open(carried),
       begin: (event, carried) => {
         const room = frame.current
         const pressed = event.currentTarget
@@ -130,14 +129,8 @@ export function useTileDrag(frame: RefObject<HTMLElement | null>, panel: ChatPan
           if (!dropped || target === null) return ghost.home()
           const { panel } = now.current
           if (target.side !== undefined && target.side !== panel.place.side) panel.setPlace({ ...panel.place, side: target.side })
-          const opening = open(carried, placeOf(target))
-          // The browser may take a second to open a page: the tile stays faded till its tab is there.
-          if (opening === undefined) ghost.remove()
-          else {
-            const lifted = ghost
-            lifted.hide()
-            opening.finally(lifted.remove).catch(() => {})
-          }
+          open(carried, placeOf(target))
+          ghost.remove()
         }
         const escape = (event: KeyboardEvent) => {
           if (event.key !== 'Escape') return

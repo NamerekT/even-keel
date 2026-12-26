@@ -289,6 +289,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       openTab: (tab, url, into) => ctx.packages.openTab(tab, url, into),
       closeTab: (tab) => ctx.packages.closeTab(tab),
       install: async () => ctx.packages.installBrowser(),
+      warm: async (project) => ctx.packages.warmBrowser(project),
       moveTab: (tab, app) => ctx.packages.moveTab(tab, app),
       tunnel: async (channel) => {
         if (deps.tunnels === undefined) throw new Error("the hub's own machine needs no channel to its localhost")

@@ -13,7 +13,7 @@ import { fileInside, NO_FOLDER, withFiles } from './folder.js'
 import { Gate, type GateTab, type TabOwner } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
-import { Launcher, pidOf } from './launch.js'
+import { Launcher, pidOf, StartClock } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import type { Cast, MirrorBatch } from './mirror-shape.js'
@@ -32,7 +32,7 @@ import { within } from './wait.js'
 import { watchPage } from './watch.js'
 
 export const TABS_EACH = 8
-/** A tab with no call for this long is closed. */
+/** A tab with no call for this long is closed, and a browser with no tab for this long. */
 export const IDLE_MS = 15 * 60_000
 const SWEEP_MS = 30_000
 /** A session missing from two looks in a row has ended: one look may fall into its restart. */
@@ -123,7 +123,7 @@ interface Running {
 
 /**
  * The browsers of this machine (BTN-2207, `docs/browser.md`): one headless Chromium a project, started by the first call
- * and closed when its last tab goes. The profile is the project's, a tab is seen only by the task or chat that opened it.
+ * or ahead of it (`warm`) and closed once it has stood without a tab. The profile is the project's, a tab is seen only by the task or chat that opened it.
  */
 export class Browsers {
   /** What waits for a person's yes in the tabs. */
@@ -138,6 +138,8 @@ export class Browsers {
   private readonly turns = new Map<string, Promise<unknown>>()
   private readonly calls = new Map<string, number>()
   private readonly missed = new Map<string, number>()
+  /** By project: when its browser was last at work, or asked to be ready. */
+  private readonly usedAt = new Map<string, number>()
   /** By project: the theme its tabs were last watched in (BTN-2441), for those nobody watches. */
   private readonly dark = new Map<string, boolean>()
   private timer: NodeJS.Timeout | undefined
@@ -162,6 +164,16 @@ export class Browsers {
 
   problem(): Notice | undefined {
     return this.engine.problem()
+  }
+
+  /**
+   * Starts the project's browser ahead of a file the person may open (BTN-2476), or keeps the one that runs. It brings no
+   * engine, and a failure is only in the log: the press that needs the browser tries again and tells.
+   */
+  warm(project: string): void {
+    if (this.stopped || !PROJECT.test(project) || this.engine.installed() === undefined || this.engine.problem() !== undefined) return
+    this.usedAt.set(project, this.now())
+    this.browserOf(project).catch(() => {})
   }
 
   async open(caller: Caller, name: string, url: string): Promise<string> {
@@ -465,12 +477,13 @@ export class Browsers {
     this.deps.log(`browser: ${project}: signed out everywhere`)
   }
 
-  /** Closes idle tabs and those of ended sessions, then the browsers with none left. */
+  /** Closes idle tabs and those of ended sessions, then the browsers that have stood without any for `IDLE_MS`. */
   async sweep(): Promise<void> {
     const live = this.deps.live()
     for (const [project, starting] of [...this.running]) {
       const browser = await starting.catch(() => undefined)
       if (browser === undefined) continue
+      if ([...browser.tabs.values()].some((tabs) => tabs.size > 0)) this.usedAt.set(project, this.now())
       for (const [owner, tabs] of [...browser.tabs]) {
         // A call that waits for a person is no sign of a session that lives.
         if (this.calls.has(`${project}/${owner}`) && ![...tabs.values()].some((tab) => tab.guard.held)) continue
@@ -484,7 +497,9 @@ export class Browsers {
       }
       const busy = [...this.calls.keys()].some((each) => each.startsWith(`${project}/`))
       if (busy || this.running.get(project) !== starting) continue
-      if (browser.tabs.size === 0) {
+      // The desktop app's own is no process to spare a start of.
+      const idle = this.deps.context === undefined ? IDLE_MS : 0
+      if (browser.tabs.size === 0 && this.now() - (this.usedAt.get(project) ?? 0) >= idle) {
         await this.end(project)
         continue
       }
@@ -579,6 +594,7 @@ export class Browsers {
       return await mine
     } finally {
       if (this.turns.get(key) === mine) this.turns.delete(key)
+      this.usedAt.set(caller.project, this.now())
       const left = this.calls.get(whose)! - 1
       if (left === 0) this.calls.delete(whose)
       else this.calls.set(whose, left)
@@ -619,7 +635,17 @@ export class Browsers {
     rmSync(this.filesOf(project), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     const downloadsPath = join(this.filesOf(project), 'downloads')
     mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
-    const context = given === undefined ? await this.launcher.launch(profile, executable, downloadsPath) : await given(project, downloadsPath)
+    const clock = new StartClock()
+    try {
+      return await this.startOn(project, { profile, executable, downloadsPath }, clock)
+    } finally {
+      clock.stop()
+    }
+  }
+
+  private async startOn(project: string, { profile, executable, downloadsPath }: { profile: string; executable: string; downloadsPath: string }, clock: StartClock): Promise<Running> {
+    const given = this.deps.context
+    const context = given === undefined ? await this.launcher.launch(project, { profile, executable, downloadsPath }, clock) : await given(project, downloadsPath)
     const { addresses, rules, asks, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
@@ -627,13 +653,17 @@ export class Browsers {
     try {
       const longest = this.deps.messageLimit ?? LIMITS.message
       if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
+      clock.step('downloads')
       downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
+      clock.step('gate')
       gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
+      this.deps.log(`browser: ${project}: it did not start: stopped at ${clock.at} after ${clock.told()}: ${reasonOf(error)}`)
       // A browser nobody watches opens nothing.
       await within(context.close().catch(() => {}), CLOSE_MS)
       throw error
     }
+    clock.step('cookies')
     const saved = given === undefined ? readCookies(join(profile, COOKIES_FILE)) : []
     if (saved.length > 0) await context.addCookies(saved).catch(() => this.deps.log(`browser: ${project}: the kept session cookies were not taken`))
     const pid = await pidOf(context)
@@ -649,7 +679,7 @@ export class Browsers {
       cookies: JSON.stringify(saved),
     }
     context.on('close', () => void this.closedItself(project, browser))
-    this.deps.log(`browser: ${project}: started${pid === undefined ? '' : `, pid ${pid}`}`)
+    this.deps.log(`browser: ${project}: started${pid === undefined ? '' : `, pid ${pid}`}, in ${clock.told()}`)
     return browser
   }
 

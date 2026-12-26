@@ -81,6 +81,7 @@ describe("the page's end of a watched tab", () => {
           if (session !== 's1') throw fail('browser.noSession', {})
           own.opened.push([session])
         },
+        warm: async (session) => void own.opened.push([session, 'warm']),
       },
     })
   })
@@ -302,5 +303,11 @@ describe("the page's end of a watched tab", () => {
     expect(await post('/api/tab/engine', { session: 's1' })).toEqual({ status: 200, body: {} })
     expect(tab.opened).toEqual([['s1']])
     expect(await post('/api/tab/engine', { session: 'other' })).toMatchObject({ status: 400, body: { notice: { code: 'browser.noSession' } } })
+  })
+
+  it("tells the session's machine to start the browser ahead (BTN-2476)", async () => {
+    expect(await post('/api/tab/warm', { session: 's1' })).toEqual({ status: 200, body: {} })
+    expect(tab.opened).toEqual([['s1', 'warm']])
+    expect(await post('/api/tab/warm', {})).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
   })
 })

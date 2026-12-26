@@ -13,6 +13,7 @@ import { ChatBubble, NO_NEWS, useMiniFocus, useStrayEscape, type ChatNews } from
 import { isOldAppTab, tabId, type ChatTab } from './chatTabs.js'
 import { ConsentPlaces, useConsentPlace } from './consentPlace.js'
 import { useCornerDrag } from './cornerDrag.js'
+import { dropOpening } from './fileOpening.js'
 import { forgetRefusal, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
 import { forgetOpened, isOpened } from './openedFiles.js'
 import { focusStart, PanelStart } from './PanelStart.js'
@@ -189,8 +190,9 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
     const tab = panel.tabs.find((each) => tabId(each) === closed)
     panel.close(closed)
     if (tab !== undefined && isOpened(tab.ref)) forgetOpened(tab.ref)
-    if (tab?.kind !== 'page') return
-    if (host === null || host.session === '' || isOldAppTab(tab.ref)) return
+    if (tab === undefined || host === null || host.session === '') return
+    if (tab.kind === 'file' && tab.file !== undefined) dropOpening(host.session, tab.file.ref)
+    if (tab.kind !== 'page' || isOldAppTab(tab.ref)) return
     // It never opened, and the browser may have the agent's own tab of that name.
     if (takeRefusal(host.session, tab.ref) !== null) forgetRefusal(host.session, tab.ref)
     else void tabWays.close(host.session, tab.ref).catch(() => {})
@@ -244,7 +246,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
         <PanelStart key={panel.chat} panel={panel} />
       ) : (
         <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
-          {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
+          {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onSwap={(next) => panel.swap(id, next)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
         </div>
       )}
       {carry !== null && <DropZone at="panel" over={carry.target !== null} label={carry.there === null ? text.drop.panel : text.drop.there} />}
@@ -462,8 +464,8 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
 /** What a tab has to show now. */
 export type TabStatus =
   | { is: 'ready' }
-  /** `label` — what is awaited, when "Opening…" says too little. */
-  | { is: 'loading'; label?: string }
+  /** `label` — what is awaited, when "Opening…" says too little; `goesOn` — the loader stood here before this tab: it does not come in anew. */
+  | { is: 'loading'; label?: string; goesOn?: boolean }
   /** Its page was closed, its file was removed: `text` says it in the kind's own words, `action` is the button that brings it back. */
   | { is: 'gone'; text?: string; detail?: string; action?: ReactNode }
   | { is: 'error'; error: Notice; onRetry: () => void }
@@ -510,7 +512,7 @@ export function TabFrame({ status, tools, foot, onClose, onSize, children }: Tab
             </div>
           </div>
         ) : (
-          <Loading busy={status.is === 'loading'} label={(status.is === 'loading' ? status.label : undefined) ?? text.loading} fit="fill">
+          <Loading busy={status.is === 'loading'} label={(status.is === 'loading' ? status.label : undefined) ?? text.loading} goesOn={status.is === 'loading' && status.goesOn === true} fit="fill">
             {children}
           </Loading>
         )}
