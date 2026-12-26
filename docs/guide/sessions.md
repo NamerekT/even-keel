@@ -198,7 +198,7 @@ The hour-long cache costs about $0.58 more per task on average even when the cha
 
 A ping goes out every 3½ minutes; the 12th leaves about 42 minutes after the question, and the cache it read lives 5 minutes more. So five minutes loses only on an answer 47–60 minutes after the question; an answer the next morning costs about the same either way. Pick an hour when keep-warm is off, or when you usually answer 47–60 minutes later.
 
-On a subscription the saving above is in API prices, not necessarily in its usage limits: how a subscription counts a five-minute and an hour-long cache against them is not published, and our own measure so far finds five minutes saving little or none of the limit, while it adds cold rebuilds after a pause of 5–60 minutes. That is why the default leaves a subscription on the hour.
+Five minutes saves money on an API key only. On a subscription it saves none of the usage limit: Anthropic does not publish how the limit counts a cache, but in [our month-long measure](../posts/cache-ttl-limits.md) it counted a five-minute write like an hour-long one, and with the pings a task on five minutes took about 5% more of the limit. That is why the default leaves a subscription on the hour.
 
 The setting is for chain sessions only: a project chat always writes its cache for an hour, since nothing keeps a chat warm while you are away.
 
