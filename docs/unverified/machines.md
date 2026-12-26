@@ -560,3 +560,11 @@ Assumed: `/user` answers OpenCode's `github-copilot` `refresh` token and a Copil
 
 To check, on the benches: a hub Copilot folder of one token and a machine elsewhere with a Copilot folder of another token of the same GitHub user, and an OpenCode folder through Copilot on each; `/api/state` shows `status.account` on all four, the machine's `accountsHere` names its folders for the hub's, and a Copilot task pinned to the machine runs there. Then a Copilot folder on the CLI's own sign-in. A row in `docs/verified/machines.md`.
 
+## A machine signed out of the project's account left out of the pool (EKR-269)
+
+A machine whose folder of the project's account is signed out, or whose sign-in ran out, takes no lane while another machine of the pool can run the task, and the fix of a red main goes elsewhere ([`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"). Covered by unit tests (`signed-out.test.ts`) and one scripted e2e of two machines (`elsewhere-pool.test.ts`), with no real CLI sign-in.
+
+Assumed: a real CLI whose sign-in lapsed on a machine reports `account.signedOut` or `account.loginExpired` in that machine's launch block. If not (another code, or nothing until a launch fails): the machine takes a lane as before and the project pauses on it.
+
+To check, on the benches: sign the project's account out on one machine of two, press Start — the tasks run on the other, no pause; sign out on both — the pause names the machine; sign back in — the chain goes on after Resume. A row in `docs/verified/machines.md`.
+
