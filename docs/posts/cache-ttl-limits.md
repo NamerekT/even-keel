@@ -32,7 +32,7 @@ Five minutes need the pings: 1,215 against 7 for the hour tasks, about $35 again
 ## Deviations from the rules
 
 - **47 windows, not 60.** Two of the three accounts stopped getting chain work by 2026-12-10. The interval already lies above 1.10, so more windows would not change the decision.
-- **A weight for Opus 5.6, added after the data were seen.** The chain moved to it on 2026-12-21 20:02 UTC, and a dollar of it takes 0.53 of what a dollar of 5.5 took from the limit. One coefficient an account no longer fits (an error of 16 points against 2.7 with the weight). The Opus 5.5 windows need no such weight and give the same answer. Whether the model is counted cheaper or the limit was raised the same day, these data cannot tell.
+- **A weight for Opus 5.6, added after the data were seen.** The chain moved to it on 2026-12-21 20:02 UTC, and a dollar of it takes 0.53 of what a dollar of 5.5 took from the limit. One coefficient an account no longer fits (an error of 16 points against 2.7 with the weight). The Opus 5.5 windows need no such weight and give the same answer. The weight is Anthropic's holiday promotion, not the model: from 2026-12-21 19:00 UTC to 2027-01-03 paid plans' usage counts at half the rate. With that half taken out, a dollar of Opus 5.6 takes 1.05 (1.02–1.09) of what a dollar of 5.5 took over the whole trial, and 1.02 (0.99–1.05) against the last ten days of 5.5: the ratio drifts by as much from week to week, so no difference between the models is proven.
 - The interim look of 2026-12-02 (18 windows) gave 1.13 (1.07–1.19); no decision was taken on it.
 
 ## Limits of it
