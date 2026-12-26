@@ -323,7 +323,7 @@ After the cleanup's stops `killOrphans` kills the processes whose environment na
 
 ## The cache trial on live chain sessions (BTN-1412)
 
-With `cacheTrial` on, a Claude chain session of a numbered task gets `promptCacheTtl` by the number's second bit over `cacheTtl` (`docs/sessions/cache.md`, "The cache trial"), and its Cache tip says the trial set it. Assumed, from the tests of the settings and of the mark: a task with the number 0 or 1 mod 4 writes only `ephemeral_5m_input_tokens`, 2 or 3 mod 4 only `ephemeral_1h_input_tokens`, a handoff and a keep-warm ping of the task keep it, and the page marks both. **Check:** turn `cacheTrial` on through `config-import`, let the chain run one task of each kind; read each transcript's cache writes and point at the Cache value of each session panel. **If it is wrong:** the trial's two halves mix and its numbers say nothing; turn `cacheTrial` off.
+With `cacheTrial` on, a Claude chain session of a numbered task gets `promptCacheTtl` by the number's second bit over `cacheTtl` (`docs/sessions/cache.md`, "The cache trial"), and its Cache tip says the trial set it. The lifetimes themselves are [verified](../verified/sessions.md) (BTN-1414), and the trial is over. Left, from the test of the mark: the page marks a session of either kind. **Check:** only if the trial is turned on again through `config-import`: point at the Cache value of the session panel of one task of each kind. **If it is wrong:** the tip does not say why the session's lifetime differs from the setting; the trial itself is not hurt.
 
 ## Keep-warm pings in Tally (BTN-1413)
 
