@@ -68,6 +68,7 @@ export const ROOM = 'even-keel.room'
 export const DEFINED = 'even-keel.defined'
 export const FILLED = 'even-keel.filled'
 export const FULLSCREEN = 'even-keel.fullscreen'
+export const STATE = 'even-keel.state'
 
 /** On what the mirror shows as on the full screen: it is not there, so the page's `:fullscreen` rules read this. */
 export const FILLS_SCREEN = 'data-even-keel-fullscreen'
@@ -94,6 +95,21 @@ export interface Filled {
   id: number
   pseudo: string
   values: Record<string, string>
+}
+
+/** Everything a script alone has set on an element or a document; a field left out is as the markup has it. */
+export interface ScriptState {
+  id: number
+  /** Its style sheet is disabled. */
+  off?: true
+  /** Those of the adopted sheets of its root that are disabled, by their place in the list. */
+  adoptedOff?: number[]
+  /** A half-ticked checkbox. */
+  half?: true
+  /** The custom states of a component that the page's styles ask for. */
+  states?: string[]
+  /** What the document's scripts registered with \`CSS.registerProperty\`. */
+  properties?: Array<{ name: string; syntax?: string; inherits: boolean; initialValue?: string }>
 }
 
 /** What an element keeps free for its scroll bars, CSS pixels: the page's browser draws none, and the person's may keep another room or none. */

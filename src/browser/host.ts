@@ -25,6 +25,7 @@ import type { Motion, MotionAsk } from './motion.js'
 import { OwnerTabs } from './owner-tabs.js'
 import { watchState } from './page-state.js'
 import { Patience } from './patience.js'
+import { KEEP_PROPERTIES } from './mirror-states.js'
 import { guardPipe, LIMITS } from './pipe.js'
 import type { SecretAnswer } from './secret-answer.js'
 import { isPageFile, SessionFiles } from './session-files.js'
@@ -666,8 +667,9 @@ export class Browsers {
       if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
       clock.step('downloads')
       downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
+      await context.addInitScript({ content: KEEP_PROPERTIES })
       clock.step('gate')
-      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
+      gate =await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
       this.deps.log(`browser: ${project}: it did not start: stopped at ${clock.at} after ${clock.told()}: ${reasonOf(error)}`)
       // A browser nobody watches opens nothing.

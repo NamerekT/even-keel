@@ -891,6 +891,38 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     })
   })
 
+  it('holds what only a script sets: a disabled sheet, a registered property, a state of a component, a half-ticked box (BTN-2500)', async () => {
+    run(`const room = document.querySelector('#room')
+      room.innerHTML = '<style id="off">#kept{color:rgb(1, 2, 3)}</style><style>#wide{width:var(--wide);height:5px} my-part{display:block;height:5px} my-part:state(on){height:40px} #adopted{height:5px}</style><p id="kept">k</p><div id="wide"></div><my-part></my-part><input type="checkbox" id="half"><div id="host"></div>'
+      customElements.define('my-part', class extends HTMLElement { constructor() { super(); this.inside = this.attachInternals() } })
+      CSS.registerProperty({ name: '--wide', syntax: '<length>', inherits: false, initialValue: '42px' })
+      const shade = document.querySelector('#host').attachShadow({ mode: 'open' })
+      shade.innerHTML = '<p>shaded</p>'
+      const made = new CSSStyleSheet()
+      made.replaceSync('p{color:rgb(4, 5, 6)}')
+      shade.adoptedStyleSheets = [made]`.replaceAll('\n', ';'))
+    const seen = () =>
+      inner().evaluate(`(() => {
+        const style = (at) => getComputedStyle(at)
+        const host = document.querySelector('#host')
+        return [style(document.querySelector('#kept')).color, style(document.querySelector('#wide')).width, style(document.querySelector('my-part')).height, document.querySelector('#half').indeterminate, style(host.shadowRoot.querySelector('p')).color]
+      })()`)
+    await vi.waitFor(async () => expect(await seen()).toEqual(['rgb(1, 2, 3)', '42px', '5px', false, 'rgb(4, 5, 6)']), 5_000)
+    run(`document.querySelector('#off').sheet.disabled = true
+      document.querySelector('my-part').inside.states.add('on')
+      document.querySelector('#half').indeterminate = true
+      document.querySelector('#host').shadowRoot.adoptedStyleSheets[0].disabled = true`.replaceAll('\n', ';'))
+    const set = ['rgb(0, 0, 0)', '42px', '40px', true, 'rgb(0, 0, 0)']
+    await vi.waitFor(async () => expect(await seen()).toEqual(set), 5_000)
+    await joined()
+    await vi.waitFor(async () => expect(await seen()).toEqual(set), 5_000)
+    run(`document.querySelector('#off').sheet.disabled = false
+      document.querySelector('my-part').inside.states.delete('on')
+      document.querySelector('#half').indeterminate = false
+      document.querySelector('#host').shadowRoot.adoptedStyleSheets[0].disabled = false`.replaceAll('\n', ';'))
+    await vi.waitFor(async () => expect(await seen()).toEqual(['rgb(1, 2, 3)', '42px', '5px', false, 'rgb(4, 5, 6)']), 5_000)
+  })
+
   it('draws many words written anew in the turn of one change', async () => {
     run(`document.querySelector('#room').innerHTML = Array.from({ length: 600 }, (_, i) => '<i>w' + i + '</i> ').join('')`)
     await vi.waitFor(async () => expect(await inner().locator('#room i').count()).toBe(600), 5_000)

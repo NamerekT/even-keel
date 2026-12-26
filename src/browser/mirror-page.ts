@@ -6,6 +6,7 @@ import { ADDRESS, CARET, DEFINED, FOCUS, FULLSCREEN, POPOVER, ROOM } from './mir
 import { FILLS } from './mirror-filled.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
+import { STATES } from './mirror-states.js'
 import { STYLES } from './mirror-styles.js'
 
 /** One message of the page carries no more of a batch than this, characters: a longer one would end the browser. */
@@ -84,6 +85,7 @@ export const recording = (name: string): string => `(() => {
     styles(drawn)
     drawn.clear()
     tellRooms(events)
+    noteStates(events)
     waits = false
     const list = events
     events = []
@@ -159,6 +161,7 @@ export const recording = (name: string): string => `(() => {
   ${STYLES}
   ${ROOMS}
   ${FILLS}
+  ${STATES}
   /** The text of each style file asked for; \`null\` — there is none. */
   const files = new Map()
   /** The styles of the batches that wait, with their sources. */
@@ -221,6 +224,7 @@ export const recording = (name: string): string => `(() => {
     if (node.attributes) {
       // The mirror draws it anew, and is told anew what holds it.
       filled.delete(mirror.getNode(node.id))
+      holding.delete(mirror.getNode(node.id))
       picture(mirror.getNode(node.id), node.attributes, true)
       styled(mirror.getNode(node.id), node.attributes)
       linked(mirror.getNode(node.id), node.attributes)
@@ -261,15 +265,18 @@ export const recording = (name: string): string => `(() => {
       rooms.clear()
       fresh.clear()
       filled.clear()
+      holding.clear()
       walk(event.data.node)
       const snapshot = [...(whole || []), event]
       whole = null
       tellRooms(snapshot)
+      noteStates(snapshot)
       tell(true, snapshot.concat(events.splice(0)))
       for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
       filling = ''
       fullscreen()
       tellFilled()
+      tellStates()
       // The mirror has forgotten both with the old document, and a field that has the focus already tells of none.
       stood = ''
       focused = 0
@@ -290,6 +297,8 @@ export const recording = (name: string): string => `(() => {
       const node = mirror.getNode(event.data.id)
       const root = node && (node.shadowRoot || node)
       if (root && root.adoptedStyleSheets) worn.set(root, [...root.adoptedStyleSheets])
+      // The mirror gets these sheets only now: which are disabled is to be told after them.
+      if (holding.has(node)) holding.set(node, '')
     }
     if (event.type === 3 && CHANGES_STYLE.has(event.data.source)) stale = true
     events.push(event)
@@ -450,6 +459,7 @@ export const recording = (name: string): string => `(() => {
     for (const root of roots) if (!root.isConnected || !(root.ownerDocument || root).defaultView) roots.delete(root)
     styles(roots)
     tellFilled()
+    tellStates()
     if (gutters && stale) search()
   }, 500)
   // One made in an element that stands here already, and still empty, is told of by nothing.

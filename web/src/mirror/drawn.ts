@@ -1,10 +1,11 @@
 import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
-import { CARET, DEFINED, FILLED, FOCUS, FULLSCREEN, POPOVER, ROOM, type Caret, type Filled, type Fullscreen, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
+import { CARET, DEFINED, FILLED, FOCUS, FULLSCREEN, POPOVER, ROOM, STATE, type Caret, type Filled, type Fullscreen, type MirrorHead, type Popover, type Room, type ScriptState } from '../../../src/browser/mirror-shape.js'
 import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
 import { Fills } from './filled.js'
 import { BAR_RULES, hideBars, Rooms } from './rooms.js'
 import { Screen } from './screen.js'
+import { States } from './states.js'
 import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Attributes, type Recorded, type Written } from './rewrite.js'
 
 /** The page tells back every scroll the person made here: the echo would pull it to where it was a moment ago. */
@@ -70,6 +71,7 @@ export class Drawn {
   private readonly rooms: Rooms
   private readonly fills: Fills
   private readonly screen: Screen
+  private readonly states: States
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
 
   constructor(
@@ -94,6 +96,7 @@ export class Drawn {
     this.rooms = new Rooms((id) => this.mirror.getNode(id))
     this.fills = new Fills((id) => this.mirror.getNode(id))
     this.screen = new Screen((id) => this.mirror.getNode(id))
+    this.states = new States((id) => this.mirror.getNode(id))
     this.insides = this.replayer as unknown as Insides
     // The library parses every style to act a hover out; here the person's own pointer hovers.
     this.insides.cache = { stylesWithHoverClass: { get: (css) => css, set: () => {} } }
@@ -256,6 +259,7 @@ export class Drawn {
       else if (tag === FULLSCREEN) this.screen.set((payload as unknown as Fullscreen).ids)
       else if (tag === ROOM) this.rooms.set(payload)
       else if (tag === FILLED) this.fills.set(payload)
+      else if (tag === STATE) this.states.set(payload as unknown as ScriptState)
       else if (tag === DEFINED) this.define((payload as unknown as { ids: number[] }).ids)
       return false
     }
