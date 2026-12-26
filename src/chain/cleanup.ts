@@ -8,6 +8,9 @@ import type { MainCheck } from './maincheck.js'
 import type { ActiveChain, ChainState, DispatcherDeps, PullCleanup } from './model.js'
 import type { Reviews } from './reviews.js'
 
+/** A command its machine did not see through because the link went. */
+export const OFF_LINK: ReadonlySet<string> = new Set(['machine.away', 'machine.lockLost', 'machine.queryLost', 'machine.commandInterrupted', 'machine.commandUndelivered'])
+
 /** The waits before each next try of a sync of main that could not reach a remote: three tries in all (BTN-267). */
 const SYNC_RETRY_MS = [30_000, 120_000]
 
@@ -231,6 +234,28 @@ export class Cleanups {
     this.keepOutcome(project, task, outcome)
     this.dropAnswer(project, task)
     this.keepReleased(project, this.released(project).filter((id) => id !== task))
+    return true
+  }
+
+  /**
+   * The task leaves its machine for another (BTN-2513): its session, folder and branch go there as after Done, nothing by
+   * force, so work that came meanwhile stays. `false` — the machine went off the link: to be tried again, the task still
+   * its own. Throws what else the cleanup failed on.
+   */
+  async vacate(project: string, task: string): Promise<boolean> {
+    let outcome: FinishOutcome
+    try {
+      outcome = await this.deps.machine.finish(project, task)
+    } catch (error) {
+      if (OFF_LINK.has(noticeOf(error).code)) return false
+      throw error
+    }
+    if (outcome.syncError !== null) {
+      if (OFF_LINK.has(outcome.syncError.code)) return false
+      // Main brings nothing of this task: the next done one pushes it and tells of a failure.
+      this.deps.log(`git: sync of ${project} as ${task} left its machine failed: ${englishOf(outcome.syncError)}`)
+    }
+    this.keepOutcome(project, task, { warnings: outcome.warnings, syncError: null })
     return true
   }
 

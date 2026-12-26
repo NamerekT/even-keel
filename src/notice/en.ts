@@ -156,6 +156,21 @@ export const en = {
     `chain: the session of ${p.task} marked it as needing no change, but its folder could not be checked`,
   'chain.unchangedNotCompleted': (p: { task: string }) =>
     `chain: ${p.task} needs no change and its branch has nothing to merge, but it was not moved to done in the tracker`,
+  'chain.machineNotLeft': (p: { task: string }) =>
+    `chain: ${p.task} goes to another machine, but its session or folder on this one could not be cleaned up; resume the chain to try again`,
+  // `to` — the machine or system the session named in its `CHANGE MACHINE:` line (BTN-2513), in its own words.
+  'chain.staysWork': (p: { task: string; to: string }) =>
+    `The session asks to move the task to ${p.to}, but its folder already has work, which a move would lose. Answer it in the chat.`,
+  'chain.staysChosen': (p: { task: string; to: string }) =>
+    `The session asks to move the task to ${p.to}, but you picked other machines for it. Change them in the task's card or answer in the chat.`,
+  'chain.staysHere': (p: { task: string; to: string }) =>
+    `The session asks to move the task to ${p.to}, where it runs already. Pick a machine in the task's card or answer in the chat.`,
+  'chain.staysUnknown': (p: { task: string; to: string }) =>
+    `The session asks to move the task to “${p.to}”: the project has no such machine or system. Pick one in the task's card or answer in the chat.`,
+  'chain.staysMoved': (p: { task: string; to: string }) =>
+    `The session asks to move the task to ${p.to}, but it was moved once already. Pick a machine in the task's card or answer in the chat.`,
+  'chain.staysUnchecked': (p: { task: string; to: string }) =>
+    `The session asks to move the task to ${p.to}, but its folder could not be checked for work. Answer it in the chat.`,
   'accept.asking': (p: { task: string }) =>
     `${p.task} was not closed: its session waits on a question. Answer it in the chat; Accept as answer is for a turn that ended without one.`,
   'accept.closed': (p: { task: string }) => `${p.task} is already done; its answer went on it as a comment.`,
@@ -1243,6 +1258,9 @@ export const en = {
   // `from` and `to` are the machines' names (BTN-996).
   'eventLog.limitMoved': (p: { task: string; from: string; to: string }) =>
     `went to the machine ${p.to}: the limit on ${p.from} is spent, and “Go on where a limit is left” is on`,
+  // `from` — the machine's name, `to` — the machines' and systems' names, `why` — the session's own words, `''` — none (BTN-2513).
+  'eventLog.machineChanged': (p: { task: string; from: string; to: string; why: string }) =>
+    `left the machine ${p.from} for ${p.to}, as its session asked${p.why === '' ? '' : `: ${p.why}`}`,
   // `projects` — of a server that does not answer, every project that has it; ids, which the page shows by their labels.
   'eventLog.packages': (p: { project: string; package?: string; problem: LoggedPackageProblem; detail: string; projects?: string[] }) =>
     `${p.package === undefined ? 'the package set' : `the package ${p.package}`} — ${PACKAGE_PROBLEMS[p.problem](p.detail)}${(p.projects?.length ?? 0) > 1 ? ` in ${p.projects!.join(', ')}` : ''}`,

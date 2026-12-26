@@ -115,6 +115,11 @@ describe('a task session that stopped and waits (BTN-2137)', () => {
     expect(waits(input({ sessions: [session(over)] }))).toEqual([])
   })
 
+  it('speaks of a session whose CHANGE MACHINE moved nothing: a person has to answer it (BTN-2513)', () => {
+    const stays = { at: iso(10), why: notice('chain.staysWork', { task: 'ABC-1', to: 'Windows' }), choice: null }
+    expect(waits(input({ lanes: [lane({ current: current({ stays }) })], sessions: [session({ marked: true })] }))).toHaveLength(1)
+  })
+
   it('says nothing while the chain is paused, on the limit, or launches the session', () => {
     const limit = { kind: 'session', acted: null }
     for (const over of [{ paused: true }, { limitUntil: iso(900) }, { modelWeek: { model: 'Fable', until: null } }, { current: null }, { current: current({ sessionId: null }) }, { current: current({ limit }) }]) {

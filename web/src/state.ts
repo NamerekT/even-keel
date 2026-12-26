@@ -98,6 +98,8 @@ export interface ChainBlock {
   pinnedBy?: string
   /** Why the task pinned to machines waits, and the names of its machines, of the systems alone for `none` (`state.pinWaits`); absent — it waits for none. */
   pinWait?: { why: PinWait; machines: string[] }
+  /** Its session asked for another machine and stays on this one (BTN-2513): why; absent — it asked for none, or went. */
+  stays?: Notice
   /** A machine gone holds the task (BTN-1270): its name, and whether the task's branch is on the remote so it can move. */
   stranded?: { machine: string; pushed: boolean | null; unlaunched?: true }
   /** A red main stopped the task's session; it goes on once main is fixed. */
@@ -631,6 +633,7 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       ...(machines !== undefined && { machines }),
       ...(pinned !== undefined && { machines: pinned, pinned: true as const, ...(place.from !== null && { pinnedBy: place.from }) }),
       ...(pinWait !== undefined && place.choice.length > 0 && { pinWait: { why: pinWait, machines: waitNames(state, pinWait, place.choice) } }),
+      ...(ownRun?.stays !== undefined && { stays: ownRun.stays.why }),
       ...(stranded !== undefined && { stranded: { machine: state.machineNames?.[stranded.machine] ?? stranded.machine, pushed: stranded.pushed, ...(stranded.unlaunched && { unlaunched: true as const }) } }),
       ...(interrupted.includes(id) && { interrupted: true as const }),
       ...(lane?.paused === true && lamp === 'stopped' && { halted: true as const }),

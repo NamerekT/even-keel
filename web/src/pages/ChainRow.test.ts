@@ -201,8 +201,11 @@ describe('a press on a chain row (BTN-1915)', () => {
     expect(hash).toBe('#ABC-7')
   })
 
-  it('on a machine wait chip opens only the card', async () => {
-    await render(chainBlock({ pinWait: { why: 'gone', machines: ['Laptop'] } }))
+  it.each<[string, Partial<ChainBlock>]>([
+    ['a machine wait', { pinWait: { why: 'gone', machines: ['Laptop'] } }],
+    ['a session that asked for another machine and stays (BTN-2513)', { stays: notice('chain.staysWork', { task: 'ABC-7', to: 'Windows' }) }],
+  ])('on the chip of %s opens only the card', async (_what, patch) => {
+    await render(chainBlock(patch))
     await press(part('.block__pin'))
     expect(hash).toBe('')
     expect(onCard).toHaveBeenCalledTimes(1)

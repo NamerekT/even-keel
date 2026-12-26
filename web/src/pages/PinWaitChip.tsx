@@ -1,4 +1,5 @@
-import { t } from '../i18n/index.js'
+import type { Notice } from '../../../src/notice/notice.js'
+import { say, t } from '../i18n/index.js'
 import type { ChainBlock } from '../state.js'
 import { Tipped } from '../ui/Tipped.js'
 import type { TagWait } from '../ui/MachineTag.js'
@@ -21,12 +22,21 @@ export function PinWaitChip({ wait, onOpen }: { wait: Wait; onOpen: () => void }
   const names = wait.machines.join(wait.why === 'none' ? t.machines.choice.or : ', ')
   const [label, tip] =
     wait.why === 'gone' ? [words.gone(names), words.goneTip(names)] : wait.why === 'none' ? [words.none(names), words.noneTip(names)] : [words.elsewhere, words.elsewhereTip(names)]
+  return <CardChip label={label} tip={tip} onOpen={onOpen} />
+}
+
+/** The session asked for another machine and stays on this one (BTN-2513, `ChainBlock.stays`): why, and the card, where the machines are picked. */
+export function StaysChip({ why, onOpen }: { why: Notice; onOpen: () => void }) {
+  return <CardChip label={t.chain.stays} tip={say(why)} onOpen={onOpen} />
+}
+
+function CardChip({ label, tip, onOpen }: { label: string; tip: string; onOpen: () => void }) {
   return (
     <Tipped tip={tip} inline>
       <button
         type="button"
         className="chip chip--paused block__pin"
-        aria-label={`${label}: ${words.open}`}
+        aria-label={`${label}: ${t.chain.pinWait.open}`}
         onClick={(event) => {
           event.stopPropagation()
           onOpen()

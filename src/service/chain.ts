@@ -35,6 +35,7 @@ import { disabledBlock } from './accounts.js'
 import { branchMachines } from './branch-machines.js'
 import { midTurn } from './cleanup.js'
 import { wireClosing } from './closing.js'
+import { placing } from './task-place.js'
 export { wireBriefed, wireChangelogs, wireWithProject } from './chain-prompts.js'
 export { deferLeftFolder, STOP_RETRY_MS, stopLingering, stopTaskSessions } from './cleanup.js'
 export { approved, goOnWith, occupantsOf, resumeWith, slotSpan, slotUse, steer, syncProject, taskRun, vacateSlot, wireKeepWarm, wireMachine, wirePlaces, wireWorks } from './machine-chain.js'
@@ -118,8 +119,10 @@ export type ChainContext = Pick<ServiceContext,
   | 'resumeWith'
   | 'retryAfterLimit'
   | 'rulesOf'
+  | 'runOfTask'
   | 'sameRepositoryOf'
   | 'sessions'
+  | 'setTaskRun'
   | 'settingsFor'
   | 'slotSpan'
   | 'slotUse'
@@ -284,6 +287,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
       complete: closing.unchanged,
       accept: closing.accept,
     },
+    placing: placing(ctx),
     main: hubMainDeps({
       projects: () => Object.keys(ctx.configStore.current.projects),
       peers: (project) => remotePeers(ctx.remotes.view, ctx.branchOf, project),

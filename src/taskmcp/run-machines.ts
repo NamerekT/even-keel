@@ -22,15 +22,29 @@ export function pinnedPatch(patch: RunPatch, pool: readonly PoolMachine[]): RunP
   const isAny = (given: string) => given.trim().toLowerCase() === 'any' && !pool.some((each) => each.name.toLowerCase() === 'any')
   if (patch.machines.every(isAny)) return { ...patch, machines: [] }
   const entries = patch.machines.map((given) => {
-    const wanted = given.trim()
-    const found = pool.find((each) => each.id === wanted) ?? pool.find((each) => each.name.toLowerCase() === wanted.toLowerCase())
-    if (found !== undefined) return found.id
-    const system = systemNamed(wanted)
-    if (system !== undefined) return systemEntry(system)
+    const entry = entryNamed(given, pool)
+    if (entry !== undefined) return entry
     const names = pool.map((each) => each.name).join(', ')
-    throw new EditRefused(`"${wanted}" is no machine of the project's pool${names === '' ? '' : ` (${names})`} and no system (${Object.values(SYSTEM_NAMES).join(', ')})`)
+    throw new EditRefused(`"${given.trim()}" is no machine of the project's pool${names === '' ? '' : ` (${names})`} and no system (${Object.values(SYSTEM_NAMES).join(', ')})`)
   })
   return { ...patch, machines: [...new Set(entries)] }
+}
+
+/** The entry of a choice an agent names: a machine by its id or its name in any case, else a system; `undefined` — neither. */
+export function entryNamed(given: string, pool: readonly PoolMachine[]): string | undefined {
+  const wanted = given.trim()
+  const found = pool.find((each) => each.id === wanted) ?? pool.find((each) => each.name.toLowerCase() === wanted.toLowerCase())
+  if (found !== undefined) return found.id
+  const system = systemNamed(wanted)
+  return system === undefined ? undefined : systemEntry(system)
+}
+
+const machineText = ({ name, system }: PoolMachine): string => (system === undefined ? name : `${name} (${SYSTEM_NAMES[system]})`)
+
+/** The session's machine and the others that take the project's tasks, for `withMachine`; no others — the machine is not of them. */
+export function machinesAround(here: string, pool: readonly PoolMachine[]): { here: string; others: string[] } {
+  const own = pool.find(({ id }) => id === here)
+  return own === undefined ? { here, others: [] } : { here: machineText(own), others: pool.filter((each) => each !== own).map(machineText) }
 }
 
 /** The warning of a run no machine of the pool fits: the task waits for one; `null` — some fits, or the pool is not known. */
@@ -48,7 +62,7 @@ export function noMachineLine(run: TaskRun | null, pool: readonly PoolMachine[])
  */
 export function machinesLine(pool: readonly PoolMachine[]): string | null {
   if (new Set(pool.flatMap(({ system }) => system ?? [])).size < 2) return null
-  return `machines: ${pool.map(({ name, system }) => (system === undefined ? name : `${name} (${SYSTEM_NAMES[system]})`)).join(', ')}`
+  return `machines: ${pool.map(machineText).join(', ')}`
 }
 
 /** How many of the nearest models a warning names. */

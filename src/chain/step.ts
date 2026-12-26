@@ -6,6 +6,7 @@ import { isCarryName, isFixName } from './fix.js'
 import { doubledLane, laneOff, lanesOf, leaveLane, unbindIdle } from './lanes.js'
 import { moveOffLimit } from './limit-moves.js'
 import type { TaskLists } from './lists.js'
+import type { MachineChange } from './machine-change.js'
 import type { MainCheck } from './maincheck.js'
 import type { MainFix } from './mainfix.js'
 import type { MainWait } from './mainwait.js'
@@ -41,6 +42,7 @@ export interface StepHost {
   readonly reviews: Reviews
   readonly landings: Landings
   readonly unchanged: Unchanged
+  readonly machineChange: MachineChange
   readonly waits: MainWait
   readonly pauses: LaunchPauses
   readonly placement: LanePlacement
@@ -141,6 +143,10 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
     return 'on'
   }
   const blockers = openBlockers([...tasks, ...(lists.waiting.get(chain.project) ?? [])], task)
+  if (current.leaving !== undefined) {
+    await host.machineChange.follow(chain, current)
+    return chain.current === null ? 'again' : 'end'
+  }
   if (blockers.length > 0 && !deps.machine.busy(task)) {
     host.release(chain, 'postpone', blockers)
   } else if (await followHeld(state, deps, handovers, chain, current)) {
@@ -149,6 +155,8 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
     (await landings.follow(chain, current)) ||
     moved() ||
     (await reviews.follow(chain, current)) ||
+    moved() ||
+    (await host.machineChange.follow(chain, current)) ||
     moved() ||
     (await unchanged.follow(chain, current)) ||
     moved()

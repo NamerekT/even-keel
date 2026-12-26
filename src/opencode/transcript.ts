@@ -10,6 +10,7 @@ import { englishOf, notice } from '../notice/notice.js'
 import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
+  changeMachineOf,
   checkpointOf,
   messageNoteOf,
   failureText,
@@ -22,6 +23,7 @@ import {
   userLine,
   type CacheWindow,
   type FeedLine,
+  type MachineMark,
   type Stage,
   type TokenTotals,
   type TranscriptSummary,
@@ -124,6 +126,7 @@ class SessionFold {
   private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
+  private changeMachine: MachineMark | null = null
   private firstActivityAt: string | null = null
   private lastActivityAt: string | null = null
   private lastReplyAt: string | null = null
@@ -183,6 +186,7 @@ class SessionFold {
       ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
+      ...(this.changeMachine !== null && { changeMachine: this.changeMachine }),
       asking: this.asks.open !== null,
       ask: this.asks.open,
       firstActivityAt: this.firstActivityAt,
@@ -217,6 +221,7 @@ class SessionFold {
     this.checkpoint = null
     this.pullRequest = null
     this.noChanges = null
+    this.changeMachine = null
     this.apiError = null
     if (this.pushMail(at, text)) return
     const line = userLine(at, text, this.asks.take(), this.whole)
@@ -272,6 +277,7 @@ class SessionFold {
       this.note = messageNoteOf(part.text) ?? this.note
       this.pullRequest = pullRequestOf(part.text)
       this.noChanges = noChangesOf(part.text)
+      this.changeMachine = changeMachineOf(part.text)
       return
     }
     if (part.type !== 'tool' || typeof part.tool !== 'string') return
@@ -282,6 +288,7 @@ class SessionFold {
     this.note = null
     this.pullRequest = null
     this.noChanges = null
+    this.changeMachine = null
     const state =record(part.state) ?? {}
     const { name, input } = claudeCall(part.tool, record(state.input) ?? {})
     const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }

@@ -11,6 +11,7 @@ const categories = {
   'eventLog.reviewOpened': 'sessions',
   'eventLog.stopped': 'sessions',
   'eventLog.fixLaunch': 'sessions',
+  'eventLog.machineChanged': 'sessions',
   'eventLog.fixStopped': 'sessions',
   'eventLog.carryLaunch': 'sessions',
   'eventLog.carryStopped': 'sessions',

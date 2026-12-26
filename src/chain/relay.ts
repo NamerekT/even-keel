@@ -4,7 +4,7 @@ import { resetTimeOf } from '../limits/reset.js'
 import { fail } from '../notice/notice.js'
 import { WARM_CACHE_MS } from '../sessions/cache.js'
 import { fill } from '../sessions/prompt.js'
-import { messageNoteOf, type FeedLine } from '../sessions/transcript.js'
+import { messageNoteOf, type FeedLine, type MachineMark } from '../sessions/transcript.js'
 import type { Wake } from '../sessions/wake.js'
 import type { TaskBrief } from '../tracker/source.js'
 import { isCarryName, isFixName } from './fix.js'
@@ -115,6 +115,11 @@ export function withVocabulary(prompt: string, lines: string[], language: Langua
   return lines.length === 0 ? prompt : `${prompt}\n${PROMPTS[language].vocabulary(lines)}\n`
 }
 
+/** The session's machine and the project's others, with the rule of `CHANGE MACHINE:` (BTN-2513); no other — nothing is said. */
+export function withMachine(prompt: string, here: string, others: readonly string[], language: Language): string {
+  return others.length === 0 ? prompt : `${prompt}\n${PROMPTS[language].machine(here, others)}\n`
+}
+
 /** A task with no estimate in a tracker that keeps them is told to set one first (BTN-2007). */
 export function withEstimateAsk(prompt: string, task: string, language: Language): string {
   return `${prompt}\n${PROMPTS[language].noEstimate(task)}\n`
@@ -177,6 +182,8 @@ export interface HandoffSession {
   pullRequest?: string | null
   /** The reason the last response's `NO CHANGES: <why>` line gives (EKR-10); absent or `null` — no mark. */
   noChanges?: string | null
+  /** The last response's `CHANGE MACHINE:` line (BTN-2513); absent — no mark, or a machine of an older version. */
+  changeMachine?: MachineMark
   /** When a keep-warm ping last read the session's cache (BTN-437); absent or `null` — none did. */
   warmedAt?: string | null
   /** How long the cache stays warm after the last reply, by the session's agent (`Agent.warmMs`); absent — `WARM_CACHE_MS`. */

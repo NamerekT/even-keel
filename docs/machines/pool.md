@@ -1,6 +1,6 @@
 # The mirror and the pool
 
-The hub's mirror of a machine's state, tasks sent to machines, the pool, a limit passed; a task pinned to machines is in [`pins.md`](pins.md). The words (lane, pool, mirror, catch-up) are in the index's table, [`docs/machines.md`](../machines.md).
+The hub's mirror of a machine's state, tasks sent to machines, the pool, a limit passed; a task pinned to machines, or given back by its session for another one, is in [`pins.md`](pins.md). The words (lane, pool, mirror, catch-up) are in the index's table, [`docs/machines.md`](../machines.md).
 
 ## The mirror
 

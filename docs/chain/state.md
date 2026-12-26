@@ -40,7 +40,8 @@ The tracker is the source of truth for statuses; the dispatcher keeps no status 
 - the machines each project may run on and the machine each task went to with its launch, until its place there is cleaned up (`project_machines`, `machine_tasks`, BTN-1216);
 - the capacity of each machine elsewhere and the machine of each lane and of each launch (`machines.capacity`, `ActiveChain.machine`, `LaunchEntry.machine`, BTN-993);
 - on a paused lane, the task whose launch its machine refused (`ActiveChain.refused`, BTN-2135, `docs/machines/landings.md`, "The lane that refused it");
-- the tasks moved by hand off a machine gone, with the machine left and the branch, until their next launch and cleanup (`task_moves`, BTN-1270).
+- the tasks moved by hand off a machine gone, with the machine left and the branch, until their next launch and cleanup (`task_moves`, BTN-1270);
+- on a lane's current task, that it is on its way off its machine by its session's `CHANGE MACHINE:` line, and to where (`CurrentTask.leaving`), or why such a line moved nothing (`CurrentTask.stays`, BTN-2513, `docs/machines/pins.md`, "A session on the wrong machine").
 
 **Chats**
 

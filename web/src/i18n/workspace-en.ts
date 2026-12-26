@@ -349,6 +349,7 @@ export const chainEN: Messages['chain'] = {
       elsewhereTip: (machines: string) => `Pinned to ${machines}, but another machine holds it: a pin does not move a started task. Reassign it when that machine is gone, or change the machines on the card.`,
       open: 'Open the task',
     },
+    stays: 'wants another machine',
     reassign: 'Reassign',
     reassignTitle: (machine: string) => `${machine} is gone: the task waits for it. Reassign — another machine goes on from the pushed branch and the last handoff note`,
     reassignFresh: (machine: string) => `${machine} is gone before it started the task. Reassign — another machine starts it afresh`,

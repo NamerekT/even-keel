@@ -144,7 +144,7 @@ export function taskSessions(
       releases.push(entry)
       continue
     }
-    if (isOutcome(entry)) continue
+    if (isOutcome(entry) || entry.reason === 'changeMachine') continue
     const rows = rowsOf(rowOf(entry))
     const known = rows.get(entry.sessionId)
     if (entry.reason === 'limitStop') {
@@ -323,9 +323,9 @@ export function taskSources(entries: LaunchEntry[]): TaskSource[] {
   return [...sources.values()]
 }
 
-/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened, not a stop on the limit. */
+/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened, not a stop on the limit, not a task given back for another machine. */
 export function isLaunch(entry: LaunchEntry): boolean {
-  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened' && entry.reason !== 'limitStop'
+  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened' && entry.reason !== 'limitStop' && entry.reason !== 'changeMachine'
 }
 
 function isRelease(entry: LaunchEntry): entry is LaunchEntry & { reason: ReleaseReason } {

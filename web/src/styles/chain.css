@@ -357,7 +357,8 @@
 }
 
 .chip--pull,
-.chip--feedback {
+.chip--feedback,
+.block__pin {
   position: relative;
   z-index: 1;
 }

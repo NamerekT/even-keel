@@ -1,6 +1,6 @@
 import { statusLineIn } from '../badge/status.js'
 
-/** The marks a session leaves in its last message: a checkpoint, a handoff note, a pull request, no changes. */
+/** The marks a session leaves in its last message: a checkpoint, a handoff note, a pull request, no changes, another machine. */
 
 // The path is optional (BTN-1046): a note kept through `handoff_write` has none.
 const CHECKPOINT_LINE = /^[`*_]*CHECKPOINT:[`*_]*(?:\s*[`*_]*([^`*\s][^`*]*?))?[`*_]*$/
@@ -19,6 +19,18 @@ const PULL_REQUEST_LINE = /^[`*_]*PULL REQUEST:[`*_]*\s*[`*_]*([^`*\s][^`*]*?)[`
 const NO_CHANGES_LINE = /^([`*_]*)NO CHANGES:([`*_]*)(.*)$/
 // The mark of a project without git (BTN-883); what follows it is optional.
 const TASK_DONE_LINE = /^([`*_]*)TASK DONE(?::|(?=[`*_]*$))([`*_]*)(.*)$/
+
+const CHANGE_MACHINE_LINE = /^([`*_]*)CHANGE MACHINE:([`*_]*)(.*)$/
+/** Between the machine and the reason: a long dash, or a hyphen with spaces around it — a machine's name has hyphens of its own. */
+const REASON_DASH = /\s*[—–]\s*|\s+--?\s+/
+
+/** What a session on the wrong machine asks for by its last line (BTN-2513): a system or a machine by its name. */
+export interface MachineMark {
+  /** `''` — the line names none. */
+  to: string
+  /** `''` — none given. */
+  why: string
+}
 
 /** The note path a response's last line `CHECKPOINT: <path>` names; `''` — the bare line of a note kept with Even Keel. */
 export function checkpointOf(text: string): string | null {
@@ -69,10 +81,23 @@ export function pullRequestOf(text: string): string | null {
 export function noChangesOf(text: string): string | null {
   const line = lastLine(text)
   const found = NO_CHANGES_LINE.exec(line) ?? TASK_DONE_LINE.exec(line)
+  return found === null ? null : afterMark(found)
+}
+
+/** The machine and the reason of a response's last line `CHANGE MACHINE: <system or machine> — <why>` (BTN-2513). */
+export function changeMachineOf(text: string): MachineMark | null {
+  const found = CHANGE_MACHINE_LINE.exec(lastLine(text))
   if (found === null) return null
-  const [, open = '', close = '', rest = ''] = found
-  const reason = rest.trim()
-  return open !== '' && close === '' && reason.endsWith(open) ? reason.slice(0, -open.length).trim() : reason
+  const said = afterMark(found)
+  const dash = REASON_DASH.exec(said)
+  const [to, why] = dash === null ? [said, ''] : [said.slice(0, dash.index), said.slice(dash.index + dash[0].length)]
+  return { to: to.replace(/^[\s`*_"«]+|[\s`*_"».]+$/g, ''), why: why.trim() }
+}
+
+/** What a mark's line says after the mark, without the markdown that wraps the whole line. */
+function afterMark([, open = '', close = '', rest = '']: RegExpExecArray): string {
+  const said = rest.trim()
+  return open !== '' && close === '' && said.endsWith(open) ? said.slice(0, -open.length).trim() : said
 }
 
 /** A marked message without its mark line: the answer a project without git puts on the task (BTN-883). */

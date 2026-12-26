@@ -10,6 +10,7 @@ import { mailIn } from '../sessions/mail.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
   callFacts,
+  changeMachineOf,
   checkpointOf,
   messageNoteOf,
   failureText,
@@ -23,6 +24,7 @@ import {
   type CacheTtl,
   type CacheWindow,
   type FeedLine,
+  type MachineMark,
   type Stage,
   type TokenTotals,
   type TranscriptSummary,
@@ -69,6 +71,7 @@ export class RolloutFold {
   private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
+  private changeMachine: MachineMark | null = null
   private firstActivityAt: string | null = null
   private lastActivityAt: string | null = null
   private lastReplyAt: string | null = null
@@ -162,6 +165,7 @@ export class RolloutFold {
       ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
+      ...(this.changeMachine !== null && { changeMachine: this.changeMachine }),
       asking: this.asks.open !== null,
       ask: this.asks.open,
       firstActivityAt: this.firstActivityAt,
@@ -261,6 +265,7 @@ export class RolloutFold {
       this.checkpoint = null
       this.pullRequest = null
       this.noChanges = null
+      this.changeMachine = null
       this.apiError = null
       const line = userLine(at, textOf(item.content), this.asks.take(), this.whole)
       if (line !== null) this.addFeed(line)
@@ -278,6 +283,7 @@ export class RolloutFold {
       this.note = messageNoteOf(message) ?? this.note
       this.pullRequest = pullRequestOf(message)
       this.noChanges = noChangesOf(message)
+      this.changeMachine = changeMachineOf(message)
       return
     }
     if (!tail) {
@@ -285,6 +291,7 @@ export class RolloutFold {
       this.note = null
       this.pullRequest = null
       this.noChanges = null
+      this.changeMachine = null
     }
     if (item.type === 'CommandExecution') {
       const command = commandOf(item.command)

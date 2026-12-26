@@ -17,10 +17,37 @@ BTN-1623: a person names the machines one task may run on — a check that needs
 
 - **Who may be picked.** `projectMachines` (`src/machine/pins.ts`, BTN-2424): every machine of the project's list, turned on or off, not revoked, and the own one while none is turned on, since the tasks run there then. The state carries them as `projectMachines`; `pools` (`pinnable`) stays those that take tasks. The card marks one turned off "turned off"; one revoked or taken out stays in the run, "not in the pool".
 - **A machine off the choice** cannot run the task (`ChainMachines.runs`, `src/machine/chain-machines.ts`), the same path as a machine that `lacks` the account ("The project's account on a machine", `pool.md`): its lane stays free and takes the next task, a lane of a machine that fits takes the pinned one, and what depends on it waits for it.
-- **A started task never moves.** The machine holding the task (`machine_tasks`) keeps counting as one that fits once the task launched there, whatever the task or its component says later: it goes over by "Reassign" ("A machine gone", `landings.md`), by hand. One that only holds it, its launch refused or still waiting, does not, and the task leaves it (BTN-2120).
+- **A started task does not move by a change of the choice**, only when its session gives it back ([below](#a-session-on-the-wrong-machine-btn-2513)). The machine holding the task (`machine_tasks`) keeps counting as one that fits once the task launched there, whatever the task or its component says later: it goes over by "Reassign" ("A machine gone", `landings.md`), by hand. One that only holds it, its launch refused or still waiting, does not, and the task leaves it (BTN-2120).
 - **No machine of the choice free or online**: the task waits, and the chain goes on with the others; once only such tasks are left, the project waits at the head of the queue and a machine that fits, back or new, takes the task.
 
 The chain's tests are `src/chain/pinned.test.ts` and `src/machine/chain-machines.test.ts`, end to end `src/e2e/elsewhere.test.ts` and `src/e2e/builtin.test.ts` (a component on a system no machine has).
+
+## A session on the wrong machine (BTN-2513)
+
+A session that finds its task cannot be done or checked on its machine ends the turn with the last line `CHANGE MACHINE: <system or machine> — <why>`, and the hub sends the task there (`MachineChange`, `src/chain/machine-change.ts`; [exception 18](../chain/exceptions.md) of invariant 1).
+
+- **The prompt** (`withMachine`, `placeAround` in `src/service/task-place.ts`): the session's machine, the project's others that take tasks now, and the rule — check before the first edit, leave the folder untouched, end with the line. Nothing is said with one machine, or in a project without git, where nothing tells an untouched folder; such a project's mark is not acted on either.
+- **The mark** is read from every agent's transcript (`changeMachineOf`, `src/sessions/marks.ts`), through Markdown around it and without a reason too. The name is a machine's name or id, or a system (`entryNamed`, `src/taskmcp/run-machines.ts`). For the page and the event log it is no question.
+- **The move**, one step after another, each safe to repeat:
+  1. `CurrentTask.leaving` and a `changeMachine` entry of the launch log, which is no launch; the task's event log says from where, to where and why;
+  2. the task's own machines (`TaskRun.machines`) become what the line asks, over the component's. A person's choice that has it is narrowed: "Windows or the server" becomes Windows (`narrowed`);
+  3. the session, the folder and the branch go by the cleanup of after Done, never by force, so work that came meanwhile stays (`Cleanups.vacate`);
+  4. the lane lets the task go. With a free place on a machine that fits, the lane goes there with it, so with `width` 1 the task keeps its turn; otherwise it waits like any pinned task ("The waits") and the lane takes the next one.
+- **A restart or a lost link midway**: `leaving` is seen through from where it stopped. A cleanup that fails for another reason pauses the chain with `chain.machineNotLeft`, and "Resume" tries again.
+- **It stays**, the session left as with a question, with the reason in `CurrentTask.stays`:
+
+| Code | When |
+| --- | --- |
+| `chain.staysWork` | the folder has commits beyond `main`, or uncommitted or untracked files |
+| `chain.staysChosen` | a person picked machines for the task, and none of them is what the line asks |
+| `chain.staysHere` | the line names the machine or the system the session is on |
+| `chain.staysUnknown` | it names no machine or system of the project, or nothing |
+| `chain.staysMoved` | such a line moved the task before (the `changeMachine` entry): two machines could send it round for ever |
+| `chain.staysUnchecked` | git could not tell whether the folder is untouched |
+
+  A later turn asks anew. A person who then picks machines on the card that leave this one out has answered it: the task goes by that choice, a second time too, unless its folder has work. The row shows the chip "wants another machine" (`StaysChip`, `web/src/pages/PinWaitChip.tsx`), its tip the reason and its press the card.
+
+The tests are `src/chain/machine-change.test.ts`, `src/sessions/change-machine.test.ts` and "CHANGE MACHINE" in `src/e2e/elsewhere-pool.test.ts`.
 
 ## The waits
 

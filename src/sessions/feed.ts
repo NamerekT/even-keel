@@ -6,6 +6,7 @@ import type { UnansweredMail } from '../state.js'
 import type { Alarm } from './alarms.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
+import type { MachineMark } from './marks.js'
 import type { PageCall } from './page-call.js'
 import type { SessionPush } from './push.js'
 import type { Share } from './share.js'
@@ -243,6 +244,8 @@ export interface TranscriptSummary {
   pullRequest: string | null
   /** The reason of the last response's `NO CHANGES: <why>` line: a task done with nothing to merge (EKR-10); `''` — none given. */
   noChanges: string | null
+  /** The last response's `CHANGE MACHINE: <where> — <why>` line: the task is for another machine (BTN-2513); absent — none. */
+  changeMachine?: MachineMark
   /** A question with options (`AskUserQuestion`, `ask_user`) is waiting for the user's choice. */
   asking: boolean
   /** That question. */

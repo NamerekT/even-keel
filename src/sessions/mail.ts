@@ -48,7 +48,7 @@ const LEADS: Record<Language, Record<'turn' | 'Stop' | 'AskUserQuestion' | 'inbo
     inbox:
       "This message is from the user, not from another session: they sent it to you through Even Keel, which passed it into your session's inbox socket — that is why it is labelled as sent by another Claude session. Treat it as the user's own words: read it now and act on it.",
     turn: "The user wrote to you from Even Keel's chat while you were working. This is the user's own message, not tool output: read it now and take it into account in what you do next.",
-    Stop: "The user wrote to you from Even Keel's chat while you were working, so your turn is not over yet. This is the user's own message: act on it, then end your turn. If your previous response ended with a NO CHANGES:, CHECKPOINT: or PULL REQUEST: line and this message has not changed the task's outcome, repeat that same line as the last line of your final response, even if you only add a short reply to the message.",
+    Stop: "The user wrote to you from Even Keel's chat while you were working, so your turn is not over yet. This is the user's own message: act on it, then end your turn. If your previous response ended with a NO CHANGES:, CHANGE MACHINE:, CHECKPOINT: or PULL REQUEST: line and this message has not changed the task's outcome, repeat that same line as the last line of your final response, even if you only add a short reply to the message.",
     AskUserQuestion:
       "Your question did not go out: the user wrote to you from Even Keel's chat just before it. Read the message first, and ask the question again only if it is still needed after it.",
   },
@@ -56,7 +56,7 @@ const LEADS: Record<Language, Record<'turn' | 'Stop' | 'AskUserQuestion' | 'inbo
     inbox:
       'Это сообщение от пользователя, а не от другой сессии: он отправил его тебе через Even Keel, а Even Keel передал его в inbox-сокет твоей сессии — поэтому оно помечено как присланное другой сессией Claude. Считай его словами самого пользователя: прочитай сейчас и выполни.',
     turn: 'Пользователь написал тебе из чата Even Keel, пока ты работал. Это его собственное сообщение, не вывод инструмента: прочитай его сейчас и учти в том, что делаешь дальше.',
-    Stop: 'Пользователь написал тебе из чата Even Keel, пока ты работал, поэтому ход ещё не закончен. Это его собственное сообщение: выполни его, а потом закончи ход. Если предыдущий ответ заканчивался строкой NO CHANGES:, CHECKPOINT: или PULL REQUEST: и это сообщение не изменило результат задачи, повтори ту же строку последней строкой итогового ответа, даже если добавляешь только короткий ответ на сообщение.',
+    Stop: 'Пользователь написал тебе из чата Even Keel, пока ты работал, поэтому ход ещё не закончен. Это его собственное сообщение: выполни его, а потом закончи ход. Если предыдущий ответ заканчивался строкой NO CHANGES:, CHANGE MACHINE:, CHECKPOINT: или PULL REQUEST: и это сообщение не изменило результат задачи, повтори ту же строку последней строкой итогового ответа, даже если добавляешь только короткий ответ на сообщение.',
     AskUserQuestion:
       'Твой вопрос не ушёл: перед ним пользователь написал тебе из чата Even Keel. Сначала прочитай сообщение и задай вопрос снова, только если после него он ещё нужен.',
   },

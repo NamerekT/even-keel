@@ -9,6 +9,7 @@ import type { MachineContext } from './machine-context.js'
 /** A project's two machines of different systems, neither the hub's own. */
 const machineLink = {
   own: () => 'm0',
+  assignments: { machineOf: () => 'm2' },
   network: {
     names: () => ({ m1: 'Workstation', m2: 'home-server' }),
     kinds: () => ({ m1: { platform: 'win32' }, m2: { platform: 'linux' } }),
@@ -25,7 +26,7 @@ describe('a brief carried from the hub', () => {
     const ctx = {
       projectOf: () => 'p1', readerFor: () => 'p1', promptLanguage: () => 'en',
       readers: () => ({ keys: { p1: 'ABC' }, trackers: {} }),
-      configStore: { current: { feeds: {} } },
+      configStore: { current: { feeds: {}, settings: {} } },
       trackerPlace: () => ({ title: 'Example tracker', project: 'example' }),
       briefOn: () => true,
       packages: { bringsServer: () => false },
@@ -46,12 +47,32 @@ describe('a brief carried from the hub', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
+  it('tells the session its machine and the others with the CHANGE MACHINE line; not in a project without git or with one machine (BTN-2513)', async () => {
+    const promptOf = async (settings: object, pool: string[]) => {
+      const ctx = {
+        projectOf: () => 'p1', readerFor: () => 'p1', promptLanguage: () => 'en',
+        readers: () => ({ keys: { p1: 'ABC' }, trackers: {} }),
+        configStore: { current: { feeds: {}, settings: { p1: settings } } },
+        trackerPlace: () => null,
+        briefOn: () => false,
+        packages: { bringsServer: () => false },
+        intake: { outsider: () => false },
+        machineLink: { ...machineLink, network: { ...machineLink.network, poolOf: () => pool } },
+      } as unknown as ChainContext
+      return (await wireBriefed(ctx).prepare('ABC-1', 'p1')).prompt
+    }
+    expect(await promptOf({}, ['m1', 'm2'])).toMatch(/You are on the machine home-server \(Linux\)\. The project's other machines: Workstation \(Windows\)\..*CHANGE MACHINE: /)
+    // The other machine is turned off in the project: it takes no tasks.
+    expect(await promptOf({}, ['m2'])).not.toContain('CHANGE MACHINE')
+    expect(await promptOf({ git: false }, ['m1', 'm2'])).not.toContain('CHANGE MACHINE')
+  })
+
   it("carries the project memory's index beside the prompt when the project's set brings the memory server (BTN-1029, BTN-1647)", async () => {
     const index = vi.fn(async () => ['- tests-need-docker — the e2e tests need Docker running'])
     const ctx = (memory: boolean) => ({
       projectOf: () => 'p1', readerFor: () => 'p1', promptLanguage: () => 'en',
       readers: () => ({ keys: { p1: 'ABC' }, trackers: {} }),
-      configStore: { current: { feeds: {} } },
+      configStore: { current: { feeds: {}, settings: {} } },
       trackerPlace: () => null,
       briefOn: () => false,
       packages: { bringsServer: (_project: string, server: string) => memory && server === 'memory' },
@@ -82,7 +103,7 @@ describe('a brief carried from the hub', () => {
     const ctx = {
       projectOf: () => 'p1', readerFor: () => 'p1', promptLanguage: () => 'en',
       readers: () => ({ keys: { p1: 'ABC' }, trackers: {} }),
-      configStore: { current: { feeds: {} } },
+      configStore: { current: { feeds: {}, settings: {} } },
       trackerPlace: () => null,
       briefOn: () => false,
       packages: { bringsServer: () => false },
