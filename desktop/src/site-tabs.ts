@@ -7,6 +7,7 @@ import { inputsOf } from '../../src/browser/tab-input.js'
 import type { AppTab, AppTabNews } from '../../web/src/desktop/bridge.js'
 import { addTab, agentContext, begin, carryDownload, targetOf, type AgentBrowser } from './agent-pages.js'
 import type { AgentPlace, AgentTab } from './agent-tabs.js'
+import { appCaptureRoom } from './capture-room.js'
 import type { TabsAsk } from './channels.js'
 import { showSiteMenu } from './context-menu.js'
 import { siteOf } from './rules.js'
@@ -105,6 +106,19 @@ export class SiteTabs {
       place,
       downloads,
     )
+  }
+
+  /** The page that captures the sessions' tabs for those who watch them elsewhere. */
+  captures() {
+    return appCaptureRoom(async (page, by) => {
+      const target = await targetOf(page)
+      const live = [...this.live].find(({ tab }) => tab.agent.target === target)
+      if (live === undefined) throw new Error('the tab to capture is gone')
+      const { contents, agent } = live.tab
+      // What we draw in the site would be in the video.
+      const done = agent.captured()
+      return { stream: () => contents.getMediaSourceId(by), done }
+    })
   }
 
   /** A session's tab has its name: the pages of the hub can show it. */

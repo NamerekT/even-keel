@@ -496,3 +496,9 @@ A tab shown as video is captured and encoded by the session's own browser ([`liv
 `settleOsPassword` writes before every start of a browser that the profile's system password was tried later than any change of it. That the whole Chromium would otherwise try a blank password again is read from its `password_manager_util_win.cc`; no password was changed to see either.
 
 **What to check:** on a Windows where a browser of a project has run, change the Windows password, start that browser again and look for event 4625 of the service's user in the security log. There is none. **If it is wrong:** each project's profile costs one failed logon at its next start, and several of them lock the account: turn the `browser` package off.
+
+## The video of a tab of the desktop app in the installed app (BTN-2542)
+
+The app captures its own tabs ([`app.md`](../browser/app.md#seen-elsewhere)). Seen in the real Electron on Windows from the sources, without a hub, with the tab out of sight (`desktop/src/agent-video.test.ts`): the page to its edges, a wake by a press, a new size, the double density. Not seen: the installed app with a viewer on a phone; a tab on view in the app's window while it is filmed, and a resize of that window meanwhile; the app's window minimized and the computer's screen locked; macOS.
+
+**What to check:** with a session's tab on view in the app, open it on a phone and press **Show as video**, scroll and press there, resize the app's window, minimize it. The video stays whole and moves, the tab in the app keeps its layout, and the agent's marks are not in the video. **If it is wrong:** ask the session to open the page on its machine (`tab_open` with `where: machine`); the log of the app says why a capture failed.

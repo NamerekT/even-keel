@@ -7,6 +7,7 @@ import { Addresses, isLoopbackAddress, isLoopbackIp, thisMachine, type Places } 
 import { callerKey, callerOfScope, CARRIED_LIMIT, scopeOf, textOfReply, toolReply, withTexts, type AppDown, type AppHere, type AppRules, type AppUp, type CallFile, type KeptTabs, type Message } from '../../src/browser/app-call.js'
 import { agentTabId } from '../../src/browser/app-name.js'
 import { asksOf } from '../../src/browser/asks.js'
+import type { CaptureRoom } from '../../src/browser/capture.js'
 import { isInside } from '../../src/browser/folder.js'
 import { NoticeError } from '../../src/notice/notice.js'
 import { Browsers, type Caller } from '../../src/browser/host.js'
@@ -56,6 +57,8 @@ export interface AgentTabsDeps {
   sizeOf(tab: Tab): { width: number; height: number } | undefined
   /** `BrowsersDeps.paints`. */
   paints(tab: Tab): boolean
+  /** `BrowsersDeps.captures`. */
+  captures?: () => Promise<CaptureRoom>
   /** A tab has its name. */
   came(tab: AgentTab): void
   log(line: string): void
@@ -301,6 +304,7 @@ export class AgentTabs {
       resize: (tab, size) => this.deps.resize(tab, size),
       sizeOf: (tab) => this.deps.sizeOf(tab),
       paints: (tab) => this.deps.paints(tab),
+      ...(this.deps.captures !== undefined && { captures: this.deps.captures }),
       onTab: (caller, tab, tabs) => {
         const machine = this.machines.get(id)
         if (machine === undefined) return

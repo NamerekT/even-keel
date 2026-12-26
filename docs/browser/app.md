@@ -94,6 +94,7 @@ In a browser or on a phone the person of that app sees the tab live and works in
 
 - **Who.** Only the person whose app it is (`AccessBook.personOf`): their own sign-ins are in it. Anybody else, and anyone while the app is of an earlier version (`live=1` on its line says that it can), gets the calm state "stands in the app" with **Close the tab** and **Check again**.
 - **The way.** The hub says `watch` with a channel over the app's line (`Apps.tabFor`), and the app brings the tab to that channel by `carryTabs`, the code a machine elsewhere uses, over `POST /api/app/tab`, `/api/app/tab/frame` and `/api/app/tab/file` with the sign-in of the hub's page (`desktop/src/hub-tabs.ts`). Not by the line itself: that is a queue, and a large answer in it would hold up the frames. Not by Electron's `fetch`: it shares six connections to the hub with the page.
+- **The video** ([live.md](live.md#the-video), BTN-2542) is taken by a hidden page of the app's own (`capture-room.ts`), the same `CAPTURE` as in a browser of a machine. It takes a view by `getMediaSourceId`, whose id is good for one capture and ten seconds, so the page asks for one each time it begins anew. While it is taken, what we draw in the site is off. Where the capture fails, pictures go. The density is the one asked for, also above that of the computer's screen.
 - **Who drives it** is decided as with two windows on one tab: whoever presses takes it from the agent, and after the silence it goes back. There is no lock for "somebody is at the computer".
 - **The size** is that of who watches it only while the tab is out of sight. On view in a window of the app it keeps the size of its place there (`SiteTab.resized`), and who watches it elsewhere sees that one. The library must never set the size here: its `viewportSize()` would then differ from the view's, and `watch.ts` drops a frame of another size. It asks the app for the view's (`BrowsersDeps.sizeOf`): a picture taken of a part of the page comes as a frame of that part's size, and would stay in view in the place of the whole.
 - **What opens on the computer** opens only for a press made there within the last 2.5 s (`AgentSide.byPerson`): the dialog of a file field, a `mailto:` link. After a press elsewhere the file is asked for in the panel there.
@@ -110,12 +111,13 @@ In a browser or on a phone the person of that app sees the tab live and works in
 | `src/service/`: `apps.ts`, `app-road.ts`; `src/server-app.ts` | the hub's side |
 | `src/link/tunnel.ts` | the tunnel of a machine elsewhere |
 | `src/link/tab-line.ts`, `tab-server.ts`, `tab-door.ts` | the way of a watched tab, one for a machine and an app |
-| `desktop/src/`: `agent-*.ts`, `bridged-page.ts`, `hub-line.ts`, `hub-tabs.ts`, `hub-tunnel.ts`, `native-input.ts`, `parked.ts`, `presence.ts`, `site-sessions.ts` | the app's side |
+| `desktop/src/`: `agent-*.ts`, `bridged-page.ts`, `capture-room.ts`, `hub-line.ts`, `hub-tabs.ts`, `hub-tunnel.ts`, `native-input.ts`, `parked.ts`, `presence.ts`, `site-sessions.ts` | the app's side |
 | `web/src/desktop/agentTabs.ts`, `web/src/pages/LiveTab.tsx` | the page: which tabs stand in this app, "Open here" |
 
 ## Traps
 
 - **A page that has loaded nothing has no process**, and a command of the debugger to it hangs for ever: every page begins with a blank document (`begin`, `agent-pages.ts`).
+- **A capture of a view asks the view's own session** for `display-capture`, with the capture page as the origin: a session of a site that denies it leaves the video with "Permission denied" (`site-sessions.ts`).
 - **A frame of another site must not be let go in the turn it is announced.** Electron (45.8.2) loses a `Runtime.runIfWaitingForDebugger` sent from the handler of `Target.attachedToTarget`: the frame stays empty and the page loads for ever, a captcha or an embedded sign-in with it. `bridged-page.ts` sends it a turn later; `desktop/src/site-passkeys.test.ts` has such a frame.
 - **An HTTP/2 stream may be answered once.** A dev server that broke off its connection made the machine answer twice, and the error ended the whole service: every answer in `local-door.ts` asks first whether there was one.
 - **An empty last piece in a batch of writes to an HTTP/2 stream spoils the text before it.** Node (24.22 and 26.13) takes it for the end of the whole write and frees that memory before it is sent. `http.request` ends every body so, and a site on Linux answered a POST with 400; `local-proxy.ts` drops the empty pieces.

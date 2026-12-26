@@ -19,8 +19,11 @@ export function captureFlags(dir: string): string[] {
   return [`--load-extension=${dir}`, `--disable-extensions-except=${dir}`, `--allowlisted-extension-id=${CAPTURE_ID}`, '--force-device-scale-factor=2']
 }
 
-/** The tab to capture: a CDP target of this browser, or the id Electron gave for its view. */
-export type CaptureSource = { target: string } | { stream: string }
+/**
+ * The tab to capture: a CDP target of this browser, or a view of Electron. Its id is good for one capture and for ten
+ * seconds, so the page asks for one at each (`wants`); `done` — the capture is over.
+ */
+export type CaptureSource = { target: string } | { stream(): string; done?(): void }
 
 export interface CaptureSize {
   /** The page's visible part, CSS pixels. */
@@ -34,6 +37,8 @@ export interface CaptureSize {
 export type Told =
   /** The capture number `at` of the tab goes, and waits for `laid` of that number. */
   | { is: 'opened'; at: number }
+  /** It waits for `take` of an id of the view. */
+  | { is: 'wants' }
   | { is: 'frame'; n: number; key: boolean; codec: string; width: number; height: number }
   /** Nothing has moved for a while, and the last frame went out sharp: it may sleep. */
   | { is: 'still' }
@@ -70,9 +75,10 @@ export const CAPTURE = `(() => {
     const codec = codecOf(width, height)
     return { codec, width, height, framerate: FPS, latencyMode: 'realtime', contentHint: 'text', bitrate: Math.round(Math.min(10e6, Math.max(1.5e6, width * height * (width * height > 1500000 ? 2 : 4)))), avc: { format: 'annexb' } }
   }
-  const streamOf = async (source, { width, height }) => {
-    let id = source.stream
-    if (id === undefined) {
+  const streamOf = async (source, { width, height }, ask) => {
+    let id
+    if (source.target === undefined) id = await ask()
+    else {
       const found = (await chrome.debugger.getTargets()).find((each) => each.id === source.target)
       if (!found || found.tabId === undefined) throw new Error('the tab to capture is gone')
       id = await chrome.tabCapture.getMediaStreamId({ targetTabId: found.tabId })
@@ -109,7 +115,7 @@ export const CAPTURE = `(() => {
       this.track = undefined
       this.drop('raw')
       this.drop('last')
-      const stream = await streamOf(this.source, sizeAt(size, size.density))
+      const stream = await streamOf(this.source, sizeAt(size, size.density), () => this.ask())
       const track = stream.getVideoTracks()[0]
       if (this.over) return track.stop()
       this.track = track
@@ -121,6 +127,15 @@ export const CAPTURE = `(() => {
       // The first frame of a page that stands still comes once, and on a busy machine it may be lost.
       if (!this.held) this.wakes = setTimeout(() => this.begin(this.asked), FIRST_MS)
       void this.read(track, new MediaStreamTrackProcessor({ track }).readable.getReader())
+    }
+    ask() {
+      return new Promise((done) => {
+        this.answer = done
+        tell(this.id, { is: 'wants' })
+      })
+    }
+    take(id) {
+      this.answer?.(id)
     }
     laid(at) {
       setTimeout(() => {

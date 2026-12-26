@@ -42,7 +42,7 @@ export class AgentSide {
   private readonly mouse = new OwnMouse()
   private shots = 0
   /** The sessions that film the page: the agent's and those of who watches it elsewhere. */
-  private readonly filming = new Set<string | undefined>()
+  private readonly filming = new Set<string | symbol | undefined>()
   /** The wheel turns and touches of our own code, on their way to the page. */
   private readonly ours = { wheel: 0, touch: 0 }
   /** The last to do something in the page was the person at this computer. */
@@ -94,6 +94,17 @@ export class AgentSide {
   /** What is drawn in the site is hidden for a picture of it. */
   get filmed(): boolean {
     return this.shots > 0 || this.filming.size > 0
+  }
+
+  /** The video of the tab is taken from here on; the answer ends it. */
+  captured(): () => void {
+    const by = Symbol()
+    this.filming.add(by)
+    void this.deps.layer(false).catch(() => {})
+    return () => {
+      this.filming.delete(by)
+      if (!this.filmed) void this.deps.layer(true).catch(() => {})
+    }
   }
 
   /** The tab has its name: from here on its state is told and the person's input is heard. */

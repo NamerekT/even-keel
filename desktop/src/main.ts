@@ -160,6 +160,7 @@ function start(): void {
     resize: (tab, size) => siteTabs.resize(tab, size),
     sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
+    captures: () => siteTabs.captures(),
     list: (page) => sendList(page, siteTabs.agents()),
   })
 

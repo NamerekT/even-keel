@@ -44,6 +44,7 @@ const call = (cdp: CaptureRoom['cdp'], ...given: unknown[]) =>
 export class Capture {
   private room: Promise<CaptureRoom> | undefined
   private readonly events = new Map<string, CaptureEvents>()
+  private readonly sources = new Map<string, CaptureSource>()
   private idle: NodeJS.Timeout | undefined
 
   constructor(
@@ -59,7 +60,9 @@ export class Capture {
     try {
       const room = await (this.room ?? this.enter())
       const say = (what: string, ...given: unknown[]) => call(room.cdp, id, what, ...given)
-      say('start', await room.sourceOf(page), size)
+      const source = await room.sourceOf(page)
+      this.sources.set(id, source)
+      say('start', source, size)
       return {
         grant: (limit, slow) => say('grant', limit, slow),
         key: () => say('key'),
@@ -85,6 +88,7 @@ export class Capture {
 
   private left(id: string): void {
     this.events.delete(id)
+    this.done(id)
     if (this.events.size > 0) return
     clearTimeout(this.idle)
     this.idle = setTimeout(() => {
@@ -92,6 +96,12 @@ export class Capture {
       this.room = undefined
       void room?.then((each) => each.close()).catch(() => {})
     }, this.keepMs).unref()
+  }
+
+  private done(id: string): void {
+    const source = this.sources.get(id)
+    this.sources.delete(id)
+    if (source !== undefined && 'done' in source) source.done?.()
   }
 
   private enter(): Promise<CaptureRoom> {
@@ -103,6 +113,7 @@ export class Capture {
         const left = [...this.events.values()]
         if (left.length > 0) this.fell('the page of the captures is gone')
         this.events.clear()
+        for (const id of [...this.sources.keys()]) this.done(id)
         for (const events of left) events.failed('the page of the captures is gone')
       })
       await made.cdp.send('Runtime.enable')
@@ -124,6 +135,17 @@ export class Capture {
     if (events === undefined) return
     if (head.is === 'frame') return events.frame({ ...head, body: Buffer.from(payload.slice(line + 1), 'base64') })
     if (head.is === 'still') return events.still()
+    if (head.is === 'wants') {
+      const source = this.sources.get(id)
+      if (source === undefined || !('stream' in source)) return
+      let stream = ''
+      try {
+        stream = source.stream()
+      } catch {
+        // The view is gone: with no id the page fails the capture and says so.
+      }
+      return void this.room?.then(({ cdp }) => call(cdp, id, 'take', stream)).catch(() => {})
+    }
     if (head.is === 'opened') {
       const go = () => void this.room?.then(({ cdp }) => call(cdp, id, 'laid', head.at)).catch(() => {})
       return void events.opened().then(go, go)

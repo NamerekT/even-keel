@@ -5,6 +5,7 @@ import { app, dialog, session, type DownloadItem, type Session, type WebContents
 import type { Addresses } from '../../src/browser/addresses.js'
 import { LocalProxy, MACHINE_HEADER, machineHeader } from '../../src/browser/local-proxy.js'
 import { appAddresses, isLed, type AgentPlace } from './agent-tabs.js'
+import { CAPTURE_ADDRESS } from './capture-room.js'
 import { bringOld, dropBrought, isOldStore } from './old-stores.js'
 import { siteOf } from './rules.js'
 import { siteKey, SitePermissions, thingsAsked, type SiteQuestion } from './site-permissions.js'
@@ -102,6 +103,8 @@ export class SiteSessions {
     made.setUserAgent(siteAgent(this.deps.agent()))
     made.registerPreloadScript({ type: 'frame', filePath: join(import.meta.dirname, 'site.cjs') })
     made.setPermissionRequestHandler((contents, permission, answer, details) => {
+      // Our own capture of the tab (`capture-room.ts`), not a thing the site asks for.
+      if (permission === 'display-capture' && 'securityOrigin' in details && details.securityOrigin === CAPTURE_ADDRESS) return answer(true)
       const things = thingsAsked(permission, 'mediaTypes' in details ? details.mediaTypes : [])
       const tab = this.deps.tabOf(contents)
       // On its machine a link to another program opens nothing: no step of the agent opens one here.

@@ -6,7 +6,7 @@ import { fail, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
 import type { Places } from './addresses.js'
 import type { Asks } from './asks.js'
-import { Capture, captureRoom } from './capture.js'
+import { Capture, captureRoom, type CaptureRoom } from './capture.js'
 import { captureFlags } from './capture-page.js'
 import { Consents } from './consents.js'
 import { watchDownloads, type DownloadWatch } from './downloads.js'
@@ -93,6 +93,8 @@ export interface BrowsersDeps {
   engine?: Engine
   /** The project's browser in place of a launched one: the pages of the desktop app (`docs/browser/app.md`), whose profile is not ours. */
   context?: (project: string, downloadsPath: string) => Promise<BrowserContext>
+  /** The page that captures the pages of `context`; none — they are watched as pictures. */
+  captures?: () => Promise<CaptureRoom>
   /** The callers whose tabs in the desktop app show page files of this machine, as `callerKey`. */
   shownElsewhere?: () => ReadonlySet<string>
   /** Gives a page of `context` the size of who watches it; `false` — it keeps its own. None — the size is the browser's to set. */
@@ -679,7 +681,10 @@ export class Browsers {
       context,
       anchor: context.pages()[0],
       hidden,
-      capture: given === undefined ? new Capture(() => captureRoom(context, (page) => (browser.behind = page)), this.deps.log) : undefined,
+      capture:
+        given === undefined
+          ? new Capture(() => captureRoom(context, (page) => (browser.behind = page)), this.deps.log)
+          : this.deps.captures && new Capture(this.deps.captures, this.deps.log),
       behind: undefined,
       gate,
       downloads,

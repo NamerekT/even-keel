@@ -21,6 +21,7 @@ export interface AgentEndDeps {
   resize: AgentTabsDeps['resize']
   sizeOf: AgentTabsDeps['sizeOf']
   paints: AgentTabsDeps['paints']
+  captures: NonNullable<AgentTabsDeps['captures']>
   /** Sends a page the sessions' tabs that are here. */
   list(to: WebContents): void
 }
@@ -55,6 +56,7 @@ export class AgentEnd {
       resize: (tab, size) => deps.resize(tab, size),
       sizeOf: (tab) => deps.sizeOf(tab),
       paints: (tab) => deps.paints(tab),
+      captures: () => deps.captures(),
       carry: async (channel, watch) => {
         const { hub, cookie } = await this.signedIn()
         return tabsTo(hub, this.id, cookie)(channel, watch)

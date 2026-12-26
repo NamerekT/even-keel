@@ -77,7 +77,7 @@ The JPEG stream goes on where the video cannot:
 
 - **the viewer's browser has no `VideoDecoder` or no H.264**: a page of Even Keel opened over plain `http://` from another machine, Firefox on Android. The page then asks for pictures from the start;
 - **the capture failed**: the viewers get `{video: null}` and then pictures, and the log has `browser: a tab goes as pictures, its video failed: …`. It is not tried again until the tab is opened anew;
-- **a tab of the desktop app**, which is captured by nobody yet, and a machine older than this: they pass the wish by.
+- **a machine or a desktop app older than this**: they pass the wish by. A tab of the app is captured by the app itself ([app.md](app.md#seen-elsewhere)).
 
 Until the first piece comes a viewer sees pictures as well, so the tab is never empty.
 
