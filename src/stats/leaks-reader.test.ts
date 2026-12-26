@@ -158,13 +158,13 @@ it("measures the context before the main thread's first edit, sessions without o
 
 it('names closed tasks far over their own estimate and whether a split was offered', () => {
   expect(leaks.overEstimate.closed).toBe(3)
-  expect(leaks.overEstimate.rows).toEqual([{ task: 'ABC-1', title: 'Small one', estimateMin: 6, activeMin: 30, ratio: 5, splitOffered: true }])
+  expect(leaks.overEstimate.rows).toEqual([{ task: 'ABC-1', title: 'Small one', estimateMin: 6, workMin: 30, waitMin: 0, ratio: 5, splitOffered: true, commands: [] }])
   expect(leaks.overEstimate.over).toBe(true)
   expect(leaks.overEstimate.count).toBe(1)
 })
 
 it('counts every finding of a list, not only the rows it names', () => {
-  const many = Array.from({ length: 7 }, (_, index) => ({ task: `ABC-${index}`, title: null, estimate_h: 0.1, active_min: 60, fact_ratio: 10, closed: 9, split: false, cost: 1, model: 'claude-opus-5-5', effort: 'high', limit_share: null }))
+  const many = Array.from({ length: 7 }, (_, index) => ({ task: `ABC-${index}`, title: null, estimate_h: 0.1, active_min: 60, wait_min: 0, commands: null, closed: 9, split: false, cost: 1, model: 'claude-opus-5-5', effort: 'high', limit_share: null }))
   expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS)).toMatchObject({ count: 7, closed: 9 })
   expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS).rows).toHaveLength(5)
   expect(mapBigModel(many)).toMatchObject({ count: 7, cost: 7 })

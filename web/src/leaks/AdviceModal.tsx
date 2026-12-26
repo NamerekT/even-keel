@@ -36,6 +36,7 @@ interface Advice {
 const ERROR_CHARS = 140
 const COMMAND_CHARS = 80
 const TOP_ITEMS = 3
+const TOP_COMMANDS = 5
 
 type Names = Readonly<Record<string, string>>
 
@@ -167,6 +168,45 @@ function hooksAdvice(leaks: StatsLeaks, inventory: LeaksInventory | null, row: F
   }
 }
 
+/** More work than estimated and more waiting for commands are two causes, each with its own advice; the tasks that only waited end the table. */
+function overEstimateAdvice(leaks: StatsLeaks, plain: string, taskOf: TaskOf): Advice {
+  const { count, closed, rows, waited } = leaks.overEstimate
+  const { table, commands, norm, why, whyWaited, doOffered, doWaited, do: doWork } = t.leaks.overEstimate
+  const offered = rows.filter((each) => each.splitOffered).map((each) => each.task)
+  const shown = [...rows, ...waited.rows]
+  const longest = shown
+    .flatMap(({ task, commands: own }) => own.map((each) => ({ task, ...each })))
+    .sort((a, b) => b.minutes - a.minutes)
+    .slice(0, TOP_COMMANDS)
+  const waits = longest.length > 0 && (waited.count > 0 || rows.some((each) => each.waitMin > each.workMin))
+  return {
+    subtitle: plain,
+    why: [...(count > 0 ? [why(count, closed, norm(leaks.norms.overEstimate))] : []), ...(waited.count > 0 ? [whyWaited(waited.count, closed, minutes(waited.minutes))] : [])].join(' '),
+    do: [...(count > 0 ? doWork : []), ...(offered.length > 0 ? [doOffered(offered.join(', '))] : []), ...(waits ? doWaited : [])],
+    table: {
+      first: 'task',
+      head: [table.task, table.estimate, table.worked, table.waited, table.ratio],
+      rows: shown.map((each) => [
+        taskOf({ task: each.task, title: each.title }),
+        nowrap(minutes(each.estimateMin)),
+        nowrap(minutes(each.workMin)),
+        nowrap(each.waitMin === 0 ? '—' : minutes(each.waitMin)),
+        formatRatio(each.ratio),
+      ]),
+    },
+    more: {
+      title: commands.title,
+      head: [commands.command, commands.task, commands.times, commands.took],
+      rows: longest.map((each) => [
+        <code title={each.command}>{each.command.length > COMMAND_CHARS ? `${each.command.slice(0, COMMAND_CHARS)}…` : each.command}</code>,
+        nowrap(each.task),
+        each.times,
+        nowrap(minutes(each.minutes)),
+      ]),
+    },
+  }
+}
+
 /** The findings only Tally tells. */
 function tallyAdvice(id: LeakId, leaks: StatsLeaks, plain: string, norm: string, taskOf: TaskOf): Advice {
   switch (id) {
@@ -209,24 +249,8 @@ function tallyAdvice(id: LeakId, leaks: StatsLeaks, plain: string, norm: string,
         },
       }
     }
-    case 'overEstimate': {
-      const { count, closed, rows } = leaks.overEstimate
-      const { table } = t.leaks.overEstimate
-      const offered = rows.some((each) => each.splitOffered)
-      return {
-        subtitle: plain,
-        why: t.leaks.overEstimate.why(count, closed, t.leaks.overEstimate.norm(leaks.norms.overEstimate)),
-        do: offered ? [...t.leaks.overEstimate.do, t.leaks.overEstimate.doOffered] : t.leaks.overEstimate.do,
-        table: {
-          first: 'task',
-          head: offered ? [table.task, table.estimate, table.spent, table.ratio, table.split] : [table.task, table.estimate, table.spent, table.ratio],
-          rows: rows.map((each) => {
-            const cells: ReactNode[] = [taskOf({ task: each.task, title: each.title }), minutes(each.estimateMin), minutes(each.activeMin), formatRatio(each.ratio)]
-            return offered ? [...cells, each.splitOffered ? t.leaks.overEstimate.splitYes : ''] : cells
-          }),
-        },
-      }
-    }
+    case 'overEstimate':
+      return overEstimateAdvice(leaks, plain, taskOf)
     case 'bigModel': {
       const { cost, limit, rows } = leaks.bigModel
       const { table } = t.leaks.bigModel

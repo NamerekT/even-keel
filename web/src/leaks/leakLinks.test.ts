@@ -60,7 +60,8 @@ const leaks: StatsLeaks = {
     over: true,
     closed: 9,
     count: 3,
-    rows: [TWO, ONE, NONE].map((task) => ({ task, title: TITLE, estimateMin: 10, activeMin: 78, ratio: 7.8, splitOffered: false })),
+    rows: [TWO, ONE, NONE].map((task) => ({ task, title: TITLE, estimateMin: 10, workMin: 78, waitMin: 0, ratio: 7.8, splitOffered: false, commands: [] })),
+    waited: { count: 0, minutes: 0, rows: [] },
   },
   bigModel: {
     over: true,

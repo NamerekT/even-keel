@@ -114,24 +114,42 @@ export interface RampLeak {
   rows: RampRow[]
 }
 
+/** A command a task waited for, all its long runs together. */
+export interface WaitCommand {
+  command: string
+  times: number
+  minutes: number
+  /** Its longest run: the session and the call. */
+  sessionId: string
+  callId: string
+}
+
 export interface OverEstimateRow {
   task: string
   title: string | null
   estimateMin: number
-  activeMin: number
+  /** The active time without the wait for commands longer than a minute. */
+  workMin: number
+  waitMin: number
+  /** The work against the estimate. */
   ratio: number
   /** A session of the task loaded `tasks:split`: the agent offered to split it. */
   splitOffered: boolean
+  /** The commands it waited for longest, the longest first. */
+  commands: WaitCommand[]
 }
 
-/** Closed tasks whose active time came to the norm's times of their own estimate or more. */
+/** Closed tasks whose work came to the norm's times of their own estimate or more. */
 export interface OverEstimateLeak {
+  /** `count` or `waited.count` is not zero. */
   over: boolean
   /** Closed tasks with an estimate. */
   closed: number
   /** Of them, at the norm or over it; `rows` names the worst few. */
   count: number
   rows: OverEstimateRow[]
+  /** The tasks at the norm or over it only with their wait, the longest wait first; `minutes` — the wait of them all. */
+  waited: { count: number; minutes: number; rows: OverEstimateRow[] }
 }
 
 export interface BigModelRow {

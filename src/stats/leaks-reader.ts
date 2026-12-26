@@ -17,6 +17,7 @@ import {
   type StartLeak,
   type StatsLeaks,
   type TallyLeakId,
+  type WaitCommand,
 } from './leaks.js'
 import type { StatsFilter } from './model.js'
 import { notice, type Notice } from '../notice/notice.js'
@@ -146,22 +147,48 @@ from totals t left join lateral (
 ) r on true left join tasks on tasks.task = r.task
 order by r.ctx desc nulls last, r.session_id`
 
+/** A call's command; the same one run from another folder is one command. */
+const COMMAND = `regexp_replace(tc.command, '^cd\\s+("[^"]*"|''[^'']*''|\\S+)\\s*(&&|;)\\s*', '')`
+
 // A task of the period by its first answer; `tasks:split` loaded in any of its sessions is the agent's offer to split.
-const OVER_ESTIMATE = `${SCOPED}, mine as (
+// The wait is the main thread's shell commands longer than a minute, each within its turn, as the active time is. Of
+// commands side by side the transcript times each till the end of all: the common time goes to the one begun first,
+// so the seconds of the commands add up to the wait.
+export const OVER_ESTIMATE = `${SCOPED}, mine as (
   select distinct task from own where task is not null
-), closed as (
-  select te.task, te.title, te.estimate_h, te.active_min, te.fact_ratio
+), closed as materialized (
+  select te.task, te.title, te.estimate_h, te.active_min
   from task_estimates te join mine on mine.task = te.task cross join bounds
   where te.done and te.estimate_h > 0 and te.active_min is not null
     and te.first_at >= bounds.lo and te.first_at < bounds.hi
+), ran as materialized (
+  select st.task, st.session_id from session_tasks st where st.task in (select task from closed)
+), long as (
+  select ran.task, tc.session_id, tc.tool_use_id, ${COMMAND} as command, tc.at, least(tc.result_at, tu.ended_at) as till
+  from ran join tool_calls tc on tc.session_id = ran.session_id
+  join turns tu on tu.session_id = tc.session_id and tc.at >= tu.started_at and tc.at < tu.ended_at
+  left join messages m on m.message_id = tc.message_id
+  where tc.command is not null and tc.result_at > tc.at + interval '1 minute' and coalesce(m.agent_id, '') = ''
+), waits as (
+  select l.*, extract(epoch from l.till - least(l.till, greatest(l.at, max(l.till) over (
+    partition by l.session_id order by l.at, l.till desc, l.tool_use_id rows between unbounded preceding and 1 preceding
+  )))) as seconds
+  from long l
+), by_command as (
+  select w.task, w.command, count(*) as times, sum(w.seconds) as seconds,
+    (array_agg(w.session_id order by w.seconds desc, w.at))[1] as session_id,
+    (array_agg(w.tool_use_id order by w.seconds desc, w.at))[1] as call_id
+  from waits w group by w.task, w.command
+), by_task as (
+  select b.task, sum(b.seconds) as seconds, jsonb_agg(to_jsonb(b) order by b.seconds desc, b.command) as commands
+  from by_command b group by b.task
+), splits as (
+  select distinct ran.task from ran join tool_calls tc on tc.session_id = ran.session_id
+  where tc.name = 'Skill' and tc.brief like 'Skill tasks:split%'
 )
-select c.*, count(*) over () as closed,
-  exists (
-    select 1 from tool_calls tc join session_tasks st on st.session_id = tc.session_id
-    where st.task = c.task and tc.name = 'Skill' and tc.brief like 'Skill tasks:split%'
-  ) as split
-from closed c
-order by c.fact_ratio >= $11::numeric desc, c.fact_ratio desc, c.task`
+select c.*, count(*) over () as closed, coalesce(bt.seconds, 0) / 60 as wait_min, bt.commands, s.task is not null as split
+from closed c left join by_task bt on bt.task = c.task left join splits s on s.task = c.task
+order by c.task`
 
 // "Small" goes by the task's own estimate, never by its time: an underestimated task is no small one. The planner
 // takes the project's messages for one row (BTN-2037), so nothing is joined to them but by a key: each message
@@ -184,9 +211,9 @@ from by_task bt join tasks t on t.task = bt.task
 where t.estimate_h > 0 and t.estimate_h * 60 <= $11::numeric
 order by bt.cost desc nulls last, bt.task`
 
-// A call of the period whose answer is over $11 tokens. The same command run from another folder is one command.
+// A call of the period whose answer is over $11 tokens.
 const HEAVY = `${SCOPED}, calls as (
-  select tc.name, coalesce(regexp_replace(tc.command, '^cd\\s+("[^"]*"|''[^'']*''|\\S+)\\s*(&&|;)\\s*', ''), tc.brief) as what,
+  select tc.name, coalesce(${COMMAND}, tc.brief) as what,
     tc.result_chars as chars
   from tool_calls tc join scoped b on b.message_id = tc.message_id
   where tc.result_chars is not null
@@ -307,20 +334,42 @@ export function mapRamp(rows: Row[]): RampLeak {
   }
 }
 
+const TOP_COMMANDS = 3
+
+/** The commands a task waited for longest; one that ran beside a longer one all along took no minute of its own. */
+const commandsOf = (value: unknown): WaitCommand[] =>
+  (Array.isArray(value) ? (value as Row[]) : [])
+    .filter((row) => num(row.seconds) >= 60)
+    .slice(0, TOP_COMMANDS)
+    .map((row) => ({ command: String(row.command), times: num(row.times), minutes: Math.round(num(row.seconds) / 60), sessionId: String(row.session_id), callId: String(row.call_id) }))
+
 export function mapOverEstimate(rows: Row[], norms: LeakNorms): OverEstimateLeak {
-  const over = rows.filter((row) => num(row.fact_ratio) >= norms.overEstimate)
-  return {
-    over: over.length > 0,
-    closed: num(rows[0]?.closed),
-    count: over.length,
-    rows: over.slice(0, TOP_ROWS).map((row) => ({
+  const tasks = rows.map((row) => {
+    const estimate = num(row.estimate_h) * 60
+    const active = num(row.active_min)
+    // The active time may leave out a permission prompt the command's own time has.
+    const wait = Math.min(num(row.wait_min), active)
+    return { row, estimate, active, wait, ratio: (active - wait) / estimate }
+  })
+  const over = tasks.filter((each) => each.ratio >= norms.overEstimate).sort((a, b) => b.ratio - a.ratio)
+  const waited = tasks.filter((each) => each.ratio < norms.overEstimate && each.active / each.estimate >= norms.overEstimate).sort((a, b) => b.wait - a.wait)
+  const rowsOf = (list: typeof tasks) =>
+    list.slice(0, TOP_ROWS).map(({ row, estimate, active, wait, ratio }) => ({
       task: String(row.task),
       title: text(row.title),
-      estimateMin: Math.round(num(row.estimate_h) * 60),
-      activeMin: Math.round(num(row.active_min)),
-      ratio: num(row.fact_ratio),
+      estimateMin: Math.round(estimate),
+      workMin: Math.round(active - wait),
+      waitMin: Math.round(wait),
+      ratio,
       splitOffered: row.split === true,
-    })),
+      commands: commandsOf(row.commands),
+    }))
+  return {
+    over: over.length + waited.length > 0,
+    closed: num(rows[0]?.closed),
+    count: over.length,
+    rows: rowsOf(over),
+    waited: { count: waited.length, minutes: Math.round(waited.reduce((sum, each) => sum + each.wait, 0)), rows: rowsOf(waited) },
   }
 }
 
@@ -437,7 +486,7 @@ export async function readLeaks(db: LeaksDb, query: LeaksQuery, key: string, nor
     reread: db.base(REREAD, query, extra()),
     loops: db.base(LOOPS, query, extra(norms.loopRepeats)),
     ramp: db.base(RAMP, query, extra(norms.rampTokens)),
-    overEstimate: db.base(OVER_ESTIMATE, query, extra(norms.overEstimate)),
+    overEstimate: db.base(OVER_ESTIMATE, query, extra()),
     bigModel: db.base(BIG_MODEL, query, extra(norms.smallTaskMinutes)),
     hooks: db.base(HOOKS, query, extra()),
     heavy: db.base(HEAVY, query, extra(norms.heavyTokens)),
