@@ -31,6 +31,7 @@ import { ADAPTERS } from './tracker/adapters.js'
 import type { TrackerAdapter } from './tracker/source.js'
 import type { UpdateSettings } from './updates/release.js'
 import type { BackupConfig } from './storage/backup-model.js'
+import type { DictationText } from './dictation/clean.js'
 
 export {
   CONFIG_FILE,
@@ -100,6 +101,8 @@ export interface EvenKeelConfig {
   promptLanguage: Language
   /** Skills chain sessions get only for `/name` while trimming is on. */
   hiddenSkills: string[]
+  /** Settings → Dictation: the own words and replacements (BTN-2565). */
+  dictation: DictationText
   /** The words on a button of a foreign site that wait for a person's yes in the sessions' browser (`browser.risky`). */
   browserRisky: string[]
   /** A foreign site waits for a person's yes before the sessions' browser opens it (`browser.askForeign`). */
@@ -392,6 +395,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     language,
     promptLanguage: promptLanguage(shared),
     hiddenSkills: shared.hiddenSkills as string[],
+    dictation: { words: shared['dictation.words'], fixes: shared['dictation.fixes'], fillers: shared['dictation.fillers'] } as DictationText,
     browserRisky: shared['browser.risky'] as string[],
     browserAskForeign: shared['browser.askForeign'] as boolean,
     browserVideo: shared['browser.video'] as boolean,

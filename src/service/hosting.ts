@@ -421,7 +421,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     version: installed(root).version,
     now: () => Date.now(),
   })
-  const dictation = new Dictation(() => ctx.db)
+  const dictationOptions = { text: () => ctx.configStore.current.dictation }
+  const dictation = new Dictation(() => ctx.db, dictationOptions)
   const knownDeps: KnownDeps = {
     nowOf: (task) => ctx.formerNames.nowOf(task),
     configuredProject: ctx.configuredProject, linkFor: ctx.linkFor, disabled: (reader) => disabledNotice(ctx.profiles.disabledFor(reader)), readerFor: ctx.readerFor, readerTasks: ctx.readerTasks,
@@ -866,7 +867,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     places: placesOf(placesDeps),
     chatMenu: createMenuSource({ config: () => ctx.configStore.current, packages: ctx.packages, globalDir: ctx.homes.global.dir, trim: () => ctx.dispatcher.state.trimTools, git: runGit, branchOf: ctx.branchOf, chatPackages: (chat) => ctx.projectChats.packagesOf(chat) }),
     dictation,
-    dictationLive: new LiveDictations(() => ctx.db, dictation),
+    dictationLive: new LiveDictations(() => ctx.db, dictation, dictationOptions),
     dictationSetup: new DictationSetup({
       update: (values) => {
         ctx.secrets.update(values)

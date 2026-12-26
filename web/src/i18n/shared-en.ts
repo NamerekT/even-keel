@@ -1,3 +1,5 @@
+import { plural } from './plural.js'
+
 export const sharedEn = {
   title: 'Shared settings',
   hint: 'Kept in the database of Even Keel and used by every project that has no value of its own; npm run storage -- config-export and config-import edit them as a file. They apply at once, except the marked ones.',
@@ -184,4 +186,5 @@ export const sharedEn = {
   movesHint: 'Sessions in the old folder count under the new one.',
   movesFrom: 'Old path',
   movesTo: 'New path',
+  movesRest: (count: number) => `${count} more ${plural('en', count, { one: 'folder', other: 'folders' })}`,
 }

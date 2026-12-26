@@ -4,6 +4,8 @@ import { DEFAULT_RISKY } from '../browser/risky.js'
 import { siteEntry } from '../browser/sites.js'
 import { statusMovesOf } from '../chain/moves.js'
 import { DEFAULT_QUIET } from '../chain/quiet.js'
+import { dictationFixesOf } from '../dictation/clean.js'
+import { MAX_OWN_WORDS, MAX_WORD } from '../dictation/words.js'
 import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
 import { changelogPath, DEFAULT_CHANGELOG } from '../changelog/file.js'
 import { CI_KINDS, type CiKind, type RemoteProfiles } from '../ci/model.js'
@@ -406,6 +408,17 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!Array.isArray(value) || value.some((name) => typeof name !== 'string' || name.trim() === '')) throw fail('config.hiddenSkills', {})
     return value.map((name: string) => name.trim())
   } },
+  // Settings → Dictation (BTN-2565): the person's own words and replacements, and whether the sounds of a pause go.
+  { key: 'dictation.words', kind: 'list', scopes: ['global'], lands: ['dictation'], default: [], check: (value) => {
+    if (!Array.isArray(value) || value.length > MAX_OWN_WORDS || value.some((word) => typeof word !== 'string' || word.trim().length > MAX_WORD)) throw fail('config.dictationWords', { max: String(MAX_OWN_WORDS), length: String(MAX_WORD) })
+    return [...new Set(value.map((word: string) => word.trim()).filter((word) => word !== ''))]
+  } },
+  { key: 'dictation.fixes', kind: 'json', scopes: ['global'], lands: ['dictation'], default: [], check: (value) => {
+    const fixes = dictationFixesOf(value)
+    if (fixes === null) throw fail('config.dictationFixes', {})
+    return fixes
+  } },
+  { key: 'dictation.fillers', kind: 'boolean', scopes: ['global'], lands: ['dictation'], default: true, check: boolean('dictation.fillers') },
   { key: 'browser.risky', kind: 'list', scopes: ['global'], lands: ['browserRisky'], default: DEFAULT_RISKY, check: (value) => {
     if (!Array.isArray(value) || value.some((word) => typeof word !== 'string')) throw fail('config.browserRisky', {})
     return value.map((word: string) => word.trim()).filter((word) => word !== '')

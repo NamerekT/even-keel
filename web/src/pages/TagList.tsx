@@ -29,6 +29,8 @@ interface TagListProps {
   suggest?: readonly string[]
   /** The suggestions are still read. */
   reading?: boolean
+  /** Values the list has without being told, never added to it; `already` — what the button says of one. */
+  builtin?: { values: readonly string[]; already: string }
   mono?: boolean
   invalid?: boolean
   /** So many tags stand at first, with "N more" after them, instead of the four rows. */
@@ -41,7 +43,7 @@ interface TagListProps {
  * (BTN-2357). A text that finds something is a search and stays out of the draft; one that finds nothing is a new value
  * on its way: it counts as a change and a save takes it, added or not.
  */
-export function TagList({ field, label, value, add, empty, factory, finds, suggest, reading, mono = false, invalid = false, first, onChange }: TagListProps) {
+export function TagList({ field, label, value, add, empty, factory, finds, suggest, reading, builtin, mono = false, invalid = false, first, onChange }: TagListProps) {
   const texts = tagListTexts()
   const store = useTableDraft()
   const pending = store?.draft.adding?.[field]
@@ -59,16 +61,18 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
   const searching = query.trim() !== ''
   const found = (name: string, text = query) => text.trim() === '' || foundTag(name, text, finds)
   const count = tags.filter((tag) => found(tag.name)).length
+  const builtIn = (text: string) => builtin?.values.some((each) => sameTag(each, text)) === true
   const repeat = searching && values.some((each) => sameTag(each, query))
+  const refused = repeat || (searching && builtIn(query))
 
   const type = (text: string) => {
-    const fresh = store !== null && text.trim() !== '' && !values.some((each) => found(each, text))
+    const fresh = store !== null && text.trim() !== '' && !builtIn(text) && !values.some((each) => found(each, text))
     setSearch(fresh ? '' : text)
     store?.setDraft((before) => pendingRow(before, field, fresh ? { cells: [text], value: linesText(withTag(values, text.trim(), factory)), valid: true } : null))
   }
   const put = (text: string) => {
     const name = text.trim()
-    if (name === '' || values.some((each) => sameTag(each, name))) return
+    if (name === '' || builtIn(name) || values.some((each) => sameTag(each, name))) return
     onChange(linesText(withTag(values, name, factory)))
     type('')
   }
@@ -139,7 +143,7 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
         {tags.map(({ name, at }) => (
           <li key={values.indexOf(name) === at ? name : `${name}\n${at}`} className={`tag-list__tag${searching && sameTag(name, query) ? ' tag-list__tag--same' : ''}`} data-at={at} data-found={found(name)}>
             {editing === at ? (
-              <TagEdit name={name} label={texts.change(name)} taken={values.filter((_, each) => each !== at)} onEnd={(next, byKey) => end(at, next, byKey)} />
+              <TagEdit name={name} label={texts.change(name)} taken={[...values.filter((_, each) => each !== at), ...(builtin?.values ?? [])]} onEnd={(next, byKey) => end(at, next, byKey)} />
             ) : (
               <>
                 <button type="button" className="tag-list__text" title={texts.changeTitle(name)} aria-label={texts.change(name)} onClick={() => setEditing(at)}>
@@ -176,8 +180,8 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
             onKeyDown={keyDown}
           />
         )}
-        <button type="button" className="tag-list__add" disabled={!searching || repeat} onClick={() => put(query)}>
-          {repeat ? texts.already : t.settings.add}
+        <button type="button" className="tag-list__add" disabled={!searching || refused} onClick={() => put(query)}>
+          {repeat ? texts.already : refused ? builtin!.already : t.settings.add}
         </button>
       </div>
     </div>

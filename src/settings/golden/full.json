@@ -49,6 +49,17 @@
     "/context/danger": 90,
     "/contextHandoffs": false,
     "/defaultGit": false,
+    "/dictation/fillers": false,
+    "/dictation/fixes": [
+      [
+        "open cart",
+        "OpenCart"
+      ]
+    ],
+    "/dictation/words": [
+      "Acme",
+      "Demo Shop"
+    ],
     "/execution/claude": "bg",
     "/execution/codex": "bypass",
     "/hiddenSkills": [

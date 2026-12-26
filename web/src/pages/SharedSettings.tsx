@@ -77,7 +77,9 @@ import { invalidPending, TableDraft, validateTables } from './settingsTableDraft
 import { SettingsNav } from './SettingsNav.js'
 import { SettingsProfiles } from './SettingsProfiles.js'
 import { ClassifierSettings } from './SettingsSecrets.js'
+import { browserOnly, savedOf } from './dictationForm.js'
 import { DictationSettings } from './DictationSettings.js'
+import { DictationWords } from './DictationWords.js'
 import { SignInSettings } from './SignInSettings.js'
 import { TallySettings } from './TallyChoice.js'
 import { TagList } from './TagList.js'
@@ -711,6 +713,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
               field="moves"
               encode={(rows) => linesText(rows.map(lineOf))}
               label={t.shared.moves}
+              fold={t.shared.movesRest}
               columns={[
                 { title: t.shared.movesFrom, placeholder: examplePaths(state.platform).movedFrom, mono: true },
                 { title: t.shared.movesTo, placeholder: examplePaths(state.platform).movedTo, mono: true },
@@ -740,7 +743,17 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
     notices: () => <NoticeSettings />,
     notify: () => <NotifySettings state={state} />,
     packages: () => <PackageCatalog state={state} />,
-    dictation: () => <DictationSettings state={state} />,
+    dictation: () => (
+      <DictationWords
+        idle={browserOnly(savedOf(state.secrets.variables))}
+        words={text('dictationWords')}
+        fixes={text('dictationFixes')}
+        fillers={draft.edit.dictationFillers as boolean}
+        marks={marks}
+        errorOf={errorOf}
+        edit={edit}
+      />
+    ),
   }
 
   const draftForm = (titled: boolean, between = false) => (
@@ -799,7 +812,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
             {ruled.length > 0 && <RuleScopes ruled={ruled} value={ruledOpen === undefined ? 'rules' : tab} dirty={dirty('rules')} onOpen={setOpen} />}
             {ruledOpen !== undefined ? <ProfileRules key={ruledOpen.id} state={state} profile={ruledOpen} /> : draftForm(false)}
           </section>
-        ) : keysOf(open).length === 0 || open === 'signIn' || open === 'stats' ? (
+        ) : keysOf(open).length === 0 || open === 'signIn' || open === 'stats' || open === 'dictation' ? (
           // Every profile, notification, notice switch, package change and dictation card is applied on its own, so the tab is not a form; Tally's place and its classifier, a passkey or a device, the state database's place are applied on their own, beside the draft.
           <section key={open} className="settings__form settings-page__form" aria-labelledby="settings-group">
             {groupTitle(open)}
@@ -807,6 +820,12 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
               <>
                 <TallySettings state={state} />
                 <ClassifierSettings state={state} />
+                {draftForm(false)}
+              </>
+            ) : open === 'dictation' ? (
+              // Its two ways are forms of their own, checked and saved apart; the words are a part of the shared draft.
+              <>
+                <DictationSettings state={state} />
                 {draftForm(false)}
               </>
             ) : open === 'signIn' ? (

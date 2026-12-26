@@ -3,6 +3,7 @@ import { CI_KINDS } from '../../../src/ci/model.js'
 import type { Language } from '../../../src/language.js'
 import type { CacheTtl, SharedForm } from '../../../src/state.js'
 import { countFrom } from '../ui/tokens.js'
+import { fixRowsOf } from './DictationWords.js'
 import { protectionOf, protectionText } from './protectionDraft.js'
 import type { Value, Values } from './settingsDraft.js'
 import { linesOf, minutesOf, RULE_KEYS, rulesOf, rulesText, sameBy, sharesOf, sharesText, wholeOf } from './settingsParts.js'
@@ -11,7 +12,7 @@ import { providerMap, providerValues } from './settingsRun.js'
 
 export const EXECUTED = Object.keys(EXECUTION_MODES)
 
-export const same = sameBy(['hiddenSkills', 'browserRisky', 'allowedHosts', 'moves', ...RULE_KEYS])
+export const same = sameBy(['hiddenSkills', 'browserRisky', 'allowedHosts', 'moves', 'dictationWords', ...RULE_KEYS])
 
 export const valuesOf = (form: SharedForm): Values => ({
   protection: protectionText(form.protection),
@@ -40,6 +41,9 @@ export const valuesOf = (form: SharedForm): Values => ({
   backupDir: form.backup.dir ?? '',
   backupKeep: String(form.backup.keep),
   memoryMirror: form.memoryMirror ?? '',
+  dictationFillers: form.dictation.fillers,
+  dictationWords: form.dictation.words.join('\n'),
+  dictationFixes: JSON.stringify(form.dictation.fixes),
   allowedHosts: form.allowedHosts.join('\n'),
   machinesAddress: form.machinesAddress ?? '',
   warn: String(form.context.warn),
@@ -124,6 +128,7 @@ export function formOf(values: Values): SharedForm | undefined {
     allowedHosts: linesOf(text('allowedHosts')),
     machinesAddress: text('machinesAddress').trim() === '' ? null : text('machinesAddress').trim(),
     memoryMirror: text('memoryMirror').trim() === '' ? null : text('memoryMirror').trim(),
+    dictation: { words: linesOf(text('dictationWords')), fixes: fixRowsOf(text('dictationFixes')), fillers: values.dictationFillers as boolean },
     context: { warn, danger },
     stats: {
       compare: { minTasks: minTasks!, minSessions: minSessions!, days: days! },

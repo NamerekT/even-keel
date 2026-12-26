@@ -60,13 +60,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, browserVideo, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, browserVideo, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats, dictation } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
-    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, browserVideo, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, browserVideo, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup, dictation },
     notices: config.notices,
     ruleFiles: config.ruleFiles,
     notifications: config.notifications,
@@ -368,6 +368,9 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('language', 'language', form.language),
     { group: 'promptLanguage', key: 'promptLanguage', qualifier: '', value: form.promptLanguage, fallback: form.language ?? DEFAULT_LANGUAGE },
     value('hiddenSkills', 'hiddenSkills', names(form.hiddenSkills)),
+    value('dictation', 'dictation.words', names(form.dictation.words)),
+    value('dictation', 'dictation.fixes', form.dictation.fixes),
+    value('dictation', 'dictation.fillers', form.dictation.fillers),
     value('browserRisky', 'browser.risky', names(form.browserRisky)),
     value('browserAskForeign', 'browser.askForeign', form.browserAskForeign),
     value('browserAskRisky', 'browser.askRisky', form.browserAskRisky),

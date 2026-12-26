@@ -52,6 +52,14 @@ describe('dictation through LiteLLM', () => {
     expect(prompt).toMatch(/do not drop/i)
   })
 
+  it('names the built-in and the person\'s words in the prompt and cleans what comes back (BTN-2565)', async () => {
+    const request = vi.fn(async () => answer('Э-э, запусти OpenCart.'))
+    const dictation = new Dictation(async () => memoryDatabase(), { env: () => env, request, log: () => {}, text: () => ({ words: ['Acme'], fixes: [['opencart', 'OpenCode']], fillers: true }) })
+    expect(await dictation.transcribe(audio, 'audio/mp4')).toBe('Запусти OpenCode.')
+    const [, init] = request.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).messages[0].content).toMatch(/worktree, .*, Acme\./)
+  })
+
   it('keeps known language codes only, once each, English always among them', () => {
     expect(speakerLanguages(['ru-RU', 'ru', 'RU-ua', '<b>', 'qq', 'de'])).toEqual(['Russian', 'German', 'English'])
     expect(speakerLanguages(['en-US'])).toEqual(['English'])

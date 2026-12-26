@@ -1,4 +1,5 @@
 import type { dictationRu } from './dictation-ru.js'
+import { plural } from './plural.js'
 
 export const dictationEn: typeof dictationRu = {
   hint: 'Who turns speech into text when you press the microphone in a chat’s field. Even Keel keeps neither the sound nor the text.',
@@ -80,4 +81,24 @@ export const dictationEn: typeof dictationRu = {
   },
   browserOnly: 'Now the browser itself listens, in one language only. In Firefox and on an iPhone the chat has no microphone.',
   browserAfter: 'If the service refuses, the browser itself listens, in one language only. Firefox and an iPhone have no such fallback.',
+  words: {
+    title: 'Words and corrections',
+    hint: 'They work on live dictation and on a recording alike, from the next press of the microphone.',
+    idle: 'Now the browser itself listens, and these settings do not reach it. They work once live dictation or recordings are on above.',
+    fillers: 'Remove “um” and “uh”',
+    fillersHint: 'Only the sounds of a pause go: um, uh, äh, э-э, эм, мм. “Well”, “like” and “you know” stay.',
+    own: 'Your words',
+    ownHint: (builtin) => `Names and terms dictation hears wrong. It is a hint: the model gets them more often, but may still miss. The list goes to whoever transcribes. The project’s name and the common words of development are there already: ${builtin}.`,
+    ownAdd: 'Find or add a word',
+    ownEmpty: 'Only the built-in ones so far',
+    builtIn: 'Already built in',
+    fixes: 'Corrections',
+    fixesHint: 'Where the model keeps writing the wrong thing, Even Keel replaces it in the text itself. Only whole words change, and case does not matter.',
+    heard: 'Dictation writes',
+    write: 'It should be',
+    rest: (count) => `${count} more ${plural('en', count, { one: 'correction', other: 'corrections' })}`,
+    repeat: 'This word already has a correction.',
+    clashOwn: (word) => `“${word}” is among your words. The correction replaces it everywhere, also where it is right.`,
+    clashBuiltIn: (word) => `“${word}” is among the built-in words. The correction replaces it everywhere, also where it is right.`,
+  },
 }

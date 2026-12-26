@@ -3,6 +3,8 @@ import type { ModelUsage } from '../../tally/src/classify.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import { DICTATION, DICTATION_KEY } from '../secrets/catalog.js'
 import type { Db } from '../storage/database.js'
+import { cleanDictated, DEFAULT_DICTATION_TEXT, type DictationText } from './clean.js'
+import { vocabularyOf } from './words.js'
 import { googleVoices, type ConnectGoogle } from './google.js'
 import type { Line, LineEnd, Voice, Voices } from './live-line.js'
 import { LIVE_CHUNK_BYTES, LIVE_RATE, type LiveEvent } from './live-model.js'
@@ -32,6 +34,8 @@ interface Options {
   connect?: ConnectGoogle
   /** The lines to the user's own server. */
   own?: OwnOptions
+  /** The words and replacements of Settings → Dictation, read at every press. */
+  text?: () => DictationText
 }
 
 /** What the page says of a dictation as it starts. */
@@ -84,11 +88,14 @@ export class LiveDictations {
   open(details: LiveDetails, device: string | undefined, tell: (event: LiveEvent) => void): string {
     const target = liveTarget(this.env())
     if (target === undefined) throw fail('dictation.off', {})
-    const voices = target.mode === 'google' ? googleVoices(target.key, details.words, this.rests, this.options.connect) : ownVoices(target, details, this.rests, this.found, this.options.own)
+    const text = (this.options.text ?? (() => DEFAULT_DICTATION_TEXT))()
+    const words = vocabularyOf(details.words, text.words)
+    const voices = target.mode === 'google' ? googleVoices(target.key, words, this.rests, this.options.connect) : ownVoices(target, { ...details, words }, this.rests, this.found, this.options.own)
     const id = randomUUID()
     const session = new LiveSession({
       voices,
       languages: details.languages,
+      clean: (said) => cleanDictated(said, text, details.languages),
       recorder: this.recorder,
       tell: (event) => {
         if (event.type === 'end') this.sessions.delete(id)
@@ -140,6 +147,8 @@ export class LiveDictations {
 interface SessionDeps {
   voices: Voices
   languages: readonly string[]
+  /** What Even Keel does to a line's words; a recording's come clean already (`transcribe.ts`). */
+  clean(text: string): string
   recorder: Recorder
   tell(event: LiveEvent): void
   spend(usage: ModelUsage[], at: number): void
@@ -266,14 +275,14 @@ class LiveSession {
     if (this.stopped && !this.pending) this.waitFor(this.voice!.patience.finalMs)
     this.pending = true
     this.voice!.heard?.()
-    this.deps.tell({ type: 'interim', text })
+    this.deps.tell({ type: 'interim', text: this.deps.clean(text) })
   }
 
   private final(text: string, covers: number | undefined): void {
     this.pending = false
     this.voice!.heard?.()
     this.forget(Math.max(0, covers === undefined ? this.sent - TAIL_CHUNKS : covers - this.before))
-    this.write(text)
+    this.write(this.deps.clean(text))
     if (this.stopped && !this.line!.owes()) this.end()
   }
 
