@@ -315,6 +315,15 @@ export interface ConfigView {
    * their tasks would no longer reach their records. Another tracker's tasks come in as a feed.
    */
   trackerLocked: string[]
+  /** The last move of the default agent since the start that replaced the shared launch profile (BTN-2550). */
+  profileSwap?: ProfileSwap
+}
+
+/** The names of the profile that was chosen and of the one in its place; `at` tells one swap from the next. */
+export interface ProfileSwap {
+  from: string
+  to: string
+  at: string
 }
 
 /** An extra task feed of a project (BTN-66): its own tracker, a key for the ids where the tracker has none, a place in it. */

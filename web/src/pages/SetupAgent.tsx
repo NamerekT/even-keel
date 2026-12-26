@@ -12,7 +12,6 @@ import { CheckIcon } from '../ui/icons.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { ChosenMark, type Save } from './SetupChoices.js'
 import { Section } from './settingsParts.js'
-import { profileForAgent } from './launchChoice.js'
 import { cliRunnable, freePlan } from './setupSteps.js'
 import { WAYS } from '../accountAdd.js'
 import type { StepCheck } from './wizard.js'
@@ -33,7 +32,7 @@ export function AgentStep({ state, save, sending }: { state: EvenKeelState; save
         <p className="setup__lead">{t.setup.agentLead}</p>
         <ul className="setup-agents">
           {PROVIDERS.map((each) => (
-            <AgentCard key={each} state={state} provider={each} chosen={each === provider} disabled={sending} onPick={() => void save({ provider: each, profile: profileForAgent(state.config.profiles, state.config.shared.profile, each) })} />
+            <AgentCard key={each} state={state} provider={each} chosen={each === provider} disabled={sending} onPick={() => void save({ provider: each })} />
           ))}
         </ul>
       </Section>

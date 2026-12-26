@@ -369,6 +369,19 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
     fakeNotifyCommand(state, name, body) ??
     fakeBackupCommand(state, name)
   if (settings !== null) return name === 'settings' ? syncFakeCliSources(settings) : settings
-  if (name.startsWith('account/')) return withAccount(state, accountCommand(state.account, name, body))
+  if (name.startsWith('account/')) {
+    const next = withAccount(state, accountCommand(state.account, name, body))
+    return name === 'account/switch' ? swappedProfile(next, String(body.account)) : next
+  }
   throw new Error(`fake: ${name} is not supported`)
+}
+
+/** The role moved to another agent takes a shared profile of the old one with it, as the service does (BTN-2550). */
+function swappedProfile(state: EvenKeelState, account: string): EvenKeelState {
+  const agent = state.account.accounts.find((entry) => entry.key === account)?.agent
+  const { shared, profiles } = state.config
+  const from = profiles.find((each) => each.id === shared.profile)
+  const to = profiles.find((each) => each.provider === agent)
+  if (agent === undefined || from === undefined || to === undefined || from.provider === agent) return state
+  return { ...state, config: { ...state.config, shared: { ...shared, provider: agent, profile: to.id }, profileSwap: { from: from.name, to: to.name, at: new Date().toISOString() } } }
 }

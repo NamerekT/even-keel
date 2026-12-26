@@ -86,6 +86,8 @@ export const accountEn = {
     holds: (role: string) => `${role} works on this account`,
     roles: 'Where this account works: pick an app to move it here',
     rolesNone: 'Not used',
+    profileSwapped: (from: string, to: string) => `Launch profile by default: “${from}” → “${to}”`,
+    profileSwappedWhy: (from: string) => `The account Even Keel moved to does not run the model of “${from}”`,
     usedBy: (apps: string) => `Used by: ${apps}`,
     chainHere: "Even Keel's chains start their sessions on this account",
     more: (name: string) => `More actions for ${name}`,

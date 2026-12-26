@@ -167,12 +167,6 @@ export function waitOf(run: TaskRun | undefined, settings: RunSettings, view: Ac
   return until === null ? null : { why: 'limit', provider, account, until }
 }
 
-/** The profile by default once the agent by default is `provider`: the chosen one where that agent runs it, else the agent's first. */
-export function profileForAgent(profiles: readonly RunProfile[], chosen: string | null, provider: string): string | null {
-  const agent = profileOf(profiles, chosen)?.provider ?? null
-  return agent === null || agent === provider ? chosen : (profiles.find((each) => each.provider === provider)?.id ?? null)
-}
-
 export interface ProfilePlaces {
   /** It is the launch by default. */
   shared: boolean

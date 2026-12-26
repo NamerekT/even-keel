@@ -4,7 +4,7 @@ import { linkedNames } from '../../../src/agent/model-links.js'
 import { NO_PROFILE, type RunProfile } from '../../../src/sessions/profiles.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { accountWith, launchMarks, launchPlace, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profileForAgent, profilePlaces, variedLevels, waitOf } from './launchChoice.js'
+import { accountWith, launchMarks, launchPlace, launchSettings, launchSources, ownChoice, pickGroups, pickOf, pickValue, placesOf, profilePlaces, variedLevels, waitOf } from './launchChoice.js'
 
 const NOW = new Date('2026-12-12T12:00:00Z')
 const LATER = '2026-12-12T18:40:00Z'
@@ -59,16 +59,6 @@ describe('the marks of where a launch comes from', () => {
   it('names the part where the levels differ', () => {
     expect(launchMarks(inherited, { profile: 'project', account: 'shared' })).toEqual([{ from: 'project', part: 'profile' }, { from: 'shared', part: 'account' }])
     expect(launchMarks({ profile: 'deep', account: null }, { profile: 'shared', account: 'machine' })).toEqual([{ from: 'own', part: 'profile' }, { from: 'machine', part: 'account' }])
-  })
-})
-
-describe('the profile by default of another agent', () => {
-  it('keeps one that agent runs, else takes the first of the agent, else none', () => {
-    expect(profileForAgent(profiles, 'deep', 'claude')).toBe('deep')
-    expect(profileForAgent(profiles, 'quiet', 'codex')).toBe('quiet')
-    expect(profileForAgent(profiles, 'deep', 'codex')).toBe('sol')
-    expect(profileForAgent(profiles, 'deep', 'opencode')).toBeNull()
-    expect(profileForAgent(profiles, null, 'codex')).toBeNull()
   })
 })
 

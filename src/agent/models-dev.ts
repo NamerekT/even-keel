@@ -230,6 +230,12 @@ export class ModelsDev implements Iterable<CatalogueModel> {
     return this.byFamily.get(family) ?? []
   }
 
+  /** Whether the catalogue has the model at all, or a version of the family. */
+  knows(want: NamedModel): boolean {
+    const family = latestFamily(want)
+    return family === null ? this.find(want) !== undefined : this.versions(family).length > 0
+  }
+
   /** What the model is called in the account; `null` — it is not there, as far as is known. */
   nameOn(want: NamedModel, place: ModelPlace): string | null {
     const family = latestFamily(want)
