@@ -25,13 +25,26 @@ export function isolatedFiles(root: string, include: readonly string[], exclude:
 
 /**
  * The end-to-end folders a vitest run leaves out, as globs for `test.exclude` (docs/chain/e2e.md): every one of them
- * unless an argument of the run names it (`vitest run src/e2e/ci-fix`) or the mode is `all` (`npm run test:all`).
- * So a bare `vitest run` runs what `npm test` does, while the folder filters of `test:e2e` and the CI jobs still reach their files.
+ * unless an argument of the run names it (`vitest run src/e2e/ci-fix`), the mode is its own (`includedTests`) or `all`
+ * (`npm run test:all`). So a bare `vitest run` runs what `npm test` does, while `test:e2e` and the CI jobs still reach their files.
  */
 export function excludedEndToEnd(args: readonly string[], mode: string): string[] {
   if (mode === 'all') return []
   const paths = args.map(arg => arg.replaceAll('\\', '/'))
   return FOLDERS
-    .filter(folder => !paths.some(path => new RegExp(`(^|/)${folder}(/|$)`).test(path)))
+    .filter(folder => folder !== folderOf(mode) && !paths.some(path => new RegExp(`(^|/)${folder}(/|$)`).test(path)))
     .map(folder => `${folder}/**`)
+}
+
+/**
+ * The files a run may take: under the mode of an end-to-end folder (`--mode e2e` of `test:e2e`) that folder alone.
+ * The scripts name it so and not by a path: vitest adds the paths of a run up, and a file after the folder's would narrow nothing.
+ */
+export function includedTests(include: readonly string[], mode: string): string[] {
+  const folder = folderOf(mode)
+  return folder === undefined ? [...include] : [`${folder}/**/*.test.ts`]
+}
+
+function folderOf(mode: string): string | undefined {
+  return FOLDERS.find((folder) => folder === `src/${mode}`)
 }

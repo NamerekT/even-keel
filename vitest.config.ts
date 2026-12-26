@@ -2,14 +2,15 @@ import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { SeededFiles, shufflesFiles } from './scripts/vitest-file-order.js'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
-import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
+import { excludedEndToEnd, includedTests, isolatedFiles } from './scripts/vitest-scope.js'
 import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
-const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
+const TESTS = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
 
 export default defineConfig(({ mode }) => {
   const args = process.argv.slice(2)
+  const include = includedTests(TESTS, mode)
   const exclude = [...configDefaults.exclude, ...excludedEndToEnd(args, mode)]
   const isolated = isolatedFiles(fileURLToPath(new URL('.', import.meta.url)), include, exclude)
   // The badge's Worker tests the drawing of this checkout, not the published package (docs/badge.md, "The Worker").

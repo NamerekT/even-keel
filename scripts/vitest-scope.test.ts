@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMainThread } from 'node:worker_threads'
 import { describe, expect, it } from 'vitest'
-import { excludedEndToEnd, isolatedFiles, needsIsolation } from './vitest-scope.js'
+import { excludedEndToEnd, includedTests, isolatedFiles, needsIsolation } from './vitest-scope.js'
 
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
 
@@ -39,6 +39,28 @@ describe('excludedEndToEnd', () => {
 
   it('keeps everything under the mode all', () => {
     expect(excludedEndToEnd(['run', '--mode', 'all'], 'all')).toEqual([])
+  })
+
+  it("keeps the folder of the run's mode, whatever else the run names", () => {
+    expect(excludedEndToEnd(['run', '--mode', 'e2e'], 'e2e')).toEqual(['src/e2e-cli/**', 'src/e2e-trackers/**'])
+    expect(excludedEndToEnd(['run', '--mode', 'e2e-cli', 'opencode'], 'e2e-cli')).toEqual(['src/e2e/**', 'src/e2e-trackers/**'])
+  })
+})
+
+describe('includedTests', () => {
+  it('leaves only its folder in under the mode of an end-to-end folder, so that a file named beside it narrows the run', () => {
+    expect(includedTests(['src/**/*.test.ts'], 'e2e')).toEqual(['src/e2e/**/*.test.ts'])
+    expect(includedTests(['src/**/*.test.ts'], 'e2e-trackers')).toEqual(['src/e2e-trackers/**/*.test.ts'])
+  })
+
+  it('leaves the files as they are under any other mode', () => {
+    expect(includedTests(['src/**/*.test.ts'], 'test')).toEqual(['src/**/*.test.ts'])
+    expect(includedTests(['src/**/*.test.ts'], 'all')).toEqual(['src/**/*.test.ts'])
+  })
+
+  it('has a script for each folder, which names it by the mode and not by a path: vitest adds up the paths', () => {
+    const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { scripts: Record<string, string> }
+    expect([scripts['test:e2e'], scripts['test:cli'], scripts['test:trackers']]).toEqual(['vitest run --mode e2e', 'vitest run --mode e2e-cli', 'vitest run --mode e2e-trackers'])
   })
 })
 
