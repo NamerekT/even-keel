@@ -6,10 +6,12 @@ export const CALL_IO_LIMIT = 32_000
 /** One call's arguments and output, for the chat's opened call (BTN-2079); either is absent where the agent keeps none. */
 export interface CallIo {
   input?: Record<string, unknown>
-  /** The output; over the limit — its end. */
+  /** The output; over the limit — its end, or its start (`outputStart`). */
   output?: string
-  /** The output's whole length, when `output` is only its end. */
+  /** The output's whole length, when `output` is only a part of it. */
   outputSize?: number
+  /** `output` is the output's start; a machine of an older build gives the end whatever was asked. */
+  outputStart?: true
   /** An argument was cut to its start. */
   inputCut?: true
 }
@@ -19,6 +21,8 @@ export interface CallIoQuery {
   subject?: string
   /** Nothing is cut. */
   all?: boolean
+  /** A long output is cut to its start, not to its end: how a heavy answer begins (BTN-2524). */
+  start?: boolean
 }
 
 /** The arguments and the output of call `tool` in lines read with `FeedExtras.results`; `undefined` — no such call. */
@@ -33,8 +37,10 @@ export function callIoOf(lines: readonly FeedLine[], tool: string, query: CallIo
     if (cut) io.inputCut = true
   }
   if (line.result !== undefined) {
-    io.output = query.all === true || line.result.length <= CALL_IO_LIMIT ? line.result : line.result.slice(-CALL_IO_LIMIT)
-    if (io.output !== line.result) io.outputSize = line.result.length
+    const whole = query.all === true || line.result.length <= CALL_IO_LIMIT
+    io.output = whole ? line.result : query.start === true ? line.result.slice(0, CALL_IO_LIMIT) : line.result.slice(-CALL_IO_LIMIT)
+    if (!whole) io.outputSize = line.result.length
+    if (!whole && query.start === true) io.outputStart = true
   }
   return io
 }

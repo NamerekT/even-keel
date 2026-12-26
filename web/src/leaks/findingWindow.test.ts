@@ -53,7 +53,7 @@ async function open(id: LeakId, many = false) {
   const [leaks, inventory] = many ? [manyLeaks(few), manyLeaksInventory(files)] : [few, files]
   const row = findingRows(leaks, inventory).find((each) => each.id === id)!
   await mount(
-    createElement(FindingModal, { row, leaks, inventory, project: 'Shop', projectId: 'id-abc', period: 'November', names: {}, onUnused: unused, onNorm: norm, onClose: closed }),
+    createElement(FindingModal, { row, query, leaks, inventory, project: 'Shop', projectId: 'id-abc', period: 'November', names: {}, onUnused: unused, onNorm: norm, onClose: closed }),
   )
 }
 

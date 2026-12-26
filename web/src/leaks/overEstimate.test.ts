@@ -5,12 +5,15 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_LEAK_NORMS, type LeaksQuery, type OverEstimateLeak, type OverEstimateRow, type StatsLeaks } from '../../../src/stats/leaks.js'
 import { t } from '../i18n/index.js'
+import { LiveProvider } from '../live/context.js'
+import { createFakeSource } from '../live/fake.js'
 import { fakeLeaks } from '../live/fakeLeaks.js'
 import { FindingModal } from './FindingModal.js'
 import { findingRows } from './findings.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
+const source = createFakeSource('?delay=0')
 const query: LeaksQuery = { scope: 'all', account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-30', project: 'id-abc' }
 const answer = fakeLeaks(null, query, 'ABC', DEFAULT_LEAK_NORMS)
 const base = answer.state === 'ok' ? answer.data : (undefined as never)
@@ -28,10 +31,10 @@ async function open(overEstimate: Partial<OverEstimateLeak>): Promise<HTMLElemen
   const leaks: StatsLeaks = { ...base, overEstimate: { over: true, closed: 96, count: 0, rows: [], waited: none, ...overEstimate } }
   const row = findingRows(leaks, null).find((each) => each.id === 'overEstimate')!
   const modal = createElement(FindingModal, {
-    row, leaks, inventory: null, project: 'ABC', projectId: 'id-abc', period: 'November', names: {}, onUnused: () => {}, onNorm: () => {}, onClose: () => {},
+    row, query, leaks, inventory: null, project: 'ABC', projectId: 'id-abc', period: 'November', names: {}, onUnused: () => {}, onNorm: () => {}, onClose: () => {},
   })
   root = createRoot(document.body.appendChild(document.createElement('div')))
-  await act(async () => root.render(createElement(MemoryRouter, {}, modal)))
+  await act(async () => root.render(createElement(LiveProvider, { source, children: createElement(MemoryRouter, {}, modal) })))
   const window = document.querySelector<HTMLElement>('.finding')!
   await act(async () => window.querySelector<HTMLButtonElement>('.finding__turn')!.click())
   return window

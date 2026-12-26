@@ -10,7 +10,7 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   failed: {},
   start: { over: true, sessions: 165, median: 58_400 },
   reread: { over: true, reads: 1_240, repeats: 174, share: 14.03, files: [{ path: 'src/cart/Cart.tsx', repeats: 61 }] },
-  loops: { over: true, count: 2, rows: [{ sessionId: 's1', task: 'ABC-205', title: null, brief: 'Bash npm run build', error: 'TS2322', times: 9 }] },
+  loops: { over: true, count: 2, rows: [{ sessionId: 's1', task: 'ABC-205', title: null, brief: 'Bash npm run build', error: 'TS2322', times: 9, callId: 'c1' }] },
   ramp: { over: false, sessions: 96, count: 0, median: 54_700, rows: [] },
   overEstimate: {
     over: true, closed: 96, count: 6, waited: { count: 0, minutes: 0, rows: [] },

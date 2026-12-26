@@ -839,6 +839,7 @@ describe('Even Keel HTTP server', () => {
     expect(io.status).toBe(200)
     expect(await io.json()).toEqual({ input: { file_path: 'b.ts' }, output: 'its end', outputSize: 9 })
     expect(await (await fetch(base + '/api/sessions/0a1b2c3d/calls/toolu_1?all=1')).json()).toEqual({ input: { file_path: 'a.ts' }, output: 'all of it' })
+    expect(await (await fetch(base + '/api/sessions/0a1b2c3d/calls/toolu_1?start=1')).json()).toMatchObject({ output: 'its start', outputStart: true })
     expect((await fetch(base + '/api/sessions/0a1b2c3d/calls/toolu_2')).status).toBe(404)
     expect((await fetch(base + '/api/sessions/bad/calls/toolu_1')).status).toBe(400)
   })
@@ -941,6 +942,16 @@ describe('Even Keel HTTP server', () => {
     expect((await fetch(base + '/api/sessions/manual/checkpoint')).status).toBe(404)
     const page = await fetch(base + '/api/stats/checkpoints')
     expect(await page.json()).toEqual({ state: 'off', reason: 'checkpoints' })
+  })
+
+  it('serves what is inside a row of a finding, and refuses one that names no row (BTN-2524)', async () => {
+    const inside = (search: string) => fetch(base + `/api/stats/leaks/inside?project=abc&from=2026-11-01&to=2026-11-30&${search}`)
+    const heavy = { finding: 'heavy', name: 'Bash', what: 'npm test -- "a & b"' }
+    expect(await (await inside(new URLSearchParams(heavy).toString())).json()).toEqual({ state: 'off', reason: `inside abc 2026-11-01 2026-11-30 ${JSON.stringify(heavy)}` })
+    expect(await (await inside('finding=ramp&session=s-1')).json()).toMatchObject({ reason: expect.stringContaining('{"finding":"ramp","session":"s-1"}') })
+    expect(await (await inside('finding=reread&path=src%2Fa.ts')).json()).toMatchObject({ reason: expect.stringContaining('{"finding":"reread","path":"src/a.ts"}') })
+    const refused = await Promise.all(['', 'finding=loops', 'finding=ramp', 'finding=reread&path=', 'finding=heavy&what=x'].map(inside))
+    expect(refused.map((answer) => answer.status)).toEqual([400, 400, 400, 400, 400])
   })
 
   it('serves the rule marks, a diff and a before and after comparison', async () => {

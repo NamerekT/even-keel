@@ -37,7 +37,7 @@ import { blockedChangeOf } from './storage/move.js'
 import type { BlockedStateDb, BlockedStateDbChange } from './storage/move-model.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
-import { parseLeaksQuery } from './stats/leaks.js'
+import { parseLeakInsideQuery, parseLeaksQuery } from './stats/leaks.js'
 import { cardSubtree, type TaskCard } from './tracker/card.js'
 import { updateProbeOf } from './updates/settle.js'
 import type { TaskFile, TrackerVocabulary } from './tracker/source.js'
@@ -369,7 +369,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     const gone = readerGone(response)
     let io: CallIo | undefined
     try {
-      io = await deps.callIo(decodeURIComponent(call[1]!), decodeURIComponent(call[2]!), { subject, all: url.searchParams.get('all') === '1' }, gone)
+      io = await deps.callIo(decodeURIComponent(call[1]!), decodeURIComponent(call[2]!), { subject, all: url.searchParams.get('all') === '1', ...(url.searchParams.get('start') === '1' ? { start: true } : {}) }, gone)
     } catch (error) {
       if (gone.aborted) return
       sendFailure(response, error)
@@ -505,7 +505,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     return
   }
 
-  const stats = /^\/api\/stats\/(history|period|steps|leaks|checkpoints|spend|tokens|rules|rules\/diff|rules\/compare|task\/([^/]+))$/.exec(path)
+  const stats = /^\/api\/stats\/(history|period|steps|leaks|leaks\/inside|checkpoints|spend|tokens|rules|rules\/diff|rules\/compare|task\/([^/]+))$/.exec(path)
   if (request.method === 'GET' && stats !== null) {
     let read: () => Promise<StatsAnswer<unknown>>
     try {
@@ -521,6 +521,9 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
       } else if (stats[1] === 'leaks') {
         const query = parseLeaksQuery(url.searchParams)
         read = () => deps.stats.leaks(query)
+      } else if (stats[1] === 'leaks/inside') {
+        const query = parseLeakInsideQuery(url.searchParams)
+        read = () => deps.stats.leakInside(query)
       } else if (stats[1] === 'checkpoints') {
         read = () => deps.stats.checkpoints()
       } else if (stats[1] === 'spend') {

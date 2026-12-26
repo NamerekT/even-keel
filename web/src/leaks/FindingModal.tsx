@@ -1,4 +1,4 @@
-import type { LeaksInventory, LoadKind, StatsLeaks } from '../../../src/stats/leaks.js'
+import type { LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from '../../../src/stats/leaks.js'
 import { t } from '../i18n/index.js'
 import { adviceOf } from './advice.js'
 import { normText, NORM_OF, type FindingRow } from './findings.js'
@@ -13,6 +13,7 @@ import { promptOf } from './prompt.js'
  */
 export function FindingModal({
   row,
+  query,
   leaks,
   inventory,
   project,
@@ -24,6 +25,8 @@ export function FindingModal({
   onClose,
 }: {
   row: FindingRow
+  /** The page's own: what is inside a row is read with it. */
+  query: LeaksQuery
   leaks: StatsLeaks | null
   inventory: LeaksInventory | null
   project: string
@@ -50,6 +53,7 @@ export function FindingModal({
       todo={advice.do}
       own={t.leaks.advice.ownFiles}
       items={items}
+      query={query}
       total={total}
       prompt={promptOf({ id, project, sub: advice.sub, norm, items, total })}
       taskTip={id === 'bigModel' ? t.leaks.window.openLaunch : undefined}

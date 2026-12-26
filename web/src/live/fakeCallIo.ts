@@ -59,6 +59,7 @@ export function fakeCallIo(tool: string, query: CallIoQuery): CallIo | null {
   if (query.all === true || io.output === undefined) return io
   const lines = io.output.split('\n')
   if (lines.length <= FAKE_TAIL) return io
+  if (query.start === true) return { ...io, output: lines.slice(0, FAKE_TAIL).join('\n'), outputSize: io.output.length, outputStart: true }
   return { ...io, output: lines.slice(-FAKE_TAIL).join('\n'), outputSize: io.output.length }
 }
 

@@ -12,7 +12,8 @@ import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
 import { readSteps, readTasksActive, readTaskSteps } from './steps-reader.js'
 import { readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
-import type { LeakChoice, LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
+import { readLeakInside } from './leaks-inside-reader.js'
+import type { LeakChoice, LeakInside, LeakInsideQuery, LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
 import type { StatsSteps } from './steps.js'
 import { readUsual, usualOf } from './usual-reader.js'
@@ -396,6 +397,15 @@ export class StatsReader {
         this.machinesIn(pool, query),
       ])
       return { ...leaks, machines }
+    })
+  }
+
+  /** What is inside one row of a finding, asked when a person opens it (BTN-2524). */
+  leakInside(query: LeakInsideQuery): Promise<StatsAnswer<LeakInside>> {
+    const target = this.leakTarget(query.project)
+    return this.cached(`leakInside|${JSON.stringify(query)}|${target?.key}|${target?.norms.heavyTokens}`, (pool) => {
+      if (target === null) throw new Error(`no project ${query.project}`)
+      return readLeakInside(this.db(pool), query, target.key, target.norms)
     })
   }
 

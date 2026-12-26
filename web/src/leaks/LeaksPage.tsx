@@ -208,9 +208,10 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
           onClose={() => setAdvice(null)}
         />
       )}
-      {adviceRow !== undefined && adviceRow.id !== 'unused' && project !== null && (
+      {adviceRow !== undefined && adviceRow.id !== 'unused' && project !== null && query !== null && (
         <FindingModal
           key={adviceRow.id}
+          query={query}
           row={adviceRow}
           leaks={leaks}
           inventory={inventory}

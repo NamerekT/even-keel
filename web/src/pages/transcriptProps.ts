@@ -12,6 +12,7 @@ import type { Decision } from './askPick.js'
 import type { StatusFacts } from './ChatStatus.js'
 import type { ComposerHandle } from './ChatComposer.js'
 import type { Echo } from './composerHold.js'
+import type { OpenAt } from './feedJump.js'
 import type { SiteHint } from './siteHint.js'
 
 /** The current session of a chain task: the window becomes a chat that answers it. */
@@ -131,4 +132,6 @@ export interface TranscriptWindowProps {
   readOnly?: boolean
   /** The machine of a project chat's session; a task's is known by its runs. */
   machine?: string
+  /** Where the feed opens instead of its end (BTN-2524); a call it does not have is told over it. */
+  openAt?: OpenAt
 }
