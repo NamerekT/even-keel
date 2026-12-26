@@ -573,6 +573,6 @@ A Claude session that ended its turn with `CronCreate` or `ScheduleWakeup` is sh
 
 ## Handoff notes filled into a live Tally database (BTN-2549)
 
-Handoffs since 2026-11-17 were saved without the note. Tally fills a loaded row from the hub's kept notes whose text the prompt holds ([schema](../tally/schema.md)). Unit and e2e tests cover a new handoff's snapshot, the lookup and the loading of an old row. Assumed: the hub kept every note that went into a prompt.
+The rows saved without the note are filled (checked, [verified sessions](../verified/sessions.md)). Still not seen live: a handoff made after the update. Unit and e2e tests cover its snapshot. Assumed: it is saved with the note its prompt holds.
 
-**Check:** after the update and one Tally run, through `tally/bin/sql.mjs`: `select at::date, count(*) filter (where note is not null) as noted, count(*) filter (where prompt like '%# Handoff note%') as in_prompt from handoffs where reason = 'checkpoint' and at > '2026-11-17' group by 1 order by 1` gives equal numbers by day, and a `relay` whose prompt holds no note has `note` null. **If it is wrong:** `handoff_notes` shows no size or headings for some old handoffs; their text is still in `prompt` and can be cut from it.
+**Check:** after a handoff made on the updated hub and one Tally run, through `tally/bin/sql.mjs`: `select at, task, reason, note is not null as noted, position('Handoff note' in prompt) > 0 as in_prompt from handoffs where at > '<the update>' order by at` gives `noted` equal to `in_prompt` in every row. **If it is wrong:** `handoff_notes` shows no size or headings for new handoffs; their text is still in `prompt` and can be cut from it.
