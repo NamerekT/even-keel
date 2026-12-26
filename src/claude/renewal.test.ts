@@ -60,10 +60,18 @@ describe('watchRenewal', () => {
     ])
   })
 
-  it('is silent when the call neither asked for new tokens nor changed them', async () => {
-    const { lines, watch } = await folder(NOW - HOUR)
+  it('is silent when a call on a good access token neither asked for new tokens nor changed them', async () => {
+    const { lines, watch } = await folder(NOW + 60_000)
     await watch(async () => {})
     expect(lines).toEqual([])
+  })
+
+  it('tells of a call that ended on an expired access token with no new one', async () => {
+    const { lines, watch } = await folder(NOW - HOUR)
+    await watch(async () => {})
+    expect(lines).toEqual([
+      'account: work: tokens not renewed during `claude -p /usage`, started 14 s after the service, access expired 1.0 h before; refresh failures: none',
+    ])
   })
 
   it('waits before a call that may renew, and only then, even when the wait fails', async () => {

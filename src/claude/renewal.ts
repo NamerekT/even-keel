@@ -38,8 +38,11 @@ export async function watchRenewal(watch: RenewalWatch, launch: (extra: string[]
   try {
     await launch(['--debug-file', file])
     const failures = refreshFailures(await readFile(file, 'utf8').catch(() => ''))
-    const outcome = outcomeOf(before, await readOAuthShape(dir))
-    if (outcome === null && failures.length === 0) return
+    const after = await readOAuthShape(dir)
+    const outcome = outcomeOf(before, after)
+    // A renewal whose answer nobody waited for leaves no other trace (EKR-268).
+    const unrenewed = before.expiresAt <= started && renewable(before, started) && after !== null
+    if (outcome === null && failures.length === 0 && !unrenewed) return
     const expired = started - before.expiresAt
     const access = expired > 0 ? `access expired ${(expired / 3_600_000).toFixed(1)} h before` : 'access still valid'
     log(
