@@ -8,7 +8,7 @@ import type { AgentEntry } from '../sessions/agents.js'
 import type { ApprovalDecision } from '../sessions/approvals.js'
 import type { MailEvent } from '../sessions/mail.js'
 import { hungEntry } from '../sessions/silence.js'
-import { type CacheTtl, checkpointOf, type FeedLine, messageNoteOf, type Stage, TranscriptFold, type TranscriptSummary, TTL_MS, userLine } from '../sessions/transcript.js'
+import { type CacheTtl, checkpointOf, type FeedLine, type MachineMark, messageNoteOf, type Stage, TranscriptFold, type TranscriptSummary, TTL_MS, userLine } from '../sessions/transcript.js'
 import type { SessionRecord } from '../state.js'
 import type { Agent, AgentAdapter, AgentOptions, SessionHandle, SessionMcp, SessionStart } from './contract.js'
 
@@ -68,6 +68,7 @@ export type TurnEnd =
   | { say: string }
   | { checkpoint: string }
   | { noChanges: string }
+  | { changeMachine: MachineMark }
   /** The answer of a project without git, ended with the last line `TASK DONE` (BTN-883). */
   | { done: string }
   /** PR mode's mark: the path of the pull request's note in the session's folder. */
@@ -343,6 +344,7 @@ export class ScriptedAgent implements Agent {
     delete session.entry.ask
     delete session.entry.cutOff
     session.summary = { ...session.summary, apiError: null, checkpoint: null, noChanges: null, pullRequest: null, ask: null, asking: false, lastActivityAt: at(), turn: { startedAt: at(), tool: null } }
+    delete session.summary.changeMachine
     this.changed()
     const cwd = session.entry.cwd
     const waiting = async (until: Promise<unknown>) => {
@@ -514,6 +516,9 @@ export class ScriptedAgent implements Agent {
     } else if ('noChanges' in end) {
       session.entry = resting
       session.summary = { ...said(`NO CHANGES: ${end.noChanges}`), noChanges: end.noChanges }
+    } else if ('changeMachine' in end) {
+      session.entry = resting
+      session.summary = { ...said(`CHANGE MACHINE: ${end.changeMachine.to} — ${end.changeMachine.why}`), changeMachine: end.changeMachine }
     } else if ('done' in end) {
       // A bare `TASK DONE` gives an empty reason, as `noChangesOf` reads it from a real transcript.
       session.entry = resting

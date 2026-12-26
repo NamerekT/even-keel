@@ -354,6 +354,17 @@ describe('the stops on a spent allowance (EKR-246)', () => {
   })
 })
 
+describe('a task given back for another machine (BTN-2513)', () => {
+  const entry = (minute: number, sessionId: string, more: Partial<LaunchEntry> = {}): LaunchEntry => ({ at: `2026-12-22T15:0${minute}:00.000Z`, project: 'ABC', task: 'ABC-1', sessionId, ...more })
+
+  it('is no launch, and the session on the new machine is a start of its own, no handover', () => {
+    const entries = [entry(0, 'a', { machine: 'server' }), entry(1, 'a', { reason: 'changeMachine', to: ['os:windows'], why: 'the installer' }), entry(2, 'b', { machine: 'pc' })]
+    expect(isLaunch(entries[1]!)).toBe(false)
+    expect(launchDays(entries, new Date('2026-12-22T15:30:00.000Z'), 1)[0]!.counts).toEqual({ ABC: 2 })
+    expect(taskSessions(entries, [])['ABC-1']!.map((row) => [row.sessionId, row.how, row.resumed])).toEqual([['b', 'launch', 0], ['a', 'launch', 0]])
+  })
+})
+
 describe('sessionLaunchMachine', () => {
   const entry = (sessionId: string, task: string, over: Partial<LaunchEntry> = {}): LaunchEntry => ({ at: '2026-11-27T10:00:00Z', project: 'p', task, sessionId, ...over })
 

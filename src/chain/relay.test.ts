@@ -27,6 +27,7 @@ import {
   withUnattended,
   withUnbriefed,
   withEstimateAsk,
+  withMachine,
   withVocabulary,
   type HandoffReason,
   type HandoffSession,
@@ -751,6 +752,13 @@ describe('prompts in English', () => {
     expect(withEstimateAsk('ABC-1\n', 'ABC-1', 'en')).toBe('ABC-1\n\nThe task has no estimate: set one first with `task_update("ABC-1", estimate: <minutes>)`.\n')
     expect(withVocabulary('ABC-1\n', [line], 'ru')).toContain(`не из навыка.\n${line}\n`)
     expect(withVocabulary('ABC-1\n', [], 'en')).toBe('ABC-1\n')
+  })
+
+  it('names the machine, the others and the CHANGE MACHINE line, and nothing with one machine (BTN-2513)', () => {
+    const en = withMachine('ABC-1\n', 'home-server (Linux)', ['Office-PC (Windows)', 'Laptop'], 'en')
+    expect(en).toMatch(/^ABC-1\n\nYou are on the machine home-server \(Linux\)\. The project's other machines: Office-PC \(Windows\), Laptop\. .*`CHANGE MACHINE: <system or machine name> — <one line — why>`.*\n$/)
+    expect(withMachine('ABC-1\n', 'home-server (Linux)', ['Office-PC (Windows)'], 'ru')).toMatch(/Ты на машине home-server \(Linux\).*`CHANGE MACHINE: /)
+    expect(withMachine('ABC-1\n', 'home-server (Linux)', [], 'en')).toBe('ABC-1\n')
   })
 
   it("gives the project memory's tools and index, and says when it is empty (BTN-1029)", () => {

@@ -80,7 +80,8 @@ export function stopsOf(state: StopsInput, now: Date): StopsLook {
     const key = `stop|${session.sessionId}|${stop.at}`
     look.standing.push(key)
     if (chain.paused || chain.limitUntil !== undefined || chain.modelWeek !== undefined || current.limit?.acted === null) continue
-    if (needsReply(session) || session.checkpoint || session.marked === true) continue
+    // A `CHANGE MACHINE:` line that moved nothing leaves the session to the person after all (BTN-2513).
+    if (needsReply(session) || session.checkpoint || (session.marked === true && current.stays === undefined)) continue
     // A transient refusal is retried by the chain, a model's refusal holds it with an entry of its own.
     if (session.apiErrorKind === 'transient' || session.apiErrorKind === 'model') continue
     // Unattended, the chain skips the task itself and the skip has its entry (`skipDraft`); only a fix of main holds it until a person comes.

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isOwnName } from '../chain/fix.js'
-import { withBrief, withEstimateAsk, withMemory, withPrompts, withTracker, withUnbriefed, withVocabulary } from '../chain/relay.js'
+import { withBrief, withEstimateAsk, withMachine, withMemory, withPrompts, withTracker, withUnbriefed, withVocabulary } from '../chain/relay.js'
 import { MEMORY_SERVER } from '../memory/mcp.js'
 import { ChangelogDrafts } from '../changelog/drafts.js'
 import { DEFAULT_CHANGELOG } from '../changelog/file.js'
@@ -16,7 +16,7 @@ import type { TaskBrief } from '../tracker/source.js'
 import { machinesLine } from '../taskmcp/run-machines.js'
 import { promptLines } from '../taskmcp/vocabulary.js'
 import type { ChainContext } from './chain.js'
-import { poolMachines } from './task-place.js'
+import { placeAround, poolMachines } from './task-place.js'
 import { promptTrackers } from './vocabulary.js'
 import type { LaunchBrief } from '../machine/port.js'
 
@@ -114,7 +114,9 @@ export function wireBriefed(ctx: ChainContext): Briefed {
     const own = idPrefixOf(ctx.readers(), reader).toUpperCase()
     const trackers = await promptTrackers(ctx, project)
     const vocabulary = promptLines(trackers, own, machinesLine(poolMachines(ctx, project)))
-    const asked = withVocabulary(withTracker('', ctx.trackerPlace(reader), language), vocabulary, language)
+    // The lane has bound the task to its machine by now. Without git nothing tells an untouched folder, so there is no such line.
+    const { here, others } = isPlain(ctx.configStore.current, project) ? { here: '', others: [] } : placeAround(ctx, project, task)
+    const asked = withMachine(withVocabulary(withTracker('', ctx.trackerPlace(reader), language), vocabulary, language), here, others, language)
     const unestimated = trackers.find((each) => each.prefix === own)?.terms?.estimate === true && (await lacksEstimate(ctx, reader, task))
     const prompt = unestimated ? withEstimateAsk(asked, task, language) : asked
     const link = ctx.briefOn(project, reader) ? ctx.linkOf(reader) : undefined

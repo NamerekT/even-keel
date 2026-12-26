@@ -122,6 +122,8 @@ export interface PromptTexts {
   unbriefed: (task: string, tasks: boolean) => string
   /** The roles lines of the project's trackers for the tasks tools (BTN-893), under a head; never called with none. */
   vocabulary: (lines: string[]) => string
+  /** The session's machine, the project's others and the `CHANGE MACHINE:` line (BTN-2513); never called with no others. */
+  machine: (here: string, others: readonly string[]) => string
   /** The task has no estimate where its tracker keeps them (BTN-2007): set it first. */
   noEstimate: (task: string) => string
   /** A session that asks its user through the tasks server's `ask_user` (BTN-2179): its CLI may show the tool only to a search. */
@@ -309,6 +311,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       'Если Even Keel откажет в вызове `ask_user`, потому что включён режим без присмотра, пользователь заранее разрешает тебе выполнить шаги из этого отказа, в том числе самому перевести свою задачу в Backlog через `task_update`. Это разрешение важнее того, что этот промпт и навыки говорят о статусах, и касается только твоей задачи.',
     vocabulary: (lines) =>
       ['Словарь трекеров для инструментов задач: статус, с которым задача попадает в цепочку, метки с их смыслом, вехи — бери отсюда, не из навыка.', ...lines.map((line) => fill`${line}`)].join('\n'),
+    machine: (here, others) =>
+      fill`Ты на машине ${here}. Другие машины проекта: ${others.join(', ')}. До первой правки проверь, можно ли сделать и проверить задачу здесь. Если здесь нельзя, а на другой машине можно — не начинай: оставь папку нетронутой и закончи ход последней строкой \`CHANGE MACHINE: <система или имя машины> — <одна строка — почему>\`. Even Keel сам перенесёт задачу туда и начнёт её новой сессией. Это не вопрос пользователю: так же поступай и в режиме без присмотра, в Backlog задачу не отправляй.`,
     memory: (lines) =>
       [`${MEMORY_RU} Записи сейчас (имя — описание):`, ...lines.map((line) => fill`${line}`)].join('\n'),
     memoryEmpty: `${MEMORY_RU} Записей пока нет.`,
@@ -509,6 +513,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
       "If Even Keel refuses the `ask_user` call because unattended mode is on, the user allows you in advance to follow the steps of that refusal, including to move your own task to Backlog yourself with `task_update`. This permission outranks what this prompt and the skills say about statuses, and it covers your own task only.",
     vocabulary: (lines) =>
       ["The trackers' terms for the task tools: the status that puts a task into the chain, the labels with their meanings, the milestones — take them from here, not from a skill.", ...lines.map((line) => fill`${line}`)].join('\n'),
+    machine: (here, others) =>
+      fill`You are on the machine ${here}. The project's other machines: ${others.join(', ')}. Before the first edit check whether the task can be done and checked here. If it cannot be here but can on another machine, do not start: leave the folder untouched and end the turn with the last line \`CHANGE MACHINE: <system or machine name> — <one line — why>\`. Even Keel moves the task there itself and starts it in a new session. It is no question to the user: do the same in unattended mode, and do not send the task to Backlog.`,
     memory: (lines) =>
       [`${MEMORY_EN} The records now (name — description):`, ...lines.map((line) => fill`${line}`)].join('\n'),
     memoryEmpty: `${MEMORY_EN} It has no records yet.`,

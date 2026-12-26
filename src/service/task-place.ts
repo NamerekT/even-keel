@@ -1,7 +1,10 @@
-import { machineSystems, placeOf, type MachineSystems, type PlacedTask } from '../machine/choice.js'
-import { projectMachines } from '../machine/pins.js'
+import type { PlacingDeps } from '../chain/model.js'
+import { machineSystems, placeOf, SYSTEM_NAMES, systemOfEntry, type MachineSystems, type PlacedTask } from '../machine/choice.js'
+import { pinnable, projectMachines } from '../machine/pins.js'
+import { notice } from '../notice/notice.js'
 import type { ServiceContext } from '../service.js'
-import type { PoolMachine } from '../taskmcp/run-machines.js'
+import { patchedRun } from '../sessions/runs.js'
+import { entryNamed, machinesAround, type PoolMachine } from '../taskmcp/run-machines.js'
 import type { Task } from '../tracker/model.js'
 import type { MachineNetwork } from './machine-network.js'
 
@@ -32,6 +35,32 @@ export function poolMachines({ machineLink }: Pick<ServiceContext, 'machineLink'
     const system = systems[id]
     return { id, name: names[id] ?? id, ...(system !== undefined && { system }) }
   })
+}
+
+/** The machine the task is on and the project's others that take tasks now, as a session's prompt names them (BTN-2513). */
+export function placeAround(ctx: Pick<ServiceContext, 'machineLink'>, project: string, task: string): { here: string; others: string[] } {
+  const { assignments, network, own } = ctx.machineLink
+  const taking = pinnable(network.poolOf(project), network.live(), own())
+  return machinesAround(assignments.machineOf(project, task) ?? own(), poolMachines(ctx, project).filter(({ id }) => taking.includes(id)))
+}
+
+/** What the chain follows a `CHANGE MACHINE:` line by (BTN-2513, `src/chain/machine-change.ts`). */
+export function placing(ctx: Pick<ServiceContext, 'configStore' | 'eventLog' | 'launches' | 'machineLink' | 'runOfTask' | 'setTaskRun'>): PlacingDeps {
+  return {
+    entryOf: (project, name) => entryNamed(name, poolMachines(ctx, project)),
+    choice: (project, task) => ctx.runOfTask(project, task)?.machines,
+    choose: (project, task, machines) => ctx.setTaskRun(project, task, patchedRun(ctx.runOfTask(project, task), { machines }, ctx.configStore.current.profiles)),
+    systems: () => hubSystems(ctx.machineLink.network, ctx.machineLink.own()),
+    moved: (project, task) => ctx.launches.some((entry) => entry.reason === 'changeMachine' && entry.project === project && entry.task === task),
+    told: (project, task, from, to, why) => {
+      const names = ctx.machineLink.network.names()
+      const nameOf = (entry: string) => {
+        const system = systemOfEntry(entry)
+        return system === undefined ? (names[entry] ?? entry) : SYSTEM_NAMES[system]
+      }
+      ctx.eventLog.add({ level: 'info', notice: notice('eventLog.machineChanged', { task, from: nameOf(from), to: to.map(nameOf).join(', '), why }), place: { view: 'task', project, task } })
+    },
+  }
 }
 
 /** The systems of the hub's machines, its own one by the process itself. */

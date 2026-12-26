@@ -6,7 +6,7 @@ import type { PackagesHeld } from '../state.js'
 import { fakeTask } from '../tracker/fixture.js'
 import type { Task, TaskStatus } from '../tracker/model.js'
 import { Dispatcher, emptyChainState, type ChainState, type LaunchEntry } from './dispatcher.js'
-import type { ChainMachines, DispatcherDeps, LimitsWait, MainCheckDeps, ModelWeekHold, PullCleanup, ReviewDeps, UnchangedDeps } from './model.js'
+import type { ChainMachines, DispatcherDeps, LimitsWait, MainCheckDeps, ModelWeekHold, PlacingDeps, PullCleanup, ReviewDeps, UnchangedDeps } from './model.js'
 import { DEFAULT_QUIET, type QuietWaits } from './quiet.js'
 import type { AccountNow, HandoffSession, LimitedSession } from './relay.js'
 import { DEFAULT_RULES, type ChainRules } from './rules.js'
@@ -102,6 +102,10 @@ export interface SetupOptions {
   main?: MainCheckDeps & MachineMainPort
   reviews?: ReviewDeps
   unchanged?: UnchangedDeps
+  /** What the task's folder has beyond main; absent — as `unchanged` says, else nothing. */
+  changes?: MachinePort['changes']
+  /** The tasks' own machines, for a `CHANGE MACHINE:` line (BTN-2513). */
+  placing?: PlacingDeps
   /** PR mode without the review's deps; `reviews` turns it on too. */
   pullRequests?: boolean
   /** Every project is one without git (BTN-883). */
@@ -284,7 +288,7 @@ export function setup(options: SetupOptions = {}) {
       launchBlock: () => undefined,
       sessionBlock: options.sessionBlock ?? (() => undefined),
       trackerMissing: () => undefined,
-      changes: (project, workdir) => options.unchanged?.changes(project, workdir) ?? Promise.resolve({ ahead: 0, files: 0 }),
+      changes: options.changes ?? ((project, workdir) => options.unchanged?.changes(project, workdir) ?? Promise.resolve({ ahead: 0, files: 0 })),
       // PR mode's opening comes whole with `reviews`.
       pushPull: async () => null,
       head: async () => null,
@@ -334,6 +338,7 @@ export function setup(options: SetupOptions = {}) {
     ...(options.main === undefined ? {} : { main: options.main }),
     ...(options.reviews === undefined ? {} : { reviews: options.reviews, pullRequests: () => true }),
     ...(options.unchanged === undefined ? {} : { unchanged: options.unchanged }),
+    ...(options.placing === undefined ? {} : { placing: options.placing }),
     ...(options.pullRequests === true ? { pullRequests: () => true } : {}),
     ...(options.plain === true ? { plain: () => true } : {}),
     ...(options.machines === undefined ? {} : { machines: options.machines }),

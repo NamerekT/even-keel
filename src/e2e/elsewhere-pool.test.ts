@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { taskSession } from '../../web/src/state.js'
 import type { AccountHome } from '../account/homes.js'
 import { BuiltinStore } from '../builtin/store.js'
+import type { DispatcherDeps } from '../chain/model.js'
 import { readWarmPings } from '../sessions/warm-pings.js'
 import { KEPT_TEXT } from '../taskmcp/machine.js'
-import { checkpoint, commitAndMerge, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
+import { checkpoint, commitAndMerge, ends, Gate, parked, type Turn, type TurnContext } from './agent.fixture.js'
 import { Elsewhere, type JoinOptions } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -151,6 +152,85 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
     await run.until(() => lamps().every((lamp) => lamp === 'finished'), `both sessions of ABC-1 finished: ${JSON.stringify(lamps())}`, { limitMs: 10 * 60_000 })
     expect(listed()).toEqual([second!.sessionId, first!.sessionId])
     expect(taskSession(run.service.getState().sessions, 'ABC-1')?.sessionId).toBe(second!.sessionId)
+  })
+
+  describe('a session that ends with CHANGE MACHINE (BTN-2513)', () => {
+    const lane = () => run.service.dispatcher.state.active[0]
+    const nameOf = (machine: string) => run.service.machineLink.network.names()[machine] ?? machine
+    const moves = () => run.service.launches.filter((entry) => entry.reason === 'changeMachine')
+    const branches = (repo: string) => run.gitIn(repo, 'branch', '--format=%(refname:short)').split('\n').filter((name) => name.startsWith('abc-1/'))
+    const isDone = () => run.board.status('ABC-1') === 'Done'
+
+    it("gives the task to the machine elsewhere: the hub's folder and branch go, a new session does it there, and the chain goes on", async () => {
+      run.board.add('ABC-1')
+      run.board.add('ABC-2', 'ABC-1')
+      run.agent.script('ABC-1', ends({ changeMachine: { to: 'elsewhere', why: 'the scanner is there' } }), commitAndMerge('one.txt'))
+      run.agent.script('ABC-2', commitAndMerge('two.txt'))
+      const { machine, own } = await pooled()
+      await run.startChain(PROJECT_ID)
+      await run.until(isDone, 'ABC-1 done elsewhere', { limitMs: 10 * 60_000 })
+
+      const [first, second] = launches()
+      expect([there(first!.cwd), there(second!.cwd)]).toEqual([false, true])
+      expect(second!.sessionId).not.toBe(first!.sessionId)
+      expect(first!.prompt).toContain(nameOf(own))
+      expect(first!.prompt).toContain('CHANGE MACHINE:')
+      expect(second!.prompt).toContain(`${nameOf(machine)} (`)
+      expect(existsSync(first!.cwd)).toBe(false)
+      expect(branches(run.repo)).toEqual([])
+      expect(moves()).toMatchObject([{ task: 'ABC-1', sessionId: first!.sessionId, to: [machine], why: 'the scanner is there' }])
+      expect(run.service.runOfTask(PROJECT_ID, 'ABC-1')?.machines).toEqual([machine])
+      await run.until(() => run.board.status('ABC-2') === 'Done', 'the chain going on', { limitMs: 10 * 60_000 })
+    })
+
+    it('sees the move from the machine elsewhere to the hub through after a lost link and a restart of the hub', async () => {
+      run.board.add('ABC-1')
+      const { machine, own } = await pooled()
+      run.agent.script('ABC-1', ends({ changeMachine: { to: nameOf(own), why: 'the installer' } }), commitAndMerge('one.txt'))
+      await run.post('machines/enable', { project: PROJECT_ID, machine: own, enabled: false })
+      const { machine: port } = (run.service.dispatcher as unknown as { deps: DispatcherDeps }).deps
+      const finish = port.finish.bind(port)
+      vi.spyOn(port, 'finish').mockImplementationOnce(async (...args) => {
+        elsewhere.offLink()
+        return finish(...args)
+      })
+      await run.startChain(PROJECT_ID)
+      await run.until(() => launches().length === 1, 'ABC-1 launched elsewhere', { limitMs: 10 * 60_000 })
+      await run.post('machines/enable', { project: PROJECT_ID, machine: own, enabled: true })
+      await run.until(() => lane()?.current?.leaving?.chosen === true, 'the move begun', { limitMs: 10 * 60_000 })
+      await run.pass(30_000)
+      expect(lane()).toMatchObject({ paused: false, current: { task: 'ABC-1' } })
+      expect(launches()).toHaveLength(1)
+
+      await run.restart()
+      await elsewhere.backOnLink()
+      await run.until(isDone, 'ABC-1 done on the hub', { limitMs: 10 * 60_000 })
+      const [first, second] = launches()
+      expect(launches()).toHaveLength(2)
+      expect([there(first!.cwd), there(second!.cwd)]).toEqual([true, false])
+      expect(existsSync(first!.cwd)).toBe(false)
+      expect(branches(elsewhere.checkout)).toEqual([])
+      expect(moves()).toHaveLength(1)
+      // The machine's own list of its tasks does not bring the task back to it.
+      await run.pass(60_000)
+      expect(run.service.machineLink.assignments.machineOf(PROJECT_ID, 'ABC-1')).not.toBe(machine)
+    })
+
+    it('stays with work in its folder, and leaves it to the person', async () => {
+      run.board.add('ABC-1')
+      run.agent.script('ABC-1', async ({ cwd }) => {
+        await writeFile(join(cwd, 'half.txt'), 'half\n')
+        return { changeMachine: { to: 'Elsewhere', why: 'the scanner is there' } }
+      })
+      await pooled()
+      await run.startChain(PROJECT_ID)
+      await run.until(() => lane()?.current?.stays !== undefined, 'the reason to stay', { limitMs: 10 * 60_000 })
+      await run.pass(60_000)
+      expect(lane()?.current).toMatchObject({ task: 'ABC-1', stays: { why: { code: 'chain.staysWork' } } })
+      expect(launches()).toHaveLength(1)
+      expect(existsSync(join(launches()[0]!.cwd, 'half.txt'))).toBe(true)
+      expect(moves()).toEqual([])
+    })
   })
 
   it("runs the commands after a green main in the hub's checkout too when the machine elsewhere landed it, and none on a machine that turned them off (BTN-1597)", async () => {

@@ -24,7 +24,7 @@ import type { Point } from '../ui/reorder.js'
 import { StartPill } from '../ui/SessionStart.js'
 import { ActionScreen } from './ActionScreen.js'
 import { BlockTail } from './BlockTail.js'
-import { PinWaitChip, tagWait } from './PinWaitChip.js'
+import { PinWaitChip, StaysChip, tagWait } from './PinWaitChip.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { SubtasksChip } from './ChainDivider.js'
 import { Forge } from './Forge.js'
@@ -229,6 +229,7 @@ function BlockRow(props: BlockProps) {
         {!narrow && block.machines !== undefined && <MachineTag machines={block.machines} pinned={block.pinned === true} from={block.pinnedBy} wait={tagWait(block.pinWait)} />}
         {!narrow && block.run !== null && <RunLabelTag run={block.run} />}
         {block.pinWait !== undefined && <PinWaitChip wait={block.pinWait} onOpen={() => onCard(block.id)} />}
+        {block.stays !== undefined && <StaysChip why={block.stays} onOpen={() => onCard(block.id)} />}
         {block.skipped && <span className="chip">{t.chain.skipped}</span>}
         {block.interrupted && (
           <span className="chip" title={t.chain.interruptedTitle}>

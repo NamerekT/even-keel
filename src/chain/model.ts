@@ -2,6 +2,7 @@ import type { CiVerdict, RedRun } from '../ci/verdict.js'
 import type { EventDraft } from '../event-log/model.js'
 import type { Changes, FinishOutcome } from '../git/types.js'
 import type { Language } from '../language.js'
+import type { MachineChoice, MachineSystems } from '../machine/choice.js'
 import type { MachinePort } from '../machine/port.js'
 import type { Notice } from '../notice/notice.js'
 import type { Opened, PullRequest, ReviewCheck } from '../review/model.js'
@@ -39,6 +40,27 @@ export interface CurrentTask {
    * user. A second restart in a row sends it nothing again.
    */
   cutOff?: string
+  /** The task is on its way off its machine (BTN-2513); kept, so that a restart midway sees the move through. */
+  leaving?: Leaving
+  /** The session asked for another machine and stays where it is (BTN-2513). */
+  stays?: MachineStays
+}
+
+/** Where a task goes from its machine on its session's `CHANGE MACHINE:` line. */
+export interface Leaving {
+  /** The task's own machines from now on. */
+  to: string[]
+  /** They are written into the task's run already: a person's later change of them stands. */
+  chosen?: true
+}
+
+/** Why a `CHANGE MACHINE:` line moved nothing. */
+export interface MachineStays {
+  /** The `lastReplyAt` of the turn the line ended: a later turn asks anew. */
+  at: string | null
+  why: Notice
+  /** The task's own machines then, `null` — it had none: another choice made since is looked at. */
+  choice: string[] | null
 }
 
 /**
@@ -296,9 +318,13 @@ export interface LaunchEntry {
   /**
    * `review` — the pull request feedback delivered to the task's session, or a launch with it; `opened` — a pull request
    * opened on the session's mark, no launch (BTN-863; such an entry before it is a `review` without `previous`);
-   * `limitStop` — Even Keel stopped the session on a spent allowance (`OverageStops`, EKR-246), no launch.
+   * `limitStop` — Even Keel stopped the session on a spent allowance (`OverageStops`, EKR-246), no launch;
+   * `changeMachine` — the session gave its task back for another machine (BTN-2513), no launch either.
    */
-  reason?: RelayAction | ReleaseReason | FixOutcome | 'restart' | 'checkpoint' | 'answer' | 'review' | 'opened' | 'limitStop'
+  reason?: RelayAction | ReleaseReason | FixOutcome | 'restart' | 'checkpoint' | 'answer' | 'review' | 'opened' | 'limitStop' | 'changeMachine'
+  /** Of a `changeMachine`: the machines and systems the task went to (`MachineChoice`), and the session's reason. */
+  to?: string[]
+  why?: string
   /** What made the new session of a `relay` (or a `resume` that goes on, or a `review` handover): kept in `extra`, `reason` stays for Tally. */
   cause?: RelayCause
   /** Of an `answer`: it decided a tool call waiting to be approved, so the turn went on with no stop and no resume (BTN-2131). */
@@ -425,6 +451,20 @@ export interface UnchangedDeps {
   accept: (project: string, task: string, comment: string) => Promise<void>
 }
 
+/** What the chain asks of a task's choice of machines to follow a `CHANGE MACHINE:` line (BTN-2513). */
+export interface PlacingDeps {
+  /** The entry of a choice a name stands for: a machine of the project or a system; `undefined` — neither. */
+  entryOf: (project: string, name: string) => string | undefined
+  /** The task's own machines (`TaskRun.machines`); `undefined` — it has none, its component decides. */
+  choice: (project: string, task: string) => MachineChoice | undefined
+  choose: (project: string, task: string, choice: string[]) => void
+  systems: () => MachineSystems
+  /** The task went to another machine by such a line before: a second time could go round for ever. */
+  moved: (project: string, task: string) => boolean
+  /** Tells the task's event log where the task went from and to, and why. */
+  told: (project: string, task: string, from: string, to: MachineChoice, why: string) => void
+}
+
 export interface DispatcherDeps {
   /** The machine executes commands and supplies session, account and repository facts. */
   machine: MachinePort
@@ -508,6 +548,8 @@ export interface DispatcherDeps {
   reviews?: ReviewDeps
   /** Without it a `NO CHANGES:` mark closes nothing. */
   unchanged?: Pick<UnchangedDeps, 'complete' | 'accept'>
+  /** Without it, or without `machines`, a `CHANGE MACHINE:` mark moves nothing. */
+  placing?: PlacingDeps
 }
 
 /**

@@ -8,6 +8,7 @@ import { isTransientError } from '../sessions/transient.js'
 import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
+  changeMachineOf,
   checkpointOf,
   messageNoteOf,
   failureText,
@@ -20,6 +21,7 @@ import {
   type ApiErrorKind,
   type CacheWindow,
   type FeedLine,
+  type MachineMark,
   type Stage,
   type SubagentFeed,
   type TokenTotals,
@@ -150,6 +152,7 @@ export class CopilotFold {
   private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
+  private changeMachine: MachineMark | null = null
   private firstActivityAt: string | null = null
   private lastActivityAt: string | null = null
   private lastReplyAt: string | null = null
@@ -272,6 +275,7 @@ export class CopilotFold {
       ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
+      ...(this.changeMachine !== null && { changeMachine: this.changeMachine }),
       asking: this.asks.open !== null,
       ask: this.asks.open,
       firstActivityAt: this.firstActivityAt,
@@ -321,6 +325,7 @@ export class CopilotFold {
     this.checkpoint = null
     this.pullRequest = null
     this.noChanges = null
+    this.changeMachine = null
     this.apiError = null
     this.askCalls.clear()
     const line = userLine(at, text, this.asks.take(), this.whole)
@@ -354,6 +359,7 @@ export class CopilotFold {
     this.note = messageNoteOf(content) ?? this.note
     this.pullRequest = pullRequestOf(content)
     this.noChanges = noChangesOf(content)
+    this.changeMachine = changeMachineOf(content)
   }
 
   private pushCall(at: string, call: Json): void {
@@ -365,6 +371,7 @@ export class CopilotFold {
     this.note = null
     this.pullRequest = null
     this.noChanges = null
+    this.changeMachine = null
     const id =typeof call.toolCallId === 'string' ? call.toolCallId : undefined
     const lines = tool === 'apply_patch' ? patchCalls(call.arguments) : [claudeCall(tool, record(call.arguments) ?? {})]
     for (const { name, input, size } of lines) {

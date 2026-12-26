@@ -8,6 +8,7 @@ import { MainCarry } from './carry.js'
 import { Cleanups } from './cleanup.js'
 import { isOwnName } from './fix.js'
 import { TaskLists } from './lists.js'
+import { MachineChange } from './machine-change.js'
 import { MainCheck } from './maincheck.js'
 import { MainFix } from './mainfix.js'
 import { MainWait } from './mainwait.js'
@@ -164,6 +165,10 @@ export class Dispatcher {
       reviews: this.reviews,
       landings: this.landings,
       unchanged: this.unchanged,
+      machineChange: new MachineChange(state, deps, {
+        vacate: (project, task) => this.cleanups.vacate(project, task),
+        hold: (chain, error) => this.halt(chain, error, true),
+      }),
       waits: this.waits,
       pauses: this.pauses,
       placement: this.placement,

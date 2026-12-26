@@ -25,6 +25,12 @@ describe('launchLine', () => {
     expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'limitStop' })).toBe('chain: ABC-1 waits for its limit, Even Keel stopped the session old-session')
   })
 
+  it('tells a task given back for another machine apart from a launch (BTN-2513)', () => {
+    expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'changeMachine', to: ['os:windows'], why: 'the installer' })).toBe(
+      'chain: ABC-1 goes to os:windows, its session old-session asked for it',
+    )
+  })
+
   it('tells a release and the blockers behind a postpone', () => {
     expect(launchLine({ at, project: 'ABC', task: 'ABC-1', sessionId: 'old-session', reason: 'skip' })).toBe(
       'chain: ABC-1 released (skip), its session old-session is left as it is',

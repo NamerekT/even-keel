@@ -11,7 +11,7 @@ import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, S
 import { cliPrompt, isLocalOutput, typedCommand } from './cliCommand.js'
 import { typedText } from './commandPrompt.js'
 import { mailIn } from './mail.js'
-import { checkpointOf, messageNoteOf, noChangesOf, pullRequestOf } from './marks.js'
+import { changeMachineOf, checkpointOf, messageNoteOf, noChangesOf, pullRequestOf, type MachineMark } from './marks.js'
 import {
   blocksOf,
   describeTool,
@@ -45,7 +45,7 @@ import { lateAnswerLine, SECRET_TOOL, secretLineOf } from '../secret-requests/ou
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
 
-export { checkpointOf, messageNoteOf, noChangesOf, NOTE_HEAD, pullRequestOf, withoutMark } from './marks.js'
+export { changeMachineOf, checkpointOf, messageNoteOf, noChangesOf, NOTE_HEAD, pullRequestOf, withoutMark, type MachineMark } from './marks.js'
 export type { ApiErrorKind, CacheTtl, CacheWindow, Feed,FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 
 const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
@@ -105,6 +105,7 @@ export class TranscriptFold {
   private note: string | null = null
   private pullRequest: string | null = null
   private noChanges: string | null = null
+  private changeMachine: MachineMark | null = null
   /** The `AskUserQuestion` call that has no result yet. */
   private openAsk: Ask | null = null
   /** An `AskUserQuestion` whose call ended without the user's answer: the next prompt answers it. */
@@ -289,6 +290,7 @@ export class TranscriptFold {
       ...(this.note !== null && { note: this.note }),
       pullRequest: this.pullRequest,
       noChanges: this.noChanges,
+      ...(this.changeMachine !== null && { changeMachine: this.changeMachine }),
       asking: this.openAsk !== null,
       ask: this.openAsk,
       firstActivityAt: this.firstActivityAt,
@@ -358,11 +360,13 @@ export class TranscriptFold {
         this.note = messageNoteOf(block.text ?? '') ?? this.note
         this.pullRequest = pullRequestOf(block.text ?? '')
         this.noChanges = noChangesOf(block.text ?? '')
+        this.changeMachine = changeMachineOf(block.text ?? '')
       } else if (block.type === 'tool_use' && typeof block.name === 'string') {
         this.checkpoint = null
         this.note = null
         this.pullRequest = null
         this.noChanges = null
+        this.changeMachine = null
         const input = block.input ?? {}
         const line: FeedLine = { at, kind: 'tool', text: describeTool(block.name, input, entry.cwd), badge: badgeActionOf(block.name, input, entry.cwd) }
         if (this.whole && SHELLS.has(block.name) && typeof input.command === 'string') line.detail = input.command
@@ -490,6 +494,7 @@ export class TranscriptFold {
     this.checkpoint = null
     this.pullRequest = null
     this.noChanges = null
+    this.changeMachine = null
     this.turnStartedAt = at
     this.turnEnded = false
     this.commandTurn = false

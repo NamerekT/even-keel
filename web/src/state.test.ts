@@ -1061,6 +1061,13 @@ describe('chainBlocks', () => {
       expect(chainBlocks(state, 'ABC')[0]?.pinWait).toBeUndefined()
     })
 
+    it('says why a session that asked for another machine stays, on its task alone (BTN-2513)', () => {
+      const why = notice('chain.staysWork', { task: 'ABC-1', to: 'Windows' })
+      const lane = running('ABC-1')
+      const state = stateOf({ tasks, chain: chain({ active: [{ ...lane, current: { ...lane.current, stays: { at: null, why, choice: null } } }], projects }) })
+      expect(chainBlocks(state, 'ABC').map((block) => block.stays)).toEqual([why, undefined, undefined])
+    })
+
     describe('the fix of main (BTN-1572)', () => {
       const fixing = [{ ...running('ABC-2'), machine: 'srv' }, { ...running('ABC-FIX'), machine: 'pc', fixOnly: true as const }]
       const names = { machineNames: { pc: 'PC', srv: 'Server' } }

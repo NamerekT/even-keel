@@ -509,6 +509,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 569 | [A task's launch picked as the page closes](unverified/page.md#a-tasks-launch-picked-as-the-page-closes-btn-2511) | anyone who picks a launch or a machine on a task's card and closes the tab or the phone's browser within a second | the task keeps the old launch: open the card and pick again | — |
 | 570 | [A component's machines by system, with real machines](unverified/machines.md#a-components-machines-by-system-with-real-machines-btn-2512) | built-in projects on machines of several systems that set a component or a task to Windows, Linux or macOS | the row says there is no such machine while there is one, or the task starts on another; tick the machine by name on the task's card | — |
 | 571 | [An HTML file opens at once, its browser started ahead](unverified/page.md#an-html-file-opens-at-once-its-browser-started-ahead-btn-2476) | anyone who opens an HTML file from a chat with the `browser` package on | the loader or "Browser is starting…" stays; "Source" and the download work all the same | — |
+| 572 | [A session gives its task back for another machine](unverified/machines.md#a-session-gives-its-task-back-for-another-machine-btn-2513) | projects on several machines whose task can be done or checked only on some of them | the session asks in words or works blind instead of the line, or the task stays and its row says why; pick the machine on the task's card | — |
 
 ### Waiting for the event / not checked by choice
 

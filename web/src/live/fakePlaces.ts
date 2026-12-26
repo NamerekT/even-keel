@@ -1,6 +1,7 @@
 import type { MachineKind } from '../../../src/state.js'
 import { machineColors } from '../../../src/link/colors.js'
 import { machineSystems } from '../../../src/machine/choice.js'
+import { notice } from '../../../src/notice/notice.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { isOpen } from '../../../src/tracker/model.js'
@@ -22,10 +23,11 @@ const LONG_COMPONENT = 'Desktop app for Windows, Linux and macOS'
  * UI on the laptop and any Linux; of Server's tasks ABC-9 has "any" of its own and ABC-13 no choice, UI's ABC-14 has the
  * home server.
  * `systemsMany` — twelve machines, `systemsOne` — the hub's alone, `systemsNoWindows` — no Windows machine, so Server's
- * tasks wait, `systemsLong` — long names. `false` — another mode.
+ * tasks wait, `systemsLong` — long names, `systemsStays` — the current task's session asked for macOS and stays, with work
+ * in its folder (BTN-2513). `false` — another mode.
  */
 export function fakePlaces(state: EvenKeelState, mode: string): boolean {
-  if (!/^systems(Many|One|NoWindows|Long)?$/.test(mode)) return false
+  if (!/^systems(Many|One|NoWindows|Long|Stays)?$/.test(mode)) return false
   const ids = Object.keys(POOL)
   const pool = mode === 'systemsMany' ? ids : mode === 'systemsOne' ? [PC] : mode === 'systemsNoWindows' ? ids.slice(1, 3) : ids.slice(0, 3)
   const hub = mode === 'systemsNoWindows' ? 'srv' : PC
@@ -47,5 +49,14 @@ export function fakePlaces(state: EvenKeelState, mode: string): boolean {
   // A task already launched stays where it is and waits for nothing.
   const waiting = state.tasks.filter((task) => task.project === 'ABC' && isOpen(task.status) && (state.taskSessions[task.id] ?? []).length === 0 && missingSystems(taskPlace(state, 'ABC', task.id).choice, pool, systems) !== null)
   state.pinWaits = { ABC: Object.fromEntries(waiting.map((task) => [task.id, 'none' as const])) }
+  if (mode === 'systemsStays') askElsewhere(state)
   return true
+}
+
+function askElsewhere(state: EvenKeelState): void {
+  const current = state.chain.active.find((lane) => lane.project === 'ABC')?.current
+  if (current == null) return
+  const { task } = current
+  state.sessions = state.sessions.map((each) => (each.task === task ? { ...each, lamp: 'waiting' as const, asking: false, ask: null, waitingFor: null, marked: true as const } : each))
+  current.stays = { at: null, why: notice('chain.staysWork', { task, to: 'macOS' }), choice: null }
 }

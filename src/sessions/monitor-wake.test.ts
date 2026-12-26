@@ -84,6 +84,7 @@ describe('a session asleep until its own alarm (BTN-2462)', () => {
     ['a limit', { apiError: { kind: 'limit', text: 'limit', at: iso(0) } }, {}, 'limit'],
     ['a checkpoint', { checkpoint: 'note' }, {}, 'waiting'],
     ['NO CHANGES', { noChanges: 'done in dev' }, {}, 'waiting'],
+    ['CHANGE MACHINE', { changeMachine: { to: 'Windows', why: 'the installer' } }, {}, 'waiting'],
     ['a pull request', { pullRequest: { url: 'https://example.com/1' } as never }, {}, 'waiting'],
     ['a process that is gone', {}, { pid: undefined, status: undefined, state: 'done' }, 'finished'],
   ])('gives way to %s', async (_name, summary, entry, lamp) => {

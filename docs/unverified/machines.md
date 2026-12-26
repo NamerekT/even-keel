@@ -592,3 +592,11 @@ Assumed: the hub knows the system of a machine elsewhere from its first connecti
 
 To check, on the machines bench with a Linux hub and a Windows machine: set a component of a built-in project to Windows, file two tasks in it and one without a component, start the chain and see where each launches. Take the Windows machine out of the pool with a third task waiting: the row says so and the chain goes on; put it back and see the task start there. Ask a chain session to file a task about an installer for Windows and read its run. A row in `docs/verified/machines.md`.
 
+## A session gives its task back for another machine (BTN-2513)
+
+`docs/machines/pins.md`, "A session on the wrong machine". Covered by `src/chain/machine-change.test.ts`, `src/sessions/change-machine.test.ts` and three end-to-end cases with scripted sessions on two machines (`src/e2e/elsewhere-pool.test.ts`: the move, a refusal over work, a lost link with a hub restart). Not seen with a real model or two real machines.
+
+Assumed: a model that reads which machine it is on checks that before its first edit, writes the line only when the work cannot be done or checked there, and leaves the folder untouched, with no install or build output outside the ignored paths; the cleanup removes the folder of a session that has just ended its turn, on Windows too; the new session starts on the other machine with no trace of the first. If not: the session asks in words or works blind, as before; the task stays and its row says its folder has work; or the chain pauses on the folder that would not go, and "Resume" tries again.
+
+To check, on the machines bench with a Linux hub and a Windows machine: file a task that only Windows can check (build an installer and run it) with no machine set, and let it start on Linux. See the line at the end of the turn, "Windows" under "Machines" on the card, the move in the event log, the folder and the branch gone from Linux and a new session on Windows. Then the same with a file left in the folder: the row says "wants another machine", and a machine picked on the card moves the task once the folder is clean. File a plain task too: its session does not write the line. A row in `docs/verified/machines.md`.
+

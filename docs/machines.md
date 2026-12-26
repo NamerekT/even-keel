@@ -28,7 +28,7 @@ The area is split by subtopic, a file each in `docs/machines/`: read this table,
 | --- | --- |
 | [`seam.md`](machines/seam.md) | The seam (`MachinePort`), one process, the machine's context, the hub brief and the launch brief, the machine's stores, the chain over the link, moves of a session and moves without the hub |
 | [`pool.md`](machines/pool.md) | The mirror and its freshness, which posts read, the cost of the facts, tasks to machines, the pool (lanes, capacity and width, pulling, an account on a machine, the port by task), past a limit |
-| [`pins.md`](machines/pins.md) | A task pinned to machines or to a system, by itself or by its component: the choice, the levels, what the chain does, the waits on the row |
+| [`pins.md`](machines/pins.md) | A task pinned to machines or to a system, by itself or by its component: the choice, the levels, what the chain does, a session that gives its task back for another machine, the waits on the row |
 | [`page.md`](machines/page.md) | The project's tab "Machines" and "Connect", the wizard's machines, the machine's page (capacity, colour, icon, git author, CLI versions), the machines panel and a machine's view |
 | [`landings.md`](machines/landings.md) | The main branch on machines, a machine in a project, a project's main machine elsewhere, after a green main, landings across machines, a machine gone and "Reassign" |
 | [`limits.md`](machines/limits.md) | Account limits across machines: one poller per claude.ai account, the plan, long tokens' limits |

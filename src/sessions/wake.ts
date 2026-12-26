@@ -11,7 +11,7 @@ export interface Wake {
   loopSince?: string | null
 }
 
-type Rest = Pick<TranscriptSummary, 'alarms' | 'ownReplyAt' | 'ask' | 'apiError' | 'checkpoint' | 'pullRequest' | 'noChanges'>
+type Rest = Pick<TranscriptSummary, 'alarms' | 'ownReplyAt' | 'ask' | 'apiError' | 'checkpoint' | 'pullRequest' | 'noChanges' | 'changeMachine'>
 
 /**
  * The nearest alarm of a session whose turn is over; `null` — it sleeps till none. A question, a limit and a mark that
@@ -22,7 +22,7 @@ export function wakeOf(agent: AgentEntry, summary: Rest, now: number): Wake | nu
   if (agent.status !== 'idle' && agent.status !== 'shell') return null
   if (agent.ask !== undefined || agent.startupDialog !== undefined || agent.cutOff === true || agent.hungSince !== undefined) return null
   if (summary.ask !== null || summary.apiError !== null) return null
-  if (summary.checkpoint !== null || summary.pullRequest !== null || summary.noChanges !== null) return null
+  if (summary.checkpoint !== null || summary.pullRequest !== null || summary.noChanges !== null || summary.changeMachine !== undefined) return null
   const born = agent.processStartedAt ?? 0
   const alarm = (summary.alarms ?? []).find(({ tool, setAt, at, recurring }) =>
     Date.parse(at) + WAKE_GRACE_MS > now && (tool === 'wakeup' ? Date.parse(setAt) >= born : recurring === true || Date.parse(at) >= born))
