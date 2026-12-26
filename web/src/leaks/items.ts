@@ -4,6 +4,7 @@ import type {
   HookRow,
   InstructionRow,
   LeakId,
+  LeakInsideOf,
   LeaksInventory,
   LoadKind,
   OnlyOn,
@@ -31,7 +32,10 @@ export interface ItemFact {
   read?: 'size' | 'sections' | 'grown'
 }
 
-/** A line with a bar: what takes how much of the row. `chat` — pressed, it opens that chat; `opens` — what is inside that file. */
+/**
+ * A line with a bar: what takes how much of the row. `chat` — pressed, it opens that chat, as `tip` says; `opens` — what
+ * is inside that file.
+ */
 export interface Piece {
   name: string
   code?: boolean
@@ -40,12 +44,26 @@ export interface Piece {
   share: number
   value: string
   chat?: ChatOf
+  tip?: string
   opens?: Item
 }
 
+/** A call by its session and its id in the transcript. */
+export interface CallRef {
+  sessionId: string
+  callId: string
+}
+
 export type Block =
-  /** `first` — how many show before "Show N smaller". */
-  | { kind: 'pieces'; title: string; pieces: Piece[]; first: number; tone?: 'wait'; tip?: string }
+  /**
+   * `first` — how many show before "Show N smaller"; `hold` keeps their room and the button's, so what stands under a
+   * short list does not move. `pieces` `null` — still being read.
+   */
+  | { kind: 'pieces'; title: string; pieces: Piece[] | null; first: number; tone?: 'wait'; hold?: boolean }
+  /** How the answer of a call begins, from the session's transcript; `call` `null` — which one is still being read. */
+  | { kind: 'answer'; title: string; call: CallRef | null }
+  /** The whole call and error of a loop from the transcript, `text` and `error` — as Tally cut them — until it comes. */
+  | { kind: 'loop'; text: string; error: string; call: CallRef }
   /** `hold` keeps the room of three lines, so what stands under a short text does not move. */
   | { kind: 'text'; title: string; text: string; code?: boolean; hold?: boolean }
   | { kind: 'split'; work: number; wait: number }
@@ -79,6 +97,8 @@ export interface Item {
   of?: ChatOf
   /** Shown over the blocks. */
   file?: ItemFile
+  /** What the window reads when the row is opened; `withInside` adds it to the facts and the blocks. */
+  inside?: LeakInsideOf
   blocks: Block[]
   /** `null` — the prompt leaves it out. */
   prompt: string | null
@@ -89,6 +109,8 @@ export type Names = Readonly<Record<string, string>>
 /** A long text of the prompt's line: the session finds the rest itself. */
 const PROMPT_TEXT = 300
 const PROMPT_PARTS = 3
+/** A command over this many characters is cut in the window's head, so it stands whole under its calls. */
+const LONG_NAME = 60
 
 /** The events that fire on a tool: only there a matcher names tools. */
 const TOOL_EVENTS = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest']
@@ -144,7 +166,7 @@ const overNorm = (value: number, norm: number, text: (value: number) => string):
   value: value > norm ? `+${text(value - norm)}` : t.leaks.window.notOver,
 })
 
-const piecesOf = <T,>(rows: readonly T[], size: (row: T) => number, piece: (row: T) => Omit<Piece, 'share'>): Piece[] => {
+export const piecesOf = <T,>(rows: readonly T[], size: (row: T) => number, piece: (row: T) => Omit<Piece, 'share'>): Piece[] => {
   const longest = Math.max(1, ...rows.map(size))
   return rows.map((row) => ({ ...piece(row), share: size(row) / longest }))
 }
@@ -291,7 +313,7 @@ const taskNamed = ({ task, title, sessionId }: ChatOf): string => {
 }
 
 function overEstimateItem(row: OverEstimateRow, waited: boolean, group: string | undefined): Item {
-  const { facts, parts, notes, prompt, openCommand, times } = t.leaks.window
+  const { facts, parts, notes, prompt, openCall, times } = t.leaks.window
   const of: ChatOf = { task: row.task, title: row.title }
   const longest = row.commands[0]
   return {
@@ -314,13 +336,13 @@ function overEstimateItem(row: OverEstimateRow, waited: boolean, group: string |
             title: parts.commands,
             first: LIST_PAGE,
             tone: 'wait',
-            tip: openCommand,
             pieces: piecesOf(row.commands, (each) => each.minutes, (each) => ({
               name: each.command,
               code: true,
               ...(each.times > 1 ? { note: times(each.times) } : {}),
               value: minutes(each.minutes),
-              chat: { ...of, sessionId: each.sessionId },
+              chat: { ...of, sessionId: each.sessionId, at: { call: each.callId } },
+              tip: openCall,
             })),
           },
       ...(row.splitOffered ? [{ kind: 'note' as const, text: notes.split }] : []),
@@ -353,10 +375,11 @@ export function unusedItem(row: UnusedRow, inventory: LeaksInventory | null): It
 
 /**
  * The rows of a finding's window, the worst first, each with what is inside it (BTN-2522), from what the page already
- * read: Tally's findings (`leaks`, `null` — off) and the machines' files (`inventory`).
+ * read: Tally's findings (`leaks`, `null` — off) and the machines' files (`inventory`). What a row with `inside` reads as
+ * it is opened is added by `withInside`.
  */
 export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksInventory | null, names: Names): Item[] {
-  const { facts, parts, prompt, lines, times, groups } = t.leaks.window
+  const { facts, parts, prompt, lines, times, groups, tips } = t.leaks.window
   const norms = leaks?.norms ?? inventory?.norms
   if (norms === undefined) return []
   switch (id) {
@@ -400,6 +423,7 @@ export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksIn
             { label: facts.again, value: times(row.repeats) },
             { label: facts.ofRepeats, value: formatShare((row.repeats * 100) / Math.max(1, leaks!.reread.repeats)) },
           ],
+          inside: { finding: 'reread', path: row.path },
           blocks: [],
           prompt: `${row.path}: ${prompt.again(row.repeats)}`,
         }
@@ -412,17 +436,17 @@ export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksIn
           key: `${row.sessionId}|${index}`,
           value: formatTokens(row.tokens),
           facts: [
-            { label: facts.held, value: formatTokens(row.tokens) },
+            { label: facts.held, value: formatTokens(row.tokens), ...(leaks!.ramp.median === null ? {} : { tip: tips.median(formatTokens(leaks!.ramp.median)) }) },
             overNorm(row.tokens, norms.rampTokens, formatTokens),
-            { label: facts.median, value: leaks!.ramp.median === null ? '—' : formatTokens(leaks!.ramp.median) },
           ],
+          inside: { finding: 'ramp', session: row.sessionId },
           blocks: [],
           prompt: `${taskNamed(of)}: ${joined(prompt.ramp(formatTokens(row.tokens)), row.task === null ? null : prompt.session(row.sessionId))}`,
         }
       })
     case 'loops':
       return (leaks?.loops.rows ?? []).map((row, index) => {
-        const of: ChatOf = { task: row.task, title: row.title, sessionId: row.sessionId }
+        const of: ChatOf = { task: row.task, title: row.title, sessionId: row.sessionId, at: { call: row.callId } }
         const call = callText(row.brief)
         return {
           key: `${row.sessionId}|${index}`,
@@ -435,10 +459,7 @@ export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksIn
             { label: facts.inRow, value: times(row.times) },
             { label: facts.tool, value: row.brief.split(' ')[0] ?? '' },
           ],
-          blocks: [
-            { kind: 'text', title: parts.call, text: call, code: true, hold: true },
-            { kind: 'text', title: parts.error, text: row.error, code: true },
-          ],
+          blocks: [{ kind: 'loop', text: call, error: row.error, call: { sessionId: row.sessionId, callId: row.callId } }],
           prompt: `${short(call)}: ${joined(prompt.loop(row.times, short(row.error)), row.task, prompt.session(row.sessionId))}`,
         }
       })
@@ -453,11 +474,11 @@ export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksIn
           value: approx(row.avgTokens),
           facts: [
             { label: facts.times, value: String(row.calls) },
-            { label: facts.average, value: approx(row.avgTokens) },
+            { label: facts.average, value: approx(row.avgTokens), tip: tips.inAll(approx(row.tokens)) },
             { label: facts.largest, value: approx(row.maxTokens) },
-            { label: facts.inAll, value: approx(row.tokens) },
           ],
-          blocks: [{ kind: 'text', title: parts.call, text: what, code: true }],
+          inside: { finding: 'heavy', name: row.name, what: row.what },
+          blocks: what.length > LONG_NAME ? [{ kind: 'text', title: parts.call, text: what, code: true }] : [],
           prompt: `${short(what)}: ${prompt.heavy(row.calls, approx(row.avgTokens), approx(row.maxTokens))}`,
         }
       })

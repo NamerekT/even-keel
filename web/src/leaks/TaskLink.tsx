@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { isOwnName } from '../../../src/chain/fix.js'
 import { t } from '../i18n/index.js'
 import { CARD_PARAM, cardAddress } from '../pages/OpenCard.js'
+import type { OpenAt } from '../pages/feedJump.js'
 import { projectPath } from '../projectLookup.js'
 
 /** Whose chat a row opens: `sessionId` where the finding names the session, else the task's sessions are looked up. */
@@ -10,6 +11,8 @@ export interface ChatOf {
   task: string | null
   title: string | null
   sessionId?: string
+  /** Where that session's chat opens; without it at its end. */
+  at?: OpenAt
 }
 
 /** A fix of main or a carry has no card. */

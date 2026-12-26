@@ -154,6 +154,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
     callIo: async (id, tool, query) => {
       if (id === 'bad') throw new Error('sessions: bad is not a session id')
       if (id !== '0a1b2c3d' || tool !== 'toolu_1') return undefined
+      if (query.start === true) return { output: 'its start', outputSize: 9, outputStart: true }
       return { input: { file_path: query.subject ?? 'a.ts' }, output: query.all === true ? 'all of it' : 'its end', ...(query.all === true ? {} : { outputSize: 9 }) }
     },
     inboxFile: async (id, name) => {
@@ -237,6 +238,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
         tasks.includes('ABC-3')
           ? { state: 'off', reason: `active ${tasks.join(',')}` }
           : { state: 'ok', data: Object.fromEntries(Object.entries({ 'ABC-1': 2040, 'ABC-6': 300 }).filter(([task]) => tasks.includes(task))) },
+      leakInside: async ({ project, from, to, of }) => ({ state: 'off', reason: `inside ${project} ${from} ${to} ${JSON.stringify(of)}` }),
       checkpoints: async () => ({ state: 'off', reason: 'checkpoints' }),
       spend: async (tz) => ({ state: 'off', reason: `spend ${tz}` }),
       tokens: async (tz) => ({ state: 'off', reason: `tokens ${tz}` }),

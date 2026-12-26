@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, createRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import type { LiveSource } from '../live/connection.js'
@@ -26,7 +26,9 @@ vi.hoisted(() => {
       this.onstop?.()
     }
   }
-  Object.assign(window, { isSecureContext: true, AudioContext: class {}, AudioWorkletNode: class {}, MediaRecorder: Recorder })
+  // The page asks what the browser can record once, as its modules load: a neighbour in the worker may have loaded them without a recorder.
+  vi.resetModules()
+  for (const [name, value] of Object.entries({ isSecureContext: true, AudioContext: class {}, AudioWorkletNode: class {}, MediaRecorder: Recorder })) vi.stubGlobal(name, value)
   Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => ({ getTracks: () => [] }) }, configurable: true })
 })
 
@@ -66,6 +68,10 @@ afterEach(async () => {
   Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
   Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover')
   vi.unstubAllGlobals()
+})
+afterAll(() => {
+  Reflect.deleteProperty(navigator, 'mediaDevices')
+  vi.resetModules()
 })
 
 const does = (step: () => unknown) => act(async () => void (await step()))

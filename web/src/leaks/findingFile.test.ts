@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeakFile, LeakFileText, LeakGrowth } from '../../../src/leaks/file-model.js'
 import { fail } from '../../../src/notice/notice.js'
-import { DEFAULT_LEAK_NORMS, type LeakId } from '../../../src/stats/leaks.js'
+import { DEFAULT_LEAK_NORMS, type LeakId, type LeaksQuery } from '../../../src/stats/leaks.js'
 import { setLanguage, t } from '../i18n/index.js'
 import type { LiveSource } from '../live/connection.js'
 import { LiveProvider } from '../live/context.js'
@@ -22,6 +22,7 @@ import type { FileReads } from './useLeakFile.js'
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const source = createFakeSource('?delay=0')
+const query: LeaksQuery = { scope: 'all', account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-30', project: 'id-abc' }
 const told = fakeLeaksInventory(null, 'ABC', DEFAULT_LEAK_NORMS, [])
 const inventory = told.state === 'ok' ? told.data : (undefined as never)
 
@@ -35,7 +36,7 @@ const step = async (run: () => void = () => {}) => {
 async function open(id: LeakId, live: Partial<LiveSource> = {}) {
   const row = findingRows(null, inventory).find((each) => each.id === id)!
   const modal = createElement(FindingModal, {
-    row, leaks: null, inventory, project: 'Shop', projectId: 'id-abc', period: 'November', names: {}, onUnused: () => {}, onNorm: () => {}, onClose: () => {},
+    row, query, leaks: null, inventory, project: 'Shop', projectId: 'id-abc', period: 'November', names: {}, onUnused: () => {}, onNorm: () => {}, onClose: () => {},
   })
   root = createRoot(document.body.appendChild(document.createElement('div')))
   await step(() => root.render(createElement(LiveProvider, { source: { ...source, ...live }, children: createElement(MemoryRouter, {}, modal) })))

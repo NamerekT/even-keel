@@ -1,7 +1,7 @@
 import type { Activity } from './activity.js'
 import type { LiveSource } from './connection.js'
 
-export type LiveActions = { read: LiveSource['query']; deliver: LiveSource['command'] } & Pick<LiveSource, 'retryNow' | 'command' | 'session' | 'transcript' | 'onTranscript' | 'call' | 'onMachines' | 'onDevices' | 'onReports' | 'checkpoint' | 'imageUrl' | 'sentFileUrl' | 'sharedUrl' | 'badgeUrl' | 'tools' | 'card' | 'vocabulary' | 'checkProject' | 'query' | 'attach' | 'statsHistory' | 'statsPeriod' | 'statsSteps' | 'statsLeaks' | 'leaksInventory' | 'leakFile' | 'leakGrowth' | 'statsCheckpoints' | 'statsSpend' | 'statsTokens' | 'statsTask' | 'statsRules' | 'statsRuleDiff' | 'statsCompare'>
+export type LiveActions = { read: LiveSource['query']; deliver: LiveSource['command'] } & Pick<LiveSource, 'retryNow' | 'command' | 'session' | 'transcript' | 'onTranscript' | 'call' | 'onMachines' | 'onDevices' | 'onReports' | 'checkpoint' | 'imageUrl' | 'sentFileUrl' | 'sharedUrl' | 'badgeUrl' | 'tools' | 'card' | 'vocabulary' | 'checkProject' | 'query' | 'attach' | 'statsHistory' | 'statsPeriod' | 'statsSteps' | 'statsLeaks' | 'leakInside' | 'leaksInventory' | 'leakFile' | 'leakGrowth' | 'statsCheckpoints' | 'statsSpend' | 'statsTokens' | 'statsTask' | 'statsRules' | 'statsRuleDiff' | 'statsCompare'>
 
 /**
  * The source with the person's own waits on the top bar (BTN-1257): commands, the session, the card, the project check,
@@ -39,6 +39,7 @@ export function liveActions(source: LiveSource, bar: Activity): LiveActions {
     statsPeriod: (query) => source.statsPeriod(query),
     statsSteps: (query) => source.statsSteps(query),
     statsLeaks: (query) => source.statsLeaks(query),
+    leakInside: (query) => source.leakInside(query),
     leaksInventory: (query) => source.leaksInventory(query),
     leakFile: (query, line) => source.leakFile(query, line),
     leakGrowth: (query) => source.leakGrowth(query),

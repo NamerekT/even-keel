@@ -240,6 +240,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
 
   it('leaves the person the whole page in view after the pictures of its places, a new size too', async () => {
     for (let turn = 0; turn < 3; turn++) await pick(100, 35)
+    await vi.waitFor(() => expect(frames.at(-1)).toBe('1280x800'), 4_000)
     channel.input([{ kind: 'size', width: 700, height: 600 }])
     await vi.waitFor(() => expect(frames.at(-1)).toBe('700x600'), 4_000)
     expect(new Set(frames)).toEqual(new Set(['1280x800', '700x600']))

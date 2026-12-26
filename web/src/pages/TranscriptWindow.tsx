@@ -10,9 +10,9 @@ import { useNarrow } from '../layout/useNarrow.js'
 import { later } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useBackdropClose } from '../ui/backdrop.js'
+import { Band } from '../ui/blocks.js'
 import { useLastEscape } from '../ui/lastEscape.js'
 import { Loader } from '../ui/Loader.js'
-import { stillMotion } from '../ui/landing.js'
 import { useLoader } from '../ui/loaderPhase.js'
 import { useHandover } from './useHandover.js'
 import { PullButton } from '../ui/PullChip.js'
@@ -22,6 +22,7 @@ import { ChatKey, ChatTitle } from './ChatHead.js'
 import { useChatViewport } from './useChatViewport.js'
 import { FeedEnd, useFeedNews } from './FeedEnd.js'
 import { ChatFeed } from './chatFeed.js'
+import { useFeedJump } from './feedJump.js'
 import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
 import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from './copiedFeed.js'
@@ -78,11 +79,9 @@ import './chatPanel.css'
 import './chatMini.css'
 
 const POLL_MS = 5_000
-/** `--motion-fold` with a frame to spare: a jump to a call scrolls once the group's fold has opened. */
-const FOLD_MS = 160
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, packagesOf, packages, readOnly = false, machine }: TranscriptWindowProps) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, packagesOf, packages, readOnly = false, machine, openAt }: TranscriptWindowProps) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   // The live hook gives new functions on every state event; the feed's addresses must not change with them.
@@ -228,10 +227,14 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const checkFailed = blocks.some((block) => block.last.outcome === 'failed')
   const [panelTab, choosePanelTab] = usePanelTab()
   const [checksScreen, setChecksScreen] = useState(false)
-  const [focus, setFocus] = useState<{ tool: string; seq: number } | null>(null)
-  const jump = useCallback((tool: string) => {
+  const holdEnd = () => {
+    pinned.current = true
+    pin()
+  }
+  const { focus, jump, hidden, missed } = useFeedJump(listRef, { listed, lines: all, release, hush, reveal, holdEnd, openAt })
+  const jumpFromChecks = useCallback((tool: string) => {
     setChecksScreen(false)
-    setFocus((now) => ({ tool, seq: (now?.seq ?? 0) + 1 }))
+    jump(tool)
   }, [])
   // The task panel at the left of the feed; a fix of main has no card, so its panel holds only the checks. On a phone
   // the button opens the full card over the chat, which shows again when it closes, and the chip opens the checks.
@@ -293,7 +296,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       : undefined
   // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
   const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} check={chip} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
-  const checksList = <ChecksList blocks={blocks} usual={usual} onCall={jump} />
+  const checksList = <ChecksList blocks={blocks} usual={usual} onCall={jumpFromChecks} />
   const leaveForCard = (key: string) => {
     shut()
     onCard?.(key)
@@ -427,23 +430,6 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   }, [sessionId, live, attempt])
 
   useLayoutEffect(follow, [lines, sent, listed])
-
-  // A jump from the checks: the call's group opens (`CallFocus`); once its fold has grown, the feed lets go of its end
-  // and brings the call to the middle, marked for a moment.
-  useEffect(() => {
-    if (focus === null) return
-    release()
-    const timer = setTimeout(() => {
-      const row = listRef.current?.querySelector(`[data-call="${CSS.escape(focus.tool)}"]`)
-      if (!(row instanceof HTMLElement)) return
-      release()
-      row.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' })
-      row.classList.remove('tools--focus')
-      void row.offsetWidth
-      row.classList.add('tools--focus')
-    }, stillMotion() ? 0 : FOLD_MS)
-    return () => clearTimeout(timer)
-  }, [focus])
 
   // The feed also changes size without new lines — a message joins the mail list, the composer grows, images and late layout
   // stretch the content after the first scroll: keep a pinned feed at its end.
@@ -632,6 +618,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             )}
           </header>
           {lead}
+          {missed && <Band tone="note">{t.session.callMissing}</Band>}
           {error !== null && <ReadFailure error={error} onRetry={retry} />}
           {handing.phase !== 'done' && handing.last !== null && (
             <div className="transcript__handover">
@@ -646,7 +633,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           {loader !== 'done' && handing.phase === 'done' && <Loader phase={loader} label={t.common.reading} fit="fill" />}
           {loader === 'done' && (lines === null || missing) && <p className="placeholder">{t.session.notFound}</p>}
           {listed ? (
-            <div ref={listRef} className="transcript__scroll" {...pinHandlers}>
+            <div ref={listRef} className={`transcript__scroll${hidden ? ' transcript__scroll--placing' : ''}`} {...pinHandlers}>
               {feedTop}
               <ChatTaskRefs>
                 <UsualContext.Provider value={usual}>
@@ -676,7 +663,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
               </ChatTaskRefs>
             </div>
           ) : null}
-          {listed && <FeedEnd shown={away} news={news} onPress={toEnd} />}
+          {listed && <FeedEnd shown={away && !hidden} news={news} onPress={toEnd} />}
           {listed && <SelectionReply root={listRef} target={() => replyTarget(composerRef.current ?? {}, listRef.current)} />}
           {blank !== undefined && entries?.length === 0 && loader === 'done' && <p className="placeholder transcript__blank">{blank}</p>}
           <ChatFeed.Provider value={chatFeed}>

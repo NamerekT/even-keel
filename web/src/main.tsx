@@ -67,6 +67,7 @@ const fetchCall = (sessionId: string, tool: string, query: CallIoQuery) => {
   const params = new URLSearchParams()
   if (query.subject !== undefined) params.set('subject', query.subject)
   if (query.all === true) params.set('all', '1')
+  if (query.start === true) params.set('start', '1')
   return fetchOrNull<CallIo>(`/api/sessions/${encodeURIComponent(sessionId)}/calls/${encodeURIComponent(tool)}?${params}`)
 }
 const fetchTools = (project: string) => fetchOrNull<ToolsView>(`/api/projects/${encodeURIComponent(project)}/tools`)

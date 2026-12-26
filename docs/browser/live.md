@@ -50,7 +50,7 @@ BTN-2480. The browser captures its own tab and encodes it: H.264, at the density
 
 - **The tab is chosen by its CDP target**, not by its title, which a site may change: the extension asks `chrome.debugger.getTargets` for the tab and `chrome.tabCapture` for its stream. No site sees the extension, and its page is no tab of the session: neither the agent nor the list of tabs has it.
 - **Two viewers get one video**, at the higher of their densities. One who wants pictures gets them beside it.
-- **A page to its edges.** As the capture of a tab behind another one begins, Chromium lays the tab out at the window's size again, though the page keeps the size it was given; the video would be the window's, with black around it. So each capture says it has begun (`opened`), `Emulation.setVisibleSize` gives the tab its size back, and only then its frames go.
+- **A page to its edges.** As the capture of a tab behind another one begins, Chromium lays the tab out at the window's size again, though the page keeps the size it was given; the video would be the window's, with black around it. So each capture says it has begun (`opened`), `Emulation.setVisibleSize` gives the tab its size back, and only then its frames go. On a busy machine the window's size may come later than that, so the tab is given its size once more each time the page stands still: a wrong one is mended by a new frame, a right one changes nothing.
 
 ### Several pieces on the way
 

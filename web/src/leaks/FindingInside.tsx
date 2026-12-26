@@ -1,17 +1,23 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { LoadKind } from '../../../src/stats/leaks.js'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { LeaksQuery, LoadKind } from '../../../src/stats/leaks.js'
 import { t } from '../i18n/index.js'
+import { ReadFailure } from '../pages/ReadFailure.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { NextIcon, PrevIcon } from '../ui/icons.js'
 import { LIST_PAGE } from '../ui/listPage.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
+import { AnswerStart, LoopTexts } from './CallTexts.js'
 import { FileInside, readValue } from './FileInside.js'
+import { withInside } from './inside.js'
 import type { Block, Item, ItemFact, Piece } from './items.js'
+import { useLeakInside } from './keptRead.js'
 import { hasCard, TaskLink, type ChatOf } from './TaskLink.js'
 import { useLeakFile } from './useLeakFile.js'
 
 interface InsideProps {
   item: Item
+  /** The page's, for a row whose inside is read as it is opened. */
+  query: LeaksQuery | null
   /** The project's id. */
   project: string
   /** Before the name: the way back to the list on a phone. */
@@ -82,9 +88,12 @@ export function FindingInside(props: InsideProps) {
 }
 
 /** Its name and buttons, the cells of facts, its file, then its blocks. */
-function Inside({ item, project, back, taskTip = t.leaks.window.openCard, onChat, onUnused, onOpen, children }: InsideProps & { onOpen: (item: Item) => void }) {
+function Inside({ item: row, query, project, back, taskTip = t.leaks.window.openCard, onChat, onUnused, onOpen, children }: InsideProps & { onOpen: (item: Item) => void }) {
+  const { read, retry } = useLeakInside(row, query)
+  const item = withInside(row, read)
   const { of, file } = item
   const reads = useLeakFile(project, file)
+  const { openSessions, openChat } = t.leaks.advice
   return (
     <>
       <div className="finding__head">
@@ -99,7 +108,7 @@ function Inside({ item, project, back, taskTip = t.leaks.window.openCard, onChat
           </TaskLink>
         )}
         {of !== undefined && (
-          <button type="button" className="button button--small finding__session" title={of.sessionId === undefined ? t.leaks.advice.openSessions : t.leaks.advice.openChat} onClick={() => onChat(of)}>
+          <button type="button" className="button button--small finding__session" title={of.sessionId === undefined ? openSessions : of.at === undefined ? openChat : t.leaks.window.openCall} onClick={() => onChat(of)}>
             {t.leaks.window.session}
           </button>
         )}
@@ -110,8 +119,9 @@ function Inside({ item, project, back, taskTip = t.leaks.window.openCard, onChat
         ))}
       </FactList>
       {file !== undefined && <FileInside item={file} project={project} reads={reads} onOpen={onOpen} />}
+      {read.state === 'failed' && <ReadFailure error={read.error} onRetry={retry} />}
       {item.blocks.map((block, index) => (
-        <BlockView key={index} block={block} onChat={onChat} onUnused={onUnused} onOpen={onOpen} />
+        <BlockView key={`${read.state}|${index}`} block={block} onChat={onChat} onUnused={onUnused} onOpen={onOpen} />
       ))}
       {children}
     </>
@@ -176,30 +186,53 @@ function BlockView({ block, onChat, onUnused, onOpen }: { block: Block; onChat: 
           <NextIcon />
         </button>
       )
+    case 'answer':
+      return <AnswerStart title={block.title} call={block.call} />
+    case 'loop':
+      return <LoopTexts block={block} />
   }
 }
 
 function Pieces({ block, onChat, onOpen }: { block: Extract<Block, { kind: 'pieces' }>; onChat: (of: ChatOf) => void; onOpen: (item: Item) => void }) {
   const [shown, setShown] = useState(block.first)
-  const rest = block.pieces.length - shown
+  const { pieces } = block
+  const rest = pieces === null ? 0 : pieces.length - shown
+  // In a list some rows of which open a chat or a file, the others keep the arrow's room: the bars stand in one column.
+  const goes = pieces?.some((piece) => piece.chat !== undefined || piece.opens !== undefined) === true
   return (
     <section className="finding__part">
       <h3 className="finding__label">{block.title}</h3>
-      <div className="finding__pieces">
-        {block.pieces.slice(0, shown).map((piece, index) => (
-          <PieceRow key={index} piece={piece} tone={block.tone} tip={block.tip} onChat={onChat} onOpen={onOpen} />
-        ))}
+      <div className="finding__pieces" style={block.hold === true ? ({ '--held': block.first } as CSSProperties) : undefined}>
+        {pieces === null ? (
+          <Bones count={block.first} />
+        ) : (
+          pieces.slice(0, shown).map((piece, index) => <PieceRow key={index} piece={piece} tone={block.tone} goes={goes} onChat={onChat} onOpen={onOpen} />)
+        )}
       </div>
       {rest > 0 && (
         <button type="button" className="button button--small finding__smaller" onClick={() => setShown(shown + LIST_PAGE)}>
           {t.leaks.window.smaller(Math.min(rest, LIST_PAGE))}
         </button>
       )}
+      {rest <= 0 && block.hold === true && <span className="button button--small finding__no-more" aria-hidden="true">&nbsp;</span>}
     </section>
   )
 }
 
-function PieceRow({ piece, tone, tip, onChat, onOpen }: { piece: Piece; tone: 'wait' | undefined; tip: string | undefined; onChat: (of: ChatOf) => void; onOpen: (item: Item) => void }) {
+/** Rows still being read, each as high as a row. */
+function Bones({ count }: { count: number }) {
+  return (
+    <div role="status" aria-label={t.common.reading}>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="finding__piece">
+          <span className="skeleton__block finding__bone" style={{ width: `${70 - index * 8}%` }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function PieceRow({ piece, tone, goes, onChat, onOpen }: { piece: Piece; tone: 'wait' | undefined; goes: boolean; onChat: (of: ChatOf) => void; onOpen: (item: Item) => void }) {
   const content = (
     <>
       <span className="finding__cut" title={piece.note === undefined ? piece.name : `${piece.name}\n${piece.note}`}>
@@ -215,15 +248,15 @@ function PieceRow({ piece, tone, tip, onChat, onOpen }: { piece: Piece; tone: 'w
   const { chat, opens } = piece
   if (opens !== undefined) {
     return (
-      <button type="button" className="finding__piece finding__piece--go" aria-description={t.leaks.window.file.open(opens.name)} onClick={() => onOpen(opens)}>
+      <button type="button" className="finding__piece finding__piece--room finding__piece--go" aria-description={t.leaks.window.file.open(opens.name)} onClick={() => onOpen(opens)}>
         {content}
         <NextIcon />
       </button>
     )
   }
-  if (chat === undefined) return <div className="finding__piece">{content}</div>
+  if (chat === undefined) return <div className={goes ? 'finding__piece finding__piece--room' : 'finding__piece'}>{content}</div>
   return (
-    <button type="button" className="finding__piece finding__piece--go" aria-description={tip} onClick={() => onChat(chat)}>
+    <button type="button" className="finding__piece finding__piece--room finding__piece--go" aria-description={piece.tip} onClick={() => onChat(chat)}>
       {content}
       <NextIcon />
     </button>

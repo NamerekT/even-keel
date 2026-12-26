@@ -71,7 +71,7 @@ function Chat({ of, sessionId, runs, onSession, onClose }: ChatProps) {
   const task = of.task === null ? undefined : { key: of.task, title: of.title, ...(runs !== undefined && { runs }), ...(onSession !== undefined && { onSession }) }
   return (
     <LazyWindow chunk={transcriptWindowChunk} size="window" label={t.common.reading} onClose={onClose}>
-      {(TranscriptWindow) => <TranscriptWindow sessionId={sessionId} account={account} live={isLive(state, sessionId)} task={task} onClose={onClose} />}
+      {(TranscriptWindow) => <TranscriptWindow sessionId={sessionId} account={account} live={isLive(state, sessionId)} task={task} {...(of.sessionId === sessionId && of.at !== undefined && { openAt: of.at })} onClose={onClose} />}
     </LazyWindow>
   )
 }

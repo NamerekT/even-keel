@@ -18,8 +18,8 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   start: { over: true, sessions: 165, median: 58_400 },
   reread: { over: true, reads: 1_240, repeats: 200, share: 16, files: [{ path: 'src/cart/Cart.tsx', repeats: 50 }] },
   loops: { over: true, count: 9, rows: [
-    { sessionId: 's-loop', task: 'ABC-4', title: 'Cart totals', brief: 'Bash npm run build', error: 'error TS2322:\n  not assignable', times: 9 },
-    { sessionId: 's-lone', task: null, title: null, brief: 'Read src/a.ts', error: 'gone', times: 4 },
+    { sessionId: 's-loop', task: 'ABC-4', title: 'Cart totals', brief: 'Bash npm run build', error: 'error TS2322:\n  not assignable', times: 9, callId: 'c-loop' },
+    { sessionId: 's-lone', task: null, title: null, brief: 'Read src/a.ts', error: 'gone', times: 4, callId: 'c-lone' },
   ] },
   ramp: { over: true, sessions: 96, count: 1, median: 54_700, rows: [{ sessionId: 's-ramp', task: null, title: null, tokens: 138_000 }] },
   overEstimate: { over: true, closed: 96, count: 1, rows: [over], waited: { count: 3, minutes: 200, rows: [waited] } },
@@ -61,7 +61,7 @@ const inventory = (change: Partial<LeaksInventory> = {}): LeaksInventory => ({
 const NAMES = { hub: 'Server', pc: 'Workstation' }
 const rows = (id: LeakId, from: StatsLeaks | null = leaks(), told: LeaksInventory | null = inventory()) => itemsOf(id, from, told, NAMES)
 const factsOf = (item: Item) => Object.fromEntries(item.facts.map((fact) => [fact.label, fact.value]))
-const pieces = (item: Item) => item.blocks.find((block): block is Extract<Block, { kind: 'pieces' }> => block.kind === 'pieces')!
+const pieces = (item: Item) => item.blocks.find((block): block is Extract<Block, { kind: 'pieces' }> => block.kind === 'pieces')!.pieces!
 const kinds = (item: Item) => item.blocks.map((block) => block.kind)
 
 beforeEach(() => setLanguage('en'))
@@ -73,7 +73,7 @@ describe('the rows of a finding', () => {
     expect([mcp!.name, mcp!.value]).toEqual(['MCP servers', '≈20k'])
     expect(factsOf(mcp!)).toEqual({ Takes: '≈20k', 'Of the start': '40%', Inside: '2', Machine: 'Server' })
     expect(mcp!.blocks[0]).toEqual({ kind: 'unused', load: 'mcp' })
-    expect(pieces(mcp!).pieces.map((piece) => [piece.name, piece.value, piece.share])).toEqual([['docs-search', '≈12k', 1], ['tasks', '≈8k', 8 / 12]])
+    expect(pieces(mcp!).map((piece) => [piece.name, piece.value, piece.share])).toEqual([['docs-search', '≈12k', 1], ['tasks', '≈8k', 8 / 12]])
     expect(kinds(system!)).toEqual(['note'])
   })
 
@@ -87,7 +87,7 @@ describe('the rows of a finding', () => {
     const file = { name: 'D:\\home\\CLAUDE.md', tokens: 3_000, opens: true as const }
     const start = { ...inventory().start!, parts: [{ kind: 'instructions' as const, tokens: 3_100, items: [file, { name: 'the date', tokens: 100 }] }] }
     const [instructions] = rows('start', leaks(), inventory({ start }))
-    const [opens, date] = pieces(instructions!).pieces
+    const [opens, date] = pieces(instructions!)
     expect([opens!.name, opens!.note, instructions!.place]).toEqual(['CLAUDE.md', 'D:\\home', 'CLAUDE.md'])
     expect(opens!.opens).toMatchObject({ name: 'CLAUDE.md', place: 'D:\\home', prompt: null, file: { machine: 'hub', ask: { kind: 'start', path: file.name } } })
     expect(date!.opens).toBeUndefined()
@@ -142,30 +142,47 @@ describe('the rows of a finding', () => {
   it('tells a loop its call, its error and its session, a lone session too', () => {
     const [build, lone] = rows('loops')
     expect([build!.name, build!.place, build!.value]).toEqual(['npm run build', 'ABC-4 Cart totals', '9 times'])
-    expect(build!.blocks).toMatchObject([{ kind: 'text', text: 'npm run build', hold: true }, { kind: 'text', text: 'error TS2322:\n  not assignable' }])
-    expect([build!.of, lone!.of]).toEqual([{ task: 'ABC-4', title: 'Cart totals', sessionId: 's-loop' }, { task: null, title: null, sessionId: 's-lone' }])
+    expect(build!.blocks).toEqual([{ kind: 'loop', text: 'npm run build', error: 'error TS2322:\n  not assignable', call: { sessionId: 's-loop', callId: 'c-loop' } }])
+    expect([build!.of, lone!.of]).toEqual([
+      { task: 'ABC-4', title: 'Cart totals', sessionId: 's-loop', at: { call: 'c-loop' } },
+      { task: null, title: null, sessionId: 's-lone', at: { call: 'c-lone' } },
+    ])
     expect(lone!.place).toBe('no task')
   })
 
-  it('tells a heavy answer its sizes and the whole call', () => {
+  it('tells a heavy answer its sizes, and a command too long for the head whole', () => {
     const [test] = rows('heavy')
-    expect(factsOf(test!)).toEqual({ Times: '42', 'On average': '≈34k', Largest: '≈62k', 'In all': '≈1.4M' })
-    expect(test!.blocks).toMatchObject([{ kind: 'text', text: 'npm test' }])
+    expect(factsOf(test!)).toEqual({ Times: '42', 'On average': '≈34k', Largest: '≈62k' })
+    expect(test!.facts[1]!.tip).toBe('In all: ≈1.4M')
+    expect(test!.blocks).toEqual([])
+    const what = `npm test -- ${'src/cart/totals.test.ts '.repeat(4)}`
+    const long = leaks({ heavy: { ...leaks().heavy, rows: [{ ...leaks().heavy.rows[0]!, what }] } })
+    expect(rows('heavy', long)[0]!.blocks).toMatchObject([{ kind: 'text', text: what }])
   })
 
-  it('tells a long ramp against the norm and the median', () => {
+  it('tells a long ramp against the norm, the median in the tip', () => {
     const [ramp] = rows('ramp')
-    expect(factsOf(ramp!)).toEqual({ 'By first edit': '138k', 'Over the norm': '+58k', Median: '55k' })
+    expect(factsOf(ramp!)).toEqual({ 'By first edit': '138k', 'Over the norm': '+58k' })
+    expect(ramp!.facts[0]!.tip).toContain('55k')
     expect([ramp!.name, ramp!.of!.sessionId]).toEqual(['no task', 's-ramp'])
   })
 
-  it('splits a task into its work and its wait, each command opening its own session', () => {
+  it('names what is read of a row as it is opened', () => {
+    expect([rows('ramp'), rows('reread'), rows('heavy')].map(([row]) => row!.inside)).toEqual([
+      { finding: 'ramp', session: 's-ramp' },
+      { finding: 'reread', path: 'src/cart/Cart.tsx' },
+      { finding: 'heavy', name: 'Bash', what: 'npm test' },
+    ])
+    expect(rows('loops')[0]!.inside).toBeUndefined()
+  })
+
+  it('splits a task into its work and its wait, each command opening its own session at that command', () => {
     const [byWork] = rows('overEstimate')
     expect(factsOf(byWork!)).toEqual({ Estimate: '20 min', Work: '1 h 14 min', Waiting: '12 min', Over: '×3.7' })
     expect(byWork!.blocks[0]).toEqual({ kind: 'split', work: 74, wait: 12 })
-    expect(pieces(byWork!).pieces.map((piece) => [piece.name, piece.note, piece.value, piece.chat!.sessionId])).toEqual([
-      ['npm test', '2 times', '12 min', 's-run'],
-      ['npm run build', undefined, '6 min', 's-build'],
+    expect(pieces(byWork!).map((piece) => [piece.name, piece.note, piece.value, piece.chat!.sessionId, piece.chat!.at])).toEqual([
+      ['npm test', '2 times', '12 min', 's-run', { call: 'c1' }],
+      ['npm run build', undefined, '6 min', 's-build', { call: 'c2' }],
     ])
     expect(byWork!.blocks.at(-1)).toEqual({ kind: 'note', text: t.leaks.window.notes.split })
   })

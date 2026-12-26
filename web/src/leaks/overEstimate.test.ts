@@ -31,7 +31,7 @@ async function open(overEstimate: Partial<OverEstimateLeak>): Promise<HTMLElemen
   const leaks: StatsLeaks = { ...base, overEstimate: { over: true, closed: 96, count: 0, rows: [], waited: none, ...overEstimate } }
   const row = findingRows(leaks, null).find((each) => each.id === 'overEstimate')!
   const modal = createElement(FindingModal, {
-    row, leaks, inventory: null, project: 'ABC', projectId: 'id-abc', period: 'November', names: {}, onUnused: () => {}, onNorm: () => {}, onClose: () => {},
+    row, query, leaks, inventory: null, project: 'ABC', projectId: 'id-abc', period: 'November', names: {}, onUnused: () => {}, onNorm: () => {}, onClose: () => {},
   })
   root = createRoot(document.body.appendChild(document.createElement('div')))
   await act(async () => root.render(createElement(LiveProvider, { source, children: createElement(MemoryRouter, {}, modal) })))
