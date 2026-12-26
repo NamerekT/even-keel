@@ -817,6 +817,24 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     })
   })
 
+  it('leaves what a script has animated where it ended, until the animation is dropped', async () => {
+    const MOVE = `{ const at = (of) => of.animate([{ transform: 'none', opacity: 0.2 }, { transform: 'translateX(300px)', opacity: 0.9 }], { duration: 100, fill: 'forwards' })`
+    run(`document.querySelector('#room').innerHTML = '<div id="card" style="opacity:0">card</div><div id="host"></div>'; document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p>words</p>'`)
+    run(`${MOVE}; window.moved = at(document.querySelector('#card')); at(document.querySelector('#host').shadowRoot.querySelector('p')) }`)
+    const styleOf = (of: string) => inner().evaluate(`(() => { const at = ${of}; if (!at) return null; const { transform, opacity } = getComputedStyle(at); return [transform, opacity] })()`)
+    const ended = ['matrix(1, 0, 0, 1, 300, 0)', '0.9']
+    const CARD = `document.querySelector('#card')`
+    const WORDS = `document.querySelector('#host')?.shadowRoot?.querySelector('p')`
+    await vi.waitFor(async () => expect([await styleOf(CARD), await styleOf(WORDS)]).toEqual([ended, ended]), 5_000)
+    run(`document.body.append(document.querySelector('#card'))`)
+    await inner().locator('body > #card').waitFor({ state: 'attached' })
+    await vi.waitFor(async () => expect(await styleOf(CARD)).toEqual(ended), 5_000)
+    await joined()
+    await vi.waitFor(async () => expect(await styleOf(CARD)).toEqual(ended), 5_000)
+    run('moved.cancel()')
+    await vi.waitFor(async () => expect(await styleOf(CARD)).toEqual(['none', '0']), 5_000)
+  })
+
   it('draws many words written anew in the turn of one change', async () => {
     run(`document.querySelector('#room').innerHTML = Array.from({ length: 600 }, (_, i) => '<i>w' + i + '</i> ').join('')`)
     await vi.waitFor(async () => expect(await inner().locator('#room i').count()).toBe(600), 5_000)

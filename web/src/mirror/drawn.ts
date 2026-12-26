@@ -1,7 +1,8 @@
 import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
-import { CARET, DEFINED, FOCUS,POPOVER, ROOM, type Caret, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
+import { CARET, DEFINED, FILLED, FOCUS, POPOVER, ROOM, type Caret, type Filled, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
 import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
+import { Fills } from './filled.js'
 import { BAR_RULES, hideBars, Rooms } from './rooms.js'
 import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Attributes, type Recorded, type Written } from './rewrite.js'
 
@@ -66,6 +67,7 @@ export class Drawn {
   /** The elements whose shadow root the event at hand makes, or gives another list of styles. */
   private readonly hosts = new Set<number>()
   private readonly rooms: Rooms
+  private readonly fills: Fills
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
 
   constructor(
@@ -88,6 +90,7 @@ export class Drawn {
     this.replayer.enableInteract()
     this.mirror = this.replayer.getMirror()
     this.rooms = new Rooms((id) => this.mirror.getNode(id))
+    this.fills = new Fills((id) => this.mirror.getNode(id))
     this.insides = this.replayer as unknown as Insides
     // The library parses every style to act a hover out; here the person's own pointer hovers.
     this.insides.cache = { stylesWithHoverClass: { get: (css) => css, set: () => {} } }
@@ -232,7 +235,7 @@ export class Drawn {
   private take(event: Recorded): boolean {
     const { type, data } = event
     if (type === OWN) {
-      const { tag, payload } = data as unknown as { tag: string; payload: Caret & Popover & Room }
+      const { tag, payload } = data as unknown as { tag: string; payload: Caret & Popover & Room & Filled }
       if (tag === FOCUS) this.focused = payload.id
       else if (tag === CARET) {
         this.stands = payload
@@ -240,6 +243,7 @@ export class Drawn {
       }
       else if (tag === POPOVER) this.popover(payload)
       else if (tag === ROOM) this.rooms.set(payload)
+      else if (tag === FILLED) this.fills.set(payload)
       else if (tag === DEFINED) this.define((payload as unknown as { ids: number[] }).ids)
       return false
     }

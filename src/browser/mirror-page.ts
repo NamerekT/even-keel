@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { ADDRESS, CARET, DEFINED, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
+import { FILLS } from './mirror-filled.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
 import { STYLES } from './mirror-styles.js'
@@ -157,6 +158,7 @@ export const recording = (name: string): string => `(() => {
   }
   ${STYLES}
   ${ROOMS}
+  ${FILLS}
   /** The text of each style file asked for; \`null\` — there is none. */
   const files = new Map()
   /** The styles of the batches that wait, with their sources. */
@@ -217,6 +219,8 @@ export const recording = (name: string): string => `(() => {
     // A root made in an element that stood here already is told of by what is in it alone.
     if (node.isShadow || node.type === 0) know(mirror.getNode(node.id).getRootNode())
     if (node.attributes) {
+      // The mirror draws it anew, and is told anew what holds it.
+      filled.delete(mirror.getNode(node.id))
       picture(mirror.getNode(node.id), node.attributes, true)
       styled(mirror.getNode(node.id), node.attributes)
       linked(mirror.getNode(node.id), node.attributes)
@@ -256,12 +260,14 @@ export const recording = (name: string): string => `(() => {
       sizes.disconnect()
       rooms.clear()
       fresh.clear()
+      filled.clear()
       walk(event.data.node)
       const snapshot = [...(whole || []), event]
       whole = null
       tellRooms(snapshot)
       tell(true, snapshot.concat(events.splice(0)))
       for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
+      tellFilled()
       // The mirror has forgotten both with the old document, and a field that has the focus already tells of none.
       stood = ''
       focused = 0
@@ -421,6 +427,7 @@ export const recording = (name: string): string => `(() => {
     look()
     for (const root of roots) if (!root.isConnected || !(root.ownerDocument || root).defaultView) roots.delete(root)
     styles(roots)
+    tellFilled()
     if (gutters && stale) search()
   }, 500)
   // One made in an element that stands here already, and still empty, is told of by nothing.

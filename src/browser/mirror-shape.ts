@@ -66,6 +66,7 @@ export const FOCUS = 'even-keel.focus'
 export const POPOVER = 'even-keel.popover'
 export const ROOM = 'even-keel.room'
 export const DEFINED = 'even-keel.defined'
+export const FILLED = 'even-keel.filled'
 
 /** The mirror's link keeps its \`href\` as written, for the rules that read it; the whole address is here. */
 export const ADDRESS = 'data-even-keel-href'
@@ -74,6 +75,13 @@ export const ADDRESS = 'data-even-keel-href'
 export interface Popover {
   id: number
   open: boolean
+}
+
+/** What a script's finished animation holds an element at, computed, keyed as keyframes are; none — it holds it no more. */
+export interface Filled {
+  id: number
+  pseudo: string
+  values: Record<string, string>
 }
 
 /** What an element keeps free for its scroll bars, CSS pixels: the page's browser draws none, and the person's may keep another room or none. */
