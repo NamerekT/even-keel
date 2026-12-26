@@ -9,6 +9,7 @@ const STYLE = `
   .replayer-wrapper iframe { display: block; border: 0; }
   .replayer-mouse { display: none; }
   .part { position: absolute; pointer-events: none; }
+  .part:popover-open { position: fixed; inset: auto; margin: 0; border: 0; padding: 0; overflow: visible; background: transparent; }
   .catcher { position: fixed; bottom: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; outline: none; opacity: 0; resize: none; font-size: 16px; }
 `
 

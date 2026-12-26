@@ -463,6 +463,13 @@ class WatchedPage implements PageChannel {
     return input.kind === 'mouse' ? moved(input) : { ...input, points: input.points.map(moved) }
   }
 
+  /** `true` — the page held an element on the full screen and holds it no more. */
+  private async leftFullscreen(): Promise<boolean> {
+    const expression = 'document.fullscreenElement ? document.exitFullscreen().then(() => true, () => false) : false'
+    const left = this.cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }).then(({ result }) => result.value === true, () => false)
+    return (await within(left, DRAWN_MS)) === true
+  }
+
   private async dispatch(input: TabInput): Promise<void> {
     this.held.note(input)
     if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name' || input.kind === 'pick') return
@@ -487,6 +494,8 @@ class WatchedPage implements PageChannel {
       return void (await this.cdp.send('Input.dispatchMouseEvent', { type: cdpType, x, y, button, buttons: this.held.mask(), clickCount: type === 'move' ? 0 : (input.clicks ?? 1), modifiers }))
     }
     const { key, code, keyCode, text, location = 0 } = input
+    // Escape of a full screen is the browser's own key, and one sent over CDP never reaches it.
+    if (key === 'Escape' && input.type === 'down' && !modifiers && (await this.leftFullscreen())) return
     await this.cdp.send('Input.dispatchKeyEvent', {
       type: input.type === 'up' ? 'keyUp' : text === undefined ? 'rawKeyDown' : 'keyDown',
       key,

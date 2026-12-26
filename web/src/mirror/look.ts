@@ -3,6 +3,7 @@
  * after a press (BTN-2483).
  */
 import { GRID, steady, type LayerItem, type Look } from '../../../src/browser/mirror-look.js'
+import { FILLS_SCREEN } from '../../../src/browser/mirror-shape.js'
 import { isElement, parentOf } from './dom.js'
 import type { Drawn } from './drawn.js'
 
@@ -48,7 +49,8 @@ async function once(drawn: Drawn, doc: string): Promise<Look> {
   const layer: LayerItem[] = []
   const open = (root: Document | ShadowRoot) => {
     for (const node of root.querySelectorAll('*')) {
-      const kind = node.matches(':popover-open') ? 'popover' : node.matches(':modal') ? (node.localName === 'dialog' ? 'dialog' : 'fullscreen') : node.matches(':fullscreen') ? 'fullscreen' : undefined
+      // Shown here as a popover, told of as what the page has.
+      const kind = node.hasAttribute(FILLS_SCREEN) ? 'fullscreen' : node.matches(':popover-open') ? 'popover' : node.matches(':modal') ? (node.localName === 'dialog' ? 'dialog' : 'fullscreen') : node.matches(':fullscreen') ? 'fullscreen' : undefined
       if (kind !== undefined && idOf(node) > 0) layer.push({ id: idOf(node), kind, what: node.localName })
       if (node.shadowRoot !== null) open(node.shadowRoot)
       const page = inner(node)

@@ -7,7 +7,7 @@ import { type Browser, type Frame, type Locator, type Page } from 'playwright-co
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
 import { Browsers, type Caller } from '../../../src/browser/host.js'
-import type { PageState, TabChannel, TabInput } from '../../../src/browser/live.js'
+import type { PageState, TabChannel, TabFrame, TabInput } from '../../../src/browser/live.js'
 import { TAB_ASSET, type MirrorBatch } from '../../../src/browser/mirror-shape.js'
 import { securePage } from '../../../src/server-security.js'
 import { buildMirrorFrame } from '../../mirror-frame.plugin.js'
@@ -163,6 +163,10 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(() => expect(said).toContainEqual({ t: 'ready' }), 15_000)
     let n = 0
     const post = (message: string) => page.evaluate(`document.querySelector('#f').contentWindow.postMessage(${message}, '*')`)
+    let parts = 0
+    const frame = async ({ info, jpeg }: TabFrame) => {
+      if (info.boxes) await post(`{ t: 'parts', n: ${--parts}, info: ${JSON.stringify(info)}, jpeg: Uint8Array.from(atob('${Buffer.from(jpeg).toString('base64')}'), (c) => c.charCodeAt(0)) }`)
+    }
     await post(JSON.stringify({ t: 'open', assets: 'key', phone: false, mac: false }))
     draw = async ({ body, ...head }) => {
       const drawn = new Promise<number>((resolve) => (done = resolve))
@@ -170,7 +174,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await drawn
     }
     const mirror = async (batch: MirrorBatch | null) => (hold ? void kept.push(batch!) : draw(batch!))
-    channel = await browsers.watch(ONE, 'main', { frame: async () => {}, mirror, files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
+    channel = await browsers.watch(ONE, 'main', { frame, mirror,files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Shop'), 5_000)
   }, 40_000)
   afterEach(async () => {
@@ -833,6 +837,58 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(async () => expect(await styleOf(CARD)).toEqual(ended), 5_000)
     run('moved.cancel()')
     await vi.waitFor(async () => expect(await styleOf(CARD)).toEqual(['none', '0']), 5_000)
+  })
+
+  describe('an element the page opens on the full screen', () => {
+    const FILM = `'<div class="film"><canvas width="40" height="20"></canvas></div><button>Fill</button>'`
+    const FILL = `button.onclick = () => button.getRootNode().querySelector('.film').requestFullscreen()`
+    const STYLE = `'<style>.film{width:100px;height:50px;overflow:hidden;background:#cde} .film:fullscreen{background:rgb(1, 2, 3)}</style>'`
+    const places = {
+      'the document': { make: `document.querySelector('#room').innerHTML = ${STYLE} + ${FILM}; { const button = document.querySelector('#room button'); ${FILL} }`, at: `document.querySelector('#room')`, button: () => inner().locator('#room button'), exit: 'document.exitFullscreen()' },
+      'a shadow root': { make: `{ const root = document.querySelector('#room').attachShadow({ mode: 'open' }); root.innerHTML = ${STYLE} + ${FILM}; const button = root.querySelector('button'); ${FILL} }`, at: `document.querySelector('#room').shadowRoot`, button: () => inner().locator('#room button'), exit: 'document.exitFullscreen()' },
+      'a frame': { make: `{ const frame = document.createElement('iframe'); frame.allowFullscreen = true; frame.srcdoc = ${STYLE} + ${FILM}; frame.onload = () => { const button = frame.contentDocument.querySelector('button'); ${FILL} }; document.querySelector('#room').append(frame) }`, at: `document.querySelector('#room iframe')?.contentDocument`, button: () => inner().frameLocator('#room iframe').locator('button'), exit: `document.querySelector('#room iframe').contentDocument.exitFullscreen()` },
+    }
+    /** The film's place in the view of the tab, and its colour: 'filled', or its own. */
+    const film = (at: string) => inner().evaluate(`(() => {
+      const film = ${at}?.querySelector('.film')
+      if (!film) return null
+      const { width, height } = film.getBoundingClientRect()
+      const frame = film.ownerDocument.defaultView.frameElement
+      const filled = width === innerWidth && height === innerHeight && (!frame || frame.getBoundingClientRect().width === innerWidth)
+      return { filled, size: filled ? 'view' : width + '×' + height, color: getComputedStyle(film).backgroundColor }
+    })()`)
+    const FILLED = { filled: true, size: 'view', color: 'rgb(1, 2, 3)' }
+    const BACK = { filled: false, size: '100×50', color: 'rgb(204, 221, 238)' }
+
+    it.each(Object.entries(places))('fills the view of the tab from %s, and goes back by Escape and by the page', async (_, { make, at, button, exit }) => {
+      run(make)
+      await vi.waitFor(async () => expect(await film(at)).toEqual(BACK), 5_000)
+      await button().click()
+      await vi.waitFor(async () => expect(await film(at)).toEqual(FILLED), 5_000)
+      await joined()
+      await vi.waitFor(async () => expect(await film(at)).toEqual(FILLED), 5_000)
+
+      await page.keyboard.press('Escape')
+      await vi.waitFor(async () => expect(await film(at)).toEqual(BACK), 5_000)
+
+      await button().click()
+      await vi.waitFor(async () => expect(await film(at)).toEqual(FILLED), 5_000)
+      run(exit)
+      await vi.waitFor(async () => expect(await film(at)).toEqual(BACK), 5_000)
+    })
+
+    it('lays the picture of what is inside it at the new place and over it, though a block around clips', async () => {
+      run(places['the document'].make.replace(`querySelector('.film').requestFullscreen()`, `querySelector('canvas').requestFullscreen()`))
+      channel.cast!({ picture: true, mirror: true })
+      /** The picture of the canvas: how large it is, and whether it stands in the top layer, over what is there. */
+      const part = () => page.mainFrame().childFrames()[0]!.evaluate(`[...document.querySelectorAll('.part')].map((each) => ({ width: each.offsetWidth, height: each.offsetHeight, over: each.matches(':popover-open') }))`)
+      await vi.waitFor(async () => expect(await part()).toEqual([{ width: 40, height: 20, over: false }]), 5_000)
+      await places['the document'].button().click()
+      const view = (await inner().evaluate('({ width: innerWidth, height: innerHeight })')) as { width: number; height: number }
+      await vi.waitFor(async () => expect(await part()).toEqual([{ ...view, over: true }]), 5_000)
+      await page.keyboard.press('Escape')
+      await vi.waitFor(async () => expect(await part()).toEqual([{ width: 40, height: 20, over: false }]), 5_000)
+    })
   })
 
   it('draws many words written anew in the turn of one change', async () => {

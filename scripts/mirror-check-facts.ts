@@ -146,7 +146,7 @@ export const FACTS = `(() => {${HELPERS}
   walk((node, dx, dy, inside, up) => {
     const box = node.getBoundingClientRect()
     const [x, y, w, h] = [box.x + dx, box.y + dy, box.width, box.height]
-    const kind = node.matches(':popover-open') ? 'popover' : node.matches(':modal') ? (node.localName === 'dialog' ? 'dialog' : 'fullscreen') : node.matches(':fullscreen') ? 'fullscreen' : ''
+    const kind = node.hasAttribute('data-even-keel-fullscreen') ? 'fullscreen' : node.matches(':popover-open') ? 'popover' : node.matches(':modal') ? (node.localName === 'dialog' ? 'dialog' : 'fullscreen') : node.matches(':fullscreen') ? 'fullscreen' : ''
     const id = idOf(node)
     const root = node.getRootNode()
     if (!roots.has(root)) { roots.add(root); notes(root) }

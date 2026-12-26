@@ -27,6 +27,12 @@ describe('the style of a mirrored page', () => {
   })
 })
 
+it("reads the page's full screen by the mirror's mark, and leaves what only looks like its selector", () => {
+  expect(css('.a:fullscreen,.b:-webkit-full-screen .c{d:e}')).toBe('.a[data-even-keel-fullscreen],.b[data-even-keel-fullscreen] .c{d:e}')
+  const kept = '@media (display-mode:fullscreen){a{grid-area:fullscreen}}'
+  expect(css(kept)).toBe(kept)
+})
+
 it('reads an address of the page, and none of what is not asked for over the net', () => {
   expect(absolute('a.png', 'http://localhost:4761/shop/')).toBe('http://localhost:4761/shop/a.png')
   for (const link of ['', '#a', 'data:,x', 'mailto:someone@example.com', 'a.png']) expect(absolute(link)).toBeUndefined()

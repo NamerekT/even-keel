@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { ADDRESS, CARET, DEFINED, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
+import { ADDRESS, CARET, DEFINED, FOCUS, FULLSCREEN, POPOVER, ROOM } from './mirror-shape.js'
 import { FILLS } from './mirror-filled.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
@@ -267,6 +267,8 @@ export const recording = (name: string): string => `(() => {
       tellRooms(snapshot)
       tell(true, snapshot.concat(events.splice(0)))
       for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
+      filling = ''
+      fullscreen()
       tellFilled()
       // The mirror has forgotten both with the old document, and a field that has the focus already tells of none.
       stood = ''
@@ -340,12 +342,31 @@ export const recording = (name: string): string => `(() => {
     root.addEventListener('focusin', focus, { capture: true, signal })
     root.addEventListener('focusout', left, { capture: true, signal })
     root.addEventListener('input', caret, { capture: true, signal })
+    // A frame that stays on the full screen says nothing of a change inside it to the document around.
+    root.addEventListener('fullscreenchange', fullscreen, { capture: true, signal })
     if (root.nodeType === 9) root.addEventListener('selectionchange', caret, { capture: true, signal })
   }
   const popover = ({ target }) => {
     if (!target || !target.popover) return
     const id = mirror.getId(target)
     if (id > 0) own(${JSON.stringify(POPOVER)}, { id, open: target.matches(':popover-open') })
+  }
+  let filling = ''
+  /** A frame on the full screen and what it holds there; a shadow host the document names in an element's stead is none. */
+  const fullscreen = () => {
+    const ids = []
+    for (let at = document.fullscreenElement; at;) {
+      let next = at.shadowRoot && at.shadowRoot.fullscreenElement
+      if (!next) {
+        const id = mirror.getId(at)
+        if (id > 0) ids.push(id)
+        next = at.localName === 'iframe' && at.contentDocument && at.contentDocument.fullscreenElement
+      }
+      at = next
+    }
+    if (ids.join() === filling) return
+    filling = ids.join()
+    own(${JSON.stringify(FULLSCREEN)}, { ids })
   }
   const typed = (event) => {
     const [at] = event.composedPath()
@@ -380,7 +401,8 @@ export const recording = (name: string): string => `(() => {
       let [left, top, right, bottom] = [Math.max(box.left + x, clip[0]), Math.max(box.top + y, clip[1]), Math.min(box.right + x, clip[2]), Math.min(box.bottom + y, clip[3])]
       if (right - left < 1 || bottom - top < 1 || !each.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
       const { body, documentElement, defaultView } = each.ownerDocument
-      for (let at = up(each); at && at !== body && at !== documentElement; at = up(at)) {
+      // Nothing around an element on the full screen clips it.
+      for (let at = each.matches(':fullscreen') ? null : up(each); at && at !== body && at !== documentElement; at = at.matches(':fullscreen') ? null : up(at)) {
         if (defaultView.getComputedStyle(at).overflow === 'visible') continue
         const around = at.getBoundingClientRect()
         ;[left, top, right, bottom] = [Math.max(left, around.left + x), Math.max(top, around.top + y), Math.min(right, around.right + x), Math.min(bottom, around.bottom + y)]
@@ -446,6 +468,7 @@ export const recording = (name: string): string => `(() => {
   // Not on the window, which hears of no loaded picture.
   document.addEventListener('load', loaded, true)
   addEventListener('toggle', popover, true)
+  addEventListener('fullscreenchange', fullscreen, { capture: true, signal: gone.signal })
   // The mirror answers the page's queries for the theme by the one a batch names: another theme needs the page whole.
   const scheme = matchMedia('(prefers-color-scheme: dark)')
   scheme.addEventListener('change', () => document.readyState !== 'loading' && window[KEY].full(true), { signal: gone.signal })

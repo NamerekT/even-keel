@@ -67,6 +67,18 @@ export const POPOVER = 'even-keel.popover'
 export const ROOM = 'even-keel.room'
 export const DEFINED = 'even-keel.defined'
 export const FILLED = 'even-keel.filled'
+export const FULLSCREEN = 'even-keel.fullscreen'
+
+/** On what the mirror shows as on the full screen: it is not there, so the page's `:fullscreen` rules read this. */
+export const FILLS_SCREEN = 'data-even-keel-fullscreen'
+
+/** A selector's only: a value of this word ends in `;` or `}` before any `{`. */
+const FULLSCREEN_SELECTOR = /(?<!display-mode):(?:-webkit-full-screen|fullscreen)(?![\w-])(?=[^;}]*\{)/gi
+
+/** Every element the page holds on the full screen, the outer first: a frame and what is in it. */
+export interface Fullscreen {
+  ids: number[]
+}
 
 /** The mirror's link keeps its \`href\` as written, for the rules that read it; the whole address is here. */
 export const ADDRESS = 'data-even-keel-href'
@@ -121,6 +133,7 @@ const NO = '(max-width:0px)'
 export function mirrorCss(css: string, { base, dark, assetOf }: { base?: string; dark: boolean; assetOf: (url: string) => string }): string {
   const scheme = dark ? 'dark' : 'light'
   return css
+    .replace(FULLSCREEN_SELECTOR, `[${FILLS_SCREEN}]`)
     .replace(LINK, (whole: string, a?: string, b?: string, c?: string, d?: string, e?: string) => {
       const link = a ?? b ?? c ?? d ?? e ?? ''
       const to = absolute(link, base)
