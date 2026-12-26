@@ -30,6 +30,11 @@ export function fakeLeakNorms(state: EvenKeelState | null, project: string): Lea
   return { ...shared, ...state?.config.projects[project]?.ownLeaks }
 }
 
+/** A session of `fakeState.ts` whose chat opens, and one whose transcript is gone (`…999`). */
+const RAN = '00000000-0000-4000-8000-000000000104'
+const GONE = '00000000-0000-4000-8000-000000000999'
+const LONG_TITLE = 'Sessions started in the background, with their folders, branches and accounts kept through a restart of the service'
+
 /** `?stats=empty` or a project without sessions: nothing above any norm. */
 export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, norms: LeakNorms): StatsAnswer<StatsLeaks> {
   const failed = failure<StatsLeaks>(mode)
@@ -42,25 +47,26 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
   const startMedian = quiet ? 21_000 : 58_400
   const share = quiet ? 2 : 14
   const loops = quiet ? [] : [
-    { sessionId: 'f1a2b3c4-0001', task: `${key}-205`, brief: 'Bash npm run build', error: "src/cart/Cart.tsx(214,7): error TS2322: Type 'string' is not assignable to type 'number'.", times: 9 },
-    { sessionId: 'f1a2b3c4-0002', task: `${key}-198`, brief: 'Bash npm test -- cart', error: 'Error: Cannot find module ./fixtures/cart.json', times: 4 },
-    { sessionId: 'f1a2b3c4-0003', task: null, brief: 'Read src/cart/legacy.ts', error: 'File does not exist.', times: 2 },
+    { sessionId: RAN, task: `${key}-4`, title: LONG_TITLE, brief: 'Bash npm run build', error: "src/cart/Cart.tsx(214,7): error TS2322: Type 'string' is not assignable to type 'number'.", times: 9 },
+    { sessionId: GONE, task: null, title: null, brief: 'Read src/cart/legacy.ts', error: 'File does not exist.', times: 4 },
+    { sessionId: RAN, task: `${key}-2`, title: 'Tasks read from the tracker', brief: 'Bash npm test -- cart', error: 'Error: Cannot find module ./fixtures/cart.json', times: 2 },
   ].filter((row) => row.times >= norms.loopRepeats)
   const ramps = quiet ? [] : [
-    { sessionId: 'f1a2b3c4-0001', task: `${key}-205`, tokens: 138_200 },
-    { sessionId: 'f1a2b3c4-0004', task: `${key}-211`, tokens: 104_900 },
-    { sessionId: 'f1a2b3c4-0005', task: `${key}-187`, tokens: 91_300 },
-    { sessionId: 'f1a2b3c4-0006', task: `${key}-190`, tokens: 61_000 },
+    { sessionId: RAN, task: `${key}-4`, title: LONG_TITLE, tokens: 138_200 },
+    { sessionId: GONE, task: null, title: null, tokens: 104_900 },
+    { sessionId: RAN, task: `${key}-2`, title: 'Tasks read from the tracker', tokens: 91_300 },
+    { sessionId: RAN, task: `${key}-1`, title: 'Server frame', tokens: 61_000 },
   ].filter((row) => row.tokens > norms.rampTokens)
+  // The tasks of the fake's own project: the first ran in two sessions, the second in one, the third in none it knows of.
   const overRows = quiet ? [] : [
-    { task: `${key}-205`, title: 'Cart: recalculate discounts on quantity change', estimateMin: 20, activeMin: 74, ratio: 3.7, splitOffered: true },
-    { task: `${key}-199`, title: 'Checkout: show the delivery date', estimateMin: 15, activeMin: 52, ratio: 3.47, splitOffered: false },
-    { task: `${key}-176`, title: 'Search: highlight the matched words', estimateMin: 10, activeMin: 31, ratio: 3.1, splitOffered: false },
+    { task: `${key}-4`, title: LONG_TITLE, estimateMin: 20, activeMin: 74, ratio: 3.7, splitOffered: true },
+    { task: `${key}-6`, title: 'Project page', estimateMin: 15, activeMin: 52, ratio: 3.47, splitOffered: false },
+    { task: `${key}-1`, title: 'Server frame', estimateMin: 10, activeMin: 31, ratio: 3.1, splitOffered: false },
   ].filter((row) => row.ratio >= norms.overEstimate)
   const bigRows = quiet ? [] : [
-    { task: `${key}-214`, title: 'Fix a typo in the footer', estimateMin: 5, model: 'claude-opus-5-5', effort: 'xhigh', cost: 2.84, limit: 0.9 },
-    { task: `${key}-212`, title: 'Rename the cart badge class', estimateMin: 5, model: 'claude-opus-5-5', effort: 'high', cost: 1.97, limit: 0.6 },
-    { task: `${key}-207`, title: 'Bump a dev dependency', estimateMin: 10, model: 'claude-opus-5-5', effort: 'high', cost: 4.12, limit: 1.3 },
+    { task: `${key}-4`, title: LONG_TITLE, estimateMin: 5, model: 'claude-opus-5-5', effort: 'xhigh', cost: 2.84, limit: 0.9 },
+    { task: `${key}-6`, title: 'Project page', estimateMin: 5, model: 'claude-opus-5-5', effort: 'high', cost: 1.97, limit: 0.6 },
+    { task: `${key}-1`, title: 'Server frame', estimateMin: 10, model: 'claude-opus-5-5', effort: 'high', cost: 4.12, limit: 1.3 },
   ].filter((row) => row.estimateMin <= norms.smallTaskMinutes)
   const cost = bigRows.reduce((sum, row) => sum + row.cost, 0)
   const limit = bigRows.reduce((sum, row) => sum + (row.limit ?? 0), 0)

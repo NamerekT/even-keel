@@ -19,6 +19,14 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
   the postponed items of [Connected but barely used](#connected-but-barely-used-btn-2032) with their day of recount.
 - **Advice.** A row's button opens `AdviceModal.tsx`, one modal for every finding: what was found, what to do, the
   worst rows, and a small "Change the norm" link that opens the Norms on that finding's line.
+- **A task or a session of the advice** (`TaskCell.tsx`, BTN-2517). The tables of the long ramp, the loops, the
+  estimate and the big model begin with the task: its key (`TaskLink`) opens the card over the window through
+  `cardAddress`, Ctrl+click and the middle button a new tab; its title is cut under it. The key in a finding's own line
+  works the same (`Part` `{ task }`). The chat button opens the transcript only to read (`SessionChat.tsx`): the row's
+  `sessionId` where it has one, else the task's only session or the list of several (`taskSessions`, asked through
+  `history/task` when the state has none). The chat and the list are dialogs beside the advice, not in it, so Escape
+  closes only the top one. A row without a task has no link, a name like `ABC-FIX` neither; a session whose file is gone
+  opens the window that says so.
 - **Without Tally.** Stats off or unchosen, the answer's `state: 'off'` gives one note with a button: Tally never
   chosen — the setup step `stats`; else Settings → Even Keel → Statistics. Below it the page still shows the
   findings Even Keel counts itself ([below](#findings-without-tally-btn-2031)) in the same sections.
