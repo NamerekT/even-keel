@@ -35,10 +35,16 @@ export function launchBlockAt(places: LaunchPlaces, blockOf: (machine: string) =
 }
 
 /**
- * Whether the block says the machine cannot run the choice at all (BTN-2106): it has no folder of the account, or the
- * profile and the account, each from its own level, are of different agents. Nothing starts there on another account.
+ * Whether the block says the machine cannot take the task: it has no folder of the account, or the profile and the
+ * account, each from its own level, are of different agents (BTN-2106), or the account's sign-in there is gone or run
+ * out (EKR-269). Nothing starts there on another account. A lapsed sign-in keeps a task that already launched there
+ * (`launched`): it waits for it. Asked with no task, a lapsed sign-in is not counted.
  */
-export const cannotRun = (block: Notice | undefined): boolean => block !== undefined && ['machines.accountAbsent', 'chain.profileAgent', 'chain.noAccount'].includes(block.code)
+export function cannotRun(block: Notice | undefined, launched: () => boolean = () => true): boolean {
+  if (block === undefined) return false
+  if (['machines.accountAbsent', 'chain.profileAgent', 'chain.noAccount'].includes(block.code)) return true
+  return (block.code === 'account.signedOut' || block.code === 'account.loginExpired') && !launched()
+}
 
 /**
  * A machine's launch block as the hub's chain shows it: only the hub knows the name the person gave the machine. A

@@ -14,10 +14,13 @@ export interface CallOptions {
   priority?: boolean
   /**
    * Runs once the folder is free and holds it until it ends. Calls `launch` once, `extra` going before the arguments, or
-   * throws instead: the call then fails with that error.
+   * throws instead: the call then fails with that error. Before it, `launch` may run other commands `instead` of the
+   * call's own, under the same rules; their output and failure are not the call's.
    */
-  around?: (launch: (extra: string[]) => Promise<void>) => Promise<void>
+  around?: (launch: Launch) => Promise<void>
 }
+
+export type Launch = (extra: string[], instead?: string[]) => Promise<void>
 
 export interface CallOutput {
   stdout: string
@@ -94,15 +97,15 @@ export class FolderCalls {
         settled = true
         reject(new CallTimeout(file, args))
       }, timeoutMs)
-      const launch = (extra: string[]) =>
+      const launch: Launch = (extra, instead) =>
         new Promise<void>((ended) => {
           if (settled) return ended()
           let kill: NodeJS.Timeout | undefined
           try {
-            const child = execFile(file, [...extra, ...args], { cwd, env, maxBuffer, windowsHide: true }, (error, stdout, stderr) => {
+            const child = execFile(file, [...extra, ...(instead ?? args)], { cwd, env, maxBuffer, windowsHide: true }, (error, stdout, stderr) => {
               clearTimeout(kill)
               ended()
-              if (settled) return
+              if (settled || instead !== undefined) return
               settled = true
               clearTimeout(timer)
               if (error === null) resolve({ stdout, stderr })

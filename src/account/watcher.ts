@@ -124,6 +124,11 @@ export class AccountWatcher {
     return needsLogin(known.status, this.options.homes.times(known.home), this.options.now()) || (isApiKey(known.status) && this.keys.rejected(key))
   }
 
+  /** As `needsLogin`, but a folder not read yet is not broken: the choice of a folder must not jump at the start. */
+  signInBroken(key: string): boolean {
+    return this.known.some((entry) => entry.home.key === key) && this.needsLogin(key)
+  }
+
   /** The long token the account runs on, as of the last poll (BTN-1005). */
   longToken(key: string): LongToken | undefined {
     return this.known.find((entry) => entry.home.key === key)?.longToken ?? undefined

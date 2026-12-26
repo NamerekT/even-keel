@@ -729,7 +729,8 @@ export class Dispatcher {
    * A task never launched on the machine it is bound to goes, there being nothing of it to lose: off a machine elsewhere
    * that is off the link or revoked (BTN-1974), where it would hold the project until the machine is back — one moving to
    * the hub's build is back in a moment and keeps its tasks — and off one that may not run it, its pin moved or its
-   * account missing there while another machine has it (BTN-2120). The lane that refused its launch ends with it.
+   * account missing or signed out there while another machine has it (BTN-2120, EKR-269). The fix of a red main goes the
+   * same way, and the lane that refused a launch ends with its task.
    */
   private unbindIdle(): void {
     const machines = this.deps.machines
@@ -742,6 +743,7 @@ export class Dispatcher {
         const why = !away(machine) ? 'may not run it' : revoked(machine) ? 'is revoked' : 'is off the link'
         this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine ${why}`)
       }
+      this.fixes?.unbindRefused(project)
       this.endRefused(machines, project, off)
     }
   }
@@ -753,7 +755,7 @@ export class Dispatcher {
   private endRefused(machines: ChainMachines, project: string, off: (machine: string, task: string) => boolean): void {
     for (const lane of lanesOf(this.state, project)) {
       const { refused } = lane
-      if (!lane.paused || refused === undefined || lane.fixOnly || laneTasks(lane).length > 0) continue
+      if (!lane.paused || refused === undefined || laneTasks(lane).length > 0) continue
       const machine = laneMachine(lane, machines)
       if (machines.holder(project, refused) === machine || !off(machine, refused)) continue
       this.deps.log(`chain: the lane of ${project} on machine ${machine} ends: it was paused on the launch of ${refused}`)

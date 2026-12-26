@@ -2,7 +2,7 @@ import { shortCommit } from '../ci/verdict.js'
 import { fail, noticeOf, type Notice } from '../notice/notice.js'
 import type { Task } from '../tracker/model.js'
 import { isFixName } from './fix.js'
-import { laneMachine, lanesOf } from './lanes.js'
+import { laneMachine, laneOf, lanesOf } from './lanes.js'
 import { waitsForLimits } from './limitNotice.js'
 import type { MainCheck } from './maincheck.js'
 import { newChain, type ActiveChain, type ChainMachines, type ChainState, type CurrentTask, type DispatcherDeps, type FixOutcome, type LaunchEntry } from './model.js'
@@ -54,7 +54,8 @@ export class MainFix {
    * is the head lane. With them the fix goes to a machine of the project's pool on the link, bound to it for good
    * (`ChainMachines.bind`): first one whose lane of the project waits idle, then one with a free place, where a lane of
    * its own is opened; with none free — the machine of the lane that began its task last, whose session alone makes way.
-   * A machine that went off the link after it was bound keeps the fix: only a person moves it.
+   * A machine that went off the link after it was bound keeps the fix: only a person moves it. Only a machine that may
+   * run the fix takes it (EKR-269).
    */
   fixer(project: string): ActiveChain | undefined {
     const fix = this.main.sessionFix(project)
@@ -64,9 +65,9 @@ export class MainFix {
     const machineOf = (chain: ActiveChain) => laneMachine(chain, machines)
     let bound = machines.holder(project, fix.task)
     if (bound === undefined) {
-      bound = this.fixMachine(project, lanes, machines)
+      bound = this.fixMachine(project, fix.task, lanes, machines)
       if (bound === undefined) {
-        if (!this.unplaced.has(project)) this.deps.log(`chain: ${project}: no machine of its pool is on the link to fix main at ${shortCommit(fix.commit)}; the fix waits`)
+        if (!this.unplaced.has(project)) this.deps.log(`chain: ${project}: no machine of its pool is on the link and free to fix main at ${shortCommit(fix.commit)}; the fix waits`)
         this.unplaced.add(project)
         return undefined
       }
@@ -87,8 +88,18 @@ export class MainFix {
     return opened
   }
 
-  private fixMachine(project: string, lanes: ActiveChain[], machines: ChainMachines): string | undefined {
-    const online = machines.list()
+  /** Lets go of a fix that never launched on the machine it is bound to once that machine may not run it (EKR-269). */
+  unbindRefused(project: string): void {
+    const fix = this.main.sessionFix(project)
+    const machines = this.deps.machines
+    if (fix === undefined || machines === undefined || laneOf(this.state, project, fix.task) !== undefined) return
+    const bound = machines.holder(project, fix.task)
+    if (bound === undefined || machines.runs(project, fix.task, bound) || machines.unbind?.(project, fix.task, bound) !== true) return
+    this.deps.log(`chain: ${project}: the fix of main leaves machine ${bound}: it never launched there and the machine may not run it`)
+  }
+
+  private fixMachine(project: string, task: string, lanes: ActiveChain[], machines: ChainMachines): string | undefined {
+    const online = machines.list().filter(({ id }) => machines.runs(project, task, id))
     const reachable = lanes.filter((chain) => !chain.paused && online.some(({ id }) => id === laneMachine(chain, machines)))
     const idle = reachable.find((chain) => chain.current === null && chain.interrupted === undefined)
     if (idle !== undefined) return laneMachine(idle, machines)

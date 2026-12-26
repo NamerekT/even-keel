@@ -7,7 +7,8 @@ import type { AgentEntry } from '../sessions/agents.js'
 import { withToolHint } from '../sessions/tool-hint.js'
 import { ClaudeCli, type SessionExtras, sessionArgs } from './cli.js'
 
-vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn() }))
+// On macOS a resume first reads the folder's Keychain item through `security`: here there is none.
+vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn(), spawnSync: vi.fn(() => ({ status: 44, stdout: '', signal: null })) }))
 let home: AccountHome
 
 beforeEach(async () => {

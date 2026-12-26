@@ -43,6 +43,8 @@ export interface FolderHere {
   cloud?: string
   /** The cloud folder's mark (`BriefAccount.cloudAccount`); none — not read. */
   cloudAccount?: string
+  /** The sign-in here does not work (`AccountWatcher.signInBroken`); a folder not read yet is not marked. */
+  broken?: true
 }
 
 /** The hub's folders as the brief names their accounts: a folder whose account nothing tells is left out. */
@@ -71,6 +73,9 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
  * the same name (and agent, if told) or `null` (BTN-1512): a key with no folder here is the account absent from this
  * machine, not a folder to switch from.
  *
+ * Of several folders of the account, those whose sign-in works go first, in the order above (EKR-267); when none works
+ * the order alone decides, so the refusal names the same folder.
+ *
  * The hub's `link` for this machine (EKR-170) goes first: the folder the user linked the hub's folder to by hand, while
  * it is here, of the same agent, and not signed in since to another account than the hub folder's (`linkRefusal`,
  * EKR-202) — such a link is passed over until the hub drops it. A free OpenCode folder is any free folder of the agent, the one of the same name first.
@@ -80,19 +85,20 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
 export function folderHere(wanted: BriefAccount | undefined, key: string, folders: readonly FolderHere[], link?: string): string | null {
   const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && folder.replaced !== true && (wanted === undefined || linkRefusal(wanted, sideOf(folder)) === null))
   if (linked !== undefined) return linked.key
+  const named = (list: readonly FolderHere[]) => list.find((folder) => folder.key === key) ?? list[0]
   if (wanted?.cloudAccount !== undefined) {
     const cloud = wanted.cloudAccount.split(':')[0]
     const own = folders.filter((folder) => folder.agent === wanted.agent && folder.cloud === cloud)
     const same = own.filter((folder) => folder.cloudAccount === wanted.cloudAccount)
-    return (same.find((folder) => folder.key === key) ?? same[0] ?? own.find((folder) => folder.key === key && folder.cloudAccount === undefined))?.key ?? null
+    return (workingFirst(same, named) ?? own.find((folder) => folder.key === key && folder.cloudAccount === undefined))?.key ?? null
   }
   if (wanted?.free === true) {
     const free = folders.filter((folder) => folder.agent === wanted.agent && folder.free === true)
-    return (free.find((folder) => folder.key === key) ?? free[0])?.key ?? null
+    return workingFirst(free, named)?.key ?? null
   }
   if (wanted?.keyPrint !== undefined) {
     const same = folders.filter((folder) => folder.agent === wanted.agent && folder.keyPrint === wanted.keyPrint)
-    return (same.find((folder) => folder.key === key) ?? same[0])?.key ?? null
+    return workingFirst(same, named)?.key ?? null
   }
   if (wanted === undefined || (wanted.account === undefined && wanted.email === null)) {
     return folders.some((folder) => folder.key === key && (wanted === undefined || folder.agent === wanted.agent)) ? key : null
@@ -102,8 +108,14 @@ export function folderHere(wanted: BriefAccount | undefined, key: string, folder
   const signedIn = (folder: FolderHere) =>
     wanted.account === undefined ? folder.email?.toLowerCase() === email : folder.signed === wanted.account && folder.token === undefined
   const ofToken = (folder: FolderHere) => wanted.account !== undefined && folder.token === wanted.account
-  const same = own.find((folder) => folder.key === key && (signedIn(folder) || ofToken(folder)))
-  return (same ?? own.find(signedIn) ?? own.find(ofToken))?.key ?? null
+  const choose = (list: readonly FolderHere[]) =>
+    list.find((folder) => folder.key === key && (signedIn(folder) || ofToken(folder))) ?? list.find(signedIn) ?? list.find(ofToken)
+  return workingFirst(own, choose)?.key ?? null
+}
+
+/** What `choose` takes of the folders whose sign-in works, else of all of them. */
+function workingFirst(folders: readonly FolderHere[], choose: (list: readonly FolderHere[]) => FolderHere | undefined): FolderHere | undefined {
+  return choose(folders.filter((folder) => folder.broken !== true)) ?? choose(folders)
 }
 
 /** What a folder here tells of its account, as a link's side (`linkRefusal`). */

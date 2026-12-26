@@ -82,15 +82,21 @@
 .account-row__error { color: var(--error-fg); font-size: var(--text-12); }
 .account-row__outdated { color: var(--fg-muted); font-size: var(--text-12); }
 .account-meter { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; font-size: var(--text-12); font-variant-numeric: tabular-nums; }
-.account-meter__top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-8); }
+/* The percent is never cut: the window's name gets short first, then the reset time takes a line of its own. */
+.account-meter__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--space-8); }
 .account-meter__top > span:last-child:not(.account-meter__what) { color: var(--fg-muted); white-space: nowrap; }
-.account-meter__what { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; white-space: nowrap; }
-.account-meter__what strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.account-meter__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); min-width: 0; white-space: nowrap; }
 .account-meter__name { flex: none; color: var(--fg-muted); font-size: var(--text-12); }
 .account-meter__short, .account-blocks:not(.account-blocks--page) .account-meter__long { display: none; }
 .account-blocks:not(.account-blocks--page) .account-meter__short { display: inline; }
+.account-windows .account-meter { container: account-meter / inline-size; }
+@container account-meter (max-width: 150px) {
+  .account-meter .account-meter__long { display: none; }
+  .account-meter .account-meter__short { display: inline; }
+}
 .account-meter__top strong { font-weight: 600; }
-.account-meter__bar { display: block; height: 4px; background: var(--border); border-radius: var(--radius-pill); overflow: hidden; }
+/* At the bottom, so the two windows' bars stay level when one reset time wraps. */
+.account-meter__bar { margin-top: auto; display: block;height: 4px; background: var(--border); border-radius: var(--radius-pill); overflow: hidden; }
 .account-meter__bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--motion-step) ease-out, background-color var(--motion-step) ease-out; }
 @media (prefers-reduced-motion: reduce) { .account-meter__bar i { transition: none; } }
 .account-value--warm { color: var(--lamp-waiting); }
