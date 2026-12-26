@@ -11,12 +11,12 @@ import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { Loading } from '../ui/Loader.js'
-import type { ChatOf } from './TaskCell.js'
+import type { ChatOf } from './TaskLink.js'
 
 const isLive = (state: EvenKeelState | null, sessionId: string): boolean =>
   state?.sessions.some((each) => each.sessionId === sessionId && each.lamp !== 'finished') === true
 
-/** The chat behind a row of an advice table, only to read: its own session, or the ones of its task. Stands over the advice. */
+/** The chat behind a row of a finding, only to read: its own session, or the ones of its task. Stands over the finding's window. */
 export function SessionChat({ of, onClose }: { of: ChatOf; onClose: () => void }) {
   if (of.sessionId !== undefined) return <Chat of={of} sessionId={of.sessionId} runs={undefined} onClose={onClose} />
   return of.task === null ? null : <TaskChats of={of} task={of.task} onClose={onClose} />

@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js'
 import type { FindingRow, Part } from './findings.js'
-import { TaskLink } from './TaskCell.js'
+import { TaskLink } from './TaskLink.js'
 
 function PartView({ part, project }: { part: Part; project: string }) {
   if (typeof part === 'string') return <>{part}</>

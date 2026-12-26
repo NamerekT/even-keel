@@ -1,0 +1,594 @@
+/* The window of a finding (BTN-2522): the rows at the left, what is inside the picked one at the right. Nothing in it
+   moves when another row is picked: the height is constant, both sides keep the room of a scrollbar, long names are cut. */
+
+.add-package.finding {
+  --list: 300px;
+  width: min(1180px, calc(100vw - 32px));
+  height: min(780px, calc(100dvh - 64px));
+  overflow: hidden;
+}
+
+.finding__frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.finding__top {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: 14px 14px 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.finding__titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.finding__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.finding__title > .add-package__title {
+  flex: none;
+}
+
+.finding__title > .tag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.finding__sub {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.finding__sub strong {
+  color: var(--lamp-waiting);
+  font-weight: 600;
+}
+
+.finding__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--list) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.finding__body--empty {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: var(--space-24);
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+}
+
+.finding__cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finding__code {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+/* The rows */
+
+.finding__list {
+  min-height: 0;
+  padding: var(--space-8) calc(var(--space-8) - var(--pane-scrollbar)) var(--space-8) var(--space-8);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.finding__group {
+  margin: 0;
+  padding: var(--space-8) 10px var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.finding__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: var(--space-8) 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.finding__row:hover {
+  background: var(--surface-muted);
+}
+
+.finding__row[aria-current='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.finding :is(.finding__row, .finding__piece--go, .finding__go):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.finding__value {
+  color: var(--lamp-waiting);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A line of its own even when empty: every row is one height. */
+.finding__more-of {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-8);
+  justify-content: space-between;
+  min-height: 1lh;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.finding__chosen {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.finding__more {
+  display: block;
+  width: calc(100% - 20px);
+  margin: var(--space-8) 10px;
+}
+
+.finding__beyond {
+  margin: 0;
+  padding: var(--space-8) 10px;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+/* What is inside the picked row */
+
+.finding__inside {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px calc(20px - var(--pane-scrollbar)) var(--space-16) 20px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.finding__inside > * {
+  flex: none;
+}
+
+.finding__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 42px;
+}
+
+.finding__names {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.finding__name,
+.finding__place {
+  min-height: 1lh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finding__name {
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+.finding__name--code {
+  font-family: var(--mono);
+  font-size: var(--text-13);
+}
+
+.finding__place {
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.finding__head > .button {
+  flex: none;
+}
+
+.icon-button.finding__back {
+  display: none;
+}
+
+.finding__facts.ui-facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.finding__fact dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.finding__fact dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.finding__mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.finding__effort {
+  margin-left: var(--space-4);
+}
+
+.finding__work,
+.finding__mark--work {
+  background: var(--accent);
+}
+
+.finding__wait,
+.finding__mark--wait {
+  background: var(--lamp-waiting);
+}
+
+.finding__split {
+  display: flex;
+  gap: var(--space-2);
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.finding__split > span {
+  flex-basis: 0;
+}
+
+.finding__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.finding__label {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.finding__say {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.finding__text {
+  width: 100%;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  font-size: var(--text-13);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.finding__text--code {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+}
+
+.finding__text--hold {
+  min-height: calc(3lh + 2 * var(--space-8) + 2px);
+}
+
+.finding__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding-left: var(--space-16);
+  font-size: var(--text-14);
+}
+
+.finding__pieces {
+  width: 100%;
+}
+
+.finding__piece {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 72px;
+  gap: 10px;
+  align-items: center;
+  width: calc(100% + var(--space-16));
+  margin: 0 calc(-1 * var(--space-8));
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-13);
+  text-align: left;
+}
+
+.finding__piece--go {
+  grid-template-columns: minmax(0, 1fr) 96px 72px 16px;
+  cursor: pointer;
+}
+
+.finding__piece--go:hover {
+  background: var(--surface-muted);
+}
+
+.finding__piece > .icon,
+.finding__go > .icon {
+  color: var(--fg-muted);
+}
+
+.finding__aside {
+  margin-left: var(--space-6);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.finding__meter {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.finding__meter > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.finding__number {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The way to another window: a line pressed whole, its arrow at the right. */
+.finding__go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.finding__go:hover {
+  background: var(--surface-muted);
+}
+
+/* The advice opens over the buttons and takes its room from the body: the window's top stands still. */
+
+.finding__advice {
+  flex: none;
+}
+
+.finding__why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-height: min(320px, 40dvh);
+  padding: var(--space-12) calc(20px - var(--pane-scrollbar)) var(--space-12) 20px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+  font-size: var(--text-13);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.finding__why :is(p, ul) {
+  margin: 0;
+}
+
+.finding__why ul {
+  padding-left: var(--space-16);
+}
+
+.finding__own {
+  color: var(--fg-muted);
+}
+
+.finding__foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12) 20px;
+  border-top: 1px solid var(--border);
+}
+
+.finding .button:not(.button--primary) {
+  border-color: var(--border);
+}
+
+.finding__turn > .icon {
+  margin-left: var(--space-4);
+  vertical-align: calc((1cap - 14px) / 2);
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.finding__turn[aria-expanded='true'] > .icon {
+  transform: rotate(180deg);
+}
+
+/* The prompt to copy by hand */
+
+.finding__hand {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+  padding: var(--space-16) 20px;
+}
+
+.finding__prompt {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+
+.finding__short {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .add-package.finding {
+    --list: 240px;
+  }
+
+  /* All the buttons on one line. */
+  .finding__long {
+    display: none;
+  }
+
+  .finding__short {
+    display: inline;
+  }
+}
+
+/* A phone: the whole screen, the list or what is inside a row. Both stay in place, so the list keeps its scroll. */
+@media (max-width: 760px) {
+  .add-package.finding {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .finding__top {
+    padding: max(14px, env(safe-area-inset-top)) 14px 12px;
+  }
+
+  .finding__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finding__list,
+  .finding__inside {
+    grid-area: 1 / 1;
+  }
+
+  .finding__list {
+    border-right: 0;
+  }
+
+  .finding__inside {
+    padding: var(--space-12) calc(14px - var(--pane-scrollbar)) var(--space-16) 14px;
+  }
+
+  .finding__body[data-inside='true'] > .finding__list,
+  .finding__body[data-inside='false'] > .finding__inside {
+    visibility: hidden;
+  }
+
+  .finding__row[aria-current='true'] {
+    background: none;
+  }
+
+  .icon-button.finding__back {
+    display: grid;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin-left: -10px;
+  }
+
+  .finding__facts.ui-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* No wider than the room its box has at the right, or the whole side scrolls sideways. */
+  .finding__piece {
+    grid-template-columns: minmax(0, 1fr) 48px 72px;
+    width: calc(100% + 12px);
+    margin: 0 -6px;
+    padding: var(--space-4) 6px;
+  }
+
+  .finding__piece--go {
+    grid-template-columns: minmax(0, 1fr) 48px 72px 16px;
+  }
+
+  .finding__foot {
+    padding: var(--space-12) 14px max(var(--space-12), env(safe-area-inset-bottom));
+  }
+
+  .finding__hand {
+    padding: var(--space-16) 14px;
+  }
+
+  .finding__foot > .button {
+    flex: 1 1 0;
+  }
+
+  .finding__foot > .add-package__spacer {
+    display: none;
+  }
+
+  .finding__foot > :is(.finding__copy, .finding__apply) {
+    flex: 1 0 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finding__turn > .icon {
+    transition: none;
+  }
+}

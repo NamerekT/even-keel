@@ -1,4 +1,5 @@
 import type { Around, leaksRu } from './leaks-ru.js'
+import { leaksWindowEn } from './leaks-window-en.js'
 import { plural } from './plural.js'
 
 const forms = (one: string, other: string) => (count: number) => plural('en', count, { one, other })
@@ -32,20 +33,16 @@ export const leaksEn: typeof leaksRu = {
   off: "Without stats Even Keel cannot see how sessions work: rereads, loops, ramp-up, estimates, models, heavy answers and how much hooks add. Below is what Even Keel finds in the machines' files itself.",
   offButton: 'Turn on stats',
   advice: {
-    why: 'Why it costs',
-    do: 'What to do',
-    details: 'Details',
     ownFiles: 'Even Keel does not change these files: the rules and the tasks are yours.',
     changeNorm: 'Change the norm',
-    close: 'Got it',
     subtitle: (project: string, text: string) => `${project}: ${text}`,
-    normed: (value: string, norm: string) => `${value} against a norm of ${norm}`,
     openTask: 'Open the task card',
     openChat: 'Open the chat of the session',
     openSessions: 'Open the chat of the task',
     noTask: 'no task',
     noSessions: 'Even Keel knows of no sessions of this task.',
   },
+  window: leaksWindowEn,
   normsModal: {
     title: (project: string) => `Norms of ${project}`,
     lead: "A finding shows only when it is over its norm. The project's value goes over the one shared by every project.",
@@ -95,10 +92,7 @@ export const leaksEn: typeof leaksRu = {
     newest: 'The newest session: this much context is in the first request already.',
     whyNewest: (tokens: string, norm: string) =>
       `Everything a session gets at its start — the system prompt, CLAUDE.md, memory, the descriptions of MCP tools and skills — stays in its context to the end and goes into every request. The project's newest session started with ${tokens}, against a norm of ${norm}. With stats this is the median of the period.`,
-    breakdown: 'What the start is made of',
-    breakdownOf: (machine: string) => `the newest session, machine ${machine}`,
     parts: { system: 'System prompt', tools: 'Built-in tools', mcp: 'MCP servers', skills: 'Skill list', instructions: 'CLAUDE.md and memory', other: 'Other' },
-    table: { part: 'Part', tokens: 'Tokens', items: 'Biggest' },
   },
   unused: {
     title: 'Connected but barely used',
@@ -107,11 +101,13 @@ export const leaksEn: typeof leaksRu = {
     captionNorm: (norm: string) => `called in under ${norm} of sessions`,
     line: (called: number, count: number) =>
       called === 0 ? `is in ${count} ${sessions(count)} and was never called.` : `is in ${count} ${sessions(count)} and was called in ${called} of them.`,
-    subtitle: (project: string, period: string) => `${project}, ${period}`,
-    each: 'What to do with each',
-    table: { what: 'What', size: 'Takes', called: 'Called' },
+    why: "The descriptions of MCP servers and skills load at the start of every session and stay in its context to the end: every request pays for them, even when nobody ever calls them.",
+    do: [
+      'Turn off the MCP servers and hide the skills the project does not use.',
+      'Postpone for a week what was just fixed: the new sessions will show whether it gets called.',
+    ],
     kinds: { mcp: 'MCP', skill: 'skill' },
-    of: (count: number) => `of ${count}`,
+    calledIn: (called: number, count: number) => `in ${called} of ${count}`,
     never: 'never',
     recountTip: (day: string) => `Counted over the sessions since ${day}: it was postponed.`,
     sizeTip: 'How much it takes at the start of the newest session; "—" — it was not there.',
@@ -128,7 +124,6 @@ export const leaksEn: typeof leaksRu = {
     postpone: (until: string): Around => ['Postpones ', ` for a week, until ${until}. Then counts it again, but only over the sessions after today — to show whether the change helped.`],
     keep: ['Never shows ', ' as a leak again.'] as Around,
     note: '"Keep" — never show it as a leak again. Only the settings of Even Keel change, the project\'s files are not touched. Everything comes back in the project\'s settings.',
-    cancel: 'Cancel',
     apply: 'Apply',
   },
   postponed: {
@@ -156,10 +151,9 @@ export const leaksEn: typeof leaksRu = {
       `Instruction files are read whole at the start of every session and stay in its context to the end: every request pays for each of their bytes. The biggest is ${bytes}, against a norm of ${norm}.`,
     do: [
       'Keep in the file only the rules without which a session goes wrong in any task; how the parts of the project work goes into docs/, linked from it.',
-      'Start from the biggest sections in the table: they are the easiest to move out or cut.',
+      'Start from the biggest sections: they are the easiest to move out or cut.',
       'Clear the memory of what one task needs or the repository already records.',
     ],
-    table: { file: 'File', size: 'Size', sections: 'Biggest sections' },
   },
   bigFiles: {
     title: 'Big files',
@@ -176,13 +170,11 @@ export const leaksEn: typeof leaksRu = {
       'Add a rule to CLAUDE.md: find the line with a search first, then read the piece around it, not the whole file.',
       'Mark generated or third-party code in .gitattributes (linguist-generated, linguist-vendored): it stops counting.',
     ],
-    table: { file: 'File', lines: 'Lines', reads: 'Read', tokens: 'Tokens' },
   },
   reread: {
     title: 'Rereads',
     caption: (repeats: number, reads: number) => `${repeats} of ${reads}`,
     line: 'The same piece of a file is read again while it is still in the context.',
-    subtitle: (share: string, norm: string) => `${share} of reads are repeats, against a norm of ${norm}`,
     worst: (count: number) => `read again ${count} ${times(count)}: the same piece, still in the context.`,
     why: (repeats: number, reads: number, share: string) =>
       `A session reads the same piece of the same file again in the same context: the text goes into the context a second time and into every request after. ${repeats} of ${reads} reads are such — ${share}. Reading a file in parts and reading again after a compaction, a handover or an edit of the file do not count.`,
@@ -191,7 +183,6 @@ export const leaksEn: typeof leaksRu = {
       'Read the part needed: find the line with a search first, then read the piece around it, not the whole file.',
       'Split the files read again most often by meaning, so a session takes only the part it needs.',
     ],
-    table: { file: 'File', repeats: 'Again' },
   },
   hooks: {
     title: 'Hook on every message',
@@ -208,14 +199,11 @@ export const leaksEn: typeof leaksRu = {
       'Narrow its matcher to the tools it is about, not every call.',
       "The hook lives in the settings.json of the machine it fires on — the project's (.claude/settings.json) or the account folder's; a plugin's hooks are in its hooks.json.",
     ],
-    table: { text: 'Hook text', firings: 'Times', tokens: 'Per message', machine: 'Machine' },
     configured: (count: number) => `${count} ${hooks(count)} fire on every message or tool call.`,
     configuredCaption: 'on every message',
     whyConfigured:
       'A hook on every message or call adds its text to each such step, and the text stays in the context to the end of the session. How much it adds shows only with stats; here are the hooks set up.',
-    configuredTable: 'Hooks set up',
     levels: { user: "user's settings", project: "project's settings" },
-    config: { event: 'Event', matcher: 'Matcher', command: 'Command' },
     everyTool: 'all',
   },
   ramp: {
@@ -230,7 +218,6 @@ export const leaksEn: typeof leaksRu = {
       'Name the files and places to change in the task description: the session goes straight to them, not through the whole project.',
       'Keep a map of the project in docs/ linked from CLAUDE.md, so a session reads one section, not the code in a row.',
     ],
-    table: { task: 'Task', tokens: 'Before the first edit' },
   },
   loops: {
     title: 'Loops',
@@ -244,7 +231,6 @@ export const leaksEn: typeof leaksRu = {
       'Add a rule to CLAUDE.md: after two identical errors in a row, stop, read the error and change the approach instead of repeating the call.',
       'If the error comes from the environment — missing dependencies, a busy port — describe in CLAUDE.md how to bring it up, or check it with a hook before the run.',
     ],
-    table: { task: 'Task', call: 'Call', error: 'Error', times: 'In a row' },
   },
   heavy: {
     title: 'Heavy tool answers',
@@ -258,7 +244,6 @@ export const leaksEn: typeof leaksRu = {
       'Read a long file in parts: find the line with a search first, then the piece around it.',
       'Name in CLAUDE.md the commands that print a lot and how to run them quietly.',
     ],
-    table: { call: 'Call', calls: 'Times', avg: 'Average', max: 'Largest' },
   },
   overEstimate: {
     title: 'Far over the estimate',
@@ -281,10 +266,8 @@ export const leaksEn: typeof leaksRu = {
     ],
     doWaited: [
       'Run only the tests of the change in a session and leave the whole suite to CI: say so in CLAUDE.md.',
-      'Look at the longest commands below: which to speed up, and which not to run in every task.',
+      'Look at the longest commands of each task: which to speed up, and which not to run every time.',
     ],
-    table: { task: 'Task', estimate: 'Estimate', worked: 'Work', waited: 'Waiting', ratio: 'Ratio' },
-    commands: { title: 'Longest commands', task: 'Task', command: 'Command', times: 'Times', took: 'Waited' },
   },
   bigModel: {
     title: 'Costly model on a small task',
@@ -299,7 +282,6 @@ export const leaksEn: typeof leaksRu = {
       'Give a small task a lower model or effort: in the task card — "Launch".',
       "Or lower the project's default model and effort, and give the top model only to big tasks.",
     ],
-    table: { task: 'Task', estimate: 'Estimate', run: 'Model', cost: 'Cost' },
   },
   settingsRow: 'Leak norms — on the Leaks page',
   settingsButton: 'Open Leaks',

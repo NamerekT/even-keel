@@ -12,8 +12,8 @@ import {
 } from '../stats/leaks.js'
 import type { FileReads } from '../stats/leaks-reader.js'
 
-/** The big files the advice names; the figure counts them all. */
-const BIG_FILE_ROWS = 10
+/** The most big files the window lists; the figure counts them all. */
+const BIG_FILE_ROWS = 50
 
 export interface MachineAnswer {
   machine: string

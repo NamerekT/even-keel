@@ -40,6 +40,7 @@ import { withBacklogLinks, withChangedText, withLongBacklog, withLongChain } fro
 import { fakeCompare, fakeRuleDiff, fakeRules } from './fakeRules.js'
 import { fakeSteps } from './fakeSteps.js'
 import { fakeLeakNorms, fakeLeaks, fakeLeaksInventory } from './fakeLeaks.js'
+import { manyLeaks, manyLeaksInventory } from './fakeLeaksMany.js'
 import { fakeSecretLines, withAskedSecrets } from './fakeAskedSecrets.js'
 import { withConsents } from './fakeConsents.js'
 import { fakeCheckpoints, fakeHistory, fakePeriod, fakeSpend, fakeTask, fakeTokens } from './fakeStats.js'
@@ -1187,12 +1188,15 @@ export function createFakeSource(search: string): LiveSource {
     statsLeaks: async (query) => {
       await answer()
       const leaks = fakeLeaks(statsMode(), query, current.state?.projectKeys[query.project] ?? query.project, fakeLeakNorms(current.state, query.project))
-      return leaks.state === 'ok' ? { ...leaks, data: { ...leaks.data, machines: fakePeriodMachines(current.state, query.from) } } : leaks
+      if (leaks.state !== 'ok') return leaks
+      const data = statsMode() === 'many' ? manyLeaks(leaks.data) : leaks.data
+      return { ...leaks, data: { ...data, machines: fakePeriodMachines(current.state, query.from) } }
     },
     leaksInventory: async (query) => {
       await answer()
       const key = current.state?.projectKeys[query.project] ?? query.project
-      return fakeLeaksInventory(statsMode(), key, fakeLeakNorms(current.state, query.project), Object.keys(current.state?.machineNames ?? {}))
+      const inventory = fakeLeaksInventory(statsMode(), key, fakeLeakNorms(current.state, query.project), Object.keys(current.state?.machineNames ?? {}))
+      return statsMode() === 'many' && inventory.state === 'ok' ? { ...inventory, data: manyLeaksInventory(inventory.data) } : inventory
     },
     statsCheckpoints: async () => {
       await answer()
