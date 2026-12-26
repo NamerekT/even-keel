@@ -109,7 +109,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
         res.writeHead(404).end()
       },
     })
-    browser = await chromium.launch({ executablePath: engine!, args: ['--no-sandbox'] })
+    // With the scroll bars a person's browser on a computer draws.
+    browser = await chromium.launch({ executablePath: engine!, args: ['--no-sandbox'], ignoreDefaultArgs: ['--hide-scrollbars'] })
   }, 60_000)
   afterAll(async () => {
     await browser?.close()
@@ -530,6 +531,38 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       const field = inner().frameLocator('#room iframe')
       const colorOf = (at: Locator) => at.evaluate((each) => getComputedStyle(each).color, undefined, { timeout: 1_000 })
       await vi.waitFor(async () => expect([await colorOf(field.locator('#in p')), await colorOf(field.locator('#plain'))]).toEqual(['rgb(1, 1, 1)', 'rgb(2, 2, 2)']), 8_000)
+    })
+
+    describe('with a block in it that scrolls', () => {
+      const BLOCK = '<div style="width:300px;height:50px;overflow:auto"><p style="height:300px">words</p></div>'
+      const width = (root: string) => inner().evaluate(`${root}?.querySelector('p')?.offsetWidth`)
+      const wide = (root: string) => vi.waitFor(async () => expect(await width(root)).toBe(300), 5_000)
+      const LATE = `document.getElementById('late').shadowRoot`
+
+      it('shows no scroll bar, whatever styles it takes and loses, and when another viewer joins', async () => {
+        run(`${LATE}.innerHTML = '${BLOCK}'`)
+        await wide(LATE)
+        run(`${LATE}.adoptedStyleSheets = [sheet('p{color:rgb(4, 5, 6)}')]`)
+        await drawn('late', 'rgb(4, 5, 6)')
+        expect(await width(LATE)).toBe(300)
+        run(`${LATE}.adoptedStyleSheets.push(sheet('p{color:rgb(5, 6, 7)}'))`)
+        await drawn('late', 'rgb(5, 6, 7)')
+        expect(await width(LATE)).toBe(300)
+        run(`${LATE}.adoptedStyleSheets = []`)
+        await drawn('late', 'rgb(0, 0, 0)')
+        expect(await width(LATE)).toBe(300)
+        await joined()
+        await wide(LATE)
+      })
+
+      it('shows none when its root comes later than it, in another component and in a frame', async () => {
+        run(`rooted('room', '${BLOCK}')`)
+        await wide(`document.getElementById('room').shadowRoot`)
+        run(`{ const deep = document.createElement('div'); deep.id = 'deep'; deep.attachShadow({ mode: 'open' }).innerHTML = '${BLOCK}'; ${LATE}.append(deep) }`)
+        await wide(`${LATE}.getElementById('deep')?.shadowRoot`)
+        run(`{ const frame = document.createElement('iframe'); frame.id = 'framed'; frame.srcdoc = '<div id="in"></div>'; frame.onload = () => { frame.contentDocument.getElementById('in').attachShadow({ mode: 'open' }).innerHTML = '${BLOCK}' }; document.body.append(frame) }`)
+        await wide(`document.getElementById('framed')?.contentDocument?.getElementById('in')?.shadowRoot`)
+      })
     })
   })
 

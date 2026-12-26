@@ -16,6 +16,10 @@ export interface Written {
   attributes?: Attributes
   textContent?: string
   childNodes?: Written[]
+  /** It has a shadow root. */
+  isShadowHost?: boolean
+  /** It stands right in the shadow root of its parent. */
+  isShadow?: boolean
 }
 interface Rules {
   replace?: string

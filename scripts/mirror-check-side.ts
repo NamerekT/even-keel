@@ -74,7 +74,8 @@ export class Sides {
       // As `Launcher` does it, for the real page to be asked beside its mirror.
       context: async (_, downloadsPath) => (context = await chromium.launchPersistentContext(join(dir, 'profile'), { executablePath: engine, headless: true, chromiumSandbox: false, acceptDownloads: true, downloadsPath, viewport: VIEWPORT })),
     })
-    const browser = await chromium.launch({ executablePath: engine, args: ['--no-sandbox'] })
+    // With the scroll bars a person's browser on a computer draws.
+    const browser = await chromium.launch({ executablePath: engine, args: ['--no-sandbox'], ignoreDefaultArgs: ['--hide-scrollbars'] })
     const host = await browser.newPage({ viewport: VIEWPORT })
     const sides = new Sides(browsers, host, () => context!, async () => {
       channel?.close()

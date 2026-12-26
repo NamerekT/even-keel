@@ -16,6 +16,21 @@ export const BAR_RULES = [
   ...['-track', '-track-piece', '-thumb', '-button', '-corner'].map((part) => `${BAR}${part} { visibility: hidden !important; }`),
 ]
 
+/** A made sheet serves one document only. */
+const sheets = new WeakMap<Document, CSSStyleSheet>()
+
+/** The document's rules do not reach into a shadow root: it wears them as a sheet of its own, after those the page gave it. */
+export function hideBars(root: ShadowRoot): void {
+  const document = root.ownerDocument
+  let sheet = sheets.get(document)
+  if (sheet === undefined) {
+    sheet = new (document.defaultView as Window & typeof globalThis).CSSStyleSheet()
+    sheet.replaceSync(BAR_RULES.join('\n'))
+    sheets.set(document, sheet)
+  }
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets.push(sheet)
+}
+
 /** Whether this browser keeps a room of the width we say: Safari and Firefox do not. */
 function keepsRoom(): boolean {
   const probe = document.createElement('div')
@@ -81,11 +96,7 @@ export class Rooms {
 /** Animations that are over from the start: they leave the page's own styles as they are, reach into a shadow root and add to a padding of any unit. */
 function* pad(node: HTMLElement, { left, right, width }: Room): Generator<Animation> {
   const timing = { duration: 0, fill: 'forwards' } as const
-  if (left + right > 0) {
-    // Our rules do not reach into a shadow root, where this browser would keep its own room beside this one.
-    yield node.animate({ scrollbarWidth: 'none' }, timing)
-    yield node.animate({ paddingLeft: `${left}px`, paddingRight: `${right}px` }, { ...timing, composite: 'add' })
-  }
+  if (left + right > 0) yield node.animate({ paddingLeft: `${left}px`, paddingRight: `${right}px` }, { ...timing, composite: 'add' })
   if (width === undefined) return
   const style = getComputedStyle(node)
   const edges = style.boxSizing === 'border-box' ? [] : [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]

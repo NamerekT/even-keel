@@ -2,7 +2,7 @@ import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
 import { CARET, FOCUS, POPOVER, ROOM, type Caret, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
 import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
-import { BAR_RULES, Rooms } from './rooms.js'
+import { BAR_RULES, hideBars, Rooms } from './rooms.js'
 import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Attributes, type Recorded, type Written } from './rewrite.js'
 
 /** The page tells back every scroll the person made here: the echo would pull it to where it was a moment ago. */
@@ -59,6 +59,8 @@ export class Drawn {
   private readonly notes = new WeakSet<object>()
   /** The dialogs the event at hand tells open, and whether they are modal. */
   private readonly dialogs = new Map<number, boolean>()
+  /** The elements whose shadow root the event at hand makes, or gives another list of styles. */
+  private readonly hosts = new Set<number>()
   private readonly rooms: Rooms
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
 
@@ -251,6 +253,9 @@ export class Drawn {
     const added = type === CHANGE && source === Source.mutation ? (data.adds ?? []) : []
     for (const { node } of added) if (node.type === DOCUMENT) this.forget(node.id)
     this.dialogs.clear()
+    this.hosts.clear()
+    if (isElement(wears)) this.hosts.add(id!)
+    for (const { parentId, node } of added) if (node.isShadow) this.hosts.add(parentId)
     if (type === FULL) {
       const { left, top } = data.initialOffset ?? { left: 0, top: 0 }
       this.places.set(data.node!.id, { x: left, y: top })
@@ -265,6 +270,10 @@ export class Drawn {
     }
     this.insides.getCastFn(event, true)()
     if (type === FULL) this.document.documentElement.classList.remove('rrweb-paused')
+    for (const id of this.hosts) {
+      const host = this.mirror.getNode(id)
+      if (isElement(host) && host.shadowRoot) hideBars(host.shadowRoot)
+    }
     for (const [id, modal] of this.dialogs) this.open(id, modal)
     return type === FULL || added.length > 0
   }
@@ -324,8 +333,9 @@ export class Drawn {
     }
   }
 
-  /** Where the written elements were scrolled to, and which of them are open dialogs. */
+  /** Where the written elements were scrolled to, which of them are open dialogs and which have a shadow root. */
   private kept(node: Written): void {
+    if (node.isShadowHost) this.hosts.add(node.id)
     const attributes = node.attributes ?? {}
     const { rr_scrollLeft: x, rr_scrollTop: y } = attributes as { rr_scrollLeft?: number; rr_scrollTop?: number }
     if (x !== undefined || y !== undefined) this.places.set(node.id, { x: x ?? 0, y: y ?? 0 })
