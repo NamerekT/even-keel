@@ -201,8 +201,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     const widths = () => inner().evaluate(`Object.fromEntries([...document.querySelectorAll('[id]'), ...document.querySelector('#host').shadowRoot.querySelectorAll('p, textarea')].map((each) => [each.id || 'shaded ' + each.localName, each.getBoundingClientRect().width]))`)
     const pageWidths = { line: 1265, pinned: 1265, boxed: 285, plain: 300, wide: 206, 'shaded p': 285 }
     await vi.waitFor(async () => expect(await widths()).toMatchObject(pageWidths), 5_000)
-    const field = (await widths() as Record<string, number>).text
-    expect(await inner().evaluate(`document.querySelector('#host').shadowRoot.querySelector('textarea').offsetWidth`)).toBe(field)
+    const { text: field, 'shaded textarea': shaded } = await widths() as Record<string, number>
+    expect(shaded).toBe(field)
 
     run(`document.documentElement.style.scrollbarGutter = 'auto'; document.querySelector('#text').cols = 40; document.querySelector('#room').append(document.querySelector('#boxed').parentElement)`)
     await vi.waitFor(async () => expect(await widths()).toMatchObject({ line: 1280, pinned: 1280, boxed: 285, 'shaded p': 285 }), 5_000)

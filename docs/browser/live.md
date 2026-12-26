@@ -65,6 +65,8 @@ A piece needs the one before it, so none can be left out once encoded. A slow wa
 
 450 ms after the last frame the capture is turned off, and nothing is encoded. A watchman stays: a screencast of 64 pixels at quality 10, whose first frame says how the page stands and any later one that it moves. It wakes the video. A viewer's `key` gets the last frame again without waking anything.
 
+**A person's input wakes it before the page changes**, and it stays awake for 5 s after the last one (`HAND_MS`). Woken by the change alone, a click showed after 280 ms at the plain density and 420 at the double one, instead of the 80 and 120 below.
+
 - **A capture that is off gives black frames**, and one may come after it is on again: such a one is left out until the first that is not black.
 - **What changed during the sleep may bring no frame.** No frame in 80 ms after a wake begins the capture anew, for that always gives one. The first frame may be lost on a busy machine too: that is waited for 1 s.
 - **While a picture of a part is taken** ([places.md](places.md#the-picture-of-a-part-and-the-stream)) the video is held: the tab shows that part at another size.
@@ -153,3 +155,14 @@ The picture beside the mirror: [mirror.md](mirror.md#measured). The picture alon
 | a link of two processes, HTTPS on loopback | 10.6 ms | 12.2 ms | 60 frames/s | 25 Mbit/s |
 
 The moving page is a heavy case, a canvas redrawn 60 times a second with frames of 54 KB; a still page sends nothing but a pulse each 20 s. With a second viewer the machine sent 28 Mbit/s, not 50. A slower network gets fewer frames, not a delay.
+
+The video beside the pictures, 2026-12-26, Linux, i5-3470 with a chain working beside it, the whole Chromium, a page of text at 1280×800 that scrolls by itself. At the machine: neither the way to the viewer nor its drawing is in it. The cores are of all the browser's processes.
+
+| | Frames/s | Cores | Traffic | Click to frame, median: page at rest / in use |
+| --- | --- | --- | --- | --- |
+| JPEG | 26 | 1.37 | 21.4 Mbit/s | 72 / 83 ms |
+| video, density 1 | 26 | 1.34 | 0.2 Mbit/s | 80 / 69 ms |
+| video, density 2 | 29 | 1.43 | 0.2 Mbit/s | 123 / 123 ms |
+| a still page, either | 0 | 0.05 | 0 | |
+
+With the headless shell the same JPEG went at 55 frames/s on this computer: the whole Chromium draws half as many here.
