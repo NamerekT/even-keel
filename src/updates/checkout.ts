@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { gitLaunch } from './git-binary.js'
 import type { Checkout } from './model.js'
 
-const git = async (root: string, ...args: string[]): Promise<string> =>
-  (await promisify(execFile)('git', args, { cwd: root, windowsHide: true, timeout: 30_000 })).stdout.trim()
+const git = async (root: string, ...args: string[]): Promise<string> => {
+  const { command, env } = gitLaunch()
+  return (await promisify(execFile)(command, args, { cwd: root, env, windowsHide: true, timeout: 30_000 })).stdout.trim()
+}
 
 /** HEAD of the folder; `null` — no git checkout or no git. */
 export async function headOf(root: string): Promise<string | null> {

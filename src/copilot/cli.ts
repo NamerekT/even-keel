@@ -23,6 +23,7 @@ import { pathFolders } from '../paths.js'
 import { turnEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
 import { outputError, startFailure, type TurnError } from './errors.js'
+import { gitLaunch } from '../updates/git-binary.js'
 
 const run = promisify(execFile)
 
@@ -333,7 +334,7 @@ export class CopilotCli {
 /** The main checkout of the repository `cwd` is in (itself, for the checkout); `null` — `cwd` is not in one. */
 async function mainCheckout(cwd: string): Promise<string | null> {
   try {
-    const { stdout } = await run('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { timeout: GIT_TIMEOUT_MS, windowsHide: true })
+    const { stdout } = await gitIn(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir')
     return dirname(stdout.trim())
   } catch {
     return null
@@ -341,7 +342,12 @@ async function mainCheckout(cwd: string): Promise<string | null> {
 }
 
 async function remotesOf(cwd: string): Promise<string[]> {
-  return run('git', ['-C', cwd, 'remote'], { timeout: GIT_TIMEOUT_MS, windowsHide: true }).then(({ stdout }) => stdout.split(/\s+/).filter(Boolean), () => [])
+  return gitIn(cwd, 'remote').then(({ stdout }) => stdout.split(/\s+/).filter(Boolean), () => [])
+}
+
+function gitIn(cwd: string, ...args: string[]): Promise<{ stdout: string }> {
+  const { command, env } = gitLaunch()
+  return run(command, ['-C', cwd, ...args], { env, timeout: GIT_TIMEOUT_MS, windowsHide: true })
 }
 
 async function size(file: string): Promise<number> {

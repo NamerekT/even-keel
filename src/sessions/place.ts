@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { HandoffSession } from '../chain/relay.js'
 import { isInside, samePath, spelledUnder } from '../paths.js'
+import { gitLaunch } from '../updates/git-binary.js'
 
 const run = promisify(execFile)
 const GIT_TIMEOUT_MS = 10_000
@@ -33,7 +34,8 @@ function commonDir(git: Git, cwd: string): Promise<string | null> {
 
 async function runGit(cwd: string, ...args: string[]): Promise<string | null> {
   try {
-    const { stdout } = await run('git', ['-C', cwd, ...args], { timeout: GIT_TIMEOUT_MS, windowsHide: true })
+    const { command, env } = gitLaunch()
+    const { stdout } = await run(command, ['-C', cwd, ...args], { env, timeout: GIT_TIMEOUT_MS, windowsHide: true })
     return stdout.trim()
   } catch {
     return null

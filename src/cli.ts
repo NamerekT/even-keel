@@ -15,6 +15,7 @@ import { removeAccountSettingsGuards } from './account/settingsGuard.js'
 import { globalBinOf, isAccessError, loginShell, nearestExisting, npmPrefixAdvice, rootRefusal, writable } from './npm-access.js'
 import { samePath } from './paths.js'
 import { autostartControl, launchdControl, systemdControl, windowsControl, type ServiceControl } from './updates/control.js'
+import { gitLaunch } from './updates/git-binary.js'
 import { fromNpxCache, globalPrefixOf } from './updates/prefix.js'
 import { npm } from './updates/runner.js'
 import { installed } from './updates/watcher.js'
@@ -114,7 +115,8 @@ function openBrowser(url: string): void {
 
 /** Node 24 for any install, git for a machine: refused before anything is installed. */
 function checkPrerequisites(machine: boolean): void {
-  const git = spawnSync('git', ['--version'], { encoding: 'utf8', windowsHide: true })
+  const { command, env } = gitLaunch()
+  const git = spawnSync(command, ['--version'], { env, encoding: 'utf8', windowsHide: true })
   const refusal = prerequisiteRefusal({ node: process.versions.node, git: git.status === 0 ? git.stdout.trim() : null, machine, container: inContainer })
   if (refusal !== null) fail(refusal)
 }

@@ -90,7 +90,7 @@ npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=<N>
 - **CPU time is `process.threadCpuUsage()`**: the process's own also counts the threads beside the test, such as the garbage collector's. `scripts/vitest-scope.test.ts` fails on `process.cpuUsage()` (BTN-1856).
 - **A server a test opens closes with every socket it handed out**, late ones too, or `afterEach` waits for them (BTN-1902).
 - **A database** is `memoryDatabase()` (`src/storage/memory.ts`), a copy of one migrated once per run.
-- **A git repository** built the same way every time is `copyRepository` (`src/git/template.fixture.ts`): on Windows each git process is costly (BTN-1483). `quietGit()` (`src/memory/git/quiet-git.fixture.ts`) switches off auto maintenance, a third of the processes of a test that commits and pushes a lot (BTN-1836).
+- **A git repository** built the same way every time is `copyRepository` (`src/git/template.fixture.ts`): on Windows each git process is costly (BTN-1483). `quietGit()` (`src/memory/git/quiet-git.fixture.ts`) switches off auto maintenance, a third of the processes of a test that commits and pushes a lot (BTN-1836). On Windows the run's `PATH` leads to the real `git.exe`, not the wrapper that starts it (`test/git-path.ts`, BTN-2546): a test starts `git` by name.
 - **Ready setups**: `setup()` of `src/chain/dispatcher.fixture.ts` for the chain, `setup()` of `src/chats/chats.fixture.ts` for project chats, `serverFixture` for the HTTP server, `testEngine` and `site` of `src/browser/engine.fixture.ts` for a real browser.
 
 ## The tests of a change

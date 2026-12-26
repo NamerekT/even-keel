@@ -3,6 +3,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rena
 import { dirname, join } from 'node:path'
 import { headOf, isAncestor, readCheckout } from './checkout.js'
 import type { ServiceControl } from './control.js'
+import { gitLaunch } from './git-binary.js'
 import { recordOf, type UpdateRecord, type UpdateStep, type UpdateTarget } from './model.js'
 import { busyChains } from './settle.js'
 import { readServiceState, recoveryOf, ServiceAnswerError } from './state-read.js'
@@ -321,7 +322,8 @@ class Runner {
     this.log(`$ ${argv.join(' ')}`)
     return new Promise((resolve, reject) => {
       let output = ''
-      const child = spawn(command!, args, { cwd, windowsHide: true, shell: process.platform === 'win32' && command === 'npm' })
+      const git = command === 'git' ? gitLaunch() : null
+      const child = spawn(git?.command ?? command!, args, { cwd, env: git?.env, windowsHide: true, shell: process.platform === 'win32' && command === 'npm' })
       const take = (chunk: Buffer) => {
         const text = chunk.toString()
         appendFileSync(this.plan.log, text)
