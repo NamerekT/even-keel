@@ -258,6 +258,16 @@ export const recording = (name: string): string => `(() => {
       else add({ type: 3, data: { source: 15, id: mirror.getId(root.host || root), styleIds: [] }, timestamp: Date.now() })
     }
   }
+  /**
+   * A frame recorded while its document was empty stays deaf to what is added to it: the recorder takes \`<html>\` under
+   * the document for dropped, and forgets that only after a change it can tell. One is made for it (BTN-2559).
+   */
+  const wake = (node) => {
+    const root = node && node.documentElement
+    if (!root) return
+    root.setAttribute('data-even-keel', '')
+    root.removeAttribute('data-even-keel')
+  }
   const add = (event) => {
     if (event.type === 4) {
       flush()
@@ -293,6 +303,8 @@ export const recording = (name: string): string => `(() => {
     if (event.type === 3 && event.data.source === 16) return void Promise.resolve().then(() => defined(event.data.define.name))
     if (event.type === 3 && event.data.source === 0) {
       for (const { node } of event.data.adds) walk(node)
+      // Told before the recorder follows the document: wake it after that.
+      if (event.data.isAttachIframe) for (const { node } of event.data.adds) setTimeout(() => wake(mirror.getNode(node.id)))
       for (const { id, attributes } of event.data.attributes) {
         picture(mirror.getNode(id), attributes)
         styled(mirror.getNode(id), attributes)

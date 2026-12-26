@@ -105,6 +105,14 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       },
       '/framed': FRAMED('/scrolled'),
       '/framed-quirks': FRAMED('/scrolled-quirks'),
+      // The script holds the recorder back until the frame's document is there, still loading.
+      '/slow-framed': `${FRAMED('/slow')}<script src="/held.js"></script>`,
+      '/held.js': (_req, res) => void setTimeout(() => res.writeHead(200, { 'content-type': 'text/javascript' }).end(), 1_000),
+      // Longer than the recorder waits for a frame to load: it takes the document while there is nothing in it.
+      '/slow': (_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).write('<!doctype html>')
+        setTimeout(() => res.end('<p>first</p>'), 8_000)
+      },
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
       '/seen': (req, res) => {
         seen.push(new URL(req.url!, real.origin).search.slice(1))
@@ -712,6 +720,14 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
 
     run(`for (const view of [window, document.querySelector('iframe').contentWindow]) view.eval('customElements.define("my-late", class extends HTMLElement {})'); document.querySelector('iframe').contentDocument.body.insertAdjacentHTML('beforeend', '<div id="added"><my-own>more</my-own></div>')`)
     await vi.waitFor(async () => expect(await shown()).toEqual({ top: true, shaded: true, framed: true, own: true, added: true }), 5_000)
+  })
+
+  it('shows what is added to a frame that was recorded while still empty', async () => {
+    run(`location.href = '/slow-framed'`)
+    const texts = () => inner().evaluate(`[...document.querySelector('iframe')?.contentDocument?.querySelectorAll('p') ?? []].map((each) => each.textContent)`)
+    await vi.waitFor(async () => expect(await texts()).toEqual(['first']), 15_000)
+    run(`document.querySelector('iframe').contentDocument.body.insertAdjacentHTML('beforeend', '<p>later</p>')`)
+    await vi.waitFor(async () => expect(await texts()).toEqual(['first', 'later']), 5_000)
   })
 
   describe('a modal dialog of the page', () => {
