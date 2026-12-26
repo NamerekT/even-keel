@@ -31,9 +31,12 @@ const REF_RACE = /^error: (?:fetching ref \S+ failed|cannot lock ref|failed to l
 /** Why a sync failed for a while only: a remote out of reach, its server answered with an error, a parallel ref update. */
 export type TransientFailure = 'network' | 'server' | 'race'
 
-/** Whether a sync failed so that a later try may go through (BTN-267, BTN-1654); `null` — a failure a person deals with. */
+/** The steps of a sync and of a task branch's deletion on its remote that a later try may get through. */
+const RETRIED: ReadonlySet<string> = new Set(['sync.fetch', 'sync.push', 'sync.alias', 'cleanup.originUnchecked', 'cleanup.originKept'])
+
+/** Whether a command failed so that a later try may go through (BTN-267, BTN-1654); `null` — a failure a person deals with. */
 export function transientFailure(failure: Notice): TransientFailure | null {
-  if (!(failure.code === 'sync.fetch' || failure.code === 'sync.push' || failure.code === 'sync.alias')) return null
+  if (!RETRIED.has(failure.code)) return null
   const detail = failure.detail ?? ''
   if (UNREACHABLE.test(detail)) return 'network'
   if (REF_RACE.test(detail)) return 'race'

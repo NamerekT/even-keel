@@ -242,6 +242,14 @@ export async function dropBranch(
   return { warnings, syncError, ...counted, ...pushed }
 }
 
+/**
+ * A later try at the branch a cleanup could not delete on the remote (BTN-2585). A local branch of its name made since
+ * means the task is back on it: nothing is deleted, its next cleanup deals with it.
+ */
+export async function dropRemoteBranch(git: Git, repo: string, branch: string, remote: string): Promise<Notice | null> {
+  return (await hasBranch(git, repo, branch)) ? null : deleteOnRemote(git, repo, remote, branch)
+}
+
 async function deleteOnRemote(git: Git, repo: string, remote: string, branch: string): Promise<Notice | null> {
   const listed = await git(repo, ['ls-remote', '--exit-code', '--heads', remote, `refs/heads/${branch}`])
   if (listed.code === 2) return null

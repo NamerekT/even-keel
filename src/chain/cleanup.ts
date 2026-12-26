@@ -1,3 +1,4 @@
+import { awayFrom, BranchChecks, RETRY_MS } from './branch-checks.js'
 import { isOwnName } from './fix.js'
 import { transientFailure } from '../git/sync.js'
 import type { FinishOutcome } from '../git/types.js'
@@ -10,9 +11,6 @@ import type { Reviews } from './reviews.js'
 
 /** A command its machine did not see through because the link went. */
 export const OFF_LINK: ReadonlySet<string> = new Set(['machine.away', 'machine.lockLost', 'machine.queryLost', 'machine.commandInterrupted', 'machine.commandUndelivered'])
-
-/** The waits before each next try of a sync of main that could not reach a remote: three tries in all (BTN-267). */
-const SYNC_RETRY_MS = [30_000, 120_000]
 
 /** A sync of main after a done task that could not reach a remote, awaiting its next try. */
 interface SyncRetry {
@@ -67,13 +65,17 @@ export class Cleanups {
    * what this one could not.
    */
   private readonly syncRetries = new Map<string, SyncRetry>()
+  /** Kept in the chain state, unlike the syncs: no later cleanup would delete the branch. */
+  private readonly branches: BranchChecks
 
   constructor(
     private readonly state: ChainState,
     private readonly deps: DispatcherDeps,
     private readonly main: MainCheck | null,
     private readonly reviews: Reviews,
-  ) {}
+  ) {
+    this.branches = new BranchChecks(state, deps, (project, task, warning) => this.leftover(project, task, warning))
+  }
 
   released(project: string): string[] {
     return [...(this.state.released[project] ?? [])]
@@ -97,6 +99,7 @@ export class Cleanups {
   }
 
   async sweep(): Promise<void> {
+    await this.branches.retry()
     await this.retrySyncs()
     await this.stopParents()
     for (const [project, done] of this.done) {
@@ -164,7 +167,7 @@ export class Cleanups {
     dropLanding(this.state, project, task)
     this.syncRetries.delete(retryKey(project, outcome.machine))
     if (outcome.syncError !== null && retryable(outcome.syncError)) {
-      this.keepOutcome(project, task, { warnings: outcome.warnings, syncError: null })
+      this.keepOutcome(project, task, { ...outcome, syncError: null })
       const machine = outcome.machine === undefined ? {} : { machine: outcome.machine }
       this.retrySync({ project, task, tree, tries: 0, due: 0, ...machine }, outcome.syncError)
       return true
@@ -174,14 +177,6 @@ export class Cleanups {
     return true
   }
 
-  /** The machine of the retry is off the link now and not revoked: its tries wait for it. */
-  private awayFrom(retry: SyncRetry): boolean {
-    const machines = this.deps.machines
-    if (machines === undefined || retry.machine === undefined || retry.machine === machines.own()) return false
-    if (machines.gone?.(retry.machine) === true) return false
-    return !machines.list().some(({ id }) => id === retry.machine)
-  }
-
   /**
    * Tries again the syncs of main that could not reach a remote, once each is due. The last failed try, or one the remote
    * refused, becomes the cleanup's warning; one that goes through is pushed as the cleanup would have pushed it.
@@ -189,7 +184,7 @@ export class Cleanups {
   private async retrySyncs(): Promise<void> {
     for (const [key, retry] of this.syncRetries) {
       const { project } = retry
-      if (this.deps.now().getTime() < retry.due || this.awayFrom(retry)) continue
+      if (this.deps.now().getTime() < retry.due || awayFrom(this.deps, retry.machine)) continue
       if (retry.machine !== undefined && this.deps.machines?.gone?.(retry.machine) === true) {
         this.syncRetries.delete(key)
         this.deps.log(`git: sync of ${project} after ${retry.task} is not tried again: machine ${retry.machine} was revoked`)
@@ -203,7 +198,7 @@ export class Cleanups {
         this.syncRetries.delete(key)
         this.deps.log(`git: sync of ${project} after ${retry.task} went through on try ${retry.tries + 1}`)
         await this.main?.pushed(project, retry.task, retry.tree, retry.machine === undefined ? {} : { machine: retry.machine })
-      } else if (retryable(error) && (error.code === 'machine.lockLost' || retry.tries < SYNC_RETRY_MS.length)) {
+      } else if (retryable(error) && (error.code === 'machine.lockLost' || retry.tries < RETRY_MS.length)) {
         if (error.code === 'machine.lockLost') retry.tries--
         this.retrySync(retry, error)
       } else {
@@ -216,7 +211,7 @@ export class Cleanups {
   }
 
   private retrySync(retry: SyncRetry, error: Notice): void {
-    const wait = SYNC_RETRY_MS[retry.tries]!
+    const wait = RETRY_MS[retry.tries]!
     retry.due = this.deps.now().getTime() + wait
     retry.error = error
     this.syncRetries.set(retryKey(retry.project, retry.machine), retry)
@@ -255,7 +250,7 @@ export class Cleanups {
       // Main brings nothing of this task: the next done one pushes it and tells of a failure.
       this.deps.log(`git: sync of ${project} as ${task} left its machine failed: ${englishOf(outcome.syncError)}`)
     }
-    this.keepOutcome(project, task, { warnings: outcome.warnings, syncError: null })
+    this.keepOutcome(project, task, { ...outcome, syncError: null })
     return true
   }
 
@@ -282,7 +277,7 @@ export class Cleanups {
 
   private keepOutcome(project: string, task: string, outcome: FinishOutcome): void {
     const sync = outcome.syncError === null ? [] : [notice('cleanup.syncFailed', {}, { cause: outcome.syncError })]
-    const warnings = [...outcome.warnings, ...sync]
+    const warnings = [...this.branches.take(project, task, outcome.warnings, outcome.machine), ...sync]
     if (warnings.length === 0) return
     const at = this.deps.now().toISOString()
     const leftovers = (this.state.leftovers[project] ??= [])
@@ -309,7 +304,10 @@ export class Cleanups {
     return true
   }
 
-  /** A warning about a finished task's cleanup that came after the cleanup itself: a stop tried again in vain (EKR-99). */
+  /**
+   * A warning about a finished task's cleanup that came after the cleanup itself: a stop tried again in vain (EKR-99),
+   * a branch on a remote given up on.
+   */
   leftover(project: string, task: string, warning: Notice): void {
     const leftovers = (this.state.leftovers[project] ??= [])
     leftovers.push({ task, at: this.deps.now().toISOString(), notice: warning })

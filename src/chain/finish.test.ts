@@ -397,6 +397,80 @@ describe('Dispatcher finishing a done task', () => {
     })
   })
 
+  describe('a branch on the remote that could not be checked for a network failure (BTN-2585)', () => {
+    const where = { branch: 'abc-1/x', remote: 'origin' }
+    const offline = notice('cleanup.originUnchecked', where, { detail: 'ssh: connect to host github.com port 22: No route to host' })
+    const later = (clock: { now: Date }, ms: number) => (clock.now = new Date(clock.now.getTime() + ms))
+
+    async function closeAbc1(options: Parameters<typeof setup>[0] = {}) {
+      const fixture = setup({ finish: (id) => ({ warnings: id === 'ABC-1' ? [offline] : [], syncError: null }), ...options })
+      fixture.dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+      fixture.dispatcher.start('ABC')
+      await fixture.dispatcher.idle()
+      fixture.dispatcher.setTasks('ABC', [task('ABC-1', done), task('ABC-2')])
+      await fixture.dispatcher.idle()
+      return fixture
+    }
+
+    async function after(fixture: Awaited<ReturnType<typeof closeAbc1>>, ms: number) {
+      later(fixture.clock, ms)
+      fixture.dispatcher.check()
+      await fixture.dispatcher.idle()
+    }
+
+    it('is tried again 30 s later while the chain goes on, with no warning once it goes through', async () => {
+      const fixture = await closeAbc1()
+      expect(fixture.launched).toEqual(['ABC/ABC-1', 'ABC/ABC-2'])
+      expect(fixture.dispatcher.state.leftovers).toEqual({})
+
+      await after(fixture, 29_000)
+      expect(fixture.dropped).toEqual([])
+      await after(fixture, 1_000)
+      expect(fixture.dropped).toEqual(['ABC abc-1/x origin'])
+      expect(fixture.dispatcher.state.leftovers).toEqual({})
+      expect(fixture.log.filter((line) => line.startsWith('git: the branch abc-1/x on origin after ABC-1'))).toHaveLength(2)
+      await after(fixture, 600_000)
+      expect(fixture.dropped).toHaveLength(1)
+    })
+
+    it('becomes a warning after the third failed try', async () => {
+      const fixture = await closeAbc1({ dropRemote: () => offline })
+      await after(fixture, 30_000)
+      expect(fixture.dispatcher.state.leftovers).toEqual({})
+      await after(fixture, 120_000)
+      expect(fixture.dropped).toHaveLength(2)
+      expect(fixture.dispatcher.state.leftovers).toEqual({ ABC: [{ task: 'ABC-1', at: fixture.clock.now.toISOString(), notice: offline }] })
+      await after(fixture, 600_000)
+      expect(fixture.dropped).toHaveLength(2)
+    })
+
+    it('is a warning at once when the remote refuses', async () => {
+      const refused = notice('cleanup.originKept', where, { detail: 'remote: Permission denied' })
+      const fixture = await closeAbc1({ finish: () => ({ warnings: [refused], syncError: null }) })
+      expect(fixture.dispatcher.state.leftovers).toEqual({ ABC: [{ task: 'ABC-1', at: fixture.clock.now.toISOString(), notice: refused }] })
+      await after(fixture, 30_000)
+      expect(fixture.dropped).toEqual([])
+    })
+
+    it('stays awaited when the cleanup of the next task comes first', async () => {
+      const fixture = await closeAbc1()
+      fixture.dispatcher.setTasks('ABC', [task('ABC-1', done), task('ABC-2', done)])
+      await fixture.dispatcher.idle()
+      await after(fixture, 30_000)
+      expect(fixture.dropped).toEqual(['ABC abc-1/x origin'])
+    })
+
+    it('is tried after a restart', async () => {
+      const first = await closeAbc1()
+      const state = structuredClone(first.dispatcher.state)
+      const second = setup({ state })
+      second.dispatcher.setTasks('ABC', [task('ABC-1', done), task('ABC-2')])
+      await second.dispatcher.idle()
+      await after(second, 3_600_000)
+      expect(second.dropped).toEqual(['ABC abc-1/x origin'])
+    })
+  })
+
   it('picks up an unfinished cleanup after a restart', async () => {
     const state = { ...emptyChainState(), active: [{ project: 'ABC', current: null, paused: false, error: null, closing: 'ABC-1' }] }
     const { dispatcher, finished, launched } = setup({ state })

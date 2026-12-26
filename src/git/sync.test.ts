@@ -205,6 +205,13 @@ describe('transientFailure', () => {
     expect(transientFailure(push(' ! [remote rejected] dev -> dev (incorrect old value provided)'))).toBeNull()
   })
 
+  it('takes a check or a deletion of a branch on the remote by the same rule (BTN-2585)', () => {
+    const where = { branch: 'abc-7/task', remote: 'origin' }
+    expect(transientFailure(notice('cleanup.originUnchecked', where, { detail: 'ssh: connect to host github.com port 22: No route to host' }))).toBe('network')
+    expect(transientFailure(notice('cleanup.originKept', where, { detail: unreachable }))).toBe('network')
+    expect(transientFailure(notice('cleanup.originKept', where, { detail: 'remote: Permission denied' }))).toBeNull()
+  })
+
   it('leaves a refusal of the remote and anything but a fetch or a push', () => {
     expect(transientFailure(push(rejected.out))).toBeNull()
     expect(transientFailure(push('remote: Permission denied\nfatal: unable to access: The requested URL returned error: 403'))).toBeNull()

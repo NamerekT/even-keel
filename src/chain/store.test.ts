@@ -46,6 +46,7 @@ describe('chain store', { timeout: 30_000 }, () => {
       },
       landings: { ABC: [{ task: 'ABC-7', rounds: 2, resolving: true, waitingRemote: true, failures: 3, retryAt: 't' }] },
       stops: { ABC: [{ id: 'stop-1', before: 'ABC-2', milestone: null, until: 't', reached: 't' }] },
+      branchChecks: { ABC: [{ task: 'ABC-8', warning: notice('cleanup.originKept', { branch: 'abc-8/task', remote: 'origin' }), tries: 1, due: 5 }] },
     }
     await saveChainState(store, state)
     expect(await loadChainState(store)).toEqual(state)

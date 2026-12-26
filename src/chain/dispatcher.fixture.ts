@@ -88,6 +88,8 @@ export interface SetupOptions {
   finish?: (task: string) => FinishOutcome
   /** What a sync of main out of a cleanup gives, by project; absent — it goes through. */
   sync?: (project: string) => Notice | null
+  /** What a later try at a branch on the remote gives; absent — it goes through. */
+  dropRemote?: (branch: string) => Notice | null
   /** By project, or by the id prefix of a feed's tasks. */
   rules?: Record<string, ChainRules>
   fillMilestone?: boolean
@@ -192,6 +194,8 @@ export function setup(options: SetupOptions = {}) {
   const log: string[] = []
   const finished: string[] = []
   const synced: string[] = []
+  /** The later tries at branches on the remote, `<project> <branch> <remote>`. */
+  const dropped: string[] = []
   /** The cleanups after tasks with a pull request, by task. */
   const pulled: Record<string, PullCleanup> = {}
   /** The text each launch carried at the end of its prompt, by task. */
@@ -286,6 +290,10 @@ export function setup(options: SetupOptions = {}) {
         synced.push(machine === undefined ? project : `${project}@${machine}`)
         return options.sync?.(project) ?? null
       },
+      dropRemoteBranch: async (project, branch, remote) => {
+        dropped.push(`${project} ${branch} ${remote}`)
+        return options.dropRemote?.(branch) ?? null
+      },
       launchBlock: () => undefined,
       sessionBlock: options.sessionBlock ?? (() => undefined),
       trackerMissing: () => undefined,
@@ -361,6 +369,7 @@ export function setup(options: SetupOptions = {}) {
     log,
     finished,
     synced,
+    dropped,
     pulled,
     extras,
     saved,

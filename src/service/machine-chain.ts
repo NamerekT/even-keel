@@ -24,7 +24,7 @@ import { DEFAULT_SLOT_CLEANUP } from '../settings/defaults.js'
 import { samePath, shownUnder } from '../paths.js'
 import { fastForwardMain, fastForwardTo, syncMain, type MergeCheck } from '../git/sync.js'
 import { FolderCache, TaskWorks, worksOf } from '../git/work.js'
-import { ensureIgnored, finishWorktree, prepareWorktree, requireBranch, requireCheckedOut } from '../git/worktree.js'
+import { dropRemoteBranch, ensureIgnored, finishWorktree,prepareWorktree, requireBranch, requireCheckedOut } from '../git/worktree.js'
 import { exhaustedReset, limitReopenedAt, spentModelWeek } from '../limits/model.js'
 import { overageSession } from '../limits/overage-session.js'
 import { mainMachineDeps } from '../machine/main.js'
@@ -245,6 +245,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       return outcome
     },
     sync: ctx.syncProject,
+    dropRemoteBranch: (project, branch, remote) => dropRemoteBranch(ctx.git, ctx.configStore.current.projects[project]!, branch, remote),
     changes: (project, workdir) => changesOf(ctx.git, workdir, ctx.branchOf(project)),
     pushPull: (project, task, request) => pushPullOf(ctx, project, task, request),
     trackerMissing: (project) => ctx.packages.trackerMissing(project),
