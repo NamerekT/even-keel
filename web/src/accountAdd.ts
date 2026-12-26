@@ -216,10 +216,10 @@ export function retryBody(login: AccountLogin): [string, Record<string, unknown>
 }
 
 /**
- * A sign-in Even Keel refused for its plan once the CLI had signed in: the CLI output ends in its success, and only
- * another account makes a new try worth it.
+ * A sign-in Even Keel refused for its account or plan once the CLI had signed in: the CLI output ends in its success,
+ * and only another account makes a new try worth it.
  */
-export function planRefused(login: AccountLogin): boolean {
+export function accountRefused(login: AccountLogin): boolean {
   const code = login.error?.code
-  return code === 'account.secondFree' || code === 'account.sameFree'
+  return code === 'account.secondFree' || code === 'account.sameFree' || code === 'account.alreadyAdded'
 }

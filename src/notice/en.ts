@@ -538,6 +538,8 @@ export const en = {
     `The free ChatGPT sign-in was refused: ${p.account} already holds it across Codex and OpenCode. The new folder was signed out and removed; sign in with a paid account`,
   'account.sameFree': (p: { account: string }) =>
     `ChatGPT: the sign-in went through as ${p.account}, the free account already here in this agent; the new folder was signed out and removed and nothing was added. To add another account, sign in with a paid one`,
+  'account.alreadyAdded': (p: { account: string }) =>
+    `${p.account} is already added and signed in here: the new sign-in was signed out and removed, nothing was added`,
   'account.otherSignIn': (p: { expected: string; got: string }) =>
     `Signed in as ${p.got}, but this folder is ${p.expected}: the sign-in was refused and the folder kept as it was. Sign in as ${p.expected}, in a private browser window or after signing out of ${p.got} on the site`,
   'account.extraFree': (p: { account: string }) =>

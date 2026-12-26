@@ -16,7 +16,7 @@ Codex, OpenCode and Copilot. What they share with Claude's folders — the globa
 
 - **The rule.** One free ChatGPT identity per installation, with at most one folder of it in each agent. Paid and unknown plans do not count.
 - **What the person sees.**
-  - Adding a different free identity is refused (`account.secondFree`): the new folder is signed out and removed. The sign-in window (`planRefused` in `web/src/accountAdd.ts`) folds the CLI's earlier success under "CLI output: the sign-in, before the plan check" and offers "Sign in with another account".
+  - Adding a different free identity is refused (`account.secondFree`): the new folder is signed out and removed. The sign-in window (`accountRefused` in `web/src/accountAdd.ts`) folds the CLI's earlier success under "CLI output: the sign-in, before the account check" and offers "Sign in with another account".
   - The same e-mail (case insensitive) may have one folder in each agent; a second folder in the same agent is refused (`account.sameFree`).
   - Extra free folders already there show `account.extraFree` and can neither start sessions nor take the Even Keel role; the first identity's folder in each agent stays usable.
 - **How it is counted** (`extraFree`, `secondFreeProblem` in `src/account/model.ts`, in the folder order). Codex reads `chatgpt_plan_type` from its `id_token`, OpenCode from its OpenAI OAuth access token (`AccountStatus.chatgptPlan`, "The OpenCode folders" below); only the explicit plan `free` counts. Without an e-mail the shared identity cannot be confirmed. Every status refresh, a restart included, counts it anew from the folders; nothing is stored, so no folder stays allowed by an earlier count.

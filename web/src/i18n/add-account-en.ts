@@ -251,7 +251,7 @@ export const addAccount = {
   },
   picksUp: 'This window picks up the end of the sign-in itself.',
   otherAccount: 'Sign in with another account',
-  outputBeforePlan: 'CLI output: the sign-in, before the plan check',
+  outputBeforeCheck: 'CLI output: the sign-in, before the account check',
   discard: { title: 'Discard what you entered?', question: 'The name and the key typed here are lost.', confirm: 'Discard', cancel: 'Keep editing' },
   stop: {
     title: 'Cancel the sign-in?',

@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
+import { chatGptAccountIn } from '../limits/chatgpt.js'
 import { tokenOf, writeToken } from '../copilot/home.js'
 import { COPILOT } from '../copilot/name.js'
 import { fail } from '../notice/notice.js'
@@ -20,7 +21,7 @@ import { readLongToken, writeLongToken, type LongToken, type TokenTie } from './
 import { CODEX_ACCOUNT, folderName, GLOBAL_ACCOUNT, parseCredentialTimes, type CredentialTimes } from './model.js'
 import type { AccountSettings } from './settingsLayer.js'
 import { API_KEY_VARIABLE, shareConfig } from './share.js'
-import { copySignIn, putBackSignIn, type SignInCopy } from './sign-in-check.js'
+import { copySignIn, putBackSignIn, type AccountMark, type SignInCopy } from './sign-in-check.js'
 
 const PENDING_PREFIX = '.pending-'
 const LOCK_SUFFIX = '.lock'
@@ -415,9 +416,54 @@ export class AccountHomes {
     return scratch
   }
 
-  takeSignIn(renewal: AccountHome, home: AccountHome): void {
-    writeAtomic(join(home.dir, CODEX_AUTH), readFileSync(join(renewal.dir, CODEX_AUTH), 'utf8'), 0o600)
+  /** The account a Claude or Codex folder's files name, signed in or not (`sameAccountMark`); its e-mail apart. */
+  accountMark(home: AccountHome): Pick<AccountMark, 'id' | 'org'> {
+    if (home.agent === CODEX) {
+      let auth: string | undefined
+      try {
+        auth = readFileSync(join(home.dir, CODEX_AUTH), 'utf8')
+      } catch {
+        return {}
+      }
+      const workspace = chatGptAccountIn(auth)
+      return workspace === null ? {} : { org: workspace }
+    }
+    if (home.agent !== CLAUDE) return {}
+    const { accountUuid, organizationUuid } = objectOf(readObject(this.configFile(home)).oauthAccount)
+    return {
+      ...(typeof accountUuid === 'string' && accountUuid !== '' && { id: accountUuid }),
+      ...(typeof organizationUuid === 'string' && organizationUuid !== '' && { org: organizationUuid }),
+    }
+  }
+
+  /** The sign-in made in `from`, a `.pending-*` folder, into `home`: the rest of the folder stays as it is. */
+  takeSignIn(from: AccountHome, home: AccountHome): void {
+    if (home.agent === CLAUDE) this.takeClaudeSignIn(from, home)
+    else writeAtomic(join(home.dir, CODEX_AUTH), readFileSync(join(from.dir, CODEX_AUTH), 'utf8'), 0o600)
     this.forget()
+  }
+
+  /**
+   * `.credentials.json` keeps its other keys (the MCP servers' sign-ins), `.claude.json` everything but `oauthAccount`.
+   * On macOS the sign-in may be the Keychain item alone: it is carried over, and the folder's dead one never stays.
+   */
+  private takeClaudeSignIn(from: AccountHome, home: AccountHome): void {
+    const credentials = join(from.dir, '.credentials.json')
+    const inFile = existsSync(credentials)
+    const item = this.keychain?.read(keychainService(from.dir))
+    if (!inFile && item === undefined) throw new Error(`claude: no sign-in in ${from.dir}`)
+    const config = this.configFile(home)
+    const body = readObject(config)
+    if (Object.keys(body).length === 0 && existsSync(config) && !/^\s*(\{\s*\})?\s*$/.test(readFileSync(config, 'utf8'))) {
+      throw new Error(`claude: ${config} is no JSON object, the sign-in left out rather than overwrite it`)
+    }
+    const target = join(home.dir, '.credentials.json')
+    if (inFile) writeAtomic(target, JSON.stringify({ ...readObject(target), ...readObject(credentials) }, null, 2), 0o600)
+    else rmSync(target, { force: true })
+    if (item === undefined) this.keychain?.drop(keychainService(home.dir))
+    else this.keychain?.move(keychainService(from.dir), keychainService(home.dir), true)
+    const { oauthAccount } = readObject(this.configFile(from))
+    if (oauthAccount !== undefined) writeAtomic(config, JSON.stringify({ ...body, oauthAccount }, null, 2))
   }
 
   async remove(home: AccountHome): Promise<void> {

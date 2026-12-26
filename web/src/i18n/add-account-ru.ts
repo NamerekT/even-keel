@@ -251,7 +251,7 @@ export const addAccount = {
   },
   picksUp: 'Конец входа это окно заметит само.',
   otherAccount: 'Войти другим аккаунтом',
-  outputBeforePlan: 'Вывод CLI: вход до проверки плана',
+  outputBeforeCheck: 'Вывод CLI: вход до проверки аккаунта',
   discard: { title: 'Отбросить введённое?', question: 'Имя и ключ, введённые здесь, пропадут.', confirm: 'Отбросить', cancel: 'Продолжить ввод' },
   stop: {
     title: 'Отменить вход?',

@@ -18,7 +18,8 @@ import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
 import { loginLogLine, stopLogin } from './login-run.js'
-import { identityOf, otherSignIn } from './sign-in-check.js'
+import { identityOf, otherSignIn, sameAccountMark } from './sign-in-check.js'
+import { CODEX } from '../codex/name.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
@@ -866,16 +867,22 @@ export class AccountWatcher {
       if (running.adding) {
         const agent = this.options.agentOf(running.home)
         const status = await agent.authStatus(running.home)
-        const refused = secondFreeProblem(this.view.accounts, running.home.agent, status)
+        const own = await this.folderOfAccount(running.home, status)
+        const others = this.view.accounts.filter((entry) => entry.key !== own?.home.key)
+        const refused = own?.signedOut === false ? notice('account.alreadyAdded', { account: own.name }) : secondFreeProblem(others, running.home.agent, status)
         if (refused !== undefined) {
           await agent.logout(running.home).catch((error: unknown) => this.options.onError(error))
           this.fail(running, refused)
           return
         }
-        const home = this.options.homes.place(running.home, status.email ?? running.home.agent)
-        if (fullSignIn(home, status)) this.options.homes.enableRemote(home)
-        else this.options.homes.share(home)
-        this.claimShared(home)
+        if (own !== undefined) {
+          this.revive(running.home, own.home)
+        } else {
+          const home = this.options.homes.place(running.home, status.email ?? running.home.agent)
+          if (fullSignIn(home, status)) this.options.homes.enableRemote(home)
+          else this.options.homes.share(home)
+          this.claimShared(home)
+        }
       } else {
         if (running.own !== undefined && (await this.refusedOther(running, running.own))) return
         if (running.renewal !== undefined) this.options.homes.takeSignIn(running.renewal, running.home)
@@ -901,6 +908,39 @@ export class AccountWatcher {
     } else if (changed) {
       this.options.onChange()
     }
+  }
+
+  /**
+   * The folder that is already the account just signed in to (BTN-2567), Claude's and Codex's full sign-ins only: a
+   * signed-out one first, to take the sign-in; else one that works. A signed-out global folder is neither, as the
+   * apps share it and no sign-in is written there.
+   */
+  private async folderOfAccount(pending: AccountHome, status: AccountStatus): Promise<{ home: AccountHome; signedOut: boolean; name: string } | undefined> {
+    if (pending.agent !== CLAUDE && pending.agent !== CODEX) return undefined
+    const signed = { email: status.email, ...this.options.homes.accountMark(pending) }
+    const found: { home: AccountHome; signedOut: boolean; name: string }[] = []
+    for (const known of this.known) {
+      const { home } = known
+      if (home.agent !== pending.agent || known.keyHeld || known.cloud !== null || known.longToken !== null) continue
+      const last = this.options.signedInAs?.(home.key)?.last ?? null
+      const email = known.status?.email ?? last
+      if (!sameAccountMark({ email, ...this.options.homes.accountMark(home) }, signed)) continue
+      const now = (await this.check(home)).status
+      const signedOut = needsLogin(now, this.options.homes.times(home), this.options.now())
+      if (signedOut && home.global) continue
+      found.push({ home, signedOut, name: this.options.nameOf(home.key) ?? email ?? home.key })
+    }
+    return found.find((each) => each.signedOut) ?? found[0]
+  }
+
+  /** The new sign-in moves into the account's signed-out folder; its name, roles, projects and history stay. */
+  private revive(pending: AccountHome, home: AccountHome): void {
+    try {
+      this.options.homes.takeSignIn(pending, home)
+    } finally {
+      this.discard(pending)
+    }
+    if (this.options.removing(home.key)) this.options.markRemoving(home.key, false)
   }
 
   /**

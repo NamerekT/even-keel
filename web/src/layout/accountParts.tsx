@@ -8,7 +8,7 @@ import { limitSpans } from '../../../src/limits/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
-import { loginRow, planRefused, providerHint, retryBody, type LoginRow } from '../accountAdd.js'
+import { accountRefused, loginRow,providerHint, retryBody, type LoginRow } from '../accountAdd.js'
 import { accountName, agentLabel, globalFolder, sameAccountAs } from '../accountName.js'
 import { CLI_MISSING, connectionOf, paysPerToken, type Provider } from '../accounts.js'
 import { formatMoment } from '../format.js'
@@ -521,8 +521,8 @@ function SignInRows({ login, device, sending, send }: StepsProps) {
   }
 
   if (login.error !== null) {
-    // Refused for its plan: the CLI's output ends in a sign-in that went through, so it says when it was written.
-    const refused = planRefused(login)
+    // Refused for its account: the CLI's output ends in a sign-in that went through, so it says when it was written.
+    const refused = accountRefused(login)
     const missing = Object.entries(CLI_MISSING).find(([, code]) => code === login.error?.code)?.[0]
     return (
       <>
@@ -536,7 +536,7 @@ function SignInRows({ login, device, sending, send }: StepsProps) {
             {refused ? t.addAccount.otherAccount : t.common.retry}
           </button>
         </div>
-        {login.output !== '' && <Output text={login.output} label={refused ? t.addAccount.outputBeforePlan : undefined} />}
+        {login.output !== '' && <Output text={login.output} label={refused ? t.addAccount.outputBeforeCheck : undefined} />}
       </>
     )
   }

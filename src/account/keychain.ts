@@ -64,9 +64,10 @@ export class KeychainCredentials {
    * account" is renamed after the sign-in, and its item would stay behind matching no folder. The old item is found by
    * its name alone and keeps its own account (`acct`): the CLI writes the macOS user name there (BTN-748). An item
    * already under the new name, whatever its account, wins and the old one is only deleted; a failed write keeps the old
-   * one. The secret goes to `security -i` on stdin as hex, as the CLI writes it, never in the arguments.
+   * one. The secret goes to `security -i` on stdin as hex, as the CLI writes it, never in the arguments. With `replace`
+   * the new one is written over it: a sign-in into a folder that was signed out (BTN-2567).
    */
-  move(from: string, to: string): void {
+  move(from: string, to: string, replace = false): void {
     this.forget()
     const found = this.ask(['find-generic-password', '-s', from])
     if (found === undefined) return
@@ -91,7 +92,7 @@ export class KeychainCredentials {
     }
     const present = this.ask(['find-generic-password', '-s', to])
     if (present === undefined) return
-    if (present.status === NOT_FOUND) {
+    if (replace || present.status === NOT_FOUND) {
       const hex = Buffer.from(text, 'utf8').toString('hex')
       const as = account === null ? '' : ` -a "${account}"`
       const written = this.ask(['-i'], `add-generic-password -U${as} -s "${to}" -X "${hex}"\n`)
@@ -106,7 +107,14 @@ export class KeychainCredentials {
     if (this.ask(['delete-generic-password', ...by, '-s', from])?.status !== 0) this.warn(`Keychain: could not delete "${from}"`)
   }
 
-  /** One `security` call; `undefined` when it timed out, likely on an access dialog. */
+  /** A folder's item that is no longer its sign-in; one that is not there is no failure. */
+  drop(service: string): void {
+    this.forget()
+    const answer = this.ask(['delete-generic-password', '-s', service])
+    if (answer !== undefined && answer.status !== 0 && answer.status !== NOT_FOUND) this.warn(`Keychain: could not delete "${service}"`)
+  }
+
+  /** One `security` call;`undefined` when it timed out, likely on an access dialog. */
   private ask(args: string[], input?: string): SecurityAnswer | undefined {
     const answer = this.security(args, input)
     if (!answer.timedOut) return answer
