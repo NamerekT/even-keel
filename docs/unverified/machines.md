@@ -600,3 +600,11 @@ Assumed: a model that reads which machine it is on checks that before its first 
 
 To check, on the machines bench with a Linux hub and a Windows machine: file a task that only Windows can check (build an installer and run it) with no machine set, and let it start on Linux. See the line at the end of the turn, "Windows" under "Machines" on the card, the move in the event log, the folder and the branch gone from Linux and a new session on Windows. Then the same with a file left in the folder: the row says "wants another machine", and a machine picked on the card moves the task once the folder is clean. File a plain task too: its session does not write the line. A row in `docs/verified/machines.md`.
 
+## A branch on a remote out of reach at cleanup, live (BTN-2585)
+
+A check or a deletion of a task's branch on the remote that fails for the network is tried again 30 s and 2 min later (`BranchChecks`, `docs/chain/cleanup.md`, "git sync"). Covered by `src/chain/finish.test.ts`; not seen with a real remote out of reach, a real restart between the tries or a machine elsewhere.
+
+Assumed: git's words for a drop are among those of `transientFailure`, so the page shows nothing once a try goes through and the branch is gone from the remote. If not: the warning comes at once as before; delete the branch on the remote by hand.
+
+To check: after a flap of the network around a Done, the log has `git: the branch … trying again` and then `went through`, and `git ls-remote` shows no branch. A row in `docs/verified/machines.md`.
+

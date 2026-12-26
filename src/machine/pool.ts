@@ -87,6 +87,7 @@ export function machinePool(deps: PoolDeps): MachinePort {
       }
     },
     sync: (project, machine) => at(machine).sync(project),
+    dropRemoteBranch: (project, branch, remote, machine) => at(machine).dropRemoteBranch(project, branch, remote),
     prepare: (project, task) => byTask(project, task).prepare(project, task),
     checkMain: (project, task, commit) => byTask(project, task).checkMain(project, task, commit),
     runAfterGreen: (project, commit, forward) => own().runAfterGreen(project, commit, forward),

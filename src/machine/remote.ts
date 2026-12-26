@@ -170,6 +170,8 @@ export class RemoteMachine {
         return outcome
       },
       sync: (project) => call('sync', { project }, [project]),
+      dropRemoteBranch: (project, branch, remote) =>
+        this.untilLost(call('dropRemoteBranch', { project }, [project, branch, remote]), 'dropRemoteBranch'),
       prepare: (project, task) => call('prepare', { project }, [project, task]),
       checkMain: (project, task, commit) => call('checkMain', { project }, [project, task, commit]),
       runAfterGreen: (project, commit, forward) => call('runAfterGreen', { project }, forward === true ? [project, commit, true] : [project, commit]),

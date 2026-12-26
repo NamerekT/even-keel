@@ -82,6 +82,11 @@ export interface MachinePort {
    * a remote. `machine` — the pool's only: the machine whose cleanup failed to sync (`FinishOutcome.machine`).
    */
   sync: (project: string, machine?: string) => Promise<Notice | null>
+  /**
+   * Command. The next try at deleting a task's branch on a remote that was out of reach at its cleanup
+   * (`dropRemoteBranch`); `null` — nothing left to do. `machine` — as `sync`'s.
+   */
+  dropRemoteBranch: (project: string, branch: string, remote: string, machine?: string) => Promise<Notice | null>
   /** Command. Prepares the place of the next task while the chain waits; its launch then reuses it. */
   prepare: (project: string, task: string) => Promise<void>
   /** Command. Runs the project's check on main in the place of the task about to start, which keeps it for the launch. */

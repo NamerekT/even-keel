@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { catchUp, ensureIgnored, finishWorktree, leftBehind, parseWorktrees, prepareWorktree, requireBranch, requireCheckedOut, taskPlace, type GitResult } from './worktree.js'
+import { catchUp, dropRemoteBranch, ensureIgnored,finishWorktree, leftBehind, parseWorktrees, prepareWorktree, requireBranch, requireCheckedOut, taskPlace, type GitResult } from './worktree.js'
 import { englishOf, notice } from '../notice/notice.js'
 
 // The folders this file makes on disk sit under its own folder: other test files name paths under `tmpdir()/abc`, and
@@ -297,6 +297,16 @@ describe('finishWorktree', () => {
     expect(await finishWorktree(git, repo, 'ABC-7')).toEqual({ warnings: [], syncError: null })
     expect(calls).not.toContain('push origin --delete abc-7/task')
     expect(calls).toContain('sync')
+  })
+
+  it('tries a branch on the remote again, unless a local one of its name is back (BTN-2585)', async () => {
+    const gone = fakeGit({ 'rev-parse --verify --quiet refs/heads/abc-7/task': { code: 1 } })
+    expect(await dropRemoteBranch(gone.git, repo, 'abc-7/task', 'origin')).toBeNull()
+    expect(gone.calls).toContain('push origin --delete abc-7/task')
+
+    const back = fakeGit()
+    expect(await dropRemoteBranch(back.git, repo, 'abc-7/task', 'origin')).toBeNull()
+    expect(back.calls).not.toContain('push origin --delete abc-7/task')
   })
 
   it('does not sync a project without remotes', async () => {

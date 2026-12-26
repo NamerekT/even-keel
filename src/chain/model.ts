@@ -153,6 +153,19 @@ export interface Leftover {
   notice: Notice
 }
 
+/** A task branch still to be deleted on a remote that was out of reach at its task's cleanup (BTN-2585). */
+export interface BranchCheck {
+  task: string
+  /** What the last try failed with, its `branch` and `remote` in the params; the task's warning once given up. */
+  warning: Notice
+  /** The machine whose cleanup deleted the local branch: it gets the tries. */
+  machine?: string
+  /** The tries after the cleanup's own one. */
+  tries: number
+  /** When the next try is due, ms. */
+  due: number
+}
+
 export interface ChainState {
   /** Running and paused chains in start order; at most `parallel` of them take new chains from the queue. */
   active: ActiveChain[]
@@ -174,6 +187,8 @@ export interface ChainState {
   landings: Record<string, Landing[]>
   /** The stop blocks the person put into the project's chain (BTN-980), in the order they were put. */
   stops: Record<string, ChainStop[]>
+  /** The deletions of task branches on a remote awaiting their next try. */
+  branchChecks: Record<string, BranchCheck[]>
 }
 
 /** A task, a fix or a carry whose merge did not land at once: returned to its session, or waiting for the remote. */
@@ -707,7 +722,7 @@ export interface RedReport {
 }
 
 export function emptyChainState(): ChainState {
-  return { active: [], queue: [], orders: {}, skipped: {}, leftovers: {}, released: {}, shelved: {}, unattended: false, trimTools: true, ci: {}, reviews: {}, landings: {}, stops: {} }
+  return { active: [], queue: [], orders: {}, skipped: {}, leftovers: {}, released: {}, shelved: {}, unattended: false, trimTools: true, ci: {}, reviews: {}, landings: {}, stops: {}, branchChecks: {} }
 }
 
 export function newChain(project: string): ActiveChain {
