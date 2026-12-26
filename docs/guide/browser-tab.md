@@ -114,9 +114,9 @@ A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video
 
 An HTML file from the chat opens in the session's browser, with what lies beside it; **Source** over it shows its code. The tab is there as soon as you press the file.
 
-A browser that takes longer than 3 seconds to start does not keep you waiting: you see the file without it, and what lies beside the file is missing. A line over the page says so and has a button: **Browser is starting…** until it is ready, then **Open in the browser**, or **Did not start, retry**. The page does not change by itself while you read it. A file with everything inside has no such line.
+A browser that takes longer than 3 seconds to start does not keep you waiting: you see the file without it, and what lies beside the file is missing. A line over the page says that the agent does not see it and has a button: **Browser is starting…** until it is ready, then **View with the agent**, or **Did not start, retry**. The page does not change by itself while you read it.
 
-Where the session's machine has no browser, Even Keel shows the file closed off from everything: its scripts work, but only what is inside the file itself is drawn. A line over it says so:
+Where the session's machine has no browser, Even Keel shows the file closed off from everything: its scripts work, but only what is inside the file itself is drawn. A line over a file that needs more than that says so:
 
 - **The package is off in the project**: **Turn on the browser for this project** turns it on there and nowhere else, and Chromium is downloaded to the session's machine. The file then opens in the browser by itself.
 - **The package is on, but there is no browser yet**: the line says why. It is still being downloaded, the download failed, or Linux lacks a library, with the command to run on that machine. **Retry** tries again at once.

@@ -254,8 +254,10 @@ export const sessionEn = {
       cut: (size: string | null) => `Only the start of the file is shown${size === null ? '' : `, its size is ${size}`}. Download it to see the whole.`,
       hint: {
         notLoaded: 'Pictures and styles beside the file are not loaded here.',
+        unseen: 'Shown without the browser: the agent does not see this page.',
+        unseenBeside: 'Shown without the browser: pictures and styles beside the file are not loaded, and the agent does not see this page.',
         starting: 'Browser is starting…',
-        open: 'Open in the browser',
+        open: 'View with the agent',
         again: 'Did not start, retry',
         offer: "A browser on the session's machine shows the page whole.",
         retry: 'Retry',

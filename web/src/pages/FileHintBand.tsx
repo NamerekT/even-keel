@@ -21,13 +21,15 @@ const NO_HELP = ['browser.noEngine', 'browser.noFolder', 'browser.fileOutside', 
  * The line over an HTML shown in the isolated frame: what is not loaded there, and the way to the browser that is late or
  * did not start (BTN-2476), or the browser package to turn on, or what keeps the browser of a project that has it on
  * (BTN-2224). Once the machine has got a browser it lacked, the file moves to a live tab. `appear` — it comes over a page on view.
+ * `beside` — the file loads something from beside it: one that does not is shown whole, and only a late or failed start has a
+ * line over it (BTN-2484).
  */
-export function FileHintBand({ opening, appear = false }: { opening: FileOpening; appear?: boolean }) {
+export function FileHintBand({ opening, beside, appear = false }: { opening: FileOpening; beside: boolean; appear?: boolean }) {
   const { session, state: at, quiet } = opening
   const project = useTabHost()?.project
   const { state } = useLive()
   const closed = useClosedHints()
-  const hint = fileHint(state?.packages, project, at.is === 'refused' ? at.why : null)
+  const hint = beside ? fileHint(state?.packages, project, at.is === 'refused' ? at.why : null) : null
   const mark = hint === null ? null : hintMark(project!, hint)
   const shown = hint !== null && !closed.includes(mark!)
 
@@ -49,13 +51,13 @@ export function FileHintBand({ opening, appear = false }: { opening: FileOpening
       {shown ? (
         <HintBand hint={hint} project={project!} onRetry={() => tabWays.install(session).then(opening.again)} onDismiss={() => closeHint(mark!)} />
       ) : (
-        late && <LateBand state={at} opening={opening} />
+        late && <LateBand state={at} opening={opening} beside={beside} />
       )}
     </FoldPresence>
   )
 }
 
-function LateBand({ state, opening }: { state: OpeningState; opening: FileOpening }) {
+function LateBand({ state, opening, beside }: { state: OpeningState; opening: FileOpening; beside: boolean }) {
   const words = t.session.chat.file.hint
   const now = state.is === 'starting' ? 'starting' : state.is === 'ready' ? 'open' : 'again'
   return (
@@ -73,7 +75,7 @@ function LateBand({ state, opening }: { state: OpeningState; opening: FileOpenin
         </Tipped>
       }
     >
-      <span>{words.notLoaded}</span>
+      <span>{beside ? words.unseenBeside : words.unseen}</span>
     </FileBand>
   )
 }
