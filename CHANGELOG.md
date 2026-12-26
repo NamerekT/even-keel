@@ -4,6 +4,12 @@ All notable changes to Even Keel are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Sessions may create components and labels** on the built-in tracker: both switches, in **Components** and **Labels**, are now on by default. A switch you turned off stays off.
+
 ## [0.4.4] - 2026-12-22
 
 A patch of 0.4: files of any size to and from a session on another machine, chat drafts that outlive a reload, and a chat on an iPhone that holds its place.

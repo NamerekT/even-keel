@@ -5,6 +5,7 @@ import { sameName } from '../chain/rules.js'
 import type { Args } from './args.js'
 import type { RunAsk } from './run-change.js'
 import { labelsText, type NewLabel } from './labels.js'
+import { unknownComponent, type ComponentPlan } from './components.js'
 import { rolesLine, vocabularyFor, type TrackerTerms } from './vocabulary.js'
 
 // A write's fields checked against the tracker's terms before anything is written: names, references, estimate, files.
@@ -29,7 +30,7 @@ export interface PlannedTask {
 }
 
 /** Checks every name and reference of a batch's task before anything is created; its run is `RunChange`'s. */
-export function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string, fresh: readonly NewLabel[] = []): PlannedTask {
+export function plannedTask(item: Args, index: number, count: number, terms: TrackerTerms, prefix: string, fresh: readonly NewLabel[] = [], made: ComponentPlan | null = null): PlannedTask {
   const ref = (value: string, earlier: boolean): string => {
     const trimmed = value.trim()
     if (!trimmed.startsWith('#')) {
@@ -71,7 +72,7 @@ export function plannedTask(item: Args, index: number, count: number, terms: Tra
       labels: item.texts('labels').map((each) => labelName(each, terms, fresh)),
       parent: parent === undefined || parent.trim() === '' ? null : ref(parent, true),
       estimate,
-      ...(component === undefined || component === '' ? {} : { component: task(() => componentName(component, terms, prefix)) as string }),
+      ...(component === undefined || component === '' ? {} : { component: task(() => componentName(component, terms, prefix, made)) as string }),
     },
     links: Object.fromEntries(LINKS.map((link) => [link, item.texts(link).map((each) => ref(each, false))])) as Record<TaskLink, string[]>,
   }
@@ -126,13 +127,12 @@ export function labelName(name: string, terms: TrackerTerms, fresh: readonly New
   throw nameRefusal(`there is no label "${name}"; the labels are: ${labelsText(known)}. ${how}`, terms)
 }
 
-export function componentName(name: string, terms: TrackerTerms, prefix: string): string {
+/** The tracker's spelling of the component, or that of the one the call makes (`made`). */
+export function componentName(name: string, terms: TrackerTerms, prefix: string, made: ComponentPlan | null = null): string {
   const list = terms.components
   if (list === null) throw new EditRefused(`${prefix} has no components; send the task without one, or name the area with a label`)
-  const found = list.find((each) => sameName(each, name))
-  if (found === undefined) {
-    throw nameRefusal(`there is no component "${name.trim()}"; ${list.length === 0 ? 'the project has none' : `the components are ${list.join(', ')}`}. Only the user makes a new one`, terms)
-  }
+  const found = [...list, ...(made === null ? [] : [made.name])].find((each) => sameName(each, name))
+  if (found === undefined) throw unknownComponent(name.trim(), terms)
   return found
 }
 

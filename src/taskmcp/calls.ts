@@ -3,7 +3,7 @@ import { CreatedThenRefused, EditRefused, restoreFields, type TaskEditor, type T
 import { isLeaf, parseTaskId, type TextEdit, type TrackerTask } from '../tracker/model.js'
 import type { Tracker } from '../tracker/source.js'
 import { didNotAnswer } from '../tracker/link.js'
-import { admits, isActive, ownsMilestone, requiredOn, type ChainRules } from '../chain/rules.js'
+import { admits, isActive, ownsMilestone, requiredOn, sameName, type ChainRules } from '../chain/rules.js'
 import { runProfile } from '../sessions/launch.js'
 import { profileOf } from '../sessions/profiles.js'
 import { sameRun, type TaskRun } from '../sessions/runs.js'
@@ -13,7 +13,8 @@ import { Args, checkToolArgs } from './args.js'
 import { cardText, entryNames, shut, type Shut } from './card-text.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
 import { Duplicates } from './duplicates.js'
-import { labelsLine, questionLabel, rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
+import { componentMadeIn, componentToMake, makeComponent, newComponentArg, type ComponentPlan } from './components.js'
+import { componentsLine, labelsLine, questionLabel, rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
 import { labelsToMake, makeLabels, newLabelsArg, type NewLabel } from './labels.js'
 import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
@@ -78,6 +79,8 @@ export interface TasksDeps extends RunChangeDeps {
   rulesOf(reader: string): ChainRules
   /** Whether the reader's project lets sessions make labels (BTN-2279); `null` — whether any project does. Absent — none does. */
   sessionLabels?(reader: string | null): boolean
+  /** The same of components (BTN-2514). */
+  sessionComponents?(reader: string | null): boolean
   /** `<Provider> | <model>` of the live session of the project's task; `null` — not known. */
   modelOf(project: string, task: string): string | null
   /** Keeps a session's handoff note (`writeHandoffNote`); absent — the hub keeps none (tests). */
@@ -211,18 +214,19 @@ export class TasksTools {
    * gets both, and new labels when any project lets it.
    */
   async fields(scope: TasksScope): Promise<ToolFields> {
-    if (scope.project === null) return { components: true, attachments: true, newLabels: this.deps.sessionLabels?.(null) === true }
+    if (scope.project === null) return { components: true, attachments: true, newLabels: this.deps.sessionLabels?.(null) === true, newComponents: this.deps.sessionComponents?.(null) === true }
     const kept = await Promise.all(
       this.deps.readers(scope.project).map((reader) =>
         this.deps.run(reader.id, async ({ editor }) => ({
           components: editor?.components === true,
           attachments: editor?.files !== undefined,
           newLabels: editor?.createLabel !== undefined && this.deps.sessionLabels?.(reader.id) === true,
+          newComponents: editor?.saveSessionComponent !== undefined && this.deps.sessionComponents?.(reader.id) === true,
         })).catch(() => null),
       ),
     )
     const some = (field: keyof ToolFields) => kept.some((each) => each?.[field] === true)
-    return { components: some('components'), attachments: some('attachments'), newLabels: some('newLabels') }
+    return { components: some('components'), attachments: some('attachments'), newLabels: some('newLabels'), newComponents: some('newComponents') }
   }
 
   private async list(args: Args, scope: TasksScope): Promise<string> {
@@ -275,10 +279,17 @@ export class TasksTools {
     return [...lines, ...shutLines, ...missed, ...labels, ...new Set(machines)].join('\n')
   }
 
-  /** Each tracker's labels with their meanings; one whose vocabulary did not read is left out. */
+  /** Each tracker's labels with their meanings and its components; one whose vocabulary did not read is left out. */
   private async labelLines(readers: readonly TaskReader[]): Promise<string[]> {
-    const lines = await Promise.all(readers.map((reader) => this.deps.run(reader.id, async (tracker) => labelsLine(await this.termsOf(tracker, reader.id))).catch(() => null)))
-    return lines.flatMap((line, index) => (line === null ? [] : [`${readers[index]!.prefix} ${line}`]))
+    const lines = await Promise.all(
+      readers.map((reader) =>
+        this.deps.run(reader.id, async (tracker) => {
+          const terms = await this.termsOf(tracker, reader.id, reader.project)
+          return [labelsLine(terms), componentsLine(terms)]
+        }).catch(() => []),
+      ),
+    )
+    return lines.flatMap((each, index) => each.flatMap((line) => (line === null ? [] : [`${readers[index]!.prefix} ${line}`])))
   }
 
   private async read(args: Args, scope: TasksScope): Promise<string> {
@@ -288,7 +299,7 @@ export class TasksTools {
       const editor = editorOf(tracker)
       if (tracker.card === undefined) throw new EditRefused('this tracker gives no task cards')
       // The roles line helps, the card is the answer: a vocabulary that did not read only leaves the line out.
-      const [card, rev, terms] = await Promise.all([tracker.card(key), editor.revision(key), this.termsOf(tracker, reader.id).catch(() => null)])
+      const [card, rev, terms] = await Promise.all([tracker.card(key), editor.revision(key), this.termsOf(tracker, reader.id, reader.project).catch(() => null)])
       const why = shut(rules, card, (id) => this.deps.editedOf(reader.id, id))
       // A shut card's files are the outsider's too: none is downloaded.
       const files = why !== null ? [] : await attachmentLines(card.id, card.attachments, tracker, scope.files?.downloads ?? null, this.deps.attachmentLimit())
@@ -309,13 +320,18 @@ export class TasksTools {
     const items = args.objects('tasks')
     const retryKey = args.text('retry')
     const offered = newLabelsArg(args)
+    const component = newComponentArg(args)
+    // The tasks left without a component, in a project that has them (BTN-2514).
+    let bare: string[] = []
     // What the batch has created, for the answer when the tracker breaks the call off.
     let made: () => string[] = () => []
     const batch = async (tracker: Tracker): Promise<CreatedTask[]> => {
       const editor = editorOf(tracker)
-      const terms = await this.termsOf(tracker, project)
+      const terms = await this.termsOf(tracker, project, reader.project)
       const fresh = offered.length === 0 ? [] : labelsToMake(offered, items.flatMap((item) => item.texts('labels')), vocabularyFor(terms), terms.newLabels)
-      const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, fresh))
+      const used = items.flatMap((item) => item.text('component') ?? [])
+      const newOne = componentToMake(component, used, terms, this.deps.poolMachines?.(reader.project) ?? [])
+      const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, fresh, newOne))
       const runs = await this.plannedRuns(reader.project, planned)
       // Every file is read before anything is created: a refused path refuses the whole batch.
       const uploads = await Promise.all(
@@ -329,7 +345,12 @@ export class TasksTools {
         const created = () => planned.flatMap((each, index): CreatedTask[] => (retry.ids[index] === undefined ? [] : [{ id: retry.ids[index], text: `${each.draft.title}${noted(index)}` }]))
         const done = () => created().map((each) => `${each.id} ${each.text}`)
         made = done
-        if (planned.some((_, index) => retry.ids[index] === undefined)) await makeLabels(editor, project, fresh)
+        if (planned.some((_, index) => retry.ids[index] === undefined)) {
+          await makeLabels(editor, project, fresh)
+          await makeComponent(editor, project, newOne)
+          const taker = planned.findIndex((each) => newOne !== null && sameName(each.draft.component ?? '', newOne.name))
+          if (newOne !== null && taker >= 0) notes[taker]!.push(componentMadeIn(newOne))
+        }
         try {
           for (const [index, each] of planned.entries()) {
             if (retry.ids[index] !== undefined) continue
@@ -405,6 +426,9 @@ export class TasksTools {
         } finally {
           await this.refreshed(reader.project)
         }
+        if (terms.components !== null && (terms.components.length > 0 || newOne !== null)) {
+          bare = planned.flatMap((each, index) => (each.draft.component == null ? [retry.ids[index]!] : []))
+        }
         return created()
       }
       return retryKey === undefined ? run(unsavedRetry()) : this.retries.run(project, retryKey, run)
@@ -416,7 +440,8 @@ export class TasksTools {
         failed = error
         throw error
       }), 'create')
-      return await this.createdLines(project, created)
+      const lines = await this.createdLines(project, created)
+      return bare.length === 0 ? lines : `${lines}\nno component: ${bare.join(', ')} — set the one that fits with task_update, or leave it`
     } catch (error) {
       if (error === failed || error instanceof EditRefused) throw error
       const soFar = made()
@@ -461,6 +486,7 @@ export class TasksTools {
     const estimate = estimateArg(args)
     const run = args.run('run')
     const component = args.nullable('component')
+    const newComponent = newComponentArg(args)
     const attach = args.texts('attach')
     const status = args.text('status')
     const milestone = args.nullable('milestone')
@@ -492,7 +518,7 @@ export class TasksTools {
     /** Everything checked against the tracker's names and the files read: nothing is written yet. */
     const prepare = async (tracker: Tracker, reader: TaskReader): Promise<UpdatePlan> => {
       const editor = editorOf(tracker)
-      const terms = await this.termsOf(tracker, reader.id)
+      const terms = await this.termsOf(tracker, reader.id, reader.project)
       if (!terms.blocking && BLOCKING.some((link) => links[link].add.length > 0)) throw new EditRefused(NO_BLOCKING)
       // A link kind the tracker does not keep (GitHub, Forgejo: "relates") refuses before anything is written (BTN-930).
       const kept = editor.linkTypes ?? LINKS
@@ -501,12 +527,13 @@ export class TasksTools {
       const fields = [...base]
       if (status !== undefined) fields.push({ field: 'status', to: statusName(status, terms) })
       if (milestone !== undefined) fields.push({ field: 'milestone', to: milestone === null ? null : milestoneName(milestone, terms) })
-      if (component !== undefined) fields.push({ field: 'component', to: component === null || component.trim() === '' ? null : componentName(component, terms, reader.prefix) })
+      const made = componentToMake(newComponent, component == null ? [] : [component], terms, this.deps.poolMachines?.(reader.project) ?? [])
+      if (component !== undefined) fields.push({ field: 'component', to: component === null || component.trim() === '' ? null : componentName(component, terms, reader.prefix, made) })
       const fresh = offered.length === 0 ? [] : labelsToMake(offered, labels.add, vocabularyFor(terms), terms.newLabels)
       const add = labels.add.map((each) => labelName(each, terms, fresh))
       if (estimate !== null) estimateOf(editor, terms)
       if (attach.length > 0) filesOf(editor, terms, reader.prefix)
-      return { fields, add, fresh, terms, files: attach.length === 0 ? [] : await this.uploads(attach, scope) }
+      return { fields, add, fresh, made, terms, files: attach.length === 0 ? [] : await this.uploads(attach, scope) }
     }
     const changes = new Map<string, RunChange>()
     /** The writes of one task; `said` holds what changed, also when a later write throws. */
@@ -578,11 +605,13 @@ export class TasksTools {
           const plan = plans.get(reader.id) ?? (await prepare(tracker, reader))
           writing = true
           await makeLabels(editorOf(tracker), reader.id, plan.fresh)
+          await makeComponent(editorOf(tracker), reader.id, plan.made)
           for (const index of at) {
             if (stopped) return
             const key = keys[index]!
             const said: string[] = []
             try {
+              if (plan.made !== null && index === at[0]) said.push(componentMadeIn(plan.made))
               await apply(tracker, reader.project, key, plan, said)
               lines[index] = `${key}: ${said.length === 0 ? 'already so' : said.join('; ')}`
             } catch (error) {
@@ -677,8 +706,10 @@ export class TasksTools {
     return scope.files.read(paths, this.deps.attachmentLimit())
   }
 
-  private async termsOf(tracker: Tracker, reader: string): Promise<TrackerTerms> {
-    return termsOf(tracker, reader, this.deps.rulesOf(reader), this.deps.sessionLabels?.(reader) === true)
+  /** `project` — the reader's, whose machines name a component's choice. */
+  private async termsOf(tracker: Tracker, reader: string, project?: string): Promise<TrackerTerms> {
+    const pool = project === undefined ? [] : (this.deps.poolMachines?.(project) ?? [])
+    return termsOf(tracker, reader, this.deps.rulesOf(reader), this.deps.sessionLabels?.(reader) === true, this.deps.sessionComponents?.(reader) === true, pool)
   }
 
   /** The project's read after a write, waited at most `REFRESH_WAIT_MS`: a longer one goes on behind the answer. */
@@ -771,6 +802,8 @@ interface UpdatePlan {
   add: string[]
   /** The labels to make before the first write. */
   fresh: NewLabel[]
+  /** The component to make or describe before the first write. */
+  made: ComponentPlan | null
   terms: TrackerTerms
   files: TaskUpload[]
 }

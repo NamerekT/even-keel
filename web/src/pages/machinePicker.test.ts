@@ -9,6 +9,7 @@ import { LiveProvider } from '../live/context.js'
 import { createFakeSource } from '../live/fake.js'
 import { chainBlocks } from '../state.js'
 import { ComponentList } from './ComponentList.js'
+import type { PanelFields } from './projectSettingsFields.js'
 import { RUN_SETTLE_MS } from './runSaver.js'
 import { TaskRunPick } from './TaskRunPick.js'
 import { useRunSaver } from './useRunSaver.js'
@@ -25,6 +26,8 @@ afterEach(async () => {
 })
 
 const words = t.machines.choice
+// The switch above the components' list: all the list reads of the window's fields.
+const fields = { marks: { box: () => undefined, note: () => null }, notes: () => null, on: () => true, edit: () => {} } as unknown as PanelFields
 const Launch = ({ task }: { task: string }) => createElement(TaskRunPick, { task, launch: useRunSaver('ABC', task, () => {}) })
 
 /** The fake of `?chain=<mode>` with the card's "Launch" of a task or the "Components" tab drawn on it. */
@@ -47,7 +50,7 @@ async function bench(mode: string) {
   return {
     host, query, state, pass, press, tick, rows,
     card: (task: string) => draw(createElement(Launch, { key: task, task })),
-    list: () => draw(createElement(ComponentList, { project: 'ABC' })),
+    list: () => draw(createElement(ComponentList, { project: 'ABC', fields })),
     ticked: () => rows().filter((row) => row.querySelector('input')!.checked).map((row) => row.querySelector('.machine-picker__name')!.textContent),
     on: () => [...document.querySelectorAll('.machine-picker__system--on')].map((each) => each.textContent),
     /** A task of the component that waits in the chain, with no choice and no session of its own. */

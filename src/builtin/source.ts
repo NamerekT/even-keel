@@ -275,12 +275,14 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       const labels = await store.labelList(project)
       const own = Object.entries(BUILTIN_MEANINGS)
       const meaningOf = ({ name, meaning, builtin }: BuiltinLabel) => (builtin ? own.find(([each]) => each.toLocaleLowerCase() === name.toLocaleLowerCase())![1] : meaning)
+      const components = await store.components(project)
       return {
         statuses: [...BUILTIN_STATUSES],
         labels: labels.map((label) => label.name),
         labelMeanings: Object.fromEntries(labels.flatMap((label) => (meaningOf(label) === '' ? [] : [[label.name, meaningOf(label)]]))),
         milestones: (await store.milestones(project)).map((each) => each.name),
-        components: (await store.components(project)).map((each) => each.name),
+        components: components.map((each) => each.name),
+        componentFacts: Object.fromEntries(components.map((each) => [each.name, { description: each.description, machines: each.machines }])),
       }
     },
     editor: builtinEditor({ store, names, must, trackerTask, ...(files === undefined ? {} : { files }) }),

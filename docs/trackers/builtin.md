@@ -85,7 +85,7 @@ Types and `groupChanges` are in `src/tracker/history.ts`, the rows in `builtin_h
 `labels.ts`, `builtin_labels`, step 99 of `docs/storage/steps.md`. A label has a name (unique in the project ignoring case) and a **meaning**: one phrase that says when to put it, at most `MEANING_LIMIT` (120) characters, since every session's prompt carries them all. A new label needs one; a label from before the step, or one an import or Even Keel itself made, may have none, and the page marks it.
 
 - **Even Keel's own**, `Question` and `Bug`, are listed in every project, are neither renamed nor deleted (`builtin.labelFixed`), and their meaning is not in the database: `BUILTIN_MEANINGS` for sessions, `t.labels.meanings` for the page. `Bug` marks any defect, not only one in a closed task.
-- **Made by a session** (`by_session`): the page shows it as "new" until a person saves it, changed or not. Sessions make labels only with the project's switch "Sessions may create labels" (`sessionLabels`, off by default) and only through the tasks server ([`tasks-server.md`](tasks-server.md#labels-with-a-meaning-btn-2279)). It is a project setting and not one of the `tasks` package, because sessions started by hand reach the server without the project's packages.
+- **Made by a session** (`by_session`): the page shows it as "new" until a person saves it, changed or not. Sessions make labels only with the project's switch "Sessions may create labels" (`sessionLabels`, on by default since BTN-2514; an explicit `false` stays) and only through the tasks server ([`tasks-server.md`](tasks-server.md#labels-with-a-meaning-btn-2279)). It is a project setting and not one of the `tasks` package, because sessions started by hand reach the server without the project's packages.
 
 The page's routes:
 
@@ -110,7 +110,11 @@ The page's routes:
 - `builtin/component/delete` (`project`, `id`, `to` — another component's id, or none for no component) moves every task of it, closed ones too, then deletes it; refused with `builtin.componentBusy` while one of them is the chain's current task or has a live session (the same `busy` hook as a task's deletion);
 - the card's `edit` of `component` takes a name, and `create: true` makes a new one; without it an unknown name is `builtin.noComponent`.
 
-Sessions set it through the tasks server's `component` (`TaskEditor.components: true`): only an existing name, an unknown one refused with the list, never created. The `chain:` line lists the project's components (`components: none` when it has none).
+Sessions set it through the tasks server's `component` (`TaskEditor.components: true`) and, with the project's "Sessions may create components" on (`sessionComponents`, on by default), make one through `newComponent: {name, description, machines?}` (`src/taskmcp/components.ts`).
+
+A session reads the components where it reads the labels, each with the first line of its description and its machines; the refusal of an unknown name says how to make one. Refused: a new one without a description, one no task of the call takes, a change of a written description or of an existing one's machines. `tasks_create` ends with `no component: ABC-44 — …` for the tasks left without one.
+
+**Made by a session** (`by_session`, `made_for`, step 108, BTN-2514): the page shows it as "new", and in its window the task it was made for, until a person saves it, changed or not. A session writes through `saveSessionComponent` (`TaskEditor`), which also fills an empty description of an existing component.
 
 Every change of a task's component, and a component's creation, rename, description and deletion, goes into the change history; a task keeps its old component's name there after the deletion. The copy into another tracker gives a task the target's component of the same name where the target keeps components, and plans the rest as the loss `components`.
 

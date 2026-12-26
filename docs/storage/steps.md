@@ -122,3 +122,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### Machines by system and by component
 
 - **Step 107** (BTN-2512, [`docs/machines/pins.md`](../machines/pins.md)): `builtin_components.machines`, a JSON list of machine ids and systems (`os:windows`), null on every component at the update — any machine. `task_runs.machines` keeps its column: `null` is "no choice", and `[]`, never written before, is the task's own "any". Sample `database-v107/`. Test `database-component-machines.test.ts`.
+
+### Components made by sessions
+
+- **Step 108** (BTN-2514, [`docs/trackers/builtin.md`](../trackers/builtin.md#components-btn-1288)): `builtin_components.by_session`, false on every component at the update, and `made_for`, the row id of the first task a session put a new one on. Sample `database-v108/`. Test `database-component-sessions.test.ts`.

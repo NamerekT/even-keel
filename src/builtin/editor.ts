@@ -109,6 +109,11 @@ export function builtinEditor({ store, names, must: find, trackerTask, files }: 
       await (on ? store.relate(from, onto, kind) : store.unrelate(from, onto, kind))
     },
     relabel: async (id, change) => store.relabel(await must(id), change),
+    async saveSessionComponent(project, fields) {
+      if (!names.knows(project)) throw fail('builtin.noProject', { project })
+      refuseWhileExporting(project)
+      await store.saveSessionComponent(project, fields)
+    },
     async createLabel(project, name, meaning) {
       if (!names.knows(project)) throw fail('builtin.noProject', { project })
       refuseWhileExporting(project)

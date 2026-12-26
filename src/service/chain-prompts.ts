@@ -112,8 +112,9 @@ export function wireBriefed(ctx: ChainContext): Briefed {
     const reader = ctx.readerFor(project, task)
     const language = ctx.promptLanguage(project)
     const own = idPrefixOf(ctx.readers(), reader).toUpperCase()
-    const trackers = await promptTrackers(ctx, project)
-    const vocabulary = promptLines(trackers, own, machinesLine(poolMachines(ctx, project)))
+    const pool = poolMachines(ctx, project)
+    const trackers = await promptTrackers(ctx, project, pool)
+    const vocabulary = promptLines(trackers, own, machinesLine(pool))
     // The lane has bound the task to its machine by now. Without git nothing tells an untouched folder, so there is no such line.
     const { here, others } = isPlain(ctx.configStore.current, project) ? { here: '', others: [] } : placeAround(ctx, project, task)
     const asked = withMachine(withVocabulary(withTracker('', ctx.trackerPlace(reader), language), vocabulary, language), here, others, language)

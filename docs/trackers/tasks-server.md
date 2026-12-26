@@ -92,7 +92,7 @@ A tracker's `chain:` line names, in its own spelling:
 - A tracker that gives no `vocabulary` says so in the line, and a status, label or milestone sent to it is refused, never passed blind.
 - Priority is `no` where the editor's `priorities(labels)` finds none: GitHub, GitLab and Forgejo keep it only as `priority: <level>` labels, so a repository without them has none.
 - `blocking links: no` follows where the editor's `blockingLinks()` says the tracker keeps none (GitLab Free, BTN-927): `blocks` and `blockedBy` are then refused before anything is written, in `tasks_create` and `task_update` alike, and never swapped for a `relates`, which the chain does not read as an order; removing one stays allowed.
-- The line ends with the components, or `attachments: no` ([below](#components-and-attachments-btn-895)).
+- The line may end with `components: none` or `attachments: no`; the components there are stand in their own list ([below](#components-and-attachments-btn-895)).
 
 ## Run (BTN-983)
 
@@ -188,8 +188,10 @@ For a tracker it serves, an enabled package that brings `tasks` counts as the tr
 
 - Huly — the project's components;
 - Jira — the issue's components replaced by the one;
-- the built-in tracker — an existing one only ([`builtin.md`](builtin.md#components-btn-1288));
+- the built-in tracker — the project's ([`builtin.md`](builtin.md#components-btn-1288));
 - elsewhere it is refused with "name the area with a label".
+
+What a session reads of them and how it makes one (`newComponent`, BTN-2514): [`builtin.md`](builtin.md#components-btn-1288).
 
 The chain's read gives the component back as `TrackerTask.component` (BTN-1273, for "Lanes by component", `docs/machines.md`): Huly's by its label (the issue's `component` and its `tracker:class:Component`), Jira's first of `components`, the built-in tracker's by its name; absent — none.
 

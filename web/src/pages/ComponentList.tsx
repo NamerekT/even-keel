@@ -10,7 +10,8 @@ import { Tipped } from '../ui/Tipped.js'
 import { ComponentEditor, ComponentRemoval, type ComponentRow } from './ComponentDialogs.js'
 import { keepRows, useKeptRows } from './keptRows.js'
 import { LABELS_ROUTE } from './LabelList.js'
-import { Section } from './settingsParts.js'
+import type { PanelFields } from './projectSettingsFields.js'
+import { Section, SwitchField } from './settingsParts.js'
 import './componentList.css'
 
 /** The first line of a Markdown description as plain text: no heading or list mark. */
@@ -36,9 +37,11 @@ export function useEarlyRows(project: string, on: boolean): void {
 
 /**
  * "Components" of the built-in tracker's window (BTN-1288): the project's components by name with their task counts. A
- * row opens its editor. The chain reads only their machines (BTN-2512), a column of a project with several.
+ * row opens its editor. The chain reads only their machines (BTN-2512), a column of a project with several. The switch
+ * above the list is a setting saved with the window (BTN-2514).
  */
-export function ComponentList({ project }: { project: string }) {
+export function ComponentList({ project, fields }: { project: string; fields: PanelFields }) {
+  const { marks, notes, on, edit } = fields
   const { rows, failure, load } = useKeptRows<ComponentRow>(ROUTE, project)
   const [open, setOpen] = useState<Open>(null)
   const { state } = useLive()
@@ -61,8 +64,18 @@ export function ComponentList({ project }: { project: string }) {
         </button>
       }
     >
+      <SwitchField
+        className={marks.box('sessionComponents')}
+        label={t.components.sessions}
+        hint={t.components.sessionsHint}
+        checked={on('sessionComponents')}
+        mark={marks.note('sessionComponents')}
+        onChange={(checked) => edit('sessionComponents', checked)}
+      >
+        {notes('sessionComponents')}
+      </SwitchField>
       {rows === null && failure === null && <p className="placeholder">{t.components.loading}</p>}
-      {rows !== null && rows.length === 0 && <p className="placeholder">{t.components.empty}</p>}
+      {rows !== null && rows.length === 0 && <p className="placeholder">{on('sessionComponents') ? t.components.emptySessions : t.components.empty}</p>}
       {rows !== null && rows.length > 0 && (
         <div className={placed ? 'component-list__table component-list__table--placed' : 'component-list__table'}>
           <div className="component-list__head" aria-hidden="true">
@@ -81,9 +94,15 @@ export function ComponentList({ project }: { project: string }) {
                   <button type="button" className="component-list__row" aria-label={t.components.edit(row.name)} onClick={() => setOpen({ kind: 'edit', row })}>
                     <span className="component-list__name">
                       <span className="component-list__label">{row.name}</span>
-                      {row.total === 0 && <span className="tag">{t.components.fresh}</span>}
+                      {row.fresh && <span className="chip label-list__fresh" title={t.components.freshTip}>{t.components.fresh}</span>}
                     </span>
-                    <span className="component-list__description">{line === '' ? <span className="component-list__none">{t.components.none}</span> : line}</span>
+                    {line === '' ? (
+                      <span className="component-list__description component-list__description--missing">
+                        <span className="chip component-list__missing" title={t.components.noDescriptionTip}>{t.components.noDescription}</span>
+                      </span>
+                    ) : (
+                      <span className="component-list__description">{line}</span>
+                    )}
                     {placed && <Machines state={state} project={project} choice={row.machines} />}
                     <span className="component-list__count component-list__count--open">{count(row.open)}</span>
                     <span className="component-list__count">{count(row.total)}</span>

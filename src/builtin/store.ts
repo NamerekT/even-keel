@@ -14,7 +14,7 @@ import {
   type MilestoneChange,
 } from './history-log.js'
 import {
-  componentIdOf, componentName, listComponents, removeComponent, saveComponent, type BuiltinComponent, type ComponentFields, type Stamp,
+  componentIdOf, componentName, listComponents, markMadeFor, removeComponent, saveComponent, saveSessionComponent, type BuiltinComponent, type ComponentFields, type Stamp,
 } from './components.js'
 import { fillMeanings, listLabels, makeLabel, mergeLabel, refuseUnknownLabels, removeLabel, saveLabel, type BuiltinLabel, type LabelFields, type LabelRenamed } from './labels.js'
 import {
@@ -98,6 +98,7 @@ export class BuiltinStore {
         `insert into builtin_tasks (${TASK_COLUMNS}, estimate, component_id) values ($1, $2, $3, $4, $5, 0, $6, $7, $8, null, 1, $9, $9, $10, $11)`,
         [id, task.project, number, title, task.description ?? '', status.name, priority, milestone, at, estimateOf(task.estimate ?? null), component],
       )
+      await markMadeFor(tx, component, id)
       const row = { id, project_id: task.project, number }
       await this.log(tx, row, [{ field: 'created', before: null, after: null }])
       if (task.parent != null) await this.setParent(tx, row, task.parent, false)
@@ -237,6 +238,7 @@ export class BuiltinStore {
         case 'component': {
           const id = edit.to === null ? null : await componentIdOf(tx, this.stamped(), row.project_id, edit.to, edit.create === true)
           await tx.query('update builtin_tasks set component_id = $2 where id = $1', [row.id, id])
+          await markMadeFor(tx, id, row.id)
           await changed(await componentName(tx, id))
           break
         }
@@ -506,6 +508,11 @@ export class BuiltinStore {
   }
 
   /** Creates the component (`id` `null`) or changes its name and description; returns its id. */
+  /** What a session's `newComponent` writes (`saveSessionComponent`). */
+  saveSessionComponent(project: string, fields: Required<ComponentFields>): Promise<void> {
+    return inTransaction(this.db, (tx) => saveSessionComponent(tx, this.stamped(), project, fields))
+  }
+
   saveComponent(project: string, id: string | null, fields: ComponentFields): Promise<string> {
     return inTransaction(this.db, (tx) => saveComponent(tx, this.stamped(), project, id, fields))
   }

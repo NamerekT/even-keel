@@ -1427,23 +1427,23 @@ describe('components and attachments (BTN-895)', () => {
   it('sets a component by its name and refuses an unknown one with the list', async () => {
     const set: TaskField[] = []
     trackers.set(ABC, withComponents(set))
-    expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]!.split('\n')[1]).toMatch(/; estimate: yes; components: UI, Server$/)
+    expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]!.split('\n')[1]).toMatch(/; estimate: yes$/)
     expect(await call('task_update', { key: 'ABC-1', component: 'ui' })).toBe('ABC-1: component → UI')
     expect(await call('task_update', { key: 'ABC-1', component: null })).toBe('ABC-1: component → none')
     expect(set).toEqual([
       { field: 'component', to: 'UI' },
       { field: 'component', to: null },
     ])
-    expect(await refusal(call('task_update', { key: 'ABC-1', component: 'Docs' }))).toMatch(/^there is no component "Docs"; the components are UI, Server\. Only the user makes a new one/)
+    expect(await refusal(call('task_update', { key: 'ABC-1', component: 'Docs' }))).toMatch(/^there is no component "Docs", only the user makes one here\. The components are:\n  UI\n  Server\n/)
   })
 
   it('the built-in tracker lists its components and sets one, never making a new one (BTN-1288)', async () => {
     await store.saveComponent(ABC, null, { name: 'Parser', description: '' })
-    expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]!.split('\n')[1]).toMatch(/; components: Parser$/)
+    expect((await call('task_read', { key: 'ABC-1' })).split('\n\n')[1]!.split('\n')[1]).toMatch(/; estimate: yes$/)
     expect(await call('tasks_create', { tasks: [{ title: 'Read', component: 'parser' }] })).toBe('ABC-2 · Todo (in the chain) · Read')
     expect((await store.get({ project: ABC, number: 2 }))!.component).toBe('Parser')
     expect(await call('task_update', { key: 'ABC-1', component: 'Parser' })).toBe('ABC-1: component → Parser')
-    expect(await refusal(call('task_update', { key: 'ABC-1', component: 'Docs' }))).toMatch(/^there is no component "Docs"; the components are Parser\./)
+    expect(await refusal(call('task_update', { key: 'ABC-1', component: 'Docs' }))).toMatch(/^there is no component "Docs", only the user makes one here\. The components are:\n  Parser\n/)
     expect((await store.components(ABC)).map((each) => each.name)).toEqual(['Parser'])
     const history = (await store.history((await store.get({ project: ABC, number: 1 }))!)).at(-1)
     expect(history).toMatchObject({ field: 'component', from: null, to: 'Parser', by: 'agent' })

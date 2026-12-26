@@ -39,6 +39,12 @@ export function entryNamed(given: string, pool: readonly PoolMachine[]): string 
   return system === undefined ? undefined : systemEntry(system)
 }
 
+/** An entry of a choice in words: a system as `any Windows`, a machine by its name in the pool. */
+export function entryText(entry: string, pool: readonly PoolMachine[]): string {
+  const system = systemOfEntry(entry)
+  return system === undefined ? (pool.find((each) => each.id === entry)?.name ?? entry) : `any ${SYSTEM_NAMES[system]}`
+}
+
 const machineText = ({ name, system }: PoolMachine): string => (system === undefined ? name : `${name} (${SYSTEM_NAMES[system]})`)
 
 /** The session's machine and the others that take the project's tasks, for `withMachine`; no others — the machine is not of them. */

@@ -20,6 +20,8 @@ const terms = (rules: Partial<ChainRules> = {}, more: Partial<TrackerTerms> = {}
   priority: true,
   estimate: true,
   components: null,
+  newComponents: false,
+  pool: [],
   attachments: true,
   blocking: true,
   newLabels: false,
@@ -60,13 +62,14 @@ describe('rolesLine', () => {
   })
 
   it('names the components of a tracker that keeps them and says when a tracker takes no files', () => {
-    expect(rolesLine(terms({}, { components: ['UI', 'Server'] }), false)).toMatch(/; estimate: yes; components: UI, Server$/)
+    // The names go in `componentsLine` (BTN-2514).
+    expect(rolesLine(terms({}, { components: ['UI', 'Server'] }), false)).toMatch(/; estimate: yes$/)
     expect(rolesLine(terms({}, { components: [] }), false)).toMatch(/; components: none$/)
     expect(rolesLine(terms({}, { attachments: false }), false)).toMatch(/; estimate: yes; attachments: no$/)
   })
 
   it('says when a tracker keeps no blocking links (BTN-927)', () => {
-    expect(rolesLine(terms({}, { blocking: false, components: ['UI'] }), false)).toMatch(/; estimate: yes; blocking links: no; components: UI$/)
+    expect(rolesLine(terms({}, { blocking: false, components: ['UI'] }), false)).toMatch(/; estimate: yes; blocking links: no$/)
   })
 
   it('a tracker without a vocabulary says so', () => {

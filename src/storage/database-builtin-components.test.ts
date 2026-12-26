@@ -15,8 +15,9 @@ it('step 66 keeps the components of the built-in tracker, and the tasks before i
     await readsWhole(frozen, 66, 66)
     await insertRows(made, await rowsOf(frozen))
     expect(await rowsOf(made)).toEqual(await rowsOf(frozen))
-    // Today's store reads the components with their machines, step 107's column.
+    // Today's store reads the components with the columns of steps 107 and 108.
     await frozen.exec(STEPS[104]!)
+    await frozen.exec(STEPS[105]!)
     const store = new BuiltinStore(frozen)
     expect((await store.components(ABC)).map((each) => [each.name, each.description, each.open, each.total])).toEqual([
       ['Docs', '', 0, 0],
@@ -29,6 +30,7 @@ it('step 66 keeps the components of the built-in tracker, and the tasks before i
     await upgraded.exec(fixture(65))
     await upgraded.exec(STEPS[63]!)
     await upgraded.exec(STEPS[104]!)
+    await upgraded.exec(STEPS[105]!)
     expect(await new BuiltinStore(upgraded).components(ABC)).toEqual([])
     expect((await new BuiltinStore(upgraded).get({ project: ABC, number: 1 }))?.component).toBeNull()
   } finally {

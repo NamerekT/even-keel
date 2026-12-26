@@ -5,6 +5,7 @@ import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { whilePressed } from '../live/press.js'
+import { TaskLink } from '../leaks/TaskLink.js'
 import { followers, listedMachines } from '../machineChoice.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Fact, FactList } from '../ui/blocks.js'
@@ -23,6 +24,10 @@ export interface ComponentRow {
   /** Where its tasks run (`MachineChoice`); empty — anywhere. */
   machines: string[]
   createdAt: string
+  /** A session made it and no person has saved it since. */
+  fresh: boolean
+  /** The key of the task a `fresh` one was made for; `null` — none known. */
+  madeFor: string | null
   open: number
   total: number
 }
@@ -31,7 +36,7 @@ export interface ComponentRow {
  * The modal frame both windows share: on the phone a sheet from the bottom (`componentList.css`). A field marked
  * `data-focus` takes the focus as it opens: `showModal` gives it to the close button, whatever has `autoFocus`.
  */
-export function Modal({ title, onClose, onSubmit, children, foot, failure, busy, className }: { title: string; onClose: () => void; onSubmit: () => void; children: ReactNode; foot: ReactNode; failure: Notice | null; busy: boolean; className?: string }) {
+export function Modal({ title, onClose, onSubmit, children, foot, failure, busy, className }: { title: ReactNode; onClose: () => void; onSubmit: () => void; children: ReactNode; foot: ReactNode; failure: Notice | null; busy: boolean; className?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, () => {
     if (!busy) onClose()
@@ -127,7 +132,8 @@ export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { p
   const { state } = useLive()
   const { busy, failure, run } = useWrite(onDone)
   const moved = !sameChoice(machines, before)
-  const ready = name.trim() !== '' && !busy && (row === null || name !== row.name || description !== row.description || moved)
+  // A session's new one is saved unchanged too: saving is how its mark goes.
+  const ready = name.trim() !== '' && !busy && (row === null || row.fresh || name !== row.name || description !== row.description || moved)
   const save = () => {
     if (ready) void run('builtin/component', { project, ...(row === null ? {} : { id: row.id }), name: name.trim(), description, ...(moved && { machines }) })
   }
@@ -137,7 +143,16 @@ export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { p
   }
   return (
     <Modal
-      title={row === null ? t.components.newTitle : t.components.editTitle(row.name)}
+      title={
+        row === null ? (
+          t.components.newTitle
+        ) : (
+          <>
+            {t.components.editTitle(row.name)}
+            {row.fresh && <span className="chip label-list__fresh component-dialog__fresh">{t.components.fresh}</span>}
+          </>
+        )
+      }
       onClose={onClose}
       onSubmit={save}
       failure={failure}
@@ -159,6 +174,12 @@ export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { p
         </>
       }
     >
+      {row?.fresh && (
+        <p className="component-dialog__made">
+          {row.madeFor === null ? t.components.madeForNone : <>{t.components.madeFor}<TaskLink task={row.madeFor} project={project} className="component-dialog__task" /></>}
+          {t.components.madeForAfter}
+        </p>
+      )}
       {row !== null && <Counts row={row} created />}
       <div className="settings__field">
         <FieldHead label={t.components.nameField} htmlFor="component-name" />
@@ -174,7 +195,7 @@ export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { p
         />
       </div>
       <div className="settings__field">
-        <FieldHead label={t.components.descriptionField} htmlFor="component-description" mark={<span className="tag">{t.components.markdown}</span>} />
+        <FieldHead label={t.components.descriptionField} hint={t.components.firstLine} htmlFor="component-description" mark={<span className="tag">{t.components.markdown}</span>} />
         <textarea
           id="component-description"
           className="settings__text component-dialog__description"

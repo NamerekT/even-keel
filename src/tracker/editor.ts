@@ -100,6 +100,11 @@ export interface TaskEditor {
    * names are the vocabulary's `components`. Absent — the tools have no component field for it.
    */
   components?: true
+  /**
+   * Optional, where a session may make a component (the built-in tracker, BTN-2514): makes it, new until a person saves
+   * it, or writes the description of one that has none; a written one stays.
+   */
+  saveSessionComponent?(project: string, fields: { name: string; description: string; machines: string[] }): Promise<void>
   /** Optional: the tracker takes files (BTN-895). Absent — the tools have no `attach` for it. */
   files?: TaskFiles
   /**

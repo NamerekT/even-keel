@@ -11,6 +11,9 @@ import { BuiltinFiles, fileUrl, readLimited } from './files.js'
 import { ATTACHMENT_LIMIT_MB, BUILTIN, type RelationKind } from './model.js'
 import { BuiltinNames } from './source.js'
 import type { BuiltinComponent, ComponentFields } from './components.js'
+
+/** A component as the page lists it: the task a new one was made for by its key. */
+export type ComponentView = Omit<BuiltinComponent, 'madeFor'> & { madeFor: string | null }
 import type { BuiltinLabel, LabelFields } from './labels.js'
 import type { BuiltinMilestoneRow, MilestoneFields } from './milestones.js'
 import { BuiltinStore, type BuiltinTask, type FieldEdit, type TaskKey } from './store.js'
@@ -94,7 +97,7 @@ export interface BuiltinControl {
   /** Sets the task's estimate in minutes from the card (BTN-1288); `null` clears it. */
   estimate(task: string, minutes: number | null): Promise<BuiltinView>
   /** The project's components by name with their task counts (BTN-1288). */
-  components(project: string): Promise<BuiltinComponent[]>
+  components(project: string): Promise<ComponentView[]>
   /** Creates the component (`id` `null`) or changes its name and description. */
   saveComponent(project: string, id: string | null, fields: ComponentFields): Promise<{ id: string }>
   /**
@@ -337,7 +340,8 @@ export function builtinControl({
     async components(project) {
       const { names, store } = open()
       if (!names.knows(project)) throw fail('builtin.noProject', { project })
-      return store.components(project)
+      const list = await store.components(project)
+      return list.map(({ madeFor, ...each }) => ({ ...each, madeFor: madeFor === null ? null : names.name({ project, number: madeFor }) }))
     },
     async saveComponent(project, id, fields) {
       const { names, store } = open()

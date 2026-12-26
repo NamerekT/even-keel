@@ -73,8 +73,10 @@ export interface ProjectSettings {
   width?: number
   /** "Lanes by component" (BTN-1273): a lane takes no task of the tracker component a sibling lane runs; absent — off. */
   componentLanes?: boolean
-  /** "Sessions may create labels" (BTN-2279), read only on the built-in tracker; absent — off. */
+  /** "Sessions may create labels" (BTN-2279), read only on the built-in tracker; absent — on. */
   sessionLabels?: boolean
+  /** "Sessions may create components" (BTN-2514), the same way. */
+  sessionComponents?: boolean
   /**
    * "Continue a broken-off turn" (BTN-1970): the chain sends the broken-off turn's session `CUT_OFF_REPLY`
    * three minutes after it saw it, unless someone wrote to it first; absent — off, only the chat's "Continue".

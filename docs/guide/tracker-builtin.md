@@ -29,7 +29,10 @@ Under **Project tasks** the **Milestone order** block lists every milestone of t
 
 ### Components
 
-**Components** sort a project's tasks by area, at most one a task: create, rename and delete them there, and pick a task's one in its card under **Milestone** (typing a new name there creates it). Deleting a component moves its tasks, closed ones too, to another component or to none. Sessions can set a task's component by name but never create one.
+**Components** sort a project's tasks by area, at most one a task: create, rename and delete them there, and pick a task's one in its card under **Milestone** (typing a new name there creates it). Deleting a component moves its tasks, closed ones too, to another component or to none. 
+Sessions see each component with the first line of its description and pick a task's one by it, so say there what belongs to the component. One without it is marked **no description**; a session may write the missing one.
+
+**Sessions may create components** at the top is on by default: a session that finds no fitting component, for a part of the project more tasks will come to, makes one with a description; it is marked **new** until you save it. Turned off, sessions take only the components of the list.
 
 **Machines.** In a project with several [machines](hub-machine.md#projects-and-tasks-on-machines) a component can say where its tasks run: open it and pick **Windows**, **Linux** or **macOS**, or tick machines by name. Its open tasks then run there without setting each one; before you save, the window says how many of them follow and how many keep a choice of their own. A task already started stays where it is.
 
@@ -45,7 +48,7 @@ The chain does not look at components otherwise, except for **Lanes by component
 - **Merge…** turns one label into another on every task, closed ones too. It cannot be undone.
 - A rename or a merge follows into the project's chain rules. A window warns before a deletion or a merge that changes which tasks the chain takes: with the label of **Don't take** gone, the chain takes the tasks it kept for you.
 
-**Sessions may create labels** at the top is off by default: a session takes only the labels of the list. Turned on, a session that finds no fitting label may make one together with its meaning; it is marked **new** until you save it.
+**Sessions may create labels** at the top is on by default: a session that finds no fitting label may make one together with its meaning; it is marked **new** until you save it. Turned off, a session takes only the labels of the list.
 
 ### Estimates
 

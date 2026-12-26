@@ -1,11 +1,14 @@
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
-import { listComponents } from '../builtin/components.js'
 import { insertRows, rowsOf } from './copy.js'
 import { ABC, fixture, readsWhole, schemaOf } from './database.fixture.js'
 import { databaseVersion, openDatabase, STEPS } from './database.js'
 
-const machinesOf = async (db: PGlite) => (await listComponents(db, ABC)).map((each) => [each.name, each.machines])
+// Read by hand: today's `listComponents` needs step 108's columns.
+const machinesOf = async (db: PGlite) => {
+  const { rows } = await db.query<{ name: string; machines: string | null }>('select name, machines from builtin_components where project_id = $1 order by lower(name)', [ABC])
+  return rows.map((each) => [each.name, each.machines === null ? [] : (JSON.parse(each.machines) as string[])])
+}
 
 it('step 107 keeps where the tasks of a component run; those from before run anywhere (BTN-2512)', { timeout: 120_000 }, async () => {
   const frozen = await PGlite.create()

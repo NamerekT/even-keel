@@ -679,4 +679,10 @@ export const STEPS: readonly string[] = [
   // machine ids and systems, null — anywhere. `task_runs.machines` takes the same entries from now on, and `[]` there
   // is a task's own "any machine"; no row from before the step has it.
   'alter table builtin_components add column machines text',
+  // A component a session made (BTN-2514, `docs/trackers/builtin.md`, "Components"): `by_session` until a person saves it,
+  // `made_for` — the row id of the first task it was put on. False and null on the ones from before.
+  `
+  alter table builtin_components add column by_session boolean not null default false;
+  alter table builtin_components add column made_for text;
+  `,
 ]

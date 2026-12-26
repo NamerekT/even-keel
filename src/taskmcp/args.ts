@@ -33,6 +33,7 @@ export function checkToolArgs(name: string, raw: Record<string, unknown>): void 
   const properties = schema.properties!
   check(raw, properties, '', `is not a parameter of ${name}`, `are not parameters of ${name}`, 'its parameters are')
   for (const [field, spec] of Object.entries(properties)) {
+    if (spec.properties !== undefined && field === 'newComponent') check(raw[field], spec.properties, `${field}: `, 'is not its field', 'are not its fields', 'its fields are')
     if (spec.items?.properties === undefined || raw[field] === undefined) continue
     const value = raw[field]
     const items = Array.isArray(value) ? value : [value]
@@ -144,6 +145,12 @@ export class Args {
       if (typeof old !== 'string' || typeof next !== 'string') throw new EditRefused(`"${name}" item ${index + 1} must have "old" and "new" strings`)
       return { old, new: next }
     })
+  }
+
+  object(name: string): Args {
+    const value = this.raw[name]
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new EditRefused(`"${name}" must be an object`)
+    return new Args(value as Record<string, unknown>)
   }
 
   objects(name: string): Args[] {

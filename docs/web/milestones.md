@@ -37,8 +37,9 @@ BTN-1287, `MilestoneTable.tsx`, `MilestoneDialogs.tsx`, `milestoneTable.css`, te
 BTN-1288, `ComponentList.tsx`, `ComponentDialogs.tsx`, `componentList.css`, texts `t.components`. A tab after "Project tasks" in the window of a project on the built-in tracker, and only there.
 
 - One card, its "?" saying what a component is and that the chain does not read it, "+ New component" at its head's right.
-- The rows by name, without drag: the name (with the tag "new" while no task has it), the description's first line cut with "…", "Open" and "Total" ("—" for none) and a pencil; the whole row opens the editor. With none yet, a line says so. On a phone the description and the pencil go.
-- The editor (a narrow dialog, a sheet on a phone) has the name and the Markdown description; an existing component also its "Open", "Closed" and "Created" facts and "Delete component" at the foot's left.
+- At the top the switch "Sessions may create components" (`sessionComponents`, BTN-2514), drafted like the labels' one.
+- The rows by name, without drag: the name, the description's first line cut with "…", "Open" and "Total" ("—" for none) and a pencil; the whole row opens the editor. "new" marks a component a session made until a person saves it, an amber "no description" one without it. With none yet, a line says so, and that sessions make them while the switch is on. On a phone the description and the pencil go, the two marks stay.
+- The editor (a narrow dialog, a sheet on a phone) has the name and the Markdown description, the "?" of its heading saying that sessions pick by the first line; an existing component also its "Open", "Closed" and "Created" facts and "Delete component" at the foot's left. A session's component says which task it was made for and is saved as it is, which clears "new".
 - Deleting asks with "Open" and "Closed" and, when it has tasks, "To another component" with a pick of the rest, or "No component"; the "?" says that closed tasks move too and the journal keeps the old name.
 - Refusals (a taken name, a task the chain holds or a live session has) are the dialog's band.
 

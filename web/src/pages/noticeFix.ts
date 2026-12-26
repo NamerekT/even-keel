@@ -161,7 +161,7 @@ export function addFolderOf(notice: Notice | null | undefined): string | null {
 
 const PROJECT_TABS: Record<ProjectTab, readonly string[]> = {
   repo: ['repo', 'branch', 'mergeInto', 'carryAgent', 'slot', 'changelog', 'color'],
-  tracker: ['tracker', 'trackerProject', 'fillMilestone', 'sessionLabels', 'chain'],
+  tracker: ['tracker', 'trackerProject', 'fillMilestone', 'sessionLabels', 'sessionComponents', 'chain'],
   sessions: ['profile', 'provider', 'accounts', 'brief', 'prompt', 'beforeStart', 'promptLanguage', 'browserOwn', 'browserAllowed', 'cacheTtl', 'contextHandoffs', 'checkpointTokens', 'checkpointShares'],
   machines: ['width', 'componentLanes'],
   ci: ['check', 'afterGreen', 'ci', 'landingHold', 'pullRequests'],

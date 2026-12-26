@@ -110,7 +110,7 @@ describe('step 52: the machines of a project and the machine of a task (BTN-1216
     const second = await openMachineDatabase(undefined)
     try {
       await db.exec(fixture(52))
-      await db.exec(STEPS.slice(50).join('\n'))
+      await db.exec(STEPS.slice(50).join(';\n'))
       const { hub, store } = hubOf(db)
       const old = await ownMachine({ hub, hubStore: store, db, machineDb: first, name: 'This computer' })
       await db.query('delete from project_machines')

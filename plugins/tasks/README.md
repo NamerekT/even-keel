@@ -24,7 +24,7 @@ Every limit in detail: [`docs/trackers.md`](../../docs/trackers.md), "The tasks 
 | `task_comment` | a comment |
 | `ask_user` | a question with options on a card in the chat; only in Even Keel's sessions of agents without such a tool of their own (Codex, OpenCode, Copilot) |
 
-Nothing is deleted. Labels and milestones that do not exist are refused with the list of the existing ones, never created. The one exception is Even Keel's built-in tracker with the project's "Sessions may create labels" on: `tasks_create` and `task_update` then take `newLabels: [{name, meaning}]`.
+Nothing is deleted. Labels and milestones that do not exist are refused with the list of the existing ones, never created. The one exception is Even Keel's built-in tracker with the project's "Sessions may create labels" on: `tasks_create` and `task_update` then take `newLabels: [{name, meaning}]`; with "Sessions may create components" on, also `newComponent: {name, description, machines?}`.
 
 A `labels` line gives the tracker's labels with their meanings, when to put each: the built-in tracker's own, elsewhere the labels' descriptions (Jira has names only). A chain session gets it once, in its prompt; a session started by hand at the end of `tasks_list`; both in the refusal of an unknown label.
 

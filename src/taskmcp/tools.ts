@@ -45,12 +45,26 @@ export interface ToolFields {
   attachments: boolean
   /** A session may make a label (BTN-2279): the project's "Sessions may create labels" is on. */
   newLabels: boolean
+  /** A session may make a component (BTN-2514): the project's "Sessions may create components" is on. */
+  newComponents: boolean
 }
 
 const newLabels = {
   type: 'array',
   items: { type: 'object', properties: { name: text, meaning: { ...text, description: 'one short phrase: when to put it' } }, required: ['name', 'meaning'], additionalProperties: false },
   description: 'labels to make because none of the existing ones fits by its meaning; name each in labels too',
+}
+
+const newComponent = {
+  type: 'object',
+  properties: {
+    name: text,
+    description: { ...text, description: 'one line: what belongs here' },
+    machines: { ...texts, description: 'where its tasks run: machines by name or systems (Windows, Linux, macOS); left out — anywhere' },
+  },
+  required: ['name', 'description'],
+  additionalProperties: false,
+  description: 'a component to make, for a part of the project more tasks will come to; name it in "component" too. An existing one without a description gets it',
 }
 
 /** The tool a chain session writes its handoff note with (BTN-1046): the hub keeps it for the next session. */
@@ -62,7 +76,7 @@ export const HANDOFF_TOOL = 'handoff_write'
  * `project`; an address with a project and no task (the page's chat, BTN-1747) takes `project` as an option. `asks` —
  * the address says its agent has no question tool of its own: it gets `ask_user` (BTN-2138).
  */
-export function toolSpecs(withProject: boolean, fields: ToolFields = { components: true, attachments: true, newLabels: true }, withTask = true, asks = false): ToolSpec[] {
+export function toolSpecs(withProject: boolean, fields: ToolFields = { components: true, attachments: true, newLabels: true, newComponents: true }, withTask = true, asks = false): ToolSpec[] {
   const scoped = (properties: Record<string, unknown>) => (!withProject ? { project, ...properties } : withTask ? properties : { project: projectByDefault, ...properties })
   const extra = (component: unknown) => ({
     ...(fields.components ? { component } : {}),
@@ -129,6 +143,7 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
             },
           },
           ...(fields.newLabels ? { newLabels } : {}),
+          ...(fields.newComponents ? { newComponent } : {}),
           retry: { ...text, description: 'any unique string of this call' },
         }),
         required: withProject ? ['tasks'] : ['project', 'tasks'],
@@ -153,6 +168,7 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
           run: runChange,
           labels: change('label names'),
           ...(fields.newLabels ? { newLabels } : {}),
+          ...(fields.newComponents ? { newComponent } : {}),
           blocks: change('tasks this one blocks'),
           blockedBy: change('tasks that block this one'),
           relates: change('related tasks'),
