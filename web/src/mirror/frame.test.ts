@@ -40,6 +40,11 @@ const SCROLLED = `<script>if (window === top) new EventSource('/run').onmessage 
 const FRAMED = (of: string) => `<!doctype html><script>new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Framed</title>
 <style>body{margin:0}</style><iframe src="${of}" style="width:700px;height:500px;border:0"></iframe>`
 
+/** Pictures far below the view, which the page does not ask for yet. */
+const LAZY = `<!doctype html><title>Lazy</title><style>body{margin:0;width:600px} div{height:9000px}</style><div></div>${[
+  'width="200" height="120"', 'style="width:200px;height:120px"', 'width="200" height="100" style="width:100%;height:auto"', 'style="width:200px"', '',
+].map((size) => `<p><img loading="lazy" alt="a lighthouse" src="/late.png" ${size}></p>`).join('')}<picture><source srcset="/late.png" width="300" height="90"><img loading="lazy" alt="a lighthouse" width="50" height="50"></picture>`
+
 /** Keeps what the frame says for the test to read: a function given to the page by the driver would hold up every frame that runs no scripts. */
 const LISTENER = `const said = []; let wake = () => {}
 addEventListener('message', (e) => { said.push(e.data); wake() })
@@ -72,6 +77,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/': PAGE,
       '/focused': FOCUSED,
       '/components': COMPONENTS,
+      '/lazy': LAZY,
       '/scrolled': `<!doctype html>${SCROLLED}`,
       '/scrolled-quirks': SCROLLED,
       '/framed': FRAMED('/scrolled'),
@@ -164,6 +170,14 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     expect(await page.title()).toBe('Even Keel')
     // Its own picture is asked for only through Even Keel.
     expect(assets).toEqual([`${real.origin}/none.png`])
+  })
+
+  it('keeps the room of a picture the page has not loaded yet', async () => {
+    run(`location.href = '/lazy'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Lazy'), 10_000)
+    const sizes = () => inner().evaluate(`[...document.images].map((each) => each.offsetWidth + '×' + each.offsetHeight)`)
+    await vi.waitFor(async () => expect(await sizes()).toEqual(['200×120', '200×120', '600×300', '200×0', '0×0', '300×90']), 5_000)
+    expect(assets).not.toContain(`${real.origin}/late.png`)
   })
 
   it('has no way to the page around it', async () => {

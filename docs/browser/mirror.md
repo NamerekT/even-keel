@@ -41,7 +41,7 @@ They go through the session's machine, for a dev server on its `localhost` is cl
 - **`k` is the key.** A frame without an origin sends no sign-in, so the route is let through the guard by its path, and the key of the watched tab opens it: 404 without a right one. The page gets it in the first record of its watch.
 - **The machine gives what the page has loaded**, out of its browser; what the browser no longer holds, the page itself asks for again, with its own rights. The machine never goes to an address in the page's stead.
 - **Only a picture, a style or a font** is given out (`isAssetType`), with a policy that lets nothing in it run.
-- **A picture is the one the page chose.** `srcset` is dropped and the page's `currentSrc` stands for it; one that has not loaded yet has no address until it does. `loading="lazy"` is dropped as well: whatever has an address is loaded already.
+- **A picture is the one the page chose.** `srcset` is dropped and the page's `currentSrc` stands for it; in place of one that is lazy, or has only a `<source>` for its address, and has not loaded yet stands an empty SVG of 0×0, which takes the same room as the page's in Chromium, Firefox and WebKit, whether its size comes from `width` and `height`, a style or nowhere. The size a chosen `<source>` has is given to the `img` itself, for the mirror's sources have no addresses to choose from. The page draws the last picture until the next one is there, and so does the mirror. `loading="lazy"` is dropped: whatever has an address of its own is loaded already.
 - **External SVG sprites** (`use` with an address of a file) are not shown.
 
 ## What only a picture shows

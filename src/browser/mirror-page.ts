@@ -9,6 +9,8 @@ import { STYLES } from './mirror-styles.js'
 const PIECE = 4_000_000
 /** A batch waits for the text of a style file no longer than this. */
 const FILE_MS = 1_500
+/** Stands for a picture not loaded yet and takes the same room, whatever gives it its size; without an address the browser would write the picture's words instead. */
+const EMPTY = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='0' height='0'/>`
 const HANDLE = `globalThis[Symbol.for('even-keel.mirror')]`
 
 let library: string | undefined
@@ -105,16 +107,36 @@ export const recording = (name: string): string => `(() => {
   const mirror = record.mirror
   // The mirror shows the very picture the page chose: its screen, and so its choice, may be another.
   const shown = new WeakMap()
-  const picture = (node, attributes) => {
+  /** The source of a \`picture\` the page chose for its \`img\`: with a size of its own, that is the size of the picture. */
+  const sourceOf = (node) => {
+    for (const each of node.parentElement.children) {
+      if (each === node) return null
+      if (each.localName !== 'source' || !each.srcset.trim()) continue
+      if (each.type && !/^image\\/(apng|avif|bmp|gif|jpe?g|png|svg\\+xml|webp|x-icon|vnd\\.microsoft\\.icon)$/i.test(each.type.trim())) continue
+      if (!each.media || (node.ownerDocument.defaultView || window).matchMedia(each.media).matches) return each
+    }
+    return null
+  }
+  const sized = (node, attributes) => {
+    if (!node.parentElement || node.parentElement.localName !== 'picture') return
+    const source = sourceOf(node)
+    const of = source && (source.hasAttribute('width') || source.hasAttribute('height')) ? source : node
+    for (const name of ['width', 'height']) attributes[name] = of.getAttribute(name)
+  }
+  const picture = (node, attributes, isNew) => {
     if (!node || !attributes) return
     if (node.localName === 'source') delete attributes.srcset
-    if (node.localName !== 'img' || !('src' in attributes || 'srcset' in attributes)) return
+    if (node.localName !== 'img') return
+    if (isNew || ['src', 'srcset', 'width', 'height'].some((name) => name in attributes)) sized(node, attributes)
+    // A new one may have its address from a source alone.
+    if (!isNew && !('src' in attributes || 'srcset' in attributes)) return
     delete attributes.srcset
     delete attributes.sizes
     if (node.complete && node.currentSrc) attributes.src = node.currentSrc
-    else if (node.loading === 'lazy' && !node.complete) delete attributes.src
+    // The page draws the last picture until the next one is there.
+    else if (!node.complete && (node.loading === 'lazy' || !attributes.src)) attributes.src = shown.get(node) || ${JSON.stringify(EMPTY)}
     // On the picture itself: out of a shadow root or a frame no such event comes.
-    if (!node.complete) node.addEventListener('load', loaded, { once: true })
+    if (!node.complete) for (const type of ['load', 'error']) node.addEventListener(type, loaded, { once: true })
     shown.set(node, attributes.src)
   }
   ${STYLES}
@@ -170,7 +192,7 @@ export const recording = (name: string): string => `(() => {
     // A root made in an element that stood here already is told of by what is in it alone.
     if (node.isShadow || node.type === 0) know(mirror.getNode(node.id).getRootNode())
     if (node.attributes) {
-      picture(mirror.getNode(node.id), node.attributes)
+      picture(mirror.getNode(node.id), node.attributes, true)
       styled(mirror.getNode(node.id), node.attributes)
     }
     if (node.childNodes) for (const each of node.childNodes) walk(each)
@@ -289,12 +311,15 @@ export const recording = (name: string): string => `(() => {
     if (isSecret(at)) secret.add(at)
     caret()
   }
+  /** Or failed: the mirror fails to load it too, and shows its words as the page does. */
   const loaded = ({ target }) => {
     if (!target || target.localName !== 'img' || !target.currentSrc || shown.get(target) === target.currentSrc) return
     const id = mirror.getId(target)
     if (!(id > 0)) return
     shown.set(target, target.currentSrc)
-    add({ type: 3, data: { source: 0, texts: [], removes: [], adds: [], attributes: [{ id, attributes: { src: target.currentSrc } }] }, timestamp: Date.now() })
+    const attributes = { src: target.currentSrc }
+    sized(target, attributes)
+    add({ type: 3, data: { source: 0, texts: [], removes: [], adds: [], attributes: [{ id, attributes }] }, timestamp: Date.now() })
   }
 
   const isForeign = (each) => {

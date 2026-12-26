@@ -82,6 +82,7 @@ const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:
       '/deep/more.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('.more{border:var(--six);border-left-width:0}'),
       '/pixel.png': (_req, res) => void res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL),
       '/late': `${DRIVEN}<title>Late</title><img id="plain" loading="lazy" src="/late.png?plain" width="9" height="9"><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<img id="shaded" loading="lazy" src="/late.png?shaded" width="9" height="9">'</script>`,
+      '/sourced': `${DRIVEN}<title>Sourced</title><picture><source srcset="/none.avif" type="image/none" width="1" height="1"><source srcset="/none.png" media="print" width="2" height="2"><source srcset="/pixel.png" width="30" height="20"><img id="ready" width="5" height="5"></picture><picture><source srcset="/late.png?sourced" width="40"><img id="waits" width="5" height="5"></picture>`,
       '/late.png': (_req, res) => void late.push(res),
       '/secret.html': '<p>a page is no asset</p>',
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
@@ -306,6 +307,41 @@ const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:
     expect(sources()).toEqual([])
     for (const res of late) res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
     await vi.waitFor(() => expect(sources().sort()).toEqual([[idOf('plain'), `${local.origin}/late.png?plain`], [idOf('shaded'), `${local.origin}/late.png?shaded`]].sort()), 5_000)
+  })
+
+  it('leaves the picture the page still draws while the next one is on its way', async () => {
+    const { events, idOf } = await watched('/late')
+    await vi.waitFor(() => expect(late).toHaveLength(2), 5_000)
+    const told = () => events().flatMap(({ data }) => data.attributes ?? []).filter(({ id, attributes }) => id === idOf('plain') && 'src' in attributes).map(({ attributes }) => attributes.src)
+    for (const res of late.splice(0)) res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
+    await vi.waitFor(() => expect(told()).toEqual([`${local.origin}/late.png?plain`]), 5_000)
+    await run(`document.querySelector('#plain').src = '/late.png?next'`)
+    await vi.waitFor(() => expect(late).toHaveLength(1), 5_000)
+    await vi.waitFor(() => expect(told()).toHaveLength(2), 5_000)
+    expect(told()[1]).toBe(`${local.origin}/late.png?plain`)
+    late[0]!.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
+    await vi.waitFor(() => expect(told()[2]).toBe(`${local.origin}/late.png?next`), 5_000)
+  })
+
+  it('gives a picture the address and the size its source has', async () => {
+    const { events, nodes, idOf } = await watched('/sourced')
+    const now = (name: string) => {
+      const all = Object.assign({}, nodes().find(({ attributes }) => attributes?.id === name)!.attributes, ...events().flatMap(({ data }) => data.attributes ?? []).filter(({ id }) => id === idOf(name)).map(({ attributes }) => attributes)) as Record<string, unknown>
+      return [String(all.src).split(',')[0], all.width ?? null, all.height ?? null]
+    }
+    await vi.waitFor(() => expect(now('ready')).toEqual([`${local.origin}/pixel.png`, '30', '20']), 5_000)
+    expect(now('waits')).toEqual(['data:image/svg+xml', '40', null])
+    await vi.waitFor(() => expect(late).toHaveLength(1), 5_000)
+    late[0]!.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
+    await vi.waitFor(() => expect(now('waits')).toEqual([`${local.origin}/late.png?sourced`, '40', null]), 5_000)
+  })
+
+  it('tells of a picture that did not come: the page shows its words again', async () => {
+    const { events, idOf } = await watched('/late')
+    await vi.waitFor(() => expect(late).toHaveLength(2), 5_000)
+    for (const res of late) res.writeHead(404).end()
+    const told = () => events().flatMap(({ data }) => data.attributes ?? []).find(({ id }) => id === idOf('plain'))?.attributes.src
+    await vi.waitFor(() => expect(told()).toBe(`${local.origin}/late.png?plain`), 5_000)
   })
 
   it('sends pictures only while a canvas is in view, and says where it is', async () => {
