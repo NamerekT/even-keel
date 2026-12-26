@@ -28,6 +28,7 @@ import { fileShelf } from '../machine/carried-file.js'
 import { fromCarried, type MachineServices } from '../machine/services.js'
 import type { MachineContext } from './machine-context.js'
 import { callIoOf } from '../sessions/callIo.js'
+import { cutFeed } from '../sessions/feed-cut.js'
 import { inboxFile, inboxFileIn, saveInbox } from '../sessions/inbox.js'
 import type { InboxMail } from '../sessions/inboxes.js'
 import { deliveredMail } from '../sessions/mail.js'
@@ -145,12 +146,12 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         }
         return undefined
       },
-      feed: (sessionId, after) =>
+      feed: (sessionId, after, cut) =>
         ctx.inHomes(async (home) => {
           const agent = ctx.agentOf(home)
-          const feed = await agent.feed(home, sessionId, after, mailOf(sessionId), { earlier: true })
+          const feed = await agent.feed(home, sessionId, cut === undefined ? after : 0, mailOf(sessionId), { earlier: true })
           if (feed !== undefined && agent.feedFile !== undefined) void ctx.transcriptWatch.keep(sessionId, () => agent.feedFile!(home, sessionId))
-          return feed
+          return feed === undefined || cut === undefined ? feed : { ...feed, ...cutFeed(feed.lines, cut) }
         }),
       logbook: async (sessionId, query) => {
         const feed = await ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mailOf(sessionId), extrasOf(query)))

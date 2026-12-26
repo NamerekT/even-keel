@@ -27,6 +27,15 @@ describe('sentFeed', () => {
     expect(feed.marks.get(lines[3]!)).toEqual({ key: 'sent-1', delivery: 'delivered' })
   })
 
+  it('places a send by its count in the whole transcript when only the end of it is loaded (BTN-1920)', () => {
+    // Of 40 lines before the loaded part one is kept; the send saw 42, so two loaded lines are before it.
+    const lines = [prompt('10:00', 'Next'), text('10:40', 'Done'), text('10:41', 'Late'), prompt('10:43', 'Next')]
+    const feed = sentFeed(lines, [sent(1, prompt('10:00', 'Next'), 42)], 1 - 40)
+    expect(feed.marks.get(lines[3]!)).toEqual({ key: 'sent-1', delivery: 'delivered' })
+    expect(feed.marks.get(lines[0]!)).toEqual({ key: null, delivery: 'delivered' })
+    expect(feed.unread).toEqual([])
+  })
+
   it('keeps a failed line in the feed without its answers, never counted as read, and drops one with nothing left', () => {
     const words = { ...prompt('10:02', 'Why?'), kind: 'answer' as const, answers: { ask: 'toolu_1', answers: { Which: 'A' } } }
     const bare = { kind: 'answer' as const, at: '10:03', text: '', answers: { ask: 'toolu_2', answers: { Which: 'B' } } }
@@ -212,6 +221,13 @@ describe('shownLines (BTN-1698)', () => {
   it('keeps showing a message sent from this window while the session it started is read', () => {
     const mine = sent(0, prompt('09:00', 'Hello'), 0, { first: true, seenMail: [] })
     expect(shownLines('s1', undefined, [mine])).toEqual({ lines: [], awaitingFirstPrompt: true, starting: true })
+  })
+
+  it('awaits no first prompt once a part of the chat is above the loaded lines (BTN-1920)', () => {
+    const loaded: FeedLine[] = [{ kind: 'compact', at: '10:40', text: '' }]
+    const first = [sent(1, prompt('10:00', 'Start'), 0, { first: true })]
+    expect(shownLines('s1', loaded, first).awaitingFirstPrompt).toBe(true)
+    expect(shownLines('s1', loaded, first, true)).toEqual({ lines: loaded, awaitingFirstPrompt: false, starting: false })
   })
 
   it('shows nothing found for a missing transcript with no sends', () => {

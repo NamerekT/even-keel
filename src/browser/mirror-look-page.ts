@@ -1,6 +1,7 @@
 /**
  * The page's side of the check of its mirror (BTN-2483, `mirror-look.ts`), a text in the recording of `mirror-page.ts`:
- * it needs `mirror` (the recorder's ids) and `doc` there. `web/src/mirror/look.ts` looks at the mirror the same way.
+ * it needs `mirror` (the recorder's ids), `doc` and
+ * `rolledAt` (the time of the last scroll) there. `web/src/mirror/look.ts` looks at the mirror the same way.
  */
 import { GRID } from './mirror-look.js'
 
@@ -70,5 +71,5 @@ export const LOOK_SCRIPT = String.raw`
         began = performance.now()
       }
     }
-    return { doc: of, width: W, height: H, grid, layer, names }
+    return { doc: of, width: W, height: H, grid, layer, names, scrolled: Math.min(performance.now() - rolledAt, 1e9) }
   }`

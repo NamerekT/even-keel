@@ -1,0 +1,14 @@
+/* The top of a feed with segments still above it (BTN-1920): one height in all its states, a button's. */
+.older-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.older-row__error {
+  color: var(--error-fg);
+}

@@ -738,7 +738,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       outsideArchive: (project, after) => outsideArchiveOf(ctx, project, after),
     },
     sessionRecord: (sessionId, signal) => transcripts.record(sessionId, signal),
-    transcript: (sessionId, after, signal) => transcripts.feed(sessionId, after, signal),
+    transcript: (sessionId, after, cut, signal) => transcripts.feed(sessionId, after, cut, signal),
     transcriptImage: async (sessionId, tool, index, signal) => taskFileOf(sessionId, await transcripts.image(sessionId, tool, index, signal), signal),
     callIo: (sessionId, tool, query, signal) => transcripts.call(sessionId, tool, query, signal),
     apps: ctx.machineLink.apps,

@@ -6,7 +6,8 @@ export const COPY_WAIT_MS = 30_000
 /** How often it is asked for meanwhile: the service's word about the new file may come late or not at all. */
 export const COPY_POLL_MS = 1_000
 
-const keyOf = (line: FeedLine) => JSON.stringify([line.at, line.kind, line.tool ?? line.text])
+/** A line as two transcripts of one talk both give it. */
+export const keyOf =(line: FeedLine) => JSON.stringify([line.at, line.kind, line.tool ?? line.text])
 
 /**
  * The feed `held` of a session going on with `copy`, the transcript of the copy its resume made (EKR-238): the lines on

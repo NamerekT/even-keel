@@ -28,6 +28,7 @@ import { tabRoute } from './server-tab.js'
 import { namedFilesOf, type UnshownPage } from './browser/unshown.js'
 import type { ApprovalDecision } from './sessions/approvals.js'
 import type { CallIo } from './sessions/callIo.js'
+import { readCut } from './sessions/feed-cut.js'
 import { HOOK_EVENTS, type MailEvent } from './sessions/mail.js'
 import { mailAskOf, mailReceiptOf } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
@@ -432,7 +433,7 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     const gone = readerGone(response)
     let record: unknown
     try {
-      record = await (session[2] === undefined ? deps.sessionRecord(id, gone) : deps.transcript(id, after, gone))
+      record = await (session[2] === undefined ? deps.sessionRecord(id, gone) : deps.transcript(id, after, readCut(url.searchParams), gone))
     } catch (error) {
       if (gone.aborted) return
       sendFailure(response, error)

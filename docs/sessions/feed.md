@@ -15,6 +15,12 @@ The progress feed on the page is the last 30 lines of the fold (`TranscriptFold`
 
 "Whole transcript" is `GET /api/sessions/<id>/transcript`: the same fold without truncation (`whole`), with the full command in `detail` for Bash and PowerShell. For a live session the window reads on with `?after=<how many lines it already has>`: lines are only appended, so a line, once given, keeps its place.
 
+**Cut by the compactions** (BTN-1920, `src/sessions/feed-cut.ts`). The chat opens a long transcript at its last compaction. The cut is made where the file is (the hub or the session's machine), so the old part neither travels the link nor reaches the DOM.
+
+- **Parameters.** `tail=1` — from the last compaction on; `before=<line>` — the segment before that line; with it `call=<id>` or `at=<moment>` — down to the segment that has it; `all=1` — everything before. A segment begins with its compaction line.
+- **Answer.** `from` is the index of the first line given. `older` holds, of the lines before it, those the whole chat is read from: prompts and answers, pictures, checks, shared files, questions.
+- **No cut.** A service or a machine of an older build answers the whole feed with no `from`, and the page takes it. So does the page for the agents whose transcripts have no `compact` line (only Claude's do).
+
 ## The history of a copy (EKR-243, `src/sessions/lineage.ts`)
 
 A resume may go on in a copy under a new session id ([`agents.md`](agents.md), "Resuming"). What the CLI puts into the copy's file depends on compactions (seen on 2.1.346, 2.1.353 and 2.1.354):

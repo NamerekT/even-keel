@@ -2,13 +2,12 @@
  * When the mirror is checked against its page (BTN-2483): once the page is still after a press, and once more when the
  * machine told it whole again for a difference. Never while nothing is pressed.
  */
+import { STILL_MS } from '../../../src/browser/mirror-look.js'
 import type { MirrorHead } from '../../../src/browser/mirror-shape.js'
 import type { Drawn } from './drawn.js'
 import { lookAt } from './look.js'
 import type { FromFrame } from './messages.js'
 
-/** The page is still when nothing of it came for this long, and nothing was scrolled here. */
-const STILL_MS = 1_000
 /** A page that never stands still is looked at this long after the press all the same. */
 const LONGEST_MS = 6_000
 /** A document told anew this soon after a check is the machine's answer to it, and is checked too. */

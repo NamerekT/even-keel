@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { stillMotion } from '../ui/landing.js'
 
@@ -24,6 +24,8 @@ interface Feed extends FeedScroll {
   listed: boolean
   lines: readonly FeedLine[] | null
   openAt: OpenAt | undefined
+  /** Loads the part of the chat above `lines` (BTN-1920): down to a call, or `all` of it. Resolves once it is drawn. */
+  load: (cut: { call?: string; all?: true }) => Promise<void>
 }
 
 /**
@@ -32,11 +34,17 @@ interface Feed extends FeedScroll {
  * middle, marked for a moment. An opening feed stays `hidden` until it is at its place; `missed` — it has no such call,
  * and stands at its end.
  */
-export function useFeedJump(ref: RefObject<HTMLElement | null>, { listed, lines, release, hush, reveal, holdEnd, openAt }: Feed) {
+export function useFeedJump(ref: RefObject<HTMLElement | null>, { listed, lines, release, hush, reveal, holdEnd, openAt, load }: Feed) {
   const [focus, setFocus] = useState<{ tool: string; seq: number } | null>(null)
   const [opening, setOpening] = useState<OpenAt | null>(openAt ?? null)
   const [missed, setMissed] = useState(false)
-  const jump = useCallback((tool: string) => setFocus((now) => ({ tool, seq: (now?.seq ?? 0) + 1 })), [])
+  const loaded = useRef({ lines, load })
+  loaded.current = { lines, load }
+  const jump = useCallback((tool: string) => {
+    const go = () => setFocus((now) => ({ tool, seq: (now?.seq ?? 0) + 1 }))
+    if (loaded.current.lines?.some((line) => line.tool === tool)) go()
+    else void loaded.current.load({ call: tool }).then(go)
+  }, [])
   const miss = () => {
     setMissed(true)
     setOpening(null)
@@ -51,13 +59,17 @@ export function useFeedJump(ref: RefObject<HTMLElement | null>, { listed, lines,
   useEffect(() => {
     if (!listed || opening === null) return
     if (opening !== 'top') {
-      if (lines?.some((line) => line.tool === opening.call)) jump(opening.call)
-      else miss()
+      const has = () => loaded.current.lines?.some((line) => line.tool === opening.call)
+      if (has()) jump(opening.call)
+      else void load({ call: opening.call }).then(() => (has() ? jump(opening.call) : miss()))
       return
     }
-    const first = ref.current?.firstElementChild
-    if (first != null) placeAt(first)
-    else setOpening(null)
+    void load({ all: true }).then(() => {
+      // Not the filling loader, which stands first until the feed is shown.
+      const first = ref.current?.querySelector(':scope > :not(.feed-filling)')
+      if (first != null) placeAt(first)
+      else setOpening(null)
+    })
   }, [listed])
 
   useEffect(() => {

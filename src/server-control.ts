@@ -6,6 +6,7 @@ import type { ModelList } from './agent/contract.js'
 import type { BadgeCheck } from './badge/check.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { ConsentAnswer } from './browser/consents.js'
+import type { FeedCut } from './sessions/feed-cut.js'
 import type { BuiltinControl } from './builtin/control.js'
 import type { BuiltinExports } from './builtin/export.js'
 import type { BuiltinImports } from './builtin/import.js'
@@ -506,8 +507,8 @@ export interface ServerDeps {
   }
   /** This read and the five below let go of the machine once `signal` says that the browser closed the request (EKR-237). */
   sessionRecord: (sessionId: string, signal?: AbortSignal) => Promise<unknown>
-  /** Lines of the whole transcript from index `after` on, and its last turn. */
-  transcript: (sessionId: string, after: number, signal?: AbortSignal) => Promise<unknown>
+  /** Lines of the whole transcript from index `after` on, and its last turn; `cut` — a part by its compactions (BTN-1920). */
+  transcript: (sessionId: string, after: number, cut?: FeedCut, signal?: AbortSignal) => Promise<unknown>
   /** Picture `index` of the result of call `tool` in the session's transcript; `undefined` — none. */
   transcriptImage: (sessionId: string, tool: string, index: number, signal?: AbortSignal) => Promise<TaskFile | undefined>
   /** The arguments and output of call `tool` for the chat's opened call (BTN-2079); `undefined` — no such call. */

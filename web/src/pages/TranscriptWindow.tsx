@@ -25,7 +25,9 @@ import { ChatFeed } from './chatFeed.js'
 import { useFeedJump } from './feedJump.js'
 import { useFeedPin, watchFeed } from './feedPin.js'
 import { ShutComposer } from './ComposerBox.js'
-import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, sourceAfter, sourceOf } from './copiedFeed.js'
+import { COPY_POLL_MS, COPY_WAIT_MS, followCopy, keyOf, sourceAfter, sourceOf } from './copiedFeed.js'
+import { OlderRow } from './OlderRow.js'
+import { NO_PAST, useOlderFeed } from './useOlderFeed.js'
 import type { DraftOwner } from './useChatDraft.js'
 import { useSiteHint } from './siteHint.js'
 import { ChatStatus, ChatUsageButton, useStatusFacts } from './ChatStatus.js'
@@ -103,8 +105,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const listRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
-  const { pinned, pin, follow, refill, hush, handlers: pinHandlers, raised, under, away, toEnd, release, reveal } = useFeedPin(listRef, '.transcript__lines')
-  const chatFeed = useMemo(() => ({ list: listRef, reveal }), [])
+  const { pinned, pin, follow, refill, hush, keepPlace, handlers: pinHandlers, raised, under, away, toEnd, release, reveal } = useFeedPin(listRef, '.transcript__lines')
   /** How many lines of the session's transcript are read. */
   const count = useRef(0)
   const [recorded, setLines] = useState<FeedLine[] | null | undefined>(undefined)
@@ -112,6 +113,18 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   recordedNow.current = recorded
   // While the session is a resume's copy whose transcript is not read yet: the feed of the one it copied stays (EKR-238).
   const copying = useRef<{ until: number } | null>(null)
+  // A long chat opens at its last compaction; `recorded` is what is loaded of it (BTN-1920).
+  const older = useOlderFeed({
+    list: listRef,
+    off: () => copying.current !== null,
+    read: (cut, signal) => transcript(sessionId, 0, signal, cut),
+    setLines,
+    keepPlace,
+  })
+  const { past } = older
+  const chatFeed = useMemo(() => ({ list: listRef, reveal, reach: (at: string) => older.load({ at }) }), [])
+  /** The window shows a feed that opens filled: a short part waits for the one above it. */
+  const [filled, setFilled] = useState(false)
   const [missing, setMissing] = useState(false)
   const [source, setSource] = useState(() => sourceOf(sessionId))
   // The session `lines` were read of: right after a handoff they are still the old session's for a render.
@@ -128,12 +141,15 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The picture on view by its key in `media.keys`, not its place: the list is built again as the message is delivered.
   const [viewing, setViewing] = useState<string | null>(null)
   const localPictures = useLocalPictures(source.talk)
-  const { lines, awaitingFirstPrompt, starting } = useMemo(() => shownLines(session, recorded, sent), [session, recorded, sent])
-  const news = useFeedNews(lines, away)
+  const { lines: loaded, awaitingFirstPrompt, starting } = useMemo(() => shownLines(session, recorded, sent, past.from > 0), [session, recorded, sent, past.from > 0])
+  // The chat as it is read from: what is kept of the part not loaded, then the loaded lines.
+  const lines = useMemo(() => (loaded == null || past.older.length === 0 ? loaded : [...past.older, ...loaded]), [loaded, past.older])
+  const opened = useMemo(() => loaded?.slice(Math.max(0, older.openedAt - past.from)), [loaded, older.openedAt, past.from])
+  const news = useFeedNews(opened, away)
   const handing = useHandover(chat?.handover ?? null, sessionId, readFor === sessionId ? lines : undefined)
   // Everything the feed is built of is kept between renders: a live state event that leaves the feed alone must not
   // rebuild it, its cost grows with the chat (BTN-1919).
-  const feed = useMemo(() => (lines == null ? null : sentFeed(lines, sent)), [lines, sent])
+  const feed = useMemo(() => (lines == null ? null : sentFeed(lines, sent, past.older.length - past.from)), [lines, sent])
   const usual = useUsualTimes(task?.project ?? chat?.project, sessionId, lines)
   const all = feed?.all ?? null
   const marks = useMemo(() => feed?.marks ?? new Map<FeedLine, FeedMark>(), [feed])
@@ -175,11 +191,20 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const found = limitStops(task?.runs, sessionId, task?.hold ?? null)
   const limited = found.some((stop) => stop.wait !== null)
   const marksOfLimit = useMemo(() => found, [JSON.stringify(found)])
+  // What is drawn: from the first loaded line on.
+  const onPage = useMemo(() => (all === null || past.from === 0 || loaded?.[0] === undefined ? all : all.slice(Math.max(0, all.indexOf(loaded[0])))), [all])
   const recordedEntries = useMemo(
-    () => (all == null ? null : feedEntries(all.filter((line) => line.ask === undefined || !answered.has(line.ask.id)))),
-    [all, answered],
+    () => (onPage == null ? null : feedEntries(onPage.filter((line) => line.ask === undefined || !answered.has(line.ask.id)))),
+    [onPage, answered],
   )
-  const entries = useMemo(() => (recordedEntries === null ? null : withLimitStops(recordedEntries, marksOfLimit)), [recordedEntries, marksOfLimit])
+  const entries = useMemo(() => {
+    if (recordedEntries === null) return null
+    // A stop before the loaded part comes with its segment.
+    const since = past.from === 0 ? '' : (loaded?.[0]?.at ?? '')
+    return withLimitStops(recordedEntries, since === '' ? marksOfLimit : marksOfLimit.filter((stop) => stop.at >= since))
+  }, [recordedEntries, marksOfLimit])
+  const anchor = loaded?.[older.openedAt - past.from]
+  const prepended = useMemo(() => Math.max(0, entries?.findIndex((entry) => entry.kind === 'line' && entry.line === anchor) ?? 0), [entries, anchor])
   const sessionOpener = useRef(task?.onSession)
   sessionOpener.current = task?.onSession
   const openSession = useCallback((id: string) => sessionOpener.current?.(id), [])
@@ -187,7 +212,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     () => entries?.findLastIndex(isAgentText) ?? -1,
     [entries],
   )
-  const said = useMemo(() => (lines === undefined ? undefined : (entries?.filter(isAgentText).length ?? 0)), [lines, entries])
+  const said = useMemo(() => (lines === undefined ? undefined : (entries?.slice(prepended).filter(isAgentText).length ?? 0)), [lines, entries, prepended])
   const accepts = chat?.accepts === true
   const accept = useCallback(() => composerRef.current?.accept?.(), [])
   const signIn = useSignInEntry(sessionId, entries, onOtherAccount, shut)
@@ -231,7 +256,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     pinned.current = true
     pin()
   }
-  const { focus, jump, hidden, missed } = useFeedJump(listRef, { listed, lines: all, release, hush, reveal, holdEnd, openAt })
+  const { focus, jump, hidden, missed } = useFeedJump(listRef, { listed, lines: onPage, release, hush, reveal, holdEnd, openAt, load: older.load })
   const jumpFromChecks = useCallback((tool: string) => {
     setChecksScreen(false)
     jump(tool)
@@ -332,6 +357,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       return
     }
     refill()
+    older.reset()
+    setFilled(false)
     setLines(undefined)
     setSource((now) => (now.session === sessionId ? now : sourceOf(sessionId)))
     if (changedSession) {
@@ -373,7 +400,8 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       cancel()
       const from = count.current
       try {
-        const found = await transcript(sessionId, from, reader.signal)
+        // The first read asks for the chat from its last compaction on; a copy's is followed by the whole one.
+        const found = await transcript(sessionId, from, reader.signal, from === 0 && copying.current === null ? { tail: true } : undefined)
         if (!alive) return
         if (down.current) hush()
         down.current = false
@@ -393,6 +421,9 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           if (next !== null) {
             copying.current = null
             count.current = found.lines.length
+            // The part above stays loadable only while the copy counts the lines as the feed it follows did.
+            const at = older.pastNow.current.from
+            if (at > 0 && (next === found.lines || found.lines[at] === undefined || keyOf(found.lines[at]) !== keyOf(held[0]!))) older.open(NO_PAST)
             setLines(next)
             setMissing(false)
             setSource((now) => (now.session === sessionId ? now : sourceAfter(now, sessionId, next === found.lines ? [] : held)))
@@ -400,8 +431,15 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             setSent((now) => now.filter((each) => typeof each.id === 'number' || each.queueKey === undefined || each.mailId !== undefined))
           }
         } else if (from === 0 || found.lines.length > 0 || found.took !== undefined || found.ended !== undefined) {
-          count.current = from + found.lines.length
-          setLines((current) => (from === 0 || current == null ? found.lines : [...withPeers(withEnded(withTook(current, found.took), found.ended), found.peers), ...found.lines]))
+          const late = (held: FeedLine[]) => withPeers(withEnded(withTook(held, found.took), found.ended), found.peers)
+          count.current = (from === 0 ? (found.from ?? 0) : from) + found.lines.length
+          if (from === 0) older.open({ from: found.from ?? 0, older: found.older ?? [] })
+          else {
+            const { pastNow } = older
+            const kept = late(pastNow.current.older)
+            if (kept !== pastNow.current.older) older.setPast({ from: pastNow.current.from, older: kept })
+          }
+          setLines((current) => (from === 0 || current == null ? found.lines : [...late(current), ...found.lines]))
         }
         const queued = found?.turn?.queued
         if (queued?.length) setSent(now => observeMessages(now, [], queued))
@@ -431,19 +469,33 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
 
   useLayoutEffect(follow, [lines, sent, listed])
 
+  // After `follow`: the part above is read while too little of the feed stands above the view, and the feed is shown
+  // once it fills the window, or cannot.
+  useLayoutEffect(() => {
+    if (!listed) return
+    older.fill()
+    const list = listRef.current
+    if (!filled && list !== null && (past.from === 0 || older.error !== null || list.scrollHeight > list.clientHeight)) setFilled(true)
+  }, [lines, past, listed, older.error])
+
   // The feed also changes size without new lines — a message joins the mail list, the composer grows, images and late layout
   // stretch the content after the first scroll: keep a pinned feed at its end.
   useEffect(() => {
     const list = listRef.current
-    return list === null ? undefined : watchFeed(list, pin)
-  }, [listed])
+    // A taller view or a fold closed may leave too little above it.
+    const resized = () => {
+      pin()
+      older.fill()
+    }
+    return list === null ? undefined : watchFeed(list, resized)
+  }, [listed, past.from > 0])
 
   // A new send takes the refused lines out of the feed: their text is back in the field, sent again or dropped.
   const addSent = (line: FeedLine, files: File[], midTurn: boolean, decision?: Decision, first = false): Echo => {
     pinned.current = true
     for (const each of sent) if (each.failed && !each.hidden) each.release?.()
     const entry: SentLine = {
-      id: sentCount.current++, line, after: recordedNow.current?.length ?? 0, midTurn, decision, first,
+      id: sentCount.current++, line, after: older.pastNow.current.from + (recordedNow.current?.length ?? 0), midTurn, decision, first,
       seenMail: (mail?.mail ?? []).map(letter => letter.id),
       release: localPictures.add(files),
     }
@@ -633,8 +685,21 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
           {loader !== 'done' && handing.phase === 'done' && <Loader phase={loader} label={t.common.reading} fit="fill" />}
           {loader === 'done' && (lines === null || missing) && <p className="placeholder">{t.session.notFound}</p>}
           {listed ? (
-            <div ref={listRef} className={`transcript__scroll${hidden ? ' transcript__scroll--placing' : ''}`} {...pinHandlers}>
-              {feedTop}
+            <div
+              ref={listRef}
+              className={`transcript__scroll${hidden || !filled ? ' transcript__scroll--placing' : ''}`}
+              {...pinHandlers}
+              onScroll={() => {
+                pinHandlers.onScroll()
+                older.fill()
+              }}
+            >
+              {!filled && (
+                <div className="feed-filling">
+                  <Loader phase="stay" label={t.common.reading} fit="fill" />
+                </div>
+              )}
+              {past.from > 0 ? <OlderRow loading={older.loading} error={older.error} onRetry={older.retry} /> : feedTop}
               <ChatTaskRefs>
                 <UsualContext.Provider value={usual}>
                 <ChecksContext.Provider value={feedChecks}>
@@ -643,6 +708,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 <CommandStopContext.Provider value={placed}>
                 <TranscriptLines
                   entries={entries}
+                  prepended={prepended}
                   marks={marks}
                   lastText={lastText}
                   ends={ends}

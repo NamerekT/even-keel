@@ -147,6 +147,8 @@ export const composerEn = {
     /** Whose words of the chat a quote holds. */
     from: { agent: 'Agent', person: 'You', both: 'You and the agent', feed: 'Chat' },
   },
+  /** At the feed's top, while the part before the loaded one is read. */
+  older: 'Loading earlier messages…',
   toEnd: {
     label: 'To the end',
     news: 'To the end: there are new messages',

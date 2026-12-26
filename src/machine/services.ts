@@ -18,6 +18,7 @@ import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
 import type { ProjectCheck, ProjectDraft, RepoSource } from '../projects/state.js'
 import type { CallIo, CallIoQuery } from '../sessions/callIo.js'
+import type { FeedCut } from '../sessions/feed-cut.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
 import type { CommandOutcome } from '../sessions/stop-command.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
@@ -50,8 +51,11 @@ export interface SessionContext {
 export interface TranscriptReads {
   /** The session's record for the page; `undefined` — no account folder has it. */
   record(sessionId: string, signal?: AbortSignal): Promise<unknown>
-  /** Lines of the whole transcript from index `after` on, and its last turn. */
-  feed(sessionId: string, after: number, signal?: AbortSignal): Promise<unknown>
+  /**
+   * Lines of the whole transcript from index `after` on, and its last turn; with `cut`, the part of it the page asks for
+   * (`cutFeed`, BTN-1920). A machine of an older build ignores the cut.
+   */
+  feed(sessionId: string, after: number, cut?: FeedCut, signal?: AbortSignal): Promise<unknown>
   /**
    * The logbook's answer to a query that reads calls' outputs or subagents (BTN-1879, `answerOf`): made here, since the
    * transcript may be far over the link's limit; `undefined` — no account folder has the session.

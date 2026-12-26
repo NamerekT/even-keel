@@ -37,6 +37,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 export class Sides {
   /** The mirror gave up: Even Keel would have shown the picture. */
   gaveUp = false
+  /** The frame's check of the mirror is held until this is done, as on its way over a slow line. */
+  onTheWay: (() => Promise<void>) | undefined
+  /** A batch is on its way to the frame this long, ms: with no line between them the next one comes before anything is painted. */
+  delay = 0
   private batchAt = 0
   private n = 0
 
@@ -109,6 +113,7 @@ export class Sides {
         for (const message of said) {
           if (message.t === 'ready') ready()
           if (message.t === 'done') drawn.get(message.n)?.(message)
+          if (message.t === 'input' && message.input.kind === 'check') await this.onTheWay?.()
           if (message.t === 'input' || message.t === 'key') channel?.input([message.input])
         }
       }
@@ -119,6 +124,7 @@ export class Sides {
     await host.evaluate(`document.querySelector('#f').contentWindow.postMessage({ t: 'open', assets: 'key', phone: false, mac: false }, '*')`)
     const pass = async (message: Record<string, unknown>, bytes: Uint8Array, name: string) => {
       const n = ++this.n
+      await wait(this.delay)
       const done = new Promise<{ failed?: true }>((resolve) => drawn.set(n, resolve))
       await host.evaluate(`pass(${JSON.stringify({ ...message, n })}, '${Buffer.from(bytes).toString('base64')}', '${name}')`)
       if ((await done).failed === true) this.gaveUp = true

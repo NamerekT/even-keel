@@ -5,6 +5,7 @@ import { isLanguage } from '../../src/language.js'
 import { NoticeError } from '../../src/notice/notice.js'
 import { answerFailure, reach } from './live/answer.js'
 import type { CallIo, CallIoQuery } from '../../src/sessions/callIo.js'
+import { cutQuery, type FeedCut } from '../../src/sessions/feed-cut.js'
 import type { Feed } from '../../src/sessions/transcript.js'
 import type { ProjectCheck, ProjectDraft, SessionRecord } from '../../src/state.js'
 import type { SessionCheckpoint } from '../../src/stats/checkpoint.js'
@@ -60,8 +61,10 @@ async function sendCommand(name: string, body: Record<string, unknown>, options?
 
 const fetchSession = (sessionId: string, signal?: AbortSignal) =>
   fetchOrNull<SessionRecord>(`/api/sessions/${encodeURIComponent(sessionId)}`, { signal, waitMs: SESSION_WAIT_MS })
-const fetchTranscript = (sessionId: string, after: number, signal?: AbortSignal) =>
-  fetchOrNull<Feed>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript?after=${after}`, { signal, waitMs: SESSION_WAIT_MS })
+const fetchTranscript = (sessionId: string, after: number, signal?: AbortSignal, cut?: FeedCut) => {
+  const query = `after=${after}${cut === undefined ? '' : `&${cutQuery(cut)}`}`
+  return fetchOrNull<Feed>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript?${query}`, { signal, waitMs: SESSION_WAIT_MS })
+}
 const fetchCheckpoint = (sessionId: string) => fetchOrNull<SessionCheckpoint>(`/api/sessions/${encodeURIComponent(sessionId)}/checkpoint`)
 const fetchCall = (sessionId: string, tool: string, query: CallIoQuery) => {
   const params = new URLSearchParams()

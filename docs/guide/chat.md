@@ -16,6 +16,8 @@ The **Chat** button of the current session opens its whole transcript with a rep
 
 ![The chat window of a session waiting on a question: the head with the sidebar button and the task key, the end of the feed, the question card with its options and a pager through two questions in place of the reply box, and the line under it with the branch, the account, the model and the context ring](images/chat-window.webp)
 
+A long chat opens at the last time the session's context was compacted. Scroll up and the earlier messages load by themselves; the browser's find in page (Ctrl+F) looks only through what is loaded.
+
 The window's head names the task; point at its title for the session's id, press it to copy the id.
 
 On a phone the reply box is one line while it is empty: `+`, the hint, the microphone and send. Tap it and it grows into two tiers, your text across the whole width and the buttons under it; it stays that way while it holds a draft, even with the keyboard closed. The send button lights up once there is something to send.
