@@ -206,7 +206,40 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
 
     run(`document.documentElement.style.scrollbarGutter = 'auto'; document.querySelector('#text').cols = 40; document.querySelector('#room').append(document.querySelector('#boxed').parentElement)`)
     await vi.waitFor(async () => expect(await widths()).toMatchObject({ line: 1280, pinned: 1280, boxed: 285, 'shaded p': 285 }), 5_000)
-    expect((await widths() as Record<string, number>).text).toBeGreaterThan(field! + 50)
+    // Its new width comes by the size observer, a batch after the markup that is enough for the rest.
+    await vi.waitFor(async () => expect((await widths() as Record<string, number>).text).toBeGreaterThan(field! + 50), 5_000)
+  })
+
+  it('never draws a box without its room for a scroll bar: in the whole document, replaced, moved or named by a late style', async () => {
+    /** The widths of what keeps a room, after each batch the mirror has drawn. */
+    const drawnWidths: Record<string, number>[] = []
+    const plain = draw
+    draw = async (batch) => {
+      await plain(batch)
+      drawnWidths.push((await inner().evaluate(`Object.fromEntries([...document.querySelectorAll('#boxed, #both, #late'), ...(document.querySelector('#host')?.shadowRoot?.querySelectorAll('p') ?? [])].map((each) => [each.id || 'shaded', each.getBoundingClientRect().width]))`)) as Record<string, number>)
+    }
+    const pageWidths = { boxed: 285, both: 143.5, shaded: 285, late: 285 }
+    const seenWrong = () => drawnWidths.flatMap((each) => Object.entries(each).filter(([name, width]) => width !== pageWidths[name as keyof typeof pageWidths]))
+    const told = async (js: string, text: string) => {
+      run(`${js}; document.querySelector('#room').textContent = '${text}'`)
+      await vi.waitFor(async () => expect(await inner().locator('#room').textContent()).toBe(text), 10_000)
+    }
+
+    run(`location.href = '/rooms'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
+    await told('', 'whole')
+    await told(`for (const id of ['boxed', 'both']) { const box = document.getElementById(id).parentElement; box.outerHTML = box.outerHTML } { const host = document.querySelector('#host').shadowRoot; const box = host.querySelector('div'); box.outerHTML = box.outerHTML }`, 'replaced')
+    await told(`document.body.append(document.querySelector('#boxed').parentElement)`, 'moved')
+    await joined()
+    await told('', 'joined')
+
+    run(`location.href = '/'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Shop'), 10_000)
+    await told(`document.head.insertAdjacentHTML('beforeend', '<style>.kept{width:300px;height:50px;overflow:auto;scrollbar-gutter:stable} .kept p{margin:0}</style>'); document.body.insertAdjacentHTML('beforeend', '<div class="kept"><p id="late">late</p></div>')`, 'named')
+
+    await vi.waitFor(() => expect(drawnWidths.at(-1)?.late).toBeDefined(), 5_000)
+    expect(drawnWidths.some((each) => each.both !== undefined)).toBe(true)
+    expect(seenWrong()).toEqual([])
   })
 
   it('has no way to the page around it', async () => {

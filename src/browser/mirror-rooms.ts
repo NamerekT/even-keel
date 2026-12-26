@@ -14,25 +14,40 @@ export const ROOMS = String.raw`
   const sizes = new ResizeObserver((list) => { for (const { target } of list) room(target) })
   const styleOf = (node) => node.ownerDocument.defaultView && node.ownerDocument.defaultView.getComputedStyle(node)
   const px = (style, ...names) => names.reduce((sum, name) => sum + (parseFloat(style[name]) || 0), 0)
-  /** Told of anew: the mirror may have drawn it anew. */
-  const measured = (node) => {
-    if (!rooms.has(node) && !/^(html|textarea)$/.test(node.localName)) return
+  /** Those whose room goes with the batch in hand. */
+  const fresh = new Set()
+  const follow = (node) => {
     rooms.set(node, NONE)
     // One followed already would be told of only at its next size.
     sizes.unobserve(node)
     sizes.observe(node)
+    fresh.add(node)
+  }
+  const isGuttered = (node) => {
+    const style = styleOf(node)
+    return !!style && style.scrollbarGutter !== 'auto'
+  }
+  /** Told of anew: the mirror may have drawn it anew. */
+  const measured = (node) => {
+    if (rooms.has(node) || /^(html|textarea)$/.test(node.localName) || (gutters && isGuttered(node))) follow(node)
   }
   const search = () => {
     stale = false
     for (const root of roots) {
-      for (const each of root.querySelectorAll('*')) {
-        if (rooms.has(each)) continue
-        const style = styleOf(each)
-        if (!style || style.scrollbarGutter === 'auto') continue
-        rooms.set(each, NONE)
-        sizes.observe(each)
-      }
+      for (const each of root.querySelectorAll('*')) if (!rooms.has(each) && isGuttered(each)) follow(each)
     }
+  }
+  /**
+   * Before a batch is closed, so that the mirror never draws an element of it without its room: the size observer and the
+   * timer would tell of it in a later one.
+   */
+  const tellRooms = (batch) => {
+    if (!gutters && stringify(batch).includes('scrollbar-gutter')) {
+      gutters = true
+      search()
+    }
+    for (const each of fresh) room(each)
+    fresh.clear()
   }
   /** The width the root is laid out in: with the bars hidden its \`clientWidth\` tells the whole window. */
   const viewOf = (root, style, isFree) =>
