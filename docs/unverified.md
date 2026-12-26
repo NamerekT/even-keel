@@ -523,6 +523,8 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 584 | [A link's address copied from the mirror](unverified/page.md#a-links-address-copied-from-the-mirror-btn-2497) | anyone who copies a link's address from a session's tab | the copied address is a bare path or empty | — |
 | 586 | [A long chat read by its compactions, live](unverified/page.md#a-long-chat-read-by-its-compactions-live-btn-1920) | anyone who scrolls up a long chat, above all on an iPhone | the feed jumps as earlier messages come, or a flick stops | BTN-1920 |
 | 588 | [Own words, corrections and pause sounds by voice](unverified/page.md#own-words-corrections-and-pause-sounds-by-voice-btn-2565) | anyone dictating with a real model, in Russian, English or German | a pause sound stays, a real word or a comma goes, a word is lost or written twice; turn **Remove “um” and “uh”** off or remove the correction | — |
+| 590 | [A machine signed out of the project's account left out of the pool](unverified/machines.md#a-machine-signed-out-of-the-projects-account-left-out-of-the-pool-ekr-269) | projects on a pool of machines when a sign-in lapses on one | the project pauses on that machine as before, or a task waits where it could have run | — |
+| 591 | [A machine leaving a signed-out folder for a working one](unverified/machines.md#a-machine-leaving-a-signed-out-folder-for-a-working-one-ekr-267) | a machine with two folders of one account, one of them signed out | the machine stays on `machines.accountSignedOut`; sign the old folder in again, or link the working one by hand | — |
 
 ### Waiting for the event / not checked by choice
 

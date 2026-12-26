@@ -283,7 +283,7 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
 
   const blocked = pauses.block(chain.project, task, machine)
   if (blocked !== undefined) {
-    host.halt(chain, blocked, false, own === undefined ? task : undefined)
+    host.halt(chain, blocked, false, carry === undefined ? task : undefined)
     return 'end'
   }
 

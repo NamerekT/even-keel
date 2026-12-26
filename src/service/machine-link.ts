@@ -748,7 +748,9 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     agentOf: (project, task, machine) => ctx.runsOfProject(project)[task]?.account?.provider ?? runSettings(ctx.configStore.current, project, runLevels.on(machine, project)).provider,
     agents: (machine) => pageOf(machine)?.panel()?.accounts.map((entry) => entry.agent),
-    lacks: (project, task, machine) => cannotRun((machine === own ? ownPort : network.port(machine))?.launchBlock(project, task)),
+    lacks: (project, task, machine) =>
+      cannotRun((machine === own ? ownPort : network.port(machine))?.launchBlock(project, task), () =>
+        assignments.machineOf(project, task) === machine && launchedOn(project, task, machine)),
     pinned: (project, task) => taskPlace(ctx, project, task).choice,
     systems: () => hubSystems(network, own),
     movedFrom: (project, task) => moves.from(project, task),

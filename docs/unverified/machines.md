@@ -608,3 +608,19 @@ Assumed: git's words for a drop are among those of `transientFailure`, so the pa
 
 To check: after a flap of the network around a Done, the log has `git: the branch … trying again` and then `went through`, and `git ls-remote` shows no branch. A row in `docs/verified/machines.md`.
 
+## A machine leaving a signed-out folder for a working one (EKR-267)
+
+Of several folders of the project's account a machine takes one whose sign-in works ([`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"). Covered by unit tests only: `account-here.test.ts`, `folders-here.test.ts`, `watcher.test.ts`.
+
+Assumed: the machine posts its facts again once a long token is added or a sign-in is lost, so the hub's pause lifts without a restart, and the page shows the two folders of one account without confusing them.
+
+To check, on the benches: a machine whose folder of the project's account is signed out, the chain paused on `machines.accountSignedOut`; add a long token of that account on the machine, then Resume — the task starts on the token. Sign the old folder in again — the next task runs in it, the running one stays. A row in `docs/verified/machines.md`.
+
+## A machine signed out of the project's account left out of the pool (EKR-269)
+
+A machine whose folder of the project's account is signed out, or whose sign-in ran out, takes no lane while another machine of the pool can run the task, and the fix of a red main goes elsewhere ([`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"). Covered by unit tests (`signed-out.test.ts`) and one scripted e2e of two machines (`elsewhere-pool.test.ts`), with no real CLI sign-in.
+
+Assumed: a real CLI whose sign-in lapsed on a machine reports `account.signedOut` or `account.loginExpired` in that machine's launch block. If not (another code, or nothing until a launch fails): the machine takes a lane as before and the project pauses on it.
+
+To check, on the benches: sign the project's account out on one machine of two, press Start — the tasks run on the other, no pause; sign out on both — the pause names the machine; sign back in — the chain goes on after Resume. A row in `docs/verified/machines.md`.
+

@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import type { AccountHome } from '../account/homes.js'
+import { KeychainCredentials } from '../account/keychain.js'
 import { parseAuthStatus, type AccountStatus } from '../account/model.js'
 import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionMcp, type SessionStart } from '../agent/contract.js'
 import { execFailure } from '../agent/exec-failure.js'
@@ -20,7 +21,7 @@ import { rareEvents } from '../sessions/rare.js'
 import { TranscriptTail } from '../sessions/tail.js'
 import { withToolHint } from '../sessions/tool-hint.js'
 import type { TurnSpend } from '../state.js'
-import { CallTimeout, FolderCalls, QueueWait } from './calls.js'
+import { CallTimeout, FolderCalls, QueueWait, type Launch } from './calls.js'
 import { contextArgs } from './context.js'
 import { daemonReply } from './daemon-reply.js'
 import { keptResume } from './kept-job.js'
@@ -28,6 +29,7 @@ import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
 import { mentionPictures } from './pictures.js'
 import { daemonVersionOf, noDaemonIn } from './release.js'
+import { RENEW_ARGS, RenewFirst, usesOtherCredentials } from './renew-first.js'
 import { watchRenewal } from './renewal.js'
 import { descendantsOf, killLeftovers, leftoversAfterStop, sessionProcessAlive } from './tree.js'
 
@@ -92,6 +94,7 @@ export async function addMarketplace(env: NodeJS.ProcessEnv, dir: string, timeou
 
 export class ClaudeCli {
   private readonly listings = new FolderListings()
+  private readonly renewFirst = new RenewFirst(process.platform === 'darwin' ? new KeychainCredentials() : null)
 
   constructor(
     private readonly bin: () => string,
@@ -155,8 +158,17 @@ export class ClaudeCli {
   /** A short call that may renew the folder's sign-in: through `FolderCalls`, one at a time and never killed on a timeout. */
   private call(home: AccountHome, args: string[], cwd?: string, maxBuffer?: number, timeoutMs = this.timeoutMs, priority = false) {
     const settle = this.settle && (() => this.settle!(priority))
-    const around = (launch: (extra: string[]) => Promise<void>) => watchRenewal({ dir: home.dir, key: home.key, args, log: this.log, settle }, launch)
-    return this.calls.run(home.dir, this.bin(), args, { cwd, env: this.envOf(home), timeoutMs, maxBuffer, priority, around })
+    const env = this.envOf(home)
+    const watch = async (watched: string[], launch: (extra: string[]) => Promise<void>) => {
+      if (await usesOtherCredentials(home.dir, env)) return launch([])
+      return watchRenewal({ dir: home.dir, key: home.key, args: watched, log: this.log, settle }, launch)
+    }
+    const around = async (launch: Launch) => {
+      // Inside the folder's turn: the token may have become due while the listing waited for it.
+      if (args[0] === 'agents') await this.renewFirst.before(home.dir, env, () => watch(RENEW_ARGS, (extra) => launch(extra, RENEW_ARGS)))
+      await watch(args, launch)
+    }
+    return this.calls.run(home.dir, this.bin(), args, { cwd, env, timeoutMs, maxBuffer, priority, around })
   }
 
   async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
@@ -304,6 +316,8 @@ export class ClaudeCli {
     const override = env.CLAUDE_CONFIG_DIR
     const recovery = { binary, configDir: override ? (isAbsolute(override) ? override : resolve(cwd, override)) : null }
     try {
+      // A launch goes around the folder's queue, its renewal through it.
+      await this.renewFirst.before(home.dir, env, () => this.call(home, RENEW_ARGS, undefined, undefined, this.timeoutMs, true).catch(() => {}))
       return (await run(binary, await fittedArgs(binary, args, saved, cwd), { cwd, env, timeout: this.timeoutMs, windowsHide: true })).stdout
     } catch (error) {
       if (failure.code === 'claude.startFailed' || failure.code === 'claude.resumeFailed') {
