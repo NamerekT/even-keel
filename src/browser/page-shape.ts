@@ -81,6 +81,8 @@ export interface PageOf<Failure> {
   selection: string
   /** Why the address the person wrote did not open, or a tab the page opened was closed (`browser.popupFull`). */
   failed: Failure | null
+  /** The address, without parameters, whose mirror differs from the page even drawn anew (BTN-2483). */
+  inexact?: string
   picker: PagePicker | null
   /** The element lit up by `look`. */
   under: Box | null

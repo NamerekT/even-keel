@@ -2,6 +2,7 @@
  * A person's input into a live tab, and its reading as it came. The desktop app is built with this file (`desktop/`), so
  * nothing of the notices here: their types bring the whole service along.
  */
+import { lookOf, type Look } from './mirror-look.js'
 import { isPlaceId, marksOf, type PlaceMark } from './place.js'
 
 export type MouseButton = 'left' | 'middle' | 'right' | 'back' | 'forward'
@@ -50,6 +51,8 @@ export type TabInput =
   | { kind: 'marks'; marks: PlaceMark[] }
   /** Scrolls the page to a marked place. */
   | { kind: 'show'; id: string }
+  /** From a mirror after a press: what it shows, to be checked against the page. */
+  | { kind: 'check'; look: Look }
 
 export interface TouchPoint {
   id: number
@@ -93,7 +96,7 @@ const isPoint = (value: unknown): value is TouchPoint => {
 
 function inputOf(raw: unknown): TabInput | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks, on, start, end } = raw as Record<string, unknown>
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks, on, start, end, look } = raw as Record<string, unknown>
   if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
   if (mods !== undefined && !isNumber(mods)) return undefined
   if (on !== undefined && !isOn(on)) return undefined
@@ -117,6 +120,10 @@ function inputOf(raw: unknown): TabInput | undefined {
   if (kind === 'pick') return isShort(id) && (value === null || (typeof value === 'string' && value.length <= MAX_PICK)) ? { kind, id, value } : undefined
   if (kind === 'look') return at === null ? { kind, at } : isSpot(at) ? { kind, at: { x: at.x, y: at.y } } : undefined
   if (kind === 'show') return isPlaceId(id) ? { kind, id } : undefined
+  if (kind === 'check') {
+    const read = lookOf(look)
+    return read && { kind, look: read }
+  }
   if (kind === 'point') {
     if (!isPlaceId(id) || !isNumber(x) || !isNumber(y)) return undefined
     if (area === undefined) return { kind, id, x, y }

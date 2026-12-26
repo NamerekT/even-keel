@@ -3,7 +3,8 @@ import { promisify } from 'node:util'
 import { deflate } from 'node:zlib'
 import type { CDPSession, Page } from 'playwright-core'
 import { Hidden } from './hidden.js'
-import { BOXES, caretAt, fetched, fileOf, full, placeOf, recording, scrollTo, STOP, type Told } from './mirror-page.js'
+import type { Look } from './mirror-look.js'
+import { BOXES, caretAt, DOC, fetched, fileOf, full, LOOK, placeOf, recording, scrollTo, STOP, type Told } from './mirror-page.js'
 import { isAssetType, type MirrorBatch, type PageAsset, type PicturedBox } from './mirror-shape.js'
 import type { OnElement } from './tab-input.js'
 import { within } from './wait.js'
@@ -11,6 +12,8 @@ import { within } from './wait.js'
 /** A page that says nothing in this long is on its way to another one. */
 const ASK_MS = 1_000
 const FETCH_MS = 15_000
+/** A page too busy to say what it shows is not checked. */
+const LOOK_MS = 5_000
 /** A longer batch, characters or bytes on the way, is a page to be shown as a picture. */
 const MAX_CHARS = 64_000_000
 const MAX_BYTES = 7 * 1024 * 1024
@@ -81,6 +84,18 @@ export class Mirror {
   /** The page whole once more; `anew` — for everybody, not only for who joins. */
   async full(anew = false): Promise<void> {
     await this.run(full(anew)).catch(() => {})
+  }
+
+  /** What the check of the mirror sees of the page; `undefined` — it does not say. */
+  async look(): Promise<Look | undefined> {
+    const asked = this.cdp.send('Runtime.evaluate', { expression: LOOK, awaitPromise: true, returnByValue: true }).then(({ result }) => result.value as Look | undefined)
+    return within(asked.catch(() => undefined), LOOK_MS)
+  }
+
+  /** Tells the page whole again, for everybody; the id of its document then. */
+  async redraw(): Promise<string | undefined> {
+    await this.full(true)
+    return (await this.ask(DOC)) as string | undefined
   }
 
   async boxes(): Promise<PicturedBox[]> {
@@ -184,7 +199,7 @@ export class Mirror {
         const body = await packed(Buffer.from(JSON.stringify(clean)), { level: 4 })
         if (this.over) return
         if (body.length > MAX_BYTES) return this.fail()
-        await this.deps.batch({ ...head, body })
+        await this.deps.batch({ ...head, checks: true, body })
         if (this.behind && this.waiting.length === 0) await this.full(true)
       }
     } catch {

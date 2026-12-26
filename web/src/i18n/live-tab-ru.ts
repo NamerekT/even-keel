@@ -78,6 +78,8 @@ export const liveTabRu: typeof liveTabEn = {
   fromAppTip: 'Вкладка открыта в вашем приложении Even Keel на другом компьютере, с его входами на сайты.',
   checkAgain: 'Проверить ещё раз',
   showTabs: 'Показать открытые вкладки',
+  inexact: 'Зеркало показывает эту страницу неточно.',
+  inexactVideo: 'Показать видео',
   noEngine: 'На машине этой сессии ещё нет браузера.',
   engine: {
     offline: 'Последнее скачивание не удалось: с машины недоступен cdn.playwright.dev. Even Keel пробует снова каждые 10 минут.',

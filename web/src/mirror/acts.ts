@@ -18,6 +18,8 @@ interface Options {
   tell: (message: FromFrame) => void
   phone: () => boolean
   mac: () => boolean
+  /** The person has pressed something in the page. */
+  pressed: () => void
 }
 
 /** The person's mouse, fingers and keyboard in the mirrored page, as the input of the real one. */
@@ -142,6 +144,7 @@ export class Acts {
     this.button = undefined
     this.deps.drawn.held = false
     this.send({ kind: 'mouse', type: 'up', ...this.point(event, elementOf(event) ?? document), button: buttonOf(event.button), clicks: this.clicks, ...heldMods(event) })
+    this.deps.pressed()
   }
 
   /** Nothing happens here by a click: the page answers it. Only a label's field gets the keyboard at once. */
@@ -190,6 +193,7 @@ export class Acts {
     const at = { clientX: x, clientY: y }
     this.send({ kind: 'touch', type: 'start', points: [{ id: 0, ...this.point(at, target ?? document) }], ...this.on(at, target) })
     this.send({ kind: 'touch', type: 'end', points: [] })
+    this.deps.pressed()
     if (!isEditable(target)) return
     event.preventDefault()
     this.catcher.focus({ preventScroll: true })
@@ -246,6 +250,8 @@ export class Acts {
     if (down === undefined) return
     this.pressed.delete(event.code)
     this.send(keyUp(down))
+    // A button pressed by the keyboard.
+    if (event.code === 'Enter' || event.code === 'Space') this.deps.pressed()
   }
 
   private letGo(): void {

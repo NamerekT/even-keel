@@ -80,6 +80,7 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 - A tab the page opened past the limit of 8 is told in the same place as an address that did not open. **Show the open tabs** stands there while the strip lacks some of them, such as the agent's own: it adds them, so that there is something to close.
 - A date, time or colour field whose window opened in the page gets a card there with the same field: the calendar or the palette is the one of the person's own browser. It opens by itself where the browser allows it, otherwise by a press on the field.
 - The files the page gave stand in a row over the foot, the newest first.
+- **A mirror that stays unlike its page** (BTN-2483, [the check](../../browser/mirror.md#the-check-after-a-press-btn-2483)) gets a yellow line with **Show video** and ✕. Closed, it does not come back for that address until Even Keel's page is loaded anew.
 
 ## The states
 

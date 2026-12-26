@@ -83,6 +83,8 @@ export const liveTabEn = {
   fromAppTip: 'The tab stands in your Even Keel app on another computer, with the sign-ins of that app.',
   checkAgain: 'Check again',
   showTabs: 'Show the open tabs',
+  inexact: 'The mirror shows this page inaccurately.',
+  inexactVideo: 'Show video',
   noEngine: 'There is no browser on the machine of this session yet.',
   engine: {
     offline: 'The last download failed: the machine cannot reach cdn.playwright.dev. Even Keel tries again every 10 minutes.',

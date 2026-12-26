@@ -38,10 +38,14 @@ const PAUSE_MS = 700
 /** A menu or a tip opens under a still pointer this late. */
 const HOVER_MS = 300
 const LIMIT_MS = 30_000
+/** Long enough for the frame's own check after a press, and the one after its redraw. */
+const CHECK_MS = 6_000
+/** What `mirror-verify.ts` logs. */
+const CHECK_LINE = /the mirror (differs|still differs)|the redraw helped/
 /** So many differences of one step are told. */
 const MOST = 8
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { steps: { type: 'string', default: '12' }, jobs: { type: 'string', default: '4' }, out: { type: 'string', default: '.temp/mirror-check' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { steps: { type: 'string', default: '12' }, jobs: { type: 'string', default: '4' }, check: { type: 'boolean', default: false }, out: { type: 'string', default: '.temp/mirror-check' } } })
 const steps = Number(values.steps)
 const out = resolve(values.out)
 rmSync(out, { recursive: true, force: true })
@@ -120,6 +124,7 @@ async function press(sides: Sides, name: string, target: Target, seen: Set<strin
   await mouse.click(target.x, target.y)
   let done = 1
   if (target.kind === 'field') await keyboard.type('lamp', { delay: 30 })
+  if (values.check) await pause(CHECK_MS)
   await compared(sides, name, what)
   if (depth < 1 && sides.page.url() === url) {
     const inside = (await sides.targets()).filter((each) => !before.has(keyOf(each)) && !seen.has(keyOf(each)) && isSafe(each)).slice(0, 2)
@@ -171,18 +176,25 @@ async function explore(sides: Sides, name: string, url: string): Promise<void> {
   }
 }
 
+const checked: string[] = []
 const failures: string[] = []
 const waiting = [...chosen]
 /** One pair of browsers after another page of the list, beside the other pairs. */
 async function work(job: number): Promise<void> {
   let sides: Sides | undefined
+  let current = ''
   try {
     for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
       const [name, url] = next
       const began = Date.now()
       const had = all.length
       try {
-        sides ??= await Sides.start(join(out, `browser-${job}`))
+        sides ??= await Sides.start(join(out, `browser-${job}`), (line) => {
+          if (!values.check || !CHECK_LINE.test(line)) return
+          checked.push(line)
+          console.log(`${current} | check | ${line}`)
+        })
+        current = name
         await explore(sides, name, url)
       } catch (error) {
         failures.push(`${name}: ${(error as Error).message.split('\n')[0]}`)
@@ -204,6 +216,7 @@ writeFileSync(join(out, 'report.json'), JSON.stringify({ found, timings, failure
 console.log(`\n${found.length} causes, ${all.length} differences in ${looks} looks; ${early} more were gone at the third look`)
 for (const { kind, what, mirror, found: list } of found) console.log(`${String(list.length).padStart(4)} × ${kind} ${what}${mirror ? ` (${mirror})` : ''} — ${[...new Set(list.map((each) => each.site))].join(', ')}; ${list[0]!.shot ?? ''}`)
 for (const each of failures) console.log(`not finished: ${each}`)
+if (values.check) console.log(`the check after a press said ${checked.length} lines, ${checked.filter((each) => each.includes('still differs')).length} of them of a mirror the redraw did not help`)
 const largest = timings.toSorted((one, other) => other.items - one.items)[0]
 if (largest !== undefined) console.log(`the largest view: ${largest.site}, ${largest.items} elements, ${Math.round(largest.page)} ms in the page, ${Math.round(largest.mirror)} ms in the mirror`)
 process.exit(0)

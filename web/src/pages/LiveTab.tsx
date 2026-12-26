@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { FilesState, PageState, TabFrame as Frame, TabInput, TabVideo } from '../../../src/browser/live.js'
+import { bareAddress } from '../../../src/browser/mirror-look.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { agentTabs, useAgentTab } from '../desktop/agentTabs.js'
@@ -39,6 +40,8 @@ const ENGINE_MS = 5_000
 const COPIED_MS = 2_000
 /** The app tells of a tab it has got sooner than this. */
 const MOVED_MS = 5_000
+/** The pages whose line about an inexact mirror the person has closed: it does not come back to them. */
+const toldOff = new Set<string>()
 
 /** A page of the session's browser, live: a person sees it and drives it (BTN-2221, `docs/browser/live.md`). */
 export function LiveTab(props: TabViewProps) {
@@ -340,6 +343,9 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   /** A tab of the app with no page yet. */
   const blank = app !== null && (page === null || (page.url === '' && !page.loading))
   const picturing = { onInput: input, onKeys: setKeys, handle: pictureRef, mode, marks, under, onPick, onMark, onPoint, onMoved }
+  const [, closedLine] = useState(0)
+  /** The mirror of this page differs from it even drawn anew (BTN-2483). */
+  const inexact = mirrored && live && page?.inexact !== undefined && page.inexact === bareAddress(page.url) && !toldOff.has(page.inexact) ? page.inexact : null
   const consent = useConsentShown(host.chat, tab.ref)
   const asks = useTabAsks(host.chat, tab.ref)
   return (
@@ -390,6 +396,34 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
             )}
           </FoldPresence>
           <ConsentSpot owner={host.chat} shown={shows ? consent : null} onTab />
+          <FoldPresence>
+            {inexact !== null && !source && (
+              <Band
+                tone="warn"
+                className="live-tab__failed"
+                action={
+                  <>
+                    <button type="button" className="button button--small" onClick={() => onAsVideo(true)}>
+                      {words.inexactVideo}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={t.common.close}
+                      onClick={() => {
+                        toldOff.add(inexact)
+                        closedLine((now) => now + 1)
+                      }}
+                    >
+                      <CloseIcon />
+                    </button>
+                  </>
+                }
+              >
+                <span role="status">{words.inexact}</span>
+              </Band>
+            )}
+          </FoldPresence>
           <FoldPresence>
             {files?.ask != null && <FileAskCard key={files.ask.id} ask={files.ask} onGive={(chosen) => watch.current?.give(files.ask!.id, chosen) ?? Promise.resolve()} />}
           </FoldPresence>

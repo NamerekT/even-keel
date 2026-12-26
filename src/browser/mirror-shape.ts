@@ -45,6 +45,8 @@ export interface MirrorHead {
   height: number
   /** The page sees a dark system: the person's own browser may be of the other scheme. */
   dark: boolean
+  /** The machine takes a `check` of the mirror: an older one would take it for a key. */
+  checks?: boolean
 }
 
 export interface MirrorBatch extends MirrorHead {

@@ -485,6 +485,12 @@ A tab shown as video is captured and encoded by the session's own browser ([`liv
 
 **What to check:** open a page of the session's browser, press **Show as video**, scroll, press a button, type, turn the phone. The picture is sharp once the page stands still, whole to its edges, and a press shows at once. Then a page with a video on it for 10 minutes, and a captcha solved by hand. With the Windows service, look for 4625 in the security log after a start of the browser. **If it is wrong:** the picture is black, stands still or comes late: press **Show as video** once more for the mirror; the log says why where the capture failed.
 
+## The line about an inexact mirror, met by a person (BTN-2483)
+
+The check after a press ([`mirror.md`](../browser/mirror.md#the-check-after-a-press-btn-2483)) was seen in the built frame over a real Chromium and on public sites without a sign-in ([verified](../verified/page.md)). Not seen: the line in a running service beside a real session, a real phone, a site behind a sign-in, how often it comes there.
+
+**What to check:** use a session's tab as a mirror for some days. A line over a page that looks right is a false one, and so is a page that visibly flickers after a press for no reason. **If it is wrong:** close the line with ✕; the log of the machine with the browser names the elements that differed.
+
 ## Alt and a digit in a browser that keeps them (BTN-2528)
 
 `Alt+1`…`Alt+9` open the projects of [the rail](../web/rail.md) and `Alt+0` the start screen. Seen in Playwright's headless Chromium, which has no tabs of its own ([verified](../verified/page.md)). Not seen: a browser with a window. Chrome and Firefox on Linux switch their own tabs by Alt and a digit and may take the press before the page; on a Mac Option with a digit types a sign, and whether the page holds it back in a text field was not looked at in Safari.

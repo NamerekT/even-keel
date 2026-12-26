@@ -37,6 +37,8 @@ export class Person {
   label: string | null = null
   selection = ''
   failed: Notice | null = null
+  /** The address, without parameters, whose mirror differs from the page even drawn anew. */
+  inexact: string | null = null
   private readonly picking: Picker
   private readonly did = new Did()
   private readonly listeners = new Set<() => void>()
@@ -81,6 +83,12 @@ export class Person {
   private async unlessStays<T>(going: Promise<T>): Promise<T | typeof STAYS> {
     const stayed = new Promise<typeof STAYS>((resolve) => (this.stayed = resolve))
     return Promise.race([going, stayed]).finally(() => (this.stayed = undefined))
+  }
+
+  /** What a check of the mirror found of the page at this address. */
+  mirrored(address: string, exact: boolean): void {
+    if (!exact) this.set({ inexact: address })
+    else if (this.inexact === address) this.set({ inexact: null })
   }
 
   /** The page opened a tab past the limit, and it was closed. */
@@ -140,6 +148,7 @@ export class Person {
       case 'look':
       case 'point':
       case 'marks':
+      case 'check':
         return true
     }
   }
@@ -227,7 +236,7 @@ export class Person {
     return ((await within(frame.evaluate(code).catch(() => undefined), READ_MS)) as T | null | undefined) ?? undefined
   }
 
-  private set(change: Partial<Pick<Person, 'label' | 'selection' | 'failed'>>): void {
+  private set(change: Partial<Pick<Person, 'label' | 'selection' | 'failed' | 'inexact'>>): void {
     Object.assign(this, change)
     this.changed()
   }

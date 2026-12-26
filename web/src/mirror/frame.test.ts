@@ -7,7 +7,7 @@ import { type Browser, type Frame, type Locator, type Page } from 'playwright-co
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
 import { Browsers, type Caller } from '../../../src/browser/host.js'
-import type { TabChannel, TabInput } from '../../../src/browser/live.js'
+import type { PageState, TabChannel, TabInput } from '../../../src/browser/live.js'
 import { TAB_ASSET, type MirrorBatch } from '../../../src/browser/mirror-shape.js'
 import { securePage } from '../../../src/server-security.js'
 import { buildMirrorFrame } from '../../mirror-frame.plugin.js'
@@ -72,6 +72,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   let seen: string[]
   let drive: ServerResponse | undefined
   let assets: string[]
+  let logged: string[]
+  let states: PageState[]
   let said: FromFrame[]
   /** The batches do not reach the frame, as over a slow line. */
   let hold: boolean
@@ -126,11 +128,13 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     dir = mkdtempSync(join(tmpdir(), 'even-keel-frame-'))
     seen = []
     assets = []
+    logged = []
+    states = []
     said = []
     hold = false
     kept = []
     browsers = new Browsers({
-      ...ALL_FREE, dir, env: () => process.env, live: () => new Set(['ABC-1']), log: () => {}, onChange: () => {},
+      ...ALL_FREE, dir, env: () => process.env, live: () => new Set(['ABC-1']), log: (line) => void logged.push(line), onChange: () => {},
       engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
     await browsers.open(ONE, 'main', real.origin)
@@ -159,7 +163,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await drawn
     }
     const mirror = async (batch: MirrorBatch | null) => (hold ? void kept.push(batch!) : draw(batch!))
-    channel = await browsers.watch(ONE, 'main', { frame: async () => {}, mirror, files: () => {}, page: () => {}, place: () => {}, ended: () => {} }, { picture: false, mirror: true })
+    channel = await browsers.watch(ONE, 'main', { frame: async () => {}, mirror, files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Shop'), 5_000)
   }, 40_000)
   afterEach(async () => {
@@ -240,6 +244,48 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(() => expect(drawnWidths.at(-1)?.late).toBeDefined(), 5_000)
     expect(drawnWidths.some((each) => each.both !== undefined)).toBe(true)
     expect(seenWrong()).toEqual([])
+  })
+
+  describe('checks itself after a press', () => {
+    const differed = () => logged.filter((line) => /mirror (differs|still differs)|redraw helped/.test(line))
+    const checks = () => inputs().filter((each) => each.kind === 'check')
+    /** A block large enough to be told of, and a press beside it. */
+    const press = async () => {
+      run(`document.querySelector('#one').style.cssText = 'width:600px;height:300px'`)
+      await vi.waitFor(async () => expect((await inner().locator('#one').boundingBox())!.width).toBe(600), 5_000)
+      await page.mouse.click(700, 500)
+    }
+    const hide = () => inner().evaluate(`document.querySelector('#one').style.visibility = 'hidden'`)
+
+    it('finds nothing in a page drawn as it is', async () => {
+      await press()
+      await vi.waitFor(() => expect(checks()).toHaveLength(1), 10_000)
+      // The machine's two looks.
+      await page.waitForTimeout(1_500)
+      expect(differed()).toEqual([])
+      expect(states.at(-1)?.inexact).toBeUndefined()
+    })
+
+    it('draws the page anew when an element is lost, and says nothing more when that helped', async () => {
+      await press()
+      await hide()
+      await vi.waitFor(() => expect(differed()).toHaveLength(2), 15_000)
+      expect(differed()[0]).toContain(`differs at ${real.origin}/: button on top at`)
+      expect(differed()[1]).toContain('the redraw helped')
+      expect(states.at(-1)?.inexact).toBeUndefined()
+    })
+
+    it('says the mirror is inexact when drawing anew does not help', async () => {
+      const plain = draw
+      draw = async (batch) => {
+        await plain(batch)
+        if (batch.full) await hide()
+      }
+      await press()
+      await hide()
+      await vi.waitFor(() => expect(states.at(-1)?.inexact).toBe(`${real.origin}/`), 15_000)
+      expect(differed().at(-1)).toContain('still differs after a redraw')
+    })
   })
 
   it('has no way to the page around it', async () => {

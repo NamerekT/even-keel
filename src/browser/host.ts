@@ -428,7 +428,8 @@ export class Browsers {
     }
     try {
       const paint = (dark: boolean) => this.paint(caller.project, browser, tab, dark)
-      const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
+      const verify = { log: (line: string) => this.deps.log(`browser: ${caller.project}: ${browser.hidden.scrub(line)}`), exact: (address: string, exact: boolean) => tab.person.mirrored(address, exact) }
+      const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { verify, hidden: browser.hidden, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.onResized(() => channel.resized()))

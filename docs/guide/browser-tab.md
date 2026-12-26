@@ -43,6 +43,8 @@ Over the page are its address, back, forward, reload and **Open in your browser*
 
 The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
 
+After you press something, Even Keel also compares what you see with the real page. If they still differ after the page is drawn anew, a line over it says so and offers **Show video**. Close it, and it does not come back for that page.
+
 To see every site as video from the start, choose **Video** in **Settings** → **Interface** → **Show tabs as**. A choice made at a tab goes before it.
 
 Video needs a page of Even Keel opened over `https://`, or on the machine itself. Over plain `http://` from another device, and in a browser that shows no such video, you get pictures one after another instead: less sharp, and more to download.

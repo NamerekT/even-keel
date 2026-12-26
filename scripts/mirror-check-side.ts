@@ -47,7 +47,7 @@ export class Sides {
     private readonly closeAll: () => Promise<void>,
   ) {}
 
-  static async start(dir: string): Promise<Sides> {
+  static async start(dir: string, log: (line: string) => void = () => {}): Promise<Sides> {
     const engine = testEngine()
     if (engine === undefined) throw new Error('no Chromium: npx playwright-core install chromium --no-shell')
     const script = await buildMirrorFrame(null)
@@ -70,7 +70,7 @@ export class Sides {
       dir,
       env: () => process.env,
       live: () => new Set([ONE.task!]),
-      log: () => {},
+      log,
       onChange: () => {},
       engine: { ready: async () => engine, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
       // As `Launcher` does it, for the real page to be asked beside its mirror.

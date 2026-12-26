@@ -73,6 +73,23 @@ What a password field holds never reaches the person's browser: the recorder mas
 
 The library lists every neighbour of each text it adds, so 600 rewritten words took it 100 ms. `quickTexts` (`web/mirror-frame.plugin.ts`) replaces that line as the frame is built, and the same words take 17 ms. A version of the library without the line stops the build: look then whether the slow way is still there.
 
+## The check after a press (BTN-2483)
+
+The mirror will always have bugs, and a person who meets one blames the site. So after a press the mirror is compared with its page.
+
+1. The frame waits until the page has been still for 1 s (6 s at most after the press), then looks at the mirror twice, 0.7 s apart, and sends the result as input `check` (`web/src/mirror/checker.ts`, `look.ts`). A `check` does not take the tab from the agent. A machine older than the check never gets one (`MirrorHead.checks`).
+2. The machine looks at the page the same way (`mirror-look-page.ts`, `mirror-verify.ts`). Looks of different documents or sizes are not compared.
+3. A difference tells the page whole again for everybody; the frame checks the new document once more.
+4. Still different: `PageState.inexact` carries the address, and the tab shows a line with **Show video** ([live-tab.md](../web/session-panel/live-tab.md#over-the-picture-and-under-it)). The view does not switch by itself.
+
+**What is compared** (`mirror-look.ts`): the elements of the top layer, and the element on top at the points of a 40 px grid. Only an element on top at two points or more of the page and at none of the mirror counts, and only past 1% of the points. Whatever differs between the two looks of one side is moving and is left out.
+
+**The log** of the machine that has the browser gets every difference and every redraw that helped: the address without its parameters, each element's tag and what it stands in (shadow root, frame), the points or the layer. Never the page's text or what was typed.
+
+**The time**, 2026-12-26, headless Chromium on the Linux server, one look of the page: 10,000 elements — slices of at most 29 ms, 100 to 180 ms of work; 50,000 elements — 61 ms, about 800 ms; a shop of 3,200 elements — 15 ms, 300 to 380 ms. It is counted in slices of 8 ms; only the walk for the top layer is not cut. The mirror's side is the same walk over the same elements, and each side looks twice.
+
+`npm run mirror-check -- sites --check` waits for this check after each press and prints its lines.
+
 ## Measured
 
 2026-12-24, a Linux server, headless Chromium on both sides without a network between them, a long page, the mean of two runs. A press is 20 clicks, from the button down to the change in the person's browser, the median; single presses went from 20 to 280 ms.

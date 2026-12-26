@@ -1,6 +1,7 @@
 /** The script of the mirror's frame (`page.ts`, BTN-2369, `docs/browser/mirror.md`): draws a session's tab and gives back what the person does in it. */
 import { TAB_ASSET } from '../../../src/browser/mirror-shape.js'
 import { Acts } from './acts.js'
+import { Checker } from './checker.js'
 import { Drawn } from './drawn.js'
 import type { FromFrame, ToFrame } from './messages.js'
 import type { Recorded } from './rewrite.js'
@@ -15,10 +16,14 @@ let mac = false
 const root = document.createElement('div')
 document.body.append(root)
 const drawn = new Drawn(root, {
-  scrolled: ({ id, x, y }) => tell({ t: 'input', input: { kind: 'scroll', id, x, y } }),
+  scrolled: ({ id, x, y }) => {
+    checker.scrolled()
+    tell({ t: 'input', input: { kind: 'scroll', id, x, y } })
+  },
   written: (document) => acts.wire(document),
 })
-const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac })
+const checker = new Checker(drawn, tell)
+const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac, pressed: () => checker.pressed() })
 /** For `scripts/mirror-check.ts`: the page's own handle of this name gives the same ids. */
 Object.assign(window, { [Symbol.for('even-keel.mirror')]: { idOf: (node: Node) => drawn.mirror.getId(node), nodeOf: (id: number) => drawn.mirror.getNode(id), document: () => drawn.document } })
 
@@ -36,6 +41,7 @@ async function take(message: ToFrame): Promise<void> {
       const { dark } = message.head
       const events = await read(message.body)
       drawn.apply(message.head, events, (url) => `${origin}${TAB_ASSET}?${new URLSearchParams({ k: assets, d: dark ? '1' : '0', u: url })}`)
+      checker.applied(message.head)
     }
     tell({ t: 'done', n: message.n })
   } catch (error) {

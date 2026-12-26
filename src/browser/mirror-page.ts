@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { CARET, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
+import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
 import { STYLES } from './mirror-styles.js'
 
@@ -430,8 +431,11 @@ export const recording = (name: string): string => `(() => {
     })
     look()
   }
+  ${LOOK_SCRIPT}
   window[KEY] = {
     boxes,
+    look: lookAt,
+    doc: () => doc,
     /** For \`scripts/mirror-check.ts\`: the frame's own handle of this name gives the same ids. */
     idOf: (node) => mirror.getId(node),
     nodeOf: (id) => mirror.getNode(id),
@@ -491,6 +495,8 @@ export const recording = (name: string): string => `(() => {
 
 const call = (what: string): string => `${HANDLE}?.${what}`
 
+export const LOOK = call('look()')
+export const DOC = call('doc()')
 export const BOXES = call('boxes()')
 export const STOP = call('stop()')
 export const full = (anew: boolean): string => call(`full(${anew})`)

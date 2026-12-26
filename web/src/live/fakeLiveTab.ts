@@ -78,6 +78,7 @@ const PAGES: Record<string, Partial<PageState>> = {
   empty: EMPTY,
   popups: {},
   popupFull: { failed: FULL },
+  inexact: { inexact: `${SITE}/cart` },
 }
 const OVER: Record<string, Notice> = {
   closed: notice('browser.tabClosed', { name: 'main' }),
@@ -149,7 +150,8 @@ const asked = new Map<string, string>()
 /** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
-  tabWays.mirrors = false
+  // Only the line over an inexact mirror needs one; nothing is drawn in it here.
+  tabWays.mirrors = mode === 'inexact'
   if (english) word = withEnglishContent
   openTabs = TABS[mode]?.() ?? []
   tabWays.close = async (_session, name) => {

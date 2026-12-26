@@ -11,9 +11,9 @@ import { BUTTON_BITS, type MouseButton, type TabInput } from './tab-input.js'
 export { PICKED_FIELDS, type OpenTab, type PagePicker, type PickOption, type SavedFile, type TabCursor } from './page-shape.js'
 export { GOES, inputsOf, MAX_BATCH, MAX_LABEL, MAX_PICK, MAX_TEXT, type MouseButton, type OnElement, type TabInput, type TouchPoint } from './tab-input.js'
 
-const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks'])
+const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks', 'check'])
 
-/** Whether an input takes the tab over from the agent: a mouse that only moves, a new size, a name and pointing at a place do not. */
+/** Whether an input takes the tab over from the agent: a mouse that only moves, a new size, a name, pointing at a place and a check of the mirror do not. */
 export const takesOver = (input: TabInput): boolean => !QUIET.has(input.kind) && !(input.kind === 'mouse' && input.type === 'move')
 
 /** Whether an input only lets go of what an earlier one pressed: it starts nothing new. */

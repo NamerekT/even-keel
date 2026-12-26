@@ -519,6 +519,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 580 | [The real git.exe in a running service on Windows](unverified/platforms.md#the-real-gitexe-in-a-running-service-on-windows-btn-2546) | every Windows install with Git for Windows | a git action of the service fails where a terminal's works, or the starts still come in pairs | — |
 | 581 | [The video of a tab of the desktop app in the installed app](unverified/page.md#the-video-of-a-tab-of-the-desktop-app-in-the-installed-app-btn-2542) | anyone who looks from a phone or a browser at a session's tab that stands in their desktop app | the picture is black or stands still, or the tab in the app's window is laid out wrong; ask the session to open the page on its machine | — |
 | 582 | [Components a real session makes](unverified/trackers.md#components-a-real-session-makes-btn-2514) | anyone on the built-in tracker, whose sessions may create components by default | tasks stay without a component or near-duplicates gather; turn the switch off and delete the spare ones | — |
+| 583 | [The line about an inexact mirror, met by a person](unverified/page.md#the-line-about-an-inexact-mirror-met-by-a-person-btn-2483) | anyone who uses a session's tab as a mirror | a line stands over a page that looks right, or the page flickers after a press; close it with ✕ | — |
 
 ### Waiting for the event / not checked by choice
 

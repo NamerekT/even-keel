@@ -7,6 +7,7 @@ import { PICTURE, type Cast, type PageAsset } from './mirror-shape.js'
 import { Held, queueInput, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
 import { shortcutOf } from './shortcut.js'
 import { isShot, onShots } from './shots.js'
+import { Verify, type VerifyDeps } from './mirror-verify.js'
 import { Video } from './video.js'
 import { within } from './wait.js'
 
@@ -63,15 +64,17 @@ export interface WatchOptions {
   capture?: Capture
   /** Gives the page the theme of who looks at it (`Cast.dark`), before anything is taken of it. */
   paint?: (dark: boolean) => Promise<void>
+  /** Where a check of the mirror tells what it found; without it none is made. */
+  verify?: Pick<VerifyDeps, 'log' | 'exact'>
 }
 
 /**
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint, capture }: WatchOptions = {}): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint, capture, verify }: WatchOptions = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint, capture)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint, capture, verify)
   try {
     await watched.start(cast)
   } catch (error) {
@@ -95,6 +98,7 @@ class WatchedPage implements PageChannel {
   /** `shown` — it goes, and pictures are not needed beside it; `resting` — the page stands still and the watchman is on its way; `asleep`. */
   private film: 'none' | 'opening' | 'shown' | 'resting' | 'asleep' | 'failed' = 'none'
   private mirror: Mirror | undefined
+  private readonly verify: Verify | undefined
   /** The parts move fast. */
   private busy = false
   private counted: number[] = []
@@ -124,7 +128,9 @@ class WatchedPage implements PageChannel {
     private readonly sizeOf: WatchOptions['sizeOf'],
     private readonly paint: WatchOptions['paint'],
     private readonly capture: Capture | undefined,
+    verify: WatchOptions['verify'],
   ) {
+    this.verify = verify && new Verify({ ...verify, url: () => page.url(), look: async () => this.mirror?.look(), redraw: async () => this.mirror?.redraw() })
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
     this.noShots = onShots(page, (taking) => {
@@ -364,7 +370,7 @@ class WatchedPage implements PageChannel {
 
   input(batch: readonly TabInput[]): void {
     if (this.closed) return
-    this.touched()
+    if (batch.some(({ kind }) => kind !== 'check')) this.touched()
     for (const input of batch) queueInput(this.queue, input)
     if (this.queue.length > MAX_QUEUE) return this.end(notice('browser.stuck', { name: this.name }))
     this.typing ??= this.type().finally(() => (this.typing = undefined))
@@ -424,6 +430,11 @@ class WatchedPage implements PageChannel {
 
   private async type(): Promise<void> {
     for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
+      // Beside the queue: it takes a second, and the hand does not wait for it.
+      if (next.kind === 'check') {
+        void this.verify?.check(next.look).catch(() => {})
+        continue
+      }
       let timer: NodeJS.Timeout | undefined
       const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, INPUT_MS)))
       const work = async () => {
@@ -455,7 +466,7 @@ class WatchedPage implements PageChannel {
   private async dispatch(input: TabInput): Promise<void> {
     this.held.note(input)
     if (input.kind === 'go' || input.kind === 'url' || input.kind === 'name' || input.kind === 'pick') return
-    if (input.kind === 'look' || input.kind === 'point' || input.kind === 'marks' || input.kind === 'show') return
+    if (input.kind === 'look' || input.kind === 'point' || input.kind === 'marks' || input.kind === 'show' || input.kind === 'check') return
     if (input.kind === 'size') return this.resize({ width: input.width, height: input.height })
     if (input.kind === 'scroll') return this.mirror?.scroll(input)
     if (input.kind === 'caret') return this.mirror?.caret(input)
