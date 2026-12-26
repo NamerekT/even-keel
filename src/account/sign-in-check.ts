@@ -35,6 +35,26 @@ export function otherSignIn(expected: SignInIdentity, status: AccountStatus): No
   return notice('account.otherSignIn', { expected: shown(expected), got: shown(got) })
 }
 
+/**
+ * What tells a folder's account from another: the agent's own id of it where the folder's files name one (claude.ai's
+ * `accountUuid`), the organization or ChatGPT workspace signed in to, and the e-mail.
+ */
+export interface AccountMark {
+  email: string | null
+  id?: string
+  org?: string
+}
+
+/**
+ * Whether a sign-in is of the account a folder is (BTN-2567): by the id when both name one, else by the e-mail; another
+ * organization of the same person is another account, with limits of its own.
+ */
+export function sameAccountMark(folder: AccountMark, signed: AccountMark): boolean {
+  if (folder.org !== undefined && signed.org !== undefined && folder.org !== signed.org) return false
+  if (folder.id !== undefined && signed.id !== undefined) return folder.id === signed.id
+  return folder.email !== null && folder.email.includes('@') && folder.email.toLowerCase() === signed.email?.toLowerCase()
+}
+
 /** A sign-in file as it was: its text, `undefined` — there was none. */
 interface FileCopy {
   file: string

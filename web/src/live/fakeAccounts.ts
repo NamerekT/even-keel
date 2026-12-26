@@ -391,6 +391,10 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
     const error = notice('account.secondFree', { account: 'john.doe@example.com' })
     return { ...signedIn, login: { ...FAKE_DEVICE_LOGIN, deviceCode: null, output, error }, loginBlock: null }
   }
+  if (mode === 'alreadyAdded') {
+    const error = notice('account.alreadyAdded', { account: 'john.doe@example.com' })
+    return { ...signedIn, login: { ...FAKE_LOGIN, output: 'Login successful.', error }, loginBlock: null }
+  }
   if (mode === 'unknown') return { ...signedIn, accounts: [{ ...global, status: null, error: textNotice('claude: auth status timed out') }, work] }
   if (mode === 'outdated') {
     const old = { ...limits, sevenDay: { ...limits.sevenDay!, usedPercentage: 45 }, updatedAt: ago(17 * 60), source: 'statusline' as const }

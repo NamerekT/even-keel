@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, legacyAdd, loginRow, onToken, placeOf, planRefused, retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
+import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, legacyAdd, loginRow, onToken, placeOf, accountRefused,retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
@@ -217,12 +217,13 @@ describe('retryBody', () => {
   })
 })
 
-describe('planRefused', () => {
-  it('tells a sign-in refused for its plan after the CLI signed in from a failed one', () => {
-    expect(planRefused(login({ agent: 'codex', error: notice('account.secondFree', { account: 'john@example.com' }) }))).toBe(true)
-    expect(planRefused(login({ agent: 'codex', error: notice('account.sameFree', { account: 'john@example.com' }) }))).toBe(true)
-    expect(planRefused(login({ error: notice('login.timeout', { minutes: 5 }) }))).toBe(false)
-    expect(planRefused(login())).toBe(false)
+describe('accountRefused', () => {
+  it('tells a sign-in refused for its account after the CLI signed in from a failed one', () => {
+    expect(accountRefused(login({ agent: 'codex', error: notice('account.secondFree', { account: 'john@example.com' }) }))).toBe(true)
+    expect(accountRefused(login({ agent: 'codex', error: notice('account.sameFree', { account: 'john@example.com' }) }))).toBe(true)
+    expect(accountRefused(login({ error: notice('account.alreadyAdded', { account: 'john@example.com' }) }))).toBe(true)
+    expect(accountRefused(login({ error: notice('login.timeout', { minutes: 5 }) }))).toBe(false)
+    expect(accountRefused(login())).toBe(false)
   })
 })
 
