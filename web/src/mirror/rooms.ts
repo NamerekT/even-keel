@@ -1,0 +1,93 @@
+import type { Room } from '../../../src/browser/mirror-shape.js'
+import { isElement } from './dom.js'
+
+/** On the root of a document whose bar this browser itself keeps a room for. */
+const MARK = 'data-even-keel-room'
+const WIDTH = '--even-keel-room'
+const COLOR = '--even-keel-room-color'
+const BAR = `[${MARK}]::-webkit-scrollbar`
+
+/** Headless Chromium draws no scroll bars, and one here would make the page narrower. */
+export const BAR_RULES = [
+  `:not([${MARK}]) { scrollbar-width: none !important; }`,
+  `:not([${MARK}])::-webkit-scrollbar { display: none !important; }`,
+  `[${MARK}] { scrollbar-width: auto !important; scrollbar-color: auto !important; }`,
+  `${BAR} { display: block !important; width: var(${WIDTH}) !important; height: 0 !important; background: var(${COLOR}) !important; }`,
+  ...['-track', '-track-piece', '-thumb', '-button', '-corner'].map((part) => `${BAR}${part} { visibility: hidden !important; }`),
+]
+
+/** Whether this browser keeps a room of the width we say: Safari and Firefox do not. */
+function keepsRoom(): boolean {
+  const probe = document.createElement('div')
+  probe.setAttribute(MARK, '')
+  probe.style.cssText = `position:absolute;visibility:hidden;width:50px;height:50px;overflow:hidden;scrollbar-gutter:stable;${WIDTH}:7px`
+  const style = document.createElement('style')
+  style.textContent = `${BAR} { width: var(${WIDTH}) }`
+  document.body.append(style, probe)
+  const { clientWidth } = probe
+  style.remove()
+  probe.remove()
+  return clientWidth === 43
+}
+
+/** What the page paints the room with: the colour of the whole document. */
+function colorOf({ documentElement, body }: Document): string {
+  const colors = [documentElement, body].map((each: HTMLElement | null) => (each === null ? '' : getComputedStyle(each).backgroundColor))
+  return colors.find((each) => each !== '' && each !== 'rgba(0, 0, 0, 0)') ?? 'Canvas'
+}
+
+/** Gives the elements of the mirror the room the page keeps for their scroll bars, whatever this browser does of itself. */
+export class Rooms {
+  private readonly all = new Map<number, Room>()
+  private readonly given = new WeakMap<Element, { room: Room; animations: Animation[] }>()
+  private keeps: boolean | undefined
+
+  constructor(private readonly nodeOf: (id: number) => Node | null) {}
+
+  clear(): void {
+    this.all.clear()
+  }
+
+  set(room: Room): void {
+    this.all.set(room.id, room)
+  }
+
+  /** After each batch: an element may have been drawn anew, and its attributes written over. */
+  fit(): void {
+    for (const [id, room] of this.all) {
+      const node = this.nodeOf(id)
+      if (!isElement(node)) this.all.delete(id)
+      else this.give(node as HTMLElement, room)
+    }
+  }
+
+  private give(node: HTMLElement, room: Room): void {
+    const { left, right } = room
+    // The root's own room narrows what is fixed to the view too, and a padding would not.
+    if (node === node.ownerDocument.documentElement && (this.keeps ??= keepsRoom())) {
+      node.toggleAttribute(MARK, left + right > 0)
+      if (left + right === 0) return
+      const own = { [WIDTH]: `${/both/.test(getComputedStyle(node).scrollbarGutter) ? left : left + right}px`, [COLOR]: colorOf(node.ownerDocument) }
+      for (const [name, value] of Object.entries(own)) if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value)
+      return
+    }
+    const given = this.given.get(node)
+    if (given?.room === room) return
+    for (const each of given?.animations ?? []) each.cancel()
+    this.given.set(node, { room, animations: [...pad(node, room)] })
+  }
+}
+
+/** Animations that are over from the start: they leave the page's own styles as they are, reach into a shadow root and add to a padding of any unit. */
+function* pad(node: HTMLElement, { left, right, width }: Room): Generator<Animation> {
+  const timing = { duration: 0, fill: 'forwards' } as const
+  if (left + right > 0) {
+    // Our rules do not reach into a shadow root, where this browser would keep its own room beside this one.
+    yield node.animate({ scrollbarWidth: 'none' }, timing)
+    yield node.animate({ paddingLeft: `${left}px`, paddingRight: `${right}px` }, { ...timing, composite: 'add' })
+  }
+  if (width === undefined) return
+  const style = getComputedStyle(node)
+  const edges = style.boxSizing === 'border-box' ? [] : [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]
+  yield node.animate({ width: `${edges.reduce((rest, each) => rest - parseFloat(each), width)}px` }, timing)
+}

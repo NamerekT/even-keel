@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { CARET, FOCUS, POPOVER } from './mirror-shape.js'
+import { CARET, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
+import { ROOMS } from './mirror-rooms.js'
 import { STYLES } from './mirror-styles.js'
 
 /** One message of the page carries no more of a batch than this, characters: a longer one would end the browser. */
@@ -48,6 +49,10 @@ export const recording = (name: string): string => `(() => {
   let whole = null
   let waits = false
   let pictures = false
+  /** The page's styles name \`scrollbar-gutter\`: until then no element is asked for it. */
+  let gutters = false
+  /** Something has changed since the elements were asked last. */
+  let stale = false
   const secret = new Set()
   const MARK = Symbol.for('even-keel.password')
   const isSecret = (each) => each && each.localName === 'input' && (each.type === 'password' || each[MARK] || /current-password|new-password|one-time-code/.test(each.getAttribute('autocomplete') || ''))
@@ -64,6 +69,7 @@ export const recording = (name: string): string => `(() => {
   }
   const post = (batch) => {
     const text = stringify({ ...batch, pictures })
+    if (!gutters && text.includes('scrollbar-gutter')) gutters = stale = true
     for (let at = 0; ; ) {
       let end = Math.min(at + ${PIECE}, text.length)
       if (end < text.length && /[\\uD800-\\uDBFF]/.test(text[end - 1])) end--
@@ -140,6 +146,7 @@ export const recording = (name: string): string => `(() => {
     shown.set(node, attributes.src)
   }
   ${STYLES}
+  ${ROOMS}
   /** The text of each style file asked for; \`null\` — there is none. */
   const files = new Map()
   /** The styles of the batches that wait, with their sources. */
@@ -194,6 +201,7 @@ export const recording = (name: string): string => `(() => {
     if (node.attributes) {
       picture(mirror.getNode(node.id), node.attributes, true)
       styled(mirror.getNode(node.id), node.attributes)
+      measured(mirror.getNode(node.id))
     }
     if (node.childNodes) for (const each of node.childNodes) walk(each)
   }
@@ -226,11 +234,15 @@ export const recording = (name: string): string => `(() => {
     if (event.type === 2) {
       roots.clear()
       worn = new WeakMap()
+      sizes.disconnect()
+      rooms.clear()
       walk(event.data.node)
       const snapshot = [...(whole || []), event]
       whole = null
       tell(true, snapshot)
       for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
+      if (gutters) search()
+      for (const each of [...rooms.keys()]) room(each)
       // The mirror has forgotten both with the old document, and a field that has the focus already tells of none.
       stood = ''
       focused = 0
@@ -249,6 +261,7 @@ export const recording = (name: string): string => `(() => {
       const root = node && (node.shadowRoot || node)
       if (root && root.adoptedStyleSheets) worn.set(root, [...root.adoptedStyleSheets])
     }
+    if (event.type === 3 && CHANGES_STYLE.has(event.data.source)) stale = true
     events.push(event)
     if (!waits) {
       waits = true
@@ -383,6 +396,7 @@ export const recording = (name: string): string => `(() => {
     look()
     for (const root of roots) if (!root.isConnected || !(root.ownerDocument || root).defaultView) roots.delete(root)
     styles(roots)
+    if (gutters && stale) search()
   }, 500)
   // One made in an element that stands here already, and still empty, is told of by nothing.
   const { attachShadow } = Element.prototype
@@ -464,6 +478,7 @@ export const recording = (name: string): string => `(() => {
       removeEventListener('focusin', focus, true)
       removeEventListener('focusout', left, true)
       gone.abort()
+      sizes.disconnect()
       document.removeEventListener('load', loaded, true)
       removeEventListener('toggle', popover, true)
       if (stop) stop()

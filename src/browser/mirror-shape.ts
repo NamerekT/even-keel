@@ -54,11 +54,21 @@ export interface PageAsset {
 export const CARET = 'even-keel.caret'
 export const FOCUS = 'even-keel.focus'
 export const POPOVER = 'even-keel.popover'
+export const ROOM = 'even-keel.room'
 
 /** A popover opened or closed: its markup is the same either way. */
 export interface Popover {
   id: number
   open: boolean
+}
+
+/** What an element keeps free for its scroll bars, CSS pixels: the page's browser draws none, and the person's may keep another room or none. */
+export interface Room {
+  id: number
+  left: number
+  right: number
+  /** The element's whole width, where the person's browser would come to another one by itself. */
+  width?: number
 }
 
 /** Where the caret of a text field stands. */

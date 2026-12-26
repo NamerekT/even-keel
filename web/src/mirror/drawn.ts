@@ -1,7 +1,8 @@
 import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
-import { CARET, FOCUS, POPOVER, type Caret, type MirrorHead, type Popover } from '../../../src/browser/mirror-shape.js'
+import { CARET, FOCUS, POPOVER, ROOM, type Caret, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
 import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
+import { BAR_RULES, Rooms } from './rooms.js'
 import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Attributes, type Recorded, type Written } from './rewrite.js'
 
 /** The page tells back every scroll the person made here: the echo would pull it to where it was a moment ago. */
@@ -12,8 +13,7 @@ const TYPED_MS = 700
 const UNHEARD_MS = 5_000
 /** A press takes the focus here at once, and the page's own answer comes later. */
 const PRESS_MS = 500
-/** Headless Chromium draws no scroll bars, and one here would make the page narrower. */
-const RULES = ['* { scrollbar-width: none !important; }', '::-webkit-scrollbar { display: none !important; }', 'html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }']
+const RULES = [...BAR_RULES, 'html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }']
 
 type Cast = ReturnType<Replayer['getMirror']>
 /** What the library keeps to itself and the mirror needs. */
@@ -59,6 +59,7 @@ export class Drawn {
   private readonly notes = new WeakSet<object>()
   /** The dialogs the event at hand tells open, and whether they are modal. */
   private readonly dialogs = new Map<number, boolean>()
+  private readonly rooms: Rooms
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
 
   constructor(
@@ -80,6 +81,7 @@ export class Drawn {
     })
     this.replayer.enableInteract()
     this.mirror = this.replayer.getMirror()
+    this.rooms = new Rooms((id) => this.mirror.getNode(id))
     this.insides = this.replayer as unknown as Insides
     // The library parses every style to act a hover out; here the person's own pointer hovers.
     this.insides.cache = { stylesWithHoverClass: { get: (css) => css, set: () => {} } }
@@ -98,7 +100,7 @@ export class Drawn {
     if (full) {
       const tag = (node: Node | null | undefined) => (isElement(node) ? node.localName : undefined)
       this.rewrite = rewriter({ dark, assetOf, tagOf: (id) => tag(this.mirror.getNode(id)), parentOf: (id) => tag(this.mirror.getNode(id)?.parentNode) })
-      for (const kept of [this.places, this.scrolledAt]) kept.clear()
+      for (const kept of [this.places, this.scrolledAt, this.rooms]) kept.clear()
       this.focused = 0
       this.stands = undefined
     }
@@ -116,6 +118,7 @@ export class Drawn {
     if (!this.stood && this.stands !== undefined) this.caret(this.stands)
     this.stood = true
     if (documents) this.documents()
+    this.rooms.fit()
     // A frame of the page that held the keyboard takes it away with itself.
     if (had && !document.hasFocus()) window.focus()
     this.settle()
@@ -218,13 +221,14 @@ export class Drawn {
   private take(event: Recorded): boolean {
     const { type, data } = event
     if (type === OWN) {
-      const { tag, payload } = data as unknown as { tag: string; payload: Caret & Popover }
+      const { tag, payload } = data as unknown as { tag: string; payload: Caret & Popover & Room }
       if (tag === FOCUS) this.focused = payload.id
       else if (tag === CARET) {
         this.stands = payload
         this.stood = false
       }
       else if (tag === POPOVER) this.popover(payload)
+      else if (tag === ROOM) this.rooms.set(payload)
       return false
     }
     const { source, id, x, y } = data as { source?: number; id?: number; x?: number; y?: number }

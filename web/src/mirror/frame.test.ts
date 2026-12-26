@@ -45,6 +45,14 @@ const LAZY = `<!doctype html><title>Lazy</title><style>body{margin:0;width:600px
   'width="200" height="120"', 'style="width:200px;height:120px"', 'width="200" height="100" style="width:100%;height:auto"', 'style="width:200px"', '',
 ].map((size) => `<p><img loading="lazy" alt="a lighthouse" src="/late.png" ${size}></p>`).join('')}<picture><source srcset="/late.png" width="300" height="90"><img loading="lazy" alt="a lighthouse" width="50" height="50"></picture>`
 
+/** Boxes that keep room for a scroll bar, and a text field with no width of its own. */
+const ROOMS = `<!doctype html><script>new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Rooms</title>
+<style>html{scrollbar-gutter:stable} body{margin:0} div{width:300px;height:50px} .kept{overflow:auto;scrollbar-gutter:stable;padding:0 5%} p{margin:0}</style>
+<p id="line">a line</p><p id="pinned" style="position:fixed;left:0;right:0;top:90px">pinned</p><div class="kept"><p id="boxed">in a box</p></div>
+<div class="kept" style="box-sizing:border-box;scrollbar-gutter:stable both-edges"><p id="both">in a box</p></div><div style="overflow-y:scroll"><p id="plain">in a box</p></div>
+<div id="host"></div><textarea id="text"></textarea><textarea id="wide" style="width:200px"></textarea><div id="room"></div>
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<textarea></textarea><style>div{overflow:auto;scrollbar-gutter:stable}</style><div><p>in a box</p></div>'</script>`
+
 /** Keeps what the frame says for the test to read: a function given to the page by the driver would hold up every frame that runs no scripts. */
 const LISTENER = `const said = []; let wake = () => {}
 addEventListener('message', (e) => { said.push(e.data); wake() })
@@ -78,6 +86,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/focused': FOCUSED,
       '/components': COMPONENTS,
       '/lazy': LAZY,
+      '/rooms': ROOMS,
       '/scrolled': `<!doctype html>${SCROLLED}`,
       '/scrolled-quirks': SCROLLED,
       '/framed': FRAMED('/scrolled'),
@@ -178,6 +187,20 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     const sizes = () => inner().evaluate(`[...document.images].map((each) => each.offsetWidth + '×' + each.offsetHeight)`)
     await vi.waitFor(async () => expect(await sizes()).toEqual(['200×120', '200×120', '600×300', '200×0', '0×0', '300×90']), 5_000)
     expect(assets).not.toContain(`${real.origin}/late.png`)
+  })
+
+  it('keeps the room the page keeps for a scroll bar, and the width of a text field', async () => {
+    run(`location.href = '/rooms'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
+    const widths = () => inner().evaluate(`Object.fromEntries([...document.querySelectorAll('[id]'), ...document.querySelector('#host').shadowRoot.querySelectorAll('p, textarea')].map((each) => [each.id || 'shaded ' + each.localName, each.getBoundingClientRect().width]))`)
+    const pageWidths = { line: 1265, pinned: 1265, boxed: 285, plain: 300, wide: 206, 'shaded p': 285 }
+    await vi.waitFor(async () => expect(await widths()).toMatchObject(pageWidths), 5_000)
+    const field = (await widths() as Record<string, number>).text
+    expect(await inner().evaluate(`document.querySelector('#host').shadowRoot.querySelector('textarea').offsetWidth`)).toBe(field)
+
+    run(`document.documentElement.style.scrollbarGutter = 'auto'; document.querySelector('#text').cols = 40; document.querySelector('#room').append(document.querySelector('#boxed').parentElement)`)
+    await vi.waitFor(async () => expect(await widths()).toMatchObject({ line: 1280, pinned: 1280, boxed: 285, 'shaded p': 285 }), 5_000)
+    expect((await widths() as Record<string, number>).text).toBeGreaterThan(field! + 50)
   })
 
   it('has no way to the page around it', async () => {
