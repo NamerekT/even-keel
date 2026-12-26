@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { setImmediate as nextPoll, setTimeout as sleep } from 'node:timers/promises'
+import { gitLaunch } from '../../src/updates/git-binary.js'
 
 const GRACE_MS = 1000
 
@@ -9,9 +10,9 @@ const GRACE_MS = 1000
  * finished `git` would be waited for until that process, an agent's session, exits. After the exit the pipes are read
  * until `graceMs` pass without data, then closed from this side.
  */
-export function outputOf(file: string, args: string[], maxBuffer: number, graceMs = GRACE_MS): Promise<string> {
+export function outputOf(file: string, args: string[], maxBuffer: number, graceMs = GRACE_MS, env?: NodeJS.ProcessEnv): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(file, args, { maxBuffer }, (error, stdout) => (error === null ? resolve(stdout) : reject(error)))
+    const child = execFile(file, args, { maxBuffer, env },(error, stdout) => (error === null ? resolve(stdout) : reject(error)))
     let closed = false
     let chunks = 0
     const streams = [child.stdout!, child.stderr!]
@@ -33,4 +34,7 @@ export function outputOf(file: string, args: string[], maxBuffer: number, graceM
   })
 }
 
-export const gitOutput = (repo: string, args: string[], maxBuffer: number): Promise<string> => outputOf('git', ['-C', repo, ...args], maxBuffer)
+export const gitOutput = (repo: string, args: string[], maxBuffer: number): Promise<string> => {
+  const { command, env } = gitLaunch()
+  return outputOf(command, ['-C', repo, ...args], maxBuffer, GRACE_MS, env)
+}

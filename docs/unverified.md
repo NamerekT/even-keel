@@ -516,6 +516,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 577 | [Alt and a digit in a browser that keeps them](unverified/page.md#alt-and-a-digit-in-a-browser-that-keeps-them-btn-2528) | whoever opens projects by `Alt+1`…`Alt+9`, above all in Chrome on Linux and in Safari and Firefox | the browser switches its own tab instead, or a Mac types a sign: pick other combinations in **Hotkeys** | — |
 | 578 | [The session browser after a Windows password change](unverified/page.md#the-session-browser-after-a-windows-password-change-btn-2553) | Windows installs with the `browser` package whose user changes the Windows password | the account may be locked by failed logons at the browsers' next start: turn the package off | — |
 | 579 | [Handoff notes filled into a live Tally database](unverified/sessions.md#handoff-notes-filled-into-a-live-tally-database-btn-2549) | every handoff after the update (the filling of older rows checked) | `handoff_notes` shows no size or headings for new handoffs; their text stays in `prompt` | — |
+| 580 | [The real git.exe in a running service on Windows](unverified/platforms.md#the-real-gitexe-in-a-running-service-on-windows-btn-2546) | every Windows install with Git for Windows | a git action of the service fails where a terminal's works, or the starts still come in pairs | — |
 
 ### Waiting for the event / not checked by choice
 

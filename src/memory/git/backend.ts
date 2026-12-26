@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { basename, dirname } from 'node:path'
 import type { GitAnswer, GitRequest } from '../../link/protocol.js'
+import { gitLaunch } from '../../updates/git-binary.js'
 
 const TIMEOUT_MS = 5 * 60_000
 const MAX_ANSWER_BYTES = 64 * 1024 * 1024
@@ -56,7 +57,8 @@ export function gitBackend(repository: string, request: GitRequest, user: string
   const body = request.body === undefined ? Buffer.alloc(0) : Buffer.from(request.body, 'base64')
   env.CONTENT_LENGTH = String(body.length)
   return new Promise((resolve) => {
-    const child = spawn('git', ['http-backend'], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    const git = gitLaunch(env)
+    const child = spawn(git.command, ['http-backend'], { env: git.env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
     const chunks: Buffer[] = []
     let size = 0
     let errors = ''

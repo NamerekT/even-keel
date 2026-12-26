@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
       reporters: [...configDefaults.reporters, new LastRunReporter()],
       // The run's own temp folder first: every later setup, worker and child process writes into it (docs/storage.md, "Tests").
       // Only here: a project's own global setup would run again, and the projects inherit what these provide.
-      globalSetup: ['test/temp-setup.ts', 'test/pglite-template.ts'],
+      globalSetup: ['test/temp-setup.ts', 'test/git-path.ts', 'test/pglite-template.ts'],
       // On a 12-core workstation half the cores run `npm test` in 105 s; all of them in 90 s, but then tests that wait on
       // a child process (the SDK executor's socket, the CLI samples, a plugin hook) time out (2026-11-02). A CI runner keeps the default.
       maxWorkers: process.env.CI ? undefined : '50%',

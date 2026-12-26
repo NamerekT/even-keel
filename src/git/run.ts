@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { gitLaunch } from '../updates/git-binary.js'
 import type { Git, GitResult } from './types.js'
 
 const LOCAL_TIMEOUT_MS = 60_000
@@ -26,10 +27,11 @@ export function gitMissing(errorCode: string | number | null | undefined, out: s
 export const runGit: Git = (cwd, args, env) =>
   new Promise<GitResult>((resolve) => {
     const timeout = NETWORK.has(args[0]!) ? NETWORK_TIMEOUT_MS : LOCAL_TIMEOUT_MS
+    const git = gitLaunch({ ...process.env, ...env, GIT_TERMINAL_PROMPT: '0' })
     execFile(
-      'git',
+      git.command,
       gitArgs(cwd, args),
-      { timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0' } },
+      { timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: git.env },
       (error, stdout, stderr) => {
         const out = [stdout, stderr].map((text) => text.trim()).filter(Boolean).join('\n')
         if (error === null) resolve({ code: 0, out: stdout.trim() })

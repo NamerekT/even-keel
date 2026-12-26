@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { gitLaunch } from '../updates/git-binary.js'
 import type { PackagesFile } from './model.js'
 import { readJson, seedPackages, serversIn } from './plugins.js'
 import type { PackagesDeps } from './service.js'
@@ -29,7 +30,8 @@ export async function repoImports(repos: Record<string, string>, file: PackagesF
   const imports: Record<string, string[]> = {}
   for (const [project, repo] of Object.entries(repos)) {
     try {
-      const { stdout } = await run('git', ['-C', repo, 'ls-files', '--', '.mcp.json'], { windowsHide: true })
+      const { command, env } = gitLaunch()
+      const { stdout } = await run(command, ['-C', repo, 'ls-files', '--', '.mcp.json'], { env, windowsHide: true })
       if (stdout.trim() === '') continue
     } catch {
       continue

@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
+import { gitLaunch } from '../updates/git-binary.js'
 import { cloneFailure, lfsFailure, parseHeads, parseProgress, remoteFailure, remoteShaped, type CloneProgress, type CloneReach } from './clone-progress.js'
 import { gitMissing } from './run.js'
 
@@ -47,8 +48,9 @@ export function remoteEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessE
  */
 export const runRemoteGit: RemoteGit = (args, { signal, timeoutMs, onLine, env } = {}) =>
   new Promise<RemoteRun>((resolve) => {
-    const child = spawn('git', [...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []), ...args], {
-      env: { ...remoteEnv(), ...env },
+    const git = gitLaunch({ ...remoteEnv(), ...env })
+    const child = spawn(git.command, [...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []), ...args], {
+      env: git.env,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })

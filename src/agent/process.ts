@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { forgetProcessStart } from '../codex/process.js'
 
 const run = promisify(execFile)
 const QUERY_TIMEOUT_MS = 5_000
@@ -119,6 +120,8 @@ export function isAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
+    if ((error as NodeJS.ErrnoException).code === 'EPERM') return true
+    forgetProcessStart(pid)
+    return false
   }
 }
