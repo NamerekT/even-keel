@@ -22,7 +22,7 @@ export function fakeProjectMaps(
   return { projectKeys: keys, projectLabels: labels, taskPrefixes: keys }
 }
 
-/** ABC and XYZ are clones of one repository, so Home shows them as a group; OPS has no remote. */
+/** ABC and XYZ are clones of one repository; OPS has no remote. */
 export const FAKE_REMOTES: EvenKeelState['remotes'] = {
   ABC: [{ id: 'git.example.com/john/app', path: 'john/app' }],
   DEMO: [{ id: 'git.example.com/john/demo', path: 'john/demo' }],

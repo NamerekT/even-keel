@@ -35,7 +35,6 @@ export const eventsEn = {
   help: 'What happened while you were away: launches, stops and setting changes, and every warning and error the page showed. A warning or an error also comes as a notification for a few seconds; the number next to “Log” counts the ones you have not seen here.',
   unread: (count: number) => `${count} unread`,
   empty: 'Nothing has happened yet. Start a chain and its launches will show here.',
-  emptyAction: 'To the projects',
   levels: { info: 'Info', warning: 'Warning', error: 'Error' },
   filters: {
     level: 'Level', category: 'Category', project: 'Project',

@@ -78,7 +78,7 @@
   background: var(--lamp-error);
 }
 
-/* The task or project, as task numbers stand on the home page; a longer one is cut, never pushing the text. */
+/* The task or project, in the face of a task's number; a longer one is cut, never pushing the text. */
 .event-log__subject {
   overflow: hidden;
   font-family: var(--mono);

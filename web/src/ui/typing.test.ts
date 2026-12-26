@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { book, shownAt, typedAt, typingTime } from './typing.js'
+import { shownAt, typedAt, typingTime } from './typing.js'
 
 const pace = { charMs: 10, pauseMs: 100 }
 
@@ -42,22 +42,5 @@ describe('typingTime', () => {
   it('sums the characters and the holds between parts', () => {
     expect(typingTime(['abc', 'de', 'f'], pace)).toBe(60 + 200)
     expect(typingTime(['abc'], pace)).toBe(30)
-  })
-})
-
-describe('book', () => {
-  it('runs lines one after another with a single typist', () => {
-    const free = [0]
-    expect(book(free, 0, 50)).toBe(0)
-    expect(book(free, 10, 30)).toBe(50)
-    expect(free).toEqual([80])
-  })
-
-  it('gives each line the typist that frees first, and never starts in the past', () => {
-    const free = [0, 0]
-    expect(book(free, 0, 50)).toBe(0)
-    expect(book(free, 0, 20)).toBe(0)
-    expect(book(free, 5, 10)).toBe(20)
-    expect(book(free, 100, 10)).toBe(100)
   })
 })

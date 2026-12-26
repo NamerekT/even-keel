@@ -35,7 +35,7 @@ Every write of the global `settings.json` by the profiles (this switch, a new de
 
 ## Start only by a fresh read (BTN-830)
 
-`listBlock` of the dispatcher, `readFresh` in `src/tracker/health.ts`: a tracker view remembers when its link last turned live (`liveSince`), and a reader whose last full read (`readAt`) is older was read before the tracker went down or the service started. Start reads such a project's tracker anew first and refuses with `chain.unread` while a reader stays stale: a new task the old list lacks might be first in the order. The home card shows "Reading tasks…" in Start's place until then.
+`listBlock` of the dispatcher, `readFresh` in `src/tracker/health.ts`: a tracker view remembers when its link last turned live (`liveSince`), and a reader whose last full read (`readAt`) is older was read before the tracker went down or the service started. Start reads such a project's tracker anew first and refuses with `chain.unread` while a reader stays stale: a new task the old list lacks might be first in the order. The rail's row says "Reading tasks…" until then (`readingTasks`).
 
 ## A profile turned off (BTN-830)
 
@@ -45,7 +45,7 @@ Every write of the global `settings.json` by the profiles (this switch, a new de
 - **Its chains do not start.** `profileBlock` holds unattended mode and auto-resume, and Start answers `profiles.disabled` (`disabledBlock` in `src/service/accounts.ts`). Turning off is refused while a chain on one of its projects or feeds is running, paused or queued: `profiles.chainsRunning` names the chains and gives "Stop the chain".
 - **Turning on starts nothing:** the profile is checked again at once, and Start waits for a fresh read (above).
 - The global `settings.json` keeps the default profile's values, so a session started by hand still gets them.
-- The home page dims a project card of a turned-off profile, says so instead of red errors and offers "Turn on"; a Start a stale page still shows asks "Profile X is off — turn it on?" and only turns it on.
+- The project's page says in a quiet band that the profile is off, with "Turn on" (`ProfileOff` in `ProjectNotices.tsx`), and its row in the rail shows no error and no tasks to start; a Start a stale page still shows asks "Profile X is off — turn it on?" and only turns it on.
 
 ## The settings page
 

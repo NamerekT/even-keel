@@ -38,7 +38,7 @@ describe('the filtered log page', () => {
     expect(emptyResult).toContain(t.events.filters.emptyAction)
     expect(emptyResult).toContain('role="combobox"')
     const emptyLog = render('?level=error', [])
-    expect(emptyLog).toContain(t.events.emptyAction)
+    expect(emptyLog).toContain(t.events.empty)
     expect(emptyLog).not.toContain('role="combobox"')
   })
 

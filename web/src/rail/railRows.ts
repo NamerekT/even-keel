@@ -1,8 +1,11 @@
+import type { Notice } from '../../../src/notice/notice.js'
 import type { ActiveChainView, EvenKeelState } from '../../../src/state.js'
+import { completionNotices } from '../completion.js'
 import { say } from '../i18n/index.js'
 import { lanesOf } from '../lanes.js'
+import { errorMark, notDismissed } from '../layout/NoticeButtons.js'
 import { foldLanes } from '../pages/homeRows.js'
-import { offProfile } from '../pages/profileOff.js'
+import { offProfile, readingTasks } from '../pages/profileOff.js'
 import { unreadWhy } from '../pages/trackerDown.js'
 import { type BlockLamp, cardTask, chainStatus, projectLabel, projectName, projectSlot } from '../state.js'
 import { type ChainWait, chainWaits, waitHasFix } from '../waits.js'
@@ -10,8 +13,13 @@ import { type ChainWait, chainWaits, waitHasFix } from '../waits.js'
 /** `ready` — it stands with tasks to start, `none` — nothing to start, `queued` — its place in the queue stands instead. */
 export type RailLamp = BlockLamp | 'ready' | 'none' | 'queued'
 
-/** The one word after the task's key. */
-export type TaskNote = { kind: 'question' } | { kind: 'paused' } | { kind: 'limit'; until: string | null } | { kind: 'wait'; wait: ChainWait }
+/** The one word after the task's key; the error of a pause and an error beside the work are in its tip. */
+export type TaskNote =
+  | { kind: 'question' }
+  | { kind: 'paused'; error: string | null }
+  | { kind: 'error'; error: string }
+  | { kind: 'limit'; until: string | null }
+  | { kind: 'wait'; wait: ChainWait }
 
 /** What a row says under the project's name. */
 export type RailLine =
@@ -21,7 +29,8 @@ export type RailLine =
   | { kind: 'error'; why: string }
   | { kind: 'ready'; count: number }
   | { kind: 'chat'; at: string }
-  | { kind: 'paused' | 'starting' | 'reading' | 'none' }
+  | { kind: 'paused'; error: string | null }
+  | { kind: 'starting' | 'reading' | 'none' }
 
 export interface RailRow {
   project: string
@@ -82,6 +91,8 @@ type Work = Pick<RailRow, 'lamp' | 'line' | 'calls'>
 
 function workOf(state: EvenKeelState, project: string): Work {
   const status = chainStatus(state.chain, project)
+  const refused = refusedClose(state, project)
+  if ((status.kind === 'queued' || status.kind === 'idle') && refused !== null) return { lamp: 'error', line: { kind: 'error', why: refused }, calls: true }
   if (status.kind === 'queued') return { lamp: 'queued', line: { kind: 'queued', place: status.position }, calls: false }
   if (status.kind === 'idle') return idleWork(state, project)
   const waits = chainWaits(state, project)
@@ -90,7 +101,8 @@ function workOf(state: EvenKeelState, project: string): Work {
   const lamps = new Map(lanesOf(state.chain, project).map((lane) => [lane, laneLamp(state, project, lane)]))
   const lanes = foldLanes([...lamps.keys()], (lane) => lamps.get(lane))
   if (lanes === null) {
-    if (status.kind === 'paused') return { lamp: status.error === null ? 'stopped' : 'error', line: { kind: 'paused' }, calls: status.error !== null }
+    if (status.kind === 'paused') return { lamp: status.error === null ? 'stopped' : 'error', line: { kind: 'paused', error: sayOrNull(status.error) }, calls: status.error !== null }
+    if (refused !== null) return { lamp: 'error', line: { kind: 'error', why: refused }, calls: true }
     return { lamp: 'working', line: wait === undefined ? { kind: 'starting' } : { kind: 'wait', wait }, calls: fixable }
   }
   const { first, rest } = lanes
@@ -103,9 +115,9 @@ function workOf(state: EvenKeelState, project: string): Work {
       task,
       title: cardTask(state, project, first)?.title ?? null,
       rest: rest.map((lane) => lane.current!.task),
-      note: noteOf(first, lamp, fixable ? wait : undefined),
+      note: noteOf(first, lamp, fixable ? wait : undefined, refused),
     },
-    calls: fixable || (status.kind === 'paused' && status.error !== null) || [...lamps.values()].some((each) => each === 'waiting' || each === 'error'),
+    calls: fixable || refused !== null || (status.kind === 'paused' && status.error !== null) || [...lamps.values()].some((each) => each === 'waiting' || each === 'error'),
   }
 }
 
@@ -117,9 +129,19 @@ function laneLamp(state: EvenKeelState, project: string, lane: ActiveChainView):
   return lane.paused ? 'stopped' : 'working'
 }
 
-function noteOf(lane: ActiveChainView, lamp: BlockLamp, wait: ChainWait | undefined): TaskNote | null {
+const sayOrNull = (error: Notice | null) => (error === null ? null : say(error))
+
+/** A task its tracker refused to close, as the project page tells it, until "Got it" there. */
+function refusedClose(state: EvenKeelState, project: string): string | null {
+  if (offProfile(state, project) !== null) return null
+  const refused = completionNotices(state, project).find((each) => notDismissed(state, errorMark(each.code, project), JSON.stringify(each)))
+  return refused === undefined ? null : say(refused)
+}
+
+function noteOf(lane: ActiveChainView, lamp: BlockLamp, wait: ChainWait | undefined, refused: string | null): TaskNote | null {
   if (lamp === 'waiting') return { kind: 'question' }
-  if (lane.paused) return { kind: 'paused' }
+  if (lane.paused) return { kind: 'paused', error: sayOrNull(lane.error) }
+  if (refused !== null) return { kind: 'error', error: refused }
   if (lamp === 'limit') return { kind: 'limit', until: lane.current?.limit?.resetsAt ?? null }
   return wait === undefined ? null : { kind: 'wait', wait }
 }
@@ -133,6 +155,7 @@ function idleWork(state: EvenKeelState, project: string): Work {
     if (order != null && order.error !== null) return { lamp: 'error', line: { kind: 'error', why: say(order.error) }, calls: true }
     const held = new Set([...(state.chain.skipped[project] ?? []), ...(order?.waiting ?? [])])
     const count = order?.order.filter((task) => !held.has(task)).length ?? 0
+    if (count > 0 && readingTasks(state, project)) return { lamp: 'none', line: { kind: 'reading' }, calls: false }
     if (count > 0) return { lamp: 'ready', line: { kind: 'ready', count }, calls: false }
   }
   const at = state.pulse?.[project]?.chatAt

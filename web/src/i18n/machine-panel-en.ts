@@ -127,7 +127,5 @@ export const machinePanelEn: Messages['machinePanel'] = {
     },
     statusTitle: 'Machines',
     toolsBand: (name) => `The projects of "${name}". The table is of the hub's account folders: those of "${name}" are not read over the link yet.`,
-    homeEmpty: (name) => `The pool of "${name}" has no project.`,
-    homeAll: 'All machines',
   },
 }

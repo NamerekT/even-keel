@@ -335,7 +335,7 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   { key: 'claudeResets', kind: 'boolean', scopes: ['global'], lands: ['claudeResets'], default: false, check: boolean('claudeResets') },
   { key: 'unattended', kind: 'boolean', scopes: ['global'], lands: ['unattended'], default: false, check: boolean('unattended') },
   { key: 'trimTools', kind: 'boolean', scopes: ['global'], lands: ['trimTools'], default: true, check: boolean('trimTools') },
-  // "Test projects" switches of the home page and /stats (BTN-1364): each on its own, hidden by default.
+  // The "Test" fold of the projects list and the "Test projects" switch of /stats (BTN-1364): each on its own, hidden by default.
   { key: 'homeShowTests', kind: 'boolean', scopes: ['global'], lands: ['homeShowTests'], default: false, check: boolean('homeShowTests') },
   { key: 'statsShowTests', kind: 'boolean', scopes: ['global'], lands: ['statsShowTests'], default: false, check: boolean('statsShowTests') },
   // The page's warnings by kind (BTN-759): `false` — not shown; a project's entry over Even Keel's, only of a project's kind.

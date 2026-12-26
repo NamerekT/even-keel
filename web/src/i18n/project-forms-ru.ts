@@ -3,12 +3,10 @@ import { projectNoticesRu } from './project-notices-ru.js'
 import { ciKindsRu } from './ci-ru.js'
 import { addAccount } from './add-account-ru.js'
 const forms = (one: string, few: string, many: string) => (count: number) => plural('ru', count, { one, few, many, other: few })
-const counted = (one: string, few: string, many: string) => (count: number) => `${count} ${forms(one, few, many)(count)}`
 const PLACE_LABELS: Record<string, string> = { github: 'Репозиторий на GitHub', gitlab: 'Проект на GitLab', forgejo: 'Репозиторий на Forgejo' }
-const tasks = counted('задача', 'задачи', 'задач')
 export const wizardRU = {
     title: 'Новый проект',
-    back: 'Проекты',
+    back: 'Назад',
     first: 'Проектов пока нет.',
     hint: 'Even Keel читает открытые задачи проекта из его трекера. Ничего не запустится, пока не нажата «Старт» на странице проекта.',
     stepRepo: 'Репозиторий',
@@ -128,40 +126,6 @@ export const projectRU = {
     refresh: (tracker: string) => `Перечитать задачи из ${tracker} сейчас`,
     readAt: (ago: string) => `обновлено ${ago}`,
     notRead: 'ещё не читали',
-    tracker: (label: string) => `Трекер: ${label}`,
-    trackerProfile: (profile: string) => `Профиль: ${profile}`,
-    trackerPlace: (place: string) => `В трекере: ${place}`,
-    inQueue: 'В очереди',
-    done: 'Готово задач',
-    notLoaded: 'Задачи ещё не загружены',
-    noneReady: 'Сейчас ни одну задачу не начать',
-    emptyCard: {
-      ghost: {
-        setup: () => '0 из 0.',
-        punchlines: [' Проект-призрак.', ' Ни одной задачи. Ни одной!', ' Эй, есть тут кто?', ' Идеальный счёт. Формально.', ' Погодите, а проект вообще существует?'],
-      },
-      finished: {
-        setup: (count: number) => `${count} из ${count}.`,
-        punchlines: [
-          ' Всё? Правда всё?',
-          ' Ломать больше нечего.',
-          ' Пора придумать новые проблемы.',
-          ' Трекер подозрительно молчит.',
-          ' Можно выйти на улицу.',
-          ' Кто-нибудь, заведите баг!',
-        ],
-      },
-      shelved: {
-        setup: (count: number) => `Цепь пуста, а в бэклоге ${tasks(count)}.`,
-        punchlines: [
-          ' Намёк понял?',
-          ' Само в Todo ничего не переедет!',
-          ' Там скучновато.',
-          ' Когда-нибудь. Может быть. Вряд ли.',
-          ' Корабль готов, команда на берегу.',
-        ],
-      },
-    },
     emptyCall: {
       ghost: 'Пока не по чему держать курс, кэп. Заведите задачи в своём трекере.',
       finished: 'Похоже, задачи кончились, кэп. Заведите новые в своём трекере.',
@@ -172,25 +136,14 @@ export const projectRU = {
     openInList: 'Открыть в…',
     /** A tracker of the list without a name it is known by. */
     trackerUnnamed: 'Трекер',
-    next: 'Следующая',
     held: {
       skipped: 'Пропущена',
       blocked: 'Заблокирована',
     },
-    heldTip: {
-      skipped: 'Все открытые задачи придержаны. Эта пропущена: цепь не возьмёт её, пока её не вернут на странице проекта.',
-      blocked: 'Все открытые задачи придержаны. Эта ждёт блокер, который цепь не берёт: пропущенный или не в активном статусе.',
-    },
     start: 'Запустить',
     enqueue: 'В очередь',
     profileOff: (profile: string) => `Профиль ${profile} выключен: задачи не читаются.`,
-    enableProfile: 'Включить',
-    enableTitle: 'Профиль выключен',
-    enableQuestion: (profile: string) =>
-      `Профиль ${profile} выключен — включить? Цепочка не запустится сразу: сначала Even Keel заново прочитает задачи, и кнопка запуска станет доступна после этого.`,
     cancel: 'Отмена',
-    reading: 'Читаю задачи…',
-    readingTip: 'Задачи этого проекта ещё не прочитаны после того, как трекер снова ответил: запуск по старому списку мог бы взять не те задачи.',
     chainNotLoaded: 'Задачи ещё не загружены.',
     notLoadedBecause: (why: string) => `Задачи не загружены. ${why}`,
     feedsNotLoaded: (feeds: string[], why: string) => `Задачи ${feeds.length === 1 ? 'ленты' : 'лент'} ${feeds.join(', ')} не загружены. ${why}`,
@@ -566,7 +519,7 @@ export const settingsRU = {
     mergeIntoNone: 'Никуда — основной проект',
     carryAgent: 'Конфликт — агенту сразу',
     testProject: 'Тестовый проект',
-    testProjectHint: 'По умолчанию скрыт из графика запусков на главной и из статистики. Запуски и статистика сессий продолжают собираться, вся история сохраняется.',
+    testProjectHint: 'По умолчанию скрыт из графика запусков и из статистики. Запуски и статистика сессий продолжают собираться, вся история сохраняется.',
     carryAgentHint:
       'Перенос с конфликтом сразу уходит сессии агента, без кнопки «Разрешить агентом». Режим без присмотра делает так и с выключенным переключателем. Если сессия не слила перенос, новая не заводится, пока ветка этого проекта не сдвинется.',
     tracker: 'Трекер',

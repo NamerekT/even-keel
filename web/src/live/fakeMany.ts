@@ -40,7 +40,7 @@ const MANY_PULSE: EvenKeelState['pulse'] = {
   CRM: { waiting: 0, unread: 0, chatAt: ago(2 * 60), movedAt: ago(2 * 60) },
 }
 
-/** `?projects=one` — OPS alone, its chain not started and nothing launched in the 14 days: the home page of a first evening. */
+/** `?projects=one` — OPS alone, its chain not started and nothing launched in the 14 days: the start screen of a first evening. */
 export function withOneProject(state: EvenKeelState): EvenKeelState {
   const { OPS } = state.config.projects
   return {
@@ -55,7 +55,7 @@ export function withOneProject(state: EvenKeelState): EvenKeelState {
 }
 
 /**
- * `?projects=many` — seven more projects beside the fake's own, for the home page's layouts at a real size: WEB runs beside ABC
+ * `?projects=many` — seven more projects beside the fake's own, for the projects list and the launch chart at a real size: WEB runs beside ABC
  * (`parallel` 2), API is paused on a failed fix of main, BOT is ready to start, MOB and CRM are done, DOC has only a backlog,
  * LAB is a ghost; WEB and API share a remote.
  */
@@ -86,7 +86,7 @@ export function withManyProjects(state: EvenKeelState): EvenKeelState {
       },
     },
     remotes: { ...state.remotes, ...Object.fromEntries(EXTRAS.map((extra) => [extra.key, extra.remote === 'shop' ? [SHOP] : []])) },
-    trackers: state.trackers.map((tracker, index) => (index === 0 ? { ...tracker, projects: [...tracker.projects, ...keys] } : tracker)),
+    trackers: withKeys(state.trackers, keys),
     tasks: [...state.tasks, ...tasks],
     sessions: [...state.sessions, session(web, 142_000), session(api, 88_000, 'error')],
     launches: days.map((day, index) => ({
@@ -109,6 +109,15 @@ export function withManyProjects(state: EvenKeelState): EvenKeelState {
   }
 }
 
+/** The first tracker with these projects too, read when its own were: an unread one shows "Reading tasks…" instead of its tasks. */
+function withKeys(trackers: EvenKeelState['trackers'], keys: string[]): EvenKeelState['trackers'] {
+  return trackers.map((tracker, index) => {
+    if (index !== 0) return tracker
+    const at = Object.values(tracker.readAt)[0]
+    return { ...tracker, projects: [...tracker.projects, ...keys], readAt: { ...tracker.readAt, ...(at ? Object.fromEntries(keys.map((key) => [key, at])) : {}) } }
+  })
+}
+
 const CROWD = 18
 
 /** `?projects=crowd` — `many` and 18 more, for a rail longer than the screen: some wait for an answer, every fourth is quiet. */
@@ -126,7 +135,7 @@ export function withCrowd(state: EvenKeelState): EvenKeelState {
       ...many.config,
       projects: { ...many.config.projects, ...Object.fromEntries(keys.map((key, index) => [key, { ...many.config.projects.OPS!, repo: `D:/Projects/${key.toLowerCase()}`, name: `Project ${index + 1}`, color: (index % 6) + 1 }])) },
     },
-    trackers: many.trackers.map((tracker, index) => (index === 0 ? { ...tracker, projects: [...tracker.projects, ...keys] } : tracker)),
+    trackers: withKeys(many.trackers, keys),
     chain: { ...many.chain, projects: { ...many.chain.projects, ...Object.fromEntries(keys.map((key) => [key, { order: [], waiting: [], backlog: [], error: null }])) } },
     pulse: {
       ...many.pulse,

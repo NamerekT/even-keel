@@ -3,7 +3,7 @@ import type { Messages } from './ru.js'
 export const machinePageEn: Messages['machinePage'] = {
   reading: 'Reading the machine…',
   gone: 'No such machine: it was disconnected or has not joined yet.',
-  home: 'Home',
+  home: 'To the start screen',
   own: 'this machine',
   online: 'online',
   offline: 'off the link',
@@ -87,7 +87,6 @@ export const machinePageEn: Messages['machinePage'] = {
   limitsDiffer: 'limits differ from the hub’s',
   projects: 'Projects',
   projectsNone: "The machine runs no project: turn it on in the project settings' \"Machines\" tab.",
-  projectsOpen: 'To the projects',
   packagesOpen: 'Packages',
   enabled: 'takes tasks',
   disabled: 'off in the project',

@@ -284,7 +284,7 @@ export interface SettingsControl {
   muteNotice(project: string | null, kind: NoticeKind, shown: boolean | null): void
   /** The switches of one rules file (BTN-2183): `project` `null` — Even Keel's; a field `null` — back to what the level inherits. */
   setRuleFile(project: string | null, rule: RuleRef, patch: RuleFilePatch): void
-  /** The "Test projects" switch of the home page or /stats (BTN-1364): kept in the database, each page's own. */
+  /** The "Test" fold of the projects list (`home`) or the "Test projects" switch of /stats (BTN-1364): kept in the database, each its own. */
   showTests(page: 'home' | 'stats', on: boolean): void
   /** The toast's "Don't show again": no toasts about new versions until the switch on /settings. */
   muteUpdates(): void

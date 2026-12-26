@@ -91,7 +91,7 @@ BTN-1023. A step is done by its answer, not by its place, and one function says 
 
 ### "Set Even Keel up?"
 
-- While `firstRun` holds, or Quick is kept and there is no project yet (Quick ends `firstRun` itself), and some step of the line has no answer (`unfinishedStep` in `web/src/pages/SetupAsk.tsx`), every way into adding a project asks it first (`AddProjectLink`: Home's "+ Add project" and its empty state, the demo's band and end card "Connect your own"; `SetupGate` on `/projects/add` opened by its address). Yes goes to the first step without an answer; No closes the question and leaves the person where they were — on the wizard when they came by its address.
+- While `firstRun` holds, or Quick is kept and there is no project yet (Quick ends `firstRun` itself), and some step of the line has no answer (`unfinishedStep` in `web/src/pages/SetupAsk.tsx`), every way into adding a project asks it first (`AddProjectLink`: the rail's "+ Add project", the demo's band and end card "Connect your own"; `SetupGate` on `/projects/add` opened by its address). Yes goes to the first step without an answer; No closes the question and leaves the person where they were — on the wizard when they came by its address.
 - The setup's own ways into the wizard (the line's last dot, the stats step's end) carry `FROM_SETUP` and are not asked.
-- The welcome with no project at all does not ask either: its project card is itself named "Set up Even Keel and connect a project" and links to that step (`DemoWelcome`).
+- The start screen with no project at all does not ask either: its "Add a project" links to that step (`FirstProject` in `Home.tsx`).
 - Every step answered — the links go straight to the wizard.

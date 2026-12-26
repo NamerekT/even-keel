@@ -6,8 +6,8 @@ import {
   CHAT_SELECT,
   chatAt,
   chatTime,
+  drawMeme,
   emptyCard,
-  emptyTurns,
   type Harbor,
   harborMemes,
   limitsFixReset,
@@ -17,7 +17,6 @@ import {
   momentsOf,
   pickMeme,
   playMotion,
-  punchline,
   type Scene,
   selectionAt,
 } from './memes.js'
@@ -139,6 +138,37 @@ describe('pickMeme', () => {
     expect(pickMeme([], 5, () => 0.999, { chat: 'limits', reset: '2pm' }, { limitsReset: '2pm' })).toEqual({ chat: 'recommended' })
     expect(pickMeme([], 5, () => 0.999, { chat: 'limits', reset: '2pm' })).toEqual({ chat: 'recommended' })
     expect(pickMeme([], 5, () => 0, { chat: 'limits', reset: '2pm' })).toEqual({ line: 0 })
+  })
+})
+
+describe('the set both places draw from', () => {
+  const harbor = [{ kind: 'self' }, { kind: 'questions', count: 3 }] as const
+
+  it('has the lines about the projects among the general ones, never twice in a row', () => {
+    expect(pickMeme([], 5, () => 0.999, undefined, { harbor })).toEqual({ harbor: { kind: 'questions', count: 3 } })
+    expect(pickMeme([], 5, () => 0.999, { harbor: { kind: 'questions', count: 4 } }, { harbor })).toEqual({ harbor: { kind: 'self' } })
+  })
+
+  it('names the project a moment is true for', () => {
+    const projects = [
+      { label: 'ABC', moments: ['calm' as const], runs: 0 },
+      { label: 'XYZ', moments: ['rerun' as const], runs: 4 },
+    ]
+    const draws = [0, 0.9, 0]
+    expect(drawMeme({ projects, harbor: [] }, 5, () => draws.shift()!)).toEqual({ moment: 'rerun', runs: 4, of: 'XYZ' })
+  })
+
+  it('takes a kind of moment once however many projects it is true for, then one of them', () => {
+    const projects = ['A', 'B', 'C'].map((label) => ({ label, moments: label === 'C' ? ['calm' as const, 'spend' as const] : ['calm' as const], runs: 0 }))
+    const kinds = [0, 0.5, 0]
+    expect(drawMeme({ projects, harbor: [] }, 5, () => kinds.shift()!)).toEqual({ moment: 'spend', runs: 0, of: 'C' })
+    const which = [0, 0, 0.5]
+    expect(drawMeme({ projects, harbor: [] }, 5, () => which.shift()!)).toEqual({ moment: 'calm', runs: 0, of: 'B' })
+  })
+
+  it('names no project on that project\'s own page', () => {
+    const draws = [0, 0, 0]
+    expect(drawMeme({ projects: [{ label: null, moments: ['calm'], runs: 0 }], harbor: [] }, 5, () => draws.shift()!)).toEqual({ moment: 'calm', runs: 0 })
   })
 })
 
@@ -288,20 +318,6 @@ describe('emptyCard', () => {
   it('tells a project with no tasks at all from one with everything done', () => {
     expect(emptyCard({ done: 0, total: 0, backlog: 0 })).toBe('ghost')
     expect(emptyCard({ done: 19, total: 19, backlog: 0 })).toBe('finished')
-  })
-})
-
-describe('emptyTurns', () => {
-  it('counts each kind of empty card on its own, in page order', () => {
-    expect(emptyTurns(['finished', null, 'ghost', 'finished', 'held', 'finished', 'ghost'])).toEqual([0, 0, 0, 1, 0, 2, 1])
-  })
-})
-
-describe('punchline', () => {
-  it('gives each turn its own variant and nothing once they run out', () => {
-    expect(punchline(['a', 'b'], 0)).toBe('a')
-    expect(punchline(['a', 'b'], 1)).toBe('b')
-    expect(punchline(['a', 'b'], 2)).toBeNull()
   })
 })
 

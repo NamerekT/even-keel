@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { textNotice } from '../../../src/notice/notice.js'
+import { notice, textNotice } from '../../../src/notice/notice.js'
 import type { ActiveChainView, EvenKeelState, ProjectPulse, SessionView } from '../../../src/state.js'
 import { fakeState } from '../live/fakeState.js'
 import { railGroups, railView, type RailRow } from './railRows.js'
@@ -55,12 +55,24 @@ describe('railView', () => {
 
   it('says a pause with an error in red and calls', () => {
     const row = rowOf(base({ active: [lane('ABC', 'ABC-5', { paused: true, error: textNotice('broken') })] }), 'ABC')
-    expect(row).toMatchObject({ lamp: 'error', line: { task: 'ABC-5', note: { kind: 'paused' } }, calls: true })
+    expect(row).toMatchObject({ lamp: 'error', line: { task: 'ABC-5', note: { kind: 'paused', error: 'broken' } }, calls: true })
+  })
+
+  it('says a refused close of an open task until it is closed with "Got it"', () => {
+    const open = FAKE.tasks.find((each) => each.project === 'ABC' && each.id === 'ABC-5')!
+    const refused = notice('tracker.completeRefused', { task: open.id, status: 'Done' } as never)
+    const trackers = [{ ...FAKE.trackers[0]!, projects: ['ABC'], health: { state: 'live', lastOkAt: null, error: null }, completionFailures: { ABC: [refused] } }] as unknown as EvenKeelState['trackers']
+    const idle = rowOf(base({}, { trackers }), 'ABC')
+    expect(idle).toMatchObject({ lamp: 'error', line: { kind: 'error' }, calls: true })
+    const busy = rowOf(base({ active: [lane('ABC', 'ABC-6')] }, { trackers, sessions: [session('ABC-6', 'working')] }), 'ABC')
+    expect(busy).toMatchObject({ lamp: 'working', line: { task: 'ABC-6', note: { kind: 'error' } }, calls: true })
+    const closed = { [`error:${refused.code}@ABC`]: JSON.stringify(refused) }
+    expect(rowOf(base({}, { trackers, noticesDismissed: closed }), 'ABC').lamp).not.toBe('error')
   })
 
   it('says a pause without a task', () => {
     const row = rowOf(base({ active: [lane('ABC', null, { paused: true })] }), 'ABC')
-    expect(row).toMatchObject({ lamp: 'stopped', line: { kind: 'paused' }, calls: false })
+    expect(row).toMatchObject({ lamp: 'stopped', line: { kind: 'paused', error: null }, calls: false })
   })
 
   it('says until when a spent limit holds the task', () => {
@@ -109,6 +121,13 @@ describe('railView', () => {
     const state = base()
     const { XYZ: _gone, ...projects } = state.chain.projects
     expect(rowOf({ ...state, chain: { ...state.chain, projects } }, 'XYZ').line).toEqual({ kind: 'reading' })
+  })
+
+  it('promises no tasks from a list read before the tracker came back', () => {
+    const view = FAKE.trackers.find((each) => each.projects.includes('OPS'))!
+    const back = { ...view, liveSince: daysAgo(0), readAt: { OPS: daysAgo(1) } }
+    expect(rowOf(base({}, { trackers: [back] }), 'OPS').line).toEqual({ kind: 'reading' })
+    expect(rowOf(base({}, { trackers: [{ ...back, readAt: { OPS: daysAgo(0) } }] }), 'OPS').line.kind).toBe('ready')
   })
 
   it('counts the chats that wait, else the unread ones', () => {

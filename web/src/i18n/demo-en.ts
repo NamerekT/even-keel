@@ -1,15 +1,9 @@
 import type { Messages } from './ru.js'
 
 export const demoEn: Messages['demo'] = {
-  welcome: 'Welcome to Even Keel',
-  lead: "Even Keel takes a project's tasks from the tracker and runs an agent's session on each in turn. You can see what it looks like first, or connect your own project right away.",
-  watch: 'Watch the demo',
+  watch: 'Look at the demo',
   watchDesc: 'About two minutes. The agent is a script: no account, no money.',
   connect: 'Connect your own',
-  connectTile: 'Connect your project',
-  connectDesc: 'The agent, its account, the tracker and the repository.',
-  setupTile: 'Set up Even Keel and connect a project',
-  setupDesc: 'First the setup: the agent, its account and the tracker. Then the project itself.',
   banner: 'This is the demo: the agent is a script, nothing is spent',
   remove: 'Remove',
   removeTitle: 'Remove the demo',

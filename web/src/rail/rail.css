@@ -219,6 +219,12 @@
   text-decoration: none;
 }
 
+.chip.rail-row__failed {
+  border-color: transparent;
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
 .chip.rail-row__ask {
   background: var(--warn-bg);
   color: var(--warn-fg);
@@ -476,6 +482,23 @@
   width: 44px;
   height: 44px;
   margin: 0;
+}
+
+/* A phone's screen with no project: the list is the page and scrolls with it. */
+.rail--page {
+  position: static;
+  width: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.rail--page .rail__list {
+  overflow: visible;
+  padding: var(--space-8);
+}
+
+.rail--page .rail-skeleton {
+  margin-right: 0;
 }
 
 /* The whole row beside a pointed tile; it stands over the tile's right edge, so the pointer crosses no gap. */

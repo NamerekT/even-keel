@@ -20,6 +20,6 @@ export const searchEn: typeof searchRu = {
   hints: { pick: 'select', open: 'open', newTab: 'in a new tab', kind: 'kind', close: 'close' },
   session: 'Session',
   archived: 'archived',
-  home: 'Home',
+  home: 'Start screen',
   shared: 'Shared',
 }

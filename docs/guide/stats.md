@@ -71,9 +71,9 @@ An hour after a done task's last turn, its active agent time goes into the track
 
 ### Test projects
 
-Mark a sandbox as **Test project** in its **Repository** settings. Its card gets a small test tag and is hidden from the home page, its row goes under **Test** at the end of [the project list](page.md#the-project-list), and its history leaves the home launch chart and the default statistics. Collection and chains go on.
+Mark a sandbox as **Test project** in its **Repository** settings. Its row goes under **Test** at the end of [the project list](page.md#the-project-list), and its history leaves the start screen's launch chart and the default statistics. Collection and chains go on.
 
-- **Test** in the project list, unfolded, shows the test projects and their cards on the home page. On a phone it is the flask button next to the grouping icons of the home page, which says how many are hidden.
+- **Test** in the project list, unfolded, shows the test projects; folded, it says how many there are.
 - **Show test projects** on the statistics page shows their history again. Both switches are kept across reloads and restarts. Opening the statistics from the project's own strip includes its tests for that visit, without changing the switch.
 - Removing the mark restores the history everywhere. If several projects share one key, marking any of them hides that key from the aggregate statistics. Account usage and spending still show the real totals.
 

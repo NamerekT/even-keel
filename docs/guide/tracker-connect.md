@@ -94,7 +94,7 @@ After a tracker read times out, Even Keel retries that read with an increasing d
 
 A profile whose server is down for a while — a test server you stopped, say — can be turned off with the switch at the end of its row:
 
-- Even Keel then does not contact that server at all: its projects' tasks are not read, its CI is not watched, and the projects stay on the home page dimmed with **Turn on**.
+- Even Keel then does not contact that server at all: its projects' tasks are not read, its CI is not watched, and each project's page says that the profile is off, with **Turn on**.
 - A profile with a chain running, paused or queued on it cannot be turned off until you stop the chain.
 - Sessions you start by hand still get its values ([Sessions you start by hand](#sessions-you-start-by-hand)), unless you hide it from them.
 

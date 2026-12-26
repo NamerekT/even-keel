@@ -15,8 +15,8 @@
 }
 
 /*
- * The channels as the home page's project cards (BTN-1022): three rows of the grid shared by the cards of a row, so the
- * names, the bodies and the buttons stand level however long a name is.
+ * The channels' cards: three rows of the grid shared by the cards of a row (subgrid, BTN-1022), so the names, the bodies
+ * and the buttons stand level however long a name is.
  */
 .notify-cards {
   display: grid;

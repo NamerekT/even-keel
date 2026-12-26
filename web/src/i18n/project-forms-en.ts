@@ -6,11 +6,10 @@ const forms = (one: string, other: string) => (count: number) => plural('en', co
 const counted = (one: string, other: string) => (count: number) => `${count} ${forms(one, other)(count)}`
 const PLACE_LABELS: Record<string, string> = { github: 'Repository on GitHub', gitlab: 'Project on GitLab', forgejo: 'Repository on Forgejo' }
 const fixes = counted('fix', 'fixes')
-const tasks = counted('task', 'tasks')
 import type { Messages } from './ru.js'
 export const wizardEN: Messages['wizard'] = {
     title: 'Add a project',
-    back: 'Projects',
+    back: 'Back',
     first: 'No projects yet.',
     hint: "Even Keel reads the open tasks of this project from its tracker. Nothing runs until you press Start on the project's page.",
     stepRepo: 'Repository',
@@ -129,41 +128,7 @@ export const projectEN: Messages['project'] = {
     refresh: (tracker: string) => `Read the tasks from ${tracker} now`,
     readAt: (ago: string) => `updated ${ago}`,
     notRead: 'not read yet',
-    tracker: (label: string) => `Tracker: ${label}`,
-    trackerProfile: (profile: string) => `Profile: ${profile}`,
-    trackerPlace: (place: string) => `In the tracker: ${place}`,
-    inQueue: 'In queue',
-    done: 'Tasks done',
-    notLoaded: 'Tasks are not loaded yet',
-    noneReady: 'No task can start now',
-    emptyCard: {
-      ghost: {
-        setup: () => '0 of 0.',
-        punchlines: [' A ghost project.', ' Not a single task. Not one!', ' Hello? Anyone here?', ' A perfect score. Technically.', ' Wait, does this project even exist?'],
-      },
-      finished: {
-        setup: (count: number) => `${count} of ${count}.`,
-        punchlines: [
-          " That's it? Really, all of them?",
-          ' Nothing left to break.',
-          ' Time to invent new problems.',
-          ' The tracker is suspiciously quiet.',
-          ' Go touch grass.',
-          ' Someone, file a bug!',
-        ],
-      },
-      shelved: {
-        setup: (count: number) => `The chain is empty, ${tasks(count)} in the backlog.`,
-        punchlines: [
-          ' Get the hint?',
-          ' Nothing moves to Todo on its own!',
-          " It's getting boring in there.",
-          ' Someday. Maybe. Probably not.',
-          ' The ship is ready, the crew is still ashore.',
-        ],
-      },
-    },
-    /** What to do about an empty card, under its joke; the button beside it opens the project in the tracker. */
+    /** What to do about a project with nothing to run; the button beside it opens the project in the tracker. */
     emptyCall: {
       ghost: 'Nothing to steer by yet, captain. File tasks in your tracker.',
       finished: 'Looks like the tasks ran out, captain. File new ones in your tracker.',
@@ -172,25 +137,14 @@ export const projectEN: Messages['project'] = {
     openIn: (tracker: string | null) => (tracker === null ? 'Open the tracker' : `Open in ${tracker}`),
     openInList: 'Open in…',
     trackerUnnamed: 'Tracker',
-    next: 'Next',
     held: {
       skipped: 'Skipped',
       blocked: 'Blocked',
     },
-    heldTip: {
-      skipped: "Every open task is held. This one is skipped: the chain won't take it until you restore it on the project page.",
-      blocked: "Every open task is held. This one waits on a blocker the chain won't take: skipped, or not in an active status.",
-    },
     start: 'Start',
     enqueue: 'Queue',
     profileOff: (profile) => `The profile ${profile} is off: tasks are not read.`,
-    enableProfile: 'Turn on',
-    enableTitle: 'The profile is off',
-    enableQuestion: (profile) =>
-      `The profile ${profile} is off — turn it on? The chain does not start at once: Even Keel reads the tasks again first, and Start is available after that.`,
     cancel: 'Cancel',
-    reading: 'Reading tasks…',
-    readingTip: "This project's tasks have not been read since its tracker answered again: a start by the old list could take the wrong tasks.",
     chainNotLoaded: 'Tasks are not loaded yet.',
     notLoadedBecause: (why: string) => `Tasks are not loaded. ${why}`,
     feedsNotLoaded: (feeds: string[], why: string) => `Tasks of the ${feeds.length === 1 ? 'feed' : 'feeds'} ${feeds.join(', ')} are not loaded. ${why}`,
@@ -566,7 +520,7 @@ export const settingsEN: Messages['settings'] = {
     mergeIntoNone: 'Nothing — a main project',
     carryAgent: 'Resolve a conflict with the agent by itself',
     testProject: 'Test project',
-    testProjectHint: 'Hidden from the home launch chart and Stats by default. Launches and session statistics are still collected, including the full history.',
+    testProjectHint: 'Hidden from the launch chart and Stats by default. Launches and session statistics are still collected, including the full history.',
     carryAgentHint:
       'A carry that conflicts goes to the agent’s session at once, without "Resolve with the agent". Unattended mode does this with the switch off too. A session that did not land the carry gets no successor until this project’s branch moves.',
     tracker: 'Tracker',

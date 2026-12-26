@@ -23,7 +23,7 @@ The rule is "A pressable block" in [`docs/design.md`](../design.md#layout); the 
 - **A part that is replaced as it changes** (an element with a `key` of its content, such as the action line `.screen__line`) takes `pointer-events: none`: the browser sends no click when the element the mouse went down on is gone by the time it is up.
 - **A handler of the block** that must leave the controls alone, such as a double click, asks `ownControl(block, target)`; its own `onMouseDown` calls `startPress`, as the chain row's does.
 - The focus frame stands 2 px outside the block; where that would be cut or touch a neighbour the block sets `--press-offset`.
-- Used by the home table's rows, the project cards, the chain, archive, outside and backlog rows, the CI runs, the sessions of the session panel, the strip of stats and the setup's agents.
+- Used by the rail's rows and tiles, the chain, archive, outside and backlog rows, the CI runs, the sessions of the session panel, the strip of stats and the setup's agents.
 
 ## Plaques and labels
 

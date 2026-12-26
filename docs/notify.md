@@ -400,7 +400,7 @@ history, not a notification waiting.
 
 ## The page
 
-Settings → **Notifications**: "Channels" (cards like the home page's project cards, "Check", ⋯ with Rename and
+Settings → **Notifications**: "Channels" (cards of one height in a row, "Check", ⋯ with Rename and
 Remove, "+ Channel" in the block's head, an empty state with the button), "What and where" (the event × channel table,
 the "All channel events" row with a switch per column, `mixed` when part of the column is off; the arrow column marks
 an event with an action, explained in the legend) and "Quiet" (quiet hours with the zone and its local time, the
