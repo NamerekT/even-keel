@@ -1,4 +1,4 @@
-import { NO_NAMES, type ModelNames } from '../agent/models-dev.js'
+import { NO_NAMES, type ModelNames, type NamedModel } from '../agent/models-dev.js'
 import { DEFAULT_MODELS } from '../settings/defaults.js'
 import type { RunLabel } from '../tracker/model.js'
 import { NO_PROFILE, overProfile, profileFields, profileOf, sameProfile, type ProfileFields, type RunProfile } from './profiles.js'
@@ -49,6 +49,18 @@ export function settingsOver(profiles: readonly RunProfile[], levels: readonly (
 
 /** Why an account folder does not run the profile: it is another agent's and its model has no name here, or the folder is not there. */
 export type LaunchMismatch = { kind: 'agent'; agent: string } | { kind: 'account' }
+
+export interface ModelRefusals {
+  /** The model has no name in the account folder, and nothing still to be learned would give it one. */
+  rulesOut(want: NamedModel, on: { provider: string; key: string }): boolean
+}
+
+/** With no catalogue asked, no model is known to be refused. */
+export const NO_REFUSALS: ModelRefusals = { rulesOut: () => false }
+
+/** The account surely starts no session on the profile: the launch's `agent` mismatch, and no waiting would end it. */
+export const neverRuns = ({ provider, model }: ProfileFields, on: { provider: string; key: string }, refusals: ModelRefusals): boolean =>
+  provider !== null && provider !== on.provider && (model === null || refusals.rulesOut({ provider, model }, on))
 
 export interface RunChoice {
   /** The agent of the account. */

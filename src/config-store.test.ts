@@ -266,6 +266,21 @@ describe('ConfigStore', { timeout: 30_000 }, () => {
     expect(await read()).toEqual(fresh({ trimTools: false, projects: [] }))
   })
 
+  it('tells the page a profile the moved role took away, and nothing while the profile stays (BTN-2550)', async () => {
+    const profile = (id: string, provider: string, model: string) => ({ id, name: id, provider, model, effort: null, window: null, prompt: null })
+    await seed({ version: SCHEMA_VERSION, profiles: [profile('opus', 'claude', 'opus'), profile('sol', 'codex', 'gpt-6.1-sol')], profile: 'opus', projects: [] })
+    let refused = false
+    const config = await ConfigStore.open({ db, writes, intervalMs: 1000, onChange: () => changes++, warn: (message) => warnings.push(message), refusals: () => ({ rulesOut: () => refused }) })
+
+    config.saveActive('codex', 'codex')
+    expect(config.view().profileSwap).toBeUndefined()
+    config.saveActive('claude', 'work')
+    refused = true
+    config.saveActive('codex', 'codex')
+    expect(config.view().profileSwap).toMatchObject({ from: 'opus', to: 'sol' })
+    await writes.settled()
+  })
+
   it('keeps the switches of test projects on the home page and /stats, hidden by default', async () => {
     const config = await open()
     expect([config.current.homeShowTests, config.current.statsShowTests]).toEqual([false, false])

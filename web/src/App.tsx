@@ -14,6 +14,7 @@ import { MachineArrivalToast } from './layout/MachineArrival.js'
 import { ChainRefusalToast } from './layout/ChainRefusalToast.js'
 import { LostRunToast } from './layout/LostRunToast.js'
 import { EnteredChainToast } from './layout/EnteredChainToast.js'
+import { ProfileSwapToast } from './layout/ProfileSwapToast.js'
 import { PromptCopiedToast } from './layout/PromptCopiedToast.js'
 import { MachineRequestDialog } from './layout/MachineRequest.js'
 import { MachineFilterProvider } from './layout/MachineFilter.js'
@@ -142,6 +143,7 @@ export function App() {
         <MachineArrivalToast />
         <ChainRefusalToast />
         <LostRunToast />
+        <ProfileSwapToast />
         <EnteredChainToast />
         <PromptCopiedToast />
       </ToastStack>

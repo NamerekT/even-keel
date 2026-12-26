@@ -14,6 +14,7 @@ import { cleanRules } from './profiles/rules.js'
 import { ruleKey, rulePatched, ruleSwitchesOf, type RuleFilePatch, type RuleRef } from './projects/ruleFiles.js'
 import type { ReportSettings } from './reports/model.js'
 import { reportSettingsOf } from './reports/settings.js'
+import { neverRuns, NO_REFUSALS, type ModelRefusals } from './sessions/launch.js'
 import { profileOf, profilesOf } from './sessions/profiles.js'
 import { changesOf, type FormValue, type RowChange } from './settings/changes.js'
 import { sharedRows, withRows, writeRows } from './settings/file.js'
@@ -178,7 +179,7 @@ export function withTrackerMove(raw: unknown, id: string, move: TrackerMove, bas
 }
 
 /** The raw config with an entry for the wizard's draft appended: the record and only what differs from what the project would inherit. */
-export function withNewProject(raw: unknown, draft: ProjectDraft, id: string, adapters: Adapters = ADAPTERS): Record<string, unknown> {
+export function withNewProject(raw: unknown, draft: ProjectDraft, id: string, adapters: Adapters = ADAPTERS, refusals: ModelRefusals = NO_REFUSALS): Record<string, unknown> {
   const config = isPlainObject(raw) ? raw : {}
   const shared = sharedValues(config, adapters)
   const entry: Record<string, unknown> = { id, key: draft.key.trim(), repo: draft.repo.trim() }
@@ -194,15 +195,15 @@ export function withNewProject(raw: unknown, draft: ProjectDraft, id: string, ad
   if (own !== undefined && value !== undefined) entry[own] = value
   if (!plain && draft.slot > 0) entry.slot = draft.slot
   const profiles = profilesOf(config.profiles ?? [])
-  const agent = profileOf(profiles, config.profile as string | null | undefined)?.provider ?? null
+  const chosen = profileOf(profiles, config.profile as string | null | undefined)
   let shelf = profiles
   if (draft.provider != null && draft.provider !== shared.provider) {
     const { provider } = draft
     const account = parseConfig(raw, adapters).accounts[provider]
     entry.provider = provider
     if (account !== undefined) entry.accounts = { [provider]: account }
-    // The shared profile is of another agent: the project needs one of its own agent, as `withRunAccount` says.
-    if (agent !== null && agent !== provider) {
+    // The project's account surely does not run the shared profile: the project needs one of its own agent.
+    if (chosen !== undefined && neverRuns(chosen, { provider, key: account ?? '' }, refusals)) {
       shelf = withDefaultProfile(profiles, provider)
       entry.profile = shelf.find((each) => each.provider === provider)!.id
     }
@@ -572,15 +573,15 @@ export function withTally(raw: unknown, mode: TallyMode): Record<string, unknown
 
 /**
  * The raw config with the shared provider moved to `provider` and its shared account set: what moving the Even Keel
- * role writes. A shared profile of another agent gives way to the first one of `provider` (BTN-2104): the two would
- * not start together. Projects with their own provider or account keep them.
+ * role writes. A shared profile the account surely does not run (`neverRuns`) gives way to the first one of `provider`
+ * (BTN-2104). Projects with their own provider or account keep them.
  */
-export function withRunAccount(raw: unknown, provider: string, key: string): Record<string, unknown> {
+export function withRunAccount(raw: unknown, provider: string, key: string, refusals: ModelRefusals): Record<string, unknown> {
   const config = isPlainObject(raw) ? raw : {}
   const profiles = profilesOf(config.profiles ?? [])
-  const agent = profileOf(profiles, config.profile as string | null | undefined)?.provider ?? null
+  const chosen = profileOf(profiles, config.profile as string | null | undefined)
   const values = [value('provider', 'provider', provider), value('accounts', 'accounts', key.trim() || undefined, provider)]
-  if (agent !== null && agent !== provider) {
+  if (chosen !== undefined && neverRuns(chosen, { provider, key: key.trim() }, refusals)) {
     const next = withDefaultProfile(profiles, provider)
     values.push(value('profiles', 'profiles', next), value('profile', 'profile', next.find((each) => each.provider === provider)!.id))
   }

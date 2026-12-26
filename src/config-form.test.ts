@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withReports, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig, runSettings } from './config.js'
+import type { AccountHome } from './account/homes.js'
+import { ModelsDev } from './agent/models-dev.js'
+import { MODELS_DEV } from './agent/models-dev.fixture.js'
+import { wireModelNames, type NamesContext } from './service/model-names.js'
 import type { ProjectDraft, ProjectForm, SharedForm } from './state.js'
+
+/** The launch's own word on what an account folder can not run, over a fake set of folders with no lists read. */
+function refusals(catalogue: Iterable<unknown> = MODELS_DEV) {
+  const homes = ['work', 'second', 'codex', 'copilot'].map((key) => ({ key, agent: key === 'work' || key === 'second' ? 'claude' : key, dir: '' }) as AccountHome)
+  return wireModelNames({
+    homes: { list: () => homes, find: (key: string) => homes.find((home) => home.key === key) },
+    models: { kept: () => null, missing: () => null, readLater: () => undefined },
+    modelsDev: { current: new ModelsDev([...catalogue] as never) },
+    machineChanged: () => {},
+  } as unknown as NamesContext)
+}
 
 const formOf = (raw: Record<string, unknown>, project: string): ProjectForm => formsOf(parseConfig(raw)).projects[project]!
 const sharedOf = (raw: Record<string, unknown>): SharedForm => formsOf(parseConfig(raw)).shared
@@ -501,14 +516,19 @@ describe('withNewProject', () => {
   })
 
   it("gives a project on another agent that agent's account, and a profile of it where the shared one is of another (BTN-2104)", () => {
-    const opus = { id: 'opus', name: 'Opus', provider: 'claude', model: 'opus', effort: null, window: null, prompt: null }
+    const opus = { id: 'opus', name: 'Opus', provider: 'claude', model: 'claude-opus-5-5', effort: null, window: null, prompt: null }
     const sol = { ...opus, id: 'sol', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol' }
     const raw = { accounts: { codex: 'work' }, profiles: [opus, sol], profile: 'opus', projects: [] }
-    const added = withNewProject(raw, { ...draft, provider: 'codex' }, 'id-new')
+    const add = (from: Record<string, unknown>) => withNewProject(from, { ...draft, provider: 'codex' }, 'id-new', undefined, refusals())
+    const added = add(raw)
     expect(added).toMatchObject({ profiles: [opus, sol], projects: [{ provider: 'codex', accounts: { codex: 'work' }, profile: 'sol' }] })
-    const made = parseConfig(withNewProject({ ...raw, profiles: [opus] }, { ...draft, provider: 'codex' }, 'id-new'))
+    const made = parseConfig(add({ ...raw, profiles: [opus] }))
     expect(runSettings(made, 'id-new')).toMatchObject({ provider: 'codex', profile: { provider: 'codex' } })
-    expect((withNewProject({ accounts: { codex: 'work' }, projects: [] }, { ...draft, provider: 'codex' }, 'id-new').projects as object[])[0]).not.toHaveProperty('profile')
+    expect((add({ accounts: { codex: 'work' }, projects: [] }).projects as object[])[0]).not.toHaveProperty('profile')
+    const kept = withNewProject({ ...raw, profiles: [{ ...opus, provider: 'copilot', model: 'claude-opus-5.5' }] }, { ...draft, provider: 'claude' }, 'id-new', undefined, refusals())
+    expect((kept.projects as object[])[0]).not.toHaveProperty('profile')
+    const other = withNewProject({ ...raw, provider: 'codex', profiles: [{ ...opus, provider: 'copilot', model: 'claude-opus-5.5' }] }, { ...draft, provider: 'claude' }, 'id-new', undefined, refusals())
+    expect((other.projects as object[])[0]).not.toHaveProperty('profile')
   })
 
   it('writes a project without git with neither a branch nor slots (BTN-883)', () => {
@@ -612,30 +632,44 @@ describe('withFeedRules (BTN-553)', () => {
 
 describe('withRunAccount', () => {
   const raw = { projects: [abc({ provider: 'claude', accounts: { claude: 'own' } })], accounts: { claude: 'work' } }
+  const names = refusals()
 
   it('moves the shared provider to the account and sets its pool entry, leaving projects alone', () => {
-    const next = withRunAccount(raw, 'codex', 'codex')
+    const next = withRunAccount(raw, 'codex', 'codex', names)
     expect(next).toEqual({ ...raw, provider: 'codex', accounts: { claude: 'work' } })
     expect(parseConfig(next).provider).toBe('codex')
   })
 
   it('writes no provider for the default one and keeps the other providers entries', () => {
-    expect(withRunAccount({ ...raw, provider: 'codex', accounts: { claude: 'work', codex: 'codex-2' } }, 'claude', 'second')).toEqual({
+    expect(withRunAccount({ ...raw, provider: 'codex', accounts: { claude: 'work', codex: 'codex-2' } }, 'claude', 'second', names)).toEqual({
       ...raw,
       accounts: { claude: 'second', codex: 'codex-2' },
     })
   })
 
-  const deep = { id: 'p-1', name: 'Opus deep', provider: 'claude', model: 'opus', effort: 'high', window: null, prompt: null }
+  const deep = { id: 'p-1', name: 'Opus deep', provider: 'claude', model: 'claude-opus-5-5', effort: 'high', window: null, prompt: null }
   const sol = { id: 'p-2', name: 'Sol', provider: 'codex', model: 'gpt-6.1-sol', effort: null, window: null, prompt: null }
+  const copilot = { ...deep, id: 'p-3', name: 'Latest Opus', provider: 'copilot', model: 'latest:claude-opus' }
+  const on = (profile: string, profiles = [deep, sol, copilot]) => ({ ...raw, profiles, profile })
 
-  it("moves a shared profile of another agent to the first one of the account's", () => {
-    expect(withRunAccount({ ...raw, profiles: [deep, sol], profile: 'p-1' }, 'codex', 'codex')).toMatchObject({ provider: 'codex', profile: 'p-2', profiles: [deep, sol] })
-    expect(withRunAccount({ ...raw, profiles: [deep, sol], profile: 'p-1' }, 'claude', 'second')).toMatchObject({ profile: 'p-1' })
+  it("keeps a profile written by another agent's name while the account runs its model (BTN-2550)", () => {
+    expect(withRunAccount(on('p-3'), 'claude', 'work', names)).toMatchObject({ profile: 'p-3' })
+    expect(withRunAccount(on('p-3'), 'claude', 'second', names)).toMatchObject({ profile: 'p-3' })
+    expect(withRunAccount(on('p-1'), 'copilot', 'copilot', names)).toMatchObject({ profile: 'p-1' })
+  })
+
+  it("moves a profile the account surely does not run to the first one of the account's agent", () => {
+    expect(withRunAccount(on('p-1'), 'codex', 'codex', names)).toMatchObject({ provider: 'codex', profile: 'p-2' })
+    expect(withRunAccount(on('p-2'), 'claude', 'second', names)).toMatchObject({ profile: 'p-1' })
+  })
+
+  it('keeps the profile while the catalogue is not downloaded or does not know the model', () => {
+    expect(withRunAccount(on('p-2'), 'claude', 'work', refusals([]))).toMatchObject({ profile: 'p-2' })
+    expect(withRunAccount(on('p-2', [deep, { ...sol, model: 'gpt-unknown' }]), 'claude', 'work', names)).toMatchObject({ profile: 'p-2' })
   })
 
   it('makes a profile of the agent where there is none to move to', () => {
-    const { profiles, profile } = parseConfig(withRunAccount({ ...raw, profiles: [deep], profile: 'p-1' }, 'codex', 'codex'))
+    const { profiles, profile } = parseConfig(withRunAccount(on('p-1', [deep]), 'codex', 'codex', names))
     expect(profiles).toEqual([deep, { id: profile, name: 'Codex', provider: 'codex', model: null, effort: null, window: null, prompt: null }])
   })
 })

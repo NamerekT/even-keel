@@ -86,6 +86,8 @@ export const accountRu = {
     holds: (role: string) => `${role} работает на этом аккаунте`,
     roles: 'Где работает аккаунт: выберите приложение, чтобы перевести его сюда',
     rolesNone: 'Не используется',
+    profileSwapped: (from: string, to: string) => `Профиль запуска по умолчанию: «${from}» → «${to}»`,
+    profileSwappedWhy: (from: string) => `Аккаунт, на который перешёл Even Keel, не запускает модель «${from}»`,
     usedBy: (apps: string) => `Используется: ${apps}`,
     chainHere: 'Цепочки Even Keel запускают сессии на этом аккаунте',
     more: (name: string) => `Другие действия: ${name}`,

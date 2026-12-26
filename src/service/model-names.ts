@@ -8,6 +8,7 @@ import { ModelsDevStore } from '../agent/models-dev-store.js'
 import { isLatest, latestFamily, vendorsOf, type ModelNames, type ModelPlace, type NamedModel, type ModelsDev } from '../agent/models-dev.js'
 import { EFFORTS } from '../agent/providers.js'
 import { credentials, readAuth } from '../opencode/home.js'
+import type { ModelRefusals } from '../sessions/launch.js'
 import type { ProfileFields } from '../sessions/profiles.js'
 import { OPENCODE } from '../opencode/name.js'
 import { readModelsDev } from '../opencode/window.js'
@@ -49,7 +50,7 @@ function nameIn(ctx: NamesContext, want: NamedModel, home: AccountHome, place: M
   return name
 }
 
-export interface AccountModelNames extends ModelNames {
+export interface AccountModelNames extends ModelNames, ModelRefusals {
   /** The efforts the model takes, a family's latest in any account of its agent; `null` — not known. */
   effortsOf(named: NamedModel): string[] | null
   /**
@@ -91,13 +92,24 @@ export function wireModelNames(ctx: NamesContext): AccountModelNames {
     if (latest.length === 0) return catalogue.effortsOf(named)
     return latest.includes(null) ? null : (EFFORTS[named.provider] ?? []).filter((effort) => latest.some((efforts) => efforts!.includes(effort)))
   }
+  /** A folder that is not there stops the launch by itself: its place is the one any account of the agent would have. */
+  const placeOn = (on: { provider: string; key: string }): { home?: AccountHome; place: ModelPlace } => {
+    const home = ctx.homes.find(on.key)
+    return home?.agent === on.provider ? { home, place: placeOf(ctx, home) } : { place: { agent: on.provider, vendors: vendorsOf(on.provider, OPENCODE_VENDORS) } }
+  }
+  const nameOn: ModelNames['nameOn'] = (want, on) => {
+    if (want.provider === on.provider && want.provider !== OPENCODE && latestFamily(want) === null) return want.model
+    const { home, place } = placeOn(on)
+    return home === undefined ? ctx.modelsDev.current.nameOn(want, place) : nameIn(ctx, want, home, place)
+  }
   return {
     effortsOf,
-    nameOn: (want, on) => {
-      if (want.provider === on.provider && want.provider !== OPENCODE && latestFamily(want) === null) return want.model
-      const home = ctx.homes.find(on.key)
-      // A folder that is not there stops the launch by itself: its name is the one any account of the agent would have.
-      return home?.agent === on.provider ? nameIn(ctx, want, home, placeOf(ctx, home)) : ctx.modelsDev.current.nameOn(want, { agent: on.provider, vendors: vendorsOf(on.provider, OPENCODE_VENDORS) })
+    nameOn,
+    rulesOut: (want, on) => {
+      const catalogue = ctx.modelsDev.current
+      if (nameOn(want, on) !== null || !catalogue.knows(want)) return false
+      const { place } = placeOn(on)
+      return place.list != null || !catalogue.mayHave(want, place)
     },
     takes: (named, effort) => effortsOf(named)?.includes(effort) ?? true,
     links: (wants) =>

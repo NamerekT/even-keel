@@ -67,6 +67,7 @@ export async function wireConfigStore(ctx: HostingContext): Promise<ConfigStore>
     writes: ctx.writes,
     intervalMs: ctx.CONFIG_POLL_MS,
     warn: (message) => console.warn(message),
+    refusals: () => ctx.modelNames,
     onChange: (before) => {
       if (before !== ctx.configStore.current) ctx.projectsChanged(before)
       ctx.dispatcher.setUnattended(ctx.configStore.current.unattended)

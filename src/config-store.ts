@@ -11,12 +11,13 @@ import type { NotifySettings } from './notify/model.js'
 import type { ReportSettings } from './reports/model.js'
 import { idPrefixOf, parseConfig, readersOf, trackerKeysOf, type EvenKeelConfig } from './config.js'
 import { englishOf, fail, noticeOf, type Notice } from './notice/notice.js'
-import type { RunProfile } from './sessions/profiles.js'
+import { NO_REFUSALS, type ModelRefusals } from './sessions/launch.js'
+import { profileOf, type RunProfile } from './sessions/profiles.js'
 import { fileOf, fileRows, type FileContents } from './settings/file.js'
 import { starterProfiles, withoutProfile, withProfile } from './settings/profiles-form.js'
 import { readSettings, saveSettings, settingsText, sortedRows } from './settings/store.js'
 import type { Queryable, Writes } from './storage/database.js'
-import type { ConfigView, FeedDraft, ProjectDraft, ProjectForm, SharedForm } from './state.js'
+import type { ConfigView, FeedDraft, ProfileSwap, ProjectDraft, ProjectForm, SharedForm } from './state.js'
 import type { TallyMode } from './stats/mode.js'
 import type { LeakNormKey } from './stats/leaks.js'
 import { ADAPTERS } from './tracker/adapters.js'
@@ -29,6 +30,8 @@ export interface ConfigStoreOptions {
   /** `before` — the config the service ran on until now; the same as `current` when the stored one did not parse. */
   onChange: (before: EvenKeelConfig) => void
   warn: (message: string) => void
+  /** What the account folders surely do not run, asked at a move of the default agent; absent — nothing is known. */
+  refusals?: () => ModelRefusals
 }
 
 /**
@@ -46,6 +49,7 @@ export class ConfigStore {
   /** This process's writes so far: a look that began before one of them read what it replaces. */
   private written = 0
   private looking = false
+  private swap: ProfileSwap | undefined
   private timer: NodeJS.Timeout | undefined
 
   private constructor(
@@ -111,7 +115,7 @@ export class ConfigStore {
   view(trackerLocked: string[] = []): ConfigView {
     const readers = readersOf(this.current)
     const feeds = Object.fromEntries(Object.entries(this.current.feeds).map(([project, list]) => [project, list.map((feed) => ({ ...feed, prefix: idPrefixOf(readers, feed.id) }))]))
-    return { ...formsOf(this.current), profiles: this.current.profiles, trackers: trackerChoices(), feeds, trackerLocked }
+    return { ...formsOf(this.current), profiles: this.current.profiles, trackers: trackerChoices(), feeds, trackerLocked, ...(this.swap !== undefined && { profileSwap: this.swap }) }
   }
 
   /** Adds the feed to the project with a new id, by the same rule as `saveProject`; returns the id. */
@@ -173,12 +177,15 @@ export class ConfigStore {
 
   /** Writes the shared settings, by the same rule as `saveProject`. */
   saveShared(form: SharedForm, base: SharedForm): void {
-    this.write(withSharedForm(this.raw(), form, base))
+    const next = withSharedForm(this.raw(), form, base)
+    // Another default agent picked without a profile of its own choice (the setup): the Even Keel role's rule.
+    if (form.provider === base.provider || form.profile !== base.profile) this.write(next)
+    else this.writeRole(withRunAccount(next, form.provider, form.accounts[form.provider] ?? '', this.refusals()))
   }
 
   /** Writes the shared provider and its account the Even Keel role moved to, by the same rule as `saveProject`. */
   saveActive(provider: string, key: string): void {
-    this.write(withRunAccount(this.raw(), provider, key))
+    this.writeRole(withRunAccount(this.raw(), provider, key, this.refusals()))
   }
 
   /** Writes the shared pool's account of the provider alone, by the same rule as `saveProject`. */
@@ -308,7 +315,7 @@ export class ConfigStore {
    * where the entry names it (the own folder of a project without git).
    */
   addProject(draft: ProjectDraft, own: Record<string, unknown> = {}, id: string = randomUUID()): string {
-    const next = withNewProject(this.raw(), draft, id)
+    const next = withNewProject(this.raw(), draft, id, ADAPTERS, this.refusals())
     Object.assign((next.projects as Record<string, unknown>[]).at(-1)!, own)
     this.write(next)
     return id
@@ -322,6 +329,19 @@ export class ConfigStore {
   private idOf(project: string): string {
     if (this.current.projects[project] === undefined) throw fail('config.unknownProject', { key: project })
     return project
+  }
+
+  private refusals(): ModelRefusals {
+    return this.options.refusals?.() ?? NO_REFUSALS
+  }
+
+  /** Writes a move of the default agent: a profile it takes away is told to the page (`ConfigView.profileSwap`). */
+  private writeRole(next: Record<string, unknown>): void {
+    const was = profileOf(this.current.profiles, this.current.profile)
+    const config = parseConfig(next)
+    const now = profileOf(config.profiles, config.profile)
+    if (was !== undefined && now !== undefined && was.id !== now.id) this.swap = { from: was.name, to: now.name, at: new Date().toISOString() }
+    this.write(next)
   }
 
   private write(next: Record<string, unknown>): void {
