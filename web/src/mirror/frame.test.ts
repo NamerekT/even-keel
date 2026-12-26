@@ -89,6 +89,11 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/rooms': ROOMS,
       '/scrolled': `<!doctype html>${SCROLLED}`,
       '/scrolled-quirks': SCROLLED,
+      // Its scroll is over before it has loaded, so that only the snapshot of it tells the place.
+      '/scrolled-late': (_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).write(SCROLLED)
+        setTimeout(() => res.end(), 200)
+      },
       '/framed': FRAMED('/scrolled'),
       '/framed-quirks': FRAMED('/scrolled-quirks'),
       '/run': (_req, res) => void (drive = res.writeHead(200, { 'content-type': 'text/event-stream' })).flushHeaders(),
@@ -401,10 +406,10 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       expect(await box()).toBe(60)
     })
 
-    it('goes with the wheel in a frame that went on to another document', async () => {
+    it.each(['/scrolled-quirks', '/scrolled-late'])('goes with the wheel in a frame that went on to another document: %s', async (path) => {
       await open('/framed')
       expect(await turned(400)).toEqual([900, 900])
-      run(`document.querySelector('iframe').src = '/scrolled-quirks'`)
+      run(`document.querySelector('iframe').src = '${path}'`)
       await vi.waitFor(async () => expect(await at()).toBe(500), 5_000)
       expect(await turned(300)).toEqual([800, 800])
       expect(await turned(-200)).toEqual([600, 600])
