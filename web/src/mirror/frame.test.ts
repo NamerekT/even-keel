@@ -45,6 +45,8 @@ const SCROLLED = `<script>if (window === top) new EventSource('/run').onmessage 
 <script>document.querySelector('#box').scrollTop = 60; scrollTo(0, 500)</script>`
 const FRAMED = (of: string) => `<!doctype html><script>new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Framed</title>
 <style>body{margin:0}</style><iframe src="${of}" style="width:700px;height:500px;border:0"></iframe>`
+/** A doctype the browser draws by in quirks mode. */
+const OLD = '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">'
 
 /** Pictures far below the view, which the page does not ask for yet. */
 const LAZY = `<!doctype html><title>Lazy</title><style>body{margin:0;width:600px} div{height:9000px}</style><div></div>${[
@@ -105,6 +107,10 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       },
       '/framed': FRAMED('/scrolled'),
       '/framed-quirks': FRAMED('/scrolled-quirks'),
+      '/scrolled-old': `${OLD}${SCROLLED}`,
+      '/framed-old': FRAMED('/scrolled-old'),
+      // With the namespace of XHTML, by which the library picks another doctype of its own.
+      '/scrolled-xmlns': `<html xmlns="http://www.w3.org/1999/xhtml">${SCROLLED}`,
       // The script holds the recorder back until the frame's document is there, still loading.
       '/slow-framed': `${FRAMED('/slow')}<script src="/held.js"></script>`,
       '/held.js': (_req, res) => void setTimeout(() => res.writeHead(200, { 'content-type': 'text/javascript' }).end(), 1_000),
@@ -507,8 +513,11 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       return [await at(), await really()]
     }
 
-    it.each(['/scrolled', '/scrolled-quirks', '/framed', '/framed-quirks'])('opens where it stands and goes with the wheel, told whole again too: %s', async (path) => {
+    it.each(['/scrolled', '/scrolled-quirks', '/scrolled-old', '/scrolled-xmlns', '/framed', '/framed-quirks', '/framed-old'])('opens where it stands and goes with the wheel, told whole again too: %s', async (path) => {
       await open(path)
+      const mode = `${VIEW}.document.compatMode`
+      const real = /quirks|old|xmlns/.test(path) ? 'BackCompat' : 'CSS1Compat'
+      expect(await inner().evaluate(mode)).toBe(real)
       expect(await box()).toBe(60)
       expect(await turned(400)).toEqual([900, 900])
       expect(await turned(-100)).toEqual([800, 800])

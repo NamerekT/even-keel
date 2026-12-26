@@ -2,6 +2,7 @@ import { absolute, mirrorCss } from '../../../src/browser/mirror-shape.js'
 
 /** The recorder's events as far as the mirror reads them: numbers of its own, `rrweb`'s `NodeType`, `EventType` and `IncrementalSource`. */
 export const DOCUMENT = 0
+const DOCTYPE = 1
 export const FULL = 2
 export const CHANGE = 3
 export const META = 4
@@ -20,6 +21,8 @@ export interface Written {
   isShadowHost?: boolean
   /** It stands right in the shadow root of its parent. */
   isShadow?: boolean
+  /** Of a document drawn in quirks mode, `BackCompat`; of no other. */
+  compatMode?: string
 }
 interface Rules {
   replace?: string
@@ -98,7 +101,19 @@ export function rewriter({ dark, assetOf, tagOf, parentOf }: Options): (event: R
       if (/light/i.test(attributes.content) && /dark/i.test(attributes.content)) attributes.content = dark ? 'dark' : 'light'
     }
   }
+  /**
+   * The library writes a doctype of quirks mode only into a document that has none of its own (its own it adds by the
+   * DOM, which sets no mode), and for a root with `xmlns` one that does not give that mode.
+   */
+  const quirks = (document: Written) => {
+    const rest = document.childNodes?.filter((each) => each.type !== DOCTYPE)
+    // The library reads the first child of a quirks document: one with a doctype alone keeps it.
+    if (!rest?.length) return
+    document.childNodes = rest
+    for (const each of rest) delete each.attributes?.xmlns
+  }
   const walk = (node: Written, parent?: string) => {
+    if (node.compatMode === 'BackCompat') quirks(node)
     const tag = node.tagName?.toLowerCase()
     if (tag !== undefined && node.attributes !== undefined) attributesOf(tag, node.attributes)
     if (parent === 'style' && node.textContent) node.textContent = css(node.textContent)
