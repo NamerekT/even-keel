@@ -6,6 +6,7 @@ import { json } from 'node:stream/consumers'
 import { pipeline } from 'node:stream/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { serverFixture } from '../test/server.fixture.js'
+import { viewOf } from './browser/download-list.js'
 import { BIG, BIG_LIMIT, bytes, grown, hashOf } from './browser/files.fixture.js'
 import { recordReader, type FilesState, type FileUpload, type RecordHead, type TabFrame, type TabInput, type TabSink } from './browser/live.js'
 import type { Cast, MirrorBatch, PageAsset } from './browser/mirror-shape.js'
@@ -65,10 +66,15 @@ describe("the page's end of a watched tab", () => {
             },
           }
         },
-        download: async (session, name, file) => {
-          if (file !== 'file-1') throw fail('browser.fileGone', {})
-          return { type: 'application/octet-stream', size: BIG, name: `${session} ${name} отчёт.html`, body: Readable.from(bytes(BIG)) }
+        downloads: async (session, _device, ask) => {
+          own.opened.push([session, 'downloads', ask])
+          return viewOf([], ask)
         },
+        download: async (session, _device, id) => {
+          if (id !== 'file-1') throw fail('browser.fileGone', {})
+          return { type: 'application/octet-stream', size: BIG, name: `${session} отчёт.html`, body: Readable.from(bytes(BIG)) }
+        },
+        actDownload: async (session, _device, id, act) => void own.opened.push([session, id, act]),
         show: async (session, file) => {
           if (file !== 'report/index.html') throw fail('browser.noEngine', {})
           return `${session}-index`
@@ -251,7 +257,7 @@ describe("the page's end of a watched tab", () => {
 
   it('tells the page what the tab asks for and what it gave', async () => {
     const page = await watch()
-    const files: FilesState = { ask: { id: 'ask-1', multiple: true, accept: 'image/*' }, saved: [{ id: 'file-1', name: 'a.txt', size: 3 }] }
+    const files: FilesState = { ask: { id: 'ask-1', multiple: true, accept: 'image/*' } }
     tab.sink!.files(files)
     await vi.waitFor(() => expect(page.records[1]).toMatchObject({ files }))
   })
@@ -279,13 +285,21 @@ describe("the page's end of a watched tab", () => {
   })
 
   it('gives a file of the tab to be saved, never shown on this address', { timeout: BIG_LIMIT }, async () => {
-    const response = await fetch(`${fixture.base}/api/tab/download?session=s1&tab=main&file=file-1`)
+    const response = await fetch(`${fixture.base}/api/tab/download?session=s1&id=file-1`)
     expect(response.headers.get('content-type')).toBe('application/octet-stream')
-    expect(response.headers.get('content-disposition')).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('s1 main отчёт.html')}`)
+    expect(response.headers.get('content-disposition')).toBe(`attachment; filename*=UTF-8''${encodeURIComponent('s1 отчёт.html')}`)
     expect(response.headers.get('content-length')).toBe(String(BIG))
     expect(await hashOf(response.body!)).toBe(await hashOf(bytes(BIG)))
-    const gone = await fetch(`${fixture.base}/api/tab/download?session=s1&tab=main&file=other`)
+    const gone = await fetch(`${fixture.base}/api/tab/download?session=s1&id=other`)
     expect([gone.status, await gone.json()]).toMatchObject([400, { notice: { code: 'browser.fileGone' } }])
+  })
+
+  it("lists the chat's downloads by a search and a page, and stops or takes one again", async () => {
+    const response = await fetch(`${fixture.base}/api/tab/downloads?session=s1&q=order&from=16&count=16`)
+    expect(await response.json()).toMatchObject({ rows: [], total: 0 })
+    expect(await post('/api/tab/download-act', { session: 's1', id: 'file-1', act: 'cancel' })).toEqual({ status: 200, body: {} })
+    expect(await post('/api/tab/download-act', { session: 's1', id: 'file-1', act: 'delete' })).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
+    expect(tab.opened).toEqual([['s1', 'downloads', { q: 'order', from: 16, count: 16 }], ['s1', 'file-1', 'cancel']])
   })
 
   it("opens a session's page file in a tab, or says why the browser cannot", async () => {

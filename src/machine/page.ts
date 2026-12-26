@@ -1,6 +1,7 @@
 import { accountAt } from '../account/ledger.js'
 import type { AccountView } from '../account/model.js'
 import type { ConsentCard } from '../browser/consents.js'
+import type { TabDownload } from '../browser/download-list.js'
 import type { RateLimits } from '../limits/model.js'
 import type { UsageHealth } from '../limits/usage.js'
 import type { Mail, SessionMail } from '../sessions/mail.js'
@@ -46,6 +47,8 @@ export interface PageReads {
   gitFound(): Record<string, FoundRepository>
   /** What its sessions' browsers wait for a person's yes to. */
   consents(): ConsentCard[]
+  /** The files its tabs have taken; `undefined` — it has told nothing of them. */
+  downloads(): TabDownload[] | undefined
 }
 
 export function pageReads(facts: () => MachineFacts | undefined): PageReads {
@@ -81,6 +84,10 @@ export function pageReads(facts: () => MachineFacts | undefined): PageReads {
     diffs: () => facts()?.diffs ?? {},
     gitFound: () => facts()?.gitFound ?? {},
     consents: () => Object.values(facts()?.consents ?? {}),
+    downloads: () => {
+      const told = facts()?.downloads
+      return told === undefined ? undefined : Object.values(told)
+    },
   }
 }
 

@@ -150,9 +150,9 @@ describe('the end of the desktop app at the hub', () => {
       await tabsTo(fixture.base, 'a1', '')(id, async () => ({ input: () => {}, upload: async () => '', choose: async () => {}, close: () => {} }))
     })
     const { close } = await opened
-    expect((await frame('a2', encodeRecord({ files: { ask: null, saved: [] } }), channel)).status).toBe(409)
+    expect((await frame('a2', encodeRecord({ files: { ask: null } }), channel)).status).toBe(409)
     expect((await frame('a1', Buffer.from('no record'), channel)).status).toBe(400)
-    expect((await frame('a1', encodeRecord({ files: { ask: null, saved: [] } }), channel)).status).toBe(200)
+    expect((await frame('a1', encodeRecord({ files: { ask: null } }), channel)).status).toBe(200)
     close()
   })
 

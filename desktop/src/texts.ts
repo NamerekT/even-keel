@@ -77,7 +77,6 @@ const en = {
   siteAccess: (thing: SiteThing, inside: string | null) => `Access to ${thing === 'location' ? 'your location' : `the ${thing}`}${inside === null ? '' : `: ${inside}`}`,
   siteAskAgain: 'Ask next time',
   filesTooLarge: (megabytes: number) => `The files are too large: a site opened by a session takes up to ${megabytes} MB at a time.`,
-  fileNotSaved: (name: string) => `${name} was not saved. Try once more, into another folder.`,
   filesNotGiven: 'The site did not take the files. Choose them again.',
 }
 
@@ -156,7 +155,6 @@ const ru: Texts = {
   siteAccess: (thing, inside) => `Доступ к ${RU_THINGS[thing]}${inside === null ? '' : `: ${inside}`}`,
   siteAskAgain: 'Спросить в следующий раз',
   filesTooLarge: (megabytes) => `Файлы слишком большие: сайт, открытый сессией, берёт до ${megabytes} МБ за раз.`,
-  fileNotSaved: (name) => `Файл ${name} не сохранён. Попробуй ещё раз, в другую папку.`,
   filesNotGiven: 'Сайт не взял файлы. Выбери их ещё раз.',
 }
 

@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs'
-import { copyFile, stat } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { app, dialog, type BaseWindow, type WebContents } from 'electron'
 import type { BridgedPage } from '../../src/browser/bridge.js'
 import { QUIET_MS } from '../../src/browser/drive.js'
@@ -25,8 +25,6 @@ export interface AgentSideDeps {
   window(): BaseWindow | null
   /** `state` changed. */
   changed(): void
-  /** The files of the page are others now. */
-  files(): void
   /** What we draw in the site is shown, or not: resolves once it is drawn so. */
   layer(on: boolean): Promise<unknown>
   close(): void
@@ -117,7 +115,6 @@ export class AgentSide {
       if (tab.drive.driver !== null) this.mine = this.byPerson
     }))
     this.ends.push(tab.files.onChange(() => {
-      this.deps.files()
       void this.choose()
     }))
     const end = await watchState(tab.page, tab, tabs, (state) => {
@@ -201,19 +198,6 @@ export class AgentSide {
   /** The keyboard has gone elsewhere: what was held down is let go. */
   blurred(): void {
     this.tab?.tab.drive.left()
-  }
-
-  /** The person takes a file the page gave, where they say. */
-  async save(id: string): Promise<void> {
-    const file = this.tab?.tab.files.savedAt(id)
-    const window = this.deps.window()
-    if (file === undefined || window === null) return
-    try {
-      const { filePath } = await dialog.showSaveDialog(window, { defaultPath: join(app.getPath('downloads'), file.name) })
-      if (filePath !== '') await copyFile(file.path, filePath)
-    } catch {
-      if (!window.isDestroyed()) void dialog.showMessageBox(window, { type: 'warning', title: 'Even Keel', message: this.deps.texts().fileNotSaved(file.name) })
-    }
   }
 
   end(): void {

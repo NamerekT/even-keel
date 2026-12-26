@@ -745,10 +745,9 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     tabs: {
       place: (sessionId, name, device) => ctx.machineLink.tab(sessionId, name, device),
       watches: new TabWatches(),
-      download: async (sessionId, tab, id, signal) => {
-        const { name, file } = await ctx.machineLink.tabDownload(sessionId, tab, id, signal)
-        return { ...taskFileOf(sessionId, file, signal)!, name }
-      },
+      downloads: (sessionId, device, ask) => ctx.machineLink.downloadsOf(sessionId, device, ask),
+      download: (sessionId, device, id, signal) => ctx.machineLink.tabDownload(sessionId, device, id, signal),
+      actDownload: (sessionId, device, id, act) => ctx.machineLink.actDownload(sessionId, device, id, act),
       show: (sessionId, file) => ctx.machineLink.showFile(sessionId, file),
       open: (sessionId, name, url, into) => ctx.machineLink.openTab(sessionId, name, url, into),
       close: (sessionId, name) => ctx.machineLink.closeTab(sessionId, name),

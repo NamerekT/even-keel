@@ -1,6 +1,6 @@
 # The app's tabs
 
-In the desktop app a tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars, downloads and file choices are the system's. The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
+In the desktop app a tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars and file choices are the system's. The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
 
 - [Whose tab it is](#whose-tab-it-is)
 - [The parts](#the-parts)
@@ -80,7 +80,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
   - The question waits until the person sees the tab: not for one behind another tab or in a window in the tray. If the tab closes or goes to another site meanwhile, the site is refused and nothing is kept. Questions come one at a time.
 - **A popup** is a tab beside its site, one of the chat's 8, and keeps `window.opener`: sign-ins in a window need it. One that closes itself leaves the strip.
 - **Links of other programs**: only `mailto:` and `tel:` are handed to the system.
-- **Downloads.** What the person's press downloads in a tab they opened is the system's usual download. What the agent's step downloads, and anything in a tab the agent opened, goes to the session's `.temp/downloads/` and into the row under the page ([files.md](../browser/files.md#a-page-gives-a-file)). The last to do something in the page decides (`AgentSide.last`).
+- **Downloads.** Every one is taken by the browser's code, the person's too, with no system dialog, and shows under the download button ([files.md](../browser/files.md#the-downloads-of-a-chat)). The last to do something in the page decides whose it is (`AgentSide.last`): the agent's goes to the session's `.temp/downloads/`, the person's stays on this computer.
 - **`alert`, `confirm` and `beforeunload`** ask the person in a dialog of the app when it was their press (`AgentSide.byPerson`), and the agent's next answer says what they chose. At the agent's step nobody is asked, as on its machine. A `prompt` gets no answer from either: the system has no dialog for a text.
 - **The user agent** is a plain Chromium's (`siteAgent`): some sign-ins refuse Electron's.
 - **Passkeys** (BTN-2446): the site's button opens the system's window, and the person confirms, in a session's tab too. The quiet request at load (`mediation: 'conditional'`), which in Chrome only hints at a passkey in the login field, is answered as not there (`isConditionalMediationAvailable`, `conditionalGet`), and one asked all the same waits until the site aborts it. Electron says it can and opens the window by itself instead, and the button then fails. The answers are changed by the preload `site.cts`, the only code of ours in the site's own world.

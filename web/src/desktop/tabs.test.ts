@@ -11,7 +11,7 @@ function app() {
   let news: (id: string, news: AppTabNews) => void = () => {}
   const note = (name: string) => (...args: unknown[]) => void did.push(`${name} ${JSON.stringify(args)}`)
   const tabs: AppTabs = {
-    open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), save: note('save'), signOut: async () => true,
+    open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async () => true,
     onNews: (listener) => {
       did.push('listens')
       news = listener
@@ -28,7 +28,6 @@ function watched() {
     project: 'p-1', tab: 'app:1',
     onFrame: (frame) => void told.push(['frame', frame.info.width, frame.info.height]),
     onPage: (now) => void told.push(['page', now.title]),
-    onFiles: ({ ask, saved }) => void told.push(['files', ask, ...saved.map(({ name }) => name)]),
     onPlace: (picked) => void told.push(['place', picked.id]),
     onState: (state) => void states.push(state),
   })
@@ -48,20 +47,6 @@ describe('watching a tab of the app', () => {
     tell('app:1', page)
     tell('app:1', { kind: 'place', picked: { id: 'x', place: null }, jpeg: new Uint8Array() })
     expect(told).toEqual([['frame', 800, 600], ['page', 'Example'], ['place', 'x']])
-  })
-
-  it('tells the files its page gave, and has the app save one', () => {
-    const { watch, did, tell, told } = watched()
-    tell('app:1', { kind: 'files', saved: [{ id: 'f-1', name: 'a.txt', size: 3 }] })
-    expect(told).toEqual([['files', null, 'a.txt']])
-    watch.save!('f-1')
-    expect(did.at(-1)).toBe('save ["app:1","f-1"]')
-  })
-
-  it('has no files once the tab is gone: the app keeps them no longer', () => {
-    const { tell, told } = watched()
-    tell('app:1', { kind: 'gone', why: 'closed' })
-    expect(told).toEqual([['files', null]])
   })
 
   it('says that the tab is closed or crashed, and opens it again', () => {

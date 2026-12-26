@@ -1,3 +1,4 @@
+import type { DownloadAct, DownloadsAsk, DownloadsView } from './browser/download-list.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { mirrorCss, TAB_ASSET } from './browser/mirror-shape.js'
 import { encodeRecord, inputsOf, type RecordHead } from './browser/live.js'
@@ -15,6 +16,8 @@ export const TAB_INPUT = '/api/tab/input'
 export const TAB_PULSE_MS = 20_000
 export const TAB_CHOICE = '/api/tab/files'
 export const TAB_DOWNLOAD = '/api/tab/download'
+export const TAB_DOWNLOADS = '/api/tab/downloads'
+export const TAB_DOWNLOAD_ACT = '/api/tab/download-act'
 export const TAB_OPEN = '/api/tab/open'
 export const TAB_CLOSE = '/api/tab/close'
 export const TAB_ENGINE = '/api/tab/engine'
@@ -27,8 +30,12 @@ export interface TabRoutes {
   /** Where the session's tab is; throws why it cannot be shown to one who writes in the session's chat from this device. */
   place(sessionId: string, name: string, device: string | undefined): Promise<WatchedTab>
   watches: Pick<TabWatches, 'watch' | 'take' | 'upload' | 'choose' | 'asset'>
-  /** A file the tab's pages gave (BTN-2211, `docs/browser/files.md`); throws when it is gone. */
-  download(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<TaskFile>
+  /** The files the tabs of the session's chat have taken (BTN-2479, `docs/browser/files.md`), as the device may see them. */
+  downloads(sessionId: string, device: string | undefined, ask: DownloadsAsk): Promise<DownloadsView>
+  /** One of them; throws when it is gone or its computer is away. */
+  download(sessionId: string, device: string | undefined, id: string, signal: AbortSignal): Promise<TaskFile & { name?: string }>
+  /** Stops one on its way, or takes one that did not come again. */
+  actDownload(sessionId: string, device: string | undefined, id: string, act: DownloadAct): Promise<void>
   /** Opens a page file of the session's folder in a tab of the session; the tab's name. */
   show(sessionId: string, file: string): Promise<string>
   /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; `into` — in the desktop app the page is open in (BTN-2473). The tab's name. */
@@ -55,7 +62,9 @@ export async function tabRoute(
   else if (request.method === 'POST' && url.pathname === TAB_INPUT) await takeInput(tabs, request, response, device)
   else if (request.method === 'POST' && url.pathname === TAB_FILE) await takeFile(tabs, request, response, url.searchParams, device)
   else if (request.method === 'POST' && url.pathname === TAB_CHOICE) await takeChoice(tabs, request, response, device)
-  else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams)
+  else if (request.method === 'GET' && url.pathname === TAB_DOWNLOAD) await giveDownload(tabs, response, url.searchParams, device)
+  else if (request.method === 'GET' && url.pathname === TAB_DOWNLOADS) await giveDownloads(tabs, response, url.searchParams, device)
+  else if (request.method === 'POST' && url.pathname === TAB_DOWNLOAD_ACT) await actDownload(tabs, request, response, device)
   else if (request.method === 'POST' && url.pathname === TAB_OPEN) await openTab(tabs, request, response, device)
   else if (request.method === 'POST' && url.pathname === TAB_CLOSE) await closeTab(tabs, request, response)
   else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await askEngine(request, response, (session) => tabs.install(session))
@@ -190,11 +199,32 @@ async function takeChoice(tabs: TabRoutes, request: IncomingMessage, response: S
   }
 }
 
-async function giveDownload(tabs: TabRoutes, response: ServerResponse, search: URLSearchParams): Promise<void> {
+async function giveDownloads(tabs: TabRoutes, response: ServerResponse, search: URLSearchParams, device: string | undefined): Promise<void> {
+  try {
+    const number = (name: string) => Math.max(0, Math.trunc(Number(search.get(name)) || 0))
+    const ask = { q: (search.get('q') ?? '').slice(0, 200), from: number('from'), count: number('count') }
+    sendJson(response, 200, await tabs.downloads(textOf(search.get('session'), 'session'), device, ask))
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function actDownload(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
+  try {
+    const { session, id, act } = await readJsonBody(request, MAX_JSON_BYTES)
+    if (act !== 'cancel' && act !== 'retry') throw fail('request.required', { field: 'act' })
+    await tabs.actDownload(textOf(session, 'session'), device, textOf(id, 'id'), act)
+    sendJson(response, 200, {})
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function giveDownload(tabs: TabRoutes, response: ServerResponse, search: URLSearchParams, device: string | undefined): Promise<void> {
   const gone = readerGone(response)
   let file: TaskFile
   try {
-    file = await tabs.download(textOf(search.get('session'), 'session'), textOf(search.get('tab'), 'tab'), textOf(search.get('file'), 'file'), gone)
+    file = await tabs.download(textOf(search.get('session'), 'session'), device, textOf(search.get('id'), 'id'), gone)
   } catch (error) {
     if (!gone.aborted) sendFailure(response, error)
     return

@@ -8,7 +8,7 @@ import { ownerRights, type Rights, type Role } from './rights.js'
 const member = (roles: Record<string, Role>): Rights => ({ person: 'p2', owner: false, roles: new Map(Object.entries(roles)) })
 
 /** POST routes `server.ts`, `server-tab.ts`, `server-app.ts` and `server-dictation.ts` answer by their path, neither a command nor a query. */
-const BY_PATH = ['project/check', SECRET_USE_PATH.slice('/api/'.length), 'tab/open', 'tab/close', 'tab/engine', 'tab/warm', 'tab/input', 'tab/files', 'app/say', 'app/move', 'dictation/live', 'dictation/audio']
+const BY_PATH = ['project/check', SECRET_USE_PATH.slice('/api/'.length), 'tab/open', 'tab/close', 'tab/engine', 'tab/warm', 'tab/input', 'tab/files', 'tab/download-act', 'app/say', 'app/move', 'dictation/live', 'dictation/audio']
 
 describe('what a route asks for (BTN-2299)', () => {
   it('every command and query of the page has its action declared: one without it answers 404 to the owner too', () => {

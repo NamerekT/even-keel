@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppDown, AppUp, CallFile } from '../../src/browser/app-call.js'
 import { bridgedBrowser, type BridgedBrowser } from '../../src/browser/bridge.fixture.js'
 import { site, testEngine, type Site } from '../../src/browser/engine.fixture.js'
-import type { FilesState, PageState, TabChannel } from '../../src/browser/live.js'
+import type { PageState, TabChannel } from '../../src/browser/live.js'
 import type { CarryTab } from '../../src/link/tab-line.js'
 import { AgentTabs, appAddresses, type AgentPlace, type AgentTab } from './agent-tabs.js'
 
@@ -108,6 +108,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     askForeign = undefined
     tabs = new AgentTabs({
       dir: join(dir, 'tabs'),
+      downloadsDir: join(dir, 'downloads'),
       version: '1',
       hub: () => 'https://keel.example.com',
       context: async (place, artifactsDir) => {
@@ -176,16 +177,27 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     expect(answer.files).toEqual([{ path: '.temp/downloads/report.txt', data: Buffer.from('the report').toString('base64') }])
   })
 
-  it('keeps a file of a page for the person until its tab closes, though the session has taken it', async () => {
+  /** The list the hub was told last. */
+  const listed = () => said.findLast((each): each is Extract<AppUp, { kind: 'downloads' }> => each.kind === 'downloads')?.files ?? []
+  const part = async (file: string, chat = SCOPE.task) => {
+    const id = `part-${++calls}`
+    tabs.take({ kind: 'download', id, project: SCOPE.project, chat, file, act: 'read', offset: 4, length: 100 })
+    return vi.waitFor(() => {
+      const found = said.find((each): each is Extract<AppUp, { kind: 'part' }> => each.kind === 'part' && each.id === id)
+      expect(found, id).toBeDefined()
+      return found!
+    }, 5_000)
+  }
+
+  it('keeps a file of a page for the person past its tab, and gives it in parts to its chat alone', async () => {
     await call('tab_open', { url: `${local.origin}/gives` })
     await call('tab_act', { steps: [{ do: 'click', on: 'text=Report' }] })
-    const { files } = came[0]!.tab
-    const [file] = files.state().saved
-    expect(file).toMatchObject({ name: 'report.txt', size: 10 })
-    const { path } = files.savedAt(file!.id)!
-    expect(readFileSync(path, 'utf8')).toBe('the report')
     await call('tab_close')
-    await vi.waitFor(() => expect(existsSync(path)).toBe(false))
+    await vi.waitFor(() => expect(listed()).toMatchObject([{ name: 'report.txt', size: 10, state: 'ready', by: 'agent', chat: SCOPE.task }]), 5_000)
+    const [file] = listed()
+    expect(file).not.toHaveProperty('path')
+    expect(await part(file!.id)).toMatchObject({ size: 10, data: Buffer.from('report').toString('base64') })
+    expect(await part(file!.id, 'ABC-2')).toMatchObject({ failed: { code: 'browser.fileGone' } })
   })
 
   it('opens a tab moved from the machine with its sign-in, and the next call waits for it', async () => {
@@ -202,7 +214,6 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       channel: string
       shown: TabChannel
       mirrored: number
-      saved: number
       states: PageState[]
     }
     let seen: Shown | undefined
@@ -215,8 +226,8 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
     beforeEach(() => {
       ;[seen, refused] = [undefined, undefined]
       carry = async (channel, open) => {
-        const now: Omit<Shown, 'shown'> = { channel, mirrored: 0, saved: -1, states: [] }
-        const sink = { frame: async () => {}, mirror: async () => void now.mirrored++, files: ({ saved }: FilesState) => void (now.saved = saved.length), page: (state: PageState) => void now.states.push(state), place: () => {}, ended: () => {} }
+        const now: Omit<Shown, 'shown'> = { channel, mirrored: 0, states: [] }
+        const sink = { frame: async () => {}, mirror: async () => void now.mirrored++, files: () => {}, page: (state: PageState) => void now.states.push(state), place: () => {}, ended: () => {} }
         const shown = await open(sink).catch((error: unknown) => {
           refused = error
           throw error
@@ -262,7 +273,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       let placed = 0
       carry = async (_channel, open) => {
         const shown = await open({ frame: async ({ info }) => void frames.push(`${Math.round(info.width)}x${Math.round(info.height)}`), mirror: async () => {}, files: () => {}, page: () => {}, place: () => void placed++, ended: () => {} })
-        seen = { channel: '', mirrored: 0, saved: 0, states: [], shown }
+        seen = { channel: '', mirrored: 0, states: [], shown }
       }
       await watch('main', 'watch', { picture: true, mirror: false })
       await vi.waitFor(() => expect(frames).not.toEqual([]), 5_000)
@@ -275,15 +286,6 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       await vi.waitFor(() => expect(frames.length).toBeGreaterThan(before), 5_000)
       seen!.shown.close()
       expect([...new Set(frames)]).toEqual([`${viewSize.width}x${viewSize.height}`])
-    })
-
-    it('does not offer there the files that are on this computer', async () => {
-      await call('tab_open', { url: `${local.origin}/gives` })
-      await call('tab_act', { steps: [{ do: 'click', on: 'text=Report' }] })
-      expect(came[0]!.tab.files.state().saved).toHaveLength(1)
-      await watch('main')
-      expect(seen!.saved).toBe(0)
-      seen!.shown.close()
     })
 
     it('answers the hub though there is no such tab, or no way to show it', async () => {
@@ -390,7 +392,7 @@ describe.skipIf(engine === undefined)('AgentTabs', { timeout: 30_000 }, () => {
       await open('/')
       await call('tab_act', { tab: 'tab', steps: [{ do: 'click', on: 'text=Another' }] })
       tabs.take({ kind: 'hello', fresh: true, keeps: true })
-      expect(said.at(-1)).toEqual({ kind: 'tabs', tabs: [{ machine: 'server', scope: SCOPE, names: ['tab', 'popup-1'] }] })
+      expect(said.findLast(({ kind }) => kind === 'tabs')).toEqual({ kind: 'tabs', tabs: [{ machine: 'server', scope: SCOPE, names: ['tab', 'popup-1'] }] })
       await vi.waitFor(() => expect(came.map(({ name, tab }) => [name, tab.closed])).toEqual([['main', true], ['tab', false], ['popup-1', false]]))
       expect((await call('tab_look', { tab: 'tab' })).tabs).toEqual(['tab', 'popup-1'])
     })

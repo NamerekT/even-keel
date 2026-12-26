@@ -53,7 +53,7 @@ export async function answerOfApps(apps: Pick<Apps, 'call' | 'move'>, machine: s
 
 type AppsContext = Pick<ServiceContext, 'access' | 'configStore' | 'dispatcher' | 'keptSecrets' | 'listen' | 'runKeySecret' | 'stateChanged'>
 
-export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], works: AppsDeps['works'], log: (line: string) => void): Apps {
+export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], works: AppsDeps['works'], log: (line: string) => void, downloads: AppsDeps['downloads']): Apps {
   return new Apps({
     rulesOf: (project): AppRules => {
       const config = ctx.configStore.current
@@ -79,6 +79,7 @@ export function wireApps(ctx: AppsContext, used: SecretUseDeps['used'], works: A
       return secretAnswerOf(status, body, origin)
     },
     changed: () => ctx.stateChanged(),
+    downloads,
     log,
   })
 }

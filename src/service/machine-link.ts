@@ -1,3 +1,8 @@
+import { join as joinPath } from 'node:path'
+import { stateDirOf } from '../locations.js'
+import type { TabDownload } from '../browser/download-list.js'
+import { DownloadBook } from './download-book.js'
+import { carriedTaskFile } from '../machine/carried-file.js'
 import { hostname } from 'node:os'
 import { pageOriginOf } from '../access/page-origin.js'
 import { heldLongToken } from '../account/longToken.js'
@@ -38,7 +43,7 @@ import { asksOf } from '../browser/asks.js'
 import { join } from '../browser/local-door.js'
 import type { AppRoutes } from '../server-app.js'
 import { answerApp, appCards, wireApps } from './app-road.js'
-import { sessionPlace, tabPlace, type TabPlaceDeps } from './tab-place.js'
+import { sessionPlace, targetOf, tabPlace, type TabPlaceDeps } from './tab-place.js'
 import type { TabRoutes } from '../server-tab.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
@@ -161,8 +166,12 @@ export interface LinkedMachine {
   transcripts: TranscriptReads
   /** A tab of a session's browser, for the page on the device `viewer` to watch (BTN-2208); throws why it cannot be shown. */
   tab(sessionId: string, name: string, viewer: string | undefined): Promise<WatchedTab>
-  /** File `file` that a tab of the session was given (BTN-2211), from the session's machine: `signal` — its reader is gone. */
-  tabDownload(sessionId: string, name: string, file: string, signal: AbortSignal): Promise<{ name: string; file: CarriedFile }>
+  /** The files the tabs of the session's chat have taken (BTN-2479), as the person at `viewer` may see them. */
+  downloads: DownloadBook
+  downloadsOf: TabRoutes['downloads']
+  /** One of them, from whoever has it: `signal` — its reader is gone. */
+  tabDownload: TabRoutes['download']
+  actDownload: TabRoutes['actDownload']
   /** Opens a page file of the session's folder in a tab on the session's machine (BTN-2211); the tab's name. */
   showFile(sessionId: string, file: string): Promise<string>
   /** Opens a tab of the session for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one. */
@@ -457,7 +466,9 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       })
     }
   }
-  const apps = wireApps(ctx, secretUsed(ctx, log), (machine, project) => hubMcp.inPool(machine, project), log)
+  // The apps and the book of the downloads ask each other.
+  let downloadBook: DownloadBook | undefined
+  const apps = wireApps(ctx, secretUsed(ctx, log), (machine, project) => hubMcp.inPool(machine, project), log, (device, files) => downloadBook?.appTold(device, files))
   const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), apps, log })
   const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => {
     ctx.stats.attributeSoon()
@@ -681,6 +692,20 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     fromApp: (machine, tab, viewer) => apps.tabFor(machine, tab, viewer),
     elsewhere: network,
   }
+  const downloads = (downloadBook = new DownloadBook(joinPath(stateDirOf(), 'browser', 'downloads-hub.json'), {
+    machines: () => [[own, remote.page.downloads()], ...network.mirrors().map(([machine, mirror]): [string, TabDownload[] | undefined] => [machine, mirror.page.downloads()])],
+    connected: (machine) => machine === own || network.connected(machine),
+    appConnected: (device) => apps.online(device),
+    same: (device, viewer) => {
+      const person = ctx.access.book.personOf(device)
+      return person !== undefined && person === ctx.access.book.personOf(viewer)
+    },
+  }))
+  const downloadOf = async (sessionId: string, viewer: string | undefined, id: string) => {
+    const tab = await targetOf(tabs, sessionId, '')
+    const chat = tab.task ?? tab.chat ?? ''
+    return { project: tab.project, chat, ...downloads.find(tab.project, chat, viewer, id) }
+  }
   const port = machinePool({
     own: () => own,
     port: (machine) => (machine === own ? ownPort : network.port(machine)),
@@ -826,9 +851,29 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     services,
     transcripts,
     tab: (sessionId, name, viewer) => tabPlace(tabs, sessionId, name, viewer),
-    tabDownload: async (sessionId, name, file, signal) => {
-      const { machine, tab } = await sessionPlace(tabs, sessionId, name)
-      return (await browserOf(machine)).download(tab, file, signal)
+    downloads,
+    downloadsOf: async (sessionId, viewer, ask) => {
+      const tab = await targetOf(tabs, sessionId, '')
+      return downloads.view(tab.project, tab.task ?? tab.chat ?? '', viewer, ask)
+    },
+    tabDownload: async (sessionId, viewer, id, signal) => {
+      const { project, chat, file, at } = await downloadOf(sessionId, viewer, id)
+      const type = 'application/octet-stream'
+      if ('app' in at) {
+        // One part ahead tells the size; the rest is asked for as the page reads.
+        const part = (offset: number, length: number) => apps.readDownload(at.app, { machine: '', project, chat, file: id }, offset, length)
+        const { size } = await part(0, 0)
+        return { name: file.name, ...carriedTaskFile({ type, size, ref: id }, async (_ref, offset, length) => (await part(offset, length)).data) }
+      }
+      const reader = at.machine === own ? services.transcript : network.remote(at.machine)?.services().transcript
+      if (reader === undefined) throw fail('browser.fileMachineOffline', {})
+      const carried = await (await browserOf(at.machine)).download(project, chat, id, signal)
+      return { name: carried.name, ...carriedTaskFile(carried.file, (ref, offset, length) => reader.filePart(sessionId, ref, offset, length, signal)) }
+    },
+    actDownload: async (sessionId, viewer, id, act) => {
+      const { project, chat, at } = await downloadOf(sessionId, viewer, id)
+      if ('app' in at) return apps.actDownload(at.app, { machine: '', project, chat, file: id, act })
+      await (await browserOf(at.machine)).actDownload(project, chat, id, act)
     },
     showFile: async (sessionId, file) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, '')

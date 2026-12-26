@@ -15,7 +15,8 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 | `useLivePlaces.ts` | the two modes of pointing, what a picked place becomes, the tab's half of `ChatPlaces` |
 | `LiveMarks.tsx` | the numbered marks and the frames over the picture, the pointer while a mode is on (`usePointing`) |
 | `NativePicture.tsx` | in the desktop app, the place of a tab that stands in it, in the stead of the picture |
-| `LiveFiles.tsx` | the card of a file choice, the files the page gave |
+| `LiveFiles.tsx` | the card of a file choice |
+| `ChatDownloads.tsx` | the download button, the list under it and the window of every file; the requests and the cut into pages in `web/src/live/downloadList.ts` |
 | `liveTabs.ts` | the chat the tabs are of (`TabHost`), a tab's title, whether an address opens on the person's own computer, `tabWays` to the service |
 | `useOpenedTabs.ts` | the tabs the session's pages open, put into the strip |
 | `PageCards.tsx` | the browser's calls in the feed |
@@ -30,12 +31,20 @@ A page of the session's browser, live beside its chat (BTN-2221): a person sees 
 - **An HTML file of the chat** (`ChatTab.file`, BTN-2217) is called by the file's name and has "Preview / Source" and the download in the row; once it goes to another address, it is a page like any other ([`media.md`](media.md#a-files-tile-and-tab)).
 - **The address** goes into `ChatTab.url`, so a tab closed on the machine opens again where it was. An address of this computer (`localhost`) opens in the person's browser only when the page itself is open by such a name and the session is on the hub's machine; otherwise the button is grey and its tip says why (`opensHere`).
 
+## Downloads
+
+The button stands in the row of controls of every tab (`ChatDownloads`, BTN-2479; where the files are kept: [files.md](../../browser/files.md#the-downloads-of-a-chat)).
+
+- **The button** has a ring while a file is coming, else a dot for a file not seen yet, red for one that was not saved; its tip says the same in words. "Seen" is kept in this browser by chat (`even-keel.downloadsSeen.<chat>`).
+- **The list** has the newest five: a popover, on a phone a `BottomSheet`. A file the person downloaded opens it by itself for 4 s, held while the pointer or the focus is in it; the agent's only marks the button. A press on a row saves the file to the device. "Show all (N)" comes past five.
+- **The window** searches names and sites, groups by day and has no scroll: a page is as many files as fit whole (`pageEnd`), and the `Pager` turns them. After another height the first file stays. It asks for the rows before the page too, to turn back then.
+- **It polls** `GET /api/tab/downloads` every 2.5 s, every second while a file comes, not in a hidden page.
+
 ## A tab of the desktop app
 
 In the desktop app a tab of the session may stand in the app itself, in a view of its own and not as a picture: `+` opens it there (`openTab`, BTN-2473), the agent may, and **Open here** moves one ([`app.md`](../../browser/app.md)). How it stands there, and what goes over it, is in [`desktop/tabs.md`](../../desktop/tabs.md). The app tells the page which tabs it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site in the place of the mirror. The driver in the foot, the consents and closing through the hub are those of any tab. It differs so:
 
 - `PageList`, `FieldCard` and `PageSuggestions` are not drawn: the site has the system's own.
-- The files its page gave stand in the same row over the foot; a press saves one through the app, not by a link ([`files.md`](../../browser/files.md#a-page-gives-a-file)).
 - **Sign out of every site** stands in the row of controls and forgets the sign-ins of the project's tabs in the app.
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
 - A tab the person opened leaves the strip when its site closes its own window, and so does a window of a site.
@@ -79,7 +88,6 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 - The consent for this tab ([`consent.md`](../../browser/consent.md)), the choice of files the page waits for and the address that did not open stand over the picture, one under another. The consent stands here only while the chat is not seen, as on a phone or with the chat folded; otherwise it is in the chat alone, yellow beside this tab (BTN-2448). The foot says "The agent waits for your answer" either way.
 - A tab the page opened past the limit of 8 is told in the same place as an address that did not open. **Show the open tabs** stands there while the strip lacks some of them, such as the agent's own: it adds them, so that there is something to close.
 - A date, time or colour field whose window opened in the page gets a card there with the same field: the calendar or the palette is the one of the person's own browser. It opens by itself where the browser allows it, otherwise by a press on the field.
-- The files the page gave stand in a row over the foot, the newest first.
 - **A mirror that stays unlike its page** (BTN-2483, [the check](../../browser/mirror.md#the-check-after-a-press-btn-2483)) gets a yellow line with **Show video** and ✕. Closed, it does not come back for that address until Even Keel's page is loaded anew.
 
 ## The states

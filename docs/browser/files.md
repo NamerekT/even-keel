@@ -12,7 +12,7 @@ A session gives files of its folder to a page and gets those a page gives; a per
 
 ## A person gives a file
 
-- **The page asks**: it opens a choice of files, by the session's press or by a person's click in the live picture. The machine keeps the chooser (`TabFiles`, `src/browser/tab-files.ts`) and tells the viewers `{files: {ask: {id, multiple, accept}, saved}}`; the session is told once in its next answer.
+- **The page asks**: it opens a choice of files, by the session's press or by a person's click in the live picture. The machine keeps the chooser (`TabFiles`, `src/browser/tab-files.ts`) and tells the viewers `{files: {ask: {id, multiple, accept}}}`; the session is told once in its next answer.
 - **The person's page sends** each file by `POST /api/tab/file?watch&ask&name`, its bytes the body itself, and gets an id. Then `POST /api/tab/files {watch, ask, files}` with the ids answers the choice; an empty list cancels it.
 
 - **The bytes are never whole in memory.** The hub hands the body on as it comes. To a machine elsewhere they go as the answer to the machine's own request to `/link/tab/file`, so neither the link's `MAX_BODY_BYTES` nor its queue of commands is touched. The machine writes them into `state/browser/files/<project id>/uploads/`; they stay until the tab closes, since Chromium reads a file only when the page sends it.
@@ -28,8 +28,17 @@ A session gives files of its folder to a page and gets those a page gives; a per
 - **The name** is cleaned (`savedName`, `src/browser/downloads.ts`): no path, no control or direction characters, no name Windows keeps for a device. A taken name gets a number, `report (2).txt`, and nothing is written over. A link that leads `.temp` out of the folder is refused.
 - **Limits**: 1 GiB a file (`SHARE_LIMIT`), told by its length or by what has come; 50 downloads a tab.
 - A foreign site's download is not asked about: the page was let in already.
-- **The person gets it** by `GET /api/tab/download?session&tab&file`, with the id from `saved`. It is always `application/octet-stream` and an attachment: a page's file is never shown on Even Keel's address. It comes from a machine elsewhere in parts, as a shared file does ([link.md](../machines/link.md), "The body limit"). A file the session has deleted is `browser.fileGone`.
-- **From a tab in the desktop app** (BTN-2434) there is no such address. The app tells its page the files (`AppTabNews`, `files`), and a press has it save one (`AppTabs.save`) through the system's dialog. The session's file leaves the person's computer with the agent's next answer, so `TabFiles` keeps a copy for the person until the tab closes (`keeps`). An app older than that tells nothing, and there is no row.
+
+## The downloads of a chat
+
+The button in the address line holds every file the tabs of the chat have taken, by the agent and by a person, on a machine and in the desktop app (BTN-2479). The page's side is in [live-tab.md](../web/session-panel/live-tab.md#downloads).
+
+- **Who knows the files.** The computer that took them: `DownloadRecords` (`src/browser/download-records.ts`), `downloads.json` beside the browser's files, in the app under its `userData/downloads`. It outlives the tab. A chat remembers its newest 500, with no age limit; one still coming at a start is broken; a file deleted since is told as `gone`.
+- **The hub** (`DownloadBook`, `src/service/download-book.ts`) takes each machine's list from its facts and an app's from the line, and keeps them in `state/browser/downloads-hub.json`, so the list stands while a computer is away. Its rows are then `away`, and nothing is saved from them (`browser.fileMachineOffline`, `browser.appOffline`).
+- **An app's files are its person's alone** (`AccessBook.personOf`), as its tab is.
+- **Routes** (`src/server-tab.ts`): `GET /api/tab/downloads?session&q&from&count` answers the newest 5, one page of the window (100 rows at most) and the totals (`viewOf`, `src/browser/download-list.ts`); `GET /api/tab/download?session&id` gives a file; `POST /api/tab/download-act {session, id, act}` with `cancel` or `retry`, which opens the address anew in the file's tab, so a closed tab refuses it.
+- **A file** is always `application/octet-stream` and an attachment: a page's file is never shown on Even Keel's address. From a machine elsewhere it comes in parts, as a shared file does ([link.md](../machines/link.md), "The body limit"); from an app, in parts of 2 MB over its line (`AppDown` `download`, `AppUp` `part`).
+- **In the desktop app** (BTN-2434) a person's download in a tab is taken the same way, not by the system's dialog. The agent is not told of it and does not get the file; the agent's own go to the session's `.temp/downloads/`, and the app keeps a copy for the person (`keeps`).
 
 ## A session's HTML as a tab
 

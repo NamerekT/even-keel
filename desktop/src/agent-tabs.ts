@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { BrowserContext } from 'playwright-core'
 import { Addresses, isLoopbackAddress, isLoopbackIp, thisMachine, type Places } from '../../src/browser/addresses.js'
@@ -8,8 +8,10 @@ import { callerKey, callerOfScope, CARRIED_LIMIT, scopeOf, textOfReply, toolRepl
 import { agentTabId } from '../../src/browser/app-name.js'
 import { asksOf } from '../../src/browser/asks.js'
 import type { CaptureRoom } from '../../src/browser/capture.js'
+import { DownloadRecords } from '../../src/browser/download-records.js'
 import { isInside } from '../../src/browser/folder.js'
-import { NoticeError } from '../../src/notice/notice.js'
+import { fail, NoticeError } from '../../src/notice/notice.js'
+import { SHARE_LIMIT } from '../../src/sessions/share.js'
 import { Browsers, type Caller } from '../../src/browser/host.js'
 import type { TabSink } from '../../src/browser/live.js'
 import type { OwnerTabs } from '../../src/browser/owner-tabs.js'
@@ -21,6 +23,8 @@ import type { CarryTab } from '../../src/link/tab-line.js'
 
 /** Over the wait of the hub for its own answer (`useSecret`). */
 const SECRET_MS = 20_000
+/** The most one part of a file is read at once for the hub. */
+const PART_BYTES = 2 * 1024 * 1024
 const AWAY: SecretAnswer = { kind: 'away', why: 'Even Keel did not answer, so nothing was typed: try again in a minute' }
 
 /** Whose sign-ins and whose `localhost` a tab has. */
@@ -43,6 +47,8 @@ export interface AgentTab extends AgentPlace {
 export interface AgentTabsDeps {
   /** A folder for this alone. */
   dir: string
+  /** The files its tabs have taken, which stay through every start and hub. */
+  downloadsDir: string
   version: string
   /** The address the app reaches the hub by. */
   hub(): string | null
@@ -133,9 +139,18 @@ export class AgentTabs {
   private readonly machines = new Map<string, Machine>()
   private readonly secrets = new Map<string, (answer: SecretAnswer) => void>()
   private newest = 0
+  private readonly records: DownloadRecords
+  private telling: NodeJS.Immediate | undefined
 
   constructor(private readonly deps: AgentTabsDeps) {
     this.clean()
+    this.records = new DownloadRecords(deps.downloadsDir)
+    this.records.onChange(() => (this.telling ??= setImmediate(() => this.tellDownloads())))
+  }
+
+  private tellDownloads(): void {
+    this.telling = undefined
+    this.deps.say({ kind: 'downloads', files: this.records.list() })
   }
 
   take(down: AppDown): void {
@@ -143,7 +158,10 @@ export class AgentTabs {
       case 'hello':
         if (down.fresh && down.keeps === true) this.forgotten()
         else if (down.fresh) this.reset()
+        this.tellDownloads()
         return
+      case 'download':
+        return void this.download(down)
       case 'call':
       case 'move':
       case 'watch':
@@ -160,6 +178,33 @@ export class AgentTabs {
         return
       case 'secret':
         return this.secrets.get(down.id)?.(down.answer)
+    }
+  }
+
+  /** The person, from elsewhere or here, takes a part of a file, stops it or takes it again. */
+  private async download({ id, project, chat, file, act, offset = 0, length = 0 }: Extract<AppDown, { kind: 'download' }>): Promise<void> {
+    try {
+      const record = this.records.find(file)
+      if (record === undefined || record.project !== project || record.chat !== chat) throw fail('browser.fileGone', {})
+      if (act !== 'read') {
+        const control = this.records.control(file)
+        if (control === undefined) throw fail('browser.fileGone', {})
+        if (act === 'cancel') control.cancel()
+        else await control.retry()
+        return this.deps.say({ kind: 'part', id })
+      }
+      const handle = record.path === undefined ? undefined : await open(record.path, 'r').catch(() => undefined)
+      if (handle === undefined) throw fail('browser.fileGone', {})
+      try {
+        const buffer = Buffer.alloc(Math.max(0, Math.min(length, PART_BYTES)))
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
+        const { size } = await handle.stat()
+        this.deps.say({ kind: 'part', id, size, data: buffer.subarray(0, bytesRead).toString('base64') })
+      } finally {
+        await handle.close()
+      }
+    } catch (error) {
+      this.deps.say({ kind: 'part', id, failed: error instanceof NoticeError ? error.notice : fail('browser.fileGone', {}).notice })
     }
   }
 
@@ -230,8 +275,7 @@ export class AgentTabs {
   /** The person looks at the tab elsewhere. A refusal goes by the channel itself, and the hub waits for the answer all the same. */
   private async show({ browsers }: Machine, whose: Whose, caller: Caller, { name, channel, cast }: Watch): Promise<{ reply: Message; files: CallFile[] }> {
     await whose.moving
-    // The files the page gave are on this computer, and are saved from the app alone.
-    const watch = (sink: TabSink) => browsers.watch(caller, name, { ...sink, files: (files) => sink.files({ ...files, saved: [] }) }, cast)
+    const watch = (sink: TabSink) => browsers.watch(caller, name, sink, cast)
     await this.deps.carry(channel, watch).catch((error: unknown) => this.deps.log(`agent tabs: a tab is not shown elsewhere: ${(error as Error).message}`))
     return { reply: {}, files: [] }
   }
@@ -299,6 +343,9 @@ export class AgentTabs {
         return folder
       },
       fileLimit: CARRIED_LIMIT,
+      // What the person takes stays here and never goes beside a call.
+      downloadLimit: SHARE_LIMIT,
+      records: this.records,
       engine: { ready: async () => '', want: () => {}, problem: () => undefined, installed: () => 'the app', close: async () => {} },
       context: (project, downloadsPath) => this.deps.context({ machine: id, project }, downloadsPath),
       resize: (tab, size) => this.deps.resize(tab, size),

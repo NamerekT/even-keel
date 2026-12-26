@@ -48,6 +48,7 @@ export class AgentEnd {
     })
     this.tabs = new AgentTabs({
       dir: join(app.getPath('userData'), 'session-tabs'),
+      downloadsDir: join(app.getPath('userData'), 'downloads'),
       version: app.getVersion(),
       hub: () => this.hub,
       context: (place, downloads) => deps.context(place, downloads),

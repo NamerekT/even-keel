@@ -358,7 +358,7 @@ describe('watchTab', () => {
   it("tells what the tab asks for and gives it the person's files, then the choice", async () => {
     const at = hub()
     const tab = await open(at)
-    const files: FilesState = { ask: { id: 'a1', multiple: true, accept: '' }, saved: [] }
+    const files: FilesState = { ask: { id: 'a1', multiple: true, accept: '' } }
     at.streams[0]!.record({ files })
     await settle()
     expect(told).toEqual([files])

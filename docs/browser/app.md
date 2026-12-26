@@ -40,7 +40,7 @@ One whole call of a tool travels, never a single touch of the page:
 What goes along with it:
 
 - **The app's line** (`HubLine`, `src/server-app.ts`) is held by the app's main process with the sign-in of the hub's page: one long answer down, posts up. A page loaded anew does not break it.
-- **Files** go as base64 beside the call, 64 MB together (`CARRIED_LIMIT`): those of `attach` there, a page's downloads back into the session's folder. A download that ends after the answer comes with the next one. The person at the tab sees its files over the foot at once and saves one by a press ([files.md](files.md#a-page-gives-a-file)).
+- **Files** go as base64 beside the call, 64 MB together (`CARRIED_LIMIT`): those of `attach` there, a page's downloads back into the session's folder. A download that ends after the answer comes with the next one. The person finds its files under the download button, from the app and from anywhere else they watch the tab ([files.md](files.md#the-downloads-of-a-chat)).
 - **A consent** asked in the app joins the cards of the machines and is answered in the chat as any other. What asks and what does not comes with each call and at each change of the settings, so a call under way goes on by the new ones; the addresses that are "this machine" are those of the session's machine, sent along ([consent.md](consent.md#where-an-address-is), BTN-2448). **A secret** is asked of the hub over the app's line and only for the sessions whose calls that app has had.
 
 ## When the app goes away

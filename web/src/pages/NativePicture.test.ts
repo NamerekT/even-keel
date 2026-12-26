@@ -58,7 +58,7 @@ beforeEach(async () => {
   did = []
   box = new DOMRect(500, 100, 800, 600)
   const note = (name: string) => (...args: unknown[]) => void did.push([name, ...args])
-  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), save: note('save'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
+  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
   const agentTabs = { id: 'app-1', chats() {}, onList: (told: (ids: readonly string[]) => void) => told([ID]) }
   window.evenKeelApp = { version: '1', can: ['tabs', 'agentTabs'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs, agentTabs }
   tabWays.watch = watch

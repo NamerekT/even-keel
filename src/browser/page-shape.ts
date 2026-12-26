@@ -56,13 +56,6 @@ export interface OpenTab {
   url: string
 }
 
-/** A file the page gave, kept in the session's folder; `failed` — it was not saved: too large, or broken off. */
-export interface SavedFile {
-  id: string
-  name: string
-  size: number
-  failed?: 'tooLarge' | 'broken'
-}
 
 /** What a watched tab is and who drives it: told whole at every change. */
 export interface PageOf<Failure> {

@@ -9,6 +9,8 @@ import type { Asks } from './asks.js'
 import { Capture, captureRoom, type CaptureRoom } from './capture.js'
 import { captureFlags } from './capture-page.js'
 import { Consents } from './consents.js'
+import type { DownloadAct, TabDownload } from './download-list.js'
+import { DownloadRecords, type DownloadRecord } from './download-records.js'
 import { watchDownloads, type DownloadWatch } from './downloads.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
 import { fileInside, NO_FOLDER, withFiles } from './folder.js'
@@ -86,6 +88,10 @@ export interface BrowsersDeps {
   folder: (caller: Caller) => string | undefined
   /** The largest file either way (tests). */
   fileLimit?: number
+  /** The largest file a page gives, where it is not `fileLimit`. */
+  downloadLimit?: number
+  /** The files the tabs have taken; none — kept in `dir`. Several `Browsers` of one computer share it. */
+  records?: DownloadRecords
   /** The longest message of the browser that is read (tests). */
   messageLimit?: number
   /** How long a call waits for a person (tests). */
@@ -137,6 +143,8 @@ interface Running {
 export class Browsers {
   /** What waits for a person's yes in the tabs. */
   readonly consents: Consents
+  private readonly records: DownloadRecords
+  private readonly unheard: () => void
   private readonly patience: Patience<Tab>
   private readonly engine: Engine
   private readonly left: RunningBrowsers
@@ -160,6 +168,9 @@ export class Browsers {
     this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
     this.launcher = new Launcher(deps)
     this.consents = new Consents({ changed: deps.onChange, log: deps.log })
+    this.records = deps.records ?? new DownloadRecords(deps.dir)
+    // Records shared by several are heard by whoever shares them.
+    this.unheard = deps.records === undefined ? this.records.onChange(deps.onChange) : () => {}
     this.patience = new Patience(deps.consentWaitMs)
     this.left = new RunningBrowsers(join(deps.dir, 'running'), deps.log)
     this.cleaned = this.left.killLeft().catch((error: unknown) => deps.log(`browser: ${(error as Error).message}`))
@@ -319,13 +330,30 @@ export class Browsers {
     })
   }
 
-  /** A file the tab's pages gave, still where it was saved, for the person. */
-  async download({ name, ...caller }: TabTarget, id: string): Promise<{ path: string; name: string }> {
-    const saved = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.files.savedAt(id)
-    const folder = this.deps.folder(caller)
-    const found = saved === undefined || folder === undefined ? 'gone' : await fileInside(folder, saved.path)
+  /** The files the tabs of this computer have taken, as the page lists them. */
+  downloads(): TabDownload[] {
+    return this.records.list()
+  }
+
+  /** A file a tab of the chat took, still where it was saved, for the person. */
+  async download(project: string, chat: string, id: string): Promise<{ path: string; name: string }> {
+    const saved = this.recordOf(project, chat, id)
+    const found = saved?.path === undefined || saved.root === undefined ? 'gone' : await fileInside(saved.root, saved.path)
     if (saved === undefined || typeof found === 'string') throw fail('browser.fileGone', {})
     return { path: found.path, name: saved.name }
+  }
+
+  /** The person stops a file on its way, or takes one that did not come again. */
+  async actDownload(project: string, chat: string, id: string, act: DownloadAct): Promise<void> {
+    const control = this.recordOf(project, chat, id) === undefined ? undefined : this.records.control(id)
+    if (control === undefined) throw fail('browser.fileGone', {})
+    if (act === 'cancel') control.cancel()
+    else await control.retry()
+  }
+
+  private recordOf(project: string, chat: string, id: string): DownloadRecord | undefined {
+    const record = this.records.find(id)
+    return record?.project === project && record.chat === chat ? record : undefined
   }
 
   look(caller: Caller, name: string, what: Look): Promise<string> {
@@ -535,6 +563,8 @@ export class Browsers {
   /** Every browser is closed, and none starts again. */
   async close(): Promise<void> {
     this.stopped = true
+    this.unheard()
+    this.records.flush()
     clearInterval(this.timer)
     this.timer = undefined
     await Promise.all([this.cleaned, this.engine.close(), this.pages.close(), ...[...this.running.keys()].map((project) => this.end(project)), ...this.closing.values()])
@@ -666,7 +696,7 @@ export class Browsers {
       const longest = this.deps.messageLimit ?? LIMITS.message
       if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
       clock.step('downloads')
-      downloads = await watchDownloads(context, downloadsPath, this.fileLimit)
+      downloads = await watchDownloads(context, downloadsPath, this.deps.downloadLimit ?? this.fileLimit)
       await context.addInitScript({ content: KEEP_PROPERTIES })
       clock.step('gate')
       gate =await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
@@ -704,11 +734,16 @@ export class Browsers {
   private keep(browser: Running, caller: Caller, name: string, page: Page, { opener, lasts = false }: { opener?: GateTab; lasts?: boolean } = {}): Tab {
     const owner = ownerOf(caller)
     const guard = browser.gate.add(page, gateOwner(caller, owner, name), opener)
-    const tab = new Tab(name, page, browser.hidden, undefined, guard, {
+    const tab: Tab = new Tab(name, page, browser.hidden, undefined, guard, {
       folder: () => this.deps.folder(caller),
       staging: join(this.filesOf(caller.project), 'uploads', randomUUID()),
       downloads: browser.downloads,
       limit: this.fileLimit,
+      downloadLimit: this.deps.downloadLimit ?? this.fileLimit,
+      records: this.records,
+      whose: { project: caller.project, chat: caller.task ?? caller.chat ?? '' },
+      // `tab` is there by the time a page gives a file.
+      by: (): 'agent' | 'person' => (tab.drive.driver === 'person' ? 'person' : 'agent'),
       keeps: this.deps.context !== undefined,
     })
     tab.lasts = lasts

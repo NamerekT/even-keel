@@ -1,6 +1,7 @@
 import { accountAt, type AccountLedger } from '../account/ledger.js'
 import { accountId, type AccountView } from '../account/model.js'
 import type { ConsentCard } from '../browser/consents.js'
+import type { TabDownload } from '../browser/download-list.js'
 import type { LimitsWait, ModelWeekHold } from '../chain/model.js'
 import type { AccountNow, HandoffSession, LimitedSession } from '../chain/relay.js'
 import { limitReopenedAt, type RateLimits } from '../limits/model.js'
@@ -89,6 +90,8 @@ export interface MachineFacts {
   checkouts?: Record<string, { branch: string | null }>
   /** By card id, what the sessions' browsers here wait for a person's yes to (BTN-2209). */
   consents?: Record<string, ConsentCard>
+  /** By id, the files the tabs of this computer have taken (BTN-2479). */
+  downloads?: Record<string, TabDownload>
   sessionsRead: boolean
   accountsRead: boolean
   tasks: Record<string, TaskFacts>
@@ -102,7 +105,7 @@ export interface MachineFacts {
 
 export const resetKey = (account: string, at: string, text?: string): string => `${account}\n${at}\n${text ?? ''}`
 
-const SECTIONS = ['tasks', 'projects', 'ledger', 'limits', 'resets', 'sessions', 'mailbox', 'usage', 'owners', 'compactions', 'identities', 'accountsHere', 'works', 'diffs', 'gitFound', 'checkouts', 'consents'] as const
+const SECTIONS = ['tasks', 'projects', 'ledger', 'limits', 'resets', 'sessions', 'mailbox', 'usage', 'owners', 'compactions', 'identities', 'accountsHere', 'works', 'diffs', 'gitFound', 'checkouts', 'consents', 'downloads'] as const
 type Section = (typeof SECTIONS)[number]
 
 /** The entries of one section that changed since the last post: `set` — new or changed, `gone` — no longer there. */

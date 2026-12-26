@@ -364,6 +364,7 @@ const POSTS: Record<string, Declared> = {
   'tab/close': ['project.work', 'session'],
   'tab/engine': ['project.work', 'session'],
   'tab/warm': ['project.work', 'session'],
+  'tab/download-act': ['project.work', 'session'],
   // They name a watch, which `tab/watch` gave to this device alone (`TabWatches`).
   'tab/input': ['self'],
   'tab/files': ['self'],
@@ -394,6 +395,7 @@ const ROUTES = [
   route('POST', /^builtin\/attach$/, 'project.work', 'query', 'task'),
   route('GET', /^tab\/watch$/, 'project.work', 'query', 'session'),
   route('GET', /^tab\/download$/, 'project.view', 'query', 'session'),
+  route('GET', /^tab\/downloads$/, 'project.view', 'query', 'session'),
   route('GET', /^app\/line$/, 'self'),
   // By the channel the hub named to this app alone (`Apps.watch`).
   route('POST', /^app\/tab(\/frame|\/file)?$/, 'self'),

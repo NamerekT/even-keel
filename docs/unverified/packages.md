@@ -102,3 +102,11 @@ With the `browser` package on, the server's `instructions` and the description o
 If wrong, the page opens in the system browser of the session's machine, or a card asks for a site the session only wanted to read. Tell the session to use its own browser, or write it into the project's instructions.
 
 To check, on the bench hub: a project chat with the package on, asked to open the address of a local site with no word of a browser, on Claude, Codex, OpenCode and Copilot: the page has to come by `tab_open`. Then the same with another plugin's browser on, and a question that needs a page of public documentation read.
+
+## The downloads of a chat, live (BTN-2479)
+
+The download button and its list are checked on the fake data and by tests with made-up computers. Assumed: a file downloaded in a tab of the desktop app and of a machine comes into the list, is saved from the app, a browser and a phone (in parts from an app), the list stands while the computer is off, and cancel and "Download again" act on a real site.
+
+If wrong, a file is missing from the list or does not save: it is in the session's `.temp/downloads/` (the agent's) or on the computer of the app.
+
+To check, on the bench: download a file in a tab of the app and save it from a browser and a phone; the same for a tab of a machine as a mirror and as a picture; a file of some 200 MB with a cancel; then switch the machine off.

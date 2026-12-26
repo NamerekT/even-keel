@@ -1,3 +1,4 @@
+import type { TabDownload } from '../browser/download-list.js'
 import { randomUUID } from 'node:crypto'
 import { callerKey, callerOfScope, notInApp, scopeOf, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp, type KeptTabs } from '../browser/app-call.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
@@ -6,7 +7,7 @@ import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { SecretAnswer } from '../browser/secret-answer.js'
 import { TabDoor } from '../link/tab-door.js'
-import { fail } from '../notice/notice.js'
+import { fail, NoticeError } from '../notice/notice.js'
 import type { TasksScope } from '../taskmcp/calls.js'
 
 /** An app beside the machines, under a key no machine has. */
@@ -35,12 +36,19 @@ export interface AppsDeps {
   secret(ask: Extract<AppUp, { kind: 'secret' }>): Promise<SecretAnswer>
   /** `cards()` changed. */
   changed(): void
+  /** What the app of this device says its tabs have taken (`DownloadBook.appTold`). */
+  downloads(device: string | undefined, files: TabDownload[]): void
   log(line: string): void
   now?(): number
   /** Tests. */
   backMs?: number
 }
 
+/** How long an app has to answer with a part of a file. */
+const PART_MS = 60_000
+
+type Ask = Extract<AppDown, { kind: 'download' }>
+type Part = Extract<AppUp, { kind: 'part' }>
 type Told = Extract<AppUp, { kind: 'answer' }>
 /** What the app is asked to do, without whose it is. */
 type Work = Pick<Extract<AppDown, { kind: 'call' }>, 'kind' | 'message' | 'files' | 'here'> | Pick<Extract<AppDown, { kind: 'move' }>, 'kind' | 'name' | 'left' | 'here'> | Pick<Extract<AppDown, { kind: 'watch' }>, 'kind' | 'name' | 'channel' | 'cast'>
@@ -69,6 +77,8 @@ export class Apps {
   /** The app of each tab, by the machine and the caller, then by the tab's name. */
   private readonly tabs = new Map<string, Map<string, string>>()
   private readonly door = new TabDoor()
+  /** What waits for a `part` from an app. */
+  private readonly reads = new Map<string, (part: Part | undefined) => void>()
 
   constructor(private readonly deps: AppsDeps) {}
 
@@ -124,6 +134,12 @@ export class Apps {
         return true
       case 'secret':
         void this.secret(app, up)
+        return true
+      case 'downloads':
+        void this.took(app, up.files)
+        return true
+      case 'part':
+        this.reads.get(up.id)?.(up)
         return true
     }
   }
@@ -237,6 +253,52 @@ export class Apps {
 
   close(): void {
     for (const app of [...this.apps.values()]) this.leave(app)
+  }
+
+  /** Whether an app of this device has its line. */
+  online(device: string | undefined): boolean {
+    return this.appOf(device) !== undefined
+  }
+
+  /** Part of the file `file` in the app of `device`, with its whole size. Throws a notice. */
+  async readDownload(device: string | undefined, of: Omit<Ask, 'kind' | 'id' | 'act' | 'offset' | 'length'>, offset: number, length: number): Promise<{ size: number; data: string }> {
+    const part = await this.askDownload(device, { ...of, act: 'read', offset, length })
+    if (part.failed !== undefined) throw new NoticeError(part.failed)
+    if (part.size === undefined || part.data === undefined) throw fail('browser.fileGone', {})
+    return { size: part.size, data: part.data }
+  }
+
+  /** The person stops a file in the app of `device`, or takes it again. Throws a notice. */
+  async actDownload(device: string | undefined, of: Omit<Ask, 'kind' | 'id' | 'offset' | 'length'>): Promise<void> {
+    const { failed } = await this.askDownload(device, of)
+    if (failed !== undefined) throw new NoticeError(failed)
+  }
+
+  private async askDownload(device: string | undefined, ask: Omit<Ask, 'kind' | 'id'>): Promise<Part> {
+    const app = this.appOf(device)
+    if (app === undefined) throw fail('browser.appOffline', {})
+    const id = randomUUID()
+    let timer: NodeJS.Timeout | undefined
+    const part = await new Promise<Part | undefined>((done) => {
+      this.reads.set(id, done)
+      timer = setTimeout(() => done(undefined), PART_MS).unref()
+      this.say(app, { kind: 'download', id, ...ask })
+    })
+    clearTimeout(timer)
+    this.reads.delete(id)
+    if (part === undefined) throw fail('browser.appOffline', {})
+    return part
+  }
+
+  private appOf(device: string | undefined): App | undefined {
+    return [...this.apps.values()].find((app) => app.device === device && app.line !== undefined)
+  }
+
+  /** Only of projects its device may work in. */
+  private async took(app: App, files: TabDownload[]): Promise<void> {
+    const allowed = new Set<string>()
+    for (const project of new Set(files.map((file) => file.project))) if (await this.deps.may(app.device, project)) allowed.add(project)
+    if (this.apps.get(app.id) === app) this.deps.downloads(app.device, files.filter((file) => allowed.has(file.project)))
   }
 
   /** Of several apps the one where the person was last. */

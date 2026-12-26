@@ -257,7 +257,7 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
     it('tells who watches of the choice, and answers it with their file', async () => {
       await browsers.open(TASK, 'main', `${own.origin}/fields`)
       const { states, ask, channel: to } = await watched()
-      expect(states).toEqual([{ ask: null, saved: [] }])
+      expect(states).toEqual([{ ask: null }])
       expect(await act({ do: 'click', on: '#ask' })).toContain('the page asks for a file')
       const asked = await ask()
       expect(asked).toMatchObject({ multiple: false, accept: '' })
@@ -413,9 +413,8 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
     it.each(['#big', '#endless'])('stops a file over the limit: %s', async (on) => {
       await again({ fileLimit: 1024 * 1024 })
       await browsers.open(TASK, 'main', `${own.origin}/links`)
-      const { states } = await watched()
       expect(await act({ do: 'click', on })).toMatch(/was not downloaded: it is larger than/)
-      expect(states.at(-1)!.saved).toMatchObject([{ failed: 'tooLarge' }])
+      expect(browsers.downloads()).toMatchObject([{ state: 'tooLarge' }])
       expect(existsSync(downloads())).toBe(false)
       // The browser removes its own part of the file a moment after the cancel.
       await vi.waitFor(() => expect(readdirSync(join(dir, 'files', 'p1', 'downloads'))).toEqual([]), 5_000)
@@ -423,20 +422,20 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
 
     it('saves 30 MB whole and holds little of it, and gives it to the person', async () => {
       await browsers.open(TASK, 'main', `${own.origin}/links`)
-      const { states } = await watched()
       const growth = await grown(async () => {
         expect(await act({ do: 'click', on: '#big' })).toContain(`downloaded .temp/downloads/big.bin in the session's folder, ${BIG} bytes`)
       })
       expect(await hashOf(createReadStream(join(downloads(), 'big.bin')))).toBe(EXPECTED)
       // The site and the browser's host are one process here: what is on its way through the site counts too.
       expect(growth).toBeLessThan(BIG / 2)
-      const [file] = states.at(-1)!.saved
-      expect(file).toMatchObject({ name: 'big.bin', size: BIG })
-      const { path } = await browsers.download({ ...TASK, name: 'main' }, file!.id)
+      const [file] = browsers.downloads()
+      expect(file).toMatchObject({ name: 'big.bin', size: BIG, state: 'ready' })
+      const { path } = await browsers.download(TASK.project, TASK.task!, file!.id)
       expect(statSync(path).size).toBe(BIG)
-      await expect(browsers.download({ ...TASK, task: 'ABC-2', name: 'main' }, file!.id)).rejects.toMatchObject({ notice: { code: 'browser.fileGone' } })
+      await expect(browsers.download(TASK.project, 'ABC-2', file!.id)).rejects.toMatchObject({ notice: { code: 'browser.fileGone' } })
       rmSync(path)
-      await expect(browsers.download({ ...TASK, name: 'main' }, file!.id)).rejects.toMatchObject({ notice: { code: 'browser.fileGone' } })
+      expect(browsers.downloads()).toMatchObject([{ state: 'gone' }])
+      await expect(browsers.download(TASK.project, TASK.task!, file!.id)).rejects.toMatchObject({ notice: { code: 'browser.fileGone' } })
     })
   })
 })

@@ -3,6 +3,7 @@ import type { Box, PlaceMark, PlaceSpot, TabPlace } from '../../../src/browser/p
 import { NoticeError, notice, type Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { shownAddress, tabWays } from '../pages/liveTabs.js'
+import { fakeDownloads } from './fakeDownloads.js'
 import { withEnglishContent } from './fakeEnglish.js'
 import type { TabWatch, TabWatchOptions } from './tab.js'
 
@@ -70,6 +71,8 @@ const PAGES: Record<string, Partial<PageState>> = {
   lost: {},
   ask: {},
   saved: {},
+  savedMany: {},
+  savedAway: {},
   selected: { driver: 'person', selection: 'Лампа настольная' },
   badAddress: { url: `${SITE}/cart`, failed: notice('browser.addressFailed', { address: 'localhost:9999' }) },
   list: { driver: 'person', picker: pickerOf('select') },
@@ -93,17 +96,9 @@ const OVER: Record<string, Notice> = {
   old: notice('browser.machineOld', { name: 'laptop' }),
 }
 const FILES: Record<string, FilesState> = {
-  ask: { ask: { id: 'ask-1', multiple: true, accept: 'image/*' }, saved: [] },
-  saved: {
-    ask: null,
-    saved: [
-      { id: 'f-1', name: 'invoice-2026-12.pdf', size: 48_000 },
-      { id: 'f-2', name: 'a-very-long-name-of-an-export-of-all-the-orders-of-the-year-2026.csv', size: 320_000 },
-      { id: 'f-3', name: 'backup.zip', size: 0, failed: 'tooLarge' },
-    ],
-  },
+  ask: { ask: { id: 'ask-1', multiple: true, accept: 'image/*' } },
 }
-const NO_FILES: FilesState = { ask: null, saved: [] }
+const NO_FILES: FilesState = { ask: null }
 
 /** Where the agent goes, in shares of the page. */
 const WAY: Omit<TabCursor, 'n'>[] = [
@@ -150,6 +145,7 @@ const asked = new Map<string, string>()
 /** Puts a made-up browser behind the live tab: its page is drawn here and answers to a person's clicks, wheel and keys. */
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
+  fakeDownloads(mode)
   // Only the line over an inexact mirror needs one; nothing is drawn in it here.
   tabWays.mirrors = mode === 'inexact'
   if (english) word = withEnglishContent

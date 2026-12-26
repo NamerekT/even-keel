@@ -110,7 +110,9 @@ A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video
 ## Files
 
 - **The page asks for a file**, after you or the session pressed its upload button: a card over the page says so. **Choose…** picks files on the device you are looking from.
-- **The page gave a file**: it shows in a row under the page; press it to download it.
+- **The page gave a file**, to you or to the session: it is under the download button beside the address. The last five files are there; press one to save it to the device you are looking from. **Show all** opens every file of the chat, with a search.
+- The list is the same in the desktop app, a browser and on a phone, and stays after the tab is closed. While the computer that has a file is not connected, you see the file but cannot save it.
+- A file that broke off has **Download again**; one over 1 GB has a link to open in your own browser.
 
 ## HTML files
 

@@ -52,19 +52,26 @@ export async function saveDownload(folder: string, from: string, wanted: string)
 export interface DownloadWatch {
   /** Whether the download of this address was stopped for its size. */
   tooLarge(url: string): boolean
+  /** How much of the download of this address has come; `undefined` — none is on its way. */
+  progress(url: string): { got: number; size: number } | undefined
 }
 
 /**
- * Stops a download that grows over `limit`: the library neither tells how much has come nor has a ceiling. The folder is
+ * Stops a download that grows over `limit` and keeps how much of each has come: the library tells neither and has no ceiling. The folder is
  * the library's own, since the last word on it wins.
  */
 export async function watchDownloads(context: BrowserContext, dir: string, limit: number): Promise<DownloadWatch> {
   const stopped = new Set<string>()
   const urls = new Map<string, string>()
+  const coming = new Map<string, { got: number; size: number }>()
   const cdp = await context.browser()!.newBrowserCDPSession()
   cdp.on('Browser.downloadWillBegin', ({ guid, url }) => urls.set(guid, url))
   cdp.on('Browser.downloadProgress', ({ guid, receivedBytes, totalBytes, state }) => {
     const url = urls.get(guid)
+    if (url !== undefined) {
+      if (state === 'inProgress') coming.set(url, { got: receivedBytes, size: totalBytes })
+      else coming.delete(url)
+    }
     if (state === 'inProgress' && Math.max(receivedBytes, totalBytes) > limit) {
       if (url !== undefined) stopped.add(url)
       void cdp.send('Browser.cancelDownload', { guid }).catch(() => {})
@@ -72,5 +79,5 @@ export async function watchDownloads(context: BrowserContext, dir: string, limit
     if (state !== 'inProgress') urls.delete(guid)
   })
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: dir, eventsEnabled: true })
-  return { tooLarge: (url) => stopped.has(url) }
+  return { tooLarge: (url) => stopped.has(url), progress: (url) => coming.get(url) }
 }

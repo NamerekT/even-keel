@@ -175,7 +175,7 @@ export class Tab {
     })
     page.on('pageerror', (error) => this.error(`page error: ${error.message}`))
     page.on('dialog', (dialog) => void this.answer(dialog))
-    this.files = new TabFiles(page, guard, files)
+    this.files = new TabFiles(name, page, guard, files)
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
     this.places = new Places({ page: placePage(page), hidden, collect: () => this.collect(), shot: (clip) => this.part(clip) })

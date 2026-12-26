@@ -64,6 +64,7 @@ async function look(): Promise<object> {
   context = () => ({ logged, failed, pieces: pieces.length })
   const tabs = new AgentTabs({
     dir: join(app.getPath('userData'), 'session-tabs'),
+    downloadsDir: join(app.getPath('userData'), 'downloads'),
     version: '1',
     hub: () => null,
     context: (place, downloads) => siteTabs.context(place, downloads),

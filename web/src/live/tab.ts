@@ -67,8 +67,6 @@ export interface TabWatch {
   give(ask: string, files: readonly File[]): Promise<void>
   /** The page switched its theme. Not of a tab of this desktop app, which takes the theme from the app. */
   theme?(dark: boolean): void
-  /** Only of a tab of the desktop app, whose files have no address: the app saves one of `onFiles` where the person says. */
-  save?(file: string): void
   retry(): void
   close(): void
 }

@@ -19,7 +19,8 @@ import { useConsentShown, useTabAsks } from './consentPlace.js'
 import { ConsentSpot } from './ConsentSpot.js'
 import { engineDetail } from './browserOffer.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
-import { FileAskCard, SavedFiles } from './LiveFiles.js'
+import { ChatDownloads } from './ChatDownloads.js'
+import { FileAskCard } from './LiveFiles.js'
 import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile } from './FileTab.js'
 import type { FileLook } from './feedFiles.js'
 import { takesLoader } from './fileOpening.js'
@@ -356,6 +357,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       onSize={onSize}
       tools={
         <Tools
+          session={session}
+          chat={host.chat}
           page={page}
           address={address}
           live={live && !source && !blank}
@@ -383,7 +386,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         />
       }
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
-      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} away={away} keys={keys && !source} size={shows && !source && !blank ? size : null} files={files} session={session} tab={tab.ref} {...(app !== null && { onSave: (file: string) => watch.current?.save?.(file) })} />}
+      foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} away={away} keys={keys && !source} size={shows && !source && !blank ? size : null} />}
     >
       <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
         {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={inApp!} shows={!blank} {...picturing} />}
@@ -466,6 +469,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
 }
 
 interface ToolsProps {
+  session: string
+  chat: string
   page: PageState | null
   address: string
   live: boolean
@@ -495,7 +500,7 @@ const MODES = [
   { mode: 'area', Icon: FrameIcon },
 ] as const
 
-function Tools({ page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, takes, mode, onMode }: ToolsProps) {
+function Tools({ session, chat, page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
@@ -530,6 +535,7 @@ function Tools({ page, address, live, file, download, onHub, onHere, onSignOut, 
         })}
       </div>
       <div className="live-tools__ways">
+        <ChatDownloads session={session} chat={chat} />
         {asVideo !== false && page !== null && page.selection !== '' && canCopy() && (
           <ToolButton tip={copied ? words.copied : words.copy} onPress={() => press(page.selection)}>
             {copied ? <CheckIcon /> : <CopyIcon />}
@@ -633,34 +639,27 @@ interface FootProps {
   away: boolean
   keys: boolean
   size: { width: number; height: number } | null
-  files: FilesState | null
-  session: string
-  tab: string
-  onSave?: (file: string) => void
 }
 
-/** Who drives the tab now, the size the page has, and the files it gave. Without a page it keeps its place: the picture's box must not change with it. */
-function Foot({ page, lost, asks, away, keys, size, files, session, tab, onSave }: FootProps) {
+/** Who drives the tab now and the size the page has. Without a page it keeps its place: the picture's box must not change with it. */
+function Foot({ page, lost, asks, away, keys, size }: FootProps) {
   const words = t.session.chat.live
   const driver = page?.driver ?? null
   const now = lost ? 'lost' : asks ? 'asks' : driver === 'person' ? (page!.waits ? 'waits' : 'person') : driver === 'agent' ? 'agent' : 'none'
   return (
-    <>
-      <SavedFiles files={files?.saved ?? []} session={session} tab={tab} {...(onSave !== undefined && { onSave })} />
-      <div className="live-foot" data-now={now}>
-        {(page !== null || lost) && (
-          <Tipped
-            focusable
-            align="start"
-            className="live-foot__driver"
-            tip={[words.driverTip, ...(away ? [words.fromAppTip] : []), ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
-          >
-            <span className="live-foot__dot" />
-            <span role="status">{words.driver[now]}</span>
-          </Tipped>
-        )}
-        {size !== null && <span className="live-foot__size">{`${Math.round(size.width)}×${Math.round(size.height)}`}</span>}
-      </div>
-    </>
+    <div className="live-foot" data-now={now}>
+      {(page !== null || lost) && (
+        <Tipped
+          focusable
+          align="start"
+          className="live-foot__driver"
+          tip={[words.driverTip, ...(away ? [words.fromAppTip] : []), ...(keys ? [words.leaveTip] : [])].map((line) => <span key={line} className="transcript__tip-line">{line}</span>)}
+        >
+          <span className="live-foot__dot" />
+          <span role="status">{words.driver[now]}</span>
+        </Tipped>
+      )}
+      {size !== null && <span className="live-foot__size">{`${Math.round(size.width)}×${Math.round(size.height)}`}</span>}
+    </div>
   )
 }

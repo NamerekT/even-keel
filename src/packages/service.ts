@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
 import type { SessionPlugin, SessionStart } from '../agent/contract.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
+import type { DownloadAct, TabDownload } from '../browser/download-list.js'
 import type { Browsers } from '../browser/host.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
@@ -88,7 +89,7 @@ export interface PackagesDeps {
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
   browser?: {
     mcp: LocalMcp
-    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'>
+    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'signOut' | 'watch' | 'download' | 'downloads' | 'actDownload' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'>
     /** The person's desktop app (BTN-2365, `docs/browser/app.md`); absent — tabs live here alone. */
     app?: {
       through(ask: BrowserRoadDeps['app']): void
@@ -221,9 +222,18 @@ export class Packages {
   }
 
   /** Where a file is that a session's tab was given (BTN-2211). */
-  async tabDownload(tab: TabTarget, id: string): Promise<{ path: string; name: string }> {
+  tabDownloads(): TabDownload[] {
+    return this.deps.browser?.host.downloads() ?? []
+  }
+
+  async actDownload(project: string, chat: string, id: string, act: DownloadAct): Promise<void> {
     if (this.deps.browser === undefined) throw fail('browser.fileGone', {})
-    return this.deps.browser.host.download(tab, id)
+    await this.deps.browser.host.actDownload(project, chat, id, act)
+  }
+
+  async tabDownload(project: string, chat: string, id: string): Promise<{ path: string; name: string }> {
+    if (this.deps.browser === undefined) throw fail('browser.fileGone', {})
+    return this.deps.browser.host.download(project, chat, id)
   }
 
   /** Opens a page file of the session's folder in this machine's browser (BTN-2211); the tab's name. */

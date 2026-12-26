@@ -1,3 +1,5 @@
+import type { Notice } from '../notice/notice.js'
+import type { DownloadAct, TabDownload } from './download-list.js'
 import { chatKey } from './app-name.js'
 import type { Asks } from './asks.js'
 import type { TasksScope } from '../taskmcp/calls.js'
@@ -113,6 +115,8 @@ export type AppDown =
   | { kind: 'close'; machine: string; scope: TasksScope; name: string }
   | { kind: 'consent'; id: string; answer: ConsentAnswer }
   | { kind: 'secret'; id: string; answer: SecretAnswer }
+  /** The person takes the file `file` from elsewhere, a part a time (`id` names the ask, answered by `part`), stops it or takes it again. */
+  | { kind: 'download'; id: string; machine: string; project: string; chat: string; file: string; act: 'read' | DownloadAct; offset?: number; length?: number }
 
 /** The tabs of one task or chat in the app. */
 export interface KeptTabs {
@@ -129,6 +133,10 @@ export type AppUp =
   /** Of a call, and of a move and a watch with an empty `reply`; `notice` in that of a move says why the tab did not open. */
   | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
   | { kind: 'cards'; cards: ConsentCard[] }
+  /** The files its tabs have taken, whole at every change (BTN-2479). */
+  | { kind: 'downloads'; files: TabDownload[] }
+  /** To a `download`: the bytes read with the file's whole size, or why there are none. */
+  | { kind: 'part'; id: string; size?: number; data?: string; failed?: Notice }
   | { kind: 'secret'; id: string; machine: string; project: string; task: string | null; chat: string | null; name: string; origin: string }
 
 export const callerKey = ({ project, task, chat }: Caller): string => chatKey(project, task ?? chat ?? '')

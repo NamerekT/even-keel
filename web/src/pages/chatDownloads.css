@@ -1,0 +1,467 @@
+/* The downloads of a chat: the button in the address line, the list under it and the window of all of them. */
+.downloads {
+  display: flex;
+}
+
+.downloads__button {
+  position: relative;
+}
+
+.downloads__button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.downloads__ring {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.downloads__ring circle:first-child {
+  stroke: var(--border);
+}
+
+.downloads__ring circle:last-child {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--motion-fast) linear;
+}
+
+.downloads__dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.downloads__dot[data-failed] {
+  background: var(--lamp-error);
+}
+
+.dl {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 380px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--fg);
+  font: var(--text-14)/1.45 var(--font);
+  text-align: left;
+}
+
+.dl__title {
+  margin: 0;
+  padding: var(--space-12) var(--space-16) var(--space-8);
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+.dl__band {
+  flex: none;
+  margin: 0 var(--space-12) var(--space-8);
+  font-size: var(--text-13);
+}
+
+.dl__empty {
+  margin: 0;
+  padding: 0 var(--space-16) var(--space-16);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.dl__list {
+  margin: 0;
+  padding: 0 var(--space-6) var(--space-6);
+  list-style: none;
+}
+
+.dl__all {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-16);
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dl__all:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+
+.dl-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+}
+
+.dl-row__open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-12);
+  min-width: 0;
+  height: 52px;
+  padding: 0 var(--space-4) 0 var(--space-12);
+  border-radius: var(--radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.dl-row__open:focus-visible,
+.dl-row__act:focus-visible,
+.dl__all:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dl-row__icon {
+  display: grid;
+  place-items: center;
+  color: var(--fg-muted);
+}
+
+.dl-row__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dl-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dl-row__name {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.dl-row__name > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dl-row__name > :last-child {
+  flex: none;
+}
+
+.dl-row__facts {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dl-row__facts > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dl-row__why,
+.dl-row__wide {
+  grid-column: 1 / 3;
+}
+
+.dl-row__why {
+  color: var(--error-fg);
+}
+
+/* A row with nothing to press keeps the place: the times stand in one column. */
+.dl-row__act {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 var(--space-4);
+}
+
+.dl-row__act[data-done] {
+  color: var(--lamp-done);
+}
+
+.dl-row__bar {
+  position: absolute;
+  right: var(--space-12);
+  bottom: 1px;
+  left: 44px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+
+.dl-row__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--motion-fast) linear;
+}
+
+.dl-row[data-state='gone'] .dl-row__name {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+
+.dl-row[data-away] .dl-row__open,
+.dl-row[data-away] .dl-row__act {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .dl-row:has(a.dl-row__open):hover {
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+}
+
+/* Every file of the chat. The dialog is its own backdrop; the height of the box is the same whatever the search finds. */
+.dlw {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+}
+
+.dlw[open] {
+  display: grid;
+  place-items: center;
+}
+
+.dlw::backdrop {
+  background: var(--scrim);
+  backdrop-filter: var(--scrim-blur);
+}
+
+.dlw__box {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 48px));
+  height: min(840px, calc(100dvh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  font: var(--text-14)/1.45 var(--font);
+  text-align: left;
+}
+
+.dlw__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 var(--space-12) 0 var(--space-24);
+}
+
+.dlw__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+.dlw__close {
+  width: 32px;
+  height: 32px;
+}
+
+.dlw__find {
+  flex: none;
+  padding: 0 var(--space-24) var(--space-12);
+}
+
+.dlw__find input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.dlw__find input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.dlw .dl__band {
+  margin: 0 var(--space-24) var(--space-12);
+}
+
+/* It scrolls only in a window lower than one file and the line of its day. */
+.dlw__list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-12) var(--space-8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+}
+
+.dlw__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dlw__day {
+  margin: 0;
+  padding: var(--space-12) var(--space-12) var(--space-6);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.dlw__foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-16) 0 var(--space-24);
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dlw__none {
+  margin: 0;
+  padding: var(--space-24) var(--space-12);
+  color: var(--fg-muted);
+}
+
+@media (min-width: 761px) {
+  .dlw .dl-row__open {
+    height: 36px;
+  }
+
+  .dlw .dl-row__text {
+    grid-template-columns: minmax(0, 1fr) 312px;
+    align-items: center;
+    gap: var(--space-16);
+  }
+
+  .dlw .dl-row__facts {
+    grid-template-columns: minmax(0, 1fr) 72px 44px;
+    gap: var(--space-12);
+    font-size: var(--text-13);
+  }
+
+  .dlw .dl-row__site {
+    order: -1;
+  }
+
+  .dlw .dl-row__size,
+  .dlw .dl-row__at {
+    text-align: right;
+  }
+}
+
+/* The same rows in a phone's sheet, whose frame has its own sides. */
+.dl-sheet .dl__list,
+.dl-sheet .dl__band,
+.dl-sheet .dl__empty {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.dl-sheet .dl__all {
+  min-height: 48px;
+  padding: 0;
+}
+
+/* On a phone: taller rows, bigger targets and a window over the whole screen. */
+@media (max-width: 760px) {
+  .dl-row__open {
+    height: 60px;
+  }
+
+  .dl-row__act {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  .dlw__box {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dlw__head {
+    padding: 0 var(--space-4) 0 var(--space-16);
+  }
+
+  .dlw__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dlw__foot {
+    padding: 0 var(--space-8) 0 var(--space-16);
+  }
+
+  .dlw__find {
+    padding: 0 var(--space-12) var(--space-12);
+  }
+
+  .dlw__find input {
+    height: 44px;
+    font-size: var(--text-16);
+  }
+
+  .dlw .dl__band {
+    margin-inline: var(--space-12);
+  }
+
+  .dlw__list {
+    padding-inline: var(--space-4);
+  }
+}

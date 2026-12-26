@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { copyFile, mkdir, rm } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { Download, ElementHandle, FileChooser, Locator, Page } from 'playwright-core'
@@ -11,11 +11,14 @@ import { BrowserRefused } from './engine.js'
 import { NO_FOLDER } from './folder.js'
 import type { Guard } from './gate.js'
 import { CANCEL_CHOICE, FILE_FIELD, type FileField } from './in-page.js'
-import type { FilesState, SavedFile } from './live.js'
+import type { DownloadRecord, DownloadRecords } from './download-records.js'
+import type { FilesState } from './live.js'
 import { pause, within } from './wait.js'
 
 const FIELD_MS = 2_000
 const BEGUN_POLL_MS = 20
+/** How often a file on its way tells how far it is. */
+const PROGRESS_MS = 500
 /** The files one tab takes from its pages: a page may start them without end. */
 export const MAX_DOWNLOADS = 50
 
@@ -25,9 +28,17 @@ export interface FileDeps {
   /** Where the files of a person lie until the tab closes: the browser reads one only when the page sends it. */
   staging: string
   downloads: DownloadWatch
-  /** The largest file either way, in bytes. */
+  /** The largest file a person gives, in bytes. */
   limit: number
-  /** The session's folder is on another computer and the file soon leaves this one: the person's copy stays in `staging`. */
+  /** The largest file a page gives. */
+  downloadLimit: number
+  /** The list of the chat's files, which outlives the tab (BTN-2479). */
+  records: DownloadRecords
+  /** Whose tab it is. */
+  whose: { project: string; chat: string }
+  /** Who drives the tab as a download begins; the agent when not said. */
+  by?: () => 'agent' | 'person'
+  /** The session's folder is on another computer and the file soon leaves this one: the person's copy stays with `records`. */
   keeps?: boolean
 }
 
@@ -50,13 +61,13 @@ export class TabFiles {
   /** Whether the agent was told that the page asks for a file. */
   private asked = true
   private waiting: ((chooser: FileChooser) => void) | undefined
-  private readonly saved: Array<SavedFile & { path?: string }> = []
   private readonly saving = new Map<Promise<void>, string>()
   private readonly lines: string[] = []
   private readonly listeners = new Set<() => void>()
   private taken = 0
 
   constructor(
+    private readonly name: string,
     private readonly page: Page,
     private readonly guard: Guard,
     private readonly deps: FileDeps | undefined,
@@ -72,7 +83,7 @@ export class TabFiles {
   }
 
   state(): FilesState {
-    return { ask: this.pending?.ask ?? null, saved: this.saved.map(({ path: _, ...file }) => file) }
+    return { ask: this.pending?.ask ?? null }
   }
 
   /** Tells every change of `state()`; the returned function ends it. */
@@ -180,12 +191,6 @@ export class TabFiles {
     this.forget(pending)
   }
 
-  /** The file of a download, for the person. */
-  savedAt(id: string): { path: string; name: string } | undefined {
-    const file = this.saved.find((each) => each.id === id)
-    return file?.path === undefined ? undefined : { path: file.path, name: file.name }
-  }
-
   private pendingOf(ask: string): Pending {
     if (this.deps === undefined || this.pending?.ask.id !== ask) throw fail('browser.choiceGone', {})
     return this.pending
@@ -241,39 +246,83 @@ export class TabFiles {
 
   private download(download: Download): void {
     const name = savedName(download.suggestedFilename())
+    const deps = this.deps
     this.taken++
-    if (this.deps === undefined || this.taken > MAX_DOWNLOADS) {
-      this.lines.push(`a download was not saved: ${JSON.stringify(name)}${this.deps === undefined ? '' : `, one tab takes ${MAX_DOWNLOADS} files at most`}`)
+    if (deps === undefined || this.taken > MAX_DOWNLOADS) {
+      this.lines.push(`a download was not saved: ${JSON.stringify(name)}${deps === undefined ? '' : `, one tab takes ${MAX_DOWNLOADS} files at most`}`)
       return void download.cancel().catch(() => {})
     }
-    const work = this.save(download, name, this.deps).finally(() => {
+    const id = randomUUID()
+    const url = download.url()
+    let cancelled = false
+    const by = deps.by?.() ?? 'agent'
+    deps.records.add(
+      { id, ...deps.whose, name, site: hostOf(url) || hostOf(this.page.url()), by, at: Date.now(), size: 0, got: 0, state: 'coming', url },
+      {
+        cancel: () => {
+          cancelled = true
+          void download.cancel().catch(() => {})
+        },
+        retry: async () => {
+          if (this.page.isClosed()) throw fail('browser.tabClosed', { name: this.name })
+          deps.records.remove(id)
+          // An address that only gives a file leaves the page where it is, and the call ends in an error that says so.
+          await this.page.goto(url).catch(() => {})
+        },
+      },
+    )
+    const progress = setInterval(() => {
+      const at = deps.downloads.progress(url)
+      if (at !== undefined) deps.records.update(id, at)
+    }, PROGRESS_MS)
+    const work = this.save(download, { id, name, url, by }, deps, () => cancelled).finally(() => {
+      clearInterval(progress)
       this.saving.delete(work)
-      this.changed()
     })
     this.saving.set(work, name)
   }
 
-  private async save(download: Download, name: string, { folder, downloads, limit, keeps, staging }: FileDeps): Promise<void> {
-    const failed = (why: string, kind: NonNullable<SavedFile['failed']>) => {
-      this.lines.push(`${JSON.stringify(name)} was not downloaded: ${why}`)
-      this.saved.push({ id: randomUUID(), name, size: 0, failed: kind })
+  private async save(download: Download, { id, name, url, by }: Pick<DownloadRecord, 'id' | 'name' | 'by'> & { url: string }, { folder, downloads, downloadLimit, keeps, records }: FileDeps, cancelled: () => boolean): Promise<void> {
+    // What the person took in their app stays with them: the agent neither hears of it nor gets the file.
+    const tell = (line: string) => {
+      if (keeps !== true || by !== 'person') this.lines.push(line)
+    }
+    const failed = (why: string, state: 'broken' | 'tooLarge') => {
+      tell(`${JSON.stringify(name)} was not downloaded: ${why}`)
+      records.update(id, { state })
     }
     try {
       const from = await download.path().catch(() => undefined)
-      if (from === undefined) return downloads.tooLarge(download.url()) ? failed(`it is larger than ${limit} bytes`, 'tooLarge') : failed('it broke off', 'broken')
+      if (cancelled()) {
+        tell(`${JSON.stringify(name)} was not downloaded: the person cancelled it`)
+        return records.remove(id)
+      }
+      if (from === undefined) return downloads.tooLarge(url) ? failed(`it is larger than ${downloadLimit} bytes`, 'tooLarge') : failed('it broke off', 'broken')
       const to = folder()
       if (to === undefined) return failed(NO_FOLDER, 'broken')
       const file = await saveDownload(to, from, name)
-      const id = randomUUID()
-      const kept = join(staging, id)
-      // Without the copy the session has its file all the same.
-      const copied = keeps === true && !this.page.isClosed() && (await mkdir(staging, { recursive: true, mode: 0o700 }).then(() => copyFile(from, kept)).then(() => true, () => false))
-      this.saved.push({ id, ...file, ...(copied && { path: kept }) })
-      this.lines.push(`downloaded ${[...DOWNLOADS, file.name].join('/')} in the session's folder, ${file.size} bytes`)
+      let at = { path: file.path, root: dirname(file.path) }
+      if (keeps === true) {
+        const kept = join(records.keptDir, id)
+        // Without the copy the session has its file all the same.
+        const copied = await mkdir(records.keptDir, { recursive: true, mode: 0o700 }).then(() => copyFile(from, kept)).then(() => true, () => false)
+        if (copied) at = { path: kept, root: records.keptDir }
+      }
+      records.update(id, { state: 'ready', name: file.name, size: file.size, got: undefined, url: undefined, ...at })
+      tell(`downloaded ${[...DOWNLOADS, file.name].join('/')} in the session's folder, ${file.size} bytes`)
     } catch {
       failed("it could not be written into the session's folder", 'broken')
     } finally {
       await download.delete().catch(() => {})
     }
+  }
+}
+
+/** The host of a web address; empty for a `blob:` or `data:` one. */
+function hostOf(address: string): string {
+  try {
+    return new URL(address).host
+  } catch {
+    return ''
   }
 }

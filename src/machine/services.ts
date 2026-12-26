@@ -1,3 +1,4 @@
+import type { DownloadAct } from '../browser/download-list.js'
 import type { ConsentAnswer } from '../browser/consents.js'
 import type { IntoApp } from '../browser/road.js'
 import type { Cast } from '../browser/mirror-shape.js'
@@ -343,8 +344,10 @@ export interface MachineBrowser {
   watch(tab: TabTarget, channel: string, cast?: Cast): Promise<void>
   /** The person's answer to a card of `MachineFacts.consents` (BTN-2209); throws when nobody waits for it any more. */
   consent(id: string, answer: ConsentAnswer): Promise<void>
-  /** File `id` that the tab's pages gave (BTN-2211), whole or as a handle for `filePart`; throws when it is gone. */
-  download(tab: TabTarget, id: string, signal?: AbortSignal): Promise<{ name: string; file: CarriedFile }>
+  /** File `id` that a tab of the chat took (BTN-2479), whole or as a handle for `filePart`; throws when it is gone. */
+  download(project: string, chat: string, id: string, signal?: AbortSignal): Promise<{ name: string; file: CarriedFile }>
+  /** The person stops a file on its way, or takes one that did not come again. */
+  actDownload(project: string, chat: string, id: string, act: DownloadAct): Promise<void>
   /** Opens a page file of the session's folder in a tab of the session (BTN-2211), whatever `tab.name` says; the tab's name. */
   show(tab: TabTarget, file: string): Promise<string>
   /** Opens a tab for the person (BTN-2221), an empty one without `url`; an empty `tab.name` — a new one; `into` — in their desktop app. The tab's name. */
@@ -398,7 +401,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here', 'file', 'growth'],
-  browser: ['signOut', 'watch', 'consent', 'download', 'show', 'openTab', 'closeTab', 'install', 'warm', 'moveTab', 'tunnel'],
+  browser: ['signOut', 'watch', 'consent', 'download', 'actDownload', 'show', 'openTab', 'closeTab', 'install', 'warm', 'moveTab', 'tunnel'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

@@ -59,7 +59,8 @@ export async function sessionPlace(deps: TabPlaceDeps, sessionId: string, name: 
   return { machine, tab }
 }
 
-async function targetOf(deps: TabPlaceDeps, sessionId: string, name: string): Promise<TabTarget> {
+/** Whose tab of the session `name` is; throws when its chat takes no message. */
+export async function targetOf(deps: TabPlaceDeps, sessionId: string, name: string): Promise<TabTarget> {
   const run = handoffsOf(deps.launches, sessionId)
   if (run !== undefined) {
     if (await deps.closed(run.project, run.task)) throw fail('answer.closed', { task: run.task })

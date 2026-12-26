@@ -1,6 +1,7 @@
+import { megabytes } from '../../../src/notice/en.js'
 import { plural } from './plural.js'
 
-const named = (verb: string) => (name: string | null) => (name === null ? verb : `${verb} “${name}”`)
+const named =(verb: string) => (name: string | null) => (name === null ? verb : `${verb} “${name}”`)
 
 /** The live tab of the browser beside the chat (BTN-2221). */
 export const liveTabEn = {
@@ -99,8 +100,33 @@ export const liveTabEn = {
     pick: 'Choose',
     of: { select: 'A list on the page', datalist: 'Suggestions of the page', date: 'A date for the page', 'datetime-local': 'A date and time for the page', month: 'A month for the page', week: 'A week for the page', time: 'A time for the page', color: 'A colour for the page' },
   },
-  saved: (count: number) => plural('en', count, { one: 'File from the page', other: 'Files from the page' }),
-  notSaved: { tooLarge: 'The file is too large and was not saved', broken: 'The download broke off' },
+  downloads: {
+    title: 'Downloads',
+    all: 'All downloads',
+    tipComing: 'Downloads: in progress',
+    tipNew: 'Downloads: a new file',
+    tipFailed: 'Downloads: a file was not saved',
+    empty: 'Files that you or the agent download in the tabs of this chat will be here.',
+    showAll: (count: number) => `Show all (${count.toLocaleString('en')})`,
+    find: 'File name or site',
+    none: (search: string) => `Nothing matches “${search}”.`,
+    count: (count: number) => `${count.toLocaleString('en')} ${plural('en', count, { one: 'file', other: 'files' })}`,
+    range: (from: number, to: number, of: number) => `${from.toLocaleString('en')}–${to.toLocaleString('en')} of ${of.toLocaleString('en')}`,
+    today: 'Today',
+    yesterday: 'Yesterday',
+    size: (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${megabytes(bytes)} MB`),
+    coming: (got: number, size: number) => (size > 0 ? `${megabytes(got)} of ${megabytes(size)} MB` : `${megabytes(got)} MB`),
+    broken: 'The download broke off',
+    tooLarge: 'Too large, not saved',
+    gone: 'File deleted',
+    save: 'Save to this device',
+    saved: 'Saved',
+    cancel: 'Cancel',
+    retry: 'Download again',
+    openOwn: 'Open in your browser',
+    by: { agent: 'Downloaded by the agent', person: 'Downloaded by you' },
+    away: { machine: 'The machine is not connected. The files will open when it is back.', app: 'The Even Keel app is not connected. Its files will open when it is back.' },
+  },
   steps: {
     open: 'Opened',
     look: 'Looked at the page',

@@ -1,5 +1,6 @@
-import { plural } from './plural.js'
+import { megabytes } from '../../../src/notice/en.js'
 import type { liveTabEn } from './live-tab-en.js'
+import { plural } from './plural.js'
 
 const named = (verb: string) => (name: string | null) => (name === null ? verb : `${verb} «${name}»`)
 
@@ -94,10 +95,35 @@ export const liveTabRu: typeof liveTabEn = {
     pick: 'Выбрать',
     of: { select: 'Список на странице', datalist: 'Подсказки страницы', date: 'Дата для страницы', 'datetime-local': 'Дата и время для страницы', month: 'Месяц для страницы', week: 'Неделя для страницы', time: 'Время для страницы', color: 'Цвет для страницы' },
   },
-  saved: (count: number) => plural('ru', count, { one: 'Файл со страницы', few: 'Файлы со страницы', many: 'Файлы со страницы', other: 'Файлы со страницы' }),
-  notSaved: { tooLarge: 'Файл слишком большой и не сохранён', broken: 'Скачивание оборвалось' },
+  downloads: {
+    title: 'Загрузки',
+    all: 'Все загрузки',
+    tipComing: 'Загрузки: идёт',
+    tipNew: 'Загрузки: новый файл',
+    tipFailed: 'Загрузки: файл не сохранён',
+    empty: 'Здесь будут файлы, которые вы или агент скачаете во вкладках этого чата.',
+    showAll: (count: number) => `Показать все (${count.toLocaleString('ru')})`,
+    find: 'Имя файла или сайт',
+    none: (search: string) => `По запросу «${search}» ничего нет.`,
+    count: (count: number) => `${count.toLocaleString('ru')} ${plural('ru', count, { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' })}`,
+    range: (from: number, to: number, of: number) => `${from.toLocaleString('ru')}–${to.toLocaleString('ru')} из ${of.toLocaleString('ru')}`,
+    today: 'Сегодня',
+    yesterday: 'Вчера',
+    size: (bytes: number) => (bytes < 1024 ? `${bytes} Б` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} КБ` : `${megabytes(bytes)} МБ`),
+    coming: (got: number, size: number) => (size > 0 ? `${megabytes(got)} из ${megabytes(size)} МБ` : `${megabytes(got)} МБ`),
+    broken: 'Связь с сайтом оборвалась',
+    tooLarge: 'Слишком большой, не сохранён',
+    gone: 'Файл удалён',
+    save: 'Сохранить себе',
+    saved: 'Сохранено',
+    cancel: 'Отменить',
+    retry: 'Скачать ещё раз',
+    openOwn: 'Открыть в своём браузере',
+    by: { agent: 'Скачал агент', person: 'Скачали вы' },
+    away: { machine: 'Машина не на связи. Файлы откроются, когда она вернётся.', app: 'Приложение Even Keel не на связи. Его файлы откроются, когда оно вернётся.' },
+  },
   steps: {
-    open: 'Открыл',
+    open:'Открыл',
     look: 'Посмотрел страницу',
     shot: 'Снял страницу',
     motion: 'Снял движение',

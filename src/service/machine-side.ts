@@ -292,6 +292,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     ...(options.alone === true && { checkouts: () => checkouts.view() }),
     gitFound: () => machine.gitFound.view(),
     consents: () => machine.packages.browserConsents(),
+    downloads: () => machine.packages.tabDownloads(),
     moves,
     services,
     scope: (body) => machine.account.batch(() => machine.packages.pass(() => machine.choiceFor.pass(() => {

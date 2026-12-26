@@ -1,3 +1,4 @@
+import type { TabDownload } from './browser/download-list.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import type { AppDown, AppUp, KeptTabs } from './browser/app-call.js'
@@ -41,7 +42,7 @@ export interface AppRoutes {
   live(app: string, device: string | undefined): { door: TabDoor; machine: string } | undefined
 }
 
-const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret', 'tabs'])
+const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret', 'tabs', 'downloads', 'part'])
 
 function upOf(body: Record<string, unknown>): AppUp {
   const { kind } = body
@@ -50,6 +51,8 @@ function upOf(body: Record<string, unknown>): AppUp {
     && (kind !== 'presence' || (typeof body.idleMs === 'number' && Array.isArray(body.chats)))
     && (kind !== 'answer' || (typeof body.id === 'string' && Array.isArray(body.tabs) && Array.isArray(body.files)))
     && (kind !== 'cards' || Array.isArray(body.cards))
+    && (kind !== 'downloads' || (Array.isArray(body.files) && body.files.every((each: Partial<TabDownload> | null) => typeof each?.id === 'string' && typeof each.project === 'string' && typeof each.chat === 'string' && typeof each.name === 'string' && typeof each.site === 'string')))
+    && (kind !== 'part' || typeof body.id === 'string')
     && (kind !== 'tabs' || (Array.isArray(body.tabs) && body.tabs.every((each: Partial<KeptTabs> | null) => typeof each?.machine === 'string' && typeof each.scope?.project === 'string' && Array.isArray(each.names))))
     && (kind !== 'secret' || ['id', 'machine', 'project', 'name', 'origin'].every((field) => typeof body[field] === 'string'))
   if (!whole) throw fail('request.required', { field: 'kind' })

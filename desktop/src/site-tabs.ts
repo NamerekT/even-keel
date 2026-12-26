@@ -70,7 +70,6 @@ export class SiteTabs {
     if (ask.do === 'place') this.place(from, live, ask.box === null ? null : boxOf(ask.box))
     if (ask.do === 'input') for (const input of inputsOf([ask.input]) ?? []) live.tab.input(input)
     if (ask.do === 'draw') live.tab.draw(marksOf(ask.marks), ask.under === null ? null : boxOf(ask.under))
-    if (ask.do === 'save' && typeof ask.file === 'string') void live.tab.agent.save(ask.file)
     if (ask.do === 'close') {
       if (live.named === null) this.close(live)
       else live.named.close()
@@ -305,9 +304,9 @@ export class SiteTabs {
   private download(item: DownloadItem, contents: WebContents | undefined): void {
     const live = this.liveOf(contents)
     if (live === undefined) return item.cancel()
-    const { tab, named, browser } = live
-    // The system asks the person where to: they asked for it by the menu, or pressed for it in a tab they opened.
-    if (tab.isSaved(item.getURL()) || (named?.tab.lasts === true && tab.agent.last === 'person')) return
+    const { tab, browser } = live
+    // The system asks the person where to: they asked for it by the menu.
+    if (tab.isSaved(item.getURL())) return
     carryDownload(browser, tab.agent.target, item)
   }
 
