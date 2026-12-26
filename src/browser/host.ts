@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { basename, extname, join, relative, sep } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
 import { fail, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
@@ -34,6 +35,7 @@ import { isPageFile, SessionFiles } from './session-files.js'
 import type { SiteRules } from './sites.js'
 import { reasonOf, type Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
+import type { UnshownPage } from './unshown.js'
 import { within } from './wait.js'
 import { watchPage } from './watch.js'
 
@@ -217,6 +219,24 @@ export class Browsers {
     return this.pages.addressOf(`${caller.project}/${ownerOf(caller)}`, found.path)
   }
 
+  /** Of `files`, the page files of the session's folder that no tab of the caller here shows, each with its address; none without a browser on the machine. */
+  async unshown(caller: Caller, files: readonly string[]): Promise<Array<UnshownPage & { address: string }>> {
+    const folder = this.deps.folder(caller)
+    if (this.stopped || folder === undefined || this.engine.installed() === undefined) return []
+    const root = await realpath(folder).catch(() => folder)
+    const owner = ownerOf(caller)
+    const tabs = (await this.known(caller.project))?.tabs.get(owner)
+    const pages = new Map<string, UnshownPage & { address: string }>()
+    for (const named of files) {
+      const found = await fileInside(folder, named)
+      if (typeof found === 'string' || !isPageFile(found.path)) continue
+      const address = await this.pages.addressOf(`${caller.project}/${owner}`, found.path)
+      if (tabs !== undefined && tabShowing(tabs, address) !== undefined) continue
+      pages.set(found.path, { path: found.path, file: relative(root, found.path).split(sep).join('/'), address })
+    }
+    return [...pages.values()]
+  }
+
   /** Whether the caller has an open tab of this name here. */
   async has(caller: Caller, name: string): Promise<boolean> {
     const tab = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)
@@ -251,7 +271,7 @@ export class Browsers {
       return await this.inTurn(caller, SHOWN, async (owner) => {
         const address = await this.pages.addressOf(`${caller.project}/${owner}`, found.path)
         const tabs = tabsOf(await this.browserOf(caller.project), owner)
-        const shown = [...tabs].find(([, tab]) => !tab.closed && tab.page.url().replace(/[?#].*$/s, '') === address)?.[0]
+        const shown = tabShowing(tabs, address)
         if (shown === undefined && tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
         const name = shown ?? nameFor(found.path, tabs)
         await this.openAt(caller, name, async () => address)
@@ -846,6 +866,11 @@ function tabsOf(browser: Running, owner: string): OwnerTabs {
   let tabs = browser.tabs.get(owner)
   if (tabs === undefined) browser.tabs.set(owner, (tabs = new OwnerTabs()))
   return tabs
+}
+
+/** The name of the open tab that shows the page file served at `address`. */
+function tabShowing(tabs: OwnerTabs, address: string): string | undefined {
+  return [...tabs].find(([, tab]) => !tab.closed && tab.page.url().replace(/[?#].*$/s, '') === address)?.[0]
 }
 
 /** A free name of a tab for a file: its own without the extension. */

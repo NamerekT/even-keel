@@ -97,6 +97,7 @@ const receiver = new HookReceiver({
   inboxWanted: (sessionId) => inboxes !== undefined && !inboxes.knows(sessionId),
   permission: machinePermission(() => served),
   testRun: machineTestRunGuard(() => served),
+  unshownPages: async (sessionId, files) => (await served?.packages.unshownPages(sessionId, files)) ?? [],
   // The update process asks it ahead of the stop, as the hub's asks the hub's page (BTN-1888).
   warmAhead: warmAheadOfStop({
     keepWarm: () => served?.keepWarm,

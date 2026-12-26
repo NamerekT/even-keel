@@ -792,6 +792,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     permission: (sessionId, tool, input, since) => (servedSession(ctx.launches, ctx.machineLink.sessions.sessions(), sessionId) ? ctx.approvals.poll(sessionId, tool, input, since) : undefined),
     // The hub's own machine's sessions, as `permission`: a machine elsewhere lists its own processes (BTN-2423).
     testRun: machineTestRunGuard(() => ctx),
+    // As `testRun`: the folder and the tabs of a session are on its own machine (BTN-2574).
+    unshownPages: (sessionId, files) => ctx.packages.unshownPages(sessionId, files),
     mergeCheck: (sessionId) => {
       const run = handoffsOf(ctx.launches, sessionId)
       if (run === undefined) return undefined

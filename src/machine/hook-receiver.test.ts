@@ -198,6 +198,23 @@ describe('HookReceiver', () => {
     expect(forward).not.toHaveBeenCalled()
   })
 
+  it('answers here which of the named HTML files no tab shows, and with a 404 on a machine that cannot (BTN-2574)', async () => {
+    const asked: unknown[][] = []
+    const forward = vi.fn(async () => undefined)
+    const page = { path: '/work/a.html', file: 'a.html' }
+    const receiver = new HookReceiver({ forward, account: () => ({}), unshownPages: async (...args) => (asked.push(args), [page]), log: () => {} })
+    const older = new HookReceiver({ forward, account: () => ({}), log: () => {} })
+    receivers.push(receiver, older)
+    const { port } = await receiver.start(0)
+    const pages = (body: string, at = port) => ask(at, 'POST', '/api/sessions/chat/pages', { body })
+    expect(JSON.parse((await pages('{"files":["/work/a.html"]}')).body)).toEqual({ pages: [page] })
+    expect(asked).toEqual([['chat', ['/work/a.html']]])
+    expect((await pages('{"files":[1]}')).status).toBe(400)
+    expect((await pages('not JSON')).status).toBe(400)
+    expect((await pages('{"files":[]}', (await older.start(0)).port)).status).toBe(404)
+    expect(forward).not.toHaveBeenCalled()
+  })
+
   // BTN-1888: the machine's update process asks its keep-warm ahead of the stop here, never the hub.
   it('answers the keep-warm ask ahead of a stop once the machine is done with it', async () => {
     const forwarded: HookRequest[] = []

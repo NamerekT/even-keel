@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { namedFilesOf, type UnshownPages } from '../browser/unshown.js'
 import { hookRouteOf, mailRouteOf } from '../link/hooks.js'
 import type { HookAnswer, HookRequest } from '../link/protocol.js'
 import type { ApprovalDecision } from '../sessions/approvals.js'
@@ -39,6 +40,11 @@ export interface HookReceiverOptions {
    */
   testRun?: TestRunGuard
   /**
+   * The `browser` package's question on the HTML files a message names (BTN-2574), answered here, where the session's
+   * folder and tabs are; absent — 404, and the session is told nothing.
+   */
+  unshownPages?: UnshownPages
+  /**
    * The machine's update process ahead of its stop (BTN-1888, `/api/updates/warm` {ms}, as the hub's page has it):
    * resolves once keep-warm pinged the caches that would go cold within `ms` and their records went to the hub.
    */
@@ -56,7 +62,8 @@ export interface HookReceiverOptions {
 const INBOX_ROUTE = /^\/api\/sessions\/([^/]+)\/inbox$/
 const PERMISSION_ROUTE = /^\/api\/sessions\/([^/]+)\/permission$/
 const TESTS_ROUTE = /^\/api\/sessions\/([^/]+)\/tests$/
-const WARM_ROUTE = '/api/updates/warm'
+const PAGES_ROUTE = /^\/api\/sessions\/([^/]+)\/pages$/
+const WARM_ROUTE ='/api/updates/warm'
 
 /**
  * Where the hooks of a machine's sessions ask Even Keel on a machine with no page (BTN-1260,
@@ -129,6 +136,8 @@ export class HookReceiver {
     if (permission !== null) return this.permission(request, response, permission[1]!)
     const tests = method === 'POST' && this.options.testRun !== undefined ? TESTS_ROUTE.exec(path.split('?')[0]!) : null
     if (tests !== null) return this.tests(request, response, tests[1]!)
+    const pages = method === 'POST' && this.options.unshownPages !== undefined ? PAGES_ROUTE.exec(path.split('?')[0]!) : null
+    if (pages !== null) return this.pages(request, response, pages[1]!)
     if (method === 'POST' && path.split('?')[0] === WARM_ROUTE) return this.warm(request, response)
     if (method === 'POST' && path.split('?')[0] === FOLDERS_ROUTE) return this.addFolder(request, response)
     const route = hookRouteOf(method, path)
@@ -229,7 +238,22 @@ export class HookReceiver {
     json(response, 200, JSON.stringify({ running: await this.options.testRun!(sessionId, command, cwd) }))
   }
 
-  private async permission(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {
+  private async pages(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {
+    const body = await bodyOf(request)
+    if (body === null) return void response.writeHead(413).end()
+    let files: string[] | undefined
+    let sessionId: string
+    try {
+      files = namedFilesOf(JSON.parse(body))
+      sessionId = decodeURIComponent(encoded)
+    } catch {
+      return void response.writeHead(400).end()
+    }
+    if (files === undefined) return void response.writeHead(400).end()
+    json(response, 200, JSON.stringify({ pages: await this.options.unshownPages!(sessionId, files) }))
+  }
+
+  private async permission(request: IncomingMessage,response: ServerResponse, encoded: string): Promise<void> {
     const body = await bodyOf(request)
     if (body === null) return void response.writeHead(413).end()
     let fields: { tool?: unknown; input?: unknown; since?: unknown }

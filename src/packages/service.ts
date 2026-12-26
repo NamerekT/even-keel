@@ -8,6 +8,7 @@ import type { Browsers } from '../browser/host.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { BrowserRoad, BrowserRoadDeps, IntoApp } from '../browser/road.js'
+import type { UnshownPage, UnshownPages } from '../browser/unshown.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
 import { readsFileMemory } from '../memory/mcp.js'
@@ -98,6 +99,8 @@ export interface PackagesDeps {
       /** Answers a tunnel to this machine's `localhost`. */
       local(tunnel: Duplex): void
     }
+    /** For the package's `Stop` hook (BTN-2574). */
+    unshown?: UnshownPages
   }
   port: number
   log: (line: string) => void
@@ -240,6 +243,11 @@ export class Packages {
   async showFile(tab: TabTarget, file: string): Promise<string> {
     if (this.deps.browser === undefined) throw fail('browser.noEngine', {})
     return this.deps.browser.host.show(tab, file)
+  }
+
+  /** Of the files a chat session's message names, those it could open in a tab and does not show (BTN-2574). */
+  async unshownPages(sessionId: string, files: readonly string[]): Promise<UnshownPage[]> {
+    return (await this.deps.browser?.unshown?.(sessionId, files)) ?? []
   }
 
   /** Opens a tab for the person in this machine's browser (BTN-2221), or in their desktop app; the tab's name. */

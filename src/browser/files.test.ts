@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -357,6 +357,25 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
       expect(await browsers.show(target, 'report/other.html')).toBe('other')
       expect(await browsers.list(TASK)).toHaveLength(2)
       for (const [file, code] of [['../x.html', 'browser.fileOutside'], ['none.html', 'browser.noFile'], ['a.txt', 'browser.notPage']]) await expect(browsers.show(target, file!)).rejects.toMatchObject({ notice: { code } })
+    })
+
+    it('knows which files the session could open and shows in no tab (BTN-2574)', async () => {
+      const mine = join(folder, 'report', 'my report.html')
+      const files = async (...named: string[]) => (await browsers.unshown(TASK, named)).map(({ file }) => file)
+      const [page] = await browsers.unshown(TASK, [mine])
+      expect(page).toMatchObject({ file: 'report/my report.html', path: realpathSync(mine) })
+      expect(await files(mine, 'report/my report.html', 'report/other.html')).toEqual(['report/my report.html', 'report/other.html'])
+      expect(await files('../x.html', 'none.html', 'a.txt')).toEqual([])
+      await browsers.openFile(TASK, 'main', 'report/my report.html')
+      expect(await files(mine, 'report/other.html')).toEqual(['report/other.html'])
+      expect((await browsers.unshown({ project: 'p1', task: 'ABC-2' }, [mine])).map(({ file }) => file)).toEqual(['report/my report.html'])
+      await browsers.closeTab(TASK, 'main')
+      expect(await files(mine)).toEqual(['report/my report.html'])
+    })
+
+    it('names no file while there is no browser on the machine', async () => {
+      await again({ engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => undefined, close: async () => {} } })
+      expect(await browsers.unshown(TASK, ['report/other.html'])).toEqual([])
     })
 
     it('says by a code that there is no browser, and brings none', async () => {

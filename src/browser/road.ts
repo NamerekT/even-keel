@@ -11,6 +11,7 @@ import type { Caller } from './host.js'
 import type { LeftTab } from './left-tab.js'
 import type { TabTarget } from './live.js'
 import { stepsOf } from './steps.js'
+import type { UnshownPage } from './unshown.js'
 import { asNotice, fail, NoticeError } from '../notice/notice.js'
 
 const MAIN = 'main'
@@ -53,6 +54,8 @@ export interface BrowserRoadDeps {
   fileAddress(caller: Caller, file: string): Promise<string>
   /** Whether this machine's browser has the tab. */
   has(caller: Caller, name: string): Promise<boolean>
+  /** Of `files`, the page files of the session's folder that no tab of this machine's browser shows. */
+  unshown(caller: Caller, files: readonly string[]): Promise<Array<UnshownPage & { address: string }>>
   log(line: string): void
 }
 
@@ -104,6 +107,17 @@ export class BrowserRoad {
     if (notice !== undefined) throw new NoticeError(asNotice(notice))
     if (!answer.tabs.includes(free)) throw fail('browser.tabNotOpened', {})
     return free
+  }
+
+  /** Of `files`, the page files of the session's folder that stand in no tab of the caller, here or in the app; none while the app cannot be asked. */
+  async unshown(caller: Caller, files: readonly string[]): Promise<UnshownPage[]> {
+    const left = await this.deps.unshown(caller, files)
+    if (left.length === 0) return []
+    const message = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tab_list', arguments: {} } }
+    const answer = await this.ask(caller, { scope: scopeOf(caller), message, want: 'known', files: [] })
+    if (answer === undefined || answer.at === 'lost') return []
+    const shown = new Set(answer.at === 'app' ? textOfReply(answer.reply).split(/\s+/).map((word) => word.replace(/[?#].*$/, '')) : [])
+    return left.filter(({ address }) => !shown.has(address)).map(({ path, file }) => ({ path, file }))
   }
 
   async handle(message: Message, scope: TasksScope): Promise<Message | null> {
