@@ -12,7 +12,7 @@ import { createFakeSource } from '../live/fake.js'
 import { PageCard } from '../pages/OpenCard.js'
 import { projectPath } from '../projectLookup.js'
 import { watchWindows } from '../ui/windowStack.js'
-import { AdviceModal } from './AdviceModal.js'
+import { FindingModal } from './FindingModal.js'
 import { findingRows } from './findings.js'
 import { LeakRow } from './LeakRow.js'
 
@@ -60,7 +60,10 @@ const leaks: StatsLeaks = {
     over: true,
     closed: 9,
     count: 3,
-    rows: [TWO, ONE, NONE].map((task) => ({ task, title: TITLE, estimateMin: 10, workMin: 78, waitMin: 0, ratio: 7.8, splitOffered: false, commands: [] })),
+    rows: [TWO, ONE, NONE].map((task) => ({
+      task, title: TITLE, estimateMin: 10, workMin: 78, waitMin: 5, ratio: 7.8, splitOffered: false,
+      commands: [{ command: 'npm test', times: 1, minutes: 5, sessionId: KNOWN, callId: 'c1' }],
+    })),
     waited: { count: 0, minutes: 0, rows: [] },
   },
   bigModel: {
@@ -97,17 +100,27 @@ async function mount(content: ReturnType<typeof createElement>, live: LiveSource
   await step(() => root.render(createElement(LiveProvider, { source: live, children: page })))
 }
 
-const advice = (id: LeakId, live?: LiveSource) =>
-  mount(createElement(AdviceModal, { row: findingOf(id), leaks, inventory: null, project: 'ABC', projectId: project, names: {}, onNorm: () => {}, onClose: closed }), live)
-
-const ADVICE = '.leaks-advice'
+const WINDOW = '.finding'
 const CARD = '.task-card'
 const CHAT = '.transcript'
 const LIST = '.leaks-sessions'
+
+/** The finding's window with its row at `index` picked. */
+async function open(id: LeakId, index = 0, live?: LiveSource) {
+  await mount(
+    createElement(FindingModal, {
+      row: findingOf(id), leaks, inventory: null, project: 'ABC', projectId: project, period: 'last 30 days', names: {},
+      onUnused: () => {}, onNorm: () => {}, onClose: closed,
+    }),
+    live,
+  )
+  await step(() => document.querySelectorAll<HTMLElement>(`${WINDOW} .finding__row`)[index]!.click())
+}
+
 const shown = (selector: string) => document.querySelector(`${selector}[open]:not([data-window-leaving])`) !== null
-const rowAt = (index: number) => document.querySelectorAll<HTMLElement>(`${ADVICE} tbody tr`)[index]!
-const keyOf = (row: HTMLElement) => row.querySelector<HTMLAnchorElement>('a.leaks-task__key')
-const chatOf = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('button.leaks-task__chat')
+const inside = () => document.querySelector<HTMLElement>(`${WINDOW} .finding__inside`)!
+const cardButton = () => inside().querySelector<HTMLAnchorElement>('a.finding__task')
+const chatButton = () => inside().querySelector<HTMLButtonElement>('button.finding__session')!
 const escape = (selector: string) => step(() => document.querySelector(`${selector}[open]`)!.dispatchEvent(new Event('cancel', { cancelable: true })))
 
 beforeEach(() => {
@@ -122,70 +135,76 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-describe.each<[LeakId, string]>([['overEstimate', TWO], ['bigModel', TWO], ['ramp', 'ABC-5'], ['loops', 'ABC-5']])('the table of %s', (id, task) => {
-  it("shows the task's title under its key, and the key opens the card over the window", async () => {
-    await advice(id)
-    const key = keyOf(rowAt(0))!
-    expect(key.textContent).toBe(task)
-    expect(key.getAttribute('href')).toBe(`${projectPath(project)}?task=${task}`)
-    expect(rowAt(0).querySelector('.leaks-task__title')!.textContent).toBe(TITLE)
-    await step(() => key.click())
+describe.each<[LeakId, string]>([['overEstimate', TWO], ['bigModel', TWO], ['ramp', 'ABC-5'], ['loops', 'ABC-5']])('a row of %s', (id, task) => {
+  it('names its task with its title, and "Task" opens the card over the window', async () => {
+    await open(id)
+    expect(inside().textContent).toContain(task)
+    expect(cardButton()!.getAttribute('href')).toBe(`${projectPath(project)}?task=${task}`)
+    expect(inside().innerHTML).toContain(TITLE)
+    await step(() => cardButton()!.click())
     await until(CARD)
-    expect([shown(CARD), shown(ADVICE)]).toEqual([true, true])
+    expect([shown(CARD), shown(WINDOW)]).toEqual([true, true])
     await escape(CARD)
-    expect([shown(CARD), shown(ADVICE), closed.mock.calls.length]).toEqual([false, true, 0])
+    expect([shown(CARD), shown(WINDOW), closed.mock.calls.length]).toEqual([false, true, 0])
   })
 
   it('leaves Ctrl+click and the middle button to the browser, which opens the link in a new tab', async () => {
-    await advice(id)
+    await open(id)
     const press = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })
     let kept = false
     document.addEventListener('click', (event) => { kept = !event.defaultPrevented; event.preventDefault() }, { once: true })
-    await step(() => keyOf(rowAt(0))!.dispatchEvent(press))
+    await step(() => cardButton()!.dispatchEvent(press))
     expect([kept, shown(CARD)]).toEqual([true, false])
   })
 })
 
 describe.each<LeakId>(['ramp', 'loops'])('a row of %s, whose session is known', (id) => {
   it('opens that very session, only to read, and Escape closes the chat alone', async () => {
-    await advice(id)
-    await step(() => chatOf(rowAt(0))!.click())
+    await open(id)
+    await step(() => chatButton().click())
     const chat = await until(CHAT)
     expect(chat.getAttribute('aria-label')).toBe(t.session.transcriptDialog(KNOWN.slice(0, 8)))
     expect(chat.querySelector('.composer textarea, .chat__field')).toBeNull()
     await step(() => chat.dispatchEvent(new Event('close')))
-    expect([shown(CHAT), shown(ADVICE), closed.mock.calls.length]).toEqual([false, true, 0])
+    expect([shown(CHAT), shown(WINDOW), closed.mock.calls.length]).toEqual([false, true, 0])
   })
 
   it('names a session without a task as such, with no link, and its chat says the transcript is gone', async () => {
-    await advice(id)
-    const row = rowAt(1)
-    expect(keyOf(row)).toBeNull()
-    expect(row.textContent).toContain(t.leaks.advice.noTask)
-    await step(() => chatOf(row)!.click())
+    await open(id, 1)
+    expect(cardButton()).toBeNull()
+    expect(inside().textContent).toContain(t.leaks.advice.noTask)
+    await step(() => chatButton().click())
     await until(`${CHAT} .placeholder`)
     expect(document.querySelector(CHAT)!.textContent).toContain(t.session.notFound)
   })
 })
 
 it('gives no link to a fix of main, which has no card', async () => {
-  await advice('ramp')
-  expect(keyOf(rowAt(2))).toBeNull()
-  expect(rowAt(2).textContent).toContain('ABC-FIX')
+  await open('ramp', 2)
+  expect(cardButton()).toBeNull()
+  expect(inside().textContent).toContain('ABC-FIX')
+})
+
+it('opens a long command in the chat of the session it ran in, not in the list of the task’s sessions', async () => {
+  await open('overEstimate')
+  await step(() => inside().querySelector<HTMLButtonElement>('.finding__piece--go')!.click())
+  const chat = await until(CHAT)
+  expect(chat.getAttribute('aria-label')).toBe(t.session.transcriptDialog(KNOWN.slice(0, 8)))
+  expect(shown(LIST)).toBe(false)
 })
 
 describe.each<LeakId>(['overEstimate', 'bigModel'])("a row of %s, which knows only its task", (id) => {
   it('opens the only session of a task at once', async () => {
-    await advice(id)
-    await step(() => chatOf(rowAt(1))!.click())
+    await open(id, 1)
+    await step(() => chatButton().click())
     const chat = await until(CHAT)
     expect(chat.getAttribute('aria-label')).toBe(t.session.transcriptDialog(state.taskSessions[ONE]![0]!.sessionId.slice(0, 8)))
     expect(shown(LIST)).toBe(false)
   })
 
   it('lists the sessions of a task with several, and the chosen one opens over the list', async () => {
-    await advice(id)
-    await step(() => chatOf(rowAt(0))!.click())
+    await open(id)
+    await step(() => chatButton().click())
     await until(`${LIST} .sessions__open`)
     const rows = document.querySelectorAll<HTMLButtonElement>(`${LIST} .sessions__open`)
     expect(rows).toHaveLength(2)
@@ -193,15 +212,15 @@ describe.each<LeakId>(['overEstimate', 'bigModel'])("a row of %s, which knows on
     const chat = await until(CHAT)
     expect(chat.getAttribute('aria-label')).toBe(t.session.transcriptDialog(state.taskSessions[TWO]![1]!.sessionId.slice(0, 8)))
     await step(() => chat.dispatchEvent(new Event('close')))
-    expect([shown(CHAT), shown(LIST), shown(ADVICE)]).toEqual([false, true, true])
+    expect([shown(CHAT), shown(LIST), shown(WINDOW)]).toEqual([false, true, true])
     await escape(LIST)
-    expect([shown(LIST), shown(ADVICE), closed.mock.calls.length]).toEqual([false, true, 0])
+    expect([shown(LIST), shown(WINDOW), closed.mock.calls.length]).toEqual([false, true, 0])
   })
 })
 
 it('says a task has no sessions Even Keel knows of', async () => {
-  await advice('overEstimate')
-  await step(() => chatOf(rowAt(2))!.click())
+  await open('overEstimate', 2)
+  await step(() => chatButton().click())
   await until(`${LIST} .placeholder`)
   expect(document.querySelector(LIST)!.textContent).toContain(t.leaks.advice.noSessions)
 })
@@ -212,8 +231,8 @@ it('says why the sessions could not be read, with Retry', async () => {
     if (name === 'history/task' && failing) throw fail('machine.readLate', { seconds: 60 })
     return source.query(name, body)
   }
-  await advice('overEstimate', { ...source, query })
-  await step(() => chatOf(rowAt(2))!.click())
+  await open('overEstimate', 2, { ...source, query })
+  await step(() => chatButton().click())
   await until(`${LIST} .read-failure`)
   failing = false
   await step(() => document.querySelector<HTMLButtonElement>(`${LIST} .read-failure button`)!.click())

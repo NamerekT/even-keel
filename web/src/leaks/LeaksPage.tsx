@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { LEAK_SECTIONS, type LeakId, type LeakNormKey } from '../../../src/stats/leaks.js'
+import { LEAK_SECTIONS, type LeakId, type LeakNormKey, type LoadKind } from '../../../src/stats/leaks.js'
 import { TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
@@ -18,7 +18,7 @@ import { PeriodPicker } from '../stats/PeriodPicker.js'
 import { parseView, testsShown, viewSearch, type StatsView } from '../stats/search.js'
 import { Band, Card, EmptyState, PageHead } from '../ui/blocks.js'
 import { Select } from '../ui/Select.js'
-import { AdviceModal } from './AdviceModal.js'
+import { FindingModal } from './FindingModal.js'
 import { findingRows, machinesText, NORM_OF, pickProject } from './findings.js'
 import { LeakRow } from './LeakRow.js'
 import { NormsModal } from './NormsModal.js'
@@ -55,7 +55,8 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
   const leaks = loadedData(loaded)
   const inventory = loadedData(useStatsAnswer(key === null ? null : `inventory|${key}`, () => leaksInventory(query!)))
 
-  const [advice, setAdvice] = useState<LeakId | null>(null)
+  /** The finding whose window is open; `load` — at the first server or skill of "Connected but barely used". */
+  const [advice, setAdvice] = useState<{ id: LeakId; load?: LoadKind } | null>(null)
   const [norms, setNorms] = useState<{ focus?: LeakNormKey } | null>(null)
   const [inNormOpen, setInNormOpen] = useState(false)
 
@@ -107,7 +108,11 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
 
   const rows = findingRows(leaks, inventory, machineNames)
   const fine = rows.filter((row) => !row.over)
-  const adviceRow = rows.find((row) => row.id === advice)
+  const adviceRow = rows.find((row) => row.id === advice?.id)
+  const openNorm = (id: LeakId) => {
+    setAdvice(null)
+    setNorms({ focus: NORM_OF[id] })
+  }
 
   return (
     <div className="page leaks-page">
@@ -153,7 +158,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
                     over.length > 0 && (
                       <Card key={section.id} className="leaks-page__section" title={t.leaks.sections[section.id]}>
                         {over.map((row) => (
-                          <LeakRow key={row.id} row={row} project={project} section={t.leaks.sections[section.id]} onFix={() => setAdvice(row.id)} />
+                          <LeakRow key={row.id} row={row} project={project} section={t.leaks.sections[section.id]} onFix={() => setAdvice({ id: row.id })} />
                         ))}
                       </Card>
                     )
@@ -191,28 +196,31 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
 
       {adviceRow?.id === 'unused' && leaks !== null && project !== null && (
         <UnusedModal
-          rows={leaks.unused.rows}
+          finding={adviceRow}
+          leaks={leaks}
           inventory={inventory}
           project={project}
           label={projectLabel(state, project)}
           period={formatRange(range)}
           trim={state.trimTools}
+          load={advice?.load}
+          onNorm={() => openNorm(adviceRow.id)}
           onClose={() => setAdvice(null)}
         />
       )}
       {adviceRow !== undefined && adviceRow.id !== 'unused' && project !== null && (
-        <AdviceModal
+        <FindingModal
+          key={adviceRow.id}
           row={adviceRow}
           leaks={leaks}
           inventory={inventory}
           project={projectLabel(state, project)}
           projectId={project}
+          period={formatRange(range)}
           names={machineNames}
+          onUnused={(load) => setAdvice({ id: 'unused', load })}
+          onNorm={() => openNorm(adviceRow.id)}
           onClose={() => setAdvice(null)}
-          onNorm={() => {
-            setAdvice(null)
-            setNorms({ focus: NORM_OF[adviceRow.id] })
-          }}
         />
       )}
       {norms !== null && project !== null && <NormsModal project={project} focus={norms.focus} onClose={() => setNorms(null)} />}

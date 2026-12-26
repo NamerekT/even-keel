@@ -18,6 +18,9 @@ vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
   query(sql: string, params?: unknown[]) { return proxy.query!(sql, params) }
 } } }))
 
+/** A hook's text comes whole, longer than any line of the page. */
+const LONG_NOTE = `Short note ${'and more '.repeat(40)}`
+
 let db: PGlite
 let norms: LeakNorms = DEFAULT_LEAK_NORMS
 let choices: LeakChoice[] = []
@@ -106,7 +109,7 @@ beforeAll(async () => {
   await db.exec(`insert into hook_texts (uuid, session_id, at, event, hook, chars, text) values
     ('h1', 's1', '2026-11-02T10:00:30Z', 'PostToolUse', 'PostToolUse:Bash', 2400, 'Context is now ~151k tokens'),
     ('h2', 's2', '2026-11-02T11:00:30Z', 'PostToolUse', 'PostToolUse:Bash', 2800, 'Context is now ~98k tokens'),
-    ('h3', 's2', '2026-11-02T11:00:40Z', 'PreToolUse', 'PreToolUse:Bash', 400, 'Short note'),
+    ('h3', 's2', '2026-11-02T11:00:40Z', 'PreToolUse', 'PreToolUse:Bash', 400, '${LONG_NOTE}'),
     ('h4', 'chat', '2026-11-02T14:00:30Z', 'PreToolUse', 'PreToolUse:Bash', 90000, 'A chat'),
     ('h5', 's1', '2026-11-10T10:00:30Z', 'PreToolUse', 'PreToolUse:Bash', 90000, 'Later')`)
   // BTN-2032: what the sessions loaded, and the MCP calls; the skill tasks:split is called in s1 above.
@@ -164,11 +167,11 @@ it('names closed tasks far over their own estimate and whether a split was offer
 })
 
 it('counts every finding of a list, not only the rows it names', () => {
-  const many = Array.from({ length: 7 }, (_, index) => ({ task: `ABC-${index}`, title: null, estimate_h: 0.1, active_min: 60, wait_min: 0, commands: null, closed: 9, split: false, cost: 1, model: 'claude-opus-5-5', effort: 'high', limit_share: null }))
-  expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS)).toMatchObject({ count: 7, closed: 9 })
-  expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS).rows).toHaveLength(5)
-  expect(mapBigModel(many)).toMatchObject({ count: 7, cost: 7 })
-  expect(mapBigModel(many).rows).toHaveLength(5)
+  const many = Array.from({ length: 57 }, (_, index) => ({ task: `ABC-${index}`, title: null, estimate_h: 0.1, active_min: 60, wait_min: 0, commands: null, closed: 90, split: false, cost: 1, model: 'claude-opus-5-5', effort: 'high', limit_share: null }))
+  expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS)).toMatchObject({ count: 57, closed: 90 })
+  expect(mapOverEstimate(many, DEFAULT_LEAK_NORMS).rows).toHaveLength(50)
+  expect(mapBigModel(many)).toMatchObject({ count: 57, cost: 57 })
+  expect(mapBigModel(many).rows).toHaveLength(50)
 })
 
 it("counts a small task's main thread on the top model with high effort, not a lower model or effort", () => {
@@ -199,7 +202,7 @@ it('groups the texts a hook adds by their words, and names its machines only whe
     tokens: 650,
     rows: [
       { event: 'PostToolUse', text: 'Context is now ~151k tokens', firings: 2, sessions: 2, tokens: 650, machines: null },
-      { event: 'PreToolUse', text: 'Short note', firings: 1, sessions: 1, tokens: 100, machines: ['pc'] },
+      { event: 'PreToolUse', text: LONG_NOTE, firings: 1, sessions: 1, tokens: 100, machines: ['pc'] },
     ],
   })
 })

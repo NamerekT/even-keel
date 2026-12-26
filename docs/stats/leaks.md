@@ -17,16 +17,7 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
   the findings over their norms (`LeakRow.tsx`); a section with none says everything is within the norm. The "Within
   the norm" card at the bottom lists the rest behind Show/Hide. "Postponed" (`PostponedCard.tsx`), above it, lists
   the postponed items of [Connected but barely used](#connected-but-barely-used-btn-2032) with their day of recount.
-- **Advice.** A row's button opens `AdviceModal.tsx`, one modal for every finding: what was found, what to do, the
-  worst rows, and a small "Change the norm" link that opens the Norms on that finding's line.
-- **A task or a session of the advice** (`TaskCell.tsx`, BTN-2517). The tables of the long ramp, the loops, the
-  estimate and the big model begin with the task: its key (`TaskLink`) opens the card over the window through
-  `cardAddress`, Ctrl+click and the middle button a new tab; its title is cut under it. The key in a finding's own line
-  works the same (`Part` `{ task }`). The chat button opens the transcript only to read (`SessionChat.tsx`): the row's
-  `sessionId` where it has one, else the task's only session or the list of several (`taskSessions`, asked through
-  `history/task` when the state has none). The chat and the list are dialogs beside the advice, not in it, so Escape
-  closes only the top one. A row without a task has no link, a name like `ABC-FIX` neither; a session whose file is gone
-  opens the window that says so.
+- **The window of a finding.** A row's button opens it: [below](#the-window-of-a-finding-btn-2522).
 - **Without Tally.** Stats off or unchosen, the answer's `state: 'off'` gives one note with a button: Tally never
   chosen — the setup step `stats`; else Settings → Even Keel → Statistics. Below it the page still shows the
   findings Even Keel counts itself ([below](#findings-without-tally-btn-2031)) in the same sections.
@@ -34,6 +25,39 @@ the frame, layout and texts of the whole feature are in BTN-2026, whose subtasks
   above the sections ("No answer from …"): its files are not counted.
 - **The read.** `leaksKey` in `useLeaks.ts` holds the query, the norms the project ends up with and the project's
   choices, so a saved norm reads again at once; the server's stats cache is keyed by them too (`StatsReader.leaks`).
+
+## The window of a finding (BTN-2522)
+
+One frame for all eleven findings, `FindingWindow.tsx`: the figure against its norm under the title, the rows at the
+left, what is inside the picked one at the right (`FindingInside.tsx`), the buttons at the bottom. `FindingModal.tsx`
+fills it for ten findings, `UnusedModal.tsx` for "Connected but barely used" with its choices and "Apply".
+
+- **The rows** come from `itemsOf` (`items.ts`), the one place that knows what each finding shows: an `Item` is a line
+  of the list, up to four cells of facts, blocks (`Block`: bars, a text, the work and wait strip, a note, the way to the
+  barely used ones) and its line of the prompt. A new block is a kind there and a case in `BlockView`. `totalOf` is how
+  many the finding counted; the server lists fifty at most (`TOP_ROWS`, `BIG_FILE_ROWS`), and the end of the list says
+  how many more there are.
+- **Nothing moves when another row is picked.** The height is constant, both sides keep the room of a scrollbar, every
+  row and the head are one height, long names are cut with the whole in the tip. Lists open by `LIST_PAGE` (16,
+  `web/src/ui/listPage.ts`).
+- **On a phone** one side shows at a time, the arrow leads back; both stay laid out, so the list keeps its scroll.
+- **Why and what to do** (`adviceOf`, `advice.ts`) opens over the buttons and takes its room from the body. "Change the
+  norm" opens the Norms on the finding's line.
+- **A task or a session** (`TaskLink.tsx`, BTN-2517). "Task" opens the card over the window through `cardAddress`,
+  Ctrl+click and the middle button a new tab; for a costly model the card is where the launch is chosen. The key in a
+  finding's own line on the page works the same (`Part` `{ task }`). "Session" opens the transcript only to read
+  (`SessionChat.tsx`): the row's `sessionId` where it has one, else the task's only session or the list of several
+  (`taskSessions`, asked through `history/task` when the state has none); a long command opens the session it ran in.
+  The chat and the list are dialogs beside the window, not in it, so Escape closes only the top one. A row without a
+  task has no "Task", a name like `ABC-FIX` neither; a session whose file is gone opens the window that says so.
+- **"Copy the prompt and go to the project"** copies `promptOf` (`prompt.ts`), closes the window, opens the project's
+  page and shows a toast there (`promptCopied.ts`, `PromptCopiedToast.tsx`): the person starts the chat. The prompt, in
+  the page's language, names the project, the finding, the figure and the norm, one portion of rows with their paths,
+  keys and numbers and "and N more", and asks to find out why and change nothing before the person agrees. Hooks that
+  are set up but added no text stay out of it. Without a clipboard (plain HTTP, a refusal) the window stays and shows
+  the text selected, to be copied by hand.
+
+`/leaks?stats=many` of `dev:fake` fills every list with thirty rows and long names.
 
 ## Norms (`src/stats/leaks.ts`)
 
@@ -68,7 +92,7 @@ messages of the project (`SCOPED`) and a `map*` function that judges it against 
 - **Rereads** (`mapReread`) — a `Read` with the same `input_hash` as one before it in the same stretch: session,
   agent and compaction number. The hash includes `offset`/`limit`, so reading a file in parts is no repeat; a read
   after an `Edit`/`Write`/`MultiEdit` of the same path is none either — the file changed. The figure is the share of
-  repeats among all reads; the advice names the most reread files.
+  repeats among all reads; the window lists the most reread files.
 - **Loops** (`mapLoops`) — one agent's calls in a row with the same tool name and `input_hash`, each an `error` (not
   `denied` or `hook`) with the same `error_text`; a series of the norm's length or longer counts.
 - **Long ramp** (`mapRamp`) — the context of the main thread's request that made the session's first edit
@@ -107,15 +131,15 @@ over the estimate" (`OVER_ESTIMATE`) therefore splits the active time of each ta
   summed: commands side by side are one wait. It is never more than the active time.
 - **The work** is the rest: shorter commands, every other tool, however long, and a subagent with its commands. `×N`
   and the norm are the work against the estimate.
-- **The commands** of a task (`OverEstimateRow.commands`, three at most) are its waits grouped by command, a leading
+- **The commands** of a task (`OverEstimateRow.commands`, five at most) are its waits grouped by command, a leading
   `cd <folder> &&` dropped, with the times, the minutes and the session and call of the longest run. The transcript
   times commands sent together till the last of them ends, so a `cat` beside a test run looks as long as the run: the
   common time goes to the command begun first, and the minutes of the commands add up to the wait. A short command
   begun before a long one beside it takes the long one's time.
 - **Over only by the wait** (`OverEstimateLeak.waited`) — tasks whose work is under the norm but whose whole active
   time is at it or over: their count, the minutes they waited and the longest waits. They keep the finding on the page
-  by themselves; the row then shows their count "by waiting". In the window they end the table, and each cause has its
-  advice: more work — split before the start; more waiting — run only the change's tests and look at the longest
+  by themselves; the row then shows their count "by waiting". In the window they are a group of their own after the others, and each cause
+  has its advice: more work — split before the start; more waiting — run only the change's tests and look at the longest
   commands.
 
 `task_estimates.fact_ratio` stays the whole active time against the estimate: the rules' comparison
@@ -157,25 +181,26 @@ says "only Workstation".
 - **CLAUDE.md and memory** (`instructions`, "Session start") — the user's `<globalDir>/CLAUDE.md` (account folders
   get a copy of it, [share](../accounts/share.md)), the project's instruction files Claude reads, taken from its branch
   (`git show`, `instructionsFor`), and `MEMORY.md` of `sharedMemory`. Sizes are UTF-8 bytes, each file with its
-  sections by `#`/`##` headings (`sectionsOf`). The figure is the biggest file; the advice lists the files with their
+  sections by `#`/`##` headings (`sectionsOf`). The figure is the biggest file; the window lists the files with their
   biggest sections and the machine to edit a file found only there.
 - **Big files** (`bigFiles`, "While working") — `git grep -I -z -c '' <branch>` gives each file's lines (a project
   without git: its folder's files). Only code files count, by extension (`isCodeFile`, `src/leaks/files.ts`), outside
   library and build folders and without `.min.*` and `.d.ts`; a file marked `linguist-generated`,
   `linguist-vendored` or `linguist-documentation` in `.gitattributes` is the project's own exception. With Tally only
   the files the period's sessions read count, with their reads and ≈ tokens (`StatsReader.fileReads`, `Read` calls by
-  `brief` and `result_chars`); without it every such file. The advice names the ten heaviest.
+  `brief` and `result_chars`); without it every such file. The window lists the fifty heaviest.
 - **Hooks** — the `hooks` of `<globalDir>/settings.json` (after `stripSettingsGuard`, level "user") and of the
-  branch's `.claude/settings.json` (level "project"): event, matcher, command. The `hooks` advice gets their table with
-  the level and the machines. Without Tally the hooks row counts those on every message or tool call
+  branch's `.claude/settings.json` (level "project"): event, matcher, command. In the window of `hooks` a hook that
+  added text shows the commands set up on its event with their level and tools (none — it may be a plugin's), and those
+  on events no text came from are a group of their own. Without Tally the hooks row counts those on every message or tool call
   (`EVERY_MESSAGE_EVENTS`) and is never over its norm: how much they add needs `hook_texts`.
 - **What the start is made of** — the head of the project's newest transcript on each machine (of the eight last
   touched, `projectTranscripts`); the hub takes the newest of all. Its tokens are the first assistant answer's
   `usage`; its parts are `prompt_snapshot.systemPrompt`, the snapshot's built-in tools, MCP (the `mcp__*` schemas and
   `deferred_tools_delta.addedLines`) by server, `skill_listing.content` by skill and `instructions.files` by file, at
   four characters a token; "other" is the rest. The project's packages show here, as MCP servers and plugin skills,
-  not as a finding of their own. With Tally the `start` figure stays Tally's median and the advice adds this
-  breakdown; without it the figure is this session's start.
+  not as a finding of their own. With Tally the `start` figure stays Tally's median and the window lists this
+  breakdown, its servers and skills leading to the first of them that is barely used; without it the figure is this session's start.
 
 ## Connected but barely used (BTN-2032)
 
@@ -192,10 +217,10 @@ share of them below the norm `unusedShare`.
 - **The figure** is the number of items under the norm; the rows, worst share first, give sessions loaded and called.
   Sizes are not Tally's: the page takes each item's tokens from the start breakdown above (`loadTokens`,
   `web/src/leaks/findings.ts`), so an item missing from the newest transcript has none, and the caption sums the known.
-- **The window** (`UnusedModal.tsx`, not `AdviceModal`) — a table of what, size and called, and a choice per row:
-  "Turn off" (a skill: "Hide"), "Postpone", "Keep". "Turn off" is blocked for an MCP server of no package or of the
-  project's tracker (`leakServers`). Below it "What Even Keel will do" is rebuilt from the choices; "Apply" sends
-  `leaks/apply`.
+- **The window** (`UnusedModal.tsx`, the common frame) — inside a row its size, where it is loaded and called, and the
+  choice: "Turn off" (a skill: "Hide"), "Postpone", "Keep"; the choice shows on the row's line of the list too. "Turn
+  off" is blocked for an MCP server of no package or of the project's tracker (`leakServers`). Under it "What Even Keel
+  will do" is rebuilt from the choices of all rows; "Apply", the window's primary button, sends `leaks/apply`.
 - **Apply** (`applyLeaks`, `src/leaks/apply.ts`) changes only Even Keel's settings: a server off turns its package off
   in the project's set, a skill off goes into "Hidden skills" (shared by every project). A person's files stay. Every
   item's choice, `off` too, is written to the state table `leak_choices` (step 92, [steps](../storage/steps.md)) with

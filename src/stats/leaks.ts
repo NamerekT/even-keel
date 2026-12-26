@@ -205,7 +205,7 @@ export interface HeavyLeak {
 export interface HookRow {
   /** `PreToolUse`, `PostToolUse`, `UserPromptSubmit`… */
   event: string
-  /** The text of one firing, cut short. */
+  /** The text of one firing, as Tally keeps it: its first 2000 characters. */
   text: string
   firings: number
   sessions: number

@@ -28,7 +28,8 @@ export interface LeaksDb {
   base(sql: string, filter: StatsFilter, extra: unknown[]): Promise<Row[]>
 }
 
-const TOP_ROWS = 5
+/** The most rows a finding names; its figures count them all. The page shows them a portion at a time. */
+const TOP_ROWS = 50
 const EDITS = `('Edit', 'Write', 'MultiEdit', 'NotebookEdit')`
 /** The top model of each provider: Claude's Fable and Opus, OpenAI's Sol. */
 const TOP_FAMILIES = `('fable', 'opus', 'sol')`
@@ -254,7 +255,7 @@ const HOOKS = `${SCOPED}, mine as (
 ), everywhere as (
   select array_agg(distinct coalesce(s.machine, '')) as machines from mine left join sessions s on s.session_id = mine.session_id
 )
-select f.event, left(min(f.text), 200) as text, count(*) as firings, count(distinct f.session_id) as sessions,
+select f.event, min(f.text) as text, count(*) as firings, count(distinct f.session_id) as sessions,
   avg(f.chars) as avg_chars, array_agg(distinct f.machine) as machines, (select machines from everywhere) as all_machines
 from fired f
 group by f.event, f.signature
@@ -334,7 +335,7 @@ export function mapRamp(rows: Row[]): RampLeak {
   }
 }
 
-const TOP_COMMANDS = 3
+const TOP_COMMANDS = 5
 
 /** The commands a task waited for longest; one that ran beside a longer one all along took no minute of its own. */
 const commandsOf = (value: unknown): WaitCommand[] =>
