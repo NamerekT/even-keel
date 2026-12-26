@@ -281,7 +281,7 @@ describe('ConfigStore', { timeout: 30_000 }, () => {
     await writes.settled()
   })
 
-  it('keeps the switches of test projects on the home page and /stats, hidden by default', async () => {
+  it('keeps the switches of test projects in the projects list and on /stats, hidden by default', async () => {
     const config = await open()
     expect([config.current.homeShowTests, config.current.statsShowTests]).toEqual([false, false])
 

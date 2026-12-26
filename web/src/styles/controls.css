@@ -67,14 +67,6 @@
   line-height: 1.25;
 }
 
-.page__meme {
-  margin: -6px 0 2px;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--accent);
-  color: var(--fg);
-  font-size: var(--text-16);
-}
-
 /* A typed line: the whole text for screen readers, the untyped rest kept invisible so the line does not reflow. */
 .typed__all {
   position: absolute;
@@ -87,16 +79,6 @@
 
 .typed__rest {
   visibility: hidden;
-}
-
-.typed__link {
-  color: inherit;
-  text-decoration: underline dotted var(--fg-muted);
-  text-underline-offset: 4px;
-}
-
-.typed__link:hover {
-  text-decoration: underline solid var(--accent);
 }
 
 .typed__caret {

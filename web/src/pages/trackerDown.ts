@@ -20,7 +20,7 @@ export interface Unread {
 }
 
 /**
- * Why a project's tasks stay unread while its tracker is down (BTN-788), for its page and its home card; `null` — the
+ * Why a project's tasks stay unread while its tracker is down (BTN-788), for its page; `null` — the
  * tracker is not down. The built-in tracker is the state database: no error text, no profile to open.
  */
 export function unreadWhy(tracker: TrackerView | undefined): Unread | null {

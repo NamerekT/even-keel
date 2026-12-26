@@ -5,6 +5,7 @@ export const railRu = {
   label: 'Проекты',
   question: 'Вопрос',
   paused: 'Пауза',
+  error: 'Ошибка',
   starting: 'Запускается…',
   queued: (place: number) => `В очереди: ${place}-й`,
   ready: (count: number) => `${count} ${plural('ru', count, { one: 'задача готова', few: 'задачи готовы', many: 'задач готово', other: 'задачи готовы' })}`,

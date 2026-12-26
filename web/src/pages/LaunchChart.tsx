@@ -7,6 +7,7 @@ import { projectPath } from '../state.js'
 import { Card } from '../ui/blocks.js'
 import { ProjectLabel, useProjectLabel } from '../ui/ProjectLabel.js'
 import { seriesStyle } from '../ui/series.js'
+import { launchSeries } from './launchSeries.js'
 
 const DAY = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', weekday: 'short' }))
 const MONTH = localized((language) => new Intl.DateTimeFormat(language, { month: 'short' }))
@@ -16,19 +17,22 @@ export function localDate(day: string): Date {
   return new Date(year!, month! - 1, date)
 }
 
-function dayTotal(day: LaunchDay): number {
-  return Object.values(day.counts).reduce((sum, count) => sum + count, 0)
-}
-
-/** `slots` — the projects of the config in its order, each with its slot (`projectSlots`). */
+/**
+ * The busiest projects in their colours, the others in one grey; no launches — no chart. `slots` — the projects of the
+ * config in its order, each with its slot (`projectSlots`).
+ */
 export function LaunchChart({ days, slots }: { days: LaunchDay[]; slots: Record<string, number | null> }) {
   const [hovered, setHovered] = useState<number | null>(null)
   const label = useProjectLabel()
-  const shown = [...new Set([...Object.keys(slots), ...days.flatMap((day) => Object.keys(day.counts))])]
-  const style = (project: string) => seriesStyle(slots[project] ?? null)
-  const totals = new Map(shown.map((project) => [project, days.reduce((sum, day) => sum + (day.counts[project] ?? 0), 0)]))
-  const total = days.reduce((sum, day) => sum + dayTotal(day), 0)
-  const max = Math.max(0, ...days.map(dayTotal))
+  const { top, rest } = launchSeries(days, slots)
+  const series = [
+    ...top.map((each) => ({ ...each, id: each.project, name: label(each.project) })),
+    ...(rest === null ? [] : [{ id: 'rest', project: null, name: t.launches.more(rest.projects.length), slot: null, total: rest.total, counts: rest.counts }]),
+  ]
+  const total = series.reduce((sum, each) => sum + each.total, 0)
+  if (total === 0) return null
+  const totals = days.map((_, index) => series.reduce((sum, each) => sum + each.counts[index]!, 0))
+  const max = Math.max(...totals)
 
   return (
     <Card
@@ -37,36 +41,32 @@ export function LaunchChart({ days, slots }: { days: LaunchDay[]; slots: Record<
       titleId="launch-chart-title"
       actions={<span className="chart__total">{t.launches.count(total)}</span>}
     >
-
-      {shown.length > 1 && (
-        <ul className="chart__legend chart__legend--projects">
-          {shown.map((project) => (
-            <li key={project} className="chart__key" style={style(project)}>
-              <span className="chart__swatch" aria-hidden="true" />
-              {Object.hasOwn(slots, project) ? (
-                <Link to={projectPath(project)} className="chart__key-link">
-                  <ProjectLabel project={project} />
-                </Link>
-              ) : (
-                <ProjectLabel project={project} />
-              )}
-              <span className="chart__key-count">{totals.get(project)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="chart__legend">
+        {series.map((each) => (
+          <li key={each.id} className="chart__key" style={seriesStyle(each.slot)}>
+            <span className="chart__swatch" aria-hidden="true" />
+            {each.project === null ? (
+              <span title={rest!.projects.map(label).join('\n')}>{each.name}</span>
+            ) : (
+              <Link to={projectPath(each.project)} className="chart__key-link">
+                <ProjectLabel project={each.project} />
+              </Link>
+            )}
+            <span className="chart__key-count">{each.total}</span>
+          </li>
+        ))}
+      </ul>
 
       <div className="chart__plot" onMouseLeave={() => setHovered(null)}>
         <div className="chart__axis" aria-hidden="true">
-          <span>{max > 0 && max}</span>
+          <span>{max}</span>
           <span>0</span>
         </div>
         <div className="chart__columns">
-          {total === 0 && <p className="chart__empty">{t.launches.none}</p>}
           {days.map((day, index) => {
             const date = localDate(day.day)
-            const sum = dayTotal(day)
-            const stack = shown.filter((project) => (day.counts[project] ?? 0) > 0)
+            const sum = totals[index]!
+            const stack = series.filter((each) => each.counts[index]! > 0)
             return (
               <div
                 key={day.day}
@@ -79,9 +79,9 @@ export function LaunchChart({ days, slots }: { days: LaunchDay[]; slots: Record<
                 onClick={() => setHovered(index)}
               >
                 <div className="chart__track">
-                  <div className="chart__stack" style={{ height: max === 0 ? 0 : `${(sum / max) * 100}%` }}>
-                    {stack.map((project) => (
-                      <span key={project} className="chart__segment" style={{ ...style(project), flexGrow: day.counts[project] }} />
+                  <div className="chart__stack" style={{ height: `${(sum / max) * 100}%` }}>
+                    {stack.map((each) => (
+                      <span key={each.id} className="chart__segment" style={{ ...seriesStyle(each.slot), flexGrow: each.counts[index] }} />
                     ))}
                   </div>
                 </div>
@@ -97,11 +97,11 @@ export function LaunchChart({ days, slots }: { days: LaunchDay[]; slots: Record<
                     {stack.length === 0 ? (
                       <span className="chart__tip-row">{t.launches.noneOnDay}</span>
                     ) : (
-                      [...stack].reverse().map((project) => (
-                        <span key={project} className="chart__tip-row" style={style(project)}>
+                      [...stack].reverse().map((each) => (
+                        <span key={each.id} className="chart__tip-row" style={seriesStyle(each.slot)}>
                           <span className="chart__swatch" aria-hidden="true" />
-                          {label(project)}
-                          <span className="chart__tip-count">{day.counts[project]}</span>
+                          {each.name}
+                          <span className="chart__tip-count">{each.counts[index]}</span>
                         </span>
                       ))
                     )}
@@ -115,34 +115,32 @@ export function LaunchChart({ days, slots }: { days: LaunchDay[]; slots: Record<
 
       <Fold className="chart__table" summary={<>{t.launches.table}</>}>
         {() => (
-          <>
-            <div className="chart__table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{t.launches.day}</th>
-                    {shown.map((project) => (
-                      <th key={project} scope="col">
-                        {label(project)}
-                      </th>
-                    ))}
-                    <th scope="col">{t.common.total}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {days.map((day) => (
-                    <tr key={day.day}>
-                      <th scope="row">{DAY().format(localDate(day.day))}</th>
-                      {shown.map((project) => (
-                        <td key={project}>{day.counts[project] ?? 0}</td>
-                      ))}
-                      <td>{dayTotal(day)}</td>
-                    </tr>
+          <div className="chart__table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t.launches.day}</th>
+                  {series.map((each) => (
+                    <th key={each.id} scope="col">
+                      {each.name}
+                    </th>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+                  <th scope="col">{t.common.total}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((day, index) => (
+                  <tr key={day.day}>
+                    <th scope="row">{DAY().format(localDate(day.day))}</th>
+                    {series.map((each) => (
+                      <td key={each.id}>{each.counts[index]}</td>
+                    ))}
+                    <td>{totals[index]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Fold>
     </Card>

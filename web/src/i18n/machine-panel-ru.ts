@@ -127,7 +127,5 @@ export const machinePanelRu = {
     },
     statusTitle: 'Машины',
     toolsBand: (name: string) => `Проекты машины «${name}». Таблица — по папкам аккаунтов хаба: папки «${name}» по связи пока не читаются.`,
-    homeEmpty: (name: string) => `В пуле машины «${name}» нет проектов.`,
-    homeAll: 'Все машины',
   },
 }

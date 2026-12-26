@@ -1,15 +1,15 @@
 # The project page: the side column, the boat and the meme
 
-What the project page's side column holds while no panel is open: `IdlePanel` — an ASCII sailboat (`web/src/ui/voyage.ts`), a meme and a hint.
+What the project page's side column holds while no panel is open: `IdlePanel` — an ASCII sailboat (`web/src/ui/voyage.ts`) and a meme. Both are `Voyage` (`web/src/pages/Voyage.tsx`), which [the start screen](../home.md) shows too, with the same set of lines.
 
 ## The side column
 
-- With 1100 px of room, the window without [the rail](../rail.md#the-pages-room), the project page always keeps the side column, so the chain does not change width when a panel opens; with no panel open it holds `IdlePanel`. In less room nothing is reserved and `IdlePanel` is not mounted at all (`useWide`), so its loops do not run unseen; in a hidden tab the boat's interval stops (`useVisible`), the meme's `requestAnimationFrame` is paused by the browser itself.
+- With 1100 px of room, the window without [the rail](../rail.md#the-pages-room), the project page always keeps the side column, so the chain does not change width when a panel opens; with no panel open it holds `IdlePanel`. In less room nothing is reserved and `IdlePanel` is not mounted at all (`useWide`), so its loops do not run unseen; in a hidden tab the boat's interval stops (`useVisible`), the meme's `requestAnimationFrame` is paused by the browser itself. Under a modal window both stand (`underWindow`).
 - Arriving at a project page with an empty hash opens the session panel of the chain's current task (`focusOnEntry` in `web/src/ui/focus.ts`): the hash is set with `replace`, so "back" still leaves the page, and only once per arrival — a mount or another project key — so the cross keeps the panel closed. The boat is left for a project without a current session. Up to 760 px, where the panel covers the whole window, nothing opens by itself.
 
 ## The boat
 
-- The picture is set in 7px type and is as wide as the panel: `useColumns` in `IdlePanel` measures the panel on every resize and passes the column count to `voyageFrame`, so the sea and the sky stretch while the boat keeps its size.
+- The picture is set in 7px type and is as wide as the panel: `useColumns` in `Voyage` measures the panel on every resize and passes the column count to `voyageFrame`, so the sea and the sky stretch while the boat keeps its size.
 - The boat rides two endless trains of waves with troughs below the calm level; the water's height inside a row is drawn with `'`, `-`, `.` and `_`, so the slopes are smooth instead of row-high steps. The hull is shorter than half the main wave, and under it the water is drawn up to its bottom, so the boat never hangs over a trough between two crests.
 - The hull never tilts — a hull breaks into steps in ASCII; only the rig leans with the waves and the sway, by a third of their slope, and it is sheared rather than turned, so the boom keeps its row.
 
@@ -18,12 +18,12 @@ What the project page's side column holds while no panel is open: `IdlePanel` �
 ### What is drawn
 
 - `momentsOf` reads the page's situation — no open tasks, empty backlog, chain stopped, running, unattended or waiting out a limit, a task on its 3rd session, a checkpoint handoff, over $1000 in the strip's 30 days. A quarter of the draws take one of these moments' lines (`t.project.idle.moments`): a moment holds as long as the page stands still, so a bigger share made it a refrain.
-- The rest take a general line (`t.project.idle.memes`); `drive`, the one line that switches the boat to the old picture crawling on wheels over a hill as over land; a play; or a chat.
+- The rest take a general line (`t.project.idle.memes`); `drive`, the one line that switches the boat to the old picture crawling on wheels over a hill as over land; a play; a chat; or a line about all the projects together (`harborMemes`, [`home.md`](../home.md#the-lines)).
 - `pickMeme` never draws a line equal to the last.
 
 ### A line
 
-Typed in parts like the home page's (1.5 s between parts) and erased at the same pace before the next one. A general line and a moment's line go 7 s after they are typed; the drive stays until the set of moments changes, but no less than those 7 s (the moments change as the page loads, too). The line is as wide as the picture and starts at its left edge, so lines of different length do not shift. With reduced motion the line is shown whole and only the event-driven ones change.
+Typed in parts, 1.5 s between them, and erased at the same pace before the next one. A general line and a moment's line go 7 s after they are typed; the drive stays here until the set of moments changes (`cue`; on the start screen it goes like any line), but no less than those 7 s (the moments change as the page loads, too). The line is as wide as the picture and starts at its left edge, so lines of different length do not shift. With reduced motion the line is shown whole and only the event-driven ones change.
 
 ### Plays (`PLAYS`, `t.project.idle.plays`, BTN-1171)
 

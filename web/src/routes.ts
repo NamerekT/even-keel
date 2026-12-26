@@ -30,7 +30,7 @@ export const ROUTES = [
   { id: 'status', path: '/status', search: { title: () => t.statusPage.title } },
   { id: 'project', path: '/p/:id', search: { by: 'project' } },
   { id: 'machine', path: '/machines/:id', search: { by: 'machine' } },
-  { id: 'projectAdd', path: '/projects/add', search: { never: 'an action, not a place: the projects list and the empty home page lead to it' } },
+  { id: 'projectAdd', path: '/projects/add', search: { never: 'an action, not a place: the projects list and the start screen without projects lead to it' } },
   { id: 'setup', path: SETUP, search: { never: 'the first start’s wizard, which leads there itself' } },
   { id: 'legacyAdd', path: '/accounts/add', search: { never: 'an address of before BTN-352, sent on to the accounts' } },
   { id: 'notFound', path: '*', search: { never: 'the page of an unknown address' } },

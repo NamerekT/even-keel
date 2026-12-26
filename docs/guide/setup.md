@@ -98,14 +98,14 @@ Even Keel moves your Claude Code skills, agents, commands, hooks and output styl
 
 ### The demo
 
-With no project yet, the home page offers two cards: **Watch the demo** or **Connect your project** (**Set up Even Keel and connect a project** while the setup is not finished).
+With no project yet, the start screen has two buttons: **Add a project**, which goes on with the setup while it is not finished, and **Look at the demo**.
 
-![The home page with no project: the cards Watch the demo and Connect your project](images/home-demo-cards.webp)
+![The start screen with no project: the boat and the buttons Add a project and Look at the demo](images/start-screen-empty.webp)
 
 The demo takes about two minutes and needs nothing installed: Even Keel makes a small project folder in its state folder and a project `DEMO` on the built-in tracker, and its chain goes through three tasks while you watch — one waits for another, and one asks you a question in the session's chat.
 
 The folder follows the same rule as a new project ([the Git step](#the-git-step)): a git repository, where each task is committed and merged, unless you answered **No** or git does not start on the machine — then it is a [project without git](chain.md#a-project-without-git), whose tasks write their files in the folder and close by their answer. Each **Run again** picks the mode anew.
 
-The agent is a script, so no account is used and nothing is spent; the demo stays out of the home page's launches chart and the statistics.
+The agent is a script, so no account is used and nothing is spent; the demo stays out of the chart of launches and the statistics.
 
 A band over the demo's project leads to your own project with **Connect your own**; when the demo is over, its card offers to run it again or remove it. It is never removed by itself: the project wizard's **Remove the demo** (on by default) removes it once your project is added, and **Remove** in the band's **⋯** stops it and deletes its project, tasks and folder at any moment.

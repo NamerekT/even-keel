@@ -535,7 +535,7 @@ function ProjectsCard({ page }: { page: MachinePageView }) {
   return (
     <Card title={text.projects} titleId="machine-projects">
       {page.projects.length === 0 ? (
-        <EmptyState action={<Link to="/" className="button button--small">{text.projectsOpen}</Link>}>{text.projectsNone}</EmptyState>
+        <EmptyState>{text.projectsNone}</EmptyState>
       ) : (
         <ul className="machine-page__list machine-page__list--projects">
           {page.projects.map((each) => (
@@ -579,7 +579,7 @@ export function SessionsCard({ page, landing = new Set() }: { page: Pick<Machine
   return (
     <Card title={text.sessions} titleId="machine-sessions">
       {page.sessions.length === 0 ? (
-        <EmptyState action={<Link to="/" className="button button--small">{text.projectsOpen}</Link>}>{text.sessionsNone}</EmptyState>
+        <EmptyState>{text.sessionsNone}</EmptyState>
       ) : (
         <ul className="machine-page__list">
           {page.sessions.map((session) => (

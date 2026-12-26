@@ -119,7 +119,7 @@ export function OpenCard({ state, task, lift = 0, onOpen, onClose, fields, onCha
   )
 }
 
-/** The card over a page that keeps none of its own (BTN-2084): the search bar opens a task from the home page or `/stats`. */
+/** The card over a page that keeps none of its own (BTN-2084): the search bar opens a task from the start screen or `/stats`. */
 export function PageCard({ state }: { state: EvenKeelState }) {
   const card = useCardAddress()
   const projectPage = useMatch('/p/:id') !== null

@@ -12,7 +12,7 @@ The area is split by subtopic, a file each in `docs/web/`: read this table, then
 | [`response.md`](web/response.md) | How a press answers at once: optimistic values of toggles, busy buttons until the state, dialogs without waiting, where the time goes |
 | [`header.md`](web/header.md) | The header and its account chip, the burger, the banners and "Got it", the tab badge, `/status`, updates |
 | [`rail.md`](web/rail.md) | The rail, the list of projects at the left: its rows, the projects' order, Quiet and Test, the page's room beside it, dragging, keys, the count of renders |
-| [`home.md`](web/home.md) | The home page: card order and grouping, test projects, empty projects, memes; the basement and the 404 |
+| [`home.md`](web/home.md) | The start screen with no project picked: the boat, its lines, the launch chart; an empty project; the basement and the 404 |
 | [`project-page.md`](web/project-page.md) | The project page: chain and backlog, motion, the task card, notices, the head, the side column |
 | [`session-panel.md`](web/session-panel.md) | The session panel and the chat: the panel, turns, the composer, media and calls |
 | [`event-log.md`](web/event-log.md) | The event log: what the service writes, toasts, unread, `/log` |

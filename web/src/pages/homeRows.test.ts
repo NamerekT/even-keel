@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BlockLamp } from '../state.js'
-import { foldLanes, isQuietRow } from './homeRows.js'
-import { viewOf } from './useHomeView.js'
+import { foldLanes } from './homeRows.js'
 
 const lane = (task: string | null, machine?: string) => ({ project: 'p', current: task === null ? null : { task }, ...(machine !== undefined && { machine }) })
 
@@ -35,28 +34,5 @@ describe('foldLanes', () => {
   it('takes a lane without a lamp as calm', () => {
     const folded = foldLanes([lane('X'), lane('B')], (each) => (each.current!.task === 'X' ? null : lampOf(each)))
     expect(folded?.first.current?.task).toBe('B')
-  })
-})
-
-describe('isQuietRow', () => {
-  it('is quiet only when the chain idles and the project has no task to show', () => {
-    expect(isQuietRow('idle', null)).toBe(true)
-    expect(isQuietRow('idle', { id: 'T-1' })).toBe(false)
-    expect(isQuietRow('running', null)).toBe(false)
-    expect(isQuietRow('paused', null)).toBe(false)
-  })
-})
-
-describe('viewOf', () => {
-  it('takes the address over the stored choice', () => {
-    expect(viewOf('?view=table', 'cards')).toBe('table')
-    expect(viewOf('?projects=many&view=cards', 'table')).toBe('cards')
-  })
-
-  it('falls back to the stored choice, then to the cards', () => {
-    expect(viewOf('', 'table')).toBe('table')
-    expect(viewOf('?view=list', 'table')).toBe('table')
-    expect(viewOf('', null)).toBe('cards')
-    expect(viewOf('', 'rows')).toBe('cards')
   })
 })

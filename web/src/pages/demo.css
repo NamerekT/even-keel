@@ -1,24 +1,8 @@
-/* The demo on the first run (Demo.tsx, BTN-776): the welcome's two choices, the band over its project, the end card. */
-.demo-welcome__choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-16);
-}
-
+/* The demo (Demo.tsx, BTN-776): the band over its project, the end card. */
 .demo-end__text {
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--text-14);
-}
-
-/* The welcome's choices are the shared choice cards (`add-package__kind`), pressed anywhere; a link one loses its underline. */
-.demo-tile {
-  text-decoration: none;
-}
-
-.demo-tile:disabled {
-  cursor: progress;
-  opacity: 0.6;
 }
 
 .demo-end__actions {
@@ -31,10 +15,4 @@
 /* Wrapped under the text on a narrow screen, the band's actions stay at its right edge. */
 .demo-banner .ui-band__action {
   margin-left: auto;
-}
-
-@media (max-width: 760px) {
-  .demo-welcome__choices {
-    grid-template-columns: 1fr;
-  }
 }

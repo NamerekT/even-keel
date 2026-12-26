@@ -108,7 +108,7 @@ describe('the search bar (BTN-2084)', () => {
     expect(rows()).toEqual(['ABC-5', 'XYZ-7'])
   })
 
-  it('has no chip on the home page and puts closed tasks last', async () => {
+  it('has no chip on the start screen and puts closed tasks last', async () => {
     await mount('/')
     await searchKey(document.body)
     expect(chip()).toBeNull()

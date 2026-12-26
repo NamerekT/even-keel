@@ -165,16 +165,6 @@ export function ClockIcon() {
   )
 }
 
-/** A test project: a lab flask. */
-export function FlaskIcon() {
-  return (
-    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M6.25 2.25h3.5M6.75 2.25v4L3 12.5a.9.9 0 0 0 .8 1.25h8.4a.9.9 0 0 0 .8-1.25L9.25 6.25v-4" />
-      <path d="M4.75 10h6.5" />
-    </svg>
-  )
-}
-
 /** Go to where an entry happened: an arrow to the right. */
 export function GoToIcon() {
   return (
@@ -752,17 +742,6 @@ export function GridIcon() {
   )
 }
 
-/** Home as a table: a row per project, its colour at the left edge. */
-export function RowsIcon() {
-  return (
-    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="2.5" y="2.5" width="11" height="3" rx="1" />
-      <rect x="2.5" y="6.5" width="11" height="3" rx="1" />
-      <rect x="2.5" y="10.5" width="11" height="3" rx="1" />
-    </svg>
-  )
-}
-
 /** The project's feed as the chain: numbered rows in their order. */
 export function OrderIcon() {
   return (
@@ -958,18 +937,6 @@ export function FileIcon() {
   return (
     <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M9.5 2.5H4.75a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V5.25ZM9.5 2.5v2.75h2.75" />
-    </svg>
-  )
-}
-
-/** Home grouped by both: groups inside a group. */
-export function NestedIcon() {
-  return (
-    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="2" y="2" width="12" height="12" rx="1.5" />
-      <rect x="4.5" y="5.5" width="3" height="6" rx="0.75" />
-      <rect x="8.5" y="5.5" width="3" height="6" rx="0.75" />
-      <path d="M4.5 3.75h3" />
     </svg>
   )
 }

@@ -21,7 +21,7 @@ export const hotkeysEn: typeof hotkeysRu = {
     project7: 'Project 7 of the list',
     project8: 'Project 8 of the list',
     project9: 'Project 9 of the list',
-    noProject: 'Page without a project',
+    noProject: 'Start screen, no project picked',
   },
   tips: {
     chainRun: "On a project's page, the same as the button in its head. A running chain is never stopped or restarted.",
@@ -38,7 +38,7 @@ export const hotkeysEn: typeof hotkeysRu = {
     project7: PROJECT_TIP,
     project8: PROJECT_TIP,
     project9: PROJECT_TIP,
-    noProject: 'Opens the page of all the projects; works in a text field too.',
+    noProject: 'Opens the screen with the launch chart of all the projects; works in a text field too.',
   },
   draft: {
     save: 'Save',

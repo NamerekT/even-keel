@@ -1,7 +1,7 @@
 export const sharedEn = {
   title: 'Shared settings',
   hint: 'Kept in the database of Even Keel and used by every project that has no value of its own; npm run storage -- config-export and config-import edit them as a file. They apply at once, except the marked ones.',
-  elsewhere: "The service's address and port are the variables EVEN_KEEL_HOST and EVEN_KEEL_PORT in .env; the tracker and CI profiles are on the Trackers and CI tab. A project is added with \"+ Add project\" on the home page.",
+  elsewhere: "The service's address and port are the variables EVEN_KEEL_HOST and EVEN_KEEL_PORT in .env; the tracker and CI profiles are on the Trackers and CI tab. A project is added with \"+ Add project\" under the list of projects.",
   trackers: 'Trackers and CI',
   chain: 'Chain',
   rules: 'Chain rules',

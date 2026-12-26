@@ -10,9 +10,8 @@ const SHADE = 'place-shade'
 const RAISED_LAYER = 100
 
 /**
- * The home page's cards and rows (`data-place`, the project's id) glide to their new places when the server changes
- * their order, such as a started project going up (BTN-2234). In a render that changes `view` — the grouping, the
- * filters — they stand at once: the user asked for another page, not for a move.
+ * A list's cards and rows (`data-place`) glide to their new places when the server changes their order (BTN-2234). In a
+ * render that changes `view`, such as another project's list, they stand at once: the user asked for that, not for a move.
  *
  * `raise` — the selector of the card inside a place, for a list whose card may cross it whole (the chats, BTN-2271): the
  * glide takes longer the farther it goes (`raiseMs`), and the cards going up fly over the rest with a shadow.

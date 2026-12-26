@@ -10,6 +10,9 @@ export type Stamps = Record<string, string>
 /** The id of a banner's mark: a project's banners carry the project's id. */
 export const noticeId = (name: string, project?: string) => (project === undefined ? name : `${name}@${project}`)
 
+/** An error holds the chain: it takes only "Got it", back when anything it says changes (BTN-759). */
+export const errorMark = (code: string, project: string) => noticeId(`error:${code}`, project)
+
 /** Whether the kind is shown for the project, or at all for a shared kind. */
 export function kindShown(state: EvenKeelState | null, kind: NoticeKind, project?: string): boolean {
   if (state === null) return true

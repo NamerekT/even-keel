@@ -19,7 +19,7 @@ export const hotkeysRu = {
     project7: 'Проект 7 списка',
     project8: 'Проект 8 списка',
     project9: 'Проект 9 списка',
-    noProject: 'Страница без проекта',
+    noProject: 'Начальный экран, без проекта',
   },
   tips: {
     chainRun: 'На странице проекта, то же, что кнопка в его шапке. Идущую цепочку не останавливает и не перезапускает.',
@@ -36,7 +36,7 @@ export const hotkeysRu = {
     project7: PROJECT_TIP,
     project8: PROJECT_TIP,
     project9: PROJECT_TIP,
-    noProject: 'Открывает страницу всех проектов; работает и в поле ввода.',
+    noProject: 'Открывает экран с графиком запусков всех проектов; работает и в поле ввода.',
   },
   draft: {
     save: 'Сохранить',

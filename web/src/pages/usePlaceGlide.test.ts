@@ -61,7 +61,7 @@ afterEach(async () => {
 })
 
 describe('usePlaceGlide', () => {
-  it('glides the home page in 150 ms, the card going up over the others, with no shadow', async () => {
+  it('glides a list without raised cards in 150 ms, the card going up over the others, with no shadow', async () => {
     await show('a b c')
     await show('c a b')
     expect(layers()).toEqual({ c: 2, a: 1, b: 1 })
@@ -98,7 +98,7 @@ describe('usePlaceGlide', () => {
     expect(shades().map(placeOf).sort()).toEqual(['c', 'd'])
   })
 
-  it.each([['the chats', '.card'], ['the home page', undefined]])('stops the glide of a card that a new order finds in its place: %s', async (_, raise) => {
+  it.each([['the chats', '.card'], ['a list without raised cards', undefined]])('stops the glide of a card that a new order finds in its place: %s', async (_, raise) => {
     await show('a b c', raise)
     await show('c a b', raise)
     await show('a b c', raise)

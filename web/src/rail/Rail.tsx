@@ -68,6 +68,25 @@ function RailBody() {
   )
 }
 
+/** The same list as a page of its own: a phone's screen with no project picked. */
+export function RailPage() {
+  const view = useLivePart(readRail)
+  const { send, failure } = useRailCommand()
+  return (
+    <nav className="rail rail--page" aria-label={t.rail.label}>
+      {view === null ? <Skeleton /> : <RailList view={view} folded={false} over={false} send={send} />}
+      {failure !== null && (
+        <p className="notice notice--error rail__failure" role="alert">
+          {say(failure)}
+        </p>
+      )}
+      <div className="rail__foot">
+        <AddProject />
+      </div>
+    </nav>
+  )
+}
+
 function Skeleton() {
   return (
     <ul className="rail__list" aria-hidden="true">
@@ -257,7 +276,7 @@ function Group({ name, label, tip, rows, open, onToggle, item }: GroupProps) {
   )
 }
 
-/** The test projects' fold is the switch of the home page (`showTests.home`), kept by the service; a press shows at once. */
+/** The test projects' fold is `showTests.home`, kept by the service; a press shows at once. */
 function useTestsOpen(send: ListProps['send']): [open: boolean, setOpen: (open: boolean) => void] {
   const served = useLivePart((state) => state?.showTests.home ?? false)
   const [pressed, setPressed] = useState<boolean | null>(null)

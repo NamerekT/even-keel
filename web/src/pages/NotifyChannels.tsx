@@ -14,7 +14,7 @@ import { Section } from './settingsParts.js'
 
 const UNCHECKED: ChannelHealth = { state: 'unchecked', error: null, at: null }
 
-/** "Channels": a card per channel in a grid, as the home page's project cards, and "+ Channel" in the block's head. */
+/** "Channels": a card per channel in a grid, and "+ Channel" in the block's head. */
 export function NotifyChannels({ state, channels }: { state: EvenKeelState; channels: readonly NotifyChannel[] }) {
   const [adding, setAdding] = useState(false)
   const text = notifyTexts()

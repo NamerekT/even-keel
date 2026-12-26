@@ -487,7 +487,7 @@ A tab shown as video is captured and encoded by the session's own browser ([`liv
 
 ## Alt and a digit in a browser that keeps them (BTN-2528)
 
-`Alt+1`…`Alt+9` open the projects of [the rail](../web/rail.md) and `Alt+0` the home page. Seen in Playwright's headless Chromium, which has no tabs of its own ([verified](../verified/page.md)). Not seen: a browser with a window. Chrome and Firefox on Linux switch their own tabs by Alt and a digit and may take the press before the page; on a Mac Option with a digit types a sign, and whether the page holds it back in a text field was not looked at in Safari.
+`Alt+1`…`Alt+9` open the projects of [the rail](../web/rail.md) and `Alt+0` the start screen. Seen in Playwright's headless Chromium, which has no tabs of its own ([verified](../verified/page.md)). Not seen: a browser with a window. Chrome and Firefox on Linux switch their own tabs by Alt and a digit and may take the press before the page; on a Mac Option with a digit types a sign, and whether the page holds it back in a text field was not looked at in Safari.
 
 **What to check:** with several tabs open, press `Alt+2` on Even Keel's page in Chrome and Firefox on Linux, and in Safari on a Mac, there in the chat's field too. The second project opens, the browser's tab stays, no sign is typed. **If it is wrong:** pick other combinations in **Hotkeys** of the gear menu, and the defaults for that system have to change (`defaultHotkeys`).
 

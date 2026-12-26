@@ -161,7 +161,7 @@ describe('Even Keel HTTP server', () => {
     expect((await refused.json()).notice).toMatchObject({ code: 'request.required', params: { field: 'version' } })
   })
 
-  it('passes on the "Test projects" switches of the home page and /stats (BTN-1364)', async () => {
+  it('passes on the "Test projects" switches of the projects list and /stats (BTN-1364)', async () => {
     const post = (body: unknown) => fetch(base + '/api/view/tests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     expect((await post({ page: 'home', on: true })).status).toBe(200)
     expect((await post({ page: 'stats', on: false })).status).toBe(200)
