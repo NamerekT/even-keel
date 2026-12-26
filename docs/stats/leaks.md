@@ -74,8 +74,9 @@ messages of the project (`SCOPED`) and a `map*` function that judges it against 
 - **Long ramp** (`mapRamp`) — the context of the main thread's request that made the session's first edit
   (`Edit`/`Write`/`MultiEdit`/`NotebookEdit`); sessions without an edit do not count. The figure is how many
   sessions are over the norm; the row names the worst.
-- **Far over the estimate** (`mapOverEstimate`) — closed tasks with an estimate whose `task_estimates.fact_ratio` is
-  at the norm or over, a task belonging to the period by its first answer. "Splitting was offered" marks a task one of
+- **Far over the estimate** (`mapOverEstimate`) — closed tasks with an estimate whose work is at the norm's times of it
+  or over, a task belonging to the period by its first answer. The work is the task's active time without
+  [the wait for commands](#work-and-the-wait-for-commands-btn-2518). "Splitting was offered" marks a task one of
   whose sessions loaded `tasks:split` through `Skill` (Tally keeps no task history, so nothing else counts).
 - **A big model on a small task** (`mapBigModel`) — tasks whose own estimate is at most the norm's minutes, whose main
   thread ran on the provider's top family (`fable`, `opus`, `sol`) with effort `high` or above. "Small" is by the
@@ -95,6 +96,32 @@ messages of the project (`SCOPED`) and a `map*` function that judges it against 
 Both count tokens from characters at four a token (`CHARS_PER_TOKEN`): Tally keeps no tokenizer, and the page writes
 those numbers with "≈". Only Claude transcripts have `tool_calls` and `hook_texts`, so Codex, OpenCode and Copilot
 sessions add nothing to these two.
+
+### Work and the wait for commands (BTN-2518)
+
+An estimate is minutes of the agent's own work, while Tally's active time holds the commands a session waits for. "Far
+over the estimate" (`OVER_ESTIMATE`) therefore splits the active time of each task:
+
+- **The wait** is the main thread's shell commands (`tool_calls.command` is set) that ran longer than a minute from
+  the call to its answer, each cut at the end of its turn, as the active time is. The stretches are joined, not
+  summed: commands side by side are one wait. It is never more than the active time.
+- **The work** is the rest: shorter commands, every other tool, however long, and a subagent with its commands. `×N`
+  and the norm are the work against the estimate.
+- **The commands** of a task (`OverEstimateRow.commands`, three at most) are its waits grouped by command, a leading
+  `cd <folder> &&` dropped, with the times, the minutes and the session and call of the longest run. The transcript
+  times commands sent together till the last of them ends, so a `cat` beside a test run looks as long as the run: the
+  common time goes to the command begun first, and the minutes of the commands add up to the wait. A short command
+  begun before a long one beside it takes the long one's time.
+- **Over only by the wait** (`OverEstimateLeak.waited`) — tasks whose work is under the norm but whose whole active
+  time is at it or over: their count, the minutes they waited and the longest waits. They keep the finding on the page
+  by themselves; the row then shows their count "by waiting". In the window they end the table, and each cause has its
+  advice: more work — split before the start; more waiting — run only the change's tests and look at the longest
+  commands.
+
+`task_estimates.fact_ratio` stays the whole active time against the estimate: the rules' comparison
+(`src/stats/rules-reader.ts`) and older numbers count by it.
+
+### How they are read
 
 `readLeaks` runs them for one project's key over the period and returns `StatsLeaks`. The nine queries go at once, and one that fails does not blank the page (BTN-2037): its finding reads as
 empty and `StatsLeaks.failed[id]` holds the notice `leaks.unread` (`timeout: true` for Postgres's `57014`, the

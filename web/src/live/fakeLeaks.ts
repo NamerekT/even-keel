@@ -16,6 +16,7 @@ import {
   type LeaksInventory,
   type LeaksQuery,
   type OnlyOn,
+  type OverEstimateRow,
   type StartPart,
   type StatsLeaks,
 } from '../../../src/stats/leaks.js'
@@ -58,11 +59,21 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
     { sessionId: RAN, task: `${key}-1`, title: 'Server frame', tokens: 61_000 },
   ].filter((row) => row.tokens > norms.rampTokens)
   // The tasks of the fake's own project: the first ran in two sessions, the second in one, the third in none it knows of.
-  const overRows = quiet ? [] : [
-    { task: `${key}-4`, title: LONG_TITLE, estimateMin: 20, activeMin: 74, ratio: 3.7, splitOffered: true },
-    { task: `${key}-6`, title: 'Project page', estimateMin: 15, activeMin: 52, ratio: 3.47, splitOffered: false },
-    { task: `${key}-1`, title: 'Server frame', estimateMin: 10, activeMin: 31, ratio: 3.1, splitOffered: false },
-  ].filter((row) => row.ratio >= norms.overEstimate)
+  // `?stats=waited`: no task over the norm by its work, only by the wait for its commands.
+  const estimated: OverEstimateRow[] = quiet ? [] : [
+    { task: `${key}-4`, title: LONG_TITLE, estimateMin: 20, workMin: 74, waitMin: 12, ratio: 3.7, splitOffered: true, commands: [
+      { command: 'npm test', times: 2, minutes: 12, sessionId: RAN, callId: 'call-4' },
+    ] },
+    { task: `${key}-6`, title: 'Project page', estimateMin: 15, workMin: 52, waitMin: 0, ratio: 3.47, splitOffered: false, commands: [] },
+    { task: `${key}-1`, title: 'Server frame', estimateMin: 10, workMin: 9, waitMin: 68, ratio: 0.9, splitOffered: false, commands: [
+      { command: 'npm test > .temp/full.log 2>&1; grep -E "^vitest:|Duration|failed" .temp/full.log | tail -20', times: 4, minutes: 41, sessionId: RAN, callId: 'call-1' },
+      { command: 'npm run build', times: 6, minutes: 19, sessionId: RAN, callId: 'call-2' },
+      { command: 'npm run typecheck', times: 3, minutes: 5, sessionId: RAN, callId: 'call-3' },
+    ] },
+  ]
+  const overRows = mode === 'waited' ? [] : estimated.filter((row) => row.ratio >= norms.overEstimate)
+  const waitedRows = estimated.filter((row) => row.ratio < norms.overEstimate && row.ratio + row.waitMin / row.estimateMin >= norms.overEstimate)
+  const waited = { count: waitedRows.length, minutes: waitedRows.reduce((sum, row) => sum + row.waitMin, 0), rows: waitedRows }
   const bigRows = quiet ? [] : [
     { task: `${key}-4`, title: LONG_TITLE, estimateMin: 5, model: 'claude-opus-5-5', effort: 'xhigh', cost: 2.84, limit: 0.9 },
     { task: `${key}-6`, title: 'Project page', estimateMin: 5, model: 'claude-opus-5-5', effort: 'high', cost: 1.97, limit: 0.6 },
@@ -103,7 +114,7 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
       },
       loops: { over: loops.length > 0, count: loops.length, rows: loops },
       ramp: { over: ramps.length > 0, sessions: count(96), count: ramps.length, median: quiet ? 32_000 : 54_700, rows: ramps },
-      overEstimate: { over: overRows.length > 0, closed: count(96), count: overRows.length, rows: overRows },
+      overEstimate: { over: overRows.length + waitedRows.length > 0, closed: count(96), count: overRows.length, rows: overRows, waited },
       bigModel: { over: bigRows.length > 0, count: bigRows.length, cost, limit: bigRows.length === 0 ? null : limit, rows: bigRows },
       hooks: { over: hookRows[0]!.tokens > norms.hookTokens, tokens: hookRows[0]!.tokens, rows: hookRows },
       heavy: { over: heavyRows.length > 0, calls: count(4_830), count: heavyCount, tokens: heavyRows.reduce((sum, row) => sum + row.tokens, 0), rows: heavyRows },

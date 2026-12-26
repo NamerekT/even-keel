@@ -176,11 +176,17 @@ function findingOf(id: LeakId, leaks: StatsLeaks, inventory: LeaksInventory | nu
       }
     }
     case 'overEstimate': {
-      const { over, closed, count, rows } = leaks.overEstimate
+      const { over, closed, count, rows, waited } = leaks.overEstimate
+      const { about, line: worked, waitedLine, caption, waitedCaption, split, splitTip } = t.leaks.overEstimate
+      if (count === 0 && waited.count > 0) {
+        const worst = waited.rows[0]
+        const line = worst === undefined ? [about] : taskLine((task) => waitedLine(task, minutes(worst.estimateMin), minutes(worst.waitMin)), worst.task)
+        return { id, over, noData: false, value: String(waited.count), caption: waitedCaption(closed), line }
+      }
       const worst = rows[0]
-      const line: Part[] = worst === undefined ? [t.leaks.overEstimate.about] : taskLine((task) => t.leaks.overEstimate.line(task, minutes(worst.estimateMin), minutes(worst.activeMin)), worst.task)
-      if (worst?.splitOffered) line.push(' ', { accent: t.leaks.overEstimate.split, tip: t.leaks.overEstimate.splitTip })
-      return { id, over, noData: closed === 0, value: String(count), caption: t.leaks.overEstimate.caption(closed), line }
+      const line: Part[] = worst === undefined ? [about] : taskLine((task) => worked(task, minutes(worst.estimateMin), minutes(worst.workMin)), worst.task)
+      if (worst?.splitOffered) line.push(' ', { accent: split, tip: splitTip })
+      return { id, over, noData: closed === 0, value: String(count), caption: caption(closed), line }
     }
     case 'bigModel': {
       const { over, count, cost, limit } = leaks.bigModel

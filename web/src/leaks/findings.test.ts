@@ -12,7 +12,10 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   reread: { over: true, reads: 1_240, repeats: 174, share: 14.03, files: [{ path: 'src/cart/Cart.tsx', repeats: 61 }] },
   loops: { over: true, count: 2, rows: [{ sessionId: 's1', task: 'ABC-205', title: null, brief: 'Bash npm run build', error: 'TS2322', times: 9 }] },
   ramp: { over: false, sessions: 96, count: 0, median: 54_700, rows: [] },
-  overEstimate: { over: true, closed: 96, count: 6, rows: [{ task: 'ABC-205', title: null, estimateMin: 20, activeMin: 74, ratio: 3.7, splitOffered: true }] },
+  overEstimate: {
+    over: true, closed: 96, count: 6, waited: { count: 0, minutes: 0, rows: [] },
+    rows: [{ task: 'ABC-205', title: null, estimateMin: 20, workMin: 74, waitMin: 12, ratio: 3.7, splitOffered: true, commands: [] }],
+  },
   bigModel: { over: false, count: 0, cost: 0, limit: null, rows: [] },
   hooks: { over: true, tokens: 640, rows: [{ event: 'PostToolUse', text: '<ide_diagnostics>', firings: 1420, sessions: 88, tokens: 640, machines: ['pc'] }] },
   heavy: { over: true, calls: 4830, count: 51, tokens: 1_600_000, rows: [{ name: 'Bash', what: 'npm test', calls: 42, avgTokens: 34_100, maxTokens: 61_800, tokens: 1_432_200 }] },
@@ -120,7 +123,17 @@ describe('findingRows', () => {
     const byId = Object.fromEntries(rowsOf(leaks()).map((row) => [row.id, row]))
     expect(byId.loops!.line).toEqual([{ code: 'npm run build' }, ' failed 9 times in a row with the same error.'])
     expect(byId.reread!.line[0]).toEqual({ code: 'src/cart/Cart.tsx' })
-    expect(byId.overEstimate!.line).toEqual([{ task: 'ABC-205' }, ': estimated 20 min, took 1 h 14 min.', ' ',{ accent: 'A split was offered.', tip: expect.any(String) }])
+    expect(byId.overEstimate!.line).toEqual([{ task: 'ABC-205' }, ': estimated 20 min, worked 1 h 14 min.', ' ',{ accent: 'A split was offered.', tip: expect.any(String) }])
+  })
+
+  it('counts the tasks over the estimate only by waiting when none is by its work, and names the longest wait', () => {
+    const row = { task: 'ABC-206', title: null, estimateMin: 10, workMin: 9, waitMin: 68, ratio: 0.9, splitOffered: false, commands: [] }
+    const waited = { count: 35, minutes: 1_132, rows: [row] }
+    const found = (overEstimate: StatsLeaks['overEstimate']) => rowsOf(leaks({ overEstimate })).find((each) => each.id === 'overEstimate')!
+    expect(found({ over: true, closed: 658, count: 0, rows: [], waited })).toMatchObject({
+      over: true, value: '35', caption: 'of 658 tasks, by waiting', line: [{ task: 'ABC-206' }, ': estimated 10 min, waited for commands 1 h 08 min.'],
+    })
+    expect(found({ ...leaks().overEstimate, waited })).toMatchObject({ value: '6', caption: 'of 96 tasks' })
   })
 
   it("names the longest ramp-up's task as a link's part, and a session without a task as text", () => {
