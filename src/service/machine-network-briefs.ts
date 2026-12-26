@@ -70,7 +70,8 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
       if (event.type === SELECTION_EVENT) {
         // The hub's settings are its own machine's: a choice made on a machine elsewhere stays there.
         const selection = event.payload as MachineSelection
-        log(`machines: machine ${machine} chose ${selection.kind} ${selection.value} for ${selection.provider}; the hub's settings are not changed by it`)
+        if (selection.kind === 'succeeded') await host.options.succeeded?.(machine, selection.from, selection.value)
+        else log(`machines: machine ${machine} chose ${selection.kind} ${selection.value} for ${selection.provider}; the hub's settings are not changed by it`)
       } else if (event.type === TAKEN_EVENT) await refused(host, machine, event.payload as FolderTaken)
       else if (event.type === ROOTS_EVENT) await rootsTold(host, machine, event.payload)
       else if (event.type === KEPT_WRITE_EVENT) await peers.write(machine, event.payload as KeptWrite)

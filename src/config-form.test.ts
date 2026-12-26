@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withReports, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
+import { formsOf, trackerChoices, withFeed, withFeedRules, withNewProject, withoutFeed, withoutProject, withProjectForm, withRunAccount, withReplacedAccount, withSharedAccount, withExecution, withSharedForm, withUpdates, withSwitches, withNotice, withRuleFile, withNotifications, withNotifyProject, withReports, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withTally, yieldedMilestones } from './config-form.js'
 import { parseConfig, runSettings } from './config.js'
 import type { AccountHome } from './account/homes.js'
 import { ModelsDev } from './agent/models-dev.js'
@@ -696,5 +696,20 @@ describe('withExecution', () => {
     expect(next).toEqual({ ...raw, execution: { codex: 'bypass', claude: 'sdk' } })
     expect(parseConfig(next).execution).toEqual({ claude: 'sdk', codex: 'bypass' })
     expect(withExecution(next, 'claude', 'auto')).toEqual(raw)
+  })
+})
+
+describe('withReplacedAccount (BTN-2587)', () => {
+  const raw = { projects: [abc({ accounts: { claude: 'global', codex: 'global' } }), abc({ id: 'id-other', key: 'XYZ', folder: 'D:/other', accounts: { claude: 'own' } })] }
+
+  it("hands the shared entry, the default one too, and each project's to the folder that replaced theirs", () => {
+    const next = parseConfig(withReplacedAccount(raw, 'claude', 'global', 'john'))
+    expect(next.accounts.claude).toBe('john')
+    expect(next.settings['id-abc']!.accounts).toEqual({ claude: 'john', codex: 'global' })
+    expect(next.settings['id-other']!.accounts).toEqual({ claude: 'own' })
+  })
+
+  it('writes nothing where no entry names the folder', () => {
+    expect(withReplacedAccount(raw, 'claude', 'gone', 'john')).toBeNull()
   })
 })

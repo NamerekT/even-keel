@@ -55,7 +55,7 @@ function setup() {
     homes, agentOf: () => ({ authStatus, logout, login }), active: () => 'other',
     apps: { list: () => [] }, transportOf: () => null, nameOf: () => null, loginBlock: () => null,
     signedInAs: () => ({ last: JOHN, former: null }),
-    sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), missing: () => [],
+    sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), succeeded: () => {}, missing: () => [],
     online: async () => true, sessionsKnown: () => true, removing: () => false, configPending: () => false,
     limits: () => null, usage: () => ({ state: 'ok' }), loginTimeoutMs: 60_000, log: vi.fn(),
     now: () => new Date(), onChange: () => {}, onError: (error: unknown) => { throw error },

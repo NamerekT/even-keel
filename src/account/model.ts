@@ -112,6 +112,8 @@ export interface AccountEntry {
   error: Notice | null
   loginExpiresAt: string | null
   needsLogin: boolean
+  /** A signed-out shared folder (`~/.claude`) something still holds: the folder that runs its account instead (BTN-2587). */
+  worksIn?: string
   /** A signed-out folder's sign-in to run in a terminal, shown instead of the sign-in button (`Agent.terminalLogin`). */
   terminalLogin?: string
   sessions: string[]

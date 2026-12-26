@@ -18,7 +18,7 @@ const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, 
     free: (home) => (home as AccountHomeMock).signedOut === true,
     cloudMarkOf: (home) => (home as AccountHomeMock).mark ?? null,
   },
-  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined, accountOf: (key) => accounts[key] },
+  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined, accountOf: (key) => accounts[key], worksIn: () => undefined },
 })
 
 describe('the account folders here (BTN-1311)', () => {

@@ -34,6 +34,8 @@ export interface AccountWatcherOptions {
   active: () => string
   activate: (key: string) => void
   forget: (key: string) => void
+  /** The signed-out shared folder `from` of the agent is replaced by `to` (BTN-2587): what named it names `to`. */
+  succeeded: (agent: string, from: string, to: string) => void
   nameOf: (key: string) => string | null
   /** Optional. The e-mail the folder was last signed in as, and the account it is named after when another holds it (BTN-528). */
   signedInAs?: (key: string) => { last: string | null; former: string | null }

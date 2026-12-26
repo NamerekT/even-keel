@@ -27,7 +27,7 @@ function setup(log?: (line: string) => void, loginTimeoutMs = 60_000) {
   const options = {
     homes, agentOf: () => ({ authStatus: async () => SIGNED_IN, login }), active: () => 'other',
     apps: { list: () => [] }, transportOf: () => null, nameOf: () => null, loginBlock: () => null,
-    sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), missing: () => [],
+    sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), succeeded: () => {}, missing: () => [],
     online: async () => true, sessionsKnown: () => true, removing: () => false, configPending: () => false,
     limits: () => null, usage: () => ({ state: 'ok' }), loginTimeoutMs, log,
     checkKey: async () => ({ state: 'ok' }), keyCheckMs: 60 * 60_000, checkCredit: async () => ({ state: 'unknown', reason: 'none' }), creditCheckMs: 60 * 60_000,

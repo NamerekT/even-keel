@@ -306,6 +306,8 @@ export interface MachineAccount {
   /** The e-mail its folder is signed in as, else that of the hub's account its long token is of, else the last one. */
   email: string | null
   signedIn: boolean
+  /** A signed-out shared folder still held there: the folder that runs its account instead (BTN-2587). */
+  worksIn?: string
   /** Signed in with a long token (BTN-1002): no Remote Control there. */
   longToken?: true
   /** It runs on a key or a cloud there (BTN-1585): signed out, it gets no browser sign-in. */

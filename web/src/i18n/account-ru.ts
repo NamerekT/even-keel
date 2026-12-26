@@ -201,6 +201,7 @@ export const accountRu = {
     sharedLimit: (names: string[]) => `Лимит общий с ${names.join(', ')}: одна подписка`,
     sameAccount: (own: string, folder: string) => `В папке ${own} тот же аккаунт, что и в ${folder}. Чтобы здесь был другой, войдите заново в приватном окне браузера или выйдя из аккаунта на сайте`,
     sameAccountShort: (own: string, folder: string) => `Папка ${own}: тот же аккаунт, что и в ${folder}`,
+    worksIn: (shared: string, folder: string) => `${shared} — общая папка, её ещё держит приложение или сессия; аккаунт работает в папке ${folder}`,
     formerOwner: (former: string, email: string) => `Папка названа по ${former}, а вошли в неё как ${email}. Чтобы вернуть ${former}, войдите заново в приватном окне браузера или выйдя из аккаунта на сайте`,
     formerOwnerShort: (former: string) => `Папка названа по ${former}`,
     projectsOn: (projects: string[]) => `Проекты: ${projects.join(', ')}`,

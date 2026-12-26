@@ -524,6 +524,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 586 | [A long chat read by its compactions, live](unverified/page.md#a-long-chat-read-by-its-compactions-live-btn-1920) | anyone who scrolls up a long chat, above all on an iPhone | the feed jumps as earlier messages come, or a flick stops | BTN-1920 |
 | 590 | [A second sign-in of an account that has a folder](unverified/accounts.md#a-second-sign-in-of-an-account-that-has-a-folder-btn-2567) | Claude and Codex accounts signed in again through "Add account" | the row stays signed out, or a second row appears as before; sign in on the row itself | — |
 | 591 | [Own words, corrections and pause sounds by voice](unverified/page.md#own-words-corrections-and-pause-sounds-by-voice-btn-2565) | anyone dictating with a real model, in Russian, English or German | a pause sound stays, a real word or a comma goes, a word is lost or written twice; turn **Remove “um” and “uh”** off or remove the correction | — |
+| 592 | [A signed-out shared folder giving way](unverified/accounts.md#a-signed-out-shared-folder-giving-way-btn-2587) | anyone whose `~/.claude` or `~/.codex` sign-in is lost and who adds the account again | two rows stay or the machine's label stays yellow; remove the old row and pick the role on the new one | — |
 
 ### Waiting for the event / not checked by choice
 

@@ -37,6 +37,8 @@ export interface FolderHere {
   keyPrint?: string
   /** No sign-in at all: OpenCode's free models (`BriefAccount.free`). */
   free?: true
+  /** A signed-out shared folder whose account another folder here runs (`AccountWatcher.worksIn`, BTN-2587). */
+  replaced?: true
   /** The cloud a Claude folder connects to, its mark read or not. */
   cloud?: string
   /** The cloud folder's mark (`BriefAccount.cloudAccount`); none — not read. */
@@ -76,7 +78,7 @@ export function briefAccounts(folders: readonly FolderHere[]): Record<string, Br
  * name on the same cloud whose mark is not read here.
  */
 export function folderHere(wanted: BriefAccount | undefined, key: string, folders: readonly FolderHere[], link?: string): string | null {
-  const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && (wanted === undefined || linkRefusal(wanted, sideOf(folder)) === null))
+  const linked = link === undefined ? undefined : folders.find((folder) => folder.key === link && folder.replaced !== true && (wanted === undefined || linkRefusal(wanted, sideOf(folder)) === null))
   if (linked !== undefined) return linked.key
   if (wanted?.cloudAccount !== undefined) {
     const cloud = wanted.cloudAccount.split(':')[0]
@@ -95,7 +97,7 @@ export function folderHere(wanted: BriefAccount | undefined, key: string, folder
   if (wanted === undefined || (wanted.account === undefined && wanted.email === null)) {
     return folders.some((folder) => folder.key === key && (wanted === undefined || folder.agent === wanted.agent)) ? key : null
   }
-  const own = folders.filter((folder) => folder.agent === wanted.agent)
+  const own = folders.filter((folder) => folder.agent === wanted.agent && folder.replaced !== true)
   const email = wanted.email?.toLowerCase()
   const signedIn = (folder: FolderHere) =>
     wanted.account === undefined ? folder.email?.toLowerCase() === email : folder.signed === wanted.account && folder.token === undefined

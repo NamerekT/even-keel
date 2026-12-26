@@ -2,7 +2,7 @@ import type { PackagesView } from '../../../src/state.js'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { limitSpans, type LimitSpan, type LimitWindow, type ModelWeek } from '../../../src/limits/model.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
-import { accountName, agentLabel } from '../accountName.js'
+import { accountName, agentLabel, globalFolder } from '../accountName.js'
 import { ACCESS_OWNER, accessGroups, accountGroups, PROVIDERS, tightestWindow, type Access, type Provider } from '../accounts.js'
 import { formatAgo, formatSpan, formatTokens } from '../format.js'
 import { overageTexts, say, t } from '../i18n/index.js'
@@ -167,6 +167,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
 
     {grid}
     <FoldPresence appear={false}>{token !== undefined && (token.sessionsOnly || token.limitsDiffer) && <MachineTokenNote token={token} machine={machine} />}</FoldPresence>
+    <FoldPresence appear={false}>{entry.worksIn !== undefined && <Band tone="warn" className="account-problem">{t.account.worksIn(globalFolder(entry.agent), entry.worksIn)}</Band>}</FoldPresence>
     <FoldPresence appear={false}>{outgrown !== undefined && <Band tone="warn" className="account-problem" action={
       <button type="button" className="button button--small" disabled={machine.busy} onClick={() => void machine.send('account/unlink', { account: entry.key })}>{t.common.hide}</button>
     }>{say(outgrown)}</Band>}</FoldPresence>

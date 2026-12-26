@@ -369,6 +369,12 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
     const out = { ...global, status: { loggedIn: false, authMethod: 'none', email: null, orgName: null, subscriptionType: null }, needsLogin: true }
     return { ...signedIn, accounts: [out, work] }
   }
+  if (mode === 'shared') {
+    // BTN-2587: `~/.claude` signed out while VS Code holds it, its account run by another folder.
+    const out = { ...global, status: { loggedIn: false, authMethod: 'none', email: null, orgName: null, subscriptionType: null }, lastEmail: global.status!.email, needsLogin: true, limits: null, projects: [], worksIn: 'john.doe' }
+    const works = { ...work, key: 'john.doe', status: { ...work.status!, email: global.status!.email } }
+    return { ...signedIn, active: 'john.doe', accounts: [out, works] }
+  }
   if (mode === 'mixup') {
     // BTN-528: a folder named after another account, a second folder of the global account, two signed out.
     const out = { loggedIn: false, authMethod: 'none', email: null, orgName: null, subscriptionType: null }

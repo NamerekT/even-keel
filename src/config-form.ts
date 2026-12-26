@@ -601,6 +601,17 @@ export function withSharedAccount(raw: unknown, provider: string, key: string): 
   return withRows(raw, changesOf(null, values, () => true))
 }
 
+/**
+ * The raw config with every pool entry of `provider` naming `from`, the shared one's and each project's, naming `to`:
+ * what hands a signed-out shared folder over to the account's own (BTN-2587). Null when none names it.
+ */
+export function withReplacedAccount(raw: unknown, provider: string, from: string, to: string): Record<string, unknown> | null {
+  const config = parseConfig(raw, ADAPTERS)
+  const scopes = [null, ...Object.keys(config.projects)].filter((project) => (project === null ? config : config.settings[project])?.accounts?.[provider] === from)
+  if (scopes.length === 0) return null
+  return scopes.reduce((next, project) => withRows(next, changesOf(project, [value('accounts', 'accounts', to, provider)], () => true)), raw as Record<string, unknown>)
+}
+
 /** The raw config with only the provider's `execution` set: what the start writes from the accounts' old transports. */
 export function withExecution(raw: unknown, provider: string, mode: string): Record<string, unknown> {
   return withRows(raw, changesOf(null, [value('execution', 'execution', mode, provider)], () => true))

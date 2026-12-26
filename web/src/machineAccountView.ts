@@ -106,6 +106,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
       ...BLANK,
       key,
       name: match !== undefined ? match.name : account.name ?? rawName(account),
+      ...(account.worksIn !== undefined && { worksIn: account.worksIn }),
       agent: account.agent,
       status: {
         loggedIn: account.signedIn,

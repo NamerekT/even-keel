@@ -4,7 +4,10 @@ import type { EvenKeelConfig } from '../config.js'
 import type { BriefCopy } from './brief.js'
 
 export const SELECTION_EVENT = 'machine.selection'
-export type MachineSelection = { kind: 'cli' | 'active' | 'shared'; provider: string; value: string }
+export type MachineSelection =
+  | { kind: 'cli' | 'active' | 'shared'; provider: string; value: string }
+  /** The signed-out shared folder `from` is replaced by `value` (BTN-2587). */
+  | { kind: 'succeeded'; provider: string; from: string; value: string }
 export type CliChoices = Record<string, { before: string | undefined; value: CliSourceName }>
 
 /** Local CLI choices survive a restart; changes to the hub's desired choice supersede a local fallback. */
@@ -50,5 +53,9 @@ export class MachineConfig {
 
   saveSharedAccount(provider: string, value: string): void {
     this.select({ kind: 'shared', provider, value })
+  }
+
+  replaceAccount(provider: string, from: string, value: string): void {
+    this.select({ kind: 'succeeded', provider, from, value })
   }
 }

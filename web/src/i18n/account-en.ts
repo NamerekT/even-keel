@@ -201,6 +201,7 @@ export const accountEn = {
     sharedLimit: (names: string[]) => `One limit with ${names.join(', ')}: the same subscription`,
     sameAccount: (own: string, folder: string) => `The folder ${own} holds the same account as ${folder}. To put another one here, sign in again in a private browser window or after signing out of the site`,
     sameAccountShort: (own: string, folder: string) => `Folder ${own}: the same account as ${folder}`,
+    worksIn: (shared: string, folder: string) => `${shared} is a shared folder an app or a session still holds; this account works in the folder ${folder}`,
     formerOwner: (former: string, email: string) => `The folder is named after ${former}, but ${email} signed in to it. To bring ${former} back, sign in again in a private browser window or after signing out of the site`,
     formerOwnerShort: (former: string) => `The folder is named after ${former}`,
     projectsOn: (projects: string[]) => `Projects: ${projects.join(', ')}`,

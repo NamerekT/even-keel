@@ -22,6 +22,8 @@ export interface FoldersHereContext {
     longToken(key: string): LongToken | undefined
     /** The account the folder's status names (`AccountStatus.account`): a GitHub sign-in's user. */
     accountOf(key: string): string | undefined
+    /** The folder that replaces a signed-out shared one (BTN-2587). */
+    worksIn(key: string): string | undefined
   }
 }
 
@@ -33,14 +35,15 @@ export interface FoldersHereContext {
  * two tokens of one GitHub user have two prints.
  */
 export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentities, salt?: string): FolderHere[] {
-  return ctx.homes.list().map((home) => {
+  return ctx.homes.list().map((home): FolderHere => {
+    const replaced = ctx.account.worksIn(home.key) !== undefined ? { replaced: true as const } : {}
     const email = ctx.account.shownEmailOf(home.key)
     const key = salt === undefined || home.global ? null : ctx.homes.apiKeyOf(home)
     const print = key === null ? {} : { keyPrint: keyPrint(salt!, key) }
     if (home.agent !== CLAUDE) {
       const account = ctx.account.accountOf(home.key)
       const whose = account === undefined ? print : { signed: account }
-      return { key: home.key, agent: home.agent, email, ...whose, ...(ctx.homes.free(home) && { free: true as const }) }
+      return { key: home.key, agent: home.agent, email, ...whose, ...replaced, ...(ctx.homes.free(home) && { free: true as const }) }
     }
     const token = ctx.account.longToken(home.key)
     const signed = token === undefined ? identities.of(ctx.homes.configFile(home)) : undefined
@@ -52,6 +55,7 @@ export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentiti
       ...(signed !== undefined && { signed: signed.account }),
       ...(token?.account !== undefined && { token: token.account.account }),
       ...print,
+      ...replaced,
       ...(mark !== null && { cloud: mark.cloud }),
       ...(mark?.account !== undefined && { cloudAccount: mark.account }),
     }

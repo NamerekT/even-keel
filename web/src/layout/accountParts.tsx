@@ -306,6 +306,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
           {entry.keyReplaceable === true && actions(<ReplaceKeyButton entry={entry} view={view} sending={sending} />)}
         </div>
       )}
+      {entry.worksIn !== undefined && <p className="accounts__state">{t.account.worksIn(globalFolder(entry.agent), entry.worksIn)}</p>}
       {entry.status?.loggedIn === null && <p className="accounts__state">{t.account.authUnknownNote}</p>}
       {mixup !== null && (
         <div className="accounts__problem">
