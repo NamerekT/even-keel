@@ -837,6 +837,61 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     })
   })
 
+  describe('what the page opens in the top layer of a frame or of a shadow root (BTN-2475)', () => {
+    /** \`#pop\` and \`#ask\` over a block that covers their place. */
+    const HELD = `'<style>body{margin:0} div.cover{position:relative;z-index:9;height:300px;background:#cde}</style><div popover="manual" id="pop">popped</div><dialog id="ask">asked</dialog><div class="cover"></div>'`
+    const places = {
+      'a frame': { make: (then = '') => `{ const frame = document.createElement('iframe'); frame.style.cssText = 'width:600px;height:400px'; frame.srcdoc = ${HELD}; frame.onload = () => { const at = frame.contentDocument; ${then} }; document.querySelector('#room').append(frame) }`, at: `document.querySelector('#room iframe')?.contentDocument` },
+      'a shadow root': { make: (then = '') => `{ const host = document.createElement('section'); document.querySelector('#room').append(host); const at = host.attachShadow({ mode: 'open' }); at.innerHTML = ${HELD}; ${then} }`, at: `document.querySelector('#room section')?.shadowRoot` },
+    }
+    /** Whether the element is open and seen over everything at its own place. */
+    const state = (at: string, of: string, open: string) =>
+      inner().evaluate(`(() => {
+        const root = ${at}
+        const element = root?.querySelector('${of}')
+        if (!element) return null
+        if (!element.matches('${open}')) return 'closed'
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return root.elementFromPoint(x + width / 2, y + height / 2) === element ? 'over' : 'under'
+      })()`)
+    const popped = (at: string) => state(at, '#pop', ':popover-open')
+    const asked = (at: string) => state(at, '#ask', ':modal')
+
+    it.each(Object.entries(places))('opens and closes a popover in %s as the page does', async (_, { make, at }) => {
+      run(make())
+      await vi.waitFor(async () => expect(await popped(at)).toBe('closed'), 5_000)
+      run(`${at}.querySelector('#pop').showPopover()`)
+      await vi.waitFor(async () => expect(await popped(at)).toBe('over'), 5_000)
+      run(`${at}.querySelector('#pop').hidePopover()`)
+      await vi.waitFor(async () => expect(await popped(at)).toBe('closed'), 5_000)
+      run(`${at}.querySelector('#pop').showPopover()`)
+      await vi.waitFor(async () => expect(await popped(at)).toBe('over'), 5_000)
+      await joined()
+      await vi.waitFor(async () => expect(await popped(at)).toBe('over'), 5_000)
+    })
+
+    it.each(Object.entries(places))('shows a popover that came already open with %s', async (_, { make, at }) => {
+      run(make(`at.querySelector('#pop').showPopover()`))
+      await vi.waitFor(async () => expect(await popped(at)).toBe('over'), 5_000)
+    })
+
+    it.each(Object.entries(places))('opens a modal dialog in %s as the page does', async (_, { make, at }) => {
+      run(make())
+      await vi.waitFor(async () => expect(await asked(at)).toBe('closed'), 5_000)
+      run(`${at}.querySelector('#ask').showModal()`)
+      await vi.waitFor(async () => expect(await asked(at)).toBe('over'), 5_000)
+      await joined()
+      await vi.waitFor(async () => expect(await asked(at)).toBe('over'), 5_000)
+      run(`${at}.querySelector('#ask').close()`)
+      await vi.waitFor(async () => expect(await asked(at)).toBe('closed'), 5_000)
+    })
+
+    it.each(Object.entries(places))('shows a modal dialog that came already open with %s', async (_, { make, at }) => {
+      run(make(`at.querySelector('#ask').showModal()`))
+      await vi.waitFor(async () => expect(await asked(at)).toBe('over'), 5_000)
+    })
+  })
+
   it('leaves what a script has animated where it ended, until the animation is dropped', async () => {
     const MOVE = `{ const at = (of) => of.animate([{ transform: 'none', opacity: 0.2 }, { transform: 'translateX(300px)', opacity: 0.9 }], { duration: 100, fill: 'forwards' })`
     run(`document.querySelector('#room').innerHTML = '<div id="card" style="opacity:0">card</div><div id="host"></div>'; document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p>words</p>'`)

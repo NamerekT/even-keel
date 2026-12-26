@@ -8,7 +8,7 @@ import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { TabFrame, TabInput, TabSink } from './live.js'
 import { scrubbed } from './mirror.js'
-import { CARET, type Cast, type MirrorBatch } from './mirror-shape.js'
+import { CARET, POPOVER, type Cast,type MirrorBatch } from './mirror-shape.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -44,7 +44,7 @@ interface Node {
 }
 interface Event {
   type: number
-  data: { node?: Node; source?: number; tag?: string; payload?: { id: number; start: number; end: number }; text?: string; adds?: Array<{ node: Node }>; attributes?: Array<{ id: number; attributes: Record<string, unknown> }>; texts?: Array<{ value: string }> }
+  data: { node?: Node; source?: number; tag?: string; payload?: { id: number; start: number; end: number; open?: boolean }; text?: string; adds?: Array<{ node: Node }>; attributes?: Array<{ id: number; attributes: Record<string, unknown> }>; texts?: Array<{ value: string }> }
 }
 const eventsOf = ({ body }: MirrorBatch): Event[] => JSON.parse(inflateSync(body).toString('utf8')) as Event[]
 const nodesOf = (node: Node): Node[] => [node, ...(node.childNodes ?? []).flatMap(nodesOf)]
@@ -75,7 +75,9 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/canvas': CANVAS,
       '/framed': `${DRIVEN}<title>Framed</title><style>body{margin:0}</style><iframe src="/canvas" style="position:absolute;left:100px;top:50px;width:300px;height:80px;border:5px solid"></iframe>`,
       '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
-      '/style.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
+      '/popped': `${DRIVEN}<title>Popped</title><iframe srcdoc="<div popover='manual' id='framed'>in a frame</div><script>document.querySelector('#framed').showPopover()</script>"></iframe><div id="host"></div><script>
+const root = document.querySelector('#host').attachShadow({ mode: 'open' }); root.innerHTML = '<div popover="manual" id="shaded">in a root</div>'; root.querySelector('#shaded').showPopover()</script>`,
+      '/style.css':(_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
       '/lossy': `${DRIVEN}<title>Lossy</title><link id="far" rel="stylesheet" href="/deep/lossy.css"><style id="near">${LOSSY}</style><style id="made">.a{padding:var(--one);padding-top:0}</style><script>
 const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:red}', 0); sheet.insertRule('.last{color:blue}', 2)</script>`,
       '/own': `${DRIVEN}<title>Own</title><style>:root{--room:50px}</style><div id="stood"></div><div id="moved"></div><script>
@@ -403,6 +405,18 @@ const { style } = document.querySelector('#stood'); style.padding = 'var(--room)
   ])('finds a canvas in %s', async (_, path, box) => {
     const { frames } = await watched(path)
     await vi.waitFor(() => expect(frames.at(-1)?.info.boxes).toEqual([{ id: expect.any(Number) as number, ...box }]), 10_000)
+  })
+
+  it('tells of a popover in a frame and in a shadow root, open before the recording too (BTN-2475)', async () => {
+    const { events, idOf } = await watched('/popped')
+    const told = (name: string) => events().flatMap(({ data }) => (data.tag === POPOVER && data.payload!.id === idOf(name) ? [data.payload!.open] : []))
+    for (const [name, root] of [['framed', `document.querySelector('iframe').contentDocument`], ['shaded', `document.querySelector('#host').shadowRoot`]] as const) {
+      await vi.waitFor(() => expect(told(name).at(-1)).toBe(true), 5_000)
+      await run(`${root}.querySelector('#${name}').hidePopover()`)
+      await vi.waitFor(() => expect(told(name).at(-1)).toBe(false), 5_000)
+      await run(`${root}.querySelector('#${name}').showPopover()`)
+      await vi.waitFor(() => expect(told(name).at(-1)).toBe(true), 5_000)
+    }
   })
 
   it('goes over to the picture and back', async () => {

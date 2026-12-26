@@ -214,6 +214,9 @@ export const recording = (name: string): string => `(() => {
     const ids = [...roots].flatMap((root) => [...root.querySelectorAll(CSS.escape(name))]).filter((each) => definedAs(each, name)).map((each) => mirror.getId(each)).filter((id) => id > 0)
     if (ids.length > 0) own(${JSON.stringify(DEFINED)}, { ids })
   }
+  /** The open popovers the walk met: the mirror is told of them after the nodes. */
+  let popped = []
+  const tellPopped = () => popped.splice(0).forEach((target) => popover({ target }))
   const walk = (node) => {
     if (node.tagName && definedAs(mirror.getNode(node.id), node.tagName)) node.isCustom = true
     if (node.isShadowHost) {
@@ -235,6 +238,8 @@ export const recording = (name: string): string => `(() => {
       inlined(mirror.getNode(node.id), node.attributes)
       linked(mirror.getNode(node.id), node.attributes)
       measured(mirror.getNode(node.id))
+      // Open before its root was listened to: in a snapshot, a frame that has loaded, a root that has appeared.
+      if ('popover' in node.attributes && mirror.getNode(node.id).matches(':popover-open')) popped.push(mirror.getNode(node.id))
     }
     if (node.childNodes) for (const each of node.childNodes) walk(each)
   }
@@ -288,7 +293,7 @@ export const recording = (name: string): string => `(() => {
       tellRooms(snapshot)
       noteStates(snapshot)
       tell(true, snapshot.concat(events.splice(0)))
-      for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
+      tellPopped()
       filling = ''
       fullscreen()
       tellFilled()
@@ -325,6 +330,7 @@ export const recording = (name: string): string => `(() => {
       waits = true
       Promise.resolve().then(flush)
     }
+    tellPopped()
     // The element with the focus may have been one the recorder did not know yet.
     if (focused === -1 && event.type === 3) focus()
   }
@@ -370,6 +376,7 @@ export const recording = (name: string): string => `(() => {
     root.addEventListener('focusin', focus, { capture: true, signal })
     root.addEventListener('focusout', left, { capture: true, signal })
     root.addEventListener('input', caret, { capture: true, signal })
+    root.addEventListener('toggle', popover, { capture: true, signal })
     // A frame that stays on the full screen says nothing of a change inside it to the document around.
     root.addEventListener('fullscreenchange', fullscreen, { capture: true, signal })
     if (root.nodeType === 9) root.addEventListener('selectionchange', caret, { capture: true, signal })
