@@ -1,3 +1,4 @@
+import { WORDS } from '../../../src/dictation/words.js'
 import { NOTICE_KINDS, PROJECT_KINDS, type NoticeKind } from '../../../src/notice/kinds.js'
 import { PROTECTION_GROUPS } from '../../../src/sessions/protection.js'
 import { BUILTIN } from '../../../src/builtin/model.js'
@@ -121,6 +122,9 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),
   entry('dictation', 'dictationLive', () => t.dictation.live.title, () => t.dictation.live.hint, { parts: () => dictationParts('live', 'google') }),
   entry('dictation', 'dictationRecording', () => t.dictation.recording.title, () => t.dictation.recording.hint, { parts: () => dictationParts('recording', 'classifier') }),
+  entry('dictation', 'dictationFillers', () => t.dictation.words.fillers, () => t.dictation.words.fillersHint),
+  entry('dictation', 'dictationWords', () => t.dictation.words.own, () => t.dictation.words.ownHint(WORDS.join(', '))),
+  entry('dictation', 'dictationFixes', () => t.dictation.words.fixes, () => t.dictation.words.fixesHint),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
   entry('sessions', 'browserAskForeign', () => t.shared.browserAskForeign, () => t.shared.browserAskForeignHint),

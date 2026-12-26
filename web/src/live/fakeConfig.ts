@@ -104,6 +104,11 @@ export const FAKE_SHARED: SharedForm = {
   allowedHosts: [],
   machinesAddress: null,
   memoryMirror: null,
+  dictation: {
+    words: ['Acme', 'Demo Shop', 'Kubernetes'],
+    fixes: [['OpenCart', 'OpenCode'], ['опенкод', 'OpenCode'], ['гид хаб', 'GitHub'], ['тайпскрипт', 'TypeScript'], ['ворк три', 'worktree'], ['реакт', 'React'], ['пул реквест', 'pull request'], ['клод код', 'Claude Code'], ['эвен кил', 'Even Keel']],
+    fillers: true,
+  },
   context: { warn: 50, danger: 80 },
   stats: { compare: { minTasks: 5, minSessions: 10, days: 7 }, moves: {}, otherBelow: 0, checkpointTokens: null, checkpointShares: DEFAULT_SHARES, leaks: DEFAULT_LEAK_NORMS },
   updates: { check: true, notify: true },

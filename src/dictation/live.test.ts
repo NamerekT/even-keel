@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readTranslationSpend } from '../badge/translate.js'
 import { fail } from '../notice/notice.js'
 import type { Db } from '../storage/database.js'
+import type { DictationText } from './clean.js'
 import { memoryDatabase } from '../storage/memory.js'
 import type { LiveEvent } from './live-model.js'
 import { FALLBACK_LIVE_MODEL, LIVE_MODEL, type Upstream, type UpstreamHandlers } from './google.js'
@@ -46,13 +47,14 @@ const KEY = { EVEN_KEEL_DICTATION_KEY: 'fake-key' }
 /** 100 ms of sound with a word in it. */
 const sound = (word: string) => Buffer.from(word.padEnd(3200))
 
-function bench(options: { env?: NodeJS.ProcessEnv; transcribe?: (audio: string, type: string, details?: RecordingDetails) => Promise<string>; litellm?: boolean; db?: () => Promise<Db> } = {}) {
+function bench(options: { text?: () => DictationText; env?: NodeJS.ProcessEnv;transcribe?: (audio: string, type: string, details?: RecordingDetails) => Promise<string>; litellm?: boolean; db?: () => Promise<Db> } = {}) {
   const upstreams: FakeUpstream[] = []
   const lines: string[] = []
   const env = options.env ?? { ...KEY }
   const live = new LiveDictations(options.db ?? (() => Promise.reject(new Error('no database here'))), { available: () => options.litellm ?? false, transcribe: options.transcribe ?? (async () => '') }, {
     env: () => env,
-    log: (line) => lines.push(line),
+    text: options.text,
+    log:(line) => lines.push(line),
     connect: (key, on) => {
       const upstream = new FakeUpstream(key, on)
       upstreams.push(upstream)
@@ -71,6 +73,18 @@ beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
 
 describe('live dictation', () => {
+  it('gives the person\'s words to the model and cleans the open and the ready phrase alike, read at the press (BTN-2565)', () => {
+    let text: DictationText = { words: ['Acme'], fixes: [['opencart', 'OpenCode']], fillers: true }
+    const { start, upstreams } = bench({ text: () => text })
+    const first = start()
+    upstreams[0]!.ready()
+    expect(upstreams[0]!.sent[0]!.setup.inputAudioTranscription.customVocabulary).toContain('Acme')
+    text = { words: [], fixes: [], fillers: false }
+    upstreams[0]!.interim('Э-э, запусти OpenCart')
+    upstreams[0]!.final('Э-э, запусти OpenCart 2.')
+    expect(first.events).toEqual(expect.arrayContaining([{ type: 'interim', text: 'Запусти OpenCode' }, { type: 'final', text: 'Запусти OpenCode 2.' }]))
+  })
+
   it('is available only with a Google key, read live, and refuses without one', () => {
     const { live, env } = bench({ env: {} })
     expect(live.available()).toBe(false)

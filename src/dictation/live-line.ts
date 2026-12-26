@@ -105,18 +105,3 @@ export function connectSocket<M>(address: string, headers: Record<string, string
     close: () => socket.close(),
   }
 }
-
-const MAX_WORDS = 20
-const MAX_WORD = 60
-/** What a developer says and a speech model hears as something else ("work tree"); the page adds its project's name. */
-const WORDS = [
-  'Even Keel', 'Tally', 'Claude', 'Claude Code', 'Codex', 'OpenCode', 'Copilot', 'Gemini', 'worktree', 'pull request', 'merge', 'commit',
-  'branch', 'rebase', 'push', 'dev', 'main', 'release', 'npm', 'typecheck', 'TypeScript', 'JavaScript', 'Python', 'React', 'Node.js', 'Vite',
-  'WebSocket', 'API', 'JSON', 'backend', 'frontend', 'backlog', 'milestone', 'handoff', 'subagent', 'prompt', 'MCP', 'Docker', 'GitHub', 'GitLab', 'Linear', 'Jira',
-]
-
-/** The words to expect: the common ones and the page's own. */
-export function vocabularyOf(words: readonly string[]): string[] {
-  const own = words.map((word) => word.trim()).filter((word) => word !== '' && word.length <= MAX_WORD).slice(0, MAX_WORDS)
-  return [...new Set([...WORDS, ...own])]
-}

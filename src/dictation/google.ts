@@ -1,5 +1,5 @@
 import { notice, type Notice } from '../notice/notice.js'
-import { connectSocket, LOST, vocabularyOf, type Line, type LineEnd, type LineHandlers, type LineTrouble, type Socket, type SocketHandlers, type Voices } from './live-line.js'
+import { connectSocket, LOST, type Line, type LineEnd, type LineHandlers, type LineTrouble, type Socket, type SocketHandlers, type Voices } from './live-line.js'
 import { LIVE_RATE } from './live-model.js'
 import type { Rests } from './rests.js'
 
@@ -55,7 +55,7 @@ export function setupOf(model: string, words: readonly string[]): object {
     setup: {
       model: `models/${model}`,
       generationConfig: { responseModalities: ['TEXT'] },
-      inputAudioTranscription: { languageCodes: [], customVocabulary: vocabularyOf(words) },
+      inputAudioTranscription: { languageCodes: [], customVocabulary: words },
     },
   }
 }

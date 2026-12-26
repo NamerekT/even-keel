@@ -107,6 +107,15 @@ const ENGLISH: Record<string, string> = {
   'Франция': 'France',
   'Прага': 'Prague',
   'Чехия': 'Czechia',
+  // Dictation corrections: what a model hears wrong.
+  'опенкод': 'open code',
+  'гид хаб': 'git hub',
+  'тайпскрипт': 'type script',
+  'ворк три': 'work three',
+  'реакт': 're act',
+  'пул реквест': 'pool request',
+  'клод код': 'cloud code',
+  'эвен кил': 'even kill',
 }
 
 /** A copy of `value` with every string of the dictionary in English. */

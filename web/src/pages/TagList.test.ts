@@ -126,6 +126,16 @@ describe('adding', () => {
     expect(submitted).toBe(0)
   })
 
+  it('refuses a value that is built in, and keeps it out of the draft (BTN-2565)', async () => {
+    await show(['Acme'], { builtin: { values: ['Tally'], already: 'Already built in' } })
+    await type(field(), 'tally')
+    expect(add().textContent).toBe('Already built in')
+    expect(add().disabled).toBe(true)
+    await press(field(), 'Enter')
+    expect(stored()).toEqual(['Acme'])
+    expect(isChanged()).toBe(false)
+  })
+
   it('keeps a value typed and not added in the draft, and the undo of the field takes it back', async () => {
     await show(['send'])
     await type(field(), 'tweet')

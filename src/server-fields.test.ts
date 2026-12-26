@@ -73,6 +73,7 @@ const SHARED: Required<SharedForm> = {
   allowedHosts: ['keel.example.com'],
   machinesAddress: 'hub.example.com',
   memoryMirror: 'https://forge.example.com/team/memory.git',
+  dictation: { words: ['Acme'], fixes: [['Open Cart', 'OpenCode']], fillers: false },
   context: { warn: 40, danger: 70 },
   stats: { compare: { minTasks: 2, minSessions: 3, days: 14 }, moves: { old: 'new' }, otherBelow: 4, checkpointTokens: 150_000, checkpointShares: SHARES },
   updates: { check: false, notify: false },

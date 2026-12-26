@@ -17,6 +17,15 @@ BTN-2379. Settings → Dictation (`DictationSettings.tsx`, its pure parts in `di
 - **The role** on a card, main or fallback, and the line under the cards count only a card that can work: a Google card without its key and the classifier without its address are as good as off (`roleOf`, `browserOnly`).
 - **The kept key.** A card turned off keeps its key and address; "Remove the key" shows once "Off" is saved. The live card may keep two, Google's and the server's; they go in one `secrets/update`.
 
+## Words, corrections and pause sounds
+
+BTN-2565. The third card (`DictationWords.tsx`) is a part of the shared settings' draft, not a form of its own: the keys `dictation.words`, `.fixes` and `.fillers` are in the state database, not `.env`. The service reads them at each press and each recording (`text` of `LiveDictations` and `Dictation`).
+
+- **The words to expect** (`vocabularyOf`, `src/dictation/words.ts`): the built-in `WORDS`, the page's (the project's name and key) and the person's own, 1,000 at most. They go into Google's `customVocabulary`, `keywords` of one's own server and the prompt of a recording (`promptOf`; without the project's name, which a recording is not told).
+- **Cleaning** (`cleanDictated`, `src/dictation/clean.ts`) is the service's, the same for an open phrase and a ready one, since the page counts words to tell a person's edit from new ones. Pause sounds go first, then the corrections, so a phrase is found once the sound inside it is gone. A recording's text is cleaned in `transcribe.ts` and not again by the live session that asked for it.
+- **Pause sounds** are a closed list (`FILLER`). The comma before one goes with it, unless the next word opens a clause (`CLAUSE`). For a speaker of German "um" is a word unless a comma or a stop sets it off; "мм" after a number is millimetres.
+- **A phrase of pause sounds alone** is empty: nothing is put into the field.
+
 ## The button
 
 - **Its look.** While it listens the button is `aria-pressed`, lit in `--accent` with a breathing icon; recording and live dictation widen it into a pill with the microphone in `--lamp-error` and the time (`chat__dictate--recording`); while the last words or the transcript are waited for a spinner stands in the icon's place (`chat__dictate--waiting`, disabled). An error leaves it amber with the reason and what to do in its tip.
@@ -65,7 +74,7 @@ BTN-1532. On with Google picked and its key `EVEN_KEEL_DICTATION_KEY` set (`live
 
 - A refusal rests the model: a minute after a quota, five after anything else; a wrong key rests neither, since it is one for both. The rest belongs to the key, so a new key is tried at once.
 - With both refused and recordings on the page gets `recorded`: the dictation goes on as a recording of what is not written yet, two minutes at the most, and its words come after the stop. The button's tip then adds why, on a touch screen the band. Without recordings the dictation ends with the notice, and the page works another way for as long as the model rests (`liveOffUntil`).
-- The setup names `customVocabulary`: `WORDS`, common terms of development, and the project's name and key from the page. Without it "worktree" came out as "work tree". The languages are left empty: they are heard. The mode is not sent: `VERBATIM` is the default, and `SMART` rewrites the text and obeys commands said in it.
+- The setup names `customVocabulary`: [the words to expect](#words-corrections-and-pause-sounds), among them common terms of development and the project's name and key from the page. Without it "worktree" came out as "work tree". The languages are left empty: they are heard. The mode is not sent: `VERBATIM` is the default, and `SMART` rewrites the text and obeys commands said in it.
 - `gemini-4-live`, `gemini-3.8-live` and `gemini-3.1-flash-live-preview` do not fit: their text comes only after a pause, and they answer what is said.
 
 **The text in the field** (`useLiveDictation.ts`). `interim` brings the open phrase whole each time and replaces it, `final` settles it and opens the next; a person's edit is never overwritten ([above](#where-the-words-go)).

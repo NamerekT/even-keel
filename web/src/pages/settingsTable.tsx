@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { tableTexts } from '../i18n/table.js'
-import { PlusIcon, TrashIcon } from '../ui/icons.js'
+import { ChevronIcon, PlusIcon, TrashIcon } from '../ui/icons.js'
 import { Select } from '../ui/Select.js'
 import { addingRow } from './settingsAdding.js'
 import { pendingRow, type PendingRow } from './settingsDraft.js'
@@ -19,6 +19,9 @@ export interface Column {
   /** A fixed width, for a short pick. */
   width?: string
 }
+
+/** The rows a folded table keeps on view. */
+const SHOWN = 6
 
 interface CellProps {
   column: Column
@@ -78,6 +81,8 @@ export function RowsTable({
   rows,
   empty,
   rowNote,
+  fold,
+  keyOf = (cell) => cell.trim(),
   onChange,
 }: {
   field?: string
@@ -87,6 +92,10 @@ export function RowsTable({
   rows: readonly (readonly string[])[]
   empty: string
   rowNote?: (row: readonly string[]) => ReactNode
+  /** Shows the last six rows under a line that opens the rest: what that line says of so many hidden ones. */
+  fold?: (rest: number) => string
+  /** A key as two of them are compared. */
+  keyOf?: (cell: string) => string
   onChange: (rows: string[][]) => void
 }) {
   const store = useTableDraft()
@@ -108,15 +117,25 @@ export function RowsTable({
     return () => element.removeEventListener('validate-rows', check)
   }, [store?.setDraft, key])
   const adding = pending?.cells ?? columns.map(() => '')
-  const state = addingRow(columns, rows, adding)
+  const state = addingRow(columns, rows, adding, keyOf)
   const fresh = state.cells
   const keys = rows.map((row) => row[0]!.trim())
+  const compared = keys.map(keyOf)
+  const repeats = (at: number) => compared.some((key, index) => index !== at && key === compared[at])
+  const broken = (row: readonly string[], at: number) => row.some((cell) => cell.trim() === '') || repeats(at)
+  const [all, setAll] = useState(false)
+  // Folding away a single row would save nothing.
+  const long = fold !== undefined && rows.length > SHOWN + 1
+  const rest = rows.length - SHOWN
+  // An error nobody sees would hold the save for no reason shown.
+  if (long && !all && rows.slice(0, rest).some(broken)) setAll(true)
+  const hidden = long && !all ? rest : 0
   const free = (column: Column) => column.options?.find((option) => !keys.includes(option.value))?.value ?? ''
   const full = state.started || columns[0]!.options === undefined || free(columns[0]!) !== ''
   const canAdd = state.valid
-  const invalid = rows.some((row, at) => row.some((cell) => cell.trim() === '') || keys.some((key, each) => each !== at && key === row[0]!.trim())) || (state.started && !state.valid)
+  const invalid = rows.some(broken) || (state.started && !state.valid)
   const keep = (cells: readonly string[], nextRows = rows) => {
-    const next = addingRow(columns, nextRows, cells)
+    const next = addingRow(columns, nextRows, cells, keyOf)
     const value = next.started ? { cells: next.cells, value: encode([...nextRows, next.cells.map((cell) => cell.trim())]), valid: next.valid, checked: !next.valid && checked } : null
     if (store === null) setLocal(value)
     else store.setDraft((before) => pendingRow(before, key, value))
@@ -160,17 +179,37 @@ export function RowsTable({
               <td colSpan={columns.length + 1}>{empty}</td>
             </tr>
           )}
-          {rows.map((row, at) => (
+          {long && (
+            <tr className={hidden > 0 ? 'rows__fold rows__fold--shut' : 'rows__fold'}>
+              <td colSpan={columns.length + 1}>
+                <button type="button" className="rows__more" aria-expanded={all} onClick={() => setAll(!all)}>
+                  <ChevronIcon />
+                  <span>{all ? tableTexts().showLess : fold(rest)}</span>
+                </button>
+              </td>
+            </tr>
+          )}
+          {hidden > 0 && (
+            <tr className="rows__peek" aria-hidden="true">
+              {columns.map((column, each) => (
+                <td key={each}>
+                  <span className={column.mono ? 'rows__peeked rows__input--mono' : 'rows__peeked'}>{rows[hidden - 1]![each]}</span>
+                </td>
+              ))}
+              <td className="rows__action" />
+            </tr>
+          )}
+          {rows.map((row, at) => at < hidden ? null : (
             <Fragment key={at}>
               <tr>
                 {columns.map((column, each) => (
-                  <td key={each} title={each === 0 && keys.some((key, index) => index !== at && key === row[0]!.trim()) ? tableTexts().duplicate : undefined}>
+                  <td key={each} title={each === 0 && repeats(at) ? tableTexts().duplicate : undefined}>
                     <Cell
                       column={column}
                       value={row[each]!}
                       label={`${column.title}, ${t.settings.row(at + 1)}`}
                       taken={each === 0 ? keys.filter((_, index) => index !== at) : []}
-                      invalid={row[each]!.trim() === '' || (each === 0 && keys.some((key, index) => index !== at && key.trim() === row[0]!.trim()))}
+                      invalid={row[each]!.trim() === '' || (each === 0 && repeats(at))}
                       onChange={(value) => put(at, each, value)}
                     />
                   </td>

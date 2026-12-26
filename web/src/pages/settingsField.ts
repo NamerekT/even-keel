@@ -21,6 +21,8 @@ const SHARED: Partial<Record<Notice['code'], string>> = {
   'config.backupDir': 'backupDir',
   'config.backupDirFile': 'backupDir',
   'config.backupKeep': 'backupKeep',
+  'config.dictationWords': 'dictationWords',
+  'config.dictationFixes': 'dictationFixes',
   'config.memoryMirror': 'memoryMirror',
   'config.memoryMirrorPassword': 'memoryMirror',
   'config.hiddenSkills': 'hiddenSkills',

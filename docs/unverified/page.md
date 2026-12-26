@@ -190,6 +190,14 @@ With a Google key set the page sends the microphone's sound through the service 
 
 **If it is wrong:** a right key or model is refused by the check, or the reason stands under the wrong field; press **Save anyway** where it shows, or write the variables into `.env` ([the reference](../guide/reference.md)).
 
+## Own words, corrections and pause sounds by voice (BTN-2565)
+
+The cleaning and the corrections are held by unit tests on written phrases ([`dictation.md`](../web/session-panel/dictation.md#words-corrections-and-pause-sounds)); no real model has heard them. How a model writes a pause sound — which letters, commas or an ellipsis — is taken from one evening's Russian dictation.
+
+**What to check:** with a Google key, "OpenCode 2" in the middle of a Russian phrase, without a correction and with one for what was heard; a phrase with "э-э" in it and one of "э-э" alone; an English and a German phrase with "um"; an edit inside an open phrase while a correction of two words lands in it.
+
+**If it is wrong:** a pause sound stays, a real word or a comma goes, or a word is lost or written twice; turn **Remove “um” and “uh”** off, or remove the correction, in Settings → Dictation.
+
 ## Live dictation through one's own server (BTN-2380)
 
 The live card takes a server of the user's own by the OpenAI realtime protocol, in three dialects: OpenAI's, LiteLLM's and vLLM's ([`dictation.md`](../web/session-panel/dictation.md#live-through-ones-own-server)). They were written from the providers' documentation and from the sources of LiteLLM and vLLM, and are held by unit tests with fake servers; none was tried on a real one, and there is no paid OpenAI key to do it with.

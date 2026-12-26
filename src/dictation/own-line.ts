@@ -1,5 +1,5 @@
 import { authorizationOf } from './ask.js'
-import { connectSocket, vocabularyOf, type Line, type LineEnd, type LineHandlers, type LineTrouble, type Socket, type SocketHandlers } from './live-line.js'
+import { connectSocket, type Line, type LineEnd, type LineHandlers, type LineTrouble, type Socket, type SocketHandlers } from './live-line.js'
 import { askModels } from './models.js'
 import { PauseFinder, Upsampler } from './sound.js'
 
@@ -244,7 +244,7 @@ function realtime({ server, hints, send, on, end }: Wire): Dialect {
 }
 
 /** Each on one line and without angle brackets, or OpenAI refuses them all. */
-const keywordsOf = (words: readonly string[]): string[] => vocabularyOf(words).filter((word) => !/[<>\r\n]/.test(word))
+const keywordsOf = (words: readonly string[]): string[] => words.filter((word) => !/[<>\r\n]/.test(word))
 
 function languagesOf(tags: readonly string[]): { languages?: string[] } {
   const codes = [...tags, 'en'].map((tag) => tag.split('-')[0]!.toLowerCase()).filter((code) => /^[a-z]{2}$/.test(code))

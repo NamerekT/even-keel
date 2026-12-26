@@ -1,3 +1,5 @@
+import { plural } from './plural.js'
+
 export const sharedRu = {
   title: 'Общие настройки',
   hint: 'Хранятся в базе Even Keel и действуют для всех проектов, у которых нет своего значения; npm run storage -- config-export и config-import правят их как файл. Применяются сразу, кроме отмеченных.',
@@ -183,4 +185,5 @@ export const sharedRu = {
   movesHint: 'Сессии в старой папке считаются в новой.',
   movesFrom: 'Старый путь',
   movesTo: 'Новый путь',
+  movesRest: (count: number) => `Ещё ${count} ${plural('ru', count, { one: 'папка', few: 'папки', many: 'папок', other: 'папки' })}`,
 }

@@ -1,6 +1,7 @@
 import type { StatusMoves } from '../chain/moves.js'
 import type { ChainRules } from '../chain/rules.js'
 import type { CiKind, RemoteProfiles } from '../ci/model.js'
+import type { DictationText } from '../dictation/clean.js'
 import type { Language } from '../language.js'
 import type { RuleFileMap } from '../projects/ruleFiles.js'
 import type { Protection } from '../sessions/protection.js'
@@ -290,6 +291,8 @@ export interface SharedForm {
   machinesAddress: string | null
   /** The remote repository the project memory is mirrored to (BTN-1649); `null` — no mirror. */
   memoryMirror: string | null
+  /** Settings → Dictation: the own words and replacements (BTN-2565). */
+  dictation: DictationText
   context: ContextScale
   /** The Leaks norms are read only here (BTN-2029): no form writes them, a page's form may leave them out. */
   stats: Omit<StatsConfig, 'leaks'> & Partial<Pick<StatsConfig, 'leaks'>>

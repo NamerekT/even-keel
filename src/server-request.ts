@@ -11,6 +11,7 @@ import type { AnswerRequest } from './server.js'
 import type { Language } from './language.js'
 import type { CacheTtl, CheckpointShares, CiSettings, ContextScale, DraftMachine, FeedDraft, OwnValues, ProjectDraft, ProjectForm, SharedForm, Standard, StatsConfig } from './state.js'
 import { DEFAULT_QUIET } from './chain/quiet.js'
+import { DEFAULT_DICTATION_TEXT } from './dictation/clean.js'
 import type { ChainRules } from './chain/rules.js'
 import { CI_KINDS, type CiKind } from './ci/model.js'
 import { DEFAULT_SHARES } from './stats/checkpoint.js'
@@ -298,6 +299,8 @@ export function sharedFormOf(body: Record<string, unknown>): SharedForm {
     // A page from before the setting sends none: not set, as the default, so nothing is written.
     machinesAddress: (machinesAddress ?? null) as string | null,
     memoryMirror: (memoryMirror ?? null) as string | null,
+    // A page from before the setting (BTN-2565) sends none: the default, so nothing is written.
+    dictation: body.dictation === undefined ? DEFAULT_DICTATION_TEXT : dictationOf(body.dictation),
     context: mapOf(context, 'context', (value) => typeof value === 'number') as unknown as ContextScale,
     stats: statsOf(stats),
     updates: updatesOf(updates),
@@ -311,6 +314,13 @@ function backupOf(raw: unknown): SharedForm['backup'] {
   const { dir, keep } = mapOf(raw, 'backup', () => true)
   if (dir != null && typeof dir !== 'string') throw fail('request.required', { field: 'backup' })
   return { dir: typeof dir === 'string' && dir.trim() !== '' ? dir.trim() : null, keep: numberOf(keep, 'backup') }
+}
+
+/** The shape only: what a word or a replacement may be is the setting's to say. */
+function dictationOf(raw: unknown): SharedForm['dictation'] {
+  const { words, fixes, fillers } = mapOf(raw, 'dictation', () => true)
+  if (!Array.isArray(fixes)) throw fail('request.required', { field: 'dictation' })
+  return { words: linesOf(words, 'dictation'), fixes: fixes as SharedForm['dictation']['fixes'], fillers: switchOf(fillers, 'dictation') }
 }
 
 /** A page from before the update switches sends none: form and base then agree and nothing is written. */

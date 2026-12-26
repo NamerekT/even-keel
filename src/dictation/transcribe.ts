@@ -4,7 +4,9 @@ import { DICTATION } from '../secrets/catalog.js'
 import type { Db } from '../storage/database.js'
 import { askSpeech, isFinal, isWay, WAYS, type Refusal, type SpeechServer, type Way } from './ask.js'
 import { addressOf, envVariables, recordingModeOf } from './modes.js'
+import { cleanDictated, DEFAULT_DICTATION_TEXT, type DictationText } from './clean.js'
 import { keepSpend } from './spend.js'
+import { vocabularyOf } from './words.js'
 
 /**
  * The default model of dictation (BTN-1391): not the one the classifier starts its chain with, so a day of dictation
@@ -49,9 +51,10 @@ export function speakerLanguages(tags: readonly string[]): string[] {
   return names
 }
 
-export function promptOf(languages: readonly string[] | undefined): string {
-  if (languages === undefined) return PROMPT
-  return `${PROMPT} The speaker usually talks in one of these languages: ${speakerLanguages(languages).join(', ')}; another may occur too.`
+export function promptOf(languages: readonly string[] | undefined, words: readonly string[] = vocabularyOf()): string {
+  const hinted = `${PROMPT} Words that may be said, to be written this way when heard: ${words.join(', ')}.`
+  if (languages === undefined) return hinted
+  return `${hinted} The speaker usually talks in one of these languages: ${speakerLanguages(languages).join(', ')}; another may occur too.`
 }
 
 const secondsOf = (ms: number): string => `${(ms / 1000).toFixed(1)} s`
@@ -61,6 +64,8 @@ interface Options {
   now?: () => number
   request?: typeof fetch
   log?: (line: string) => void
+  /** The words and replacements of Settings → Dictation, read for every recording. */
+  text?: () => DictationText
 }
 
 /** The server recordings go to; `account` — whose the spend is in Tally. */
@@ -138,9 +143,10 @@ export class Dictation {
     const recording = [format, `${size} bytes`, ...(details.ms === undefined ? [] : [secondsOf(details.ms)]), target.model].join(', ')
     const server = `${target.url} ${target.model}`
     const known = this.found.get(server)
+    const settings = (this.options.text ?? (() => DEFAULT_DICTATION_TEXT))()
     const heard = await askSpeech(
       target.ways.length > 1 && known !== undefined ? { ...target, ways: [known] } : target,
-      { audio, format, prompt: promptOf(details.languages) },
+      { audio, format, prompt: promptOf(details.languages, vocabularyOf([], settings.words)) },
       { request: this.options.request ?? fetch, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
     )
     const answered = secondsOf(now() - at)
@@ -152,8 +158,9 @@ export class Dictation {
       throw new NoticeError(noticeOfRefusal(last))
     }
     if (target.ways.length > 1) this.found.set(server, heard.way)
-    this.log(`${recording}, answered in ${answered}, ${heard.text.length} chars`)
-    return heard.text
+    const text = cleanDictated(heard.text, settings, details.languages)
+    this.log(`${recording}, answered in ${answered}, ${text.length} chars`)
+    return text
   }
 
   private async keep(usage: ModelUsage[], account: string, at: number): Promise<void> {

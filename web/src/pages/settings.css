@@ -1034,6 +1034,62 @@ textarea.settings__text[rows='5'] {
   outline-offset: -2px;
 }
 
+/* A long table folded (BTN-2565): a line over the rows on view opens the rest, the last hidden one's edge under it. */
+.rows__fold td {
+  padding: 0;
+}
+
+.rows__more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows__more:hover {
+  background: var(--surface-muted);
+  color: var(--fg);
+}
+
+.rows__more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rows__more .icon {
+  flex: none;
+  transition: rotate var(--motion-fast);
+}
+
+.rows__more[aria-expanded='true'] .icon {
+  rotate: 180deg;
+}
+
+.rows__table .rows__fold--shut td {
+  border-bottom: 0;
+}
+
+.rows__peeked {
+  display: block;
+  height: 20px;
+  padding: 0 10px;
+  overflow: hidden;
+  font-size: var(--text-14);
+  line-height: 20px;
+  white-space: nowrap;
+  mask-image: linear-gradient(transparent, black);
+  opacity: 0.65;
+}
+
 /* The marks of a model's prompt under the table: its name, then what it was. */
 .settings__row-note {
   display: flex;
