@@ -99,12 +99,14 @@ Every change of a label goes into the change history: its creation, name, meanin
 
 ## Components (BTN-1288)
 
-`components.ts`, `builtin_components`, step 66 of `docs/storage.md`. A task has at most one; the name is unique in the project ignoring case, the description is Markdown. The chain never reads them: they sort tasks for a person and for "Lanes by component".
+`components.ts`, `builtin_components`, step 66 of `docs/storage.md`. A task has at most one; the name is unique in the project ignoring case, the description is Markdown. They sort tasks for a person; the chain reads them for "Lanes by component" and for a component's machines.
+
+**Machines** (BTN-2512, step 107): where the component's tasks run, as machines, systems or both, under a task's own choice (`docs/machines/pins.md`). It is Even Keel's setting, not tracker data: `BuiltinTask.componentMachines` carries it to the chain and the page, and neither the change history nor a copy to another tracker has it. The list's column and the window's field show while the project has more than one machine or the component has a choice (`ComponentList`, `ComponentDialogs`); once the choice differs, the window says what saving does to the open tasks (`followers`, `web/src/machineChoice.ts`): how many follow, how many keep their own, and that a started one stays.
 
 The page's routes:
 
 - `builtin/components` (`project`) lists them by name with `open` and `total` task counts;
-- `builtin/component` (`project`, `id` or none, `name`, `description`) creates or changes one and answers `{ id }`; refusals `builtin.emptyName`, `builtin.componentTaken`;
+- `builtin/component` (`project`, `id` or none, `name`, `description`, `machines` — left out, they stay) creates or changes one and answers `{ id }`; refusals `builtin.emptyName`, `builtin.componentTaken`;
 - `builtin/component/delete` (`project`, `id`, `to` — another component's id, or none for no component) moves every task of it, closed ones too, then deletes it; refused with `builtin.componentBusy` while one of them is the chain's current task or has a live session (the same `busy` hook as a task's deletion);
 - the card's `edit` of `component` takes a name, and `create: true` makes a new one; without it an unknown name is `builtin.noComponent`.
 

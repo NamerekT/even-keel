@@ -1,4 +1,5 @@
 import type { ChainMachines } from '../chain/model.js'
+import { fits, type MachineChoice, type MachineSystems } from './choice.js'
 
 export interface ChainMachineDeps {
   own: () => string
@@ -30,8 +31,10 @@ export interface ChainMachineDeps {
    * an account of different agents (BTN-2106); absent — every machine can.
    */
   lacks?: (project: string, task: string, machine: string) => boolean
-  /** The machines the task's run pins it to (BTN-1623); `undefined` or empty — any machine of the pool. */
-  pinned?: (project: string, task: string) => readonly string[] | undefined
+  /** The machines and systems the task's run or its component keeps it to (BTN-1623, BTN-2512, `placeOf`); `undefined` or empty — any machine of the pool. */
+  pinned?: (project: string, task: string) => MachineChoice | undefined
+  /** The systems of the hub's machines; absent — none is known. */
+  systems?: () => MachineSystems
   /** The machine the task was moved off by hand (BTN-1270); `undefined` — it was not moved. */
   movedFrom?: (project: string, task: string) => string | undefined
   bind: (project: string, task: string, machine: string) => void
@@ -68,6 +71,7 @@ export function chainMachines(deps: ChainMachineDeps): ChainMachines {
     ...(deps.listed === undefined ? {} : { listed: (project: string, machine: string) => (turnedOn(project, machine) ? 'on' : deps.listed!(project).includes(machine) ? 'off' : undefined) }),
     width: (project) => Math.max(1, deps.width(project)),
     holder: deps.machineOf,
+    ...(deps.launched === undefined ? {} : { launched: deps.launched }),
     gone: deps.revoked,
     ...(deps.connected === undefined ? {} : { online: (machine: string) => machine === deps.own() || deps.connected!(machine) }),
     ...(deps.updating === undefined ? {} : { updating: (machine: string) => machine !== deps.own() && deps.updating!(machine) }),
@@ -75,7 +79,7 @@ export function chainMachines(deps: ChainMachineDeps): ChainMachines {
       if (deps.movedFrom?.(project, task) === machine) return false
       // A pin takes a machine off the list out as if it could not run the task; the one it launched on keeps it (BTN-1623).
       const pins = deps.pinned?.(project, task) ?? []
-      const pinnedTo = (id: string) => pins.length === 0 || pins.includes(id) || (deps.machineOf(project, task) === id && deps.launched?.(project, task, id) !== false)
+      const pinnedTo = (id: string) => fits(pins, id, deps.systems?.() ?? {}) || (deps.machineOf(project, task) === id && deps.launched?.(project, task, id) !== false)
       if (!pinnedTo(machine)) return false
       const has = (id: string) => deps.agents(id)?.includes(deps.agentOf(project, task, id))
       const lacks = (id: string) => deps.lacks?.(project, task, id) === true

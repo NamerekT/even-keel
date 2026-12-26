@@ -10,6 +10,7 @@ import { taskRun } from '../../../src/sessions/runs.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { localDay } from '../stats/period.js'
+import { fakePlaces } from './fakePlaces.js'
 import type { FakePlaceOf } from './fakeProjects.js'
 import { fakeRootViews, laptopRoots, outsideRoots, rootsAfter, WORK_ROOT } from './fakeRoots.js'
 
@@ -576,6 +577,7 @@ export const fakeMachineColors = (names: Record<string, string>): Pick<EvenKeelS
  */
 export function fakeMachineLaneWait(state: EvenKeelState, mode: string): void {
   if (mode === 'pins') return fakePins(state)
+  if (fakePlaces(state, mode)) return
   type Lane = NonNullable<(typeof state.chain.active)[number]>
   const lane = state.chain.active[0]
   const waits: Record<string, Partial<Lane>> = {

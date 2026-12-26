@@ -378,7 +378,7 @@ To check, on the benches: a project of the bench hub with machine-1 in its pool 
 
 ## A task pinned to machines (BTN-1623)
 
-`docs/machines/pool.md`, "A task pinned to machines". A task's run names the machines it may run on; the chain gives it to no machine off the list, waits while they are busy or off the link and shows why on the row. Unit tests (`src/chain/pinned.test.ts`, `src/machine/pins.test.ts`) and one end-to-end case (`src/e2e/elsewhere.test.ts`: pinned to the machine elsewhere while the hub's own is free) cover it on the fake clock.
+`docs/machines/pins.md`. A task's run names the machines it may run on; the chain gives it to no machine off the list, waits while they are busy or off the link and shows why on the row. Unit tests (`src/chain/pinned.test.ts`, `src/machine/pins.test.ts`) and one end-to-end case (`src/e2e/elsewhere.test.ts`: pinned to the machine elsewhere while the hub's own is free) cover it on the fake clock.
 
 Assumed: a real machine elsewhere going off the link and back turns the row's dimmed machine tag (BTN-1807) to the launch there within a pull, the other lanes going on meanwhile; a pin set from the card or by the tasks server by name reaches the chain at its next step without a restart; and a revoked machine in a pin shows its chip with the button to the card. If not, a pinned task stays unseen by its machine, or runs elsewhere.
 
@@ -578,9 +578,17 @@ To check: on a machine installed from npm, its service under another user, copy 
 
 ## A pin and a chat on a machine turned off in the project (BTN-2424)
 
-`docs/machines/pool.md`, "A task pinned to machines", and `docs/sessions/project-chats.md`, "The machine". Covered on the fake clock and the fake page by `src/machine/pins.test.ts`, `src/chain/pinned.test.ts`, `src/chats/places.test.ts` and `web/src/pages/turnedOffMachine.test.ts`. Not seen with a real machine elsewhere.
+`docs/machines/pins.md` and `docs/sessions/project-chats.md`, "The machine". Covered on the fake clock and the fake page by `src/machine/pins.test.ts`, `src/chain/pinned.test.ts`, `src/chats/places.test.ts` and `web/src/pages/turnedOffMachine.test.ts`. Not seen with a real machine elsewhere.
 
 Assumed: a machine turned off in the project keeps its briefing, packages and way to the hub's servers, so a chat starts and goes on there as on one turned on; turning it on makes it take the task pinned to it within a pull, with no restart; and an open "New session" window sees the machine come back to the link by itself. If not: the chat is refused or its session has no tools, the task keeps waiting, or "Start chat" stays grey until the window is opened anew.
 
 To check, on the machines bench: turn the machine elsewhere off on the project's "Machines" tab. Start a chat on it, use a tool of one of the project's packages there, restart the hub and write to the chat again. Pin a ready task to it from the card: the row's tag dims and says it is turned off, the chain goes on with another task; turn the machine on and see the task start there. Then stop its service with it as the last chat's machine, open "New session", start the service and see "Start chat" come alive in the open window. A row in `docs/verified/machines.md`.
+
+## A component's machines by system, with real machines (BTN-2512)
+
+`docs/machines/pins.md`. Covered by `src/machine/choice.test.ts`, `src/machine/chain-machines.test.ts`, `src/service/task-place.test.ts`, one end-to-end case on the hub alone (`src/e2e/builtin.test.ts`) and the fake page. Not seen with two real machines of different systems.
+
+Assumed: the hub knows the system of a machine elsewhere from its first connection and keeps it while the machine is off the link; a component set to a system of the other machine sends its next open task there with no restart; a new machine of that system takes a waiting task by itself once it is in the project's pool; and a session that files tasks sets a system itself only where the work needs one. If not: the row says "no Windows machine" while there is one, or the task starts on the wrong machine; tick the machine by name on the task's card.
+
+To check, on the machines bench with a Linux hub and a Windows machine: set a component of a built-in project to Windows, file two tasks in it and one without a component, start the chain and see where each launches. Take the Windows machine out of the pool with a third task waiting: the row says so and the chain goes on; put it back and see the task start there. Ask a chain session to file a task about an installer for Windows and read its run. A row in `docs/verified/machines.md`.
 

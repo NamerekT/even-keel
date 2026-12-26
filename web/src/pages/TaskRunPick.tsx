@@ -1,19 +1,19 @@
-import { useSyncExternalStore } from 'react'
+import { useId, useSyncExternalStore } from 'react'
 import { profileOf } from '../../../src/sessions/profiles.js'
 import { folderLabel } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { listedMachines, taskPlace } from '../machineChoice.js'
 import { taskProject } from '../state.js'
 import { FoldSlot } from '../ui/Fold.js'
 import { CheckIcon } from '../ui/icons.js'
-import { MachineMark } from '../ui/MachineIcon.js'
-import { Tipped } from '../ui/Tipped.js'
 import { CardError } from './CardError.js'
 import { LaunchPick } from './LaunchPick.js'
-import { runChange, withMachine } from './runPick.js'
+import { MachinePicker } from './MachinePicker.js'
+import { machinesPick, ownLaunch } from './runPick.js'
 import type { RunSaver } from './runSaver.js'
 import { runUnderWay } from './runUnderWay.js'
-import { Inherit } from './settingsParts.js'
+import { Inherit, LevelChip } from './settingsParts.js'
 import { runAbove, runWait } from './useTaskRun.js'
 
 interface Props {
@@ -23,7 +23,8 @@ interface Props {
 
 /**
  * What the task's sessions run on: a launch profile and an account, each the project's until the task has its own
- * (BTN-2104), and the machines of the pool it is pinned to (BTN-1623): Even Keel keeps it, the tracker does not.
+ * (BTN-2104), and the machines it is pinned to (BTN-1623), its component's until the task has its own (BTN-2512): Even
+ * Keel keeps it, the tracker does not.
  * A pick saves by itself (`RunSaver`, BTN-2511).
  */
 export function TaskRunPick({ task, launch }: Props) {
@@ -32,20 +33,20 @@ export function TaskRunPick({ task, launch }: Props) {
   const project = taskProject(state, task)
   const run = state?.runs?.[project]?.[task]
   const draft = launch.shown()
+  const machinesId = useId()
   if (state === null) return null
 
-  // The machines it may be pinned to (BTN-1623): the project's, turned on or off (BTN-2424), and a pinned one gone from
-  // it so it can be unticked.
-  const pinned = run?.machines ?? []
-  const picked = draft.machines ?? []
-  const pool = state.pools?.[project] ?? []
-  const listed = state.projectMachines?.[project] ?? pool
-  const choices = [...listed, ...pinned.filter((id) => !listed.includes(id))]
-  const names = state.machineNames ?? {}
+  const inherited = taskPlace({ tasks: state.tasks }, project, task)
+  const { from } = inherited
+  const place = draft.machines === undefined ? inherited : { choice: draft.machines, own: true }
+  // A machine of the saved choice gone from the project stays in the list (BTN-1623), so it can be unticked and back.
+  const before = run?.machines ?? inherited.choice
+  const machines = listedMachines(state, project).length
+  const words = t.machines.choice
 
   const { profiles } = state.config
   const above = runAbove(state, project)
-  const own = runChange(undefined, { ...draft, machines: [] }) !== null
+  const own = ownLaunch(draft)
   const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(state.account, above.accounts[above.provider] ?? '')}`
   const under = runUnderWay(state, project, task, draft)
 
@@ -72,23 +73,28 @@ export function TaskRunPick({ task, launch }: Props) {
           onOwn={(fields, account) => launch.pick({ launch: { profile: null, account, fields } })}
           line={runWait(state, draft, above)}
         />
-        {(choices.length > 1 || pinned.length > 0) && (
-          <fieldset className="task-card__run-part task-card__machines">
-            <legend className="task-card__run-label">{t.card.run.machines}</legend>
-            {/* '' is "any machine of the pool": ticking it clears the list. */}
-            {['', ...choices].map((id) => (
-              <label key={id} className="task-card__machine">
-                <input type="checkbox" checked={id === '' ? picked.length === 0 : picked.includes(id)} onChange={() => launch.pick({ machines: withMachine(launch.shown(), id === '' ? null : id).machines ?? [] })} />
-                {id !== '' && <MachineMark id={id} />}
-                <span className="task-card__machine-name">{id === '' ? t.card.run.anyMachine : (names[id] ?? id)}</span>
-                {id !== '' && !pool.includes(id) && (
-                  <Tipped tip={listed.includes(id) ? t.card.run.turnedOffTip : t.card.run.offPoolTip} inline>
-                    <span className="tag">{listed.includes(id) ? t.card.run.turnedOff : t.card.run.offPool}</span>
-                  </Tipped>
-                )}
-              </label>
-            ))}
-          </fieldset>
+        {(machines > 1 || place.own || before.length > 0) && (
+          <div className="task-card__run-part" role="group" aria-labelledby={machinesId}>
+            <span className="task-card__run-title">
+              <span id={machinesId} className="task-card__run-label">
+                {t.card.run.machines}
+              </span>
+              {place.own ? (
+                <Inherit own shared={from ?? ''} back={from === null ? words.toAny : words.toComponent(from)} onReset={() => launch.pick({ machines: null })} />
+              ) : (
+                from !== null && <LevelChip text={words.from(from)} tip={words.fromTip(from)} />
+              )}
+            </span>
+            <MachinePicker
+              key={task}
+              project={project}
+              choice={place.choice}
+              before={before}
+              inherited={from !== null && !place.own}
+              missing={words.missing}
+              onPick={(choice) => launch.pick({ machines: machinesPick(choice, inherited.choice) })}
+            />
+          </div>
         )}
         <FoldSlot>
           {failure === null && under.launch !== null && <p className="task-card__run-state">{t.card.run.live(under.launch.now, under.launch.next)}</p>}

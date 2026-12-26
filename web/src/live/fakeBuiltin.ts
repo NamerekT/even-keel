@@ -8,7 +8,7 @@ import type { AttachedFile } from './connection.js'
 import { FAKE_HULY_PROFILE } from './fakeProfiles.js'
 import { fakeCard } from './fakeCards.js'
 import { EMPTY_MILESTONE, fakeMilestoneQuery } from './fakeBuiltinMilestones.js'
-import { fakeCardComponent, fakeComponentEdit, fakeComponentQuery, fakeEstimate } from './fakeComponents.js'
+import { fakeCardComponent, fakeComponentEdit, fakeComponentQuery, fakeEstimate, withFakeComponents } from './fakeComponents.js'
 import { fakeHistory, fakeJournal, fakeJournalQuery } from './fakeJournal.js'
 import { fakeCardLabels, fakeKnownLabels, fakeLabelQuery, fakeNewLabel } from './fakeLabels.js'
 
@@ -203,7 +203,7 @@ export function fakeBuiltinQuery(state: EvenKeelState, name: string, body: Recor
   if (mode === 'refused' && name !== 'builtin/search') return { state, result: null, refusal: fail('builtin.exporting', {}) }
   if (fakeJournalQuery(name, body, journal)) return { state: { ...state }, result: {} }
   const components = fakeComponentQuery(state, name, body)
-  if (components !== null) return { state: { ...state }, result: components.result }
+  if (components !== null) return { state: name.startsWith('builtin/component/') || name === 'builtin/component' ? withFakeComponents(state) : { ...state }, result: components.result }
   const milestones = fakeMilestoneQuery(state, name, body)
   if (milestones !== null) return { state: { ...milestones.state }, result: milestones.result }
   const labels = fakeLabelQuery(state, name, body)
@@ -332,7 +332,7 @@ function fakeEdit(
       return change((each) => ({ ...each, parent: to }))
     case 'component':
       fakeComponentEdit(state, task, to)
-      return { state: { ...state }, result: null }
+      return { state: withFakeComponents(state), result: null }
     default:
       return { state, result: null }
   }

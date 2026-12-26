@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ActiveChain, ChainMachines, ChainState } from '../chain/model.js'
-import { pinnable, pinWaits, projectMachines } from './pins.js'
+import type { MachineSystems } from './choice.js'
+import { pinnable, pinWaits as waitsOf, projectMachines } from './pins.js'
 
 const P = 'proj-1'
+
+const pinWaits = (project: string, pins: Record<string, string[]>, at: ChainState, hub: ChainMachines, systems: MachineSystems = {}, inherited = false) =>
+  waitsOf(project, Object.fromEntries(Object.entries(pins).map(([task, choice]) => [task, { choice, inherited }])), at, hub, systems)
 
 function machines(over: Partial<ChainMachines> & { online?: string[]; holders?: Record<string, string> } = {}): ChainMachines {
   const online = over.online ?? ['own', 'pc', 'srv']
@@ -101,5 +105,32 @@ describe('pinWaits (BTN-1623)', () => {
 
   it('a task its own pinned machine holds waits for that one, not for another of the list', () => {
     expect(pinWaits(P, { 'A-1': ['pc', 'srv'] }, state(), machines({ online: ['own', 'srv'], holders: { 'A-1': 'pc' } }))).toEqual({ 'A-1': 'offline' })
+  })
+
+  describe('by system (BTN-2512)', () => {
+    const systems: MachineSystems = { own: 'linux', pc: 'windows', srv: 'linux', far: 'macos' }
+
+    it('waits by the machines of the system, a new one counted as soon as the hub has it', () => {
+      expect(pinWaits(P, { 'A-1': ['os:windows'] }, state(), machines(), systems)).toEqual({})
+      expect(pinWaits(P, { 'A-1': ['os:windows'] }, state(lane('A-2', 'pc')), machines(), systems)).toEqual({ 'A-1': 'busy' })
+      expect(pinWaits(P, { 'A-1': ['os:windows'] }, state(), machines({ online: ['own', 'srv'] }), systems)).toEqual({ 'A-1': 'offline' })
+      expect(pinWaits(P, { 'A-1': ['os:windows'] }, state(), machines({ list: () => [{ id: 'new', capacity: 1 }], serves: () => true }), { ...systems, new: 'windows' })).toEqual({})
+    })
+
+    it('is "none" when the pool has no machine of the system, one out of the pool counting for nothing', () => {
+      expect(pinWaits(P, { 'A-1': ['os:macos'], 'A-2': ['os:macos', 'old'] }, state(), machines(), systems)).toEqual({ 'A-1': 'none', 'A-2': 'none' })
+      expect(pinWaits(P, { 'A-1': ['os:macos', 'srv'] }, state(), machines(), systems)).toEqual({})
+    })
+
+    it("tells of a machine off the task's own choice, not of one off its component's that already runs it", () => {
+      const held = machines({ holders: { 'A-1': 'srv' }, launched: () => true })
+      expect(pinWaits(P, { 'A-1': ['os:windows'] }, state(), held, systems)).toEqual({ 'A-1': 'elsewhere' })
+      expect(pinWaits(P, { 'A-1': ['os:windows'] }, state(), held, systems, true)).toEqual({})
+    })
+
+    it('a task held without a launch off its component waits as if nobody held it', () => {
+      const held = machines({ holders: { 'A-1': 'srv' }, launched: () => false })
+      expect(pinWaits(P, { 'A-1': ['os:macos'] }, state(), held, systems, true)).toEqual({ 'A-1': 'none' })
+    })
   })
 })

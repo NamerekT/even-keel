@@ -13,8 +13,10 @@ import { runGit } from '../git/run.js'
 import { fail } from '../notice/notice.js'
 import { TASKS_SERVER } from '../taskmcp/server.js'
 import type { TaskBrief } from '../tracker/source.js'
+import { machinesLine } from '../taskmcp/run-machines.js'
 import { promptLines } from '../taskmcp/vocabulary.js'
 import type { ChainContext } from './chain.js'
+import { poolMachines } from './task-place.js'
 import { promptTrackers } from './vocabulary.js'
 import type { LaunchBrief } from '../machine/port.js'
 
@@ -111,7 +113,7 @@ export function wireBriefed(ctx: ChainContext): Briefed {
     const language = ctx.promptLanguage(project)
     const own = idPrefixOf(ctx.readers(), reader).toUpperCase()
     const trackers = await promptTrackers(ctx, project)
-    const vocabulary = promptLines(trackers, own)
+    const vocabulary = promptLines(trackers, own, machinesLine(poolMachines(ctx, project)))
     const asked = withVocabulary(withTracker('', ctx.trackerPlace(reader), language), vocabulary, language)
     const unestimated = trackers.find((each) => each.prefix === own)?.terms?.estimate === true && (await lacksEstimate(ctx, reader, task))
     const prompt = unestimated ? withEstimateAsk(asked, task, language) : asked

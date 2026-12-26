@@ -4,13 +4,15 @@ import { isOpen } from '../../../src/tracker/model.js'
 
 /**
  * The built-in tracker's components and estimates in the fake (BTN-1288): kept here until the page reloads, since the
- * fake's tasks carry neither. `?components=empty` — a project with none yet.
+ * fake's tasks carry neither until a component is changed or has machines (`fakeComponentMachines`). `?components=empty`
+ * — a project with none yet.
  */
 interface FakeComponent {
   id: string
   project: string
   name: string
   description: string
+  machines: string[]
   createdAt: string
 }
 
@@ -39,7 +41,7 @@ function seed(state: EvenKeelState, project: string): FakeComponent[] {
   if (!seeded.has(project)) {
     seeded.add(project)
     if (!empty()) {
-      for (const [name, description] of SEED) components.push({ id: `c${(made += 1)}`, project, name, description, createdAt: '2026-10-02T09:00:00Z' })
+      for (const [name, description] of SEED) components.push({ id: `c${(made += 1)}`, project, name, description, machines: [], createdAt: '2026-10-02T09:00:00Z' })
       const mine = components.filter((each) => each.project === project)
       const tasks = state.tasks.filter((each) => each.project === project)
       // Open tasks go round the first four, closed ones to Stats: Billing stays new and empty.
@@ -82,8 +84,9 @@ export function fakeComponentQuery(state: EvenKeelState, name: string, body: Rec
       if (list.some((each) => each.id !== id && same(each.name, typed))) throw fail('builtin.componentTaken', { name: typed })
       const description = String(body.description ?? '')
       const found = list.find((each) => each.id === id)
-      if (found !== undefined) Object.assign(found, { name: typed, description })
-      else components.push({ id: `c${(made += 1)}`, project, name: typed, description, createdAt: new Date().toISOString() })
+      const machines = body.machines as string[] | undefined
+      if (found !== undefined) Object.assign(found, { name: typed, description, machines: machines ?? found.machines })
+      else components.push({ id: `c${(made += 1)}`, project, name: typed, description, machines: machines ?? [], createdAt: new Date().toISOString() })
       return { result: { id: found?.id ?? `c${made}` } }
     }
     case 'builtin/component/delete': {
@@ -108,8 +111,27 @@ export function fakeComponentEdit(state: EvenKeelState, task: string, to: string
   if (to === null) return void held.set(task, null)
   let found = list.find((each) => same(each.name, to))
   if (found === undefined) {
-    found = { id: `c${(made += 1)}`, project, name: to.trim(), description: '', createdAt: new Date().toISOString() }
+    found = { id: `c${(made += 1)}`, project, name: to.trim(), description: '', machines: [], createdAt: new Date().toISOString() }
     components.push(found)
   }
   held.set(task, found.id)
+}
+
+/** The fake's tasks with their components and those's machines, as the service's own tracker gives them (BTN-2512). */
+export function withFakeComponents(state: EvenKeelState): EvenKeelState {
+  const byId = new Map(components.map((each) => [each.id, each]))
+  const placed = ({ component: _, componentMachines: _machines, ...task }: ProjectTask): ProjectTask => {
+    const own = byId.get(held.get(task.id) ?? '')
+    return own === undefined ? task : { ...task, component: own.name, ...(own.machines.length > 0 && { componentMachines: own.machines }) }
+  }
+  return { ...state, tasks: state.tasks.map(placed) }
+}
+
+/** Gives components of the project their machines, and another name where one is told. */
+export function fakeComponentMachines(state: EvenKeelState, project: string, set: Record<string, { machines: string[]; name?: string }>): void {
+  for (const component of seed(state, project)) {
+    const change = set[component.name]
+    if (change !== undefined) Object.assign(component, change)
+  }
+  state.tasks = withFakeComponents(state).tasks
 }

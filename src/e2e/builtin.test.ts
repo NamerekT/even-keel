@@ -42,6 +42,28 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
     expect(run.git('log', '--format=%s', 'main').split('\n')).toEqual(expect.arrayContaining(['[ABC-1] Work', '[ABC-2] Work']))
   })
 
+  it('a task whose component runs on a system no machine has waits, the chain goes on, and the component on another system lets it start (BTN-2512)', async () => {
+    run.project.tracker = 'builtin'
+    for (const task of ['ABC-1', 'ABC-2']) run.agent.script(task, commitAndMerge(`${task}.txt`))
+    await run.start()
+    const [here, elsewhere] = process.platform === 'win32' ? ['os:windows', 'os:linux'] : process.platform === 'darwin' ? ['os:macos', 'os:windows'] : ['os:linux', 'os:windows']
+    const { id } = await run.answer<{ id: string }>('builtin/component', { project: PROJECT_ID, name: 'App', description: '', machines: [elsewhere] })
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Placed' })
+    await run.post('builtin/edit', { task: 'ABC-1', field: 'component', from: null, to: 'App' })
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Anywhere' })
+    await run.startChain(PROJECT_ID)
+
+    const launched = () => run.agent.calls.filter((call) => call.kind === 'launch').map((call) => call.task)
+    const archived = (task: string) => run.service.archive.some((each) => each.task === task)
+    await run.until(() => archived('ABC-2'), 'ABC-2 archived')
+    expect(launched()).toEqual(['ABC-2'])
+    expect(run.service.getState().pinWaits?.[PROJECT_ID]).toEqual({ 'ABC-1': 'none' })
+
+    await run.post('builtin/component', { project: PROJECT_ID, id, name: 'App', description: '', machines: [here] })
+    await run.until(() => archived('ABC-1'), 'ABC-1 archived')
+    expect(launched()).toEqual(['ABC-2', 'ABC-1'])
+  })
+
   it('the last task of a milestone, launched through a profile since removed, stays on the page under its milestone with its priority and labels (BTN-1588)', async () => {
     run.project.tracker = 'builtin'
     run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))

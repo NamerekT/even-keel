@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { sameChoice } from '../../../src/machine/choice.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { whilePressed } from '../live/press.js'
+import { followers, listedMachines } from '../machineChoice.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { CheckIcon, CloseIcon } from '../ui/icons.js'
 import { Select } from '../ui/Select.js'
 import { DAY } from './CardFields.js'
+import { MachinePicker } from './MachinePicker.js'
 import { FieldHead, HelpTip } from './settingsParts.js'
 import '../tools/addPackage.css'
 
@@ -17,6 +20,8 @@ export interface ComponentRow {
   id: string
   name: string
   description: string
+  /** Where its tasks run (`MachineChoice`); empty — anywhere. */
+  machines: string[]
   createdAt: string
   open: number
   total: number
@@ -113,14 +118,22 @@ function Counts({ row, created }: { row: ComponentRow; created: boolean }) {
   )
 }
 
-/** Creating a component (`row` null) or changing one: its name and its Markdown description. */
+/** Creating a component (`row` null) or changing one: its name, its Markdown description and where its tasks run (BTN-2512). */
 export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { project: string; row: ComponentRow | null; onRemove?: () => void; onDone: () => void; onClose: () => void }) {
   const [name, setName] = useState(row?.name ?? '')
   const [description, setDescription] = useState(row?.description ?? '')
+  const before = row?.machines ?? []
+  const [machines, setMachines] = useState(before)
+  const { state } = useLive()
   const { busy, failure, run } = useWrite(onDone)
-  const ready = name.trim() !== '' && !busy && (row === null || name !== row.name || description !== row.description)
+  const moved = !sameChoice(machines, before)
+  const ready = name.trim() !== '' && !busy && (row === null || name !== row.name || description !== row.description || moved)
   const save = () => {
-    if (ready) void run('builtin/component', { project, ...(row === null ? {} : { id: row.id }), name: name.trim(), description })
+    if (ready) void run('builtin/component', { project, ...(row === null ? {} : { id: row.id }), name: name.trim(), description, ...(moved && { machines }) })
+  }
+  const follow = (component: string) => {
+    const counted = followers(state!, project, component)
+    return t.components.follow(counted.follow, counted.keep)
   }
   return (
     <Modal
@@ -171,6 +184,19 @@ export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { p
           onChange={(event) => setDescription(event.target.value)}
         />
       </div>
+      {state !== null && (listedMachines(state, project).length > 1 || before.length > 0) && (
+        <div className="settings__field" role="group" aria-label={t.components.machines}>
+          <FieldHead label={t.components.machines} hint={t.components.machinesHint} />
+          <div className="component-dialog__machines">
+            <MachinePicker project={project} choice={machines} before={before} disabled={busy} missing={t.machines.choice.missingAll} onPick={setMachines} />
+          </div>
+          {row !== null && row.open > 0 && moved && (
+            <p className="component-dialog__follow" role="status">
+              {follow(row.name)}
+            </p>
+          )}
+        </div>
+      )}
     </Modal>
   )
 }

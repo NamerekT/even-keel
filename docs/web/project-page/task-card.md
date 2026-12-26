@@ -38,7 +38,11 @@ The layout is two columns: the description and comments on the left, a panel on 
 - **"Own setup for the task…"**, only here, opens the profile's window without a name: its fields are kept on the task alone, in place of a profile, and start from what the task runs on now.
 - **"New profile…"** saves a profile for everyone and puts the task on it, with an account that has its model.
 - **A choice no session starts on** — another agent's account, none, one without the profile's model, a spent limit — stays pickable, and the strip under the field says what the task will wait for (`waitOf`, `waitLine`).
-- **Machines** (BTN-1623): the pool's machines the task is pinned to, while the pool has more than one or a pin is set.
+- **Machines** (BTN-1623, BTN-2512, `MachinePicker`; what a choice means: `docs/machines/pins.md`), while the project has more than one machine or the task has a choice of its own:
+  - The row of buttons: "any", then each system the project has or the choice asks for. Under it a tick per machine: five and every ticked one, the rest under "N more"; a row once shown stays after it is unticked.
+  - A picked system ticks all its machines and takes over those ticked by name; unticking one of them turns the system into a list of the others.
+  - Beside the label: "from <component>" with the ticks paler while the choice is the component's (`LevelChip`), "own" (`Inherit`) for the task's own, whose press goes back to the component or to any.
+  - A system no machine of the project has: a line under the list says the task waits for one.
 - **A pick saves by itself** (BTN-2511, `RunSaver` in `runSaver.ts`, one for the open card through `useRunSaver`): `POST /api/task/run` with the whole run (`runChange`; every field empty for no run). It touches no tracker, so the pick works on any adapter.
   - Presses fold into one write a second after the last one (`RUN_SETTLE_MS`): between unticking one machine and ticking another the task would be free for any, and the chain could give it away. One write is under way at a time; picks that came back to the saved run send nothing.
   - What waits goes at once when the card closes, turns to another task, or the page is hidden or left. Every write is `keepalive`, and a page going away does not wait for the write under way.
