@@ -46,6 +46,11 @@ export const leaksRu = {
     close: 'Понятно',
     subtitle: (project: string, text: string) => `${project}: ${text}`,
     normed: (value: string, norm: string) => `${value} при норме ${norm}`,
+    openTask: 'Открыть карточку задачи',
+    openChat: 'Открыть чат сессии',
+    openSessions: 'Открыть чат задачи',
+    noTask: 'без задачи',
+    noSessions: 'Even Keel не знает ни одной сессии по этой задаче.',
   },
   normsModal: {
     title: (project: string) => `Нормы проекта ${project}`,
@@ -245,7 +250,7 @@ export const leaksRu = {
       'Добавить в CLAUDE.md правило: после двух одинаковых ошибок подряд остановиться, прочитать ошибку и сменить подход, а не повторять вызов.',
       'Если ошибка от окружения — нет зависимостей, занят порт, — описать в CLAUDE.md, как его поднять, или проверять его хуком до запуска.',
     ],
-    table: { call: 'Вызов', error: 'Ошибка', times: 'Подряд' },
+    table: { task: 'Задача', call: 'Вызов', error: 'Ошибка', times: 'Подряд' },
   },
   heavy: {
     title: 'Тяжёлые ответы инструментов',

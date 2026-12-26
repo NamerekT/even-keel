@@ -10,7 +10,7 @@ const leaks = (change: Partial<StatsLeaks> = {}): StatsLeaks => ({
   failed: {},
   start: { over: true, sessions: 165, median: 58_400 },
   reread: { over: true, reads: 1_240, repeats: 174, share: 14.03, files: [{ path: 'src/cart/Cart.tsx', repeats: 61 }] },
-  loops: { over: true, count: 2, rows: [{ sessionId: 's1', task: 'ABC-205', brief: 'Bash npm run build', error: 'TS2322', times: 9 }] },
+  loops: { over: true, count: 2, rows: [{ sessionId: 's1', task: 'ABC-205', title: null, brief: 'Bash npm run build', error: 'TS2322', times: 9 }] },
   ramp: { over: false, sessions: 96, count: 0, median: 54_700, rows: [] },
   overEstimate: { over: true, closed: 96, count: 6, rows: [{ task: 'ABC-205', title: null, estimateMin: 20, activeMin: 74, ratio: 3.7, splitOffered: true }] },
   bigModel: { over: false, count: 0, cost: 0, limit: null, rows: [] },
@@ -120,7 +120,14 @@ describe('findingRows', () => {
     const byId = Object.fromEntries(rowsOf(leaks()).map((row) => [row.id, row]))
     expect(byId.loops!.line).toEqual([{ code: 'npm run build' }, ' failed 9 times in a row with the same error.'])
     expect(byId.reread!.line[0]).toEqual({ code: 'src/cart/Cart.tsx' })
-    expect(byId.overEstimate!.line).toEqual(['ABC-205: estimated 20 min, took 1 h 14 min.', ' ', { accent: 'A split was offered.', tip: expect.any(String) }])
+    expect(byId.overEstimate!.line).toEqual([{ task: 'ABC-205' }, ': estimated 20 min, took 1 h 14 min.', ' ',{ accent: 'A split was offered.', tip: expect.any(String) }])
+  })
+
+  it("names the longest ramp-up's task as a link's part, and a session without a task as text", () => {
+    const lineOf = (task: string | null) =>
+      rowsOf(leaks({ ramp: { over: true, sessions: 9, count: 1, median: 50_000, rows: [{ sessionId: 's1', task, title: null, tokens: 138_000 }] } })).find((row) => row.id === 'ramp')!.line
+    expect(lineOf('ABC-205')).toEqual(['Longest — ', { task: 'ABC-205' }, ': 138k of context before the first edit.'])
+    expect(lineOf(null)).toEqual(['Longest — a session without a task: 138k of context before the first edit.'])
   })
 
   it('says a finding has no data rather than calling it within the norm', () => {

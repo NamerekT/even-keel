@@ -40,6 +40,11 @@ export const leaksEn: typeof leaksRu = {
     close: 'Got it',
     subtitle: (project: string, text: string) => `${project}: ${text}`,
     normed: (value: string, norm: string) => `${value} against a norm of ${norm}`,
+    openTask: 'Open the task card',
+    openChat: 'Open the chat of the session',
+    openSessions: 'Open the chat of the task',
+    noTask: 'no task',
+    noSessions: 'Even Keel knows of no sessions of this task.',
   },
   normsModal: {
     title: (project: string) => `Norms of ${project}`,
@@ -239,7 +244,7 @@ export const leaksEn: typeof leaksRu = {
       'Add a rule to CLAUDE.md: after two identical errors in a row, stop, read the error and change the approach instead of repeating the call.',
       'If the error comes from the environment — missing dependencies, a busy port — describe in CLAUDE.md how to bring it up, or check it with a hook before the run.',
     ],
-    table: { call: 'Call', error: 'Error', times: 'In a row' },
+    table: { task: 'Task', call: 'Call', error: 'Error', times: 'In a row' },
   },
   heavy: {
     title: 'Heavy tool answers',

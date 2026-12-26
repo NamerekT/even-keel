@@ -153,7 +153,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
                     over.length > 0 && (
                       <Card key={section.id} className="leaks-page__section" title={t.leaks.sections[section.id]}>
                         {over.map((row) => (
-                          <LeakRow key={row.id} row={row} section={t.leaks.sections[section.id]} onFix={() => setAdvice(row.id)} />
+                          <LeakRow key={row.id} row={row} project={project} section={t.leaks.sections[section.id]} onFix={() => setAdvice(row.id)} />
                         ))}
                       </Card>
                     )
@@ -180,7 +180,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
                         {inNormOpen ? t.leaks.hide : t.leaks.show}
                       </button>
                     </div>
-                    {inNormOpen && fine.map((row) => <LeakRow key={row.id} row={row} />)}
+                    {inNormOpen && fine.map((row) => <LeakRow key={row.id} row={row} project={project} />)}
                   </Card>
                 )}
               </div>
@@ -206,6 +206,7 @@ export function LeaksPage({ state }: { state: EvenKeelState }) {
           leaks={leaks}
           inventory={inventory}
           project={projectLabel(state, project)}
+          projectId={project}
           names={machineNames}
           onClose={() => setAdvice(null)}
           onNorm={() => {

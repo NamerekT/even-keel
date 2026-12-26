@@ -81,6 +81,7 @@ export interface RereadLeak {
 export interface LoopRow {
   sessionId: string
   task: string | null
+  title: string | null
   /** The call as the transcript names it: `Bash <description>`, `Read <path>`. */
   brief: string
   error: string
@@ -98,6 +99,7 @@ export interface LoopsLeak {
 export interface RampRow {
   sessionId: string
   task: string | null
+  title: string | null
   tokens: number
 }
 

@@ -123,7 +123,9 @@ const LOOPS = `${SCOPED}, calls as (
   group by session_id, agent_id, series
   having count(*) >= $11::int
 )
-select s.*, count(*) over () as total from series s order by times desc, at limit ${TOP_ROWS}`
+select s.*, t.title, count(*) over () as total
+from series s left join tasks t on t.task = s.task
+order by s.times desc, s.at limit ${TOP_ROWS}`
 
 // The request that made the main thread's first edit; a session counts in the period that edit falls in.
 const RAMP = `${SCOPED}, firsts as (
@@ -138,10 +140,10 @@ const RAMP = `${SCOPED}, firsts as (
     percentile_cont(0.5) within group (order by ctx) as median
   from ranged
 )
-select t.sessions, t.over, t.median, r.session_id, r.task, r.ctx
+select t.sessions, t.over, t.median, r.session_id, r.task, r.ctx, tasks.title
 from totals t left join lateral (
   select * from ranged where ctx > $11::numeric order by ctx desc, session_id limit ${TOP_ROWS}
-) r on true
+) r on true left join tasks on tasks.task = r.task
 order by r.ctx desc nulls last, r.session_id`
 
 // A task of the period by its first answer; `tasks:split` loaded in any of its sessions is the agent's offer to split.
@@ -290,7 +292,7 @@ export function mapLoops(rows: Row[]): LoopsLeak {
   return {
     over: count > 0,
     count,
-    rows: rows.map((row) => ({ sessionId: String(row.session_id), task: text(row.task), brief: String(row.brief ?? ''), error: String(row.error ?? ''), times: num(row.times) })),
+    rows: rows.map((row) => ({ sessionId: String(row.session_id), task: text(row.task), title: text(row.title), brief: String(row.brief ?? ''), error: String(row.error ?? ''), times: num(row.times) })),
   }
 }
 
@@ -301,7 +303,7 @@ export function mapRamp(rows: Row[]): RampLeak {
     sessions: num(rows[0]?.sessions),
     count,
     median: maybe(rows[0]?.median),
-    rows: rows.filter((row) => row.session_id !== null && row.session_id !== undefined).map((row) => ({ sessionId: String(row.session_id), task: text(row.task), tokens: num(row.ctx) })),
+    rows: rows.filter((row) => row.session_id !== null && row.session_id !== undefined).map((row) => ({ sessionId: String(row.session_id), task: text(row.task), title: text(row.title), tokens: num(row.ctx) })),
   }
 }
 

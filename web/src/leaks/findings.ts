@@ -17,8 +17,14 @@ import { say, t } from '../i18n/index.js'
 import { formatDuration, formatShare, formatUsd } from '../stats/format.js'
 import { isTokenNorm } from './norms.js'
 
-/** A piece of a finding's line: text, a command or a path in mono, a mark in the accent with its tip. */
-export type Part = string | { code: string } | { accent: string; tip: string }
+/** A piece of a finding's line: text, a command or a path in mono, a mark in the accent with its tip, a task's key. */
+export type Part = string | { code: string } | { accent: string; tip: string } | { task: string }
+
+/** A line that names a task, its key a part of its own wherever the language puts it. */
+function taskLine(line: (task: string) => string, task: string): Part[] {
+  const [before = '', after = ''] = line('\n').split('\n')
+  return [before, { task }, after].filter((part) => part !== '')
+}
 
 export interface FindingRow {
   id: LeakId
@@ -155,9 +161,10 @@ function findingOf(id: LeakId, leaks: StatsLeaks, inventory: LeaksInventory | nu
     case 'ramp': {
       const { over, sessions, count, rows } = leaks.ramp
       const worst = rows[0]
+      const lineOf = (task: string) => t.leaks.ramp.line(task, formatTokens(worst!.tokens))
       return {
         id, over, noData: sessions === 0, value: String(count), caption: t.leaks.ramp.caption(count, norm('rampTokens')),
-        line: [worst === undefined ? t.leaks.ramp.about : t.leaks.ramp.line(worst.task ?? t.leaks.ramp.noTask, formatTokens(worst.tokens))],
+        line: worst === undefined ? [t.leaks.ramp.about] : worst.task === null ? [lineOf(t.leaks.ramp.noTask)] : taskLine(lineOf, worst.task),
       }
     }
     case 'loops': {
@@ -171,7 +178,7 @@ function findingOf(id: LeakId, leaks: StatsLeaks, inventory: LeaksInventory | nu
     case 'overEstimate': {
       const { over, closed, count, rows } = leaks.overEstimate
       const worst = rows[0]
-      const line: Part[] = worst === undefined ? [t.leaks.overEstimate.about] : [t.leaks.overEstimate.line(worst.task, minutes(worst.estimateMin), minutes(worst.activeMin))]
+      const line: Part[] = worst === undefined ? [t.leaks.overEstimate.about] : taskLine((task) => t.leaks.overEstimate.line(task, minutes(worst.estimateMin), minutes(worst.activeMin)), worst.task)
       if (worst?.splitOffered) line.push(' ', { accent: t.leaks.overEstimate.split, tip: t.leaks.overEstimate.splitTip })
       return { id, over, noData: closed === 0, value: String(count), caption: t.leaks.overEstimate.caption(closed), line }
     }
