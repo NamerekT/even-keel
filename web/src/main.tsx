@@ -124,6 +124,13 @@ async function fetchLeaksInventory(search: URLSearchParams): Promise<LeaksInvent
   return answer
 }
 
+async function fetchLeakFile<T>(path: 'file' | 'growth', search: URLSearchParams): Promise<T> {
+  const response = await reach(`/api/leaks/${path}?${search}`, { cache: 'no-store' })
+  const answer = (await response.json().catch(() => null)) as (T & { error?: string; notice?: unknown }) | null
+  if (!response.ok || answer === null) throw answerFailure(`/api/leaks/${path}`, response.status, answer)
+  return answer
+}
+
 async function createSource(): Promise<LiveSource> {
   if (import.meta.env.MODE === 'fake') return (await import('./live/fake.js')).createFakeSource(location.search)
 
@@ -147,6 +154,7 @@ async function createSource(): Promise<LiveSource> {
     sendFile,
     fetchStats,
     fetchLeaksInventory,
+    fetchLeakFile,
   })
   const buildSeen = watchBuild({
     loaded: document.documentElement.outerHTML,

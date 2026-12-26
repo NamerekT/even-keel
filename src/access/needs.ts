@@ -390,7 +390,7 @@ const ROUTES = [
   route('GET', /^(tasks|stats\/task)\/(?<task>[^/]+)$/, 'project.view', 'path', 'task'),
   route('GET', /^tasks\/(?<task>[^/]+)\/files\/[^/]+$/, 'project.view', 'path', 'task'),
   route('GET', /^stats\/(history|period|steps|leaks|checkpoints|spend|tokens|rules|rules\/diff|rules\/compare)$/, 'hub.everything'),
-  route('GET', /^leaks\/inventory$/, 'hub.everything'),
+  route('GET', /^leaks\/(inventory|file|growth)$/, 'hub.everything'),
   route('POST', /^builtin\/attach$/, 'project.work', 'query', 'task'),
   route('GET', /^tab\/watch$/, 'project.work', 'query', 'session'),
   route('GET', /^tab\/download$/, 'project.view', 'query', 'session'),

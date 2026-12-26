@@ -69,6 +69,14 @@ export type LeakGrowth = { state: 'ok'; net: Grown; by: GrownBy[] } | { state: '
 
 export const GROWTH_DAYS = 30
 
+export interface LeakFileQuery {
+  /** The project's id. */
+  project: string
+  /** The machine the finding names the file on; `null` — any that has the project. */
+  machine: string | null
+  ask: LeakFileAsk
+}
+
 /** The query of `/api/leaks/file` and `/api/leaks/growth` for a file. */
 export function fileAskParams(ask: LeakFileAsk): Record<string, string> {
   return { ...ask }

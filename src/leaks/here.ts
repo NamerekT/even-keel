@@ -35,7 +35,7 @@ export interface HerePlaces {
 
 /** What this machine tells of the project for the Leaks page (BTN-2031, `leaks.here`). */
 export async function readLeaksHere(places: HerePlaces): Promise<LeaksHere> {
-  const [instructions, hooks, start, bigFiles] = await Promise.all([readInstructions(places), readHooks(places), readStart(places),readBigFiles(places)])
+  const [instructions, hooks, start, bigFiles] = await Promise.all([readInstructions(places), readHooks(places), readStart(places), readBigFiles(places)])
   return { instructions, hooks, start, bigFiles }
 }
 

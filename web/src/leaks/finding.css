@@ -182,7 +182,12 @@
   scrollbar-gutter: stable;
 }
 
-.finding__inside > * {
+/* The row and each file opened over it: their parts lie in the side itself. */
+.finding__level:not([hidden]) {
+  display: contents;
+}
+
+.finding__level > * {
   flex: none;
 }
 

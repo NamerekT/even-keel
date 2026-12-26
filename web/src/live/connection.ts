@@ -7,6 +7,7 @@ import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from '../../../src/stats/rules.js'
 import type { CheckpointThreshold, SessionCheckpoint } from '../../../src/stats/checkpoint.js'
 import type { StatsSteps } from '../../../src/stats/steps.js'
+import { fileAskParams, type LeakFile, type LeakFileQuery, type LeakGrowth } from '../../../src/leaks/file-model.js'
 import type { LeaksInventory, LeaksQuery, StatsLeaks } from '../../../src/stats/leaks.js'
 import type { ToolsView } from '../../../src/tools/model.js'
 import type { TaskCard } from '../../../src/tracker/card.js'
@@ -84,6 +85,9 @@ export interface LiveSource {
   statsSteps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>>
   statsLeaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>>
   leaksInventory(query: LeaksQuery): Promise<StatsAnswer<LeaksInventory>>
+  /** A file of a finding, the lines around `line` when it is too long to come whole (BTN-2523). */
+  leakFile(query: LeakFileQuery, line: number): Promise<LeakFile>
+  leakGrowth(query: LeakFileQuery): Promise<LeakGrowth>
   statsCheckpoints(): Promise<StatsAnswer<CheckpointThreshold[]>>
   statsSpend(tz: string): Promise<StatsAnswer<Record<string, AccountSpend>>>
   statsTokens(tz: string): Promise<StatsAnswer<Record<string, AccountTokens>>>
@@ -124,7 +128,11 @@ export interface LiveDeps {
   fetchStats: <T>(path: string, search: URLSearchParams) => Promise<StatsAnswer<T>>
   /** `/api/leaks/inventory` (BTN-2031). */
   fetchLeaksInventory: (search: URLSearchParams) => Promise<LeaksInventory>
+  /** `/api/leaks/file` and `/api/leaks/growth` (BTN-2523). */
+  fetchLeakFile: <T>(path: 'file' | 'growth', search: URLSearchParams) => Promise<T>
 }
+
+const leakFileSearch = ({ project, machine, ask }: LeakFileQuery): URLSearchParams => new URLSearchParams({ project, ...(machine !== null && { machine }), ...fileAskParams(ask) })
 
 function leaksSearch(query: LeaksQuery): URLSearchParams {
   const search = filterSearch(query)
@@ -356,6 +364,16 @@ export class LiveConnection implements LiveSource {
   /** Even Keel's own findings answer with Tally off too: an answer that came is always `ok`. */
   async leaksInventory(query: LeaksQuery): Promise<StatsAnswer<LeaksInventory>> {
     return { state: 'ok', data: await this.deps.fetchLeaksInventory(leaksSearch(query)) }
+  }
+
+  leakFile(query: LeakFileQuery, line: number): Promise<LeakFile> {
+    const search = leakFileSearch(query)
+    search.set('line', String(line))
+    return this.deps.fetchLeakFile('file', search)
+  }
+
+  leakGrowth(query: LeakFileQuery): Promise<LeakGrowth> {
+    return this.deps.fetchLeakFile('growth', leakFileSearch(query))
   }
 
   statsCheckpoints(): Promise<StatsAnswer<CheckpointThreshold[]>> {

@@ -37,6 +37,7 @@ import { blockedChangeOf } from './storage/move.js'
 import type { BlockedStateDb, BlockedStateDbChange } from './storage/move-model.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
+import { fileAskOf } from './leaks/file-model.js'
 import { parseLeaksQuery } from './stats/leaks.js'
 import { cardSubtree, type TaskCard } from './tracker/card.js'
 import { updateProbeOf } from './updates/settle.js'
@@ -563,7 +564,24 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     return
   }
 
-  const mail =/^\/api\/sessions\/([^/]+)\/mail$/.exec(path)
+  const leakFile = /^\/api\/leaks\/(file|growth)$/.exec(path)
+  if (request.method === 'GET' && leakFile !== null && deps.leaks !== undefined) {
+    try {
+      const project = url.searchParams.get('project') ?? ''
+      const ask = fileAskOf(url.searchParams)
+      if (ask === null) throw fail('leaks.badFile', {})
+      const query = { project, machine: url.searchParams.get('machine'), ask }
+      const line = Number(url.searchParams.get('line') ?? 1)
+      const answer = leakFile[1] === 'file' ? await deps.leaks.file(query, Number.isSafeInteger(line) && line > 0 ? line : 1) : await deps.leaks.growth(query)
+      if (answer === null) throw fail('chain.unknownProject', { project })
+      sendJson(response, 200, answer)
+    } catch (error) {
+      sendFailure(response, error)
+    }
+    return
+  }
+
+  const mail = /^\/api\/sessions\/([^/]+)\/mail$/.exec(path)
   if (request.method === 'POST' && mail !== null) {
     let delivery: HookMail | null | undefined
     let context: string | null = null

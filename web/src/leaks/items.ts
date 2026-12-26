@@ -1,5 +1,6 @@
 import type {
   HookConfigRow,
+  HookLevel,
   HookRow,
   InstructionRow,
   LeakId,
@@ -11,6 +12,7 @@ import type {
   StatsLeaks,
   UnusedRow,
 } from '../../../src/stats/leaks.js'
+import type { LeakFileAsk } from '../../../src/leaks/file-model.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { formatRatio, formatShare, formatUsd, modelLabel } from '../stats/format.js'
@@ -25,9 +27,11 @@ export interface ItemFact {
   tip?: string
   mark?: 'work' | 'wait'
   effort?: string
+  /** Told by the row's file once it is read; `value` is empty. */
+  read?: 'size' | 'sections' | 'grown'
 }
 
-/** A line with a bar: what takes how much of the row. `chat` — pressed, it opens that chat. */
+/** A line with a bar: what takes how much of the row. `chat` — pressed, it opens that chat; `opens` — what is inside that file. */
 export interface Piece {
   name: string
   code?: boolean
@@ -36,6 +40,7 @@ export interface Piece {
   share: number
   value: string
   chat?: ChatOf
+  opens?: Item
 }
 
 export type Block =
@@ -47,6 +52,17 @@ export type Block =
   | { kind: 'note'; text: string; title?: string }
   /** The way to "Connected but barely used". */
   | { kind: 'unused'; load: LoadKind }
+  /** The way to a file, shown in the row's place with a way back. */
+  | { kind: 'open'; text: string; item: Item }
+
+/** A file read when its row is opened (BTN-2523): what it is made of, how it grew and its text. */
+export interface ItemFile {
+  /** The machine to ask; `null` — any that has the project. */
+  machine: string | null
+  ask: LeakFileAsk
+  /** A hook's command: the line of the settings the text opens at. */
+  command?: string
+}
 
 /** A row of a finding: its line in the list, what is inside it and its line of the prompt. */
 export interface Item {
@@ -61,6 +77,8 @@ export interface Item {
   facts: ItemFact[]
   /** The task and the chat its buttons open. */
   of?: ChatOf
+  /** Shown over the blocks. */
+  file?: ItemFile
   blocks: Block[]
   /** `null` — the prompt leaves it out. */
   prompt: string | null
@@ -68,8 +86,6 @@ export interface Item {
 
 export type Names = Readonly<Record<string, string>>
 
-/** The biggest sections of a file: a digest, not a page of a list. */
-const TOP_SECTIONS = 6
 /** A long text of the prompt's line: the session finds the rest itself. */
 const PROMPT_TEXT = 300
 const PROMPT_PARTS = 3
@@ -85,9 +101,11 @@ function short(text: string): string {
   return line.length > PROMPT_TEXT ? `${line.slice(0, PROMPT_TEXT)}…` : line
 }
 
-/** A path as its name and its folder. */
+const SETTINGS_FILES: Record<HookLevel, string> = { user: '~/.claude/settings.json', project: '.claude/settings.json' }
+
+/** A path as its name and its folder, one of Windows too. */
 function splitPath(path: string): { name: string; folder: string } {
-  const at = path.lastIndexOf('/')
+  const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return at < 0 ? { name: path, folder: '' } : { name: path.slice(at + 1), folder: path.slice(0, at) }
 }
 
@@ -95,6 +113,31 @@ const machineFact = (machines: OnlyOn, names: Names): ItemFact => {
   const value = machines === null ? t.leaks.window.everyMachine : machinesText(machines, names)
   return { label: t.leaks.window.facts.machine, value, tip: value }
 }
+
+const readFact = (read: NonNullable<ItemFact['read']>): ItemFact => ({ label: t.leaks.window.facts[read], value: '', read })
+
+/** The memory's index has no headings: its parts are its records. */
+const recordsFact = (): ItemFact => ({ ...readFact('sections'), label: t.leaks.window.facts.records })
+
+/** A file inside a row, no row of the list itself. */
+const innerFile = (name: string, place: string, facts: ItemFact[], file: ItemFile): Item => ({ key: `${file.ask.kind}|${place}|${name}`, name, code: true, place, value: '', facts, file, blocks: [], prompt: null })
+
+/** An instruction file of a session's start, by its path there. */
+function startFile(path: string, tokens: number, machine: string): Item {
+  const { name, folder } = splitPath(path)
+  return innerFile(name, folder, [{ label: t.leaks.window.facts.takes, value: approx(tokens) }, readFact('size'), name === 'MEMORY.md' ? recordsFact() : readFact('sections'), readFact('grown')], { machine, ask: { kind: 'start', path } })
+}
+
+/** A file the memory's index leads to. */
+export const memoryFile = (name: string, machine: string | null): Item =>
+  innerFile(name, t.leaks.instructions.kinds.memory, [readFact('size'), readFact('grown')], { machine, ask: { kind: 'memory', name } })
+
+const settingsFile = (hook: HookConfigRow, names: Names): Item =>
+  innerFile(SETTINGS_FILES[hook.level], t.leaks.hooks.levels[hook.level], [readFact('size'), readFact('grown'), machineFact(hook.machines, names)], {
+    machine: hook.machines?.[0] ?? null,
+    ask: { kind: 'settings', level: hook.level },
+    command: hook.command,
+  })
 
 const overNorm = (value: number, norm: number, text: (value: number) => string): ItemFact => ({
   label: t.leaks.window.facts.overNorm,
@@ -106,6 +149,13 @@ const piecesOf = <T,>(rows: readonly T[], size: (row: T) => number, piece: (row:
   return rows.map((row) => ({ ...piece(row), share: size(row) / longest }))
 }
 
+function startPiece({ name, tokens, opens }: StartPart['items'][number], machine: string): Omit<Piece, 'share'> {
+  const piece = { name, code: true, value: approx(tokens) }
+  if (opens !== true) return piece
+  const file = startFile(name, tokens, machine)
+  return { ...piece, name: file.name, note: file.place, opens: file }
+}
+
 function startItem(part: StartPart, inventory: LeaksInventory, unused: readonly UnusedRow[], names: Names): Item {
   const { facts, groups, parts, notes, prompt } = t.leaks.window
   const { start } = inventory
@@ -113,13 +163,13 @@ function startItem(part: StartPart, inventory: LeaksInventory, unused: readonly 
   const blocks: Block[] = [
     part.items.length === 0
       ? { kind: 'note', text: part.kind === 'other' ? notes.other : notes.whole }
-      : { kind: 'pieces', title: parts.inside, first: LIST_PAGE, pieces: piecesOf(part.items, (item) => item.tokens, (item) => ({ name: item.name, code: true, value: approx(item.tokens) })) },
+      : { kind: 'pieces', title: parts.inside, first: LIST_PAGE, pieces: piecesOf(part.items, (item) => item.tokens, (item) => startPiece(item, start!.machine)) },
   ]
   if (load !== null && unused.some((row) => row.kind === load)) blocks.unshift({ kind: 'unused', load })
   return {
     key: part.kind,
     name: t.leaks.start.parts[part.kind],
-    place: part.items[0]?.name ?? '',
+    place: part.items[0] === undefined ? '' : part.kind === 'instructions' ? splitPath(part.items[0].name).name : part.items[0].name,
     value: approx(part.tokens),
     group: groups.newest,
     facts: [
@@ -133,8 +183,8 @@ function startItem(part: StartPart, inventory: LeaksInventory, unused: readonly 
   }
 }
 
-function instructionItem(row: InstructionRow, norm: number, names: Names): Item {
-  const { facts, parts, notes, prompt } = t.leaks.window
+function instructionItem(row: InstructionRow, names: Names): Item {
+  const { facts, prompt } = t.leaks.window
   const kind = t.leaks.instructions.kinds[row.kind]
   const titled = (title: string) => (title === '' ? t.leaks.instructions.intro : title)
   const split = row.sections.length > 1
@@ -147,15 +197,12 @@ function instructionItem(row: InstructionRow, norm: number, names: Names): Item 
     value: t.leaks.kb(row.bytes),
     facts: [
       { label: facts.size, value: t.leaks.kb(row.bytes) },
-      overNorm(row.bytes, norm, t.leaks.kb),
-      { label: facts.sections, value: split ? String(row.sections.length) : '—' },
+      row.kind === 'memory' ? recordsFact() : { label: facts.sections, value: split ? String(row.sections.length) : '—' },
+      readFact('grown'),
       machineFact(row.machines, names),
     ],
-    blocks: [
-      split
-        ? { kind: 'pieces', title: parts.sections, first: TOP_SECTIONS, pieces: piecesOf(row.sections, (section) => section.bytes, (section) => ({ name: titled(section.title), value: t.leaks.kb(section.bytes) })) }
-        : { kind: 'note', text: notes.noSections },
-    ],
+    file: { machine: row.machines?.[0] ?? null, ask: { kind: 'instructions', level: row.kind, name: row.name } },
+    blocks: [],
     prompt: `${prompt.named(row.name, joined(kind, row.machines === null ? null : prompt.onlyOn(machinesText(row.machines, names))))}: ${prompt.instructions(t.leaks.kb(row.bytes), sections)}`,
   }
 }
@@ -170,12 +217,10 @@ function toolsOf(event: string, matchers: readonly (string | null)[]): string | 
   return [...new Set(matchers.flatMap((matcher) => matcher!.split('|')))].join(', ')
 }
 
-const setUpBlock = (hook: HookConfigRow): Block => ({
-  kind: 'text',
-  title: t.leaks.window.parts.setUp(t.leaks.hooks.levels[hook.level], toolsOf(hook.event, [hook.matcher])),
-  text: hook.command,
-  code: true,
-})
+const setUpBlocks = (hook: HookConfigRow, names: Names): Block[] => [
+  { kind: 'text', title: t.leaks.window.parts.setUp(t.leaks.hooks.levels[hook.level], toolsOf(hook.event, [hook.matcher])), text: hook.command, code: true },
+  { kind: 'open', text: t.leaks.window.file.openSettings, item: settingsFile(hook, names) },
+]
 
 function firedItem(row: HookRow, index: number, inventory: LeaksInventory | null, names: Names): Item {
   const { facts, parts, notes, prompt, times, noTools } = t.leaks.window
@@ -194,7 +239,7 @@ function firedItem(row: HookRow, index: number, inventory: LeaksInventory | null
     ],
     blocks: [
       { kind: 'text', title: parts.adds, text: row.text },
-      ...setUp.map(setUpBlock),
+      ...setUp.flatMap((hook) => setUpBlocks(hook, names)),
       ...(inventory !== null && setUp.length === 0 ? [{ kind: 'note' as const, text: notes.noSetUp }] : []),
     ],
     prompt: `${row.event}: ${joined(
@@ -219,7 +264,7 @@ function setUpItem(hook: HookConfigRow, index: number, group: string | undefined
       { label: facts.tools, value: tools ?? noTools, ...(tools === null ? {} : { tip: tools }) },
       machineFact(hook.machines, names),
     ],
-    blocks: [setUpBlock(hook)],
+    blocks: setUpBlocks(hook, names),
     prompt: null,
   }
 }
@@ -318,7 +363,7 @@ export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksIn
     case 'start':
       return inventory?.start == null ? [] : inventory.start.parts.map((part) => startItem(part, inventory, leaks?.unused.rows ?? [], names))
     case 'instructions':
-      return (inventory?.instructions.rows ?? []).map((row) => instructionItem(row, norms.instructionBytes, names))
+      return (inventory?.instructions.rows ?? []).map((row) => instructionItem(row, names))
     case 'hooks':
       return hookItems(leaks, inventory, names)
     case 'bigFiles':
@@ -332,9 +377,12 @@ export function itemsOf(id: LeakId, leaks: StatsLeaks | null, inventory: LeaksIn
           value: lines(row.lines),
           facts: [
             { label: facts.lines, value: String(row.lines) },
-            overNorm(row.lines, norms.fileLines, String),
-            ...(row.reads === null ? [] : [{ label: facts.reads, value: String(row.reads) }, { label: facts.readInAll, value: approx(row.tokens ?? 0) }]),
+            ...(row.reads === null
+              ? [overNorm(row.lines, norms.fileLines, String)]
+              : [{ label: facts.reads, value: String(row.reads) }, { label: facts.readInAll, value: approx(row.tokens ?? 0) }]),
+            readFact('grown'),
           ],
+          file: { machine: null, ask: { kind: 'code', path: row.path } },
           blocks: [],
           prompt: `${row.path}: ${joined(prompt.bigFile(row.lines), row.reads === null ? null : prompt.read(row.reads, approx(row.tokens ?? 0)))}`,
         }

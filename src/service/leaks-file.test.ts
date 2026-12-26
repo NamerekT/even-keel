@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest'
-import type { LeakFile, LeakGrowth } from '../leaks/file-model.js'
+import type { LeakFile, LeakFileQuery, LeakGrowth } from '../leaks/file-model.js'
 import type { MachineLeaks } from '../machine/services.js'
 import { DEFAULT_LEAK_NORMS } from '../stats/leaks.js'
-import { leaksFile, leaksGrowth, type LeaksFileDeps, type LeaksFileQuery } from './leaks-file.js'
+import { leaksFile, leaksGrowth, type LeaksFileDeps } from './leaks-file.js'
 
 // BTN-2523: the hub asks the machine that has a finding's file for it.
 
 const text = (name: string): LeakFile => ({ state: 'ok', look: 'code', name, bytes: 1, lines: 900, measure: 'lines', pieces: null, text: 'a', from: 1, whole: true })
 const machine = (over: Partial<MachineLeaks>): MachineLeaks => ({ here: async () => null, file: async () => null, growth: async () => null, ...over })
-const query: LeaksFileQuery = { project: 'id-abc', machine: null, ask: { kind: 'code', path: 'src/a.ts' } }
+const query: LeakFileQuery = { project: 'id-abc', machine: null, ask: { kind: 'code', path: 'src/a.ts' } }
 
 function deps(machines: Record<string, MachineLeaks | undefined>, over: Partial<LeaksFileDeps> = {}): LeaksFileDeps {
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { notice } from '../notice/notice.js'
-import { knownTasks, type KnownDeps } from './known.js'
+import { knownTasks, knownTitles, type KnownDeps } from './known.js'
 import { TrackerLink } from './link.js'
 import { toTask, type TrackerTask } from './model.js'
 import { trackerOf, type TaskSource } from './source.js'
@@ -38,6 +38,13 @@ describe('which keys of a chat name a task (BTN-2027)', () => {
     expect(external).toHaveBeenCalledWith(['EXT-1', 'EXT-2', 'EXT-404', 'EXT-3'])
     expect(own).toHaveBeenCalledOnce()
     expect(own).toHaveBeenCalledWith(['APP-7', 'APP-9'])
+  })
+
+  it('gives the titles too, from the poll and the tracker, none of a former name (BTN-2523)', async () => {
+    const { deps } = fixture(async (ids) => ids.map((id) => ({ ...raw(id), title: `Title of ${id}` })))
+    const titles = await knownTitles({ ...deps, nowOf: async (task) => (task === 'OLD-42' ? 'EXT-1' : null) }, ['APP-1', 'EXT-2', 'OLD-42', 'ZZZ-1'])
+    expect([...titles]).toEqual(expect.arrayContaining([['APP-1', 'Example'], ['EXT-2', 'Title of EXT-2'], ['OLD-42', null]]))
+    expect(titles.size).toBe(3)
   })
 
   it('knows the name a task had in a tracker its project left, with no call (BTN-1294)', async () => {

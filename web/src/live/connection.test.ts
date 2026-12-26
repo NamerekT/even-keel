@@ -116,6 +116,7 @@ describe('LiveConnection', () => {
       sendFile: async (_task, file) => ({ name: file.name, type: file.type, url: '/f' }),
       fetchStats: async () => ({ state: 'off', reason: 'test' }),
       fetchLeaksInventory: async () => { throw new Error('test') },
+      fetchLeakFile: async () => { throw new Error('test') },
       sendCommand: (name, body) => {
         commands.push({ name, body })
         return answer()

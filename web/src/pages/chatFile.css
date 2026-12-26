@@ -137,8 +137,23 @@
 }
 
 .file-view__lines {
-  flex: none;
+  position: relative;
+  flex: 1 0 auto;
   padding: var(--space-12) var(--space-16) var(--space-12) 0;
+}
+
+.file-view--code > pre {
+  isolation: isolate;
+}
+
+/* The lit lines, under the text of both columns: `--at` lines from the first one. */
+.file-view__spot {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--space-12) + var(--at) * 1lh);
+  z-index: -1;
+  height: calc(var(--lines) * 1lh);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .file-view__page {

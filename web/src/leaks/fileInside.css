@@ -1,0 +1,202 @@
+/* A file inside a row of a finding (BTN-2523). The room of six pieces and three tasks is there before they are read and
+   where there are fewer, so the text begins at one height in every row; it takes the rest of the window. Two classes in
+   a selector: `finding.css` comes later. */
+
+.finding__columns {
+  --piece: 27px;
+  --share: 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  gap: var(--space-24);
+  align-items: start;
+}
+
+.finding__columns > :first-child {
+  min-height: calc(1lh + 6 * var(--piece) + 2 * var(--space-6) + 28px);
+}
+
+.finding__columns .finding__entry {
+  display: flex;
+  align-items: center;
+  margin: 0 calc(-1 * var(--space-8));
+}
+
+.finding__columns :is(.finding__piece, .finding__grown, .finding__waits) {
+  height: var(--piece);
+  padding-block: 0;
+}
+
+.finding__columns .finding__piece {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) var(--share) 72px;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.finding__columns :is(.finding__piece, .finding__grown--go):hover {
+  background: var(--surface-muted);
+}
+
+.finding__columns .finding__piece[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.finding :is(.finding__piece--pick, .finding__grown--go):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* A record without a file keeps the button's place: the bars end alike. */
+.finding__leads {
+  flex: none;
+  width: 28px;
+}
+
+.finding__waits {
+  display: flex;
+  align-items: center;
+}
+
+.finding__waits > .skeleton__block {
+  flex: 1;
+  height: 12px;
+  border-radius: var(--radius-small);
+}
+
+.finding__grown {
+  display: grid;
+  grid-template-columns: 64px 72px minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: center;
+  margin: 0 calc(-1 * var(--space-8));
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-control);
+  color: inherit;
+  font-size: var(--text-13);
+  text-decoration: none;
+}
+
+.finding__grown > .icon {
+  color: var(--fg-muted);
+}
+
+.finding__added {
+  color: var(--lamp-done);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finding__what {
+  color: var(--fg-muted);
+}
+
+.finding__level > .finding__file {
+  display: flex;
+  flex: 1 0 200px;
+  height: 200px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* The lit lines are measured from it. */
+.finding__file > .file-view {
+  position: relative;
+}
+
+.finding__file .file-view__numbers {
+  background: var(--bg);
+}
+
+.finding__file > .file-view--markdown {
+  padding: var(--space-12) var(--space-16);
+}
+
+.finding__file > .file-view--markdown .markdown {
+  max-width: none;
+}
+
+.finding__spot {
+  margin: var(--space-4) calc(-1 * var(--space-8));
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Which lines are here of a file too long to come whole. */
+.finding__turn-lines {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.finding__turn-lines > span {
+  flex: 1;
+}
+
+.icon-button.finding__up {
+  flex: none;
+  margin-left: calc(-1 * var(--space-8));
+}
+
+@media (max-width: 1000px) {
+  .finding__columns {
+    --share: 32px;
+    gap: var(--space-16);
+  }
+
+  .finding__grown {
+    grid-template-columns: 56px 64px minmax(0, 1fr) 16px;
+    gap: var(--space-6);
+  }
+}
+
+/* A phone: the tasks under the pieces, each line a finger's height. */
+@media (max-width: 760px) {
+  .finding__columns {
+    --piece: 36px;
+    --share: 48px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .finding__columns .finding__entry,
+  .finding__columns .finding__grown {
+    margin: 0 -6px;
+  }
+
+  .finding__columns :is(.finding__piece, .finding__grown) {
+    padding-inline: 6px;
+  }
+
+  /* The tasks stand under these words: no room is kept for pieces that are not there. */
+  .finding__columns > .finding__part--whole {
+    min-height: 0;
+  }
+
+  .finding__level > .finding__file {
+    flex-basis: 320px;
+    height: 320px;
+  }
+
+  .finding__columns > .finding__grew {
+    min-height: calc(1lh + 3 * var(--piece) + var(--space-6));
+  }
+
+  .finding__leads,
+  .finding__leads > .icon-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .icon-button.finding__up {
+    width: 40px;
+    height: 40px;
+    margin-left: -10px;
+  }
+}
