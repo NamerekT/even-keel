@@ -34,7 +34,7 @@ fills it for ten findings, `UnusedModal.tsx` for "Connected but barely used" wit
 
 - **The rows** come from `itemsOf` (`items.ts`), the one place that knows what each finding shows: an `Item` is a line
   of the list, up to four cells of facts, blocks (`Block`: bars, a text, the work and wait strip, a note, the way to the
-  barely used ones) and its line of the prompt. A new block is a kind there and a case in `BlockView`. `totalOf` is how
+  barely used ones or to a file) and its line of the prompt. A new block is a kind there and a case in `BlockView`. `totalOf` is how
   many the finding counted; the server lists fifty at most (`TOP_ROWS`, `BIG_FILE_ROWS`), and the end of the list says
   how many more there are.
 - **Nothing moves when another row is picked.** The height is constant, both sides keep the room of a scrollbar, every
@@ -86,6 +86,42 @@ The page's own read holds no details of a session, so the page is as fast as bef
   marked for a moment; the start of a session opens it at its top (`ChatOf.at` →
   [`openAt`](../web/session-panel/panel.md#a-chat-opened-at-a-call-btn-2524)). A subagent's call or a cut transcript
   has no such line: the chat says so over the feed and stands at its end.
+
+### A file inside the window (BTN-2523)
+
+A big file, an instruction file, the settings of a hook and an instruction file of the session's start show the file
+itself: what it is made of, which tasks made it grow and its text, only to be read. Rereads do not: they are not over
+the norm, so the boundary below would refuse them.
+
+- **On the page** (`FileInside.tsx`, `useLeakFile.ts`). `Item.file` says what to ask; the file and its growth are two
+  reads that begin when the row opens, so a slow `git log` does not hold the text. The first six pieces show, the rest
+  behind "Show N smaller"; a press on one lights its lines and scrolls the text to them (`SourceView`'s `spot`, for a
+  laid out Markdown a run of its own). The room of six pieces and three tasks is always kept, so the text begins at one
+  height in every row; a phone keeps none for pieces that are not there.
+- **A file from a file.** A record of `MEMORY.md`, a file of the start and "Open the settings file" open in the row's
+  place with a way back. What a file covers stays mounted and hidden (`.finding__level`), so it comes back as it was.
+- **Who answers.** `GET /api/leaks/file` and `/api/leaks/growth` ask the machine the finding names, else each of the
+  project's in turn until one has the file (`leaksFile`, `src/service/leaks-file.ts`), by the service commands
+  `leaks.file` and `leaks.growth`. A file of the project is read from its branch, never the working copy; the user's
+  `CLAUDE.md`, the memory and the user's settings from the machine's disk.
+- **The boundary** (`placeOf`, `src/leaks/look.ts`). The page names a finding's file by its kind (`LeakFileAsk`), never
+  a path of the disk: a code file over the norm, the instruction files Claude reads, the two settings files, a memory
+  file the index links to, an instruction file the newest sessions began with (`startedFiles`). Anything else, a path
+  with `..` or a drive and a link out of the folder are refused. Settings go through `shownSettings`: without Even
+  Keel's guard, and `env`, `headers` and values named as a token, secret, password or API key are `***`.
+- **What it is made of** (`src/leaks/pieces.ts`), by the left edge of the lines, with no parser: the top-level
+  declarations of a code file, the methods of a class that holds most of it; the sections of Markdown by `#` and `##`;
+  the records of `MEMORY.md`. A language it does not know has no pieces, and the window says so over the whole file.
+- **Long and odd files.** One answer carries 256 K characters (`TEXT_CHARS`): a longer text goes by the lines around the
+  piece, with "Next lines" under it. Over 8 MB a file is not read; a binary one, a file gone and a link that leads out
+  are told in words.
+- **Why it grew** (`src/leaks/growth.ts`) — the branch over the last 30 days: the size now against the size then, and
+  the three tasks that added most, by the key in the commit's message (`prefixes`: the project's own and its former
+  ones), their titles from the tracker or else the commit's subject. A commit without a task shows as itself. A rename
+  is followed; a file split off another counts whole to the commit that made it. A file outside git says so: its growth
+  is not known, not zero.
+
+In `dev:fake` `?stats=many` has every way a read may end among its big files, and `?stats=silent` fails every read.
 
 ## Norms (`src/stats/leaks.ts`)
 
@@ -270,6 +306,9 @@ share of them below the norm `unusedShare`.
   ([above](#what-is-read-as-a-row-is-opened-btn-2524)); another finding or a missing name is 400.
 - `GET /api/leaks/inventory` with the same query → `LeaksInventory` ([above](#findings-without-tally-btn-2031));
   answers with stats off too, an unknown project is `chain.unknownProject`.
+- `GET /api/leaks/file?project=&machine=&kind=…&line=` → `LeakFile` and `GET /api/leaks/growth?project=&machine=&kind=…`
+  → `LeakGrowth` ([above](#a-file-inside-the-window-btn-2523)); the rest of the query is the `LeakFileAsk`. A query that
+  names no file is `leaks.badFile`, a machine that did not answer `leaks.fileSilent`.
 - Command `leaks/norms` `{ project, values: { <key>: number | null } }` — writes the project's own norms, `null`
   drops one back to the shared value (`SettingsControl.leakNorms`). No settings form writes them.
 - Command `leaks/apply` `{ project, items: [{ kind: 'mcp' | 'skill', name, action: 'off' | 'postpone' | 'keep' }] }`

@@ -42,6 +42,7 @@ import { fakeSteps } from './fakeSteps.js'
 import { fakeLeakInside } from './fakeLeakInside.js'
 import { fakeLeakNorms, fakeLeaks, fakeLeaksInventory, GONE, RAN } from './fakeLeaks.js'
 import { manyLeaks, manyLeaksInventory } from './fakeLeaksMany.js'
+import { fakeLeakFile, fakeLeakGrowth } from './fakeLeakFiles.js'
 import { fakeSecretLines, withAskedSecrets } from './fakeAskedSecrets.js'
 import { withConsents } from './fakeConsents.js'
 import { fakeCheckpoints, fakeHistory, fakePeriod, fakeSpend, fakeTask, fakeTokens } from './fakeStats.js'
@@ -1206,6 +1207,14 @@ export function createFakeSource(search: string): LiveSource {
       const key = current.state?.projectKeys[query.project] ?? query.project
       const inventory = fakeLeaksInventory(statsMode(), key, fakeLeakNorms(current.state, query.project), Object.keys(current.state?.machineNames ?? {}))
       return statsMode() === 'many' && inventory.state === 'ok' ? { ...inventory, data: manyLeaksInventory(inventory.data) } : inventory
+    },
+    leakFile: async (query, line) => {
+      await answer()
+      return fakeLeakFile(statsMode(), query, line)
+    },
+    leakGrowth: async (query) => {
+      await answer()
+      return fakeLeakGrowth(statsMode(), query, current.state?.projectKeys[query.project] ?? query.project)
     },
     statsCheckpoints: async () => {
       await answer()

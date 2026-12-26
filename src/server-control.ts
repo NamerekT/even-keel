@@ -45,6 +45,7 @@ import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules }
 import type { StatsSteps } from './stats/steps.js'
 import type { NotifyControl } from './notify/control.js'
 import type { ReportsControl } from './reports/control.js'
+import type { LeakFile, LeakFileQuery, LeakGrowth } from './leaks/file-model.js'
 import type { LeakApplyItem, LeakInside, LeakInsideQuery, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
@@ -606,8 +607,15 @@ export interface ServerDeps {
   usual?: (project: string, session: string, commands: string[]) => Promise<Record<string, number>>
   /** What each of a session feed's commands checks, `/api/project/checks` (BTN-1304); a command of no check is left out. */
   checks?: (project: string, commands: string[]) => Promise<Record<string, Check>>
-  /** The Leaks page's findings Even Keel counts itself, `/api/leaks/inventory` (BTN-2031); absent — 404. `null` — no such project. */
-  leaks?: { inventory(query: LeaksQuery): Promise<LeaksInventory | null> }
+  /**
+   * The Leaks page's findings Even Keel counts itself, `/api/leaks/inventory` (BTN-2031), a file of one of them around
+   * `line` and how it grew, `/api/leaks/file` and `/api/leaks/growth` (BTN-2523); absent — 404. `null` — no such project.
+   */
+  leaks?: {
+    inventory(query: LeaksQuery): Promise<LeaksInventory | null>
+    file(query: LeakFileQuery, line: number): Promise<LeakFile | null>
+    growth(query: LeakFileQuery): Promise<LeakGrowth | null>
+  }
   /** The page's "Notifications" group and the actions channels send back (BTN-123); absent — its commands do nothing. */
   notify?: NotifyControl
   /** The reports of a project's days and weeks (BTN-2430, `docs/reports.md`); absent — it has none. */

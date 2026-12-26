@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Browser, Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Capture } from './capture.js'
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { TabFrame, TabSink, TabVideo } from './live.js'
@@ -156,6 +157,21 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
     expect(await seen(viewer, last, 30)).toEqual({ size: [1908, 1656], colour: 'red' })
     expect(await seen(viewer, last, -30)).toEqual({ size: [1908, 1656], colour: 'red' })
+    channel.close()
+  })
+
+  it('gets the page back to its edges when Chromium lays it out at another size after the capture began', async () => {
+    const start = vi.spyOn(Capture.prototype, 'start')
+    const { channel, pieces } = await watch('/corners')
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    const [page] = start.mock.calls[0]!
+    start.mockRestore()
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setVisibleSize', { width: 900, height: 900 })
+    await quiet(pieces)
+    const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
+    expect(await seen(viewer, last, 30)).toEqual({ size: [2560, 1600], colour: 'red' })
+    expect(await seen(viewer, last, -30)).toEqual({ size: [2560, 1600], colour: 'red' })
     channel.close()
   })
 

@@ -14,19 +14,26 @@ export type KnownDeps = Pick<TaskControlDeps, 'configuredProject' | 'linkFor' | 
  * A former name of a task (BTN-1294) opens its card too, and is known with no call.
  */
 export async function knownTasks(deps: KnownDeps, tasks: readonly string[]): Promise<string[]> {
-  const found = new Set<string>()
+  const found = await knownTitles(deps, tasks)
+  return [...new Set(tasks)].filter((task) => found.has(task))
+}
+
+/** The same keys with the titles of their tasks (BTN-2523); a former name has none here. */
+export async function knownTitles(deps: KnownDeps, tasks: readonly string[]): Promise<Map<string, string | null>> {
+  const found = new Map<string, string | null>()
   const asked = new Map<string, { link: TrackerLink; ids: string[] }>()
   for (const task of new Set(tasks)) {
     if (!isTaskId(task)) continue
     const project = deps.configuredProject(task)
     if (project === undefined) {
-      if (((await deps.nowOf?.(task)) ?? null) !== null) found.add(task)
+      if (((await deps.nowOf?.(task)) ?? null) !== null) found.set(task, null)
       continue
     }
     const reader = deps.readerFor(project, task)
     if (deps.disabled?.(reader) !== undefined) continue
-    if (deps.readerTasks.get(reader)?.some((each) => each.id === task)) {
-      found.add(task)
+    const held = deps.readerTasks.get(reader)?.find((each) => each.id === task)
+    if (held !== undefined) {
+      found.set(task, held.title)
       continue
     }
     const group = asked.get(reader)
@@ -41,11 +48,11 @@ export async function knownTasks(deps: KnownDeps, tasks: readonly string[]): Pro
     [...asked.values()].map(async ({ link, ids }) => {
       try {
         const wanted = new Set(ids)
-        for (const each of await link.page((tracker) => tracker.tasks(ids))) if (wanted.has(each.id)) found.add(each.id)
+        for (const each of await link.page((tracker) => tracker.tasks(ids))) if (wanted.has(each.id)) found.set(each.id, each.title)
       } catch (error) {
         console.warn(`known tasks: ${link.name} did not answer for ${ids.length} keys: ${error instanceof Error ? error.message : String(error)}`)
       }
     }),
   )
-  return [...new Set(tasks)].filter((task) => found.has(task))
+  return found
 }

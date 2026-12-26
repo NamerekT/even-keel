@@ -189,11 +189,11 @@ export function fakeLeaksInventory(mode: string | null, key: string, norms: Leak
     ? files.filter((file) => file.reads > 0)
     : files.map((file) => ({ ...file, reads: null, tokens: null })).sort((a, b) => b.lines - a.lines)
   const startTokens = quiet ? 21_000 : 52_300
-  const part = (kind: StartPart['kind'], items: [string, number][]): StartPart => ({ kind, tokens: items.reduce((sum, [, tokens]) => sum + tokens, 0), items: items.map(([name, tokens]) => ({ name, tokens })) })
+  const part = (kind: StartPart['kind'], items: [string, number][]): StartPart => ({ kind, tokens: items.reduce((sum, [, tokens]) => sum + tokens, 0), items: items.map(([name, tokens]) => ({ name, tokens, ...(kind === 'instructions' && { opens: true as const }) })) })
   const parts = [
     part('mcp', [['docs-search', 6_200], ['tasks', 6_200], ['browser', 5_800], ['logbook', 2_400]]),
     part('tools', [['Bash', 3_900], ['Edit', 1_400], ['Read', 1_200], ['Grep', 900]]),
-    part('instructions', [['CLAUDE.md', 4_700], ['MEMORY.md', 3_500], ['~/.claude/CLAUDE.md', 1_200]]),
+    part('instructions', [['D:\\projects\\shop\\CLAUDE.md', 4_700], ['C:\\Users\\john\\.claude\\projects\\D--projects-shop\\memory\\MEMORY.md', 3_500], ['C:\\Users\\john\\.claude\\CLAUDE.md', 1_200]]),
     { kind: 'system', tokens: 6_100, items: [] },
     part('skills', [['video-planner', 1_100], ['tasks:task', 900], ['coding', 600], ['release', 400]]),
   ] as StartPart[]

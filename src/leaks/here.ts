@@ -5,10 +5,11 @@ import { stripSettingsGuard } from '../account/settingsGuardStrip.js'
 import { INSTRUCTION_FILES, instructionsFor, type InstructionFile } from '../agent/projectRules.js'
 import { CLAUDE } from '../claude/name.js'
 import type { Git } from '../git/types.js'
-import type { BigFileHere, HookHere, HookLevel, InstructionHere, LeaksHere, StartHere } from '../stats/leaks.js'
+import type { BigFileHere, HookHere, HookLevel, InstructionHere, LeaksHere, StartHere, StartItem } from '../stats/leaks.js'
 import { readProjectSettings } from '../tools/projectSettings.js'
 import { folderFiles, headLines, projectTranscripts } from '../tools/panel.js'
 import { EXCEPTION_ATTRIBUTES, isCodeFile, parseExceptions, parseLineCounts, sectionsOf } from './files.js'
+import { startPlace } from './look.js'
 import { startOf } from './start.js'
 
 type Json = Record<string, unknown>
@@ -34,7 +35,7 @@ export interface HerePlaces {
 
 /** What this machine tells of the project for the Leaks page (BTN-2031, `leaks.here`). */
 export async function readLeaksHere(places: HerePlaces): Promise<LeaksHere> {
-  const [instructions, hooks, start, bigFiles] = await Promise.all([readInstructions(places), readHooks(places), readStart(places.homes, places.repo), readBigFiles(places)])
+  const [instructions, hooks, start, bigFiles] = await Promise.all([readInstructions(places), readHooks(places), readStart(places), readBigFiles(places)])
   return { instructions, hooks, start, bigFiles }
 }
 
@@ -91,12 +92,26 @@ export function hooksOf(settings: Json | undefined, level: HookLevel): HookHere[
   )
 }
 
-async function readStart(homes: string[], repo: string): Promise<StartHere | null> {
+/** The starts of the last touched sessions, the newest first. */
+async function readStarts(homes: string[], repo: string): Promise<StartHere[]> {
   const recent = projectTranscripts(homes, repo)
     .sort((a, b) => b.at - a.at)
     .slice(0, RECENT)
   const starts = (await Promise.all(recent.map(async ({ file }) => startOf(await headLines(file).catch(() => []))))).filter((each) => each !== null)
-  return starts.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null
+  return starts.sort((a, b) => b.at.localeCompare(a.at))
+}
+
+async function readStart(places: HerePlaces): Promise<StartHere | null> {
+  const newest = (await readStarts(places.homes, places.repo))[0]
+  if (newest === undefined) return null
+  const opening = (item: StartItem): StartItem => (startPlace(places, item.name) === null ? item : { ...item, opens: true })
+  return { ...newest, parts: newest.parts.map((part) => (part.kind === 'instructions' ? { ...part, items: part.items.map(opening) } : part)) }
+}
+
+/** The instruction files the last sessions began with, by their paths there: what the window of the start may open. */
+export async function startedFiles({ homes, repo }: Pick<HerePlaces, 'homes' | 'repo'>): Promise<string[]> {
+  const starts = await readStarts(homes, repo)
+  return [...new Set(starts.flatMap((start) => start.parts.flatMap((part) => (part.kind === 'instructions' ? part.items.map((item) => item.name) : []))))]
 }
 
 async function readBigFiles({ git, repo, branch, plain, fileLines }: HerePlaces): Promise<BigFileHere[]> {

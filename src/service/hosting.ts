@@ -31,6 +31,7 @@ import { cloner, remoteReader, restorer, runRemoteGit } from '../git/remote-run.
 import { projectGitCredentials } from './git-credentials.js'
 import { stepJobs } from '../jobs/runner.js'
 import { trustInJob } from '../claude/trust.js'
+import { leaksFile, leaksGrowth, type LeaksFileDeps } from './leaks-file.js'
 import { leaksInventory } from './leaks-inventory.js'
 import { askedSecretsControl, secretUsed } from './secret-requests.js'
 import { useSecret } from '../secret-requests/use.js'
@@ -80,6 +81,7 @@ import { readFolderRules } from '../tools/ruleFiles.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { hulyClient } from '../huly/client.js'
 import { taskControl } from '../tracker/control.js'
+import { knownTitles, type KnownDeps } from '../tracker/known.js'
 import { runsAsService } from '../updates/control.js'
 import type { ServiceContext } from '../service.js'
 import { placesOf, projectOfSession, type PlacesDeps } from './places.js'
@@ -420,6 +422,24 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     now: () => Date.now(),
   })
   const dictation = new Dictation(() => ctx.db)
+  const knownDeps: KnownDeps = {
+    nowOf: (task) => ctx.formerNames.nowOf(task),
+    configuredProject: ctx.configuredProject, linkFor: ctx.linkFor, disabled: (reader) => disabledNotice(ctx.profiles.disabledFor(reader)), readerFor: ctx.readerFor, readerTasks: ctx.readerTasks,
+  }
+  const leakFiles: LeaksFileDeps = {
+    machines: (project) => ctx.machineLink.leaksMachines(project),
+    norms: (id) => {
+      const config = ctx.configStore.current
+      return config.keys[id] === undefined ? null : config.settings[id]?.leaks ?? config.stats.leaks
+    },
+    machineName: async (machine) => network.names()[machine] ?? machine,
+    prefixes: () => {
+      const readers = readersOf(ctx.configStore.current)
+      return [...new Set([...Object.keys(readers.projects).map((reader) => idPrefixOf(readers, reader)), ...ctx.formerNames.prefixes()])]
+    },
+    titles: (tasks) => knownTitles(knownDeps, tasks),
+    log: (line) => console.log(line),
+  }
   return createEvenKeelServer({
     cli: ctx.cliCopies,
     hulyClient,
@@ -887,8 +907,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       return home === undefined ? null : ctx.models.of(home)
     },
     tasks: taskControl({
-      nowOf: (task) => ctx.formerNames.nowOf(task),
-      configuredProject: ctx.configuredProject, linkFor: ctx.linkFor, disabled: (reader) => disabledNotice(ctx.profiles.disabledFor(reader)), rulesOf: ctx.rulesOf, readerFor: ctx.readerFor, refreshers: ctx.refreshers, readerTasks: ctx.readerTasks, refreshProject: ctx.refreshProject,
+      ...knownDeps,
+      rulesOf: ctx.rulesOf, refreshers: ctx.refreshers, refreshProject: ctx.refreshProject,
       live: (task) => holdsTask(ctx.machineLink.sessions.liveView(task)),
       pollReviews: (project) => ctx.dispatcher.pollReviews(project),
       setRun: (project, task, run) => ctx.setTaskRun(project, task, run),
@@ -933,14 +953,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     notify: ctx.notify.control,
     reports: ctx.reports.control,
     leaks: {
+      file: (query, line) => leaksFile(leakFiles, query, line),
+      growth: (query) => leaksGrowth(leakFiles, query),
       inventory: (query) =>
         leaksInventory(
           {
-            machines: (project) => ctx.machineLink.leaksMachines(project),
-            norms: (id) => {
-              const config = ctx.configStore.current
-              return config.keys[id] === undefined ? null : config.settings[id]?.leaks ?? config.stats.leaks
-            },
+            machines: leakFiles.machines,
+            norms: leakFiles.norms,
             reads: async (query, paths) => {
               const answer = await ctx.stats.fileReads(query, paths)
               return answer.state === 'ok' ? answer.data : null

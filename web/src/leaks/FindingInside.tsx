@@ -1,16 +1,18 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { LeaksQuery, LoadKind } from '../../../src/stats/leaks.js'
 import { t } from '../i18n/index.js'
 import { ReadFailure } from '../pages/ReadFailure.js'
 import { Fact, FactList } from '../ui/blocks.js'
-import { NextIcon } from '../ui/icons.js'
+import { NextIcon, PrevIcon } from '../ui/icons.js'
 import { LIST_PAGE } from '../ui/listPage.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { AnswerStart, LoopTexts } from './CallTexts.js'
+import { FileInside, readValue } from './FileInside.js'
 import { withInside } from './inside.js'
 import type { Block, Item, ItemFact, Piece } from './items.js'
 import { useLeakInside } from './keptRead.js'
 import { hasCard, TaskLink, type ChatOf } from './TaskLink.js'
+import { useLeakFile } from './useLeakFile.js'
 
 interface InsideProps {
   item: Item
@@ -27,11 +29,70 @@ interface InsideProps {
   children?: ReactNode
 }
 
-/** What is inside a row of a finding: its name and buttons, the cells of facts, then its blocks. */
-export function FindingInside({ item: row, query, project, back, taskTip = t.leaks.window.openCard, onChat, onUnused, children }: InsideProps) {
+/** A file opened over its row: where the row was scrolled to and the button that opened it get both back. */
+interface Step {
+  item: Item
+  top: number
+  from: Element | null
+}
+
+/**
+ * What is inside a row of a finding, or in its place a file the row leads to, with a way back. What a file covers stays
+ * mounted and hidden: it comes back as it was left, with nothing read again.
+ */
+export function FindingInside(props: InsideProps) {
+  const [steps, setSteps] = useState<Step[]>([])
+  const top = useRef<HTMLDivElement>(null)
+  const back = useRef<Step | null>(null)
+  const scroller = () => top.current?.parentElement ?? null
+
+  useLayoutEffect(() => {
+    const box = scroller()
+    if (box === null) return
+    const returned = back.current
+    back.current = null
+    if (returned !== null) {
+      box.scrollTop = returned.top
+      if (returned.from instanceof HTMLElement) returned.from.focus({ preventScroll: true })
+    } else if (steps.length > 0) {
+      box.scrollTop = 0
+      box.querySelector<HTMLElement>('.finding__level:not([hidden]) .finding__up')?.focus({ preventScroll: true })
+    }
+  }, [steps])
+
+  const open = (item: Item) => setSteps([...steps, { item, top: scroller()?.scrollTop ?? 0, from: document.activeElement }])
+  const goUp = () => {
+    back.current = steps.at(-1) ?? null
+    setSteps(steps.slice(0, -1))
+  }
+  const levels = [props.item, ...steps.map((step) => step.item)]
+  return levels.map((item, depth) => {
+    const label = depth === 0 ? '' : t.leaks.window.file.up(levels[depth - 1]!.name)
+    const over =
+      depth === 0
+        ? {}
+        : {
+            children: null,
+            back: (
+              <button type="button" className="icon-button finding__up" aria-label={label} title={label} onClick={goUp}>
+                <PrevIcon />
+              </button>
+            ),
+          }
+    return (
+      <div key={`${depth}|${item.key}`} ref={depth === 0 ? top : undefined} className="finding__level" hidden={depth < steps.length}>
+        <Inside {...props} {...over} item={item} onOpen={open} />
+      </div>
+    )
+  })
+}
+
+/** Its name and buttons, the cells of facts, its file, then its blocks. */
+function Inside({ item: row, query, project, back, taskTip = t.leaks.window.openCard, onChat, onUnused, onOpen, children }: InsideProps & { onOpen: (item: Item) => void }) {
   const { read, retry } = useLeakInside(row, query)
   const item = withInside(row, read)
-  const { of } = item
+  const { of, file } = item
+  const reads = useLeakFile(project, file)
   const { openSessions, openChat } = t.leaks.advice
   return (
     <>
@@ -54,12 +115,13 @@ export function FindingInside({ item: row, query, project, back, taskTip = t.lea
       </div>
       <FactList className="finding__facts">
         {item.facts.map((fact) => (
-          <FactCell key={fact.label} fact={fact} />
+          <FactCell key={fact.label} fact={fact.read === undefined || file === undefined ? fact : { ...fact, value: readValue(fact.read, file, reads) }} />
         ))}
       </FactList>
+      {file !== undefined && <FileInside item={file} project={project} reads={reads} onOpen={onOpen} />}
       {read.state === 'failed' && <ReadFailure error={read.error} onRetry={retry} />}
       {item.blocks.map((block, index) => (
-        <BlockView key={`${read.state}|${index}`} block={block} onChat={onChat} onUnused={onUnused} />
+        <BlockView key={`${read.state}|${index}`} block={block} onChat={onChat} onUnused={onUnused} onOpen={onOpen} />
       ))}
       {children}
     </>
@@ -85,7 +147,7 @@ function FactCell({ fact }: { fact: ItemFact }) {
   )
 }
 
-function BlockView({ block, onChat, onUnused }: { block: Block; onChat: (of: ChatOf) => void; onUnused: (load: LoadKind) => void }) {
+function BlockView({ block, onChat, onUnused, onOpen }: { block: Block; onChat: (of: ChatOf) => void; onUnused: (load: LoadKind) => void; onOpen: (item: Item) => void }) {
   switch (block.kind) {
     case 'split':
       return (
@@ -116,7 +178,14 @@ function BlockView({ block, onChat, onUnused }: { block: Block; onChat: (of: Cha
         </button>
       )
     case 'pieces':
-      return <Pieces block={block} onChat={onChat} />
+      return <Pieces block={block} onChat={onChat} onOpen={onOpen} />
+    case 'open':
+      return (
+        <button type="button" className="finding__go" onClick={() => onOpen(block.item)}>
+          <span className="finding__cut">{block.text}</span>
+          <NextIcon />
+        </button>
+      )
     case 'answer':
       return <AnswerStart title={block.title} call={block.call} />
     case 'loop':
@@ -124,12 +193,12 @@ function BlockView({ block, onChat, onUnused }: { block: Block; onChat: (of: Cha
   }
 }
 
-function Pieces({ block, onChat }: { block: Extract<Block, { kind: 'pieces' }>; onChat: (of: ChatOf) => void }) {
+function Pieces({ block, onChat, onOpen }: { block: Extract<Block, { kind: 'pieces' }>; onChat: (of: ChatOf) => void; onOpen: (item: Item) => void }) {
   const [shown, setShown] = useState(block.first)
   const { pieces } = block
   const rest = pieces === null ? 0 : pieces.length - shown
-  // In a list some rows of which open a chat, the others keep the arrow's room: the bars stand in one column.
-  const goes = pieces?.some((piece) => piece.chat !== undefined) === true
+  // In a list some rows of which open a chat or a file, the others keep the arrow's room: the bars stand in one column.
+  const goes = pieces?.some((piece) => piece.chat !== undefined || piece.opens !== undefined) === true
   return (
     <section className="finding__part">
       <h3 className="finding__label">{block.title}</h3>
@@ -137,7 +206,7 @@ function Pieces({ block, onChat }: { block: Extract<Block, { kind: 'pieces' }>; 
         {pieces === null ? (
           <Bones count={block.first} />
         ) : (
-          pieces.slice(0, shown).map((piece, index) => <PieceRow key={index} piece={piece} tone={block.tone} goes={goes} onChat={onChat} />)
+          pieces.slice(0, shown).map((piece, index) => <PieceRow key={index} piece={piece} tone={block.tone} goes={goes} onChat={onChat} onOpen={onOpen} />)
         )}
       </div>
       {rest > 0 && (
@@ -163,10 +232,10 @@ function Bones({ count }: { count: number }) {
   )
 }
 
-function PieceRow({ piece, tone, goes, onChat }: { piece: Piece; tone: 'wait' | undefined; goes: boolean; onChat: (of: ChatOf) => void }) {
+function PieceRow({ piece, tone, goes, onChat, onOpen }: { piece: Piece; tone: 'wait' | undefined; goes: boolean; onChat: (of: ChatOf) => void; onOpen: (item: Item) => void }) {
   const content = (
     <>
-      <span className="finding__cut" title={piece.name}>
+      <span className="finding__cut" title={piece.note === undefined ? piece.name : `${piece.name}\n${piece.note}`}>
         <span className={piece.code === true ? 'finding__code' : undefined}>{piece.name}</span>
         {piece.note !== undefined && <span className="finding__aside">{piece.note}</span>}
       </span>
@@ -176,7 +245,15 @@ function PieceRow({ piece, tone, goes, onChat }: { piece: Piece; tone: 'wait' | 
       <span className="finding__number">{piece.value}</span>
     </>
   )
-  const { chat } = piece
+  const { chat, opens } = piece
+  if (opens !== undefined) {
+    return (
+      <button type="button" className="finding__piece finding__piece--room finding__piece--go" aria-description={t.leaks.window.file.open(opens.name)} onClick={() => onOpen(opens)}>
+        {content}
+        <NextIcon />
+      </button>
+    )
+  }
   if (chat === undefined) return <div className={goes ? 'finding__piece finding__piece--room' : 'finding__piece'}>{content}</div>
   return (
     <button type="button" className="finding__piece finding__piece--room finding__piece--go" aria-description={piece.tip} onClick={() => onChat(chat)}>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefCallback } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import type { FileStart } from '../live/reads.js'
@@ -156,16 +156,28 @@ export function CutLine({ start, raw }: { start: FileStart; raw: boolean }) {
   return <div className="file-view__cut">{t.session.chat.file.cut(start.size === null ? null : t.card.attachment.size(start.size))}</div>
 }
 
+interface SourceProps {
+  text: string
+  kind: FileKind
+  box: Ref<HTMLElement>
+  /** The number of the text's first line. */
+  from?: number
+  /** The lines lit in it, by their numbers. */
+  spot?: { line: number; lines: number } | null
+  label?: string
+}
+
 /** The text as it is in the file: code by numbered lines that never wrap, a text and a log wrapped. */
-export function SourceView({ text, kind, box }: { text: string; kind: FileKind; box: RefCallback<HTMLElement> }) {
+export function SourceView({ text, kind, box, from = 1, spot = null, label }: SourceProps) {
   const shown = text.length > SHOWN_CHARS ? text.slice(0, SHOWN_CHARS) : text
   // Two columns of one text each: a row of its own for each of ten thousand lines takes the page a second.
-  const numbers = useMemo(() => shown.replace(/\n$/, '').split('\n').map((_, index) => index + 1).join('\n'), [shown])
-  if (kind === 'text') return <pre ref={box} className="file-view file-view--text" tabIndex={0}>{shown}</pre>
+  const numbers = useMemo(() => shown.replace(/\n$/, '').split('\n').map((_, index) => index + from).join('\n'), [shown, from])
+  if (kind === 'text') return <pre ref={box as Ref<HTMLPreElement>} className="file-view file-view--text" tabIndex={0}>{shown}</pre>
+  const lit = spot !== null && <span className="file-view__spot" style={{ '--at': spot.line - from, '--lines': spot.lines } as CSSProperties} />
   return (
-    <div ref={box} className="file-view file-view--code" tabIndex={0}>
-      <pre className="file-view__numbers" aria-hidden="true">{numbers}</pre>
-      <pre className="file-view__lines">{shown}</pre>
+    <div ref={box as Ref<HTMLDivElement>} className="file-view file-view--code" tabIndex={0} aria-label={label}>
+      <pre className="file-view__numbers" aria-hidden="true">{lit}{numbers}</pre>
+      <pre className="file-view__lines">{lit}{shown}</pre>
     </div>
   )
 }

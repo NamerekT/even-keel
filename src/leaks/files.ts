@@ -55,19 +55,24 @@ export function parseExceptions(out: string): Set<string> {
 }
 
 /**
- * The parts of a Markdown file by its headings `#` and `##`, each with its UTF-8 bytes, the biggest first. A `#` in a
- * code block is no heading; the text before the first heading is the part `''`.
+ * The parts of a Markdown file by its headings `#` and `##`, in their order, each with the line it begins at. A `#` in
+ * a code block is no heading; the text before the first heading is the part `''`.
  */
-export function sectionsOf(text: string, bytes: (text: string) => number): InstructionSection[] {
-  const parts: { title: string; lines: string[] }[] = [{ title: '', lines: [] }]
+export function headingParts(text: string): { title: string; line: number; lines: string[] }[] {
+  const parts: { title: string; line: number; lines: string[] }[] = [{ title: '', line: 1, lines: [] }]
   let fenced = false
-  for (const line of text.split('\n')) {
+  text.split('\n').forEach((line, at) => {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
     const heading = fenced ? null : /^#{1,2}\s+(.+?)\s*#*\s*$/.exec(line)
-    if (heading !== null) parts.push({ title: heading[1]!, lines: [] })
+    if (heading !== null) parts.push({ title: heading[1]!, line: at + 1, lines: [] })
     parts.at(-1)!.lines.push(line)
-  }
+  })
   return parts
+}
+
+/** `headingParts` with their UTF-8 bytes, the biggest first. */
+export function sectionsOf(text: string, bytes: (text: string) => number): InstructionSection[] {
+  return headingParts(text)
     .map((part) => ({ title: part.title, bytes: bytes(part.lines.join('\n')) }))
     .filter((part) => part.title !== '' || part.bytes > 0)
     .sort((a, b) => b.bytes - a.bytes)

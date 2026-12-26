@@ -83,19 +83,34 @@ describe('the rows of a finding', () => {
     expect(kinds(rows('start', null)[0]!)).toEqual(['pieces'])
   })
 
-  it('tells the sections of an instruction file, how far it is over the norm and where it is', () => {
+  it('leads from an instruction file of the start to that file on the machine of the start', () => {
+    const file = { name: 'D:\\home\\CLAUDE.md', tokens: 3_000, opens: true as const }
+    const start = { ...inventory().start!, parts: [{ kind: 'instructions' as const, tokens: 3_100, items: [file, { name: 'the date', tokens: 100 }] }] }
+    const [instructions] = rows('start', leaks(), inventory({ start }))
+    const [opens, date] = pieces(instructions!)
+    expect([opens!.name, opens!.note, instructions!.place]).toEqual(['CLAUDE.md', 'D:\\home', 'CLAUDE.md'])
+    expect(opens!.opens).toMatchObject({ name: 'CLAUDE.md', place: 'D:\\home', prompt: null, file: { machine: 'hub', ask: { kind: 'start', path: file.name } } })
+    expect(date!.opens).toBeUndefined()
+  })
+
+  it('tells the size of an instruction file, its sections and where it is, and what the file itself will tell', () => {
     const [big, small] = rows('instructions')
     expect([big!.name, big!.place, big!.value]).toEqual(['CLAUDE.md', "the project's", '18.9 KB'])
-    expect(factsOf(big!)).toEqual({ Size: '18.9 KB', 'Over the norm': '+5.9 KB', Sections: '2', Machine: 'every one' })
-    expect(pieces(big!).map((piece) => piece.name)).toEqual(['Traps', 'the text before the first heading'])
-    expect(factsOf(small!)).toMatchObject({ 'Over the norm': 'no', Sections: '—', Machine: 'Workstation' })
-    expect(kinds(small!)).toEqual(['note'])
+    expect(factsOf(big!)).toEqual({ Size: '18.9 KB', Sections: '2', 'In 30 days': '', Machine: 'every one' })
+    expect(big!.facts[2]!.read).toBe('grown')
+    expect(big!.file).toEqual({ machine: null, ask: { kind: 'instructions', level: 'project', name: 'CLAUDE.md' } })
+    expect(factsOf(small!)).toMatchObject({ Records: '', Machine: 'Workstation' })
+    expect(small!.file).toEqual({ machine: 'pc', ask: { kind: 'instructions', level: 'memory', name: 'MEMORY.md' } })
   })
 
   it('gives a hook its whole text, its count, its tools and its machine, and where it is set up', () => {
     const [lint] = rows('hooks')
     expect(factsOf(lint!)).toEqual({ Fired: '1420 times', 'Per firing':'≈640', 'On tools': 'Edit, Write', Machine: 'Workstation' })
-    expect(lint!.blocks).toMatchObject([{ kind: 'text', text: 'Three problems' }, { kind: 'text', text: 'node lint.mjs', code: true }])
+    expect(lint!.blocks).toMatchObject([
+      { kind: 'text', text: 'Three problems' },
+      { kind: 'text', text: 'node lint.mjs', code: true },
+      { kind: 'open', item: { name: '.claude/settings.json', file: { machine: null, ask: { kind: 'settings', level: 'project' }, command: 'node lint.mjs' } } },
+    ])
   })
 
   it('says a hook found in no settings may be a plugin’s, and puts those that added nothing apart, out of the prompt', () => {
@@ -111,10 +126,11 @@ describe('the rows of a finding', () => {
   it('names a big file by its name over its folder, with its reads only where stats tell them', () => {
     const [file] = rows('bigFiles')
     expect([file!.name, file!.place, file!.value]).toEqual(['Cart.tsx', 'src/cart', '1420 lines'])
-    expect(factsOf(file!)).toEqual({ Lines: '1420', 'Over the norm': '+620', Reads: '61', 'Read in all': '≈412k' })
+    expect(factsOf(file!)).toEqual({ Lines: '1420', Reads: '61', 'Read in all': '≈412k', 'In 30 days': '' })
+    expect(file!.file).toEqual({ machine: null, ask: { kind: 'code', path: 'src/cart/Cart.tsx' } })
     const untold = inventory({ bigFiles: { over: true, count: 1, tally: false, rows: [{ path: 'main.ts', lines: 900, reads: null, tokens: null }] } })
     const [alone] = rows('bigFiles', null, untold)
-    expect([alone!.name, alone!.place, Object.keys(factsOf(alone!))]).toEqual(['main.ts', '', ['Lines', 'Over the norm']])
+    expect([alone!.name, alone!.place, Object.keys(factsOf(alone!))]).toEqual(['main.ts', '', ['Lines', 'Over the norm', 'In 30 days']])
   })
 
   it('tells the reread file its part of all the rereads', () => {

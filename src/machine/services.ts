@@ -11,6 +11,7 @@ import type { AccountControl } from '../server-control.js'
 import type { RootsView } from '../link/roots.js'
 import type { HubBuild, MachineFollow } from '../link/view.js'
 import type { LogbookQuery } from '../logbook/feed.js'
+import type { LeakFile, LeakFileAsk, LeakGrowth } from '../leaks/file-model.js'
 import type { LeaksHere } from '../stats/leaks.js'
 import type { Notice } from '../notice/notice.js'
 import type { BranchShift } from '../projects/branch.js'
@@ -306,6 +307,13 @@ export interface MachineHistory {
 export interface MachineLeaks {
   /** `null` — the project has no folder on this machine. */
   here(project: string, fileLines: number): Promise<LeaksHere | null>
+  /**
+   * A file a finding named with what it is made of (BTN-2523), the text around `line` when it is too long to go whole;
+   * `fileLines` — the norm a big file is over. `null` — no folder here, or no finding could name such a file.
+   */
+  file(project: string, ask: LeakFileAsk, line: number, fileLines: number): Promise<LeakFile | null>
+  /** How that file grew and by which tasks, known by their `prefixes`. */
+  growth(project: string, ask: LeakFileAsk, prefixes: string[]): Promise<LeakGrowth | null>
 }
 
 /** The machine's own installation (BTN-1609): it comes to the hub's build through its update process. */
@@ -389,7 +397,7 @@ export const SERVICE_COMMANDS = {
   update: ['follow'],
   roots: ['setMain', 'remove'],
   history: ['task'],
-  leaks: ['here'],
+  leaks: ['here', 'file', 'growth'],
   browser: ['signOut', 'watch', 'consent', 'download', 'show', 'openTab', 'closeTab', 'install', 'warm', 'moveTab', 'tunnel'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 

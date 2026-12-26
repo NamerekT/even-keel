@@ -15,7 +15,9 @@ import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder 
 import { initFolder, readFolder } from '../machine/folder-read.js'
 import { REAL_FOLDERS } from '../projects/folder.js'
 import { taskSessionsHere } from '../machine/scope.js'
-import { readLeaksHere } from '../leaks/here.js'
+import { readLeakGrowth } from '../leaks/growth.js'
+import { readLeaksHere, startedFiles } from '../leaks/here.js'
+import { readLeakFile, type LookPlaces } from '../leaks/look.js'
 import { stopCommand } from '../claude/command-stop.js'
 import { CLAUDE } from '../claude/name.js'
 import { Steps } from '../diagnostics/steps.js'
@@ -114,6 +116,20 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
   /** The feed the page shows, whose files it asks for by their lines: the sessions this one is a copy of come first (EKR-243). */
   const shownFeed = (sessionId: string) =>
     ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0, mailOf(sessionId), { earlier: true }))
+  /** Where the Leaks page's files of a project are here; `null` — no folder of it. */
+  const leakPlaces = (project: string): LookPlaces | null => {
+    const config = ctx.configStore.current
+    const repo = config.projects[project]
+    if (repo === undefined) return null
+    return {
+      repo,
+      branch: ctx.branchOf(project),
+      git: deps.git ?? runGit,
+      globalDir: ctx.homes.global.dir,
+      homes: ctx.homes.list().filter((home) => home.agent === CLAUDE).map((home) => home.dir),
+      plain: isPlain(config, project),
+    }
+  }
   return {
     account: ctx.account,
     transcript: {
@@ -257,18 +273,16 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
     },
     leaks: {
       here: async (project, fileLines) => {
-        const config = ctx.configStore.current
-        const repo = config.projects[project]
-        if (repo === undefined) return null
-        return readLeaksHere({
-          repo,
-          branch: ctx.branchOf(project),
-          git: deps.git ?? runGit,
-          globalDir: ctx.homes.global.dir,
-          homes: ctx.homes.list().filter((home) => home.agent === CLAUDE).map((home) => home.dir),
-          plain: isPlain(config, project),
-          fileLines,
-        })
+        const places = leakPlaces(project)
+        return places === null ? null : readLeaksHere({ ...places, fileLines })
+      },
+      file: async (project, ask, line, fileLines) => {
+        const places = leakPlaces(project)
+        return places === null ? null : readLeakFile(places, ask, line, fileLines, () => startedFiles(places))
+      },
+      growth: async (project, ask, prefixes) => {
+        const places = leakPlaces(project)
+        return places === null ? null : readLeakGrowth(places, ask, prefixes, () => startedFiles(places))
       },
     },
     browser: {
