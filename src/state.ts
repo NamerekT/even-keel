@@ -66,6 +66,18 @@ export interface StrandedTask {
   unlaunched?: true
 }
 
+/** A project's chats and its last movement, for the rail (`projectPulses`). Moments are to the minute. */
+export interface ProjectPulse {
+  /** The chats waiting for the user. */
+  waiting: number
+  /** The chats with an answer the user has not opened. */
+  unread: number
+  /** The last word of its chats, archived ones too; absent — it never had one. */
+  chatAt?: string
+  /** The latest of its launches and its chats' last word. */
+  movedAt: string
+}
+
 /** What keep-warm did for a waiting session (`src/sessions/keepwarm.ts`): its last ping that read the cache and their count. */
 export interface KeptWarm {
   at: string
@@ -537,6 +549,11 @@ export interface EvenKeelState {
    * machine: the hub's copy holds them all. Absent — an older service.
    */
   configConflicts?: ConfigConflictView[]
+  /**
+   * What the rail says of each project's chats and when anything last moved there (BTN-2528), so no tab reads the chats
+   * of every project; a project with no chat and no launch ever is left out. Absent — an older service.
+   */
+  pulse?: Record<string, ProjectPulse>
   /**
    * The page's "Got it" marks (BTN-759): a banner's id and the stamp of what it said when closed; it comes back once
    * the stamp changes. Kept in `service_state`, so every device sees them.

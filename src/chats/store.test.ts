@@ -234,6 +234,24 @@ describe('the chat store', { timeout: 120_000 }, () => {
     }
   })
 
+  it('dates the archive of each project by its last word, over a reopening too (BTN-2528)', async () => {
+    const db = await openDatabase(undefined)
+    try {
+      const kept = writes()
+      const store = await ChatStore.open({ db, writes: kept })
+      store.put(chat('chat-000000000001', { lastAt: '2026-11-20T10:00:00.000Z', archivedAt: '2026-11-21T10:00:00.000Z' }))
+      store.put(chat('chat-000000000002', { lastAt: '2026-11-19T10:00:00.000Z', archivedAt: '2026-11-21T11:00:00.000Z' }))
+      store.put(chat('chat-000000000003', { project: 'other', lastAt: '2026-11-22T10:00:00.000Z' }))
+      await kept.settled()
+      for (const read of [store, await ChatStore.open({ db, writes: writes() })]) {
+        expect(read.archivedAt(ABC)).toBe('2026-11-20T10:00:00.000Z')
+        expect(read.archivedAt('other')).toBeNull()
+      }
+    } finally {
+      await db.close()
+    }
+  })
+
   it("hands a machine its active chats' sessions, none archived or of another machine (BTN-1772)", async () => {
     const db = await openDatabase(undefined)
     try {

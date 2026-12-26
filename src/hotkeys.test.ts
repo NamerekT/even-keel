@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comboText, defaultHotkeys, hotkeyBindingsOf, parseCombo, resolvedHotkeys } from './hotkeys.js'
+import { comboText, defaultHotkeys, hotkeyBindingsOf, parseCombo, PROJECT_ACTIONS, resolvedHotkeys } from './hotkeys.js'
 
 describe('parseCombo', () => {
   it('reads modifiers in their order and one key', () => {
@@ -39,8 +39,14 @@ describe('hotkeyBindingsOf', () => {
 })
 
 it('a browser without its own layout gets the defaults', () => {
-  expect(resolvedHotkeys(undefined, false)).toEqual({ chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', dictate: 'Mod+M', search: 'Mod+Period' })
+  expect(resolvedHotkeys(undefined, false)).toMatchObject({ chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', dictate: 'Mod+M', search: 'Mod+Period' })
   expect(resolvedHotkeys({ chainRun: 'F9' }, false)).toEqual({ ...defaultHotkeys(false), chainRun: 'F9' })
+})
+
+it('the projects are opened by Alt with their place, no project by Alt+0', () => {
+  const layout = defaultHotkeys(false)
+  expect(PROJECT_ACTIONS.map((action) => layout[action])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((place) => `Alt+${place}`))
+  expect(layout.noProject).toBe('Alt+0')
 })
 
 it('the microphone is on Control on a Mac too, where Cmd+M folds the window', () => {

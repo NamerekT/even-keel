@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import type { EvenKeelState } from '../../../src/state.js'
 import { liveActions, type LiveActions } from './actions.js'
 import { activity } from './activity.js'
@@ -24,6 +24,12 @@ export function useLive(): LiveSnapshot & LiveActions {
 export function useLivePart<T>(select: (state: EvenKeelState | null) => T): T {
   const { source, subscribe } = useSource()
   return useSyncExternalStore(subscribe, () => select(source.snapshot().state))
+}
+
+/** The source's actions alone: the component is not drawn by the state's changes. */
+export function useActions(): LiveActions {
+  const { source } = useSource()
+  return useMemo(() => liveActions(source, activity), [source])
 }
 
 function useSource() {

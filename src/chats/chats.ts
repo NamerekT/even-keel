@@ -181,6 +181,11 @@ export class ProjectChats {
     return sortActive(this.deps.store.active(project).map((chat) => this.cardOf(chat)))
   }
 
+  /** The last word of the project's archived chats; `null` — none. */
+  archivedAt(project: string): string | null {
+    return this.deps.store.archivedAt(project)
+  }
+
   /** The active chats of every project as the event log names them (BTN-2056). */
   refs(): ChatRef[] {
     return this.deps.store.active().map(chatRefOf)

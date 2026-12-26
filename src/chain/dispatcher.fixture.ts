@@ -171,6 +171,7 @@ export function fakeMachines(
 }
 
 export function setup(options: SetupOptions = {}) {
+  let projects = options.projects ?? ['ABC', 'XYZ', 'DEF']
   const busy = options.busy ?? new Set<string>()
   const shell = options.shell ?? new Set<string>()
   const waiting = options.waiting ?? new Set<string>()
@@ -303,7 +304,8 @@ export function setup(options: SetupOptions = {}) {
       ...(options.forward !== undefined && { forward: options.forward }),
       ...options.main,
     },
-    projects: () => options.projects ?? ['ABC', 'XYZ', 'DEF'],
+    projects: () => projects,
+    saveProjectOrder: (order) => { projects = order },
     parallel: () => capacity.parallel,
     fillsMilestone: () => options.fillMilestone ?? false,
     landingHold: () => options.landingHold ?? true,
@@ -347,6 +349,7 @@ export function setup(options: SetupOptions = {}) {
   })
   return {
     dispatcher,
+    projectOrder: () => projects,
     launched,
     fixes,
     carries,

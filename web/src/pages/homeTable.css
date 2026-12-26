@@ -335,7 +335,7 @@
 
 /* Narrow: each row is a small card — the project and its chip, the task, then the bar and the launches side by side.
    The width is the least the six columns and their gaps fit in: below it the rows ran past the page's edge. */
-@media (max-width: 1140px) {
+:where([data-under~='1140']) {
   .ptable {
     grid-template-columns: minmax(0, 1fr);
   }

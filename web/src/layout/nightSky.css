@@ -75,15 +75,9 @@
   background-color: var(--night-glass);
 }
 
-/* The work block's blur is on its anchor: a filter on the block would make it hold, and by its overflow clip, its queue panel. */
-.header--night .hblock:not(.work-block),
-.header--night .work-anchor,
+.header--night .hblock,
 .header--night .system-toggle:not(:hover, [aria-expanded='true']) {
   backdrop-filter: blur(5px);
-}
-
-.header--night .work-anchor {
-  border-radius: var(--radius-control);
 }
 
 /* The strip stays night in the light theme too: the header's content takes the dark tokens (the same in the dark

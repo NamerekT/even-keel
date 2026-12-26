@@ -1,4 +1,5 @@
 import { fail } from '../notice/notice.js'
+import { byProjectOrder, mergeOrder } from '../projects/order.js'
 import type { Task } from '../tracker/model.js'
 import type { MainCarry } from './carry.js'
 import { isCarryName, isFixName } from './fix.js'
@@ -76,11 +77,12 @@ export class Arrangement {
     this.host.changed()
   }
 
+  /** A new order of the projects, whole or of some of them: these take the places they held (BTN-2528). The queue keeps to it. */
   requeue(order: string[]): void {
-    const queue = this.state.queue
-    const same = order.length === queue.length && new Set(order).size === order.length && order.every((key) => queue.includes(key))
-    if (!same) throw fail('chain.queueChanged', { queue: [...queue] })
-    this.state.queue = [...order]
+    if (new Set(order).size !== order.length) throw fail('request.projectList', {})
+    for (const project of order) this.host.requireProject(project)
+    this.deps.saveProjectOrder?.(mergeOrder(this.deps.projects(), order))
+    this.state.queue = byProjectOrder(this.state.queue, this.deps.projects())
     this.host.changed()
   }
 

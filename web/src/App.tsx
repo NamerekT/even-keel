@@ -7,6 +7,7 @@ import { ActivityBar } from './layout/ActivityBar.js'
 import { PageTop } from './layout/PageTop.js'
 import { BasementSlot } from './layout/Basement.js'
 import { AppHeader } from './layout/AppHeader.js'
+import { Rail } from './rail/Rail.js'
 import { LoginDialog } from './layout/LoginDialog.js'
 import { MachineLoginDialog } from './layout/MachineSignIns.js'
 import { AddMachineDialog } from './layout/AddMachineDialog.js'
@@ -107,6 +108,7 @@ export function App() {
       <PageTop />
       <ActivityBar />
       <AppHeader />
+      <Rail />
       {state !== null && <MachinePanel state={state} />}
       {state !== null && <SearchBar state={state} />}
       <main className="content">

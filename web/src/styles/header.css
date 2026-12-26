@@ -377,7 +377,7 @@
 .queue {
   position: absolute;
   top: calc(100% + 6px);
-  right: max(var(--gutter), calc((100% - var(--column)) / 2));
+  right: max(var(--gutter), calc((100% - var(--rail) - var(--column)) / 2));
   z-index: 20;
   display: flex;
   flex-direction: column;

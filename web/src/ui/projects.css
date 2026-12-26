@@ -156,7 +156,7 @@
   border-top: 1px solid var(--border);
 }
 
-@media (max-width: 900px) {
+:where([data-under~='900']) {
   .projects {
     position: static;
     padding: 0;

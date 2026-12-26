@@ -462,7 +462,8 @@
   display: none;
 }
 
-@media (min-width: 1200px) {
+/* The page is wide by its own room, not the window's (`rail/railRoom.ts`). */
+:where([data-room='wide']) {
   .project {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(400px, 30%, 600px);
@@ -494,6 +495,7 @@
 
 /* One strip with dividers, flat at the bottom: it stands on the card under it. */
 .side-tabs {
+  container: side-tabs / inline-size;
   display: flex;
   height: var(--side-tabs);
   border: 1px solid var(--border);
@@ -520,6 +522,20 @@
   transition:
     background-color var(--motion-fast),
     color var(--motion-fast);
+}
+
+/* The column at its narrowest: every name still whole. */
+@container side-tabs (max-width: 460px) {
+  .side-tab.side-tab--wide {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: var(--text-14);
+  }
+
+  .side-tab {
+    gap: 6px;
+    padding: 0 10px;
+  }
 }
 
 .side-tab + .side-tab {

@@ -474,8 +474,10 @@ export interface DispatcherDeps {
   recordClosed?: (project: string, task: string, outcome: FinishOutcome | 'away') => void
   /** Writes an entry of the event log: the chain that ran out of tasks (BTN-123); absent — none written. */
   event?: (draft: EventDraft) => void
-  /** The projects of the config as it is now. */
+  /** The projects of the config as it is now, in the person's order (`src/projects/order.ts`): the queue keeps to it. */
   projects: () => string[]
+  /** Keeps a new order of the projects; `projects` answers in it at once. */
+  saveProjectOrder?: (order: string[]) => void
   /** How many chains run at once; the rest wait in the queue. With `machines` — the own machine's capacity. */
   parallel: () => number
   /** The machines tasks go to (BTN-993); absent — the own machine alone, `parallel` its capacity, every project one lane. */

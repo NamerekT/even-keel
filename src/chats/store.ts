@@ -89,7 +89,13 @@ export class ChatStore {
   private readonly chats = new Map<string, ChatRecord>()
   private readonly choices = new Map<string, ChatChoice>()
 
-  private constructor(private readonly deps: ChatStoreDeps, rows: ChatRecord[], choices: Array<[string, ChatChoice]>) {
+  private constructor(
+    private readonly deps: ChatStoreDeps,
+    rows: ChatRecord[],
+    choices: Array<[string, ChatChoice]>,
+    /** By project, the last word of its archived chats: kept in memory, every build of the page's state reads it. */
+    private readonly archivedLast: Map<string, string>,
+  ) {
     for (const row of rows) this.chats.set(row.id, row)
     for (const [project, choice] of choices) this.choices.set(project, choice)
   }
@@ -99,6 +105,7 @@ export class ChatStore {
     const choices = await deps.db.query<{ project_id: string; account: string; model: string | null; effort: string | null; packages: string | null; machine_id: string | null }>(
       'select project_id, account, model, effort, packages, machine_id from chat_choices',
     )
+    const archived = await deps.db.query<{ project_id: string; last_at: string }>('select project_id, max(last_at) as last_at from chats where archived_at is not null group by project_id')
     return new ChatStore(deps, rows.map(recordOf), choices.rows.map((row) => {
       const packages = packagesOf(row.packages)
       return [row.project_id, {
@@ -108,12 +115,17 @@ export class ChatStore {
         ...(Object.keys(packages).length > 0 && { packages }),
         ...(row.machine_id !== null && { machine: row.machine_id }),
       }]
-    }))
+    }), new Map(archived.rows.map((row) => [row.project_id, iso(row.last_at)!])))
   }
 
   /** The active chats, of one project or of all. */
   active(project?: string): ChatRecord[] {
     return [...this.chats.values()].filter((chat) => project === undefined || chat.project === project)
+  }
+
+  /** The last word of the project's archived chats; `null` — it has none. */
+  archivedAt(project: string): string | null {
+    return this.archivedLast.get(project) ?? null
   }
 
   get(id: string): ChatRecord | undefined {
@@ -132,7 +144,11 @@ export class ChatStore {
   /** Keeps the chat as it is now; an archived one leaves memory. */
   put(chat: ChatRecord): void {
     if (chat.archivedAt === null) this.chats.set(chat.id, chat)
-    else this.chats.delete(chat.id)
+    else {
+      this.chats.delete(chat.id)
+      const last = this.archivedLast.get(chat.project)
+      if (last === undefined || chat.lastAt > last) this.archivedLast.set(chat.project, chat.lastAt)
+    }
     this.deps.writes.add(`the chat ${chat.id}`, this.deps.db.query(
       `insert into chats (${COLUMNS}) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        on conflict (id) do update set title = excluded.title, name = excluded.name, first = excluded.first, said = excluded.said, last = excluded.last,

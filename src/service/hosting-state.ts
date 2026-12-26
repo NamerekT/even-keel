@@ -7,6 +7,7 @@ import { archivePage } from '../chain/archive-pages.js'
 import { outsideArchivePage, outsideTasks } from '../chain/outside.js'
 import { fixEpisodes, launchDays, taskSessions, type TaskSession } from '../chain/launches.js'
 import { spentLimit } from '../chain/limitNotice.js'
+import { projectPulses } from '../chats/pulse.js'
 import { ciViews } from '../ci/wiring.js'
 import { idPrefixOf, projectLabels, readerIds, runSettings } from '../config.js'
 import { machinesPortOf } from '../link/address.js'
@@ -22,6 +23,7 @@ import { lostNotice } from '../storage/postgres-read.js'
 import { isOpen, type Task } from '../tracker/model.js'
 import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
+import { orderProjects } from '../projects/order.js'
 import type { SessionReads } from '../machine/page.js'
 import { placeOf } from '../machine/choice.js'
 import { pinnable, pinWaits, projectMachines } from '../machine/pins.js'
@@ -68,7 +70,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     startedAt: ctx.startedAt,
     ...(ctx.machineLink.hubCommit !== null && { hubCommit: ctx.machineLink.hubCommit }),
     platform: process.platform,
-    projects: Object.keys(ctx.configStore.current.projects),
+    projects: orderProjects(ctx.projectOrder, Object.keys(ctx.configStore.current.projects)),
     projectKeys: ctx.configStore.current.keys,
     projectLabels: projectLabels(ctx.configStore.current),
     taskPrefixes: Object.fromEntries(Object.keys(ctx.configStore.current.keys).map((project) => [project, idPrefixOf(ctx.configStore.current, project)])),
@@ -182,6 +184,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     stateDb: ctx.stateDb.link === undefined ? 'local' : 'server',
     memoryMirror: ctx.memory.mirrorView(),
     configConflicts: ctx.memory.configConflicts((id) => ctx.machineLink.network.names()[id]),
+    pulse: part('pulse', () => projectPulses(projects, ctx.projectChats.list(), (project) => ctx.projectChats.archivedAt(project), ctx.launches)),
     noticesDismissed: ctx.dismissedNotices,
     hotkeys: ctx.browserHotkeys,
     leakChoices: Object.fromEntries(Object.keys(ctx.configStore.current.projects).flatMap((project) => {

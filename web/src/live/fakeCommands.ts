@@ -5,6 +5,7 @@ import { isOwnName } from '../../../src/chain/fix.js'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
 import { launchDays } from '../../../src/chain/launches.js'
 import { checkOrder, jumpsAhead } from '../../../src/chain/order.js'
+import { byProjectOrder, mergeOrder } from '../../../src/projects/order.js'
 import type { EvenKeelState, ProjectTask, SessionView } from '../../../src/state.js'
 import { accountCommand, withAccount } from './fakeAccounts.js'
 import { fakeUpdatesCommand } from './fakeUpdates.js'
@@ -197,11 +198,8 @@ export function startChain(state: EvenKeelState, project: string, launches: Laun
 }
 
 function requeue(state: EvenKeelState, order: string[]): EvenKeelState {
-  const queue = state.chain.queue
-  if (order.length !== queue.length || !order.every((key) => queue.includes(key))) {
-    throw fail('chain.queueChanged', { queue })
-  }
-  return { ...state, chain: { ...state.chain, queue: [...order] } }
+  const projects = mergeOrder(state.projects, order)
+  return { ...state, projects, chain: { ...state.chain, queue: byProjectOrder(state.chain.queue, projects) } }
 }
 
 function reorder(state: EvenKeelState, project: string, order: string[]): EvenKeelState {

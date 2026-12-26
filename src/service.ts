@@ -177,6 +177,8 @@ const context = {
   set dismissedUpdate(value: typeof dismissedUpdate) { dismissedUpdate = value },
   get dismissedNotices() { return dismissedNotices },
   set dismissedNotices(value: typeof dismissedNotices) { dismissedNotices = value },
+  get projectOrder() { return projectOrder },
+  set projectOrder(value: typeof projectOrder) { projectOrder = value },
   get browserHotkeys() { return browserHotkeys },
   set browserHotkeys(value: typeof browserHotkeys) { browserHotkeys = value },
   get dispatcher() { return dispatcher },
@@ -400,6 +402,8 @@ for (const method of ['log', 'warn', 'error'] as const) {
 let dismissedUpdate = (await stateValue(db, 'updates.dismissed')) as string | null | undefined
 /** The page's "Got it" marks (BTN-759): state, not a setting. */
 let dismissedNotices = ((await stateValue(db, 'notices.dismissed')) as Record<string, string> | undefined) ?? {}
+/** The person's order of the projects (BTN-2528), by id: read through `orderProjects`. */
+let projectOrder = ((await stateValue(db, 'projects.order')) as string[] | undefined) ?? []
 /** The page's hotkeys of each browser (BTN-880), held in memory and written behind. */
 let browserHotkeys = await loadBrowserHotkeys(db)
 const intakeEntries = ((await stateValue(db, 'intake')) as IntakeEntry[] | undefined) ?? []

@@ -9,7 +9,7 @@ import { useNow } from '../layout/useNow.js'
 import { useMachineFilter } from '../layout/MachineFilter.js'
 import { machineBacklog, machineChain, severalMachines } from '../machineView.js'
 import { isNarrow, useNarrow } from '../layout/useNarrow.js'
-import { useWide } from '../layout/useWide.js'
+import { useWide } from '../rail/railRoom.js'
 import { useCommand } from '../live/useCommand.js'
 import {
   activeChain,

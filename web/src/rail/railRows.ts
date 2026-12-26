@@ -1,0 +1,156 @@
+import type { ActiveChainView, EvenKeelState } from '../../../src/state.js'
+import { say } from '../i18n/index.js'
+import { lanesOf } from '../lanes.js'
+import { foldLanes } from '../pages/homeRows.js'
+import { offProfile } from '../pages/profileOff.js'
+import { unreadWhy } from '../pages/trackerDown.js'
+import { type BlockLamp, cardTask, chainStatus, projectLabel, projectName, projectSlot } from '../state.js'
+import { type ChainWait, chainWaits, waitHasFix } from '../waits.js'
+
+/** `ready` — it stands with tasks to start, `none` — nothing to start, `queued` — its place in the queue stands instead. */
+export type RailLamp = BlockLamp | 'ready' | 'none' | 'queued'
+
+/** The one word after the task's key. */
+export type TaskNote = { kind: 'question' } | { kind: 'paused' } | { kind: 'limit'; until: string | null } | { kind: 'wait'; wait: ChainWait }
+
+/** What a row says under the project's name. */
+export type RailLine =
+  | { kind: 'task'; task: string; title: string | null; rest: string[]; note: TaskNote | null }
+  | { kind: 'wait'; wait: ChainWait }
+  | { kind: 'queued'; place: number }
+  | { kind: 'error'; why: string }
+  | { kind: 'ready'; count: number }
+  | { kind: 'chat'; at: string }
+  | { kind: 'paused' | 'starting' | 'reading' | 'none' }
+
+export interface RailRow {
+  project: string
+  key: string
+  name: string | null
+  slot: number | null
+  lamp: RailLamp
+  line: RailLine
+  chats: { count: number; tone: 'waiting' | 'unread' } | null
+  /** Something in the project waits for the person. */
+  calls: boolean
+  /** Its chain runs, stands paused or is queued. */
+  busy: boolean
+  test: boolean
+}
+
+export interface RailView {
+  rows: RailRow[]
+  /** The projects where nothing has moved for `QUIET_DAYS`. Kept apart from the rows: a move that changes no row draws none. */
+  quiet: string[]
+}
+
+const QUIET_DAYS = 14
+const DAY = 86_400_000
+
+/** The rail's own part of the state (`docs/web/rail.md`), plain data: a row is drawn again only when its data changed. */
+export function railView(state: EvenKeelState, now: Date): RailView {
+  const rows = state.projects.map((project) => rowOf(state, project))
+  const quiet = rows.filter((row) => {
+    const movedAt = state.pulse?.[row.project]?.movedAt
+    return movedAt !== undefined && !row.busy && !row.calls && row.chats === null && now.getTime() - Date.parse(movedAt) > QUIET_DAYS * DAY
+  })
+  return { rows, quiet: quiet.map((row) => row.project) }
+}
+
+function rowOf(state: EvenKeelState, project: string): RailRow {
+  const name = projectName(state, project)
+  const pulse = state.pulse?.[project]
+  const { lamp, line, calls } = workOf(state, project)
+  return {
+    project,
+    key: name === null ? projectLabel(state, project) : (state.projectKeys[project] ?? project),
+    name,
+    slot: projectSlot(state, project),
+    lamp,
+    line,
+    chats: pulse === undefined ? null
+      : pulse.waiting > 0 ? { count: pulse.waiting, tone: 'waiting' }
+      : pulse.unread > 0 ? { count: pulse.unread, tone: 'unread' }
+      : null,
+    calls: calls || (pulse?.waiting ?? 0) > 0,
+    busy: chainStatus(state.chain, project).kind !== 'idle',
+    test: state.config.projects[project]?.testProject === true && project !== state.demo?.project,
+  }
+}
+
+type Work = Pick<RailRow, 'lamp' | 'line' | 'calls'>
+
+function workOf(state: EvenKeelState, project: string): Work {
+  const status = chainStatus(state.chain, project)
+  if (status.kind === 'queued') return { lamp: 'queued', line: { kind: 'queued', place: status.position }, calls: false }
+  if (status.kind === 'idle') return idleWork(state, project)
+  const waits = chainWaits(state, project)
+  const wait = waits.find(waitHasFix) ?? waits[0]
+  const fixable = wait !== undefined && waitHasFix(wait)
+  const lamps = new Map(lanesOf(state.chain, project).map((lane) => [lane, laneLamp(state, project, lane)]))
+  const lanes = foldLanes([...lamps.keys()], (lane) => lamps.get(lane))
+  if (lanes === null) {
+    if (status.kind === 'paused') return { lamp: status.error === null ? 'stopped' : 'error', line: { kind: 'paused' }, calls: status.error !== null }
+    return { lamp: 'working', line: wait === undefined ? { kind: 'starting' } : { kind: 'wait', wait }, calls: fixable }
+  }
+  const { first, rest } = lanes
+  const lamp = lamps.get(first)!
+  const task = first.current!.task
+  return {
+    lamp,
+    line: {
+      kind: 'task',
+      task,
+      title: cardTask(state, project, first)?.title ?? null,
+      rest: rest.map((lane) => lane.current!.task),
+      note: noteOf(first, lamp, fixable ? wait : undefined),
+    },
+    calls: fixable || (status.kind === 'paused' && status.error !== null) || [...lamps.values()].some((each) => each === 'waiting' || each === 'error'),
+  }
+}
+
+/** The lamp of a lane's task; one just launched has no session yet and is at work all the same. */
+function laneLamp(state: EvenKeelState, project: string, lane: ActiveChainView): BlockLamp {
+  if (lane.paused && lane.error !== null) return 'error'
+  const lamp = lane.current === null ? 'ahead' : (cardTask(state, project, lane)?.lamp ?? 'ahead')
+  if (lamp !== 'ahead' && lamp !== 'backlog') return lamp
+  return lane.paused ? 'stopped' : 'working'
+}
+
+function noteOf(lane: ActiveChainView, lamp: BlockLamp, wait: ChainWait | undefined): TaskNote | null {
+  if (lamp === 'waiting') return { kind: 'question' }
+  if (lane.paused) return { kind: 'paused' }
+  if (lamp === 'limit') return { kind: 'limit', until: lane.current?.limit?.resetsAt ?? null }
+  return wait === undefined ? null : { kind: 'wait', wait }
+}
+
+/** A project whose chain stands: its tasks to start, else its chats. A profile turned off is a choice: no error, nothing to start. */
+function idleWork(state: EvenKeelState, project: string): Work {
+  const order = state.chain.projects[project]
+  if (offProfile(state, project) === null) {
+    const down = order === undefined ? unreadWhy(state.trackers.find((each) => each.projects.includes(project))) : null
+    if (down !== null) return { lamp: 'error', line: { kind: 'error', why: down.why }, calls: false }
+    if (order != null && order.error !== null) return { lamp: 'error', line: { kind: 'error', why: say(order.error) }, calls: true }
+    const held = new Set([...(state.chain.skipped[project] ?? []), ...(order?.waiting ?? [])])
+    const count = order?.order.filter((task) => !held.has(task)).length ?? 0
+    if (count > 0) return { lamp: 'ready', line: { kind: 'ready', count }, calls: false }
+  }
+  const at = state.pulse?.[project]?.chatAt
+  return { lamp: 'none', line: at !== undefined ? { kind: 'chat', at } : { kind: order === undefined ? 'reading' : 'none' }, calls: false }
+}
+
+export interface RailGroups {
+  main: RailRow[]
+  quiet: RailRow[]
+  test: RailRow[]
+}
+
+/** The rows by the parts of the list; `lifted` — the projects that stand in the main part though they belong under a fold. */
+export function railGroups(rows: readonly RailRow[], quiet: readonly string[], lifted: readonly string[]): RailGroups {
+  const groups: RailGroups = { main: [], quiet: [], test: [] }
+  for (const row of rows) {
+    const fold = row.test ? 'test' : quiet.includes(row.project) ? 'quiet' : 'main'
+    groups[lifted.includes(row.project) ? 'main' : fold].push(row)
+  }
+  return groups
+}

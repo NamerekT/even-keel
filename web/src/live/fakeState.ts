@@ -20,6 +20,14 @@ import { ago, minutes, session, task } from './fakeSessions.js'
 import { LAUNCH_DAYS } from './fakeCommands.js'
 
 /** Minutes since a fake task's tracker changed it, for the empty search bar's "Changed" group (BTN-2103); the rest have no time. */
+/** The rail's part (`docs/web/rail.md`): ABC has a chat with a question, XYZ is a project of chats alone, OPS has unread ones. */
+const FAKE_PULSE: EvenKeelState['pulse'] = {
+  ABC: { waiting: 1, unread: 2, chatAt: ago(6), movedAt: ago(6) },
+  DEMO: { waiting: 0, unread: 0, movedAt: ago(26 * 60) },
+  XYZ: { waiting: 0, unread: 0, chatAt: ago(2 * 60), movedAt: ago(2 * 60) },
+  OPS: { waiting: 0, unread: 2, chatAt: ago(3 * 60), movedAt: ago(3 * 60) },
+}
+
 const CHANGED: Record<string, number> = { 'ABC-14': 12, 'ABC-19': 45, 'DEMO-8': 95, 'OPS-3': 160, 'ABC-20': 400, 'ABC-1': 9000 }
 export const KEY_LIMIT_AGENTS: Record<string, string> = { spend: 'claude', spendUnknown: 'claude', credit: 'claude', codexCredit: 'codex', opencodeCredit: 'opencode', copilotMonthly: 'copilot' }
 
@@ -83,6 +91,7 @@ export function fakeState(
     demo: null,
     platform: 'win32',
     projects: FAKE_PROJECTS,
+    pulse: FAKE_PULSE,
     ...fakeProjectMaps(),
     config: fakeConfig(account),
     runs: {

@@ -17,15 +17,19 @@ const MODIFIER_CODE = /^(?:Shift|Control|Alt|Meta|OS)(?:Left|Right)?$|^(?:AltGra
  */
 export function comboOf(press: KeyPress, mac: boolean): string | null {
   if (MODIFIER_CODE.test(press.code)) return null
-  const key = keyOfCode(press.code)
+  const text = [...modifiersOf(press, mac), keyOfCode(press.code)].join('+')
+  return parseCombo(text) === null ? null : text
+}
+
+/** The modifiers held at a press, in the order of `MODIFIERS`. */
+export function modifiersOf(press: Omit<KeyPress, 'code'>, mac: boolean): Modifier[] {
   const modifiers: Modifier[] = []
   if (mac ? press.metaKey : press.ctrlKey) modifiers.push('Mod')
   if (mac && press.ctrlKey) modifiers.push('Ctrl')
   if (!mac && press.metaKey) modifiers.push('Meta')
   if (press.altKey) modifiers.push('Alt')
   if (press.shiftKey) modifiers.push('Shift')
-  const text = [...modifiers, key].join('+')
-  return parseCombo(text) === null ? null : text
+  return modifiers
 }
 
 function keyOfCode(code: string): string {
@@ -111,9 +115,17 @@ interface KeyTarget {
   isContentEditable?: boolean
 }
 
-/** The page's hotkeys stay quiet while a field takes the typing, an IME composes, or any dialog is open. */
-export function keysBlocked(event: { isComposing: boolean; target: EventTarget | null }, doc: { querySelector(selector: string): unknown }): boolean {
-  if (event.isComposing) return true
+/**
+ * The page's hotkeys stay quiet while a field takes the typing, an IME composes, any dialog is open, or a layer took the
+ * press; an action of `TYPING_ACTIONS` (`typing`) runs in a field all the same.
+ */
+export function keysBlocked(
+  event: { isComposing: boolean; defaultPrevented?: boolean; target: EventTarget | null },
+  doc: { querySelector(selector: string): unknown },
+  typing = false,
+): boolean {
+  if (event.isComposing || event.defaultPrevented === true) return true
+  if (typing) return doc.querySelector('dialog[open]') !== null
   const target = event.target as KeyTarget | null
   if (target?.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return true
   return doc.querySelector('dialog[open]') !== null

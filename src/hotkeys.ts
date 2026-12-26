@@ -4,7 +4,10 @@
  * `Mod` is Cmd on a Mac and Ctrl elsewhere; `Ctrl` is a Mac's Control, `Meta` the Windows key elsewhere.
  */
 
-export const HOTKEY_ACTIONS = ['chainRun', 'chatTask', 'chatPanel', 'dictate', 'search'] as const
+/** Open the projects of the rail's list by their place in it (BTN-2528). */
+export const PROJECT_ACTIONS = ['project1', 'project2', 'project3', 'project4', 'project5', 'project6', 'project7', 'project8', 'project9'] as const
+
+export const HOTKEY_ACTIONS = ['chainRun', 'chatTask', 'chatPanel', 'dictate', 'search', ...PROJECT_ACTIONS, 'noProject'] as const
 export type HotkeyAction = (typeof HOTKEY_ACTIONS)[number]
 
 /** A browser's own combinations: only the actions it changed, the rest keep `defaultHotkeys`. */
@@ -12,16 +15,17 @@ export type HotkeyBindings = Partial<Record<HotkeyAction, string>>
 
 /**
  * `chatTask` toggles the chat window's task panel (BTN-891), `chatPanel` the panel with tabs beside the chat (BTN-2382),
- * `dictate` the microphone of its field (BTN-2370); `search` opens and closes the search bar (BTN-2084).
+ * `dictate` the microphone of its field (BTN-2370); `search` opens and closes the search bar (BTN-2084); `noProject`
+ * opens the page without a project.
  */
-const DEFAULTS: Readonly<Record<HotkeyAction, string>> = { chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', dictate: 'Mod+M', search: 'Mod+Period' }
+const DEFAULTS: Readonly<Record<HotkeyAction, string>> = { chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', dictate: 'Mod+M', search: 'Mod+Period', project1: 'Alt+1', project2: 'Alt+2', project3: 'Alt+3', project4: 'Alt+4', project5: 'Alt+5', project6: 'Alt+6', project7: 'Alt+7', project8: 'Alt+8', project9: 'Alt+9', noProject: 'Alt+0' }
 /** Cmd+M folds the window on a Mac. */
 const MAC_DEFAULTS: Readonly<Record<HotkeyAction, string>> = { ...DEFAULTS, dictate: 'Ctrl+M' }
 
 export const defaultHotkeys = (mac: boolean): Readonly<Record<HotkeyAction, string>> => (mac ? MAC_DEFAULTS : DEFAULTS)
 
-/** Actions that run while a person types in the chat field: Enter there sends or breaks the line, so they never take it. */
-export const TYPING_ACTIONS: readonly HotkeyAction[] = ['chatTask', 'chatPanel', 'dictate', 'search']
+/** Actions that run while a person types in a field: Enter there sends or breaks the line, so they never take it. */
+export const TYPING_ACTIONS: readonly HotkeyAction[] = ['chatTask', 'chatPanel', 'dictate', 'search', ...PROJECT_ACTIONS, 'noProject']
 
 /** Actions that run everywhere: in a field and over an open dialog, which hold the other actions back. */
 export const ANYWHERE_ACTIONS: readonly HotkeyAction[] = ['search']

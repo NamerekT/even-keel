@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeTask } from '../../src/tracker/fixture.js'
 import { taskRun } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard } from '../../src/state.js'
-import { machineBacklog, machineChain, machineCount, machineHeader, machineProjects, machineState, mergeQueue, poolOf, severalMachines } from './machineView.js'
+import { machineBacklog, machineChain, machineCount, machineProjects, machineState, poolOf, severalMachines } from './machineView.js'
 import type { ChainBlock } from './state.js'
 
 const card = (id: string, patch: Partial<MachineCard> = {}): MachineCard => ({
@@ -144,41 +144,6 @@ describe('machineProjects', () => {
   it('gives the own machine every project without a pool', () => {
     const cards = [card('pc', { projects: [] }), card('srv', { projects: [row('DEF')] })]
     expect(machineProjects(cards, ['ABC', 'DEF'], 'pc')).toEqual(['ABC'])
-  })
-})
-
-describe('mergeQueue', () => {
-  it('puts a machine’s reordered projects back into the places they held in the whole queue', () => {
-    expect(mergeQueue(['A', 'X', 'B', 'Y', 'C'], ['C', 'A', 'B'])).toEqual(['C', 'X', 'A', 'Y', 'B'])
-  })
-
-  it('changes nothing for the whole queue reordered', () => {
-    expect(mergeQueue(['A', 'B'], ['B', 'A'])).toEqual(['B', 'A'])
-  })
-})
-
-describe('machineHeader', () => {
-  const row = (project: string) => projectRow(project)
-  const cards = [card('pc', { projects: [row('ABC'), row('DEF')] }), card('srv', { projects: [row('ABC')] })]
-  const session = (task: string) => ({ task, sessionId: `s-${task}`, lamp: 'question' })
-  const full = {
-    ...state({ active: [lane('srv', 'ABC-1'), lane(undefined, 'ABC-2'), { ...lane(undefined, 'DEF-1'), project: 'DEF' }] as never, queue: ['DEF', 'ABC'] }),
-    sessions: [session('ABC-1'), session('ABC-2'), session('ABC-3'), session('DEF-1')],
-    taskSessions: { 'ABC-3': [{ machine: 'pc' }, { machine: 'srv' }] },
-  } as unknown as EvenKeelState
-
-  it('keeps a machine its lanes, the queue of its projects and the sessions of the tasks it runs or ran last', () => {
-    const view = machineHeader(full, cards, 'srv')
-    expect(view.chain.active.map((each) => each.current?.task)).toEqual(['ABC-1'])
-    expect(view.chain.queue).toEqual(['ABC'])
-    expect(view.sessions.map((each) => each.task)).toEqual(['ABC-1', 'ABC-3'])
-  })
-
-  it('gives the own machine the lanes and sessions without a machine', () => {
-    const view = machineHeader(full, cards, 'pc')
-    expect(view.chain.active.map((each) => each.current?.task)).toEqual(['ABC-2', 'DEF-1'])
-    expect(view.chain.queue).toEqual(['DEF', 'ABC'])
-    expect(view.sessions.map((each) => each.task)).toEqual(['ABC-2', 'DEF-1'])
   })
 })
 

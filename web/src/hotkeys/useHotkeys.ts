@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
-import { ANYWHERE_ACTIONS, BROWSER_ID, resolvedHotkeys, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
+import { ANYWHERE_ACTIONS, BROWSER_ID, resolvedHotkeys, TYPING_ACTIONS, type HotkeyAction, type HotkeyBindings } from '../../../src/hotkeys.js'
 import { useLive } from '../live/context.js'
 import { comboOf, isMac, keysBlocked } from './combo.js'
 
@@ -85,23 +85,31 @@ export function useWindowHotkey(action: HotkeyAction, element: RefObject<Element
 
 /**
  * Runs `run` on the action's combination while the calling component is on the page, unless a field or a dialog holds
- * the keys. An action of `ANYWHERE_ACTIONS` runs in a field and over a dialog too; only an IME composing and a press a
- * layer already took (the hotkeys window recording one) hold it.
+ * the keys. An action of `TYPING_ACTIONS` runs in a field too, one of `ANYWHERE_ACTIONS` in a field and over a dialog;
+ * an IME composing and a press a layer already took (the hotkeys window recording one) hold every action.
  */
 export function useHotkey(action: HotkeyAction, run: () => void): void {
+  useHotkeyLine([action], run)
+}
+
+/** `useHotkey` for a row of actions under one listener; `run` gets the place of the pressed one. */
+export function useHotkeyLine(actions: readonly HotkeyAction[], run: (index: number) => void): void {
   const { current, mac } = useHotkeyLayout()
-  const combo = current[action]
-  const anywhere = ANYWHERE_ACTIONS.includes(action)
+  const combos = actions.map((action) => current[action]).join(' ')
+  const names = actions.join(' ')
   const latest = useRef(run)
   latest.current = run
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || comboOf(event, mac) !== combo) return
-      if (anywhere ? event.isComposing || event.defaultPrevented : keysBlocked(event, document)) return
+      const pressed = event.repeat ? null : comboOf(event, mac)
+      const index = pressed === null ? -1 : combos.split(' ').indexOf(pressed)
+      if (index < 0) return
+      const action = names.split(' ')[index] as HotkeyAction
+      if (ANYWHERE_ACTIONS.includes(action) ? event.isComposing || event.defaultPrevented : keysBlocked(event, document, TYPING_ACTIONS.includes(action))) return
       event.preventDefault()
-      latest.current()
+      latest.current(index)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [combo, mac, anywhere])
+  }, [combos, mac, names])
 }

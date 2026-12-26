@@ -1,17 +1,10 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState } from 'react'
 import { FoldBody, FoldToggle } from './Fold.js'
 import { OrderGlide } from './OrderGlide.js'
 import { t } from '../i18n/index.js'
+import { useRoomUnder } from '../rail/railRoom.js'
 import { seriesStyle } from './series.js'
 import './projects.css'
-
-const compactQuery = '(max-width: 900px)'
-const compactSnapshot = () => window.matchMedia(compactQuery).matches
-const subscribeCompact = (change: () => void) => {
-  const query = window.matchMedia(compactQuery)
-  query.addEventListener('change', change)
-  return () => query.removeEventListener('change', change)
-}
 
 export interface ProjectItem {
   project: string
@@ -36,7 +29,7 @@ export function ProjectList({
   selected: string[] | null
   onChange: (projects: string[] | null) => void
 }) {
-  const compact = useSyncExternalStore(subscribeCompact, compactSnapshot)
+  const compact = useRoomUnder(900)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const list = useRef<HTMLUListElement>(null)
