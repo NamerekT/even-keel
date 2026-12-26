@@ -37,4 +37,11 @@ describe('callIoOf', () => {
     expect(cut.inputCut).toBe(true)
     expect(callIoOf(lines, 't1', { all: true })).toEqual({ input: lines[0]!.input, output })
   })
+
+  it("keeps a long output's start when asked for it, and says so", () => {
+    const output = `head${'a'.repeat(CALL_IO_LIMIT)}`
+    const cut = callIoOf([call('t1', { result: output })], 't1', { start: true })!
+    expect([cut.output!.startsWith('head'), cut.output!.length, cut.outputSize, cut.outputStart]).toEqual([true, CALL_IO_LIMIT, output.length, true])
+    expect(callIoOf([call('t1', { result: 'short' })], 't1', { start: true })).toEqual({ output: 'short' })
+  })
 })

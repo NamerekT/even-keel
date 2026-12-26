@@ -146,7 +146,7 @@ it('counts a read again only of the same input in the same stretch, not after an
 })
 
 it('finds a loop of the same failing call, broken by a success and not made of refusals', () => {
-  expect(leaks.loops).toEqual({ over: true, count: 1, rows: [{ sessionId: 's2', task: 'ABC-2', title: 'Big one', brief: 'Bash build', error: 'boom', times: 3 }] })
+  expect(leaks.loops).toEqual({ over: true, count: 1, rows: [{ sessionId: 's2', task: 'ABC-2', title: 'Big one', brief: 'Bash build', error: 'boom', times: 3, callId: 'b1' }] })
 })
 
 it("measures the context before the main thread's first edit, sessions without one left out", () => {

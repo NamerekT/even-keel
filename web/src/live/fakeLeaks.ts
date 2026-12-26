@@ -32,8 +32,8 @@ export function fakeLeakNorms(state: EvenKeelState | null, project: string): Lea
 }
 
 /** A session of `fakeState.ts` whose chat opens, and one whose transcript is gone (`…999`). */
-const RAN = '00000000-0000-4000-8000-000000000104'
-const GONE = '00000000-0000-4000-8000-000000000999'
+export const RAN = '00000000-0000-4000-8000-000000000104'
+export const GONE = '00000000-0000-4000-8000-000000000999'
 const LONG_TITLE = 'Sessions started in the background, with their folders, branches and accounts kept through a restart of the service'
 
 /** `?stats=empty` or a project without sessions: nothing above any norm. */
@@ -48,9 +48,9 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
   const startMedian = quiet ? 21_000 : 58_400
   const share = quiet ? 2 : 14
   const loops = quiet ? [] : [
-    { sessionId: RAN, task: `${key}-4`, title: LONG_TITLE, brief: 'Bash npm run build', error: "src/cart/Cart.tsx(214,7): error TS2322: Type 'string' is not assignable to type 'number'.", times: 9 },
-    { sessionId: GONE, task: null, title: null, brief: 'Read src/cart/legacy.ts', error: 'File does not exist.', times: 4 },
-    { sessionId: RAN, task: `${key}-2`, title: 'Tasks read from the tracker', brief: 'Bash npm test -- cart', error: 'Error: Cannot find module ./fixtures/cart.json', times: 2 },
+    { sessionId: RAN, task: `${key}-4`, title: LONG_TITLE, brief: 'Bash npm run build', error: "src/cart/Cart.tsx(214,7): error TS2322: Type 'string' is not assignable to type 'number'.", times: 9, callId: 'toolu_fake_c4' },
+    { sessionId: GONE, task: null, title: null, brief: 'Read src/cart/legacy.ts', error: 'File does not exist.', times: 4, callId: 'toolu_fake_c1' },
+    { sessionId: RAN, task: `${key}-2`, title: 'Tasks read from the tracker', brief: 'Bash npm test -- cart', error: 'Error: Cannot find module ./fixtures/cart.json', times: 2, callId: 'toolu_fake_c7' },
   ].filter((row) => row.times >= norms.loopRepeats)
   const ramps = quiet ? [] : [
     { sessionId: RAN, task: `${key}-4`, title: LONG_TITLE, tokens: 138_200 },
@@ -62,13 +62,13 @@ export function fakeLeaks(mode: string | null, query: LeaksQuery, key: string, n
   // `?stats=waited`: no task over the norm by its work, only by the wait for its commands.
   const estimated: OverEstimateRow[] = quiet ? [] : [
     { task: `${key}-4`, title: LONG_TITLE, estimateMin: 20, workMin: 74, waitMin: 12, ratio: 3.7, splitOffered: true, commands: [
-      { command: 'npm test', times: 2, minutes: 12, sessionId: RAN, callId: 'call-4' },
+      { command: 'npm test', times: 2, minutes: 12, sessionId: RAN, callId: 'toolu_fake_c4'},
     ] },
     { task: `${key}-6`, title: 'Project page', estimateMin: 15, workMin: 52, waitMin: 0, ratio: 3.47, splitOffered: false, commands: [] },
     { task: `${key}-1`, title: 'Server frame', estimateMin: 10, workMin: 9, waitMin: 68, ratio: 0.9, splitOffered: false, commands: [
-      { command: 'npm test > .temp/full.log 2>&1; grep -E "^vitest:|Duration|failed" .temp/full.log | tail -20', times: 4, minutes: 41, sessionId: RAN, callId: 'call-1' },
-      { command: 'npm run build', times: 6, minutes: 19, sessionId: RAN, callId: 'call-2' },
-      { command: 'npm run typecheck', times: 3, minutes: 5, sessionId: RAN, callId: 'call-3' },
+      { command: 'npm test > .temp/full.log 2>&1; grep -E "^vitest:|Duration|failed" .temp/full.log | tail -20', times: 4, minutes: 41, sessionId: RAN, callId: 'toolu_fake_c7'},
+      { command: 'npm run build', times: 6, minutes: 19, sessionId: RAN, callId: 'toolu_fake_c4'},
+      { command: 'npm run typecheck', times: 3, minutes: 5, sessionId: RAN, callId: 'toolu_fake_missing'},
     ] },
   ]
   const overRows = mode === 'waited' ? [] : estimated.filter((row) => row.ratio >= norms.overEstimate)

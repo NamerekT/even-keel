@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import type { LoadKind } from '../../../src/stats/leaks.js'
+import type { LeaksQuery, LoadKind } from '../../../src/stats/leaks.js'
 import { t } from '../i18n/index.js'
 import type { Sub } from '../i18n/leaks-window-ru.js'
 import { projectPath } from '../projectLookup.js'
@@ -13,6 +13,7 @@ import { LIST_PAGE } from '../ui/listPage.js'
 import { canCopy } from '../ui/useCopied.js'
 import { FindingInside } from './FindingInside.js'
 import type { Item } from './items.js'
+import { KeptReads } from './keptRead.js'
 import { SessionChat } from './SessionChat.js'
 import type { ChatOf } from './TaskLink.js'
 import '../tools/addPackage.css'
@@ -29,6 +30,8 @@ interface Props {
   /** Under the advice: what Even Keel does not touch. */
   own: string
   items: readonly Item[]
+  /** The page's query, for the rows whose inside is read as they are opened. */
+  query?: LeaksQuery
   /** How many the finding counted, the listed ones included. */
   total: number
   /** The row picked at first; none — the first. */
@@ -62,6 +65,7 @@ export function FindingWindow(props: Props) {
   const [advised, setAdvised] = useState(items.length === 0)
   const [byHand, setByHand] = useState(false)
   const here = useRef(true)
+  const [reads] = useState(() => new Map<string, unknown>())
 
   useEffect(() => {
     here.current = true
@@ -117,7 +121,7 @@ export function FindingWindow(props: Props) {
               <CloseIcon />
             </button>
           </header>
-          {byHand ? <ByHand prompt={prompt} /> : <Body {...props} onChat={setChat} />}
+          <KeptReads.Provider value={reads}>{byHand ? <ByHand prompt={prompt} /> : <Body {...props} onChat={setChat} />}</KeptReads.Provider>
           {!byHand && (
             <FoldBody open={advised} className="finding__advice">
               <div id={why} className="finding__why">
@@ -166,7 +170,7 @@ export function FindingWindow(props: Props) {
 }
 
 /** The rows and what is inside the picked one. */
-function Body({ items, total, first, project, taskTip, chosen, extra, onUnused = () => {}, onChat }: Props & { onChat: (of: ChatOf) => void }) {
+function Body({ items, query, total, first, project, taskTip, chosen, extra, onUnused = () => {}, onChat }: Props & { onChat: (of: ChatOf) => void }) {
   const [picked, setPicked] = useState(first ?? items[0]?.key)
   const [shown, setShown] = useState(() => Math.max(LIST_PAGE, Math.ceil((items.findIndex((item) => item.key === first) + 1) / LIST_PAGE) * LIST_PAGE))
   // A phone shows one side at a time, the list first; a row named by the caller opens at once.
@@ -206,6 +210,7 @@ function Body({ items, total, first, project, taskTip, chosen, extra, onUnused =
       <div key={item.key} className="finding__inside">
         <FindingInside
           item={item}
+          query={query ?? null}
           project={project}
           taskTip={taskTip}
           onChat={onChat}

@@ -221,6 +221,7 @@ export const sessionEn = {
   dialog: (id: string) => `Session ${id}`,
   closeDialog: 'Close the session window',
   notFound: 'The transcript of this session is not found.',
+  callMissing: 'This call is not in the transcript: a subagent may have made it, or the transcript was cut. The chat is open at its end.',
   started: 'Started',
   lastTurn: 'Last turn',
   worked: 'Worked',

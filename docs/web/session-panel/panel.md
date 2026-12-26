@@ -121,6 +121,10 @@ BTN-891, `ChatTaskPanel` in `web/src/pages/ChatTaskPanel.tsx`, styles in `chatTa
 - **A narrow screen** (`useNarrow`): the switch and the key open the full card over the chat instead; closing it shows the same chat again, the draft in the field kept.
 - **Escape** in a dialog over the session panel closes only that dialog: the panel's own Escape listener skips a key from inside an open `dialog`.
 
+## A chat opened at a call (BTN-2524)
+
+`TranscriptWindow`'s `openAt` puts the feed at a call (`{ call: <tool id> }`) or at its first line (`'top'`) instead of its end; the windows of [the leaks](../../stats/leaks.md#what-is-read-as-a-row-is-opened-btn-2524) use it. `useFeedJump` (`feedJump.ts`) does it by the same way as the jump from the checks: the call's group opens, and once its fold has grown the row is marked for a moment. The opening moves the feed through `reveal` and `hush` of `useFeedPin`, at once, and the feed is not on view until it stands there (`transcript__scroll--placing`), so no run through the whole chat is seen. A feed without that call stands at its end under a note that says why.
+
 ## The window's frame and head
 
 - **The frame** (BTN-1956 in place of BTN-1356's band, `transcript.css`): the head stands on the feed's own surface with no line under it, flush with the window's top and sides (`--chat-head` high), which the task panel lying over the feed starts under. Space and a shadow part it from the feed, not lines: while the feed is scrolled off its top (`under` of `useFeedPin`, `data-feed-under` on the window's body) the head casts `--shadow-head`; at rest it has none.

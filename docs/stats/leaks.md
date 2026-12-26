@@ -47,7 +47,8 @@ fills it for ten findings, `UnusedModal.tsx` for "Connected but barely used" wit
   Ctrl+click and the middle button a new tab; for a costly model the card is where the launch is chosen. The key in a
   finding's own line on the page works the same (`Part` `{ task }`). "Session" opens the transcript only to read
   (`SessionChat.tsx`): the row's `sessionId` where it has one, else the task's only session or the list of several
-  (`taskSessions`, asked through `history/task` when the state has none); a long command opens the session it ran in.
+  (`taskSessions`, asked through `history/task` when the state has none). A row that is about one call opens the chat
+  [at that call](#what-is-read-as-a-row-is-opened-btn-2524).
   The chat and the list are dialogs beside the window, not in it, so Escape closes only the top one. A row without a
   task has no "Task", a name like `ABC-FIX` neither; a session whose file is gone opens the window that says so.
 - **"Copy the prompt and go to the project"** copies `promptOf` (`prompt.ts`), closes the window, opens the project's
@@ -57,7 +58,34 @@ fills it for ten findings, `UnusedModal.tsx` for "Connected but barely used" wit
   are set up but added no text stay out of it. Without a clipboard (plain HTTP, a refusal) the window stays and shows
   the text selected, to be copied by hand.
 
-`/leaks?stats=many` of `dev:fake` fills every list with thirty rows and long names.
+`/leaks?stats=many` of `dev:fake` fills every list with thirty rows and long names; `?inside=` gives the states of the
+details below.
+
+### What is read as a row is opened (BTN-2524)
+
+The page's own read holds no details of a session, so the page is as fast as before. A row that has more names it in
+`Item.inside`, and the window asks for it when the row is opened (`useLeakInside`, `keptRead.ts`):
+
+| Finding | What it shows | How it is read (`src/stats/leaks-inside-reader.ts`) |
+| --- | --- | --- |
+| Long ramp | what filled the context by the first edit, the biggest first: the session's start, files with the lines read, commands, searches, the rest; how many files and commands | the main thread's `tool_calls` before the request of the first edit, after the last compaction only (`compacted`: the start is what the compaction left). The start's tokens are real, a call's come from the length of its answer (≈), `rest` is what they do not explain |
+| Heavy answers | the heaviest calls of the command with their session, time and tokens, how many sessions, and how the heaviest answer begins | the finding's own query for one command, fifty at most (`TOP_ROWS`) |
+| Rereads | the sessions that read the file again, which lines and how many times; a row leads to the last of those reads | the finding's own query (`rereads`) for one path |
+
+- **The lines of a read** are only in its raw row (`line_raws`), found by the call's own time, never by a scan of the
+  session.
+- **What Tally does not keep comes from the transcript**, through the route of a call in the chat
+  (`/api/sessions/<id>/calls/<call>`), so secrets are masked by the same code: the start of the heaviest answer
+  (`?start=1`: the first 32,000 characters of a long one, `outputStart` in the answer) and the whole command and error of a loop. A
+  machine of an older build ignores `start` and gives the end; then the whole answer is asked for (`useCallStart`).
+- **The room is kept while it is read**: grey lines as high as the rows to come, "…" in the facts, a box of one height
+  for the answer. A loop shows the texts Tally cut until the whole ones come, and keeps them, with the reason, when
+  the transcript is gone or its machine does not answer. A failed read is told in place with "Retry".
+- **A read is kept until the window closes** (`KeptReads`): a row opened again shows at once. A failed one is not kept.
+- **The chat at a call.** A row of a call, and "Session" of a loop, opens the chat scrolled to it, the call open and
+  marked for a moment; the start of a session opens it at its top (`ChatOf.at` →
+  [`openAt`](../web/session-panel/panel.md#a-chat-opened-at-a-call-btn-2524)). A subagent's call or a cut transcript
+  has no such line: the chat says so over the feed and stands at its end.
 
 ## Norms (`src/stats/leaks.ts`)
 
@@ -237,6 +265,9 @@ share of them below the norm `unusedShare`.
 - `GET /api/stats/leaks?from=&to=&project=&tz=&machine=&includeTests=` (`parseLeaksQuery`) — `from`/`to` are local
   days, `project` the project's id; the service finds its key and norms (`wireStats`). Answers like the other stats
   routes: `StatsAnswer` with `state: 'off'` while stats are off.
+- `GET /api/stats/leaks/inside` with the same query and the row — `finding=ramp&session=`, `finding=reread&path=` or
+  `finding=heavy&name=&what=` (`parseLeakInsideQuery`) → `LeakInside`
+  ([above](#what-is-read-as-a-row-is-opened-btn-2524)); another finding or a missing name is 400.
 - `GET /api/leaks/inventory` with the same query → `LeaksInventory` ([above](#findings-without-tally-btn-2031));
   answers with stats off too, an unknown project is `chain.unknownProject`.
 - Command `leaks/norms` `{ project, values: { <key>: number | null } }` — writes the project's own norms, `null`
@@ -245,4 +276,5 @@ share of them below the norm `unusedShare`.
   and `leaks/return` `{ project, kind, name }` ([above](#connected-but-barely-used-btn-2032)).
 
 Not checked on a live Tally database: [unverified](../unverified/sessions.md#leaks-findings-on-a-live-tally-database-btn-2029),
-for the two findings of BTN-2030 and their backfill [this entry](../unverified/sessions.md#answer-sizes-and-hook-texts-on-a-live-tally-database-btn-2030).
+for the two findings of BTN-2030 and their backfill [this entry](../unverified/sessions.md#answer-sizes-and-hook-texts-on-a-live-tally-database-btn-2030), for the details of
+a row [this one](../unverified/sessions.md#what-is-inside-a-leak-on-a-live-tally-database-btn-2524).

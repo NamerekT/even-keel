@@ -266,6 +266,11 @@ button.transcript__chat-key:focus-visible {
   scroll-padding: var(--space-8) 0 var(--fold-foot);
 }
 
+/* Opened at a call: not on view until it stands there. */
+.transcript__scroll--placing {
+  visibility: hidden;
+}
+
 /* Scrolled, the lines melt under the feed's top edge too: a veil of the window's colour that stands there, not a mask, so
    the tucked "Continued from" and an open call's line stay whole over it. */
 .transcript__scroll::before {

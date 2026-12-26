@@ -327,8 +327,45 @@
   font-size: var(--text-14);
 }
 
+/* How an answer begins: one height for a long answer, a short one and the wait for it. */
+.finding__answer {
+  height: calc(14lh + 2 * var(--space-8) + 2px);
+  font-size: var(--text-12);
+  overflow-y: auto;
+}
+
+.finding__answer--none {
+  color: var(--fg-muted);
+}
+
+.finding__line {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  gap: var(--space-12);
+}
+
+.finding__line-number {
+  color: var(--fg-muted);
+  text-align: right;
+  user-select: none;
+}
+
+/* `--held` rows keep their room, so what stands under a shorter list does not move. */
 .finding__pieces {
   width: 100%;
+  min-height: calc(var(--held, 0) * (1lh + 2 * var(--space-4)));
+  font-size: var(--text-13);
+}
+
+.finding__no-more {
+  visibility: hidden;
+}
+
+/* A line still being read: as high as the text that comes. */
+.skeleton__block.finding__bone {
+  display: block;
+  height: 1lh;
+  border-radius: var(--radius-small);
 }
 
 .finding__piece {
@@ -348,8 +385,12 @@
   text-align: left;
 }
 
-.finding__piece--go {
+/* The arrow's room, kept by a line without one too where others have it. */
+.finding__piece--room {
   grid-template-columns: minmax(0, 1fr) 96px 72px 16px;
+}
+
+.finding__piece--go {
   cursor: pointer;
 }
 
@@ -562,7 +603,7 @@
     padding: var(--space-4) 6px;
   }
 
-  .finding__piece--go {
+  .finding__piece--room {
     grid-template-columns: minmax(0, 1fr) 48px 72px 16px;
   }
 

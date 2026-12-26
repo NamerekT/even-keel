@@ -39,7 +39,8 @@ import { isGroupFamilies, withFamilies, withGroupFamilies } from './fakeFamilies
 import { withBacklogLinks, withChangedText, withLongBacklog, withLongChain } from './fakeBacklog.js'
 import { fakeCompare, fakeRuleDiff, fakeRules } from './fakeRules.js'
 import { fakeSteps } from './fakeSteps.js'
-import { fakeLeakNorms, fakeLeaks, fakeLeaksInventory } from './fakeLeaks.js'
+import { fakeLeakInside } from './fakeLeakInside.js'
+import { fakeLeakNorms, fakeLeaks, fakeLeaksInventory, GONE, RAN } from './fakeLeaks.js'
 import { manyLeaks, manyLeaksInventory } from './fakeLeaksMany.js'
 import { fakeSecretLines, withAskedSecrets } from './fakeAskedSecrets.js'
 import { withConsents } from './fakeConsents.js'
@@ -1027,8 +1028,11 @@ export function createFakeSource(search: string): LiveSource {
       return { lines: [{ at: ago(0), kind: 'tool', text: `Read src/example-${Date.now() % 1000}.ts` }], turn }
     },
     onTranscript: (sessionId, listener) => chats.turns?.on(sessionId, listener) ?? (() => {}),
-    call: async (_sessionId, tool, query) => {
+    call: async (sessionId, tool, query) => {
       await answer()
+      if (sessionId === GONE) return null
+      // `?inside=callFailed`: the machine with the session's transcript does not answer (BTN-2524).
+      if (params.get('inside') === 'callFailed') throw fail('machine.readLate', { seconds: 60 })
       return fakeGrowingIo(tool, growPolls) ?? fakeCallIo(tool, query)
     },
     onMachines: (listener) => network.on(listener),
@@ -1191,6 +1195,10 @@ export function createFakeSource(search: string): LiveSource {
       if (leaks.state !== 'ok') return leaks
       const data = statsMode() === 'many' ? manyLeaks(leaks.data) : leaks.data
       return { ...leaks, data: { ...data, machines: fakePeriodMachines(current.state, query.from) } }
+    },
+    leakInside: async (query) => {
+      await answer()
+      return fakeLeakInside(params.get('inside'), query, current.state?.projectKeys[query.project] ?? query.project, RAN, GONE)
     },
     leaksInventory: async (query) => {
       await answer()

@@ -45,7 +45,7 @@ import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules }
 import type { StatsSteps } from './stats/steps.js'
 import type { NotifyControl } from './notify/control.js'
 import type { ReportsControl } from './reports/control.js'
-import type { LeakApplyItem, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
+import type { LeakApplyItem, LeakInside, LeakInsideQuery, LeakNormKey, LeaksInventory, LeaksQuery, LoadKind, StatsLeaks } from './stats/leaks.js'
 import type { TaskCard } from './tracker/card.js'
 import type { LabelChange } from './tracker/labels.js'
 import type { Task, TaskStatus } from './tracker/model.js'
@@ -57,6 +57,7 @@ export interface StatsSource {
   period(query: PeriodQuery): Promise<StatsAnswer<StatsPeriod>>
   steps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>>
   leaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>>
+  leakInside(query: LeakInsideQuery): Promise<StatsAnswer<LeakInside>>
   task(task: string): Promise<StatsAnswer<StatsTaskDetail>>
   calibration(project: string, task: string | null): Promise<StatsAnswer<Calibration>>
   /** The agent's active seconds by task over all its turns, as the Time column of `/stats`; a task with no session is left out. */

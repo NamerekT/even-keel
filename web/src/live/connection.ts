@@ -7,7 +7,7 @@ import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from '../../../src/stats/rules.js'
 import type { CheckpointThreshold, SessionCheckpoint } from '../../../src/stats/checkpoint.js'
 import type { StatsSteps } from '../../../src/stats/steps.js'
-import type { LeaksInventory, LeaksQuery, StatsLeaks } from '../../../src/stats/leaks.js'
+import type { LeakInside, LeakInsideQuery, LeaksInventory, LeaksQuery, StatsLeaks } from '../../../src/stats/leaks.js'
 import type { ToolsView } from '../../../src/tools/model.js'
 import type { TaskCard } from '../../../src/tracker/card.js'
 import type { TrackerVocabulary } from '../../../src/tracker/source.js'
@@ -83,6 +83,8 @@ export interface LiveSource {
   statsPeriod(query: PeriodQuery): Promise<StatsAnswer<StatsPeriod>>
   statsSteps(query: PeriodQuery): Promise<StatsAnswer<StatsSteps>>
   statsLeaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>>
+  /** What is inside one row of a finding, read when a person opens it (BTN-2524). */
+  leakInside(query: LeakInsideQuery): Promise<StatsAnswer<LeakInside>>
   leaksInventory(query: LeaksQuery): Promise<StatsAnswer<LeaksInventory>>
   statsCheckpoints(): Promise<StatsAnswer<CheckpointThreshold[]>>
   statsSpend(tz: string): Promise<StatsAnswer<Record<string, AccountSpend>>>
@@ -351,6 +353,12 @@ export class LiveConnection implements LiveSource {
 
   statsLeaks(query: LeaksQuery): Promise<StatsAnswer<StatsLeaks>> {
     return this.deps.fetchStats('leaks', leaksSearch(query))
+  }
+
+  leakInside({ of, ...query }: LeakInsideQuery): Promise<StatsAnswer<LeakInside>> {
+    const search = leaksSearch(query)
+    for (const [name, value] of Object.entries(of)) search.set(name, value)
+    return this.deps.fetchStats('leaks/inside', search)
   }
 
   /** Even Keel's own findings answer with Tally off too: an answer that came is always `ok`. */

@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_LEAK_NORMS, type LeakId, type StatsLeaks } from '../../../src/stats/leaks.js'
+import { DEFAULT_LEAK_NORMS, type LeakId, type LeaksQuery, type StatsLeaks } from '../../../src/stats/leaks.js'
 import { fail } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import type { LiveSource } from '../live/connection.js'
@@ -41,8 +41,8 @@ const leaks: StatsLeaks = {
     over: true,
     count: 2,
     rows: [
-      { sessionId: KNOWN, task: 'ABC-5', title: TITLE, brief: 'Bash npm test', error: 'boom', times: 9 },
-      { sessionId: GONE, task: null, title: null, brief: 'Read a.ts', error: 'gone', times: 3 },
+      { sessionId: KNOWN, task: 'ABC-5', title: TITLE, brief: 'Bash npm test', error: 'boom', times: 9, callId: 'toolu_fake_c4' },
+      { sessionId: GONE, task: null, title: null, brief: 'Read a.ts', error: 'gone', times: 3, callId: 'toolu_fake_c1' },
     ],
   },
   ramp: {
@@ -78,6 +78,8 @@ const leaks: StatsLeaks = {
   unused: { over: false, sessions: 0, count: 0, rows: [], postponed: [], kept: [] },
 }
 
+const query: LeaksQuery = { scope: 'all', account: null, tz: 'UTC', from: '2026-11-27', to: '2026-12-26', project }
+
 const findingOf = (id: LeakId) => findingRows(leaks, null).find((row) => row.id === id)!
 
 let root: Root
@@ -109,7 +111,7 @@ const LIST = '.leaks-sessions'
 async function open(id: LeakId, index = 0, live?: LiveSource) {
   await mount(
     createElement(FindingModal, {
-      row: findingOf(id), leaks, inventory: null, project: 'ABC', projectId: project, period: 'last 30 days', names: {},
+      row: findingOf(id), query, leaks, inventory: null, project: 'ABC', projectId: project, period: 'last 30 days', names: {},
       onUnused: () => {}, onNorm: () => {}, onClose: closed,
     }),
     live,

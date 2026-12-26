@@ -22,15 +22,15 @@ import {
 import type { StatsFilter } from './model.js'
 import { notice, type Notice } from '../notice/notice.js'
 
-type Row = Record<string, unknown>
+export type Row = Record<string, unknown>
 
 export interface LeaksDb {
   base(sql: string, filter: StatsFilter, extra: unknown[]): Promise<Row[]>
 }
 
 /** The most rows a finding names; its figures count them all. The page shows them a portion at a time. */
-const TOP_ROWS = 50
-const EDITS = `('Edit', 'Write', 'MultiEdit', 'NotebookEdit')`
+export const TOP_ROWS = 50
+export const EDITS = `('Edit', 'Write', 'MultiEdit', 'NotebookEdit')`
 /** The top model of each provider: Claude's Fable and Opus, OpenAI's Sol. */
 const TOP_FAMILIES = `('fable', 'opus', 'sol')`
 const HIGH_EFFORTS = `('high', 'xhigh', 'max')`
@@ -47,7 +47,7 @@ export const SCOPED = `${BASE}, bounds as (
   select o.* from own o cross join bounds where o.at >= bounds.lo and o.at < bounds.hi
 )`
 
-const ctx = (alias: string) => `(${alias}.input + ${alias}.cache_write_5m + ${alias}.cache_write_1h + ${alias}.cache_read)`
+export const ctx = (alias: string) => `(${alias}.input + ${alias}.cache_write_5m + ${alias}.cache_write_1h + ${alias}.cache_read)`
 
 // A session counts in the period its first request falls in.
 const START = `${SCOPED}, firsts as (
@@ -65,10 +65,11 @@ where f.at >= bounds.lo and f.at < bounds.hi`
 // takes the project's messages for one row and loops (BTN-2037). Only the read just before needs a look: an edit
 // between an earlier one and this lies between that one and this too. A compaction or an edit at the very moment of
 // a read sorts after it: neither counts for it.
-export const REREAD = `${SCOPED}, reads as (
+/** `only` narrows the reads, as `and …`; `marked` tells which of them are repeats. */
+export const rereads = (only = '') => `reads as (
   select tc.tool_use_id, tc.session_id, b.agent_id, tc.at, tc.input_hash, substr(tc.brief, 6) as path
   from tool_calls tc join scoped b on b.message_id = tc.message_id
-  where tc.name = 'Read'
+  where tc.name = 'Read'${only}
 ), cuts as (
   select c.session_id, coalesce(c.agent_id, '') as agent_id, c.at
   from compactions c where c.session_id in (select session_id from reads)
@@ -90,14 +91,16 @@ export const REREAD = `${SCOPED}, reads as (
     select null, session_id, null, at, null, path, null, 1, at from edits where path is not null
   ) e
 ), ordered as (
-  select d.path, d.input_hash, d.at, d.last_edit, lag(d.at) over w as prev_at
+  select d.tool_use_id, d.session_id, d.path, d.input_hash, d.at, d.last_edit, lag(d.at) over w as prev_at
   from edited d where d.edit = 0
   window w as (partition by d.session_id, d.agent_id, d.stretch, d.input_hash order by d.at, d.tool_use_id)
 ), marked as (
-  select o.path, o.input_hash is not null and o.prev_at is not null and o.at is not null
+  select o.tool_use_id, o.session_id, o.path, o.input_hash, o.at, o.input_hash is not null and o.prev_at is not null and o.at is not null
     and (o.last_edit is null or o.last_edit <= o.prev_at) as again
   from ordered o
-), files as (
+)`
+
+export const REREAD = `${SCOPED}, ${rereads()}, files as (
   select path, count(*) as reads, count(*) filter (where again) as repeats from marked group by path
 )
 select path, repeats, sum(reads) over () as all_reads, sum(repeats) over () as all_repeats
@@ -120,7 +123,8 @@ const LOOPS = `${SCOPED}, calls as (
     over (partition by k.session_id, k.agent_id order by k.at, k.tool_use_id) as series
   from keyed k
 ), series as (
-  select session_id, min(task) as task, min(brief) as brief, min(error_text) as error, count(*) as times, min(at) as at
+  select session_id, min(task) as task, min(brief) as brief, min(error_text) as error, count(*) as times, min(at) as at,
+    (array_agg(tool_use_id order by at, tool_use_id))[1] as call_id
   from grouped where k is not null
   group by session_id, agent_id, series
   having count(*) >= $11::int
@@ -149,7 +153,7 @@ from totals t left join lateral (
 order by r.ctx desc nulls last, r.session_id`
 
 /** A call's command; the same one run from another folder is one command. */
-const COMMAND = `regexp_replace(tc.command, '^cd\\s+("[^"]*"|''[^'']*''|\\S+)\\s*(&&|;)\\s*', '')`
+export const COMMAND = `regexp_replace(tc.command, '^cd\\s+("[^"]*"|''[^'']*''|\\S+)\\s*(&&|;)\\s*', '')`
 
 // A task of the period by its first answer; `tasks:split` loaded in any of its sessions is the agent's offer to split.
 // The wait is the main thread's shell commands longer than a minute, each within its turn, as the active time is. Of
@@ -291,11 +295,11 @@ from loaded l left join called c on c.session_id = l.session_id and c.kind = l.k
 group by l.kind, l.name
 order by l.kind, l.name`
 
-const num = (value: unknown): number => Number(value ?? 0)
-const tokensOf = (chars: unknown): number => Math.round(num(chars) / CHARS_PER_TOKEN)
+export const num = (value: unknown): number => Number(value ?? 0)
+export const tokensOf = (chars: unknown): number => Math.round(num(chars) / CHARS_PER_TOKEN)
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [])
 const maybe = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value))
-const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value))
+export const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value))
 
 export function mapStart(rows: Row[], norms: LeakNorms): StartLeak {
   const median = maybe(rows[0]?.median)
@@ -320,7 +324,7 @@ export function mapLoops(rows: Row[]): LoopsLeak {
   return {
     over: count > 0,
     count,
-    rows: rows.map((row) => ({ sessionId: String(row.session_id), task: text(row.task), title: text(row.title), brief: String(row.brief ?? ''), error: String(row.error ?? ''), times: num(row.times) })),
+    rows: rows.map((row) => ({ sessionId: String(row.session_id), task: text(row.task), title: text(row.title), brief: String(row.brief ?? ''), error: String(row.error ?? ''), times: num(row.times), callId: String(row.call_id) })),
   }
 }
 
@@ -433,7 +437,7 @@ export function mapHooks(rows: Row[], norms: LeakNorms, ownMachine: string): Hoo
 const DAY_MS = 24 * 60 * 60 * 1000
 const untilOf = (choice: LeakChoice): string => new Date(Date.parse(choice.at) + POSTPONE_DAYS * DAY_MS).toISOString()
 const sameItem = (choice: LeakChoice, kind: unknown, name: unknown) => choice.kind === kind && choice.name === name
-const isoOf = (value: unknown): string | null => (value === null || value === undefined ? null : new Date(value instanceof Date ? value : String(value)).toISOString())
+export const isoOf = (value: unknown): string | null => (value === null || value === undefined ? null : new Date(value instanceof Date ? value : String(value)).toISOString())
 
 /** The postponements run out by `now` and the items turned off: the reader counts them only by the sessions after their day. */
 export function cutsOf(choices: readonly LeakChoice[], now: number): Array<{ kind: LoadKind; name: string; since: string }> {
