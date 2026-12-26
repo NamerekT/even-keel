@@ -2,6 +2,7 @@ import { nextTask } from '../../src/chain/order.js'
 import type { EvenKeelState, MachineCard } from '../../src/state.js'
 import type { Task } from '../../src/tracker/model.js'
 import { isCarryName, isFixName } from '../../src/chain/fix.js'
+import { placedOn } from './machineChoice.js'
 import type { ChainBlock } from './state.js'
 
 /** The address parameter of the machine whose view the page shows (BTN-1051); none — every machine. */
@@ -33,7 +34,10 @@ export function severalMachines(state: Pick<EvenKeelState, 'machineNames' | 'liv
   return (state?.liveMachines ?? Object.keys(state?.machineNames ?? {})).length > 1
 }
 
-type View = Pick<EvenKeelState, 'chain' | 'tasks' | 'runs' | 'config' | 'ownMachine' | 'taskSessions' | 'stranded'>
+type View = Pick<EvenKeelState, 'chain' | 'tasks' | 'runs' | 'config' | 'ownMachine' | 'taskSessions' | 'stranded'> & Partial<Pick<EvenKeelState, 'machineKinds'>>
+
+/** What tells whether a machine may take a task. */
+type Taken = Pick<EvenKeelState, 'runs' | 'config'> & Partial<Pick<EvenKeelState, 'tasks' | 'taskSessions' | 'machineKinds'>>
 
 /** The machines that take a project's tasks: those with its row turned on; none — the own machine alone, as before pools. */
 export function poolOf(cards: readonly MachineCard[], project: string): MachineCard[] {
@@ -99,7 +103,7 @@ function nextOf(state: View, cards: readonly MachineCard[], card: MachineCard, p
   if (order === undefined) return undefined
   const pool = poolOf(cards, project)
   const held = new Set(state.chain.active.filter((lane) => lane.project === project).flatMap((lane) => (lane.current === null ? [] : [lane.current.task])))
-  const refused = order.order.filter((id) => !mayRun(card, providerOf(state, project, id), pool) || !pinnedTo(state, project, id, card.id))
+  const refused = order.order.filter((id) => !mayRun(card, providerOf(state, project, id), pool) || !placedOn(state, project, id, card.id))
   const own = cards.find((each) => each.own)?.id
   const elsewhere = order.order.filter((id) => {
     const last = state.taskSessions[id]?.at(-1)
@@ -115,7 +119,7 @@ function nextOf(state: View, cards: readonly MachineCard[], card: MachineCard, p
  * The chain as a machine's view shows it: without the tasks another machine runs or ran last, the fixes of main elsewhere than
  * on the own machine and the tasks it may not take; no machine tags, since all of it is one machine's.
  */
-export function machineChain(blocks: readonly ChainBlock[], state: Pick<EvenKeelState, 'runs' | 'config'>, cards: readonly MachineCard[], project: string, machine: string): ChainBlock[] {
+export function machineChain(blocks: readonly ChainBlock[], state: Taken, cards: readonly MachineCard[], project: string, machine: string): ChainBlock[] {
   const card = cards.find((each) => each.id === machine)
   if (card === undefined) return [...blocks]
   const pool = poolOf(cards, project)
@@ -130,24 +134,18 @@ export function machineChain(blocks: readonly ChainBlock[], state: Pick<EvenKeel
     if (block.fix !== undefined || isFixName(block.id) || isCarryName(block.id)) return card.own ? [untagged(block)] : []
     if (last !== undefined) return last === machine ? [untagged(block)] : []
     const open = block.open || block.locked
-    if (open && (!pooled || !mayRun(card, providerOf(state, project, block.id), pool) || !pinnedTo(state, project, block.id, machine))) return []
+    if (open && (!pooled || !mayRun(card, providerOf(state, project, block.id), pool) || !placedOn(state, project, block.id, machine))) return []
     return [untagged(block)]
   })
 }
 
-/** The task's run pins it to no machine, or to this one among others (BTN-1623). */
-function pinnedTo(state: Pick<EvenKeelState, 'runs'>, project: string, task: string, machine: string): boolean {
-  const pins = state.runs[project]?.[task]?.machines ?? []
-  return pins.length === 0 || pins.includes(machine)
-}
-
 /** The backlog's tasks a machine could take: none where it is out of the project's pool. */
-export function machineBacklog<T extends { id: string }>(tasks: readonly T[], state: Pick<EvenKeelState, 'runs' | 'config'>, cards: readonly MachineCard[], project: string, machine: string): T[] {
+export function machineBacklog<T extends { id: string }>(tasks: readonly T[], state: Taken, cards: readonly MachineCard[], project: string, machine: string): T[] {
   const card = cards.find((each) => each.id === machine)
   if (card === undefined) return [...tasks]
   const pool = poolOf(cards, project)
   if (!pool.some((each) => each.id === machine)) return []
-  return tasks.filter((task) => mayRun(card, providerOf(state, project, task.id), pool) && pinnedTo(state, project, task.id, machine))
+  return tasks.filter((task) => mayRun(card, providerOf(state, project, task.id), pool) && placedOn(state, project, task.id, machine))
 }
 
 /** The projects a machine's view shows (BTN-1279): those whose pool has it, turned off too; on the own machine also those without a pool. */
@@ -194,6 +192,6 @@ export function mergeQueue(full: readonly string[], order: readonly string[]): s
 
 function untagged(block: ChainBlock): ChainBlock {
   if (block.machines === undefined) return block
-  const { machines: _machines, pinned: _pinned, ...rest } = block
+  const { machines: _machines, pinned: _pinned, pinnedBy: _pinnedBy, ...rest } = block
   return rest
 }

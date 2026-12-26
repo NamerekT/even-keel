@@ -25,6 +25,7 @@ import { shownWork } from '../../src/shown-work.js'
 import { limitHeld, taskLamp } from './taskLamp.js'
 import { completionTasks, landingTasks, needsReply } from './completion.js'
 import { laneOfTask, lanesOf, pinnedMachines, taskMachines, type TaskMachine } from './lanes.js'
+import { taskPlace, waitNames } from './machineChoice.js'
 import { taskRunLook } from './taskRun.js'
 import type { RunLook } from './ui/runLabel.js'
 
@@ -91,9 +92,11 @@ export interface ChainBlock {
   answering?: string
   /** The machines it ran on, oldest first, its lane's now last (`taskMachines`); absent — one machine. */
   machines?: TaskMachine[]
-  /** `machines` are the ones its run pins it to, not those it ran on (BTN-1623): it has run nowhere yet. */
+  /** `machines` are the ones it may run on, not those it ran on (BTN-1623): it has run nowhere yet. */
   pinned?: true
-  /** Why the task pinned to machines waits, and the names of its machines (`state.pinWaits`); absent — it waits for none. */
+  /** The component `pinned` comes from (BTN-2512); absent — the task's own choice. */
+  pinnedBy?: string
+  /** Why the task pinned to machines waits, and the names of its machines, of the systems alone for `none` (`state.pinWaits`); absent — it waits for none. */
   pinWait?: { why: PinWait; machines: string[] }
   /** A machine gone holds the task (BTN-1270): its name, and whether the task's branch is on the remote so it can move. */
   stranded?: { machine: string; pushed: boolean | null; unlaunched?: true }
@@ -585,9 +588,11 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
           ? { ...seen, lamp: 'working' as const }
           : seen
     const sessions = state.taskSessions[id] ?? []
-    const pins = state.runs[project]?.[id]?.machines
+    const place = taskPlace(state, project, id)
     const machines = taskMachines(state, sessions, lane)
-    const pinned = machines === undefined ? pinnedMachines(state, pins) : undefined
+    // A task started or closed stays where it was, whatever its component says since.
+    const placed = place.own || (task !== undefined && isOpen(task.status) && lane === undefined && sessions.length === 0)
+    const pinned = machines === undefined && placed ? pinnedMachines(state, place.choice) : undefined
     const pinWait = state.pinWaits?.[project]?.[id]
     const stranded = lane === undefined ? state.stranded?.[project]?.[id] : undefined
     const lamp = taskLamp(task, session, refused.has(id), limitHeld(lanes, id), landing.has(id))
@@ -624,8 +629,8 @@ export function chainBlocks(state: EvenKeelState, project: string, now = new Dat
       ...startOf(lane, ownRun, seen, sessions, now),
       ...(ownRun !== null && answeringSince(ownRun)),
       ...(machines !== undefined && { machines }),
-      ...(pinned !== undefined && { machines: pinned, pinned: true as const }),
-      ...(pinWait !== undefined && pins !== undefined && { pinWait: { why: pinWait, machines: pins.map((pin) => state.machineNames?.[pin] ?? pin) } }),
+      ...(pinned !== undefined && { machines: pinned, pinned: true as const, ...(place.from !== null && { pinnedBy: place.from }) }),
+      ...(pinWait !== undefined && place.choice.length > 0 && { pinWait: { why: pinWait, machines: waitNames(state, pinWait, place.choice) } }),
       ...(stranded !== undefined && { stranded: { machine: state.machineNames?.[stranded.machine] ?? stranded.machine, pushed: stranded.pushed, ...(stranded.unlaunched && { unlaunched: true as const }) } }),
       ...(interrupted.includes(id) && { interrupted: true as const }),
       ...(lane?.paused === true && lamp === 'stopped' && { halted: true as const }),

@@ -1,3 +1,4 @@
+import { sameChoice, type MachineChoice } from '../../../src/machine/choice.js'
 import type { ProfileFields } from '../../../src/sessions/profiles.js'
 import { sameRun, taskRun, type RunAccount, type TaskRun } from '../../../src/sessions/runs.js'
 
@@ -17,12 +18,11 @@ export function withLaunch(draft: TaskRun, launch: RunLaunch): TaskRun {
   return taskRun({ ...fields, profile, account, ...(draft.machines !== undefined && { machines: draft.machines }) })
 }
 
-/** The draft after a machine is ticked or unticked; `null` — any machine of the pool. */
-export function withMachine(draft: TaskRun, machine: string | null): TaskRun {
-  const { machines = [], ...rest } = draft
-  const next = machine === null ? [] : machines.includes(machine) ? machines.filter((each) => each !== machine) : [...machines, machine]
-  return next.length === 0 ? rest : { ...rest, machines: next }
-}
+/** The machines picked for the task alone; `null` — the same as it has without a choice of its own (BTN-2512). */
+export const machinesPick = (choice: MachineChoice, inherited: MachineChoice): string[] | null => (sameChoice(choice, inherited) ? null : [...choice])
+
+/** Whether the launch is the task's own, whatever machines it runs on. */
+export const ownLaunch = (draft: TaskRun): boolean => runChange(undefined, withPicks(draft, { machines: null })) !== null
 
 /** The run the draft asks for, as the `task/run` command takes it, whole; `null` — the task has it already. */
 export const runChange = (run: TaskRun | null | undefined, draft: TaskRun): TaskRun | null => (sameRun(run, draft) ? null : draft)
@@ -30,8 +30,8 @@ export const runChange = (run: TaskRun | null | undefined, draft: TaskRun): Task
 /** What was picked on the card and is not saved yet: only the parts touched, the rest follows the saved run. */
 export interface RunPicks {
   launch?: RunLaunch
-  /** The machines ticked; empty — any machine of the pool. */
-  machines?: string[]
+  /** The task's own choice of machines, empty — any machine; `null` — none of its own: as its component says. */
+  machines?: string[] | null
 }
 
 /** The saved run with the picks over it. */
@@ -40,5 +40,5 @@ export function withPicks(run: TaskRun | null | undefined, picks: RunPicks | nul
   const launched = picks?.launch === undefined ? saved : withLaunch(saved, picks.launch)
   if (picks?.machines === undefined) return launched
   const { machines: _, ...rest } = launched
-  return picks.machines.length === 0 ? rest : { ...rest, machines: picks.machines }
+  return picks.machines === null ? rest : { ...rest, machines: picks.machines }
 }

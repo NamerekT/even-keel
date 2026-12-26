@@ -538,6 +538,8 @@ export interface ChainMachines {
    * only a person moves it elsewhere ("Reassign"); never launched, it can go by `unbind`.
    */
   holder: (project: string, task: string) => string | undefined
+  /** The task launched on the machine, which then keeps it whatever its pin says later. Absent — every held one did. */
+  launched?: (project: string, task: string, machine: string) => boolean
   /**
    * The machine has an account of the task's agent, or no machine of the project's pool has one; never the machine the
    * task was moved off, nor one off the task's pin unless the task launched there (BTN-2120).

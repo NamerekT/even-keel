@@ -1,5 +1,6 @@
 import { latestFamily } from '../../../src/agent/models-dev.js'
 import { linkedNames } from '../../../src/agent/model-links.js'
+import { fits } from '../../../src/machine/choice.js'
 import { runChoice } from '../../../src/sessions/launch.js'
 import { isEmptyProfile, profileOf } from '../../../src/sessions/profiles.js'
 import { levelsOn, type TaskRun } from '../../../src/sessions/runs.js'
@@ -7,6 +8,7 @@ import type { EvenKeelState, SessionView } from '../../../src/state.js'
 import { agentLabel, shortAccountName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { laneOfTask, lanesOf } from '../lanes.js'
+import { systemsOf } from '../machineChoice.js'
 import { modelTitle } from '../ui/modelLabel.js'
 import { launchSettings } from './launchChoice.js'
 
@@ -25,10 +27,10 @@ export function runUnderWay(state: EvenKeelState, project: string, task: string,
   if (session === undefined) return NOTHING
   const machine =
     state.taskSessions[task]?.find((each) => each.sessionId === session.sessionId)?.machine ?? (laneOfTask(lanesOf(state.chain, project), task)?.machine || undefined) ?? state.ownMachine
-  const pinned = run.machines ?? []
   return {
     launch: launchUnderWay(state, project, session, machine, run),
-    machine: machine === undefined || pinned.length === 0 || pinned.includes(machine) ? null : (state.machineNames?.[machine] ?? machine),
+    // The machines of its component move no started task (BTN-2512), so only its own choice is told.
+    machine: machine === undefined || fits(run.machines ?? [], machine, systemsOf(state)) ? null : (state.machineNames?.[machine] ?? machine),
   }
 }
 

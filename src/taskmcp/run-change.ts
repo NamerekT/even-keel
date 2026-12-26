@@ -5,7 +5,7 @@ import { changedRun, runChoice, runProfile, type RunSettings } from '../sessions
 import { isEmptyProfile, PROFILE_FIELDS, profileFields, profileFieldsOf, profileNamed, sameProfile, type ProfileFields, type RunProfile } from '../sessions/profiles.js'
 import { profileText, type RunAccount, type RunPatch, type TaskRun } from '../sessions/runs.js'
 import { EditRefused } from '../tracker/editor.js'
-import { pinnedPatch, type PoolMachine } from './run-machines.js'
+import { noMachineLine, pinnedPatch, type PoolMachine } from './run-machines.js'
 
 /** The `run` of a call as the agent sent it: the profile, the account and the machines by their names. */
 export interface RunAsk extends Partial<ProfileFields> {
@@ -92,7 +92,8 @@ export class RunChange {
     }
     const run = this.runAfter(current)
     const warning = await this.checked(current, run)
-    return { run, notes: [...notes, ...(warning === null ? [] : [`warning: ${englishOf(warning)}`]), ...this.waits(run)] }
+    const noMachine = this.patch.machines == null ? null : noMachineLine(run, this.deps.poolMachines?.(this.project) ?? [])
+    return { run, notes: [...notes, ...(warning === null ? [] : [`warning: ${englishOf(warning)}`]), ...this.waits(run), ...(noMachine === null ? [] : [noMachine])] }
   }
 
   /** What the answer says of the profiles a run of only a model has: the one it took, or how to take one of several. */

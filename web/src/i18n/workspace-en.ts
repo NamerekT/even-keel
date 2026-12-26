@@ -336,8 +336,11 @@ export const chainEN: Messages['chain'] = {
     interruptedTitle: 'Main went red: the session of this task was stopped and goes on once main is fixed',
     machinesTitle: 'The machines this task ran on, the one it is on now last',
     machinesPinned: 'Only these machines take this task',
+    machinesFrom: (component: string) => `From the component ${component}`,
     pinWait: {
       gone: (machines: string) => `${machines} gone`,
+      none: (systems: string) => `no ${systems} machine`,
+      noneTip: (systems: string) => `No ${systems} machine in the project’s pool: the task waits for one, the chain goes on with the others. Open the card to change its machines.`,
       elsewhere: 'on another machine',
       busy: 'Busy with another task now: this one waits, the chain goes on with the others.',
       offline: 'Not on the link: the task waits for it, the chain goes on with the others.',

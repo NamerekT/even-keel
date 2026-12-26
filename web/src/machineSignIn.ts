@@ -5,6 +5,7 @@ import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../src/sta
 import { sameChoices } from './accountAdd.js'
 import { paysPerToken, type Access } from './accounts.js'
 import type { Send } from './layout/accountParts.js'
+import { placedOn } from './machineChoice.js'
 
 /**
  * How a machine's signed-out folder signs in again (BTN-1585): a key or a cloud and a long token get no browser sign-in,
@@ -31,7 +32,7 @@ export function loginAccess(agent: string, method?: string): Access {
 }
 
 /** What tells whether the chain's tasks take an account. */
-export type LoginState = Pick<EvenKeelState, 'account' | 'chain' | 'config' | 'runs' | 'sessions' | 'taskSessions' | 'pools'>
+export type LoginState = Pick<EvenKeelState, 'account' | 'chain' | 'config' | 'runs' | 'sessions' | 'taskSessions' | 'pools'> & Partial<Pick<EvenKeelState, 'tasks' | 'machineKinds'>>
 
 /**
  * What the window of a sign-in on a machine names besides the machine (BTN-1585): whose sign-in it is, the folder there
@@ -68,16 +69,14 @@ function loginUsed(machine: MachineSignIn, agent: string, target: string, folder
  * An open chain task the machine may take runs on the hub's account by its own run: the run's provider with the
  * project's account of it, as `runChoice` picks. A run without a provider goes by the project, which `projects` tells.
  */
-function runsLeadTo({ chain, config, runs, pools }: LoginState, machine: string, entry: AccountEntry): boolean {
+function runsLeadTo(state: LoginState, machine: string, entry: AccountEntry): boolean {
+  const { chain, config, runs, pools } = state
   return Object.entries(runs).some(([project, ofTask]) => {
     const accounts = { ...config.shared.accounts, ...config.projects[project]?.accounts }
     if (accounts[entry.agent] !== entry.key || pools?.[project]?.includes(machine) === false) return false
     const order = chain.projects[project]
     const lanes = chain.active.flatMap((lane) => (lane.project === project && lane.current !== null ? [lane.current.task] : []))
-    return [...(order?.order ?? []), ...(order?.waiting ?? []), ...lanes].some((task) => {
-      const run = ofTask[task]
-      return run?.provider === entry.agent && run.machines?.includes(machine) !== false
-    })
+    return [...(order?.order ?? []), ...(order?.waiting ?? []), ...lanes].some((task) => ofTask[task]?.provider === entry.agent && placedOn(state, project, task, machine))
   })
 }
 

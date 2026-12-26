@@ -33,9 +33,10 @@ import type { UpdatesView } from './updates/release.js'
 
 /**
  * Why a task pinned to machines (BTN-1623) waits: `busy` — a machine of its list is online, none free; `offline` — none
- * is on the link; `gone` — every one is revoked or out of the pool; `elsewhere` — a machine off the list holds it.
+ * is on the link; `gone` — every one is revoked or out of the pool; `none` — the pool has no machine of a system it asks
+ * for (BTN-2512); `elsewhere` — a machine off the list holds it.
  */
-export type PinWait = 'busy' | 'offline' | 'off' | 'gone' | 'elsewhere'
+export type PinWait = 'busy' | 'offline' | 'off' | 'gone' | 'none' | 'elsewhere'
 
 /** A hook or `settings.json` of the global configuration changed on two machines (BTN-1692): the page's banner. */
 export interface ConfigConflictView {
@@ -611,8 +612,8 @@ export interface EvenKeelState {
    */
   projectMachines?: Record<string, string[]>
   /**
-   * By project and task, why a task pinned to machines waits (`docs/machines/pool.md`, "A task pinned to machines"): `busy`,
-   * `offline`, `off`, `gone` or `elsewhere`; a task that waits for nothing is not there. Absent — an older service.
+   * By project and task, why a task pinned to machines waits (`docs/machines/pins.md`): `busy`,
+   * `offline`, `off`, `gone`, `none` or `elsewhere`; a task that waits for nothing is not there. Absent — an older service.
    */
   pinWaits?: Record<string, Record<string, PinWait>>
   /** The work the service does in steps while a window shows it (BTN-1048): a project being created; absent — an older service. */

@@ -31,7 +31,9 @@ Under **Project tasks** the **Milestone order** block lists every milestone of t
 
 **Components** sort a project's tasks by area, at most one a task: create, rename and delete them there, and pick a task's one in its card under **Milestone** (typing a new name there creates it). Deleting a component moves its tasks, closed ones too, to another component or to none. Sessions can set a task's component by name but never create one.
 
-The chain ignores components, except for **Lanes by component** on a project that runs several tasks at once on [machines](hub-machine.md): a task then waits while another task of the same component runs, so tasks at once seldom edit the same files.
+**Machines.** In a project with several [machines](hub-machine.md#projects-and-tasks-on-machines) a component can say where its tasks run: open it and pick **Windows**, **Linux** or **macOS**, or tick machines by name. Its open tasks then run there without setting each one; before you save, the window says how many of them follow and how many keep a choice of their own. A task already started stays where it is.
+
+The chain does not look at components otherwise, except for **Lanes by component** on a project that runs several tasks at once: a task then waits while another task of the same component runs, so tasks at once seldom edit the same files.
 
 ### Labels
 

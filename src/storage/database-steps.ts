@@ -675,4 +675,8 @@ export const STEPS: readonly string[] = [
     primary key (project_id, kind)
   );
   `,
+  // Where the tasks of a built-in component run (BTN-2512, `docs/machines/pins.md`): JSON,
+  // machine ids and systems, null — anywhere. `task_runs.machines` takes the same entries from now on, and `[]` there
+  // is a task's own "any machine"; no row from before the step has it.
+  'alter table builtin_components add column machines text',
 ]

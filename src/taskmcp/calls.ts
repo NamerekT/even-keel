@@ -8,7 +8,7 @@ import { runProfile } from '../sessions/launch.js'
 import { profileOf } from '../sessions/profiles.js'
 import { sameRun, type TaskRun } from '../sessions/runs.js'
 import { RunChange, type RunChangeDeps } from './run-change.js'
-import { missingModelLine, runLine, type PoolMachine, type RunNames } from './run-machines.js'
+import { machinesLine, missingModelLine, runLine, type PoolMachine, type RunNames } from './run-machines.js'
 import { Args, checkToolArgs } from './args.js'
 import { cardText, entryNames, shut, type Shut } from './card-text.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
@@ -269,7 +269,10 @@ export class TasksTools {
     ])
     // A chain session has the labels in its prompt; a session started by hand learns them here (BTN-2279).
     const labels = scope.task === null ? await this.labelLines(searched) : []
-    return [...lines, ...shutLines, ...missed, ...labels].join('\n')
+    // So do the machines by system (BTN-2512); the trackers of one call are of one project, or each says whose they are.
+    const projects = scope.task === null ? [...new Set(searched.map((reader) => reader.project))] : []
+    const machines = projects.flatMap((project) => machinesLine(this.deps.poolMachines?.(project) ?? []) ?? [])
+    return [...lines, ...shutLines, ...missed, ...labels, ...new Set(machines)].join('\n')
   }
 
   /** Each tracker's labels with their meanings; one whose vocabulary did not read is left out. */

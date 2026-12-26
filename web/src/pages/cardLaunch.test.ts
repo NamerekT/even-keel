@@ -41,7 +41,7 @@ async function bench(query = '') {
       ),
     )
   await show('ABC-7')
-  const box = (name: string) => [...host.querySelectorAll<HTMLElement>('.task-card__machine')].find((row) => row.textContent!.includes(name))!.querySelector('input')!
+  const box = (name: string) => [...host.querySelectorAll<HTMLElement>('.machine-picker__machine')].find((row) => row.textContent!.includes(name))!.querySelector('input')!
   const press = (name: string) => act(async () => box(name).click())
   const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
   const saved = () => host.querySelector('.task-card__run-saved')!.hasAttribute('data-on')

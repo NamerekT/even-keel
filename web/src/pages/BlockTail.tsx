@@ -12,6 +12,8 @@ interface BlockTailProps {
   machines?: TaskMachine[] | undefined
   /** `machines` are the ones its run pins it to (`ChainBlock.pinned`, BTN-1623). */
   pinned?: boolean
+  /** The component they come from (`ChainBlock.pinnedBy`). */
+  pinnedBy?: string | undefined
   /** Why the pinned task waits for its machines, shown by their tag (BTN-1807). */
   wait?: TagWait | undefined
   links: TaskLinks
@@ -25,7 +27,7 @@ interface BlockTailProps {
  * their figures and without a zero (BTN-1365), and the row's button. When the run would be cut, the lock and the key
  * fold away together first.
  */
-export function BlockTail({ run, machines, pinned = false, wait, links, onCard, children }: BlockTailProps) {
+export function BlockTail({ run, machines, pinned = false, pinnedBy, wait, links, onCard, children }: BlockTailProps) {
   const box = useRef<HTMLDivElement>(null)
   const linksBox = useRef<HTMLSpanElement>(null)
   const linksWidth = useRef(0)
@@ -59,7 +61,7 @@ export function BlockTail({ run, machines, pinned = false, wait, links, onCard, 
 
   return (
     <div ref={box} className={folded ? 'block__tail block__tail--folded' : 'block__tail'}>
-      {machines !== undefined && <MachineTag machines={machines} pinned={pinned} wait={wait} />}
+      {machines !== undefined && <MachineTag machines={machines} pinned={pinned} from={pinnedBy} wait={wait} />}
       {run !== null && <RunLabelTag run={run} />}
       {linked && (
         <span ref={linksBox} className="block__tail-links">

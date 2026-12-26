@@ -3,7 +3,7 @@ import type { Messages } from './ru.js'
 export const componentsEn: Messages['components'] = {
   tab: 'Components',
   title: 'Components',
-  hint: 'The part of the project a task is about. A task has one component at most. The chain does not look at components: links and milestones set the order.',
+  hint: 'The part of the project a task is about. A task has one component at most. Machines of a component: its tasks run only there. The order of the chain does not depend on components: links and milestones set it.',
   add: '+ New component',
   name: 'Component',
   description: 'Description',
@@ -35,4 +35,11 @@ export const componentsEn: Messages['components'] = {
   moveNone: 'No component',
   moveNoneNote: 'The tasks are left without a component',
   noOther: 'There is no other component',
+  machines: 'Machines',
+  machinesHint: 'Tasks of this component run only on these machines. A task’s own choice on its card wins.',
+  follow: (follow, keep) => {
+    const moved = follow === 0 ? 'no open task follows' : follow === 1 ? '1 open task follows' : `${follow} open tasks follow`
+    const kept = keep === 0 ? '' : keep === 1 ? ', 1 keeps its own choice' : `, ${keep} keep their own choice`
+    return `On save: ${moved}${kept}. Tasks already started stay where they are.`
+  },
 }

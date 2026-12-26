@@ -20,16 +20,16 @@ export async function loadTaskRuns(db: Queryable): Promise<StoredRun[]> {
     'select project_id, task, profile, provider, model, effort, context_window, prompt, account_provider, account, machines from task_runs order by project_id, task',
   )
   return rows.map((row) => {
-    const machines = row.machines === null ? [] : (JSON.parse(row.machines) as string[])
+    const machines = row.machines === null ? undefined : (JSON.parse(row.machines) as string[])
     const { profile, provider, model, effort, prompt } = row
     const account = row.account_provider === null || row.account === null ? null : { provider: row.account_provider, key: row.account }
-    return { project: row.project_id, task: row.task, ...taskRun({ profile, provider, model, effort, window: row.context_window, prompt, account }), ...(machines.length > 0 && { machines }) }
+    return { project: row.project_id, task: row.task, ...taskRun({ profile, provider, model, effort, window: row.context_window, prompt, account }), ...(machines !== undefined && { machines }) }
   })
 }
 
 /** Starts its write at the call: see `Writes`. */
 export async function saveTaskRun(db: Queryable, run: StoredRun): Promise<void> {
-  const machines = run.machines === undefined || run.machines.length === 0 ? null : JSON.stringify(run.machines)
+  const machines = run.machines === undefined ? null : JSON.stringify(run.machines)
   await db.query(
     `insert into task_runs (project_id, task, profile, provider, model, effort, context_window, prompt, account_provider, account, machines)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)

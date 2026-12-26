@@ -17,6 +17,15 @@
   max-width: 16ch;
 }
 
+/* Several choices leave no room for a readable name there: the signs alone, the names in the tip (BTN-2512). */
+.chain .block__tail .machine-tag:has(.machine-tag__between--comma) {
+  padding-right: var(--space-2);
+}
+
+.chain .block__tail .machine-tag:has(.machine-tag__between--comma) :is(.machine-tag__name, .machine-tag__between) {
+  display: none;
+}
+
 /* The machine a task runs on (BTN-993): a short label, a long name cut, the whole of it in the tip. */
 .chain .block__machine {
   max-width: 32ch;

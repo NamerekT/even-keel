@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { taskRun } from '../../../src/sessions/runs.js'
-import { runChange, runDraftOf, withLaunch, withMachine } from './runPick.js'
+import { machinesPick, ownLaunch, runChange, runDraftOf, withLaunch, withPicks } from './runPick.js'
 
 const work = { provider: 'claude', key: 'work' }
 
@@ -34,12 +34,25 @@ describe('the run a draft asks for', () => {
 })
 
 describe('the machines of a draft (BTN-1623)', () => {
-  it('ticks and unticks a machine, and "any" clears the list', () => {
-    const pinned = withMachine(taskRun({ profile: 'deep' }), 'pc')
-    expect(pinned).toEqual(taskRun({ profile: 'deep', machines: ['pc'] }))
-    expect(withMachine(withMachine(pinned, 'srv'), 'pc').machines).toEqual(['srv'])
-    expect(withMachine(pinned, 'pc')).not.toHaveProperty('machines')
-    expect(withMachine(pinned, null)).not.toHaveProperty('machines')
+  const deep = taskRun({ profile: 'deep', machines: ['pc'] })
+
+  it('are kept until picked, "any" on purpose too, and go with a pick of none of its own (BTN-2512)', () => {
+    expect(withPicks(deep, { launch: { profile: 'quick', account: null } })).toEqual(taskRun({ profile: 'quick', machines: ['pc'] }))
+    expect(withPicks(deep, { machines: ['os:windows'] })).toEqual(taskRun({ profile: 'deep', machines: ['os:windows'] }))
+    expect(withPicks(deep, { machines: [] }).machines).toEqual([])
+    expect(withPicks(deep, { machines: null })).not.toHaveProperty('machines')
+  })
+
+  it('picked the same as inherited are no choice of its own', () => {
+    expect(machinesPick(['srv', 'pc'], ['pc', 'srv'])).toBeNull()
+    expect(machinesPick([], [])).toBeNull()
+    expect(machinesPick([], ['os:windows'])).toEqual([])
+  })
+
+  it("do not make the launch the task's own", () => {
+    expect(ownLaunch(taskRun({ machines: ['pc'] }))).toBe(false)
+    expect(ownLaunch(taskRun({ machines: [] }))).toBe(false)
+    expect(ownLaunch(deep)).toBe(true)
   })
 
   it('asks for nothing when they are the same in another order', () => {

@@ -5,6 +5,7 @@ import { formatMoment } from '../format.js'
 import type { TaskRun } from '../../../src/sessions/runs.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
+import { entryName } from '../machineChoice.js'
 import { Fold } from '../ui/Fold.js'
 import { EvenKeelIcon } from '../ui/icons.js'
 import { runLookOf } from '../ui/runLabel.js'
@@ -62,5 +63,5 @@ function RunValue({ run }: { run: TaskRun }) {
   const look = state === null ? null : runLookOf(run, state)
   if (look !== null) return <RunLabelTag run={look} />
   if (run.profile !== null) return <>{t.launch.gone}</>
-  return <>{(run.machines ?? []).map((id) => state?.machineNames?.[id] ?? id).join(', ')}</>
+  return <>{run.machines?.length === 0 ? t.card.run.anyMachine : (run.machines ?? []).map((entry) => entryName(state ?? {}, entry)).join(', ')}</>
 }

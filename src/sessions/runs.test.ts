@@ -36,7 +36,10 @@ describe('taskRunOf', () => {
 
   it('keeps the machines the task is pinned to, each once, and a pin alone is a run (BTN-1623)', () => {
     expect(taskRunOf({ machines: [' m-pc ', 'm-server', 'm-pc'] }, [])).toEqual(taskRun({ provider: null, model: null, effort: null, machines: ['m-pc', 'm-server'] }))
-    expect(taskRunOf({ provider: 'claude', machines: [] }, [])).toEqual(taskRun({ provider: 'claude', model: null, effort: null }))
+    // An empty list is the task's own "any machine", over its component's (BTN-2512).
+    expect(taskRunOf({ machines: [] }, [])).toEqual(taskRun({ machines: [] }))
+    expect(taskRunOf({ machines: ['os:windows'] }, [])).toEqual(taskRun({ machines: ['os:windows'] }))
+    expect(codeOf(() => taskRunOf({ machines: ['os:beos'] }, []))).toBe('request.required')
     expect(taskRunOf({ machines: ['', ' '] }, [])).toBeNull()
     expect(taskRunOf({ machines: null }, [])).toBeNull()
     expect(codeOf(() => taskRunOf({ machines: 'm-pc' }, []))).toBe('request.required')
@@ -71,7 +74,8 @@ describe('patchedRun', () => {
     expect(pinned).toEqual({ ...current, machines: ['m-pc'] })
     expect(patchedRun(pinned!, { provider: 'codex', effort: null }, [])).toEqual(taskRun({ provider: 'codex', machines: ['m-pc'] }))
     expect(patchedRun(pinned!, { machines: null }, [])).toEqual(current)
-    expect(patchedRun(taskRun({ machines: ['m-pc'] }), { machines: [] }, [])).toBeNull()
+    expect(patchedRun(taskRun({ machines: ['m-pc'] }), { machines: null }, [])).toBeNull()
+    expect(patchedRun(taskRun({ machines: ['m-pc'] }), { machines: [] }, [])).toEqual(taskRun({ machines: [] }))
   })
 
   const profile: RunProfile = { id: 'long', name: 'Long', provider: 'claude', model: 'opus', effort: 'high', window: 400_000, prompt: 'Be brief.' }
@@ -101,10 +105,10 @@ describe('sameRun', () => {
     expect(sameRun(undefined, run)).toBe(false)
   })
 
-  it('compares the machines as a set, none being an empty list (BTN-1623)', () => {
+  it('compares the machines as a set, an empty list being a choice of its own (BTN-1623, BTN-2512)', () => {
     const run = taskRun({ provider: null, model: null, effort: null })
     expect(sameRun({ ...run, machines: ['a', 'b'] }, { ...run, machines: ['b', 'a'] })).toBe(true)
-    expect(sameRun({ ...run, machines: [] }, run)).toBe(true)
+    expect(sameRun({ ...run, machines: [] }, run)).toBe(false)
     expect(sameRun({ ...run, machines: ['a'] }, run)).toBe(false)
   })
 })

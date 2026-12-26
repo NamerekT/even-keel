@@ -43,6 +43,11 @@ export interface TrackerTask {
   /** The name of the task's component in a tracker that keeps them (Huly, Jira, the built-in one; BTN-1273); absent — none. */
   component?: string
   /**
+   * Where the tasks of that component run (BTN-2512, `MachineChoice`), a task's own choice over it (`placeOf`): kept by
+   * Even Keel for the built-in tracker's components, no other tracker's have it. Absent — anywhere; never empty.
+   */
+  componentMachines?: string[]
+  /**
    * When a closed task closed, ISO (BTN-1973): the tracker's own time, else the chain's (`withClosedAt`); absent — an
    * open task or one no source dates. Huly keeps none. The archive orders closed tasks by it.
    */

@@ -1,10 +1,12 @@
 import { linkedNames } from '../../src/agent/model-links.js'
+import { isSystemEntry, type MachineChoice } from '../../src/machine/choice.js'
 import { launchLevel, settingsOver } from '../../src/sessions/launch.js'
 import { levelsOn, type TaskRun } from '../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../src/state.js'
+import { taskPlace } from './machineChoice.js'
 import { runLookOf, type RunLook } from './ui/runLabel.js'
 
-export type RunLookState = Pick<EvenKeelState, 'runs' | 'config' | 'account'> & Partial<Pick<EvenKeelState, 'runLevels' | 'modelNames'>>
+export type RunLookState = Pick<EvenKeelState, 'runs' | 'config' | 'account'> & Partial<Pick<EvenKeelState, 'runLevels' | 'modelNames' | 'tasks'>>
 
 export interface TaskRan {
   /** The agent of the task's session, where the task is under way or closed. */
@@ -27,9 +29,11 @@ export function taskRunLook(state: RunLookState, project: string, task: string, 
   const names = linkedNames(state.modelNames)
   const runs = (on: { provider: string; key: string }) => names.nameOn(want, on) !== null
   const ran = run.account === null && agent !== undefined && (agent === want.provider || state.account.accounts.some((entry) => entry.agent === agent && runs({ provider: agent, key: entry.key })))
-  const on = ran ? agent : accountOf(state, project, run, machine ?? (run.machines?.length === 1 ? run.machines[0] : undefined), runs)
+  const on = ran ? agent : accountOf(state, project, run, machine ?? onlyMachine(taskPlace(state, project, task).choice), runs)
   return on === undefined || on === look.provider ? look : { ...look, agent: on }
 }
+
+const onlyMachine = (choice: MachineChoice): string | undefined => (choice.length === 1 && !isSystemEntry(choice[0]!) ? choice[0] : undefined)
 
 /** The agent of the account the task's next session takes; `undefined` — that one does not run the model. */
 function accountOf({ config, runLevels }: RunLookState, project: string, run: TaskRun, machine: string | undefined, fits: (on: { provider: string; key: string }) => boolean): string | undefined {

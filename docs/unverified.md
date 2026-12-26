@@ -507,6 +507,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 566 | [Docker Desktop started from the desktop app](unverified/platforms.md#docker-desktop-started-from-the-desktop-app-btn-2467) | anyone who presses **Start Docker** in the desktop app | the strip says that Docker did not start, or keeps saying "Starting…"; start Docker Desktop by hand and press **Search again** | BTN-2366 |
 | 568 | [A tab of the desktop app shared with the session](unverified/platforms.md#a-tab-of-the-desktop-app-shared-with-the-session-btn-2473) | anyone who opens a site with **+** in the desktop app | the session says there is no such tab, a site asks to sign in again after the app's update, or `localhost` opens another machine's site; sign in again, or tell the session to open the page itself | BTN-2366 |
 | 569 | [A task's launch picked as the page closes](unverified/page.md#a-tasks-launch-picked-as-the-page-closes-btn-2511) | anyone who picks a launch or a machine on a task's card and closes the tab or the phone's browser within a second | the task keeps the old launch: open the card and pick again | — |
+| 570 | [A component's machines by system, with real machines](unverified/machines.md#a-components-machines-by-system-with-real-machines-btn-2512) | built-in projects on machines of several systems that set a component or a task to Windows, Linux or macOS | the row says there is no such machine while there is one, or the task starts on another; tick the machine by name on the task's card | — |
 
 ### Waiting for the event / not checked by choice
 

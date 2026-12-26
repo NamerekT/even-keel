@@ -67,6 +67,17 @@ describe('chainMachines', () => {
     expect(machines.runs('p', 'C-1', 'server')).toBe(false)
   })
 
+  it('gives a task kept to a system to any machine of it, and to none while there is no such machine (BTN-2512)', () => {
+    const pinned: Record<string, string[]> = { 'A-5': ['os:linux'], 'A-6': ['os:macos'], 'A-7': ['os:macos', 'pc'], 'A-1': ['os:windows'] }
+    const { machines } = machinesOf({ pinned: (_project, task) => pinned[task], systems: () => ({ pc: 'windows', server: 'linux' }) })
+    const runs = (task: string) => ['pc', 'server'].filter((machine) => machines.runs('p', task, machine))
+    expect(runs('A-5')).toEqual(['server'])
+    expect(runs('A-6')).toEqual([])
+    expect(runs('A-7')).toEqual(['pc'])
+    // Launched on the server before its component went to Windows: it stays able to go on there.
+    expect(runs('A-1')).toContain('server')
+  })
+
   it('lets a machine fall back to another agent when no machine of the pool has the task\'s', () => {
     const { machines } = machinesOf({ agents: () => ['claude'] })
     expect(machines.runs('p', 'C-1', 'pc')).toBe(true)

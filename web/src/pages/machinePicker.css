@@ -1,0 +1,107 @@
+/* Where a task or a component's tasks run (BTN-2512): the systems in a row, a row a machine under them. */
+
+.machine-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.machine-picker__systems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.machine-picker__system {
+  height: 26px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-13);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+@media (hover: hover) {
+  .machine-picker__system:not(:disabled):hover {
+    border-color: var(--accent);
+  }
+}
+
+.machine-picker__system--on {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--fg);
+}
+
+.machine-picker__system:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.machine-picker__system:disabled {
+  cursor: default;
+}
+
+.machine-picker__machine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  font-size: var(--text-14);
+  cursor: pointer;
+}
+
+.machine-picker__machine > input {
+  flex: none;
+}
+
+/* Ticks the component made, not the task: paler until the task has a choice of its own. */
+.machine-picker--inherited .machine-picker__machine > input,
+.machine-picker--inherited .machine-picker__system--on {
+  opacity: 0.6;
+}
+
+.machine-picker__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine-picker__more {
+  min-height: 24px;
+}
+
+.machine-picker__missing {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-control);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: var(--text-13);
+}
+
+/* A finger's size of a row and a button. */
+@media (pointer: coarse) {
+  .machine-picker__system {
+    height: 36px;
+    padding: 0 var(--space-12);
+  }
+
+  .machine-picker__machine,
+  .machine-picker__more {
+    min-height: 40px;
+  }
+}
