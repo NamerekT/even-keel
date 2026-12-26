@@ -268,3 +268,11 @@ Tally's collector starts `git` from a thread of the service. On Windows a sessio
 **Check:** on Windows run `npx vitest run tally/src/git-output.test.ts`. In a hub's `logs/even-keel.log` the lines `tally: … files …` come about every 5 minutes through hours of sessions starting; the number of seconds at a line's end is the length of the run.
 
 If it is wrong: those lines stop while an agent's session works and go on after it exits, and `/stats` stands still meanwhile. Restart the service.
+
+## The real git.exe in a running service on Windows (BTN-2546)
+
+The service starts `mingw64\bin\git.exe` instead of the wrapper `cmd\git.exe` ([how](../service/platforms.md)). Hooks, SSH, the credential manager and LFS were checked from a script on the service's code, not from the installed service, and how many processes the service starts a minute was not counted: a trace of process starts needs an administrator. Git installed or updated under a running service was checked only in unit tests.
+
+**Check:** as administrator, trace process starts for a minute while chains work (`Register-CimIndicationEvent -ClassName Win32_ProcessStartTrace`) and count `git.exe` by path: the service's own come from `mingw64\bin`.
+
+If it is wrong: a git action of the service fails where the same command in a terminal works, or the starts still come in pairs.
