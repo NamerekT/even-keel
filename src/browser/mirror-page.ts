@@ -13,6 +13,8 @@ import { STYLES } from './mirror-styles.js'
 const PIECE = 4_000_000
 /** A batch waits for the text of a style file no longer than this. */
 const FILE_MS = 1_500
+/** A document told anew waits for those of its frames no longer than this. */
+const FRAMES_MS = 500
 /** Stands for a picture not loaded yet and takes the same room, whatever gives it its size; without an address the browser would write the picture's words instead. */
 const EMPTY = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='0' height='0'/>`
 const HANDLE = `globalThis[Symbol.for('even-keel.mirror')]`
@@ -81,6 +83,7 @@ export const recording = (name: string): string => `(() => {
     }
   }
   const flush = () => {
+    if (opening) return void (waits = false)
     // Before the batch is closed: what a component draws goes together with its styles.
     styles(drawn)
     drawn.clear()
@@ -195,6 +198,30 @@ export const recording = (name: string): string => `(() => {
     lacking.splice(0).forEach(mend)
     held.splice(0).forEach(post)
   }
+  /**
+   * A document told whole anew waits here for those of its loaded frames: the recorder tells each in a turn of its own,
+   * and a mirror drawn without them would show empty frames for as long as the next batch is on its way.
+   */
+  let opening = null
+  /** The frames the walk met whose documents are still to come. */
+  const framed = new Set()
+  /** The document told whole last. */
+  let wholed = ''
+  const opened = () => {
+    if (!opening) return
+    const { list, timer } = opening
+    opening = null
+    clearTimeout(timer)
+    styles(drawn)
+    drawn.clear()
+    tellRooms(events)
+    noteStates(events)
+    tell(true, list.concat(events.splice(0)))
+  }
+  const dropOpening = () => {
+    if (opening) clearTimeout(opening.timer)
+    opening = null
+  }
   /** The documents and the shadow roots: no selector reaches into them. */
   const roots = new Set()
   /** Those the batch in hand draws in. */
@@ -241,6 +268,7 @@ export const recording = (name: string): string => `(() => {
       // Open before its root was listened to: in a snapshot, a frame that has loaded, a root that has appeared.
       if ('popover' in node.attributes && mirror.getNode(node.id).matches(':popover-open')) popped.push(mirror.getNode(node.id))
     }
+    if (node.tagName === 'iframe' && mirror.getNode(node.id).contentDocument?.readyState === 'complete') framed.add(node.id)
     if (node.childNodes) for (const each of node.childNodes) walk(each)
   }
   const setterOf = (object) => (Object.getOwnPropertyDescriptor(object, 'adoptedStyleSheets') || {}).set
@@ -287,12 +315,16 @@ export const recording = (name: string): string => `(() => {
       fresh.clear()
       filled.clear()
       holding.clear()
+      framed.clear()
       walk(event.data.node)
       const snapshot = [...(whole || []), event]
       whole = null
       tellRooms(snapshot)
       noteStates(snapshot)
-      tell(true, snapshot.concat(events.splice(0)))
+      // Only a new document: who joins a known one is the only one drawn, the others skip its batch and what is in it.
+      if (framed.size > 0 && doc !== wholed) opening = { list: snapshot.concat(events.splice(0)), timer: setTimeout(opened, ${FRAMES_MS}) }
+      else tell(true, snapshot.concat(events.splice(0)))
+      wholed = doc
       tellPopped()
       filling = ''
       fullscreen()
@@ -307,6 +339,7 @@ export const recording = (name: string): string => `(() => {
     // Told before the definition is made: look for its elements after it.
     if (event.type === 3 && event.data.source === 16) return void Promise.resolve().then(() => defined(event.data.define.name))
     if (event.type === 3 && event.data.source === 0) {
+      if (event.data.isAttachIframe) for (const { parentId } of event.data.adds) framed.delete(parentId)
       for (const { node } of event.data.adds) walk(node)
       // Told before the recorder follows the document: wake it after that.
       if (event.data.isAttachIframe) for (const { node } of event.data.adds) setTimeout(() => wake(mirror.getNode(node.id)))
@@ -333,6 +366,7 @@ export const recording = (name: string): string => `(() => {
     tellPopped()
     // The element with the focus may have been one the recorder did not know yet.
     if (focused === -1 && event.type === 3) focus()
+    if (opening && framed.size === 0) opened()
   }
   const own = (tag, payload) => add({ type: 5, data: { tag, payload }, timestamp: Date.now() })
 
@@ -369,10 +403,14 @@ export const recording = (name: string): string => `(() => {
   }
   const left = () => setTimeout(focus)
   const gone = new AbortController()
+  /** The last scroll of anything in the page, the person's or its own. */
+  let rolledAt = -Infinity
+  const rolled = () => { rolledAt = performance.now() }
   /** Nothing of a frame reaches the window, nor does a step between two fields of one shadow root. */
   const listen = (root) => {
     if (!root || root === document) return
     const { signal } = gone
+    root.addEventListener('scroll', rolled, { capture: true, passive: true, signal })
     root.addEventListener('focusin', focus, { capture: true, signal })
     root.addEventListener('focusout', left, { capture: true, signal })
     root.addEventListener('input', caret, { capture: true, signal })
@@ -497,6 +535,7 @@ export const recording = (name: string): string => `(() => {
   }
   Element.prototype.attachShadow = attaching
   addEventListener('scroll', look, { capture: true, passive: true })
+  addEventListener('scroll', rolled, { capture: true, passive: true, signal: gone.signal })
   document.addEventListener('selectionchange', caret, true)
   addEventListener('input', typed, true)
   addEventListener('focusin', focus, true)
@@ -551,7 +590,9 @@ export const recording = (name: string): string => `(() => {
       try { node.setSelectionRange(start, end) } catch {}
     },
     full: (anew) => {
+      if (!anew) opened()
       if (anew) {
+        dropOpening()
         doc = newDoc()
         events = []
         held = []
@@ -573,6 +614,7 @@ export const recording = (name: string): string => `(() => {
     stop: () => {
       clearInterval(timer)
       clearTimeout(late)
+      dropOpening()
       removeEventListener('scroll', look, true)
       document.removeEventListener('selectionchange', caret, true)
       removeEventListener('input', typed, true)

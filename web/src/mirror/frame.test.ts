@@ -83,6 +83,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   let logged: string[]
   let states: PageState[]
   let said: FromFrame[]
+  /** The check the frame sends is held until this is done, as on its way over a slow line. */
+  let onTheWay: (() => Promise<void>) | undefined
   /** The batches do not reach the frame, as over a slow line. */
   let hold: boolean
   let kept: MirrorBatch[]
@@ -154,6 +156,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     said = []
     hold = false
     kept = []
+    onTheWay = undefined
     browsers = new Browsers({
       ...ALL_FREE, dir, env: () => process.env, live: () => new Set(['ABC-1']), log: (line) => void logged.push(line), onChange: () => {},
       engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
@@ -168,6 +171,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
         for (const message of (await page.evaluate(`next(${said.length})`)) as FromFrame[]) {
           said.push(message)
           if (message.t === 'done') done(message.n)
+          if (message.t === 'input' && message.input.kind === 'check') await onTheWay?.()
           if (message.t === 'input' || message.t === 'key') channel.input([message.input])
         }
       }
@@ -303,6 +307,18 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await page.waitForTimeout(1_500)
       expect(differed()).toEqual([])
       expect(states.at(-1)?.inexact).toBeUndefined()
+    })
+
+    it('takes a page scrolled while the check was on its way for no difference', async () => {
+      run(`document.body.insertAdjacentHTML('beforeend', '<div style="margin-top:700px;width:600px;height:300px">below</div>')`)
+      onTheWay = async () => {
+        run(`scrollTo(0, 800); fetch('/seen?' + scrollY)`)
+        await vi.waitFor(() => expect(seen).toContain('800'), 5_000)
+      }
+      await press()
+      await vi.waitFor(() => expect(checks()).toHaveLength(1), 10_000)
+      await page.waitForTimeout(1_500)
+      expect(differed()).toEqual([])
     })
 
     it('draws the page anew when an element is lost, and says nothing more when that helped', async () => {
@@ -524,6 +540,17 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await joined()
       await vi.waitFor(async () => expect(await at()).toBe(800), 5_000)
       expect(await turned(400)).toEqual([1200, 1200])
+      expect(await box()).toBe(60)
+    })
+
+    it('stands where it stood from the first it shows of a frame told whole again, its blocks too', async () => {
+      await open('/framed')
+      hold = true
+      run(`window[Symbol.for('even-keel.mirror')].full(true)`)
+      await vi.waitFor(() => expect(kept.some((batch) => batch.full)).toBe(true), 5_000)
+      // The first batch alone: what the person sees before the next one has crossed the line.
+      await draw(kept.find((batch) => batch.full)!)
+      expect(await at()).toBe(500)
       expect(await box()).toBe(60)
     })
 

@@ -2,7 +2,7 @@
  * The machine's half of the check of a mirror after a press (BTN-2483, `docs/browser/mirror.md`): the page is looked at
  * beside the viewer's mirror; one that differs is told whole again, and one that differs then too is said to be inexact.
  */
-import { bareAddress, differences, steady, type Difference, type Look } from './mirror-look.js'
+import { bareAddress, differences, steady, STILL_MS, type Difference, type Look } from './mirror-look.js'
 
 /** Between the two looks at the page, as the frame's own: what changes meanwhile is not compared. */
 export const APART_MS = 700
@@ -37,6 +37,7 @@ export class Verify {
   async check(theirs: Look): Promise<void> {
     if (this.busy) return
     this.busy = true
+    const came = Date.now()
     try {
       const first = await this.deps.look()
       await new Promise((done) => setTimeout(done, APART_MS))
@@ -44,6 +45,8 @@ export class Verify {
       const mine = first && second && steady(first, second)
       // The mirror is behind the page, or ahead: there is nothing to compare.
       if (!mine || mine.doc !== theirs.doc || mine.width !== theirs.width || mine.height !== theirs.height) return
+      // The mirror was looked at while still, a moment before its look came: what was scrolled since it could not show.
+      if ((mine.scrolled ?? Infinity) < Date.now() - came + STILL_MS) return
       const address = bareAddress(this.deps.url())
       const found = differences(mine, theirs)
       const again = theirs.doc === this.redrawn

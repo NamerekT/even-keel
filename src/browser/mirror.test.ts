@@ -75,6 +75,8 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/canvas': CANVAS,
       '/framed': `${DRIVEN}<title>Framed</title><style>body{margin:0}</style><iframe src="/canvas" style="position:absolute;left:100px;top:50px;width:300px;height:80px;border:5px solid"></iframe>`,
       '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
+      '/nested': `${DRIVEN}<title>Nested</title><iframe srcdoc="<p>outer words</p><iframe srcdoc='<p>inner words</p>'></iframe>"></iframe>`,
+      '/scrolls': `${DRIVEN}<title>Scrolls</title><style>body{height:3000px}</style><div id="host"></div><iframe srcdoc="<div style='height:3000px'></div>"></iframe><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<div style="height:50px;overflow:auto"><p style="height:300px"></p></div>'</script>`,
       '/popped': `${DRIVEN}<title>Popped</title><iframe srcdoc="<div popover='manual' id='framed'>in a frame</div><script>document.querySelector('#framed').showPopover()</script>"></iframe><div id="host"></div><script>
 const root = document.querySelector('#host').attachShadow({ mode: 'open' }); root.innerHTML = '<div popover="manual" id="shaded">in a root</div>'; root.querySelector('#shaded').showPopover()</script>`,
       '/style.css':(_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
@@ -154,6 +156,36 @@ const { style } = document.querySelector('#stood'); style.padding = 'var(--room)
     expect(new Set(batches.map((batch) => batch!.doc)).size).toBe(1)
     expect(events().filter(({ type }) => type === 2)).toHaveLength(1)
     expect(frames).toHaveLength(0)
+  })
+
+  it('tells a page drawn anew whole together with the documents of its frames, one in another too', async () => {
+    const { batches } = await watched('/nested')
+    const told = () => JSON.stringify(batches.flatMap((batch) => (batch === null ? [] : eventsOf(batch))))
+    await vi.waitFor(() => expect(told()).toContain('inner words'), 5_000)
+    const before = batches.length
+    await run(`window[Symbol.for('even-keel.mirror')].full(true)`)
+    await vi.waitFor(() => expect(batches.slice(before).some((batch) => batch!.full)).toBe(true), 5_000)
+    const whole = JSON.stringify(eventsOf(batches.slice(before).find((batch) => batch!.full)!))
+    expect(whole).toContain('outer words')
+    expect(whole).toContain('inner words')
+  })
+
+  it.each([
+    ['the document', `scrollTo(0, 100)`],
+    ['a block in a shadow root', `document.querySelector('#host').shadowRoot.querySelector('div').scrollTop = 30`],
+    ['a frame', `document.querySelector('iframe').contentWindow.scrollTo(0, 100)`],
+  ])('says in its look how long ago %s was scrolled', async (_, scroll) => {
+    await watched('/scrolls')
+    const scrolled = async () => {
+      await run(`window[Symbol.for('even-keel.mirror')].look().then((look) => fetch('/seen', { method: 'POST', body: 'scrolled ' + Math.round(look.scrolled) }))`)
+      await vi.waitFor(() => expect(seen.some((each) => each.startsWith('scrolled '))).toBe(true), 5_000)
+      return Number(seen.findLast((each) => each.startsWith('scrolled '))!.slice(9))
+    }
+    expect(await scrolled()).toBeGreaterThan(60_000)
+    seen.length = 0
+    await run(scroll)
+    await new Promise((done) => setTimeout(done, 200))
+    expect(await scrolled()).toBeLessThan(5_000)
   })
 
   it('starts whole again on another page', async () => {

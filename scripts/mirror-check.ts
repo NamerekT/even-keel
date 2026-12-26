@@ -5,7 +5,8 @@
  *
  *   npm run mirror-check -- [name | url ...] [--steps 12] [--jobs 4] [--out .temp/mirror-check]
  *
- * A name is a site of `SITES`, a page of `mirror-check-pages.ts`, `own` (all of those) or `sites`; none — `own`. The report
+ * A name is a site of `SITES`, a page of `mirror-check-pages.ts`, `own` (all of those, and the runs of
+ * `mirror-check-scroll.ts`, alone as `scroll`) or `sites`; none — `own`. The report
  * is printed, and kept as `report.json` beside the pictures: on the left the page, on the right the mirror.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -16,6 +17,7 @@ import { DEFAULT_RISKY, isRisky } from '../src/browser/risky.js'
 import { causes, gridOf, keyOf as differenceOf, lasting, type Found, type Look } from './mirror-check-compare.js'
 import type { Target } from './mirror-check-facts.js'
 import { PAGES } from './mirror-check-pages.js'
+import { scrollRuns } from './mirror-check-scroll.js'
 import { Sides } from './mirror-check-side.js'
 
 const SITES: Record<string, string> = {
@@ -56,7 +58,8 @@ const own = await site({
   ...Object.fromEntries(Object.entries(PAGES).map(([name, html]) => [`/${name}`, html])),
   '/late.svg': (_req, res) => void setTimeout(() => res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(LATE), 400),
 })
-const chosen = (positionals.length === 0 ? ['own'] : positionals).flatMap((each): Array<[string, string]> => {
+const names = positionals.length === 0 ? ['own'] : positionals
+const chosen = names.filter((each) => each !== 'scroll').flatMap((each): Array<[string, string]> => {
   if (each === 'own') return Object.keys(PAGES).map((name) => [name, `${own.origin}/${name}`])
   if (each === 'sites') return Object.entries(SITES)
   const url = SITES[each] ?? (each in PAGES ? `${own.origin}/${each}` : each)
@@ -211,11 +214,15 @@ async function work(job: number): Promise<void> {
 await Promise.all(Array.from({ length: Math.min(Number(values.jobs), chosen.length) }, (_, job) => work(job)))
 await own.close()
 
+const scrolls = names.some((each) => each === 'own' || each === 'scroll') ? await scrollRuns(join(out, 'browser-scroll')).catch((error: Error) => [`not finished: ${error.message.split('\n')[0]}`]) : []
+for (const each of scrolls) console.log(`scroll | ${each}`)
+
 const found = causes(all)
-writeFileSync(join(out, 'report.json'), JSON.stringify({ found, timings, failures }, null, 1))
+writeFileSync(join(out, 'report.json'), JSON.stringify({ found, timings, failures, scrolls }, null, 1))
 console.log(`\n${found.length} causes, ${all.length} differences in ${looks} looks; ${early} more were gone at the third look`)
 for (const { kind, what, mirror, found: list } of found) console.log(`${String(list.length).padStart(4)} × ${kind} ${what}${mirror ? ` (${mirror})` : ''} — ${[...new Set(list.map((each) => each.site))].join(', ')}; ${list[0]!.shot ?? ''}`)
 for (const each of failures) console.log(`not finished: ${each}`)
+if (names.some((each) => each === 'own' || each === 'scroll')) console.log(`the runs with a scroll: ${scrolls.length === 0 ? 'nothing wrong' : `${scrolls.length} wrong`}`)
 if (values.check) console.log(`the check after a press said ${checked.length} lines, ${checked.filter((each) => each.includes('still differs')).length} of them of a mirror the redraw did not help`)
 const largest = timings.toSorted((one, other) => other.items - one.items)[0]
 if (largest !== undefined) console.log(`the largest view: ${largest.site}, ${largest.items} elements, ${Math.round(largest.page)} ms in the page, ${Math.round(largest.mirror)} ms in the mirror`)

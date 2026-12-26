@@ -4,6 +4,8 @@
  * client reads it too, so nothing of Node here.
  */
 
+/** A side is still when nothing of it was scrolled, and nothing of it came, for this long. */
+export const STILL_MS = 1_000
 /** The distance of the grid's points, CSS pixels. */
 export const GRID = 40
 /** An element on top at so many points at least: one is a rounded corner or a line of text broken elsewhere. */
@@ -31,6 +33,8 @@ export interface Look {
   layer: LayerItem[]
   /** What each element of the grid is, of the page's look only. */
   names?: Record<number, string>
+  /** How long ago anything of the page was scrolled, ms; of the page's look only. */
+  scrolled?: number
 }
 
 export type Difference =
