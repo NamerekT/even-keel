@@ -8,7 +8,7 @@ import { readTranslationSpend } from '../../src/badge/translate.js'
 import { samePath } from '../../src/paths.js'
 import { taskSources } from '../../src/chain/launches.js'
 import type { LaunchEntry } from '../../src/chain/model.js'
-import { readSnapshots, type HandoffSnapshot } from '../../src/chain/snapshots.js'
+import { readNotedSnapshots, type HandoffSnapshot } from '../../src/chain/snapshots.js'
 import { closedTasks, readLaunches, type ClosedTask } from '../../src/chain/store.js'
 import { loadConfig } from '../../src/config.js'
 import { HALTED } from '../../src/stats/tally-schema.js'
@@ -237,7 +237,7 @@ async function evenKeelState(stateDir: string, log: Log): Promise<EvenKeelState>
       const keySpends = database === undefined ? undefined : await readKeySpends(reader.db).catch(() => undefined)
       const translations = database === undefined ? undefined : await readTranslationSpend(reader.db)
       const pings = database === undefined ? undefined : await warmPings(reader.db)
-      return { launches: await readLaunches(reader.db), handoffs: await readSnapshots(reader.db), repos, closed, builtin, leftovers, moves, chats, keySpends, translations, pings }
+      return { launches: await readLaunches(reader.db), handoffs: await readNotedSnapshots(reader.db), repos, closed, builtin, leftovers, moves, chats, keySpends, translations, pings }
     } finally {
       await reader.close()
     }

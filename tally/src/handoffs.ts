@@ -14,8 +14,13 @@ export interface HandoffRow extends HandoffSnapshot {
   source: 'even-keel' | 'transcript'
 }
 
+export interface KnownHandoff {
+  source: HandoffRow['source']
+  noted: boolean
+}
+
 export interface HandoffStore {
-  handoffSources(): Promise<Map<string, string>>
+  handoffSources(): Promise<Map<string, KnownHandoff>>
   addHandoffs(rows: HandoffRow[]): Promise<number>
 }
 
@@ -88,7 +93,8 @@ export async function refreshHandoffs(db: HandoffStore, snapshots: HandoffSnapsh
   const saved = new Set<string>()
   for (const snapshot of snapshots) {
     saved.add(snapshot.sessionId)
-    if (known.get(snapshot.sessionId) === 'even-keel') continue
+    const loaded = known.get(snapshot.sessionId)
+    if (loaded?.source === 'even-keel' && (loaded.noted || snapshot.note === null)) continue
     const row = rowOfSnapshot(snapshot)
     if (row !== null) rows.push(row)
   }

@@ -44,10 +44,25 @@ export async function saveSnapshot(db: Db, snapshot: HandoffSnapshot): Promise<v
   )
 }
 
+const COLUMNS = 'session_id, at, task, previous, reason, prompt, note_path'
+
+/**
+ * A snapshot kept without its note (BTN-2549) takes the task's kept note whose text the prompt holds, the longest such:
+ * a handoff that carried none gets none.
+ */
+const PROMPT_NOTE = `(select n.note from handoff_notes n
+  where n.task = h.task and btrim(n.note, E' \\t\\r\\n') <> '' and strpos(h.prompt, btrim(n.note, E' \\t\\r\\n')) > 0
+  order by length(n.note) desc, n.id desc limit 1)`
+
 /** The saved snapshots, oldest first; a snapshot imported from an older file may lack fields. */
-export async function readSnapshots(db: Queryable): Promise<HandoffSnapshot[]> {
+export const readSnapshots = (db: Queryable): Promise<HandoffSnapshot[]> => select(db, 'note')
+
+/** The snapshots for Tally, the notes of the old ones filled in. */
+export const readNotedSnapshots = (db: Queryable): Promise<HandoffSnapshot[]> => select(db, `coalesce(note, ${PROMPT_NOTE}) as note`)
+
+async function select(db: Queryable, note: string): Promise<HandoffSnapshot[]> {
   const { rows } = await db.query<Record<string, string | null>>(
-    'select session_id, at, task, previous, reason, prompt, note_path, note from handoffs order by at nulls first, session_id',
+    `select ${COLUMNS}, ${note} from handoffs h order by at nulls first, session_id`,
   )
   return rows.map((row) => ({
     at: row.at!,

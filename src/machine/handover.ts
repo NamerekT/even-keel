@@ -428,7 +428,8 @@ export class Handovers {
     const prompt = handoffPrompt(task, from, reason, this.deps.promptLanguage(task), this.deps.mainBranch(task), this.deps.pullRequests?.(task) ?? false, failed, this.deps.plain?.(task) !== true, kept, logbook, this.deps.reran(task))
     // The extra goes last: the page splits a user's message off the end of the prompt (BTN-1281).
     const told = extra === undefined ? prompt + report : `${prompt + report}\n${extra}\n`
-    const sessionId = await this.deps.machine.relay(task, from, told, reason)
+    // The note the prompt holds goes with the session: the machine puts it in the handoff snapshot (BTN-2549).
+    const sessionId = await this.deps.machine.relay(task, kept === null ? from : { ...from, note: kept }, told, reason)
     this.sources.set(task, { sessionId, source, failed })
     return sessionId
   }

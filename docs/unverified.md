@@ -515,6 +515,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 575 | [A file inside a leaks window from another machine](unverified/sessions.md#a-file-inside-a-leaks-window-from-another-machine-btn-2523) | the Leaks page of a project whose files are on a machine on the link | the window says the file is gone or the machine did not answer; the findings are not affected | — |
 | 577 | [Alt and a digit in a browser that keeps them](unverified/page.md#alt-and-a-digit-in-a-browser-that-keeps-them-btn-2528) | whoever opens projects by `Alt+1`…`Alt+9`, above all in Chrome on Linux and in Safari and Firefox | the browser switches its own tab instead, or a Mac types a sign: pick other combinations in **Hotkeys** | — |
 | 578 | [The session browser after a Windows password change](unverified/page.md#the-session-browser-after-a-windows-password-change-btn-2553) | Windows installs with the `browser` package whose user changes the Windows password | the account may be locked by failed logons at the browsers' next start: turn the package off | — |
+| 579 | [Handoff notes filled into a live Tally database](unverified/sessions.md#handoff-notes-filled-into-a-live-tally-database-btn-2549) | every installation that had handoffs between 2026-11-17 and the update | `handoff_notes` shows no size or headings for some of those handoffs; their text stays in `prompt` | — |
 
 ### Waiting for the event / not checked by choice
 

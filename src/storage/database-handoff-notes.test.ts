@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { describe, expect, it } from 'vitest'
 import { keepHandoffNote, keepMessageNote, lastHandoffNote, messageNote, noteFrom, writeHandoffNote, type HandoffNote } from '../chain/handoff-notes.js'
+import { readNotedSnapshots, saveSnapshot, type HandoffSnapshot } from '../chain/snapshots.js'
 import { forgetProjectRows } from '../chain/store.js'
 import { insertRows, rowsOf } from './copy.js'
 import { ABC, fixture, readsWhole, schemaOf } from './database.fixture.js'
@@ -90,6 +91,21 @@ describe('handoff notes', { timeout: 120_000 }, () => {
       expect(messageNote({ ...session, note: null } as never, ABC, 'ABC-2', MACHINE)).toBeUndefined()
     } finally {
       await Promise.all([frozen.close(), db.close()])
+    }
+  })
+
+  it("gives Tally a snapshot kept without its note the one its prompt holds (BTN-2549)", async () => {
+    const db = await openDatabase(undefined)
+    try {
+      const snapshot = (sessionId: string, prompt: string): HandoffSnapshot =>
+        ({ at: '2026-11-20T10:00:00.000Z', task: 'ABC-2', sessionId, previous: CURRENT, reason: 'checkpoint', prompt, notePath: null, note: null })
+      await keepHandoffNote(db, note(CURRENT, '# Handoff note\nNext: npm test\n'))
+      await keepHandoffNote(db, note(CURRENT, 'npm test'))
+      await saveSnapshot(db, snapshot('s1', 'ABC-2\n\n# Handoff note\nNext: npm test\n\nUnattended.\n'))
+      await saveSnapshot(db, snapshot('s2', 'ABC-2\n\nThe limit is out.\n'))
+      expect((await readNotedSnapshots(db)).map((each) => each.note)).toEqual(['# Handoff note\nNext: npm test\n', null])
+    } finally {
+      await db.close()
     }
   })
 

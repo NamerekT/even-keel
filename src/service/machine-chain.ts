@@ -162,8 +162,9 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const plan = ctx.planFor(task, ctx.withProject(told, project), project)
       const { model } = plan
       const prompt = cut === null ? plan.prompt : `${plan.prompt.trimEnd()}\n\n${cut.tail}`
-      const notePath = noteOf(session)
-      const note = await readNote(notePath)
+      // A note the prompt holds whole comes with the session; only without one does the prompt point at a file.
+      const notePath = session.note == null ? noteOf(session) : null
+      const note = session.note ?? await readNote(notePath)
       const at = new Date().toISOString()
       const extras = ctx.agentExtras(home, project, task)
       const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: session.workdir, prompt, model, settings: await ctx.settingsFor(task, session.workdir, project),...extras }, project))

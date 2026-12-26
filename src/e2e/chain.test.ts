@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import { lastHandoffNote } from '../chain/handoff-notes.js'
+import { readSnapshots } from '../chain/snapshots.js'
 import { checkpoint, commitAndMerge, ends, Gate, parked } from './agent.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -94,6 +95,7 @@ describe('the chain end to end', { timeout: scaled(60_000) }, () => {
     expect(second.prompt).toContain('session limit')
     expect(stops()).toContain(first!.sessionId)
     expect(run.service.launches).toEqual(expect.arrayContaining([expect.objectContaining({ task: 'ABC-1', reason: 'relay', cause: 'limit', previous: first!.sessionId })]))
+    expect((await readSnapshots(run.service.db)).map((snapshot) => snapshot.note)).toEqual([null])
   })
 
   it('hands a task over to a new session in the same folder on a checkpoint, pointing it at the note', async () => {
@@ -130,6 +132,8 @@ describe('the chain end to end', { timeout: scaled(60_000) }, () => {
     expect(launches()[1]!.prompt).toContain(note)
     expect(launches()[1]!.prompt).not.toContain('checkpointing here')
     expect((await lastHandoffNote(run.service.db, PROJECT_ID, 'ABC-1'))?.note).toBe(note)
+    // Tally reads the note from the snapshot (BTN-2549).
+    expect((await readSnapshots(run.service.db))[0]).toMatchObject({ note, notePath: null })
   })
 
   it('hands over past a session that failed before its first answer to what the one before it left', async () => {

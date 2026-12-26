@@ -27,7 +27,7 @@ import type { StepRun } from './step-runs.js'
 import type { TranscriptEntry } from './stream.js'
 import type { Turn } from './turns.js'
 import { cleanText } from './compact.js'
-import type { HandoffRow } from './handoffs.js'
+import type { HandoffRow, KnownHandoff } from './handoffs.js'
 import { syncLimitAccounts, type LimitAccounts } from './limit-accounts.js'
 import { refreshStored, syncPrices, type PricesSynced, type StoredRefresh } from './stored.js'
 import { migrate, pgDb, type Migration } from './migrations.js'
@@ -446,12 +446,15 @@ export class TallyDb extends RuleStore implements Store {
     return result.rowCount ?? 0
   }
 
-  async handoffSources(): Promise<Map<string, string>> {
-    const result = await this.client.query<{ session_id: string; source: string }>('select session_id, source from handoffs')
-    return new Map(result.rows.map((row) => [row.session_id, row.source]))
+  async handoffSources(): Promise<Map<string, KnownHandoff>> {
+    const result = await this.client.query<{ session_id: string } & KnownHandoff>('select session_id, source, note is not null as noted from handoffs')
+    return new Map(result.rows.map((row) => [row.session_id, { source: row.source, noted: row.noted }]))
   }
 
-  /** A snapshot replaces a row rebuilt from transcripts, never the other way round. */
+  /**
+   * A snapshot replaces a row rebuilt from transcripts, never the other way round; a snapshot's own row only takes the
+   * note it lacks, its task left as `syncLaunches` named it.
+   */
   async addHandoffs(rows: HandoffRow[]): Promise<number> {
     const result = await this.client.query(
       `insert into handoffs (session_id, previous, task, reason, at, source, prompt, note_path, note)
@@ -459,9 +462,10 @@ export class TallyDb extends RuleStore implements Store {
        from jsonb_to_recordset($1::jsonb) as x(
          "sessionId" text, previous text, task text, reason text, at text, source text, prompt text, "notePath" text, note text)
        on conflict (session_id) do update set
-         previous = excluded.previous, task = excluded.task, reason = excluded.reason, at = excluded.at, source = excluded.source,
+         previous = excluded.previous, reason = excluded.reason, at = excluded.at, source = excluded.source,
+         task = case when handoffs.source = 'even-keel' then handoffs.task else excluded.task end,
          prompt = excluded.prompt, note_path = excluded.note_path, note = excluded.note
-       where handoffs.source <> 'even-keel'`,
+       where handoffs.source <> 'even-keel' or (handoffs.note is null and excluded.note is not null)`,
       [JSON.stringify(rows.map((row) => ({ ...row, prompt: cleanText(row.prompt), note: row.note === null ? null : cleanText(row.note) })))],
     )
     return result.rowCount ?? 0
