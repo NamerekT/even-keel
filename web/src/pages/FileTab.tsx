@@ -100,7 +100,7 @@ export function FileTab({ tab, onClose, onSwap }: TabViewProps) {
         </div>
       ) : (
         <>
-          {opening !== null && more && <FileHintBand opening={opening} appear={own !== null} />}
+          {opening !== null && <FileHintBand opening={opening} beside={more} appear={own !== null} />}
           <PageView html={start.text} name={source.name} />
         </>
       )}
