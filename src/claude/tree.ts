@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { signal, signalable } from '../agent/process.js'
+import { isAlive as processAlive, signal, signalable } from '../agent/process.js'
 import { polledProcessStartedAt, processBelongsToTurn, processStartedAt } from '../codex/process.js'
 
 const run = promisify(execFile)
@@ -165,11 +165,5 @@ export async function sessionProcessAlive(pid: number | undefined, recordedAt: n
 }
 
 export function isAlive(pid: number | undefined): boolean {
-  if (pid === undefined) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
+  return pid !== undefined && processAlive(pid)
 }

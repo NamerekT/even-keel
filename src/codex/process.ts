@@ -5,8 +5,11 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 const QUERY_TIMEOUT_MS = 5_000
 export const APPEAR_TIMEOUT_MS = 60_000
-const PROCESS_CACHE_MS = 1_000
-let windowsSnapshot: { expires: number; query: Promise<Map<number, number>> } | undefined
+const SNAPSHOT_MS = 60_000
+/** The last Windows listing; a process that gives no start time is kept as `undefined`. */
+let starts = new Map<number, number | undefined>()
+let startsAt = -Infinity
+let listing: Promise<void> | undefined
 
 export function turnStartedAt(out: string): number | undefined {
   const match = /-(\d+)\.jsonl$/.exec(out)
@@ -18,30 +21,38 @@ export function processBelongsToTurn(startedAt: number | undefined, turnAt: numb
   return startedAt === undefined || turnAt === undefined || startedAt <= turnAt + appearTimeoutMs
 }
 
-/** Polls share one Windows process snapshot, including concurrent polls of different adapters and accounts. */
+/**
+ * A start time never changes, so Windows is listed only for a pid not listed yet and once a minute, which catches a
+ * pid reused between two polls. All polls, of every adapter and account, share one listing.
+ */
 export async function polledProcessStartedAt(pid: number): Promise<number | undefined> {
   if (process.platform !== 'win32') return processStartedAt(pid)
-  if (windowsSnapshot === undefined || Date.now() >= windowsSnapshot.expires) {
-    const snapshot = { expires: Infinity, query: windowsProcessTimes() }
-    windowsSnapshot = snapshot
-    void snapshot.query.finally(() => { snapshot.expires = Date.now() + PROCESS_CACHE_MS })
-  }
-  return (await windowsSnapshot.query).get(pid)
+  if (!starts.has(pid) || Date.now() - startsAt >= SNAPSHOT_MS) await (listing ??= listWindowsProcesses())
+  return starts.get(pid)
 }
 
-async function windowsProcessTimes(): Promise<Map<number, number>> {
-  const times = new Map<number, number>()
+/** Called by a liveness check that saw the process gone: Windows gives its pid to the next one. */
+export function forgetProcessStart(pid: number): void {
+  starts.delete(pid)
+}
+
+async function listWindowsProcesses(): Promise<void> {
+  const at = Date.now()
   try {
-    const command = "Get-Process | ForEach-Object { try { '{0} {1}' -f $_.Id, ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds() } catch {} }"
+    const command = "Get-Process | ForEach-Object { $start = ''; try { $start = ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds() } catch {}; '{0} {1}' -f $_.Id, $start }"
     const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { timeout: QUERY_TIMEOUT_MS, windowsHide: true })
+    const times = new Map<number, number | undefined>()
     for (const line of stdout.split(/\r?\n/)) {
-      const match = /^(\d+) (\d+)$/.exec(line.trim())
-      if (match !== null) times.set(Number(match[1]), Number(match[2]))
+      const match = /^(\d+)(?: (\d+))?$/.exec(line.trim())
+      if (match !== null) times.set(Number(match[1]), match[2] === undefined ? undefined : Number(match[2]))
     }
+    starts = times
+    startsAt = at
   } catch {
-    // An unavailable snapshot preserves the existing liveness behaviour.
+    // An unavailable listing preserves the existing liveness behaviour and is asked for again.
+  } finally {
+    listing = undefined
   }
-  return times
 }
 
 /** A fresh query before killing a tree: a poll's snapshot may predate a reused pid. */
