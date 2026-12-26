@@ -21,11 +21,17 @@ it('keeps what the browser wrote, the key of its cookies first of all', () => {
   expect(read()).toMatchObject({ os_crypt: { encrypted_key: 'abc' }, password_manager: { is_biometric_avaliable: true, os_password_last_changed: '9000000000000000000' } })
 })
 
-it('leaves alone a profile whose password was tried', () => {
-  const tried = JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '13370000000000000' } })
-  writeFileSync(join(dir, 'Local State'), tried)
+it('writes over the time the browser put there: the password may have changed since', () => {
+  writeFileSync(join(dir, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '13370000000000000' } }))
   settleOsPassword(dir)
-  expect(readFileSync(join(dir, 'Local State'), 'utf8')).toBe(tried)
+  expect(read().password_manager.os_password_last_changed).toBe('9000000000000000000')
+})
+
+it('does not rewrite a profile that is settled already', () => {
+  const settled = `{ "password_manager": { "os_password_last_changed": "9000000000000000000" } }`
+  writeFileSync(join(dir, 'Local State'), settled)
+  settleOsPassword(dir)
+  expect(readFileSync(join(dir, 'Local State'), 'utf8')).toBe(settled)
 })
 
 it('starts a broken file anew', () => {

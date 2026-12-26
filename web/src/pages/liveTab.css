@@ -21,8 +21,9 @@
   color: var(--fg-muted);
 }
 
-/* An icon button with its word, which a narrow panel drops: the page's address needs the room. */
-.live-tools__mode {
+/* An icon button with its word, which a narrow panel drops: the page's address needs the room.
+   Sizes here name `.icon-button` too: the dev server loads its stylesheet after this one. */
+.icon-button.live-tools__mode {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -517,9 +518,9 @@ html[data-app-tab] body {
 }
 
 @media (max-width: 760px) {
-  .live-tools__button,
-  .live-tools__out,
-  .live-tools__mode {
+  .icon-button.live-tools__button,
+  .icon-button.live-tools__out,
+  .icon-button.live-tools__mode {
     width: 40px;
     height: 40px;
   }

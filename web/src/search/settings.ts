@@ -115,7 +115,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('models', 'promptLanguage', () => t.shared.promptLanguage),
   entry('launch', 'launch', () => t.launch.choice, () => t.launch.choiceHint, { parts: launchParts }),
   // The fields of a profile are in its editor: found by their labels, landing on the list.
-  entry('launch', 'profiles', () => t.launch.profiles, undefined, { parts: profileParts }),
+  entry('launch', 'launchProfiles', () => t.launch.profiles, undefined, { parts: profileParts }),
   entry('machines', 'machinesAddress', () => t.shared.machinesAddress, () => t.shared.machinesAddressHint),
   // With several machines "+ Machine" is at the foot of the machines panel instead.
   entry('machines', 'addMachine', () => t.machines.title, () => t.machines.addHint, { when: (state) => !severalMachines(state) }),

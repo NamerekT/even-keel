@@ -3,6 +3,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { setLanguage } from '../i18n/index.js'
 import { needlesOf, ranked, type Hit } from './match.js'
 import { projectSource, settingSource } from './sources.js'
+import { MACHINE_PAGE_ENTRIES, MACHINE_VIEW_ENTRIES, PROJECT_ENTRIES, SHARED_ENTRIES } from './settings.js'
 
 setLanguage('en')
 
@@ -91,5 +92,17 @@ describe('the search finds the foreign sites of a project only while they are as
     const ids = settingSource.hits({ state: asking, chats: new Map(), current: 'p-abc' }).map((hit) => hit.id)
     expect(ids.includes('setting:p-abc:browserAllowed')).toBe(browserAskForeign)
     expect(ids).toContain('setting:p-abc:browserOwn')
+  })
+})
+
+describe('a setting has its own id in its list: the address and the row are found by it (BTN-2552)', () => {
+  it.each([
+    ['shared', SHARED_ENTRIES],
+    ['project', PROJECT_ENTRIES],
+    ['machine page', MACHINE_PAGE_ENTRIES],
+    ['machine view', MACHINE_VIEW_ENTRIES],
+  ])('%s', (_name, entries: readonly { id: string }[]) => {
+    const ids = entries.map((entry) => entry.id)
+    expect(ids.filter((id, at) => ids.indexOf(id) !== at)).toEqual([])
   })
 })

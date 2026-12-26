@@ -314,16 +314,20 @@
 
 .search__more {
   display: block;
+  width: 100%;
   padding: var(--space-4) var(--space-8) var(--space-4) calc(var(--space-8) + 15px + var(--space-8));
   border: 0;
+  border-radius: var(--radius-control);
   background: none;
   color: var(--fg-muted);
   font: inherit;
   font-size: var(--text-12);
+  text-align: left;
   cursor: pointer;
 }
 
-.search__more:hover {
+.search__more[data-picked='true'] {
+  background: var(--surface-muted);
   color: var(--fg);
 }
 
