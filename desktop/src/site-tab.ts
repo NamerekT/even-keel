@@ -1,7 +1,7 @@
 import { WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import { Hidden } from '../../src/browser/hidden.js'
 import { COLLECT, coverLive, UNCOVER_LIVE, type Collected } from '../../src/browser/in-page.js'
-import { INTO_FRAME, IS_PICKED } from '../../src/browser/pick-page.js'
+import { reachesCode } from '../../src/browser/pick-page.js'
 import { Places } from '../../src/browser/pick.js'
 import type { Box, NoShot, PlaceAnchor } from '../../src/browser/place.js'
 import type { TabInput } from '../../src/browser/tab-input.js'
@@ -391,7 +391,10 @@ export class SiteTab {
 
   private told(places: Places): Places {
     places.onChange(() => this.changed())
-    places.onPicked((picked, jpeg) => this.deps.tell({ kind: 'place', picked, jpeg: new Uint8Array(jpeg) }))
+    places.onPicked((picked, jpeg, why) => {
+      if (why !== undefined) console.log(`a place was not picked: ${why}`)
+      this.deps.tell({ kind: 'place', picked, jpeg: new Uint8Array(jpeg) })
+    })
     return places
   }
 
@@ -465,27 +468,7 @@ export class SiteTab {
     }
   }
 
-  /** The selector as `tab_act` reads it: a tree a part, open shadow trees looked through, one element and no other. */
   private async reaches(selector: string, id: string): Promise<boolean> {
     return (await this.evaluate(reachesCode(selector, id))) === true
   }
 }
-
-const reachesCode = (selector: string, id: string) => `(() => {
-  const all = (root, selector) => {
-    const found = [...root.querySelectorAll(selector)]
-    for (const element of root.querySelectorAll('*')) if (element.shadowRoot) found.push(...all(element.shadowRoot, selector))
-    return found
-  }
-  let roots = [document]
-  const frames = ${JSON.stringify(selector.split(INTO_FRAME).map((frame) => frame.split(' >> ')))}
-  let found = []
-  for (const [index, trees] of frames.entries()) {
-    for (const tree of trees) {
-      found = [...new Set(roots.flatMap((root) => all(root, tree)))]
-      roots = found.map((each) => each.shadowRoot || each)
-    }
-    if (index < frames.length - 1) roots = found.flatMap((each) => each.contentDocument || [])
-  }
-  return found.length === 1 && (${IS_PICKED})(found[0], ${JSON.stringify(id)})
-})()`

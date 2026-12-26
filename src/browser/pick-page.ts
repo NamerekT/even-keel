@@ -289,11 +289,29 @@ export const pick = (ask: PickAsk, maxItems: number) => `(() => {
   return { ...common, box, where, on: [], role: '', text: '', items: said, more: items.length - said.length, anchor: { url: addressOf(), tight: items.length > 0, nodes: nodes.map(nodeOf), ...edges } }
 })()`
 
-/** Whether the element is the one the place `id` was picked at. */
-export const IS_PICKED = `(element, id) => {
-  const kept = window.top[Symbol.for('even-keel.places')]
-  return kept !== undefined && kept.has(id) && kept.get(id)[0] === element
-}`
+/**
+ * Whether the selector finds the element the place `id` was picked at, and no other: as `tab_act` reads it, a tree a
+ * part, open shadow trees looked through. Run where `pick` ran, the only place that sees what it kept.
+ */
+export const reachesCode = (selector: string, id: string) => `(() => {
+  const all = (root, selector) => {
+    const found = [...root.querySelectorAll(selector)]
+    for (const element of root.querySelectorAll('*')) if (element.shadowRoot) found.push(...all(element.shadowRoot, selector))
+    return found
+  }
+  let roots = [document]
+  const frames = ${JSON.stringify(selector.split(INTO_FRAME).map((frame) => frame.split(' >> ')))}
+  let found = []
+  for (const [index, trees] of frames.entries()) {
+    for (const tree of trees) {
+      found = [...new Set(roots.flatMap((root) => all(root, tree)))]
+      roots = found.map((each) => each.shadowRoot || each)
+    }
+    if (index < frames.length - 1) roots = found.flatMap((each) => each.contentDocument || [])
+  }
+  const kept = window[Symbol.for('even-keel.places')]
+  return found.length === 1 && kept !== undefined && kept.has(${JSON.stringify(id)}) && kept.get(${JSON.stringify(id)})[0] === found[0]
+})()`
 
 export const PLACED = `
   const again = ({ path, tag, name }) => {

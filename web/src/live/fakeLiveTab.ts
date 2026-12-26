@@ -82,6 +82,7 @@ const PAGES: Record<string, Partial<PageState>> = {
   popups: {},
   popupFull: { failed: FULL },
   inexact: { inexact: `${SITE}/cart` },
+  noPlace: {},
 }
 const OVER: Record<string, Notice> = {
   closed: notice('browser.tabClosed', { name: 'main' }),
@@ -309,6 +310,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     if (JSON.stringify(spots) !== JSON.stringify(page.spots)) tell({ spots })
   }
   const point = (ask: Extract<TabInput, { kind: 'point' }>) => {
+    if (own === 'noPlace') return void onPlace({ id: ask.id, place: null, failed: true }, new Uint8Array())
     const found = fakePlace(ask, size, scroll, page.url)
     const part = document.createElement('canvas')
     Object.assign(part, { width: found.box.width + 16, height: found.box.height + 16 })

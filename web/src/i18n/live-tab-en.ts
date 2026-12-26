@@ -35,6 +35,7 @@ export const liveTabEn = {
     areaTip: 'Frame a part of the page to write a remark to it. Until Escape your presses do not reach the page.',
     mediaTip: 'Frame a part to write a remark to it. Until Escape a drag draws the frame and does not move the picture.',
     noField: 'A remark goes into the message field: answer the question in the chat first.',
+    failed: 'Could not pick this place: the page did not answer as expected.',
     elementOf: (size: string) => `Element ${size}`,
     areaOf: (size: string) => `Area ${size}`,
     mark: (n: number, words: string) => `Remark ${n}: ${words}`,

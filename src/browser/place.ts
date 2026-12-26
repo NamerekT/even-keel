@@ -71,10 +71,11 @@ export interface TabPlace {
   noShot: NoShot | null
 }
 
-/** The answer to a `point`, with the picture beside it; no `place` — there is nothing there, or the page did not answer. */
+/** The answer to a `point`, with the picture beside it; no `place` — there is nothing there, or the picking `failed`. */
 export interface PickedPlace {
   id: string
   place: TabPlace | null
+  failed?: boolean
 }
 
 export const MAX_MARKS = 50
