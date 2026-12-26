@@ -246,6 +246,51 @@ describe('what a press in the bar does (BTN-2296)', () => {
     expect(more()).toBeNull()
   })
 
+  const stops = () => [...document.querySelectorAll('.search__row, .search__more')]
+  const stop = () => stops().findIndex((each) => each.getAttribute('data-picked') === 'true')
+
+  it('a query typed letter by letter leaves no extra rows, and the arrows walk every row and "N more" in order (BTN-2552)', async () => {
+    // Eight tasks of the same word put "2 more" between the tasks and the settings.
+    await mount('/p/p-abc', { ...state, tasks: Array.from({ length: 8 }, (_, at) => task(`ABC-${at + 1}`, 'p-abc', `Sort profiles ${at + 1}`)) } as EvenKeelState)
+    await searchKey(document.body)
+    await type('profiles')
+    const fresh = titles()
+    for (const query of ['', 'p', 'pro', 'profile', 'profiles']) await type(query)
+    expect(titles()).toEqual(fresh)
+    expect(more()).not.toBeNull()
+    const count = stops().length
+    for (let at = 1; at < count; at += 1) {
+      await press(field(), { key: 'ArrowDown' })
+      expect(stop()).toBe(at)
+    }
+    for (let at = count - 2; at >= 0; at -= 1) {
+      await press(field(), { key: 'ArrowUp' })
+      expect(stop()).toBe(at)
+    }
+  })
+
+  it.each([['Enter', {}], ['Ctrl+Enter', { ctrlKey: true }]])('%s on the picked "2 more" shows its group whole (BTN-2552)', async (_name, held) => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    await mount('/', zebras(8))
+    await searchKey(document.body)
+    await type('zebra')
+    for (let at = 0; at < 6; at += 1) await press(field(), { key: 'ArrowDown' })
+    expect(more()?.getAttribute('data-picked')).toBe('true')
+    await press(field(), { key: 'Enter', ...held })
+    expect(document.querySelector('.search__tab--on')?.textContent).toBe('Tasks')
+    expect(rows()).toHaveLength(8)
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it.each([['Profiles', 'launch'], ['Tracker and CI profiles', 'trackers']])('the setting "%s" opens its own tab (BTN-2552)', async (title, tab) => {
+    await mount('/settings')
+    await searchKey(document.body)
+    await type('profiles')
+    const row = [...document.querySelectorAll<HTMLAnchorElement>('.search__row')].find((each) => each.querySelector('.search__title')!.textContent === title)!
+    await act(async () => row.click())
+    expect(storedTab(SHARED_SCOPE)).toBe(tab)
+  })
+
   it('a group shown whole has no "0 more"', async () => {
     await mount('/', zebras(6))
     await searchKey(document.body)

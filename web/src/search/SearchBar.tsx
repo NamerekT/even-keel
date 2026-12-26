@@ -37,6 +37,16 @@ export function openSearch(): void {
 type Tab = 'all' | 'task' | 'chat' | 'setting' | 'project'
 const TABS: readonly Tab[] = ['all', 'task', 'chat', 'setting', 'project']
 const tabOf = (kind: Kind): Tab | null => (TABS as readonly string[]).includes(kind) ? (kind as Tab) : null
+/** A group's "N more" as a stop of the arrows, between its last row and the next group. */
+interface More {
+  id: string
+  opens: Tab
+  count: number
+}
+const moreOf = (group: { kind: Kind; more: number }): More[] => {
+  const opens = group.more > 0 ? tabOf(group.kind) : null
+  return opens === null ? [] : [{ id: `more:${group.kind}`, opens, count: group.more }]
+}
 
 /** `dev:fake`'s `?search=<query>`: the bar open from the start with that query (BTN-2084). */
 function fakeQuery(): string | null {
@@ -115,7 +125,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
   // The trackers' line in the tasks group: "Searching…" while a query waits, then why a tracker did not answer.
   const tracker = !empty && (remote.waiting || remote.notices.length > 0)
   const groups = empty ? [] : grouped(found, tab === 'all' ? GROUP_CAP : Number.POSITIVE_INFINITY, (kind) => tabOf(kind) !== null)
-  const rows = empty ? idle.flatMap((group) => group.hits) : groups.flatMap((group) => group.hits)
+  const rows: (Hit | More)[] = empty ? idle.flatMap((group) => group.hits) : groups.flatMap((group) => [...group.hits, ...moreOf(group)])
 
   const asked = JSON.stringify([query, tab, scope])
   const picked = pickedIndex(rows, choice, asked)
@@ -171,10 +181,12 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
       setChoice(stepped(rows, picked, -1, asked))
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      const hit = rows[picked]
-      if (hit === undefined) return
-      if (event.ctrlKey || event.metaKey) pickInNewTab(hit)
-      else pick(hit)
+      const stop = rows[picked]
+      if (stop === undefined) return
+      // "N more" has no address to open in a browser tab.
+      if ('opens' in stop) setTab(stop.opens)
+      else if (event.ctrlKey || event.metaKey) pickInNewTab(stop)
+      else pick(stop)
     } else if (event.key === 'Tab' && scope?.kind !== 'settings') {
       event.preventDefault()
       const step = event.shiftKey ? -1 : 1
@@ -204,6 +216,24 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
         onPick={() => pick(hit)}
         onAside={() => remember(hit)}
       />
+    )
+  }
+  const moreRow = (more: More) => {
+    index += 1
+    const at = index
+    return (
+      <button
+        key={more.id}
+        type="button"
+        className="search__more"
+        data-picked={at === picked}
+        tabIndex={-1}
+        onMouseMove={at === picked ? undefined : () => setChoice({ asked, id: more.id, at })}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setTab(more.opens)}
+      >
+        {t.search.more(more.count)}
+      </button>
     )
   }
   const scopeText = scope === null ? null : scope.kind === 'settings' ? t.search.scopeSettings : (state.projectKeys[scope.project] ?? projectLabel(state, scope.project))
@@ -306,11 +336,7 @@ function Bar({ state, leaving, onClose }: { state: EvenKeelState; leaving: boole
               <div className="search__group">{t.search.groups[group.kind]}</div>
               {group.hits.map(row)}
               {group.kind === 'task' && tracker && <TrackerLine remote={remote} />}
-              {group.more > 0 && tabOf(group.kind) !== null && (
-                <button type="button" className="search__more" onMouseDown={(event) => event.preventDefault()} onClick={() => setTab(tabOf(group.kind)!)}>
-                  {t.search.more(group.more)}
-                </button>
-              )}
+              {moreOf(group).map(moreRow)}
             </div>
           ))}
           {!empty && found.length === 0 && !remote.waiting && (
