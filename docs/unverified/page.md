@@ -490,3 +490,9 @@ A tab shown as video is captured and encoded by the session's own browser ([`liv
 `Alt+1`…`Alt+9` open the projects of [the rail](../web/rail.md) and `Alt+0` the home page. Seen in Playwright's headless Chromium, which has no tabs of its own ([verified](../verified/page.md)). Not seen: a browser with a window. Chrome and Firefox on Linux switch their own tabs by Alt and a digit and may take the press before the page; on a Mac Option with a digit types a sign, and whether the page holds it back in a text field was not looked at in Safari.
 
 **What to check:** with several tabs open, press `Alt+2` on Even Keel's page in Chrome and Firefox on Linux, and in Safari on a Mac, there in the chat's field too. The second project opens, the browser's tab stays, no sign is typed. **If it is wrong:** pick other combinations in **Hotkeys** of the gear menu, and the defaults for that system have to change (`defaultHotkeys`).
+
+## The session browser after a Windows password change (BTN-2553)
+
+`settleOsPassword` writes before every start of a browser that the profile's system password was tried later than any change of it. That the whole Chromium would otherwise try a blank password again is read from its `password_manager_util_win.cc`; no password was changed to see either.
+
+**What to check:** on a Windows where a browser of a project has run, change the Windows password, start that browser again and look for event 4625 of the service's user in the security log. There is none. **If it is wrong:** each project's profile costs one failed logon at its next start, and several of them lock the account: turn the `browser` package off.
