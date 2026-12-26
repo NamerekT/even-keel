@@ -184,6 +184,11 @@ export const recording = (name: string): string => `(() => {
     late = setTimeout(release, ${FILE_MS})
     tell(false, [], { files: fresh })
   }
+  const inlined = (node, attributes) => {
+    if (!attributes || !('style' in attributes)) return
+    const filled = computedOwn(node)
+    if (filled !== undefined) attributes.style = filled
+  }
   const release = () => {
     clearTimeout(late)
     asked.clear()
@@ -227,6 +232,7 @@ export const recording = (name: string): string => `(() => {
       holding.delete(mirror.getNode(node.id))
       picture(mirror.getNode(node.id), node.attributes, true)
       styled(mirror.getNode(node.id), node.attributes)
+      inlined(mirror.getNode(node.id), node.attributes)
       linked(mirror.getNode(node.id), node.attributes)
       measured(mirror.getNode(node.id))
     }
@@ -290,6 +296,7 @@ export const recording = (name: string): string => `(() => {
       for (const { id, attributes } of event.data.attributes) {
         picture(mirror.getNode(id), attributes)
         styled(mirror.getNode(id), attributes)
+        inlined(mirror.getNode(id), attributes)
         linked(mirror.getNode(id), attributes)
       }
     }

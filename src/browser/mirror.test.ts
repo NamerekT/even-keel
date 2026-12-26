@@ -78,7 +78,9 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/style.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
       '/lossy': `${DRIVEN}<title>Lossy</title><link id="far" rel="stylesheet" href="/deep/lossy.css"><style id="near">${LOSSY}</style><style id="made">.a{padding:var(--one);padding-top:0}</style><script>
 const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:red}', 0); sheet.insertRule('.last{color:blue}', 2)</script>`,
-      '/deep/lossy.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end(`@import "more.css";${LOSSY}`),
+      '/own': `${DRIVEN}<title>Own</title><style>:root{--room:50px}</style><div id="stood"></div><div id="moved"></div><script>
+const { style } = document.querySelector('#stood'); style.padding = 'var(--room)'; style.setProperty('padding-top', '0', 'important')</script>`,
+      '/deep/lossy.css':(_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end(`@import "more.css";${LOSSY}`),
       '/deep/more.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('.more{border:var(--six);border-left-width:0}'),
       '/pixel.png': (_req, res) => void res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL),
       '/late': `${DRIVEN}<title>Late</title><img id="plain" loading="lazy" src="/late.png?plain" width="9" height="9"><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<img id="shaded" loading="lazy" src="/late.png?shaded" width="9" height="9">'</script>`,
@@ -298,6 +300,15 @@ const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:
     const late = () => events().flatMap(({ data }) => data.attributes ?? []).map(({ attributes }) => attributes._cssText).find((css) => typeof css === 'string') ?? cssOf('late')
     await vi.waitFor(() => expect(late()).toContain('var(--five)'), 5_000)
     expect(late()).not.toMatch(lost)
+  })
+
+  it("tells the computed values where an element's own style loses them (BTN-2505)", async () => {
+    const { events, nodes, idOf } = await watched('/own')
+    const filled = 'padding-top: 0px !important; padding-right: 50px; padding-bottom: 50px; padding-left: 50px;'
+    expect(nodes().find(({ attributes }) => attributes?.id === 'stood')!.attributes!.style).toBe(filled)
+    await run(`const { style } = document.querySelector('#moved'); style.padding = 'var(--room)'; style.setProperty('padding-top', '0', 'important')`)
+    const told = () => events().flatMap(({ data }) => data.attributes ?? []).find(({ id }) => id === idOf('moved'))?.attributes.style
+    await vi.waitFor(() => expect(told()).toBe(filled), 5_000)
   })
 
   it('tells of a picture the page has only after the mirror began, in a shadow root too', async () => {

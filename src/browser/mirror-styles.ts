@@ -75,6 +75,17 @@ export const STYLES = String.raw`
     }
     return css
   }
+  /** An element's own style with its lost values as the page computes them: no text of it is left anywhere (BTN-2505). */
+  const computedOwn = (node) => {
+    const own = node?.getAttribute?.('style')
+    if (!own || !isLossy(';' + own)) return
+    const now = node.ownerDocument.defaultView?.getComputedStyle(node)
+    if (!now) return
+    return Array.from(node.style, (name) => {
+      const priority = node.style.getPropertyPriority(name)
+      return name + ': ' + (node.style.getPropertyValue(name) || now.getPropertyValue(name)) + (priority && ' !' + priority) + ';'
+    }).join(' ')
+  }
   /** Where the rules of a sheet were written, those it imports first, as the recorder writes them: a text, or the address of a file. */
   const sourcesOf = (sheet, own) => {
     let rules
