@@ -67,6 +67,9 @@ export const POPOVER = 'even-keel.popover'
 export const ROOM = 'even-keel.room'
 export const DEFINED = 'even-keel.defined'
 
+/** The mirror's link keeps its \`href\` as written, for the rules that read it; the whole address is here. */
+export const ADDRESS = 'data-even-keel-href'
+
 /** A popover opened or closed: its markup is the same either way. */
 export interface Popover {
   id: number

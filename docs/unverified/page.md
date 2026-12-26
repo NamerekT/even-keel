@@ -491,6 +491,12 @@ The check after a press ([`mirror.md`](../browser/mirror.md#the-check-after-a-pr
 
 **What to check:** use a session's tab as a mirror for some days. A line over a page that looks right is a false one, and so is a page that visibly flickers after a press for no reason. **If it is wrong:** close the line with ✕; the log of the machine with the browser names the elements that differed.
 
+## A link's address copied from the mirror (BTN-2497)
+
+A link of the mirror keeps the `href` the page wrote, and the whole address stands there only while the menu of the right button opens ([`mirror.md`](../browser/mirror.md)). Seen in the built frame in headless Chromium, by what the link holds during the `contextmenu` event. Not seen: the menu itself in any browser, Safari and Firefox, a long press on a phone.
+
+**What to check:** on a tab shown as a mirror, right-click a link to another page of the site, choose **Copy link address** and paste it; the same by a long press on a phone. The address is whole, from `http`. **If it is wrong:** the paste is empty or a bare path: copy the address from the page shown as video.
+
 ## Alt and a digit in a browser that keeps them (BTN-2528)
 
 `Alt+1`…`Alt+9` open the projects of [the rail](../web/rail.md) and `Alt+0` the start screen. Seen in Playwright's headless Chromium, which has no tabs of its own ([verified](../verified/page.md)). Not seen: a browser with a window. Chrome and Firefox on Linux switch their own tabs by Alt and a digit and may take the press before the page; on a Mac Option with a digit types a sign, and whether the page holds it back in a text field was not looked at in Safari.

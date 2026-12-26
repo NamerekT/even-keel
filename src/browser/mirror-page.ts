@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { CARET, DEFINED, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
+import { ADDRESS, CARET, DEFINED, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
 import { STYLES } from './mirror-styles.js'
@@ -149,6 +149,12 @@ export const recording = (name: string): string => `(() => {
     if (!node.complete) for (const type of ['load', 'error']) node.addEventListener(type, loaded, { once: true })
     shown.set(node, attributes.src)
   }
+  /** The recorder tells the address of a link whole. */
+  const linked = (node, attributes) => {
+    if (!node || !attributes || !('href' in attributes) || (node.localName !== 'a' && node.localName !== 'area')) return
+    attributes[${JSON.stringify(ADDRESS)}] = attributes.href
+    attributes.href = node.getAttribute('href')
+  }
   ${STYLES}
   ${ROOMS}
   /** The text of each style file asked for; \`null\` — there is none. */
@@ -213,6 +219,7 @@ export const recording = (name: string): string => `(() => {
     if (node.attributes) {
       picture(mirror.getNode(node.id), node.attributes, true)
       styled(mirror.getNode(node.id), node.attributes)
+      linked(mirror.getNode(node.id), node.attributes)
       measured(mirror.getNode(node.id))
     }
     if (node.childNodes) for (const each of node.childNodes) walk(each)
@@ -268,6 +275,7 @@ export const recording = (name: string): string => `(() => {
       for (const { id, attributes } of event.data.attributes) {
         picture(mirror.getNode(id), attributes)
         styled(mirror.getNode(id), attributes)
+        linked(mirror.getNode(id), attributes)
       }
     }
     if (event.type === 3 && event.data.source === 15) {

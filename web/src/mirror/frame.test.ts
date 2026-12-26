@@ -198,6 +198,20 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     expect(assets).toEqual([`${real.origin}/none.png`])
   })
 
+  it('keeps a link as the page wrote it, and gives the whole address to the menu of the right button', async () => {
+    run(`document.body.insertAdjacentHTML('beforeend', '<a id="next" href="/next">Next</a>')`)
+    const href = () => inner().evaluate(`document.querySelector('#next')?.getAttribute('href')`)
+    /** What the menu of the right button reads. */
+    const offered = () => inner().evaluate(`{ const a = document.querySelector('#next'); a.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true })); a.getAttribute('href') }`)
+    await vi.waitFor(async () => expect(await href()).toBe('/next'), 5_000)
+    expect(await offered()).toBe(`${real.origin}/next`)
+    await vi.waitFor(async () => expect(await href()).toBe('/next'), 5_000)
+
+    run(`document.querySelector('#next').setAttribute('href', '#top')`)
+    await vi.waitFor(async () => expect(await href()).toBe('#top'), 5_000)
+    expect(await offered()).toBe(`${real.origin}/#top`)
+  })
+
   it('keeps the room of a picture the page has not loaded yet', async () => {
     run(`location.href = '/lazy'`)
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Lazy'), 10_000)

@@ -1,6 +1,7 @@
 import type { OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
+import { ADDRESS } from '../../../src/browser/mirror-shape.js'
 import { buttonOf, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from '../pages/liveInput.js'
-import { elementOf, isEditable, isForeign, isTextField, outermost, parentOf, scrolls, takesTouch } from './dom.js'
+import { elementOf, isEditable, isElement, isForeign, isTextField, outermost, parentOf, scrolls, takesTouch } from './dom.js'
 import type { Drawn } from './drawn.js'
 import type { FromFrame, KeyDown } from './messages.js'
 import { fieldInputs } from './typing.js'
@@ -71,6 +72,7 @@ export class Acts {
     on('mousemove', (event) => this.mousemove(event))
     on('mouseup', (event) => this.mouseup(event))
     on('click', (event) => this.click(event))
+    on('contextmenu', (event) => this.menu(event))
     for (const type of ['auxclick', 'submit', 'dragstart', 'reset'] as const) on(type, (event) => event.preventDefault())
     on('wheel', (event) => this.wheel(event), true)
     on('scroll', this.scrolled)
@@ -163,6 +165,16 @@ export class Acts {
     const label = elementOf(event)?.closest('label')
     const field = label?.control ?? null
     if (isTextField(field) && !event.composedPath().includes(field)) field.focus({ preventScroll: true })
+  }
+
+  /** The person's own menu reads a link's address as the event ends: the whole one stands there only until then. */
+  private menu(event: MouseEvent): void {
+    const link = event.composedPath().find((each): each is Element => isElement(each) && each.hasAttribute(ADDRESS))
+    if (!link) return
+    const written = link.getAttribute('href')
+    if (written === null) return
+    link.setAttribute('href', link.getAttribute(ADDRESS)!)
+    setTimeout(() => link.setAttribute('href', written))
   }
 
   private wheel(event: WheelEvent): void {
