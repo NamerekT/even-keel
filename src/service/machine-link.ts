@@ -50,6 +50,7 @@ import { allSessions, withHubMail, type PageReads, type SessionReads } from '../
 import type { MachinePort } from '../machine/port.js'
 import { RemoteMachine } from '../machine/remote.js'
 import { machinePool } from '../machine/pool.js'
+import { cannotRun } from '../machine/block-names.js'
 import { chainMachines } from '../machine/chain-machines.js'
 import { movedText } from '../machine/reassign.js'
 import { TaskMoves } from '../machine/task-moves.js'
@@ -650,7 +651,9 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     agentOf: (project, task) => ctx.runsOfProject(project)[task]?.provider ?? runSettings(ctx.configStore.current, project).provider,
     agents: (machine) => pageOf(machine)?.panel()?.accounts.map((entry) => entry.agent),
-    lacks: (project, task, machine) => (machine === own ? ownPort : network.port(machine))?.launchBlock(project, task)?.code === 'machines.accountAbsent',
+    lacks: (project, task, machine) =>
+      cannotRun((machine === own ? ownPort : network.port(machine))?.launchBlock(project, task), () =>
+        assignments.machineOf(project, task) === machine && launchedOn(project, task, machine)),
     pinned: (project, task) => ctx.runsOfProject(project)[task]?.machines,
     movedFrom: (project, task) => moves.from(project, task),
     bind: (project, task, machine) => assignments.assign(project, task, machine),

@@ -67,16 +67,16 @@ export function goneLanes(state: ChainState, machines: ChainMachines): ActiveCha
 }
 
 /**
- * Lets go of the project's tasks bound to a machine `off` names that never launched there and that no lane holds
+ * Lets go of the project's tasks that `off` says leave their machine, that never launched there and that no lane holds
  * (BTN-1974): a binding goes before the launch, and a step that waited, or took another task next, would leave it held
  * for good. The tasks let go, each with its machine.
  */
-export function unbindIdle(state: ChainState, machines: ChainMachines, project: string, tasks: Task[], off: (machine: string) => boolean): Array<{ task: string; machine: string }> {
+export function unbindIdle(state: ChainState, machines: ChainMachines, project: string, tasks: Task[], off: (machine: string, task: string) => boolean): Array<{ task: string; machine: string }> {
   if (machines.unbind === undefined) return []
   const freed: Array<{ task: string; machine: string }> = []
   for (const { id } of tasks) {
     const machine = machines.holder(project, id)
-    if (machine === undefined || !off(machine) || laneOf(state, project, id) !== undefined) continue
+    if (machine === undefined || laneOf(state, project, id) !== undefined || !off(machine, id)) continue
     if (machines.unbind(project, id, machine)) freed.push({ task: id, machine })
   }
   return freed

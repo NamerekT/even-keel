@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,6 +73,28 @@ describe("the chain of a machine pool's project", { timeout: scaled(180_000) }, 
     expect(launches().map((call) => there(call.cwd)).sort()).toEqual([false, true])
     gate.open()
     await run.until(() => run.board.status('ABC-1') === 'Done' && run.board.status('ABC-2') === 'Done', 'both tasks done', { limitMs: 10 * 60_000 })
+  })
+
+  it("leaves a machine whose sign-in is gone without a lane and runs the project on the hub, not paused (EKR-269)", async () => {
+    const gate = new Gate()
+    run.config.parallel = 3
+    // Signed out on the machine alone: its folder of the hub's account has a name of its own.
+    run.agent.statuses.set('work', { email: 'script@example.com', loggedIn: false })
+    for (const task of ['ABC-1', 'ABC-2']) {
+      run.board.add(task)
+      run.agent.script(task, parked(gate, commitAndMerge(`${task}.txt`)))
+    }
+    const { machine } = await pooled(() => renameSync(join(elsewhere.dir, 'accounts', 'script'), join(elsewhere.dir, 'accounts', 'work')))
+    await run.until(() => run.service.machineLink.network.port(machine)?.launchBlock(PROJECT_ID, 'ABC-1')?.code === 'account.signedOut', 'the machine tells its sign-in is gone')
+    run.service.configStore.saveWidth(PROJECT_ID, 2)
+    await run.startChain(PROJECT_ID)
+    await run.until(() => launches().length === 1, 'the first task launched', { limitMs: 10 * 60_000 })
+    await run.pass(60_000)
+
+    expect(run.service.getState().chain.active.map((lane) => [lane.paused, lane.current?.task])).toEqual([[false, 'ABC-1']])
+    gate.open()
+    await run.until(() => run.board.status('ABC-2') === 'Done', 'ABC-2 done', { limitMs: 10 * 60_000 })
+    expect(launches().map((call) => [call.task, there(call.cwd)])).toEqual([['ABC-1', false], ['ABC-2', false]])
   })
 
   it("cuts the project's width to the machines left once a machine of its two is revoked, not once it is turned off in the pool (BTN-1571)", async () => {
