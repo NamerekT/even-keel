@@ -119,6 +119,9 @@ describe('AccountWatcher.replaceApiKey (BTN-418)', () => {
     options.usage = (key) => ({ state: accounts.needsLogin(key) ? 'waiting' : 'ok', reason: null, since: null })
     expect(accounts.needsLogin('missing')).toBe(true)
     expect(accounts.view.accounts[0]).toMatchObject({ needsLogin: false, usage: { state: 'ok' } })
+    // A folder not read yet is not known to be broken (EKR-267).
+    expect(accounts.signInBroken('missing')).toBe(false)
+    expect(accounts.signInBroken('work')).toBe(false)
   })
 
   it('asks for a new long token once a session was refused on it or its year is over, and takes one through the key command (BTN-1005)', async () => {

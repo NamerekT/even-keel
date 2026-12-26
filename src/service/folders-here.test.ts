@@ -18,7 +18,12 @@ const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, 
     free: (home) => (home as AccountHomeMock).signedOut === true,
     cloudMarkOf: (home) => (home as AccountHomeMock).mark ?? null,
   },
-  account: { shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null), longToken: () => undefined, accountOf: (key) => accounts[key] },
+  account: {
+    shownEmailOf: (key) => (key === 'cx' ? 'john@example.com' : null),
+    longToken: () => undefined,
+    accountOf: (key) => accounts[key],
+    signInBroken: (key) => key === 'dead',
+  },
 })
 
 describe('the account folders here (BTN-1311)', () => {
@@ -31,7 +36,13 @@ describe('the account folders here (BTN-1311)', () => {
     ])
   })
 
-  it("prints a folder's key on the salt given, never the CLI's own folder's, and none with no salt (EKR-159)", () => {
+  it('marks a folder whose sign-in does not work (EKR-267)', () => {
+    const homes = [{ key: 'dead', agent: 'claude', dir: '/dead' }, { key: 'cx', agent: 'codex', dir: '/cx' }] as AccountHome[]
+    const found = foldersHere(contextOf(homes), new AccountIdentities({ read: () => '{}' }))
+    expect(found.map((folder) => folder.broken)).toEqual([true, undefined])
+  })
+
+  it("prints a folder's key on the salt given,never the CLI's own folder's, and none with no salt (EKR-159)", () => {
     const homes = [
       { key: 'copilot', agent: 'copilot', dir: '/copilot' },
       { key: 'global', agent: 'copilot', dir: '/global', global: true },

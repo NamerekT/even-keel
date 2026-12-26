@@ -21,6 +21,7 @@ export interface FoldersHereContext {
     longToken(key: string): LongToken | undefined
     /** The account the folder's status names (`AccountStatus.account`): a GitHub sign-in's user. */
     accountOf(key: string): string | undefined
+    signInBroken(key: string): boolean
   }
 }
 
@@ -36,10 +37,11 @@ export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentiti
     const email = ctx.account.shownEmailOf(home.key)
     const key = salt === undefined || home.global ? null : ctx.homes.apiKeyOf(home)
     const print = key === null ? {} : { keyPrint: keyPrint(salt!, key) }
+    const broken = ctx.account.signInBroken(home.key) && { broken: true as const }
     if (home.agent !== CLAUDE) {
       const account = ctx.account.accountOf(home.key)
       const whose = account === undefined ? print : { signed: account }
-      return { key: home.key, agent: home.agent, email, ...whose, ...(ctx.homes.free(home) && { free: true as const }) }
+      return { key: home.key, agent: home.agent, email, ...whose, ...(ctx.homes.free(home) && { free: true as const }), ...broken }
     }
     const token = ctx.account.longToken(home.key)
     const signed = token === undefined ? identities.of(ctx.homes.configFile(home)) : undefined
@@ -53,6 +55,7 @@ export function foldersHere(ctx: FoldersHereContext, identities: AccountIdentiti
       ...print,
       ...(mark !== null && { cloud: mark.cloud }),
       ...(mark?.account !== undefined && { cloudAccount: mark.account }),
+      ...broken,
     }
   })
 }

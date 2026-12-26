@@ -55,6 +55,39 @@ describe('folderHere', () => {
     expect(folderHere(CLAUDE_ACCOUNT, 'main', folders)).toBe('token')
   })
 
+  it('takes a working long token before a folder whose sign-in is broken, and goes back once it works (EKR-267)', () => {
+    const folders = (broken: boolean): FolderHere[] => [
+      { key: 'main', agent: 'claude', signed: 'account-1', email: 'john.doe@example.com', ...(broken && { broken: true as const }) },
+      { key: 'token', agent: 'claude', token: 'account-1', email: null },
+    ]
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', folders(true))).toBe('token')
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', folders(false))).toBe('main')
+  })
+
+  it('keeps the usual order when no folder of the account works (EKR-267)', () => {
+    const folders: FolderHere[] = [
+      { key: 'token', agent: 'claude', token: 'account-1', email: null, broken: true },
+      { key: 'main', agent: 'claude', signed: 'account-1', email: null, broken: true },
+    ]
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', folders)).toBe('main')
+  })
+
+  it('prefers a working folder of a key, a cloud and an e-mail too (EKR-267)', () => {
+    const pair = (fields: Omit<FolderHere, 'key'>): FolderHere[] => [{ ...fields, key: 'main', broken: true }, { ...fields, key: 'spare' }]
+    expect(folderHere({ agent: 'claude', email: null, keyPrint: 'print-1' }, 'main', pair({ agent: 'claude', email: null, keyPrint: 'print-1' }))).toBe('spare')
+    const mark = 'bedrock:123456789012:eu-west-1'
+    expect(folderHere({ agent: 'claude', email: null, cloudAccount: mark }, 'main', pair({ agent: 'claude', email: null, cloud: 'bedrock', cloudAccount: mark }))).toBe('spare')
+    expect(folderHere({ agent: 'codex', email: 'john.doe@example.com' }, 'main', pair({ agent: 'codex', email: 'john.doe@example.com' }))).toBe('spare')
+  })
+
+  it('keeps a folder linked by hand even with its sign-in broken (EKR-267)', () => {
+    const folders: FolderHere[] = [
+      { key: 'linked', agent: 'claude', signed: 'account-1', email: null, broken: true },
+      { key: 'token', agent: 'claude', token: 'account-1', email: null },
+    ]
+    expect(folderHere(CLAUDE_ACCOUNT, 'main', folders, 'linked')).toBe('linked')
+  })
+
   it('refuses a folder of the same name signed in as another account', () => {
     const folders: FolderHere[] = [{ key: 'main', agent: 'claude', signed: 'account-2', email: 'jane.doe@example.com' }]
     expect(folderHere(CLAUDE_ACCOUNT, 'main', folders)).toBeNull()
