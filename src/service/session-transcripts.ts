@@ -34,7 +34,7 @@ export function sessionTranscripts(deps: SessionTranscriptsDeps): TranscriptRead
   }
   return {
     record: async (sessionId, signal) => (await readsOf(sessionId)).record(sessionId, signal),
-    feed: async (sessionId, after, signal) => (await readsOf(sessionId)).feed(sessionId, after, signal),
+    feed: async (sessionId, after, cut, signal) => (await readsOf(sessionId)).feed(sessionId, after, cut, signal),
     logbook: async (sessionId, query) => (await readsOf(sessionId)).logbook(sessionId, query),
     image: async (sessionId, tool, index, signal) => (await readsOf(sessionId)).image(sessionId, tool, index, signal),
     call: async (sessionId, tool, query, signal) => (await readsOf(sessionId)).call(sessionId, tool, query, signal),

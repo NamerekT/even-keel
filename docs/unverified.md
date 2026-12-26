@@ -521,6 +521,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 582 | [Components a real session makes](unverified/trackers.md#components-a-real-session-makes-btn-2514) | anyone on the built-in tracker, whose sessions may create components by default | tasks stay without a component or near-duplicates gather; turn the switch off and delete the spare ones | — |
 | 583 | [The line about an inexact mirror, met by a person](unverified/page.md#the-line-about-an-inexact-mirror-met-by-a-person-btn-2483) | anyone who uses a session's tab as a mirror | a line stands over a page that looks right, or the page flickers after a press; close it with ✕ | — |
 | 584 | [A link's address copied from the mirror](unverified/page.md#a-links-address-copied-from-the-mirror-btn-2497) | anyone who copies a link's address from a session's tab | the copied address is a bare path or empty | — |
+| 586 | [A long chat read by its compactions, live](unverified/page.md#a-long-chat-read-by-its-compactions-live-btn-1920) | anyone who scrolls up a long chat, above all on an iPhone | the feed jumps as earlier messages come, or a flick stops | BTN-1920 |
 
 ### Waiting for the event / not checked by choice
 

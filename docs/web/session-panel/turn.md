@@ -154,6 +154,14 @@ Scrolled off its top, the feed melts under the window's head (`.transcript__scro
 - **No motion for what the reader did not watch.** The window's first lines and a new session's after a handoff (`refill`) show at their end at once; so do lines rendered with the tab in the background, those read within `QUIET_MS` (1 s) of coming back to the tab, and the first read after a failed one (`hush`). A tab that goes to the background mid-glide ends it at its place, since it draws no frames. Reduced motion: no fade, no glide.
 - The Activity feed of the session panel keeps `pin` alone: its lines jump.
 
+**Earlier parts of a long chat** (BTN-1920, `useOlderFeed.ts`; the cut: [`feed.md`](../../sessions/feed.md#the-whole-transcript)). The feed holds only what was read; the segment before it is read while less than two of the view's heights of feed stand above the view — at the opening, on a scroll, on a change of size. One at a time, no button; what was read stays until the chat is closed.
+
+- **Height, not lines.** A hundred calls folded into a group are one row, one message may be three screens.
+- **Shown filled.** An opening feed stays hidden under its loader until it fills the view. The loader lies over the feed (`.feed-filling`): beside it in the column it would halve the height the fill is measured by.
+- **The place** is kept by `keepPlace` of `useFeedPin`: it measures the line on view before the lines are put above, and puts it back in the same step. Entries above all those on view are not news.
+- **A failed read** says why in the row at the top, with "Retry"; the row has one height in all its states.
+- **A jump** to a call or a quote above reads down to it first. A prompt in a part not read still counts: the chat does not await its first message again.
+
 ## How a live transcript window reads
 
 - **When.** The window reads its session's transcript when the service says the file changed, and every 5 s besides in case a word was missed. Each read folds the whole file again.

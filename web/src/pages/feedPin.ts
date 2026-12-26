@@ -387,7 +387,10 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       pin()
       return
     }
-    const added = [...box.children].filter((each): each is HTMLElement => each instanceof HTMLElement && !seen.current.has(each))
+    const children = [...box.children]
+    const added = children.filter((each): each is HTMLElement => each instanceof HTMLElement && !seen.current.has(each))
+    // Entries above all those on view are an earlier part of the chat, not news (BTN-1920).
+    const first = children.findIndex((each) => seen.current.has(each))
     for (const each of added) seen.current.add(each)
     if (filling.current) {
       pin()
@@ -395,17 +398,18 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       filledAt.current = performance.now() + FILL_MS
       return
     }
-    if (added.length === 0) {
+    const news = first < 0 ? added : added.filter((each) => children.indexOf(each) > first)
+    if (news.length === 0) {
       pin()
       return
     }
     const atOnce = still()
-    if (!atOnce) added.forEach(fadeIn)
+    if (!atOnce) news.forEach(fadeIn)
     if (!pinned.current) {
       pin()
       return
     }
-    const stop = stopAt(added.map((each) => arrivalOf(list, each)), list.clientHeight)
+    const stop = stopAt(news.map((each) => arrivalOf(list, each)), list.clientHeight)
     if (stop !== null) {
       // The reader reads the answer from its start; the button at the bottom takes them on to the end.
       stopGlide()
@@ -423,6 +427,31 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
     }
     if (atOnce) stopFlow()
     pin()
+  }
+  /**
+   * Makes `change`, which puts content above the view, and keeps the line the reader looks at where it is (BTN-1920): the
+   * box has no scroll anchoring of the browser's. `change` must draw at once. A glide under way goes on from there.
+   */
+  const keepPlace = (change: () => void) => {
+    const list = ref.current
+    const box = entries === undefined ? null : (list?.querySelector(entries) ?? null)
+    const at = list === null ? null : markOf(list, box)
+    change()
+    if (list === null || at === null) return
+    const before = list.scrollTop
+    list.scrollTop = placeOf(list, at) ?? before
+    // Twice: at the new place the entries around it get their own heights.
+    list.scrollTop = placeOf(list, at) ?? list.scrollTop
+    const run = flow.current
+    if (run !== null) {
+      const by = list.scrollTop - run.at
+      run.at += by
+      run.from += by
+      run.goal += by
+    }
+    keep(list)
+    note()
+    setUnder(list.scrollTop > 0)
   }
   const refill = () => {
     stopFlow()
@@ -546,5 +575,5 @@ export function useFeedPin(ref: RefObject<HTMLElement | null>, entries?: string)
       touched('any')
     },
   }
-  return { pinned, pin, follow, refill, hush, handlers, raised, under, away, toEnd, release, reveal }
+  return { pinned, pin, follow, refill, hush, keepPlace, handlers, raised, under, away, toEnd, release, reveal }
 }

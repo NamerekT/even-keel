@@ -14,6 +14,7 @@ import { COPILOT } from '../../../src/copilot/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import { isTallyMode, TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
 import type { EvenKeelState, GitSetupView, SessionView } from '../../../src/state.js'
+import { cutFeed } from '../../../src/sessions/feed-cut.js'
 import type { Link, LiveSnapshot, LiveSource } from './connection.js'
 import { deviceLogin } from '../accounts.js'
 import { accountCommand, fakeAccount, fakeModels, FAKE_LIMITS, withAccount } from './fakeAccounts.js'
@@ -879,7 +880,7 @@ export function createFakeSource(search: string): LiveSource {
 
   const stops = fakeStop(params.get('stop'), params.get('chain') === 'background')
 
-  return {
+  const source: LiveSource = {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -1245,4 +1246,23 @@ export function createFakeSource(search: string): LiveSource {
       return fakeCompare(statsMode(), params.get('rules'), query)
     },
   }
+  return cuttingByCompactions(source, params.get('older'))
+}
+
+/**
+ * The service's cut of a transcript (`cutFeed`, BTN-1920) over the fake's whole ones: `?feed=long` has compactions.
+ * `older` — the reads of earlier segments: `wait` never answers one, `hold` and `fail` answer the first, then stall or fail.
+ */
+function cuttingByCompactions(source: LiveSource, older: string | null): LiveSource {
+  const whole = source.transcript
+  let segments = 0
+  source.transcript = async (sessionId, after, signal, cut) => {
+    if (cut?.before !== undefined && older !== null && (older === 'wait' || segments++ > 0)) {
+      if (older === 'fail') throw fail('machine.readLate', { seconds: 60 })
+      return new Promise<never>(() => {})
+    }
+    const found = await whole(sessionId, cut === undefined ? after : 0, signal)
+    return found === null || cut === undefined ? found : { ...found, ...cutFeed(found.lines, cut) }
+  }
+  return source
 }

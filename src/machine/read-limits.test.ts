@@ -89,7 +89,7 @@ describe('a read the page waits for has a deadline (EKR-237)', () => {
   it('lets a read go once its reader is gone, and never sends the signal to the machine', async () => {
     const { remote, sent, transcript } = setup()
     const gone = new AbortController()
-    const feed = outcome(transcript.feed('session-1', 0, gone.signal))
+    const feed = outcome(transcript.feed('session-1', 0, undefined, gone.signal))
     const image = outcome(transcript.image('session-1', 'call-1', 0, gone.signal))
     await flush()
     expect(sent).toEqual([{ type: 'transcript.feed', args: ['session-1', 0] }, { type: 'transcript.image', args: ['session-1', 'call-1', 0] }])
@@ -97,7 +97,7 @@ describe('a read the page waits for has a deadline (EKR-237)', () => {
     expect(await feed).toHaveProperty('notice')
     expect(await image).toHaveProperty('notice')
     expect(await idle(remote)).toBe(true)
-    await outcome(transcript.feed('session-1', 0, gone.signal))
+    await outcome(transcript.feed('session-1', 0, undefined, gone.signal))
     expect(sent).toHaveLength(2)
   })
 

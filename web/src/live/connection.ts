@@ -1,6 +1,7 @@
 import type { Notice } from '../../../src/notice/notice.js'
 import type { Patch } from '../../../src/patch.js'
 import type { CallIo, CallIoQuery } from '../../../src/sessions/callIo.js'
+import type { FeedCut } from '../../../src/sessions/feed-cut.js'
 import type { Feed } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState, ProjectCheck, ProjectDraft, SessionRecord } from '../../../src/state.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from '../../../src/stats/model.js'
@@ -45,8 +46,8 @@ export interface LiveSource {
   command(name: string, body?: Record<string, unknown>, options?: Pick<QueryOptions, 'keepalive'>): Promise<void>
   /** `signal` closes the request, here and in `transcript`: the hub then waits for the session's machine no more. */
   session(sessionId: string, signal?: AbortSignal): Promise<SessionRecord | null>
-  /** Lines of the whole transcript from index `after` on, and its last turn. */
-  transcript(sessionId: string, after: number, signal?: AbortSignal): Promise<Feed | null>
+  /** Lines of the whole transcript from index `after` on, and its last turn; `cut` — a part by its compactions (BTN-1920). */
+  transcript(sessionId: string, after: number, signal?: AbortSignal, cut?: FeedCut): Promise<Feed | null>
   /** Calls `listener` each time the service says the session's transcript changed; returns the unsubscribe. */
   onTranscript(sessionId: string, listener: () => void): () => void
   /** The arguments and output of call `tool`, read when the chat opens it (BTN-2079); `null` — no such call. */
@@ -118,7 +119,7 @@ export interface LiveDeps {
   /** Answers the number of the state build that serves the command (`stateBuilt`); none — do not wait for one. */
   sendCommand: (name: string, body: Record<string, unknown>, options?: Pick<QueryOptions, 'keepalive'>) => Promise<number | undefined | void>
   fetchSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionRecord | null>
-  fetchTranscript: (sessionId: string, after: number, signal?: AbortSignal) => Promise<Feed | null>
+  fetchTranscript: (sessionId: string, after: number, signal?: AbortSignal, cut?: FeedCut) => Promise<Feed | null>
   fetchCheckpoint: (sessionId: string) => Promise<SessionCheckpoint | null>
   fetchCall: (sessionId: string, tool: string, query: CallIoQuery) => Promise<CallIo | null>
   fetchTools: (project: string) => Promise<ToolsView | null>
@@ -271,8 +272,8 @@ export class LiveConnection implements LiveSource {
     return this.deps.fetchSession(sessionId, signal)
   }
 
-  transcript(sessionId: string, after: number, signal?: AbortSignal): Promise<Feed | null> {
-    return this.deps.fetchTranscript(sessionId, after, signal)
+  transcript(sessionId: string, after: number, signal?: AbortSignal, cut?: FeedCut): Promise<Feed | null> {
+    return this.deps.fetchTranscript(sessionId, after, signal, cut)
   }
 
   call(sessionId: string, tool: string, query: CallIoQuery): Promise<CallIo | null> {

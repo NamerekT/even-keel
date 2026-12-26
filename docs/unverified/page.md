@@ -514,3 +514,9 @@ A link of the mirror keeps the `href` the page wrote, and the whole address stan
 The app captures its own tabs ([`app.md`](../browser/app.md#seen-elsewhere)). Seen in the real Electron on Windows from the sources, without a hub, with the tab out of sight (`desktop/src/agent-video.test.ts`): the page to its edges, a wake by a press, a new size, the double density. Not seen: the installed app with a viewer on a phone; a tab on view in the app's window while it is filmed, and a resize of that window meanwhile; the app's window minimized and the computer's screen locked; macOS.
 
 **What to check:** with a session's tab on view in the app, open it on a phone and press **Show as video**, scroll and press there, resize the app's window, minimize it. The video stays whole and moves, the tab in the app keeps its layout, and the agent's marks are not in the video. **If it is wrong:** ask the session to open the page on its machine (`tab_open` with `where: machine`); the log of the app says why a capture failed.
+
+## A long chat read by its compactions, live (BTN-1920)
+
+The chat opens at its last compaction and reads the segments above as the reader goes up. Seen on `dev:fake` in headless Chromium and WebKit ([verified](../verified/page.md)). Not seen: a real iPhone, where putting lines above sets `scrollTop` and Safari may stop a finger's momentum; a real transcript of a session with several compactions, on the hub and over the link to a machine; a machine of the build before this one, which answers the whole feed.
+
+**What to check:** open an old chat with several compactions on an iPhone, flick up through two of them; open the same from a session on another machine. It opens at its end at once, the line under the eye does not move as earlier messages come, the momentum goes on, "To the call" from Checks finds a call in an old part. **If it is wrong:** a reload of the page reads it again; report what moved.

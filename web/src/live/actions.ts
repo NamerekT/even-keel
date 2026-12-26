@@ -17,7 +17,7 @@ export function liveActions(source: LiveSource, bar: Activity): LiveActions {
     command: (name, body, ...options) => bar.track(source.command(name, body, ...options)),
     deliver: (name, body) => source.command(name, body),
     session: (sessionId, signal) => bar.track(source.session(sessionId, signal)),
-    transcript: (sessionId, after, signal) => source.transcript(sessionId, after, signal),
+    transcript: (sessionId, after, signal, cut) => source.transcript(sessionId, after, signal, cut),
     onTranscript: (sessionId, listener) => source.onTranscript(sessionId, listener),
     call: (sessionId, tool, query) => source.call(sessionId, tool, query),
     onMachines: (listener) => source.onMachines(listener),

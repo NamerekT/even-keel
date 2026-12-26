@@ -143,7 +143,15 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
     if (isBeside(block)) return void toPlace(block)
     const range = rangeOf(block, true)
     openAgain(block)
-    if (range !== null && textRects(range).length > 0) feed?.reveal(() => range.getBoundingClientRect())
+    const show = (found: Range) => textRects(found).length > 0 && feed?.reveal(() => found.getBoundingClientRect())
+    if (range !== null) show(range)
+    // The quoted words may stand in a part of the chat not loaded yet (BTN-1920).
+    else if (block.kind === 'text' && block.place !== undefined) {
+      void feed?.reach?.(block.place.at).then(() => {
+        const found = rangeOf(block, true)
+        if (found !== null) show(found)
+      })
+    }
   }
 
   // The place written about has its number before it is in the draft.

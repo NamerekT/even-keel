@@ -266,9 +266,25 @@ button.transcript__chat-key:focus-visible {
   scroll-padding: var(--space-8) 0 var(--fold-foot);
 }
 
-/* Opened at a call: not on view until it stands there. */
+/* Opened at a call, or not filled yet: not on view until it stands there. */
 .transcript__scroll--placing {
+  container-type: size;
   visibility: hidden;
+}
+
+/* The loader of a feed being filled (BTN-1920) lies over it and takes none of its height, which the fill is measured by. */
+.feed-filling {
+  position: sticky;
+  top: 0;
+  height: 0;
+  visibility: visible;
+}
+
+.feed-filling > .ui-loader {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100cqh;
 }
 
 /* Scrolled, the lines melt under the feed's top edge too: a veil of the window's colour that stands there, not a mask, so

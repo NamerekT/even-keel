@@ -116,11 +116,15 @@ export function matchesUpload(local: Pick<FeedLine, 'text' | 'files'>, saved: Pi
     })
 }
 
-export function sentFeed(lines: FeedLine[], sent: SentLine[]) {
+/**
+ * `shift` — from a send's `after`, a number of the whole transcript's lines, to the index in `lines`: those of the part
+ * not loaded are only the ones kept of it (BTN-1920).
+ */
+export function sentFeed(lines: FeedLine[], sent: SentLine[], shift = 0) {
   const marks = new Map<FeedLine, FeedMark>()
   const shown = withUserMessage(lines)
   for (const line of shown) if (isReply(line)) marks.set(line, { key: null, delivery: 'delivered' })
-  const afterOf = (each: SentLine) => each.after + (each.after > 0 ? shown.length - lines.length : 0)
+  const afterOf = (each: SentLine) => (each.after > 0 ? Math.max(0, each.after + shift) + shown.length - lines.length : each.after)
   let unread: SentLine[] = []
   for (const each of sent) {
     if (each.hidden) continue
@@ -187,13 +191,14 @@ function landedTogether(shown: FeedLine[], unread: SentLine[], marks: Map<FeedLi
 /**
  * The lines a chat window shows for `recorded`, its transcript as read: `undefined` while the first read is out, which
  * keeps the loader over mail letters and a reopened chat's first message (BTN-1698). Sends show without a read only while
- * there is no session to read, or when this window sent them: only its own sends carry `seenMail`.
+ * there is no session to read, or when this window sent them: only its own sends carry `seenMail`. `cut` — `recorded`
+ * starts after a part of the transcript not loaded (BTN-1920), which had the first prompt.
  */
-export function shownLines(session: string | null, recorded: FeedLine[] | null | undefined, sent: SentLine[]) {
+export function shownLines(session: string | null, recorded: FeedLine[] | null | undefined, sent: SentLine[], cut = false) {
   if (recorded === undefined && session !== null && !sent.some(each => each.seenMail !== undefined)) {
     return { lines: undefined, awaitingFirstPrompt: false, starting: false }
   }
-  const awaitingFirstPrompt = sent[0]?.first === true && sent[0].failed !== true && !recorded?.some(isReply)
+  const awaitingFirstPrompt = sent[0]?.first === true && sent[0].failed !== true && !cut && !recorded?.some(isReply)
   const starting = session === null || awaitingFirstPrompt
   const lines = starting || (recorded == null && sent.length > 0) ? (recorded ?? []) : recorded
   return { lines, awaitingFirstPrompt, starting }

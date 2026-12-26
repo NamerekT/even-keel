@@ -38,6 +38,8 @@ const LAID_OUT = 6
 
 interface ListProps {
   entries: FeedEntry[]
+  /** How many of them came above the chat's opening place (BTN-1920): an entry keeps its key, and so its state, as more come. */
+  prepended?: number
   /** The delivery marks of the user's messages; a sent line and the transcript line that lands for it share a key. */
   marks: Map<FeedLine, FeedMark>
   /** The entry of the agent's last message, which carries the menu with "Accept as answer" and "Copy text" (BTN-1363). */
@@ -62,25 +64,26 @@ interface ListProps {
  * line draws again only when what it shows changed (BTN-1919): a long chat would otherwise lay out hundreds of lines
  * several times a second while sessions work.
  */
-export const TranscriptLines = memo(function TranscriptLines({ entries, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept, signIn, onSession }: ListProps) {
-  const sized = useSized(entries.length)
+export const TranscriptLines = memo(function TranscriptLines({ entries, prepended = 0, marks, lastText, ends, pending, asks, media, onOpen, sharedUrl, onAccept, signIn, onSession }: ListProps) {
+  const sized = useSized(-prepended, entries.length - prepended)
   const far = entries.length - LAID_OUT
   const card = signIn === undefined ? null : <SignInCard card={signIn.card} onOther={signIn.onOther} otherTip={signIn.otherTip} />
   return (
     <ol className="transcript__lines">
       {entries.map((entry, index) => {
-        const skip = index < far ? (index < sized ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
-        if (index === signIn?.at) return <li key={index} className={`transcript__entry transcript__entry--sign-in${skip}`}>{card}</li>
+        const key = index - prepended
+        const skip = index < far ? (key >= sized.from && key < sized.to ? ' transcript__entry--far transcript__entry--skip' : ' transcript__entry--far') : ''
+        if (index === signIn?.at) return <li key={key} className={`transcript__entry transcript__entry--sign-in${skip}`}>{card}</li>
         if (entry.kind === 'gap') {
           return (
-            <li key={index} className="transcript__gap">
+            <li key={key} className="transcript__gap">
               <LineTime at={entry.at} />
             </li>
           )
         }
         if (entry.kind === 'limitStop') {
           return (
-            <li key={index} className="transcript__entry">
+            <li key={key} className="transcript__entry">
               <AgoTime at={entry.stop.at} hover />
               <LimitStopLine stop={entry.stop} onSession={onSession} />
             </li>
@@ -88,7 +91,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         }
         if (entry.kind === 'tools') {
           return (
-            <li key={index} className={`transcript__entry transcript__entry--tools${skip}`} data-at={entry.calls[0]!.line.at}>
+            <li key={key} className={`transcript__entry transcript__entry--tools${skip}`} data-at={entry.calls[0]!.line.at}>
               <AgoTime at={entry.calls[0]!.line.at} hover />
               <Tools calls={entry.calls} media={media} onOpen={onOpen} />
             </li>
@@ -98,7 +101,7 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
         const line = <Line line={entry.line} pending={pending} asks={asks} media={media} onOpen={onOpen} sharedUrl={sharedUrl} failure={entry.failure} />
         const end = ends.has(index)
         return (
-          <li key={mark?.key ?? index} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at} data-by={isReply(entry.line) ? 'person' : isAgentText(entry) || entry.line.ask !== undefined ? 'agent' : undefined}>
+          <li key={mark?.key ?? key} className={`transcript__entry transcript__entry--${entry.line.kind}${skip}`} data-answer={isAgentText(entry) ? '' : undefined} data-at={entry.line.at} data-by={isReply(entry.line) ? 'person' : isAgentText(entry) || entry.line.ask !== undefined ? 'agent' : undefined}>
             {isReply(entry.line) ? (
               <span className="transcript__stamp">
                 <CopyMessage text={plainNotes(entry.line.text)} fade />
@@ -125,20 +128,18 @@ export const TranscriptLines = memo(function TranscriptLines({ entries, marks, l
 })
 
 /**
- * How many of the feed's first entries the browser has laid out whole at least once (BTN-1935). A far entry skips its
- * layout only then: its `contain-intrinsic-block-size: auto` has remembered its real height by the end of that frame, so
- * the feed's height no longer changes under a scroll as entries come into view for the first time. The count follows the
- * feed by `afterLayout`.
+ * The keys of the entries the browser has laid out whole at least once (BTN-1935), `from` up to `to`. A far entry skips
+ * its layout only then: its `contain-intrinsic-block-size: auto` has remembered its real height by the end of that
+ * frame, so the feed's height no longer changes under a scroll as entries come into view for the first time. The range
+ * follows the feed by `afterLayout`, at both ends: an earlier part of the chat comes above (BTN-1920).
  */
-function useSized(count: number): number {
-  const [sized, setSized] = useState(0)
+function useSized(first: number, last: number): { from: number; to: number } {
+  const [sized, setSized] = useState({ from: 0, to: 0 })
   useEffect(() => {
-    if (count <= sized) {
-      if (count < sized) setSized(count)
-      return
-    }
-    return afterLayout(() => setSized(count))
-  }, [count, sized])
+    if (first === sized.from && last === sized.to) return
+    if (first >= sized.from && last < sized.to) return setSized({ from: first, to: last })
+    return afterLayout(() => setSized({ from: first, to: last }))
+  }, [first, last, sized])
   return sized
 }
 

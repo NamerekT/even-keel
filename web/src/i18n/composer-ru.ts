@@ -145,6 +145,7 @@ export const composerRu = {
     },
     from: { agent: 'Агент', person: 'Вы', both: 'Вы и агент', feed: 'Чат' },
   },
+  older: 'Загружаю сообщения раньше…',
   toEnd: {
     label: 'В конец',
     news: 'В конец: есть новые сообщения',

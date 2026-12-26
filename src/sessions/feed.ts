@@ -184,6 +184,12 @@ export interface RunningCommand {
 /** The lines of a whole transcript from some line on, and its last turn for the chat's turn line. */
 export interface Feed {
   lines: FeedLine[]
+  /**
+   * Only in a read cut by the compactions (`cutFeed`, BTN-1920): the index of `lines[0]` in the whole feed and, of the
+   * lines before it, those the whole chat is read from. Absent — the read was not cut, or its service or machine is older.
+   */
+  from?: number
+  older?: FeedLine[]
   turn: Turn | null
   /** The session's working folder as its transcript tells it: the chat names files inside it by their path from it (BTN-2079). */
   workdir?: string
