@@ -4,7 +4,7 @@ Adding and removing a project (BTN-118): the wizard's steps, the check, Claude C
 
 ## Where it opens
 
-- The wizard is `/projects/add` (`web/src/pages/ProjectAdd.tsx`, pure logic in `projectWizard.ts`). The home page sends there by itself when the config has no projects and no `configError`; otherwise it opens by "+ Add project" next to the title. A first start without a config file starts with no projects, and the page opens the wizard.
+- The wizard is `/projects/add` (`web/src/pages/ProjectAdd.tsx`, pure logic in `projectWizard.ts`). It opens by "+ Add project" under the rail (on a phone under the list of projects) and, with no projects at all, by "Add a project" of [the start screen](home.md). A first start without a config file starts with no projects.
 - In the first run (no project yet) it stands under the setup's head and step line, as its last step "First project", with "← Back" to the stats (BTN-344); standalone, with its own head and no line.
 
 ## The cards

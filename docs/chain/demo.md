@@ -9,7 +9,7 @@ A person who has just installed Even Keel can watch the chain work before connec
 | The service: make, check, start again, remove | `src/demo/service.ts` (`DemoService`), wired by `wireDemo` in `src/service/demo.ts` |
 | The agent | `src/demo/agent.ts` (`DemoAgent`, over the shared core `src/agent/scripted.ts`), registered in `AGENTS` as `demo` |
 | The scenario and its texts | `src/demo/scenario.ts` |
-| The page | `web/src/pages/Demo.tsx` (`DemoWelcome`, `DemoNotice`), the checkbox in `ProjectAdd.tsx` |
+| The page | `web/src/pages/Demo.tsx` (`useDemoStart`, `DemoNotice`), `FirstProject` in `Home.tsx`, the checkbox in `ProjectAdd.tsx` |
 | The routes | `demo/start`, `demo/again` (both take the page's `language`), `demo/remove` |
 | The state | `EvenKeelState.demo`: `{ project, finished }` or `null` |
 | The test | `src/e2e/demo.test.ts` ([e2e.md](e2e.md)) |
@@ -35,7 +35,7 @@ Each turn reads, thinks and checks with pauses of 2–4 s (`PACE`), commits `[DE
 
 ## The page
 
-- **No project at all**: the home page is the welcome with two choice cards, each pressed anywhere (the look of the packages' kind cards, `add-package__kind`) — "Watch the demo" (`demo/start`, then the demo's project page) and the project's card: "Set up Even Keel and connect a project" while the first run's setup is not walked, a link straight to the step it stopped at with no question; "Connect your project", the project wizard, after it.
+- **No project at all**: the start screen ([`home.md`](../web/home.md)) has two buttons under the boat's line. "Add a project" is a link: to the step the first run's setup stopped at, with no question, while it is not walked, and to the project wizard after it. "Look at the demo" sends `demo/start` and opens the demo's project page.
 - **The demo's project page**: a band "This is the demo: the agent is a script, nothing is spent" with "Connect your own" and "Remove" in its ⋯ (a confirmation: the demo is still running); once over, the end card "The demo is over" with "Remove", "Run again" (`demo/again`) and "Connect your own".
 - **The demo is none of the person's projects** (`ownProjects`): it does not end the first run, the project wizard shows the first run's line while only the demo is there, and the stats are asked about only once an own project exists.
 - **The project wizard** shows "Remove the demo", on by default, while a demo exists; after the project is added the page sends `demo/remove`.

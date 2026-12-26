@@ -1,7 +1,7 @@
 import { Fold, FoldList, FoldPresence } from '../ui/Fold.js'
 import { useState } from 'react'
 import { ProtectionWarnings, protectionShown } from './ProtectionWarnings.js'
-import { kindShown, noticeId, notDismissed, NoticeButtons } from '../layout/NoticeButtons.js'
+import { errorMark, kindShown, noticeId, notDismissed, NoticeButtons } from '../layout/NoticeButtons.js'
 import { Link } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
@@ -16,7 +16,8 @@ import { ProjectLinks, Said, SaidLines } from '../ui/ProjectLinks.js'
 import { BranchDriftBand } from './BranchField.js'
 import { GitFoundBand } from './GitFoundBand.js'
 import { gitFoundNotice } from './gitFound.js'
-import { NoticeFixButton } from './FixButtons.js'
+import { FixButton, NoticeFixButton } from './FixButtons.js'
+import { offProfile } from './profileOff.js'
 import { LimitResetBand, resetHoldShown } from './LimitResetBand.js'
 import { PullFixButton } from './PullButtons.js'
 import { TrackerFixButtons } from './TrackerFixButtons.js'
@@ -56,9 +57,11 @@ export function ProjectNotices({ state, project, rows, settingsOpen = false }: {
   const open = openToAllSources(state, project)
   const labels = templateLabels(state, project)
   const reset = resetHoldShown(state, project)
-  const shown = reset !== null || drift !== undefined || errors.length > 0 || tone !== null || count > 0 || failure !== null || found || protectionShown(state, project) || open.length > 0 || labels.length > 0
+  const off = offProfile(state, project)
+  const shown = off !== null || reset !== null || drift !== undefined || errors.length > 0 || tone !== null || count > 0 || failure !== null || found || protectionShown(state, project) || open.length > 0 || labels.length > 0
   return (
     <FoldPresence>{shown ? <div className="project-notices">
+      <FoldPresence>{off !== null ? <ProfileOff project={project} off={off} /> : null}</FoldPresence>
       <ProtectionWarnings state={state} project={project} />
       <TemplateLabels project={project} labels={labels} />
       <OpenToAll project={project} sources={open} />
@@ -140,8 +143,14 @@ function TemplateLabels({ project, labels }: { project: string; labels: Template
   }))} />
 }
 
-/** An error holds the chain: it takes only "Got it", back when anything it says changes (BTN-759). */
-const errorMark = (code: string, project: string) => noticeId(`error:${code}`, project)
+/** The project or a feed of it runs on a turned-off profile (BTN-830): its tasks stand until the profile is on again. */
+function ProfileOff({ project, off }: { project: string; off: { id: string; name: string } }) {
+  return (
+    <Band tone="note" action={<FixButton project={project} fix={{ to: 'enableProfile', profile: off.id }} />}>
+      {t.project.profileOff(off.name)}
+    </Band>
+  )
+}
 
 /** The main checkout on another branch, unless turned off or closed while it said the same (BTN-759). */
 function driftShown(state: EvenKeelState, project: string) {

@@ -668,50 +668,6 @@
   width: min-content;
 }
 
-.idle__voyage {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 0.47em;
-  line-height: 1.1;
-}
-
-.idle__meme {
-  margin: 0;
-  color: var(--fg);
-  font-size: var(--text-15);
-  text-align: left;
-}
-
-/* The acts of a play already told stay above the newest one, quieter. */
-.idle__meme--past {
-  color: var(--fg-muted);
-}
-
-.idle__chat {
-  display: grid;
-  gap: 6px;
-}
-
-/* A wrapped line goes on under the text, not under the mark. */
-.idle__said {
-  margin: 0;
-  padding-left: 0.95em;
-  text-indent: -0.95em;
-  color: var(--fg);
-  font-size: var(--text-15);
-  text-align: left;
-}
-
-.idle__said--human {
-  color: var(--fg-muted);
-  font-family: var(--mono);
-  font-size: var(--text-13);
-}
-
-.idle__said--selected > [aria-hidden] {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
 /* The carry of a release project held by a conflict (BTN-369): one line, the files and git's output folded under it. */
 .forward__more {
   font-size: var(--text-13);

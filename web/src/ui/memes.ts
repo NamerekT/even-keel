@@ -32,8 +32,30 @@ export const CHATS = ['keepGoing', 'areYouSure', 'justAsking', 'fixTest', 'recom
 export type Chat = (typeof CHATS)[number]
 export type ChatLine = { human: string } | { agent: string }
 
-/** A general line by its index, the line for the driving boat, an act of a play, a chat, or a moment's line. */
-export type Meme = { line: number } | { drive: true } | { play: Play; act: number } | { chat: Chat; reset?: string } | { moment: Moment }
+/**
+ * A general line by its index, the line for the driving boat, an act of a play, a chat, a line about all the projects,
+ * or a moment's line: `runs` — the sessions `rerun` counts, `of` — the project it names where several are at hand.
+ */
+export type Meme =
+  | { line: number }
+  | { drive: true }
+  | { play: Play; act: number }
+  | { chat: Chat; reset?: string }
+  | { harbor: HarborMeme }
+  | { moment: Moment; runs?: number; of?: string }
+
+/** What is true of one project now; `label` — how its line names it, `null` on its own page. */
+export interface ProjectMoments {
+  label: string | null
+  moments: Moment[]
+  runs: number
+}
+
+/** What the lines are drawn on besides the general ones, one set for the project page and the screen with no project. */
+export interface MemeSet {
+  projects: readonly ProjectMoments[]
+  harbor: readonly HarborMeme[]
+}
 
 const RERUN_SESSIONS = 3
 const SPEND_USD = 1000
@@ -64,33 +86,48 @@ export function momentsOf(scene: Scene): Moment[] {
 const MOMENT_SHARE = 0.25
 
 /**
- * A quarter of the draws go to the moments, when there are any; the rest to the general lines, the drive, the plays and the
- * chats, the limits chat only with `limitsReset`, which its last line names. Never `previous` again.
+ * A quarter of the draws go to the moments, when there are any; the rest to the general lines, the drive, the plays, the
+ * chats and the lines about all the projects (`harbor`), the limits chat only with `limitsReset`, which its last line
+ * names. Never `previous` again.
  */
-export function pickMeme(moments: Moment[], lines: number, random: () => number, previous?: Meme, { limitsReset = null }: { limitsReset?: string | null } = {}): Meme {
-  const fresh = moments.filter((moment) => !(previous && 'moment' in previous && previous.moment === moment))
-  if (fresh.length > 0 && random() < MOMENT_SHARE) return { moment: fresh[Math.floor(random() * fresh.length)]! }
-  const offered: readonly Chat[] = limitsReset === null ? CHATS.filter((chat) => chat !== 'limits') : CHATS
-  // The drive, the plays and then the chats are the general lines after the last one.
-  const chats = lines + 1 + PLAYS.length
-  const skip =
-    previous === undefined || 'moment' in previous
-      ? -1
-      : 'drive' in previous
-        ? lines
-        : 'play' in previous
-          ? lines + 1 + PLAYS.indexOf(previous.play)
-          : 'chat' in previous
-            ? offered.includes(previous.chat) ? chats + offered.indexOf(previous.chat) : -1
-            : previous.line
-  const count = chats + offered.length
-  let index = Math.floor(random() * (skip < 0 ? count : count - 1))
-  if (skip >= 0 && index >= skip) index += 1
-  if (index < lines) return { line: index }
-  if (index === lines) return { drive: true }
-  if (index < chats) return { play: PLAYS[index - lines - 1]!, act: 0 }
-  const chat = offered[index - chats]!
-  return chat === 'limits' ? { chat, reset: limitsReset! } : { chat }
+export function pickMeme(
+  moments: readonly Moment[],
+  lines: number,
+  random: () => number,
+  previous?: Meme,
+  { limitsReset = null, harbor = [] }: { limitsReset?: string | null; harbor?: readonly HarborMeme[] } = {},
+): Meme {
+  const last = previous === undefined ? null : memeId(previous)
+  const pick = (memes: Meme[]) => memes[Math.floor(random() * memes.length)]!
+  const fresh = moments.map((moment): Meme => ({ moment })).filter((meme) => memeId(meme) !== last)
+  if (fresh.length > 0 && random() < MOMENT_SHARE) return pick(fresh)
+  const general: Meme[] = [
+    ...Array.from({ length: lines }, (_, line) => ({ line })),
+    { drive: true },
+    ...PLAYS.map((play) => ({ play, act: 0 })),
+    ...CHATS.flatMap((chat): Meme[] => (chat !== 'limits' ? [{ chat }] : limitsReset === null ? [] : [{ chat, reset: limitsReset }])),
+    ...harbor.map((each) => ({ harbor: each })),
+  ]
+  return pick(general.filter((meme) => memeId(meme) !== last))
+}
+
+/** Which line a meme is, whatever numbers it says. */
+function memeId(meme: Meme): string {
+  if ('line' in meme) return `line ${meme.line}`
+  if ('drive' in meme) return 'drive'
+  if ('play' in meme) return `play ${meme.play}`
+  if ('chat' in meme) return `chat ${meme.chat}`
+  return 'harbor' in meme ? `harbor ${meme.harbor.kind}` : `moment ${meme.moment}`
+}
+
+/** Draws from a set: a kind of moment counts once however many projects it is true for, then one of them is told. */
+export function drawMeme({ projects, harbor }: MemeSet, lines: number, random: () => number, previous?: Meme, limitsReset: string | null = null): Meme {
+  const kinds = [...new Set(projects.flatMap((project) => project.moments))]
+  const meme = pickMeme(kinds, lines, random, previous, { limitsReset, harbor })
+  if (!('moment' in meme)) return meme
+  const told = projects.filter((project) => project.moments.includes(meme.moment))
+  const { label, runs } = told[Math.floor(random() * told.length)]!
+  return { moment: meme.moment, runs, ...(label !== null && { of: label }) }
 }
 
 /** When each line of a chat starts, ms after the chat does: a pause after the line before it is typed. */
@@ -205,7 +242,7 @@ export function playMotion(play: Play, act: number, acts: number, elapsed: numbe
   return { sea: elapsed < secondPart ? 1 : 0, cloud: elapsed < typingTime(parts, pace) ? 1 : 0 }
 }
 
-/** What a project card says with no task to show: `held` is the plain line, there are open tasks but none in order. */
+/** Why a project has no task to show: `held` — there are open tasks but none in order. */
 export type EmptyCard = 'held' | 'shelved' | 'ghost' | 'finished'
 
 export function emptyCard({ done, total, backlog }: { done: number; total: number; backlog: number }): EmptyCard {
@@ -214,22 +251,7 @@ export function emptyCard({ done, total, backlog }: { done: number; total: numbe
   return total === 0 ? 'ghost' : 'finished'
 }
 
-/** Which card of its kind each card is on the page, so that neighbours with the same kind take different punchlines. */
-export function emptyTurns(kinds: (EmptyCard | null)[]): number[] {
-  const seen = new Map<EmptyCard | null, number>()
-  return kinds.map((kind) => {
-    const turn = seen.get(kind) ?? 0
-    seen.set(kind, turn + 1)
-    return turn
-  })
-}
-
-/** The punchline of a turn; once the variants run out, the card says only its setup. */
-export function punchline(variants: readonly string[], turn: number): string | null {
-  return variants[turn] ?? null
-}
-
-/** What the home page knows to joke about. */
+/** What is known of all the projects together to joke about. */
 export interface Harbor {
   /** Project ids, the keys of `launches`' counts. */
   projects: string[]

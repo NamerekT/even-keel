@@ -22,20 +22,36 @@ let historyMemory: Loaded<StatsHistory> | null = null
 
 export type StripData = ReturnType<typeof useStrip>
 
-/**
- * The project's last 30 days from the stats, drawn in its `slot`; the page reads it once for the strip and the idle panel.
- * The tasks use the period query the strip's link opens, including test projects on this project's own page.
- */
-export function useStrip(project: string, slot: number | null) {
-  const { statsHistory, statsPeriod } = useLive()
+/** The history of every project and the last 30 days in it, read once for all the pages that show some of it. */
+function useMonth() {
+  const { statsHistory } = useLive()
   const filter: StatsFilter = useMemo(() => ({ scope: 'all', account: null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, includeTests: true }), [])
   const historyKey = JSON.stringify(filter)
   const fetched = useStatsAnswer(historyKey, () => statsHistory(filter))
   if (fetched !== null) historyMemory = fetched
   // The history has every project: the last answer stands in until this page's own read comes.
   const loaded = fetched ?? (historyMemory?.key === historyKey ? historyMemory : null)
-  const history = loadedData(loaded)
-  const range = resolvePeriod({ preset: '30d' }, localDay(new Date()), null)
+  return { filter, loaded, history: loadedData(loaded), range: resolvePeriod({ preset: '30d' }, localDay(new Date()), null) }
+}
+
+/** What a project cost over the last 30 days, in dollars, by its key in the stats; `null` — not read yet. */
+export function useMonthCosts(): (key: string) => number | null {
+  const { history, range } = useMonth()
+  return (key) => (history === null ? null : monthCells(history, key, range).reduce((sum, cell) => sum + cell[2], 0))
+}
+
+function monthCells(history: StatsHistory, project: string, range: { from: string; to: string }) {
+  const index = history.projects.indexOf(project)
+  return history.cells.filter(([day, at]) => at === index && history.days[day]! >= range.from && history.days[day]! <= range.to)
+}
+
+/**
+ * The project's last 30 days from the stats, drawn in its `slot`; the page reads it once for the strip and the idle panel.
+ * The tasks use the period query the strip's link opens, including test projects on this project's own page.
+ */
+export function useStrip(project: string, slot: number | null) {
+  const { statsPeriod } = useLive()
+  const { filter, loaded, history, range } = useMonth()
   const query: PeriodQuery = { ...filter, ...range, projects: [project] }
   const key = JSON.stringify(query)
   const periodLoaded = useStatsAnswer(key, () => statsPeriod(query))
@@ -45,8 +61,7 @@ export function useStrip(project: string, slot: number | null) {
 
   const summary = useMemo(() => {
     if (history === null) return null
-    const index = history.projects.indexOf(project)
-    const cells = history.cells.filter(([day, at]) => at === index && history.days[day]! >= range.from && history.days[day]! <= range.to)
+    const cells = monthCells(history, project, range)
     const sum = (column: 2 | 3) => cells.reduce((total, cell) => total + cell[column], 0)
     const cost = sum(2)
     return {

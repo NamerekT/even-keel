@@ -103,7 +103,7 @@ export function EventLogPage({ state }: { state: EvenKeelState }) {
       )}
       {log.length === 0 ? (
         <Card>
-          <EmptyState action={<Link to="/" className="button button--primary">{t.events.emptyAction}</Link>}>{t.events.empty}</EmptyState>
+          <EmptyState>{t.events.empty}</EmptyState>
         </Card>
       ) : days.length === 0 ? (
         <Card>

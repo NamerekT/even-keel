@@ -19,7 +19,7 @@ export const searchRu = {
   hints: { pick: 'выбрать', open: 'открыть', newTab: 'в новой вкладке', kind: 'вид', close: 'закрыть' },
   session: 'Сессия',
   archived: 'в архиве',
-  home: 'Главная',
+  home: 'Начальный экран',
   /** The fact of a shared setting found beside a project's own (BTN-2087). */
   shared: 'Общая',
 }

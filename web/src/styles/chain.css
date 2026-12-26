@@ -392,18 +392,6 @@ a.button.pull-button__link {
   color: var(--fg-muted);
 }
 
-.card__backlog {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 10px;
-  vertical-align: -2px;
-  color: var(--fg-muted);
-  opacity: 0.7;
-}
-
 .block__return {
   position: relative;
   z-index: 1;
@@ -697,61 +685,6 @@ button.block__key {
   background: var(--cache-clock);
 }
 
-/*
- * A card takes four rows of its grid and shares them with the row's other cards (subgrid, BTN-1022): the head, the bar,
- * the body, the buttons. Each slot is as tall as the row's tallest, so the bars and the text stand level however many
- * lines a name takes. The space between slots is their margin, not the grid's gap: a row with no buttons keeps no empty
- * gap under its body. The space between rows is the card's bottom margin, the last row's taken back by the grid's.
- */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 0 12px;
-  margin-bottom: -12px;
-}
-
-.card {
-  position: relative;
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 0;
-  margin-bottom: 12px;
-  padding: 14px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  /* The whole card is a link to its project: a drag over it selects nothing. */
-  user-select: none;
-}
-
-.card:hover {
-  border-color: var(--fg-muted);
-}
-
-/* A long name wraps: the swatch, plaques and tracker icon stand by its first line. */
-.card__head {
-  --head-line: 24px;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.card__head > .card__swatch {
-  margin-top: calc((var(--head-line) - 10px) / 2);
-}
-
-.card__head > .chip,
-.card__head > .tag {
-  margin-top: calc((var(--head-line) - 20px) / 2);
-}
-
-.card__head > .card__tracker {
-  align-items: center;
-  height: var(--head-line);
-}
-
 .card__swatch,
 .chart__swatch {
   flex: none;
@@ -759,42 +692,6 @@ button.block__key {
   height: 10px;
   border-radius: var(--radius-small);
   background: var(--series);
-}
-
-.card__key {
-  flex: 1;
-  min-width: 0;
-  color: var(--fg);
-  font-family: var(--mono);
-  font-size: var(--text-16);
-  font-weight: 600;
-  line-height: var(--head-line);
-  text-decoration: none;
-  /* A word moves to the next line whole; only one longer than the line is broken. */
-  overflow-wrap: break-word;
-}
-
-/*
- * The gap after the key is a space, not a margin: a margin is no place to break, so a narrow head broke the name's first
- * word ("DEMO Custome / r"), and a name moved to the next line whole kept the margin as an indent. The space goes at a break.
- */
-.card__name::before {
-  content: ' ';
-  word-spacing: 4px;
-}
-
-.card__name {
-  color: var(--fg-muted);
-  font-family: var(--font);
-  font-size: var(--text-14);
-  font-weight: 400;
-}
-
-.card__tracker {
-  z-index: 1;
-  display: inline-flex;
-  flex: none;
-  color: var(--fg-muted);
 }
 
 /* Two looks of a plaque: a status (.chip) is a coloured fill, a label (.tag) a neutral outline. */

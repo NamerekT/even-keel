@@ -2,7 +2,7 @@
 export const machinePageRu = {
   reading: 'Читаю машину…',
   gone: 'Такой машины нет: её отключили или она ещё не подключилась.',
-  home: 'На главную',
+  home: 'На начальный экран',
   own: 'эта машина',
   online: 'на связи',
   offline: 'не на связи',
@@ -88,7 +88,6 @@ export const machinePageRu = {
   limitsDiffer: 'лимиты расходятся с хабом',
   projects: 'Проекты',
   projectsNone: 'Машина не делает ни одного проекта: включите её на вкладке «Машины» настроек проекта.',
-  projectsOpen: 'К проектам',
   packagesOpen: 'Пакеты',
   enabled: 'берёт задачи',
   disabled: 'выключена в проекте',

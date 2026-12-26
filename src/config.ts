@@ -150,7 +150,7 @@ export interface EvenKeelConfig {
   /** Even Keel's setting rows the chain's switches write (`chain/unattended`, `chain/trim`), not the forms. */
   unattended: boolean
   trimTools: boolean
-  /** The "Test projects" switches of the home page and /stats (`view/tests`, BTN-1364): off — test projects hidden. */
+  /** The "Test" fold of the projects list (`home`) and the "Test projects" switch of /stats (`view/tests`, BTN-1364): off — test projects hidden. */
   homeShowTests: boolean
   statsShowTests: boolean
   /** Where Tally writes, set by the page's stats setup and settings (`stats/tally`); `null` — not chosen yet. */

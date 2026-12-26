@@ -10,7 +10,7 @@ import { ArchiveCounts, HiddenCount } from './ChainDivider.js'
 
 const html = (element: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(element)
 
-describe('the chain and the home page glue no facts with a dot (BTN-1374)', () => {
+describe('the chain and the queue glue no facts with a dot (BTN-1374)', () => {
   it("gives the archive's tasks and fixes a mark each, the words in its title", () => {
     const markup = html(createElement(ArchiveCounts, { tasks: 4, fixes: 1 }))
     expect(markup).not.toContain('·')

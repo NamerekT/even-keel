@@ -37,7 +37,7 @@ const LAUNCH_PATTERN: Record<string, number[]> = {
   XYZ: [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0],
 }
 
-/** `?launches=favorite` makes ABC hold most of the launches, so the home page may joke about a favourite (BTN-1463). */
+/** `?launches=favorite` makes ABC hold most of the launches, so the start screen may joke about a favourite (BTN-1463). */
 export function fakeLaunches(favorite: boolean): LaunchEntry[] {
   return Object.entries(LAUNCH_PATTERN).flatMap(([project, counts]) =>
     counts.flatMap((base, index) => {

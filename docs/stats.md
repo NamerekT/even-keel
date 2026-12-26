@@ -139,7 +139,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
   the steps that grew over the week (the same rule as the `step_growth` view), at the bottom the collapsed commands
   without a rule, longest in total. An expanded task has a "Steps:" line with each step's share.
 - **Colours.** A project's colour is its `color` setting (BTN-207, `docs/settings.md`), the slot of `LaunchChart` and
-  the home cards (`projectSlot`/`seriesStyle`); the chart shows the first six selected and "others". Model and
+  the rail (`projectSlot`/`seriesStyle`); the chart shows the first six selected and "others". Model and
   entrypoint shares take the slate ramp `--tone-1`…`--tone-6` (`toneStyle`).
 - **Entrypoints.** Codex sessions come as "Codex CLI" (`codex-exec`) and `codex-desktop`; OpenCode as "OpenCode",
   Copilot as "GitHub Copilot" (`copilot`), priced at API prices.
@@ -158,8 +158,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   finished task (its cost and active time, each a median of its own), the three costliest tasks, each key opening the
   task card (BTN-615, `stripTasks` in `web/src/pages/stripTasks.ts`). A fix or a carry stays in the three when it is
   that costly; its key opens no card, the tip gives its title and facts.
-  - The whole strip opens `/stats?projects=<id>&tests=1` (BTN-2025; no "More →" link), as a project
-    card does ([Pressable blocks](design/blocks.md#pressable-blocks)). A task's key stays a button opening its card.
+  - The whole strip opens `/stats?projects=<id>&tests=1` (BTN-2025; no "More →" link), as a row
+    of the rail does ([Pressable blocks](design/blocks.md#pressable-blocks)). A task's key stays a button opening its card.
   - The tasks come from `period` with the same test-inclusive query as that link, so the two share one cached answer.
   - Moving to another project, the strip counts tasks only from the current project's answer (`keptTasks`); a project
     opened again shows its last tasks and history at once while they are read anew.
@@ -182,7 +182,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
 
 **Test project** in a project's Repository settings (`testProject`) applies live and retrospectively.
 
-- **What it hides.** The home launch chart leaves out the flagged project GUIDs. Stats leave out their resolved
+- **What it hides.** The start screen's launch chart leaves out the flagged project GUIDs. Stats leave out their resolved
   project keys after task/folder attribution, before aggregation; if projects share a key, one flagged project hides
   the whole key. History, totals, tasks, steps, comparisons, rule marks and checkpoint recommendations follow it.
 - **What it does not touch.** It changes only what the page reads: Tally still collects the projects, and the

@@ -11,6 +11,7 @@ export const railEn: typeof railRu = {
   label: 'Projects',
   question: 'Question',
   paused: 'Paused',
+  error: 'Error',
   starting: 'Starting…',
   queued: (place: number) => `In queue, ${nth(place)}`,
   ready: (count: number) => `${count} ${plural('en', count, { one: 'task', other: 'tasks' })} ready`,

@@ -69,7 +69,6 @@ export const recording = (name: string): string => `(() => {
   }
   const post = (batch) => {
     const text = stringify({ ...batch, pictures })
-    if (!gutters && text.includes('scrollbar-gutter')) gutters = stale = true
     for (let at = 0; ; ) {
       let end = Math.min(at + ${PIECE}, text.length)
       if (end < text.length && /[\\uD800-\\uDBFF]/.test(text[end - 1])) end--
@@ -82,6 +81,7 @@ export const recording = (name: string): string => `(() => {
     // Before the batch is closed: what a component draws goes together with its styles.
     styles(drawn)
     drawn.clear()
+    tellRooms(events)
     waits = false
     const list = events
     events = []
@@ -236,13 +236,13 @@ export const recording = (name: string): string => `(() => {
       worn = new WeakMap()
       sizes.disconnect()
       rooms.clear()
+      fresh.clear()
       walk(event.data.node)
       const snapshot = [...(whole || []), event]
       whole = null
-      tell(true, snapshot)
+      tellRooms(snapshot)
+      tell(true, snapshot.concat(events.splice(0)))
       for (const each of document.querySelectorAll(':popover-open')) popover({ target: each })
-      if (gutters) search()
-      for (const each of [...rooms.keys()]) room(each)
       // The mirror has forgotten both with the old document, and a field that has the focus already tells of none.
       stood = ''
       focused = 0

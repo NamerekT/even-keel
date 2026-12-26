@@ -66,7 +66,7 @@ import { Flight } from './Flight.js'
 import { HELP_HASH, HelpChip, HelpPanel } from './HelpPanel.js'
 import { IdlePanel } from './IdlePanel.js'
 import { NotFound } from './NotFound.js'
-import { emptyCall } from './ProjectCard.js'
+import { emptyCall } from './emptyCall.js'
 import { ProjectName } from './ProjectName.js'
 import { SessionPanel } from './SessionPanel.js'
 import { SettingsChip } from './SettingsChip.js'
@@ -400,6 +400,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
           {!side && (
             <IdlePanel
               key={key}
+              state={state}
               project={key}
               scene={{
                 loaded: order !== undefined && order.error === null,

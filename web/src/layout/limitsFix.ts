@@ -27,16 +27,16 @@ export function useLimitsGone(): boolean {
 
 /**
  * The five-hour window of the account the header shows on project `project`'s page, as `Header` picks it: the project's
- * first launch level or the Even Keel account; in a machine elsewhere's view that machine's launch account; none in "All
- * machines", whose toggle has no limits.
+ * first launch level or, as with no project (`null`), the Even Keel account; in a machine elsewhere's view that machine's
+ * launch account; none in "All machines", whose toggle has no limits.
  */
-export function useHeaderFiveHour(project: string): { window: LimitWindow | null; outdated: boolean } | null {
+export function useHeaderFiveHour(project: string | null): { window: LimitWindow | null; outdated: boolean } | null {
   const { state } = useLive()
   const machines = useMachineFilter()
   if (state === null) return null
   const picked = machines.selected
   if (!machines.shown || picked?.own === true) {
-    const key = state.account.headerLevels?.[project]?.[0]?.account ?? state.account.active
+    const key = (project === null ? undefined : state.account.headerLevels?.[project]?.[0]?.account) ?? state.account.active
     const entry = state.account.accounts.find((account) => account.key === key)
     return entry === undefined ? null : { window: entry.limits?.fiveHour ?? null, outdated: entry.limitsOutdated === true }
   }

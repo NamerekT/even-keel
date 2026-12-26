@@ -91,6 +91,8 @@ function Line({ project, line }: { project: string; line: RailLine }): ReactNode
       return <span className="rail-row__ready">{t.rail.ready(line.count)}</span>
     case 'chat':
       return <LastChat at={line.at} />
+    case 'paused':
+      return line.error === null ? t.rail.paused : <ErrorNote word={t.rail.paused} error={line.error} />
     default:
       return t.rail[line.kind]
   }
@@ -119,6 +121,15 @@ function MoreLanes({ tasks }: { tasks: string[] }) {
   )
 }
 
+/** A red word with the whole of the error in its tip. */
+function ErrorNote({ word, error }: { word: string; error: string }) {
+  return (
+    <Tipped className="chip rail-row__paused rail-row__failed" tip={error} align="start" inline focusable>
+      {word}
+    </Tipped>
+  )
+}
+
 function Note({ project, task, note }: { project: string; task: string; note: TaskNote }) {
   if (note.kind === 'question') {
     return (
@@ -127,6 +138,8 @@ function Note({ project, task, note }: { project: string; task: string; note: Ta
       </Link>
     )
   }
+  if (note.kind === 'error') return <ErrorNote word={t.rail.error} error={note.error} />
+  if (note.kind === 'paused' && note.error !== null) return <ErrorNote word={t.rail.paused} error={note.error} />
   if (note.kind === 'paused') return <span className="chip rail-row__paused">{t.rail.paused}</span>
   if (note.kind === 'limit') return note.until === null ? <span className="rail-row__cut">{t.chainStatus.waitFor.limit}</span> : <Until until={note.until} />
   return <WaitWords wait={note.wait} />

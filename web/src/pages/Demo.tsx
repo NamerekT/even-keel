@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import type { EvenKeelState } from '../../../src/state.js'
 import { language, say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
@@ -7,18 +7,14 @@ import { projectPath } from '../state.js'
 import { Band, Card } from '../ui/blocks.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { MoreMenu } from '../ui/MoreMenu.js'
-import { AddFolderIcon, DemoScreenIcon } from './demoIcons.js'
-import { ADD_PROJECT, AddProjectLink, unfinishedStep } from './SetupAsk.js'
-import { stepPath } from './setupSteps.js'
-import { WizardFrame } from './WizardFrame.js'
-import '../tools/addPackage.css'
+import { AddProjectLink } from './SetupAsk.js'
 import './demo.css'
 
 /**
  * Starts the demo (or starts it anew) in the page's language and opens its project once the state names it: the
  * project is new, so it is told apart from the one there was before.
  */
-function useDemoStart(state: EvenKeelState) {
+export function useDemoStart(state: EvenKeelState) {
   const { send, sending, failure } = useCommand()
   const navigate = useNavigate()
   const [waiting, setWaiting] = useState<{ before: string | null } | null>(null)
@@ -37,39 +33,7 @@ function useDemoStart(state: EvenKeelState) {
   return { start, sending: sending || waiting !== null, failure }
 }
 
-/**
- * The home page with no project at all (BTN-776): the demo or the person's own project, each a tile pressed anywhere.
- * While the setup is not done, the project's tile says so and opens the step it stopped at, with no question between.
- */
-export function DemoWelcome({ state }: { state: EvenKeelState }) {
-  const { start, sending, failure } = useDemoStart(state)
-  const step = unfinishedStep(state)
-  return (
-    <section className="page demo-welcome">
-      <WizardFrame title={t.demo.welcome} lead={t.demo.lead}>
-        <div className="demo-welcome__choices">
-          <button type="button" className="add-package__kind demo-tile" disabled={sending} onClick={() => void start(false)}>
-            <span className="add-package__kind-icon">
-              <DemoScreenIcon />
-            </span>
-            <span className="add-package__kind-title">{t.demo.watch}</span>
-            <span className="add-package__kind-desc">{t.demo.watchDesc}</span>
-          </button>
-          <Link to={step === null ? ADD_PROJECT : stepPath(step)} className="add-package__kind demo-tile">
-            <span className="add-package__kind-icon">
-              <AddFolderIcon />
-            </span>
-            <span className="add-package__kind-title">{step === null ? t.demo.connectTile : t.demo.setupTile}</span>
-            <span className="add-package__kind-desc">{step === null ? t.demo.connectDesc : t.demo.setupDesc}</span>
-          </Link>
-        </div>
-        {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
-      </WizardFrame>
-    </section>
-  )
-}
-
-/** Removes the demo and goes home: its project page is gone with it. */
+/** Removes the demo and leaves its project page, which is gone with it. */
 function useDemoRemove() {
   const { send, sending, failure } = useCommand()
   const navigate = useNavigate()

@@ -7,7 +7,7 @@ const LONG_MODEL_TITLE = 'NVIDIA: Llama 3.1 Nemotron Ultra 253B v1 (free)'
 
 const MIXED_NAMES: Record<string, string> = { DEMO: 'Customer portal docs', OPS: LONG_NAME }
 
-/** `?long=mixed`: a row of names in one, two and three lines (ABC and XYZ keep theirs), for the cards' level slots (BTN-1022). */
+/** `?long=mixed`: names of three lengths (ABC and XYZ keep theirs), for the lists that cut or wrap them (BTN-1022). */
 export function withMixedNames(state: EvenKeelState): EvenKeelState {
   const projects = Object.fromEntries(Object.entries(state.config.projects).map(([id, project]) => [id, { ...project, name: MIXED_NAMES[id] ?? project.name }]))
   return { ...state, config: { ...state.config, projects } }

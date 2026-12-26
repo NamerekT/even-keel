@@ -280,7 +280,7 @@ describe('withSwitches', () => {
     expect(withSwitches({ projects: [], unattended: true, trimTools: false }, { unattended: false, trimTools: true })).toEqual({ projects: [] })
   })
 
-  it('sets the switches of test projects on the home page and /stats, each on its own', () => {
+  it('sets the switches of test projects in the projects list and on /stats, each on its own', () => {
     expect(withSwitches({ projects: [] }, { homeShowTests: true })).toEqual({ projects: [], homeShowTests: true })
     expect(withSwitches({ projects: [], homeShowTests: true }, { statsShowTests: true })).toEqual({ projects: [], homeShowTests: true, statsShowTests: true })
     expect(withSwitches({ projects: [], homeShowTests: true, statsShowTests: true }, { homeShowTests: false })).toEqual({ projects: [], statsShowTests: true })
