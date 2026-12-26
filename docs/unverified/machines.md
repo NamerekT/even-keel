@@ -560,3 +560,11 @@ Assumed: `/user` answers OpenCode's `github-copilot` `refresh` token and a Copil
 
 To check, on the benches: a hub Copilot folder of one token and a machine elsewhere with a Copilot folder of another token of the same GitHub user, and an OpenCode folder through Copilot on each; `/api/state` shows `status.account` on all four, the machine's `accountsHere` names its folders for the hub's, and a Copilot task pinned to the machine runs there. Then a Copilot folder on the CLI's own sign-in. A row in `docs/verified/machines.md`.
 
+## A machine leaving a signed-out folder for a working one (EKR-267)
+
+Of several folders of the project's account a machine takes one whose sign-in works ([`../machines/pool.md`](../machines/pool.md), "The project's account on a machine"). Covered by unit tests only: `account-here.test.ts`, `folders-here.test.ts`, `watcher.test.ts`.
+
+Assumed: the machine posts its facts again once a long token is added or a sign-in is lost, so the hub's pause lifts without a restart, and the page shows the two folders of one account without confusing them.
+
+To check, on the benches: a machine whose folder of the project's account is signed out, the chain paused on `machines.accountSignedOut`; add a long token of that account on the machine, then Resume — the task starts on the token. Sign the old folder in again — the next task runs in it, the running one stays. A row in `docs/verified/machines.md`.
+
