@@ -462,7 +462,12 @@ export class Browsers {
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.onResized(() => channel.resized()))
-        ends.push(tab.places.onPicked((picked, jpeg) => sink.place(picked, jpeg)))
+        ends.push(
+          tab.places.onPicked((picked, jpeg, why) => {
+            if (why !== undefined) this.deps.log(`browser: ${caller.project}: a place was not picked: ${why}`)
+            sink.place(picked, jpeg)
+          }),
+        )
         sink.files(tab.files.state())
         const end = await watchState(tab.page, tab, tabs, (state) => sink.page(state))
         if (left) end()

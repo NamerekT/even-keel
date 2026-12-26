@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
+import { Hidden } from './hidden.js'
 import { Browsers, type Caller } from './host.js'
 import type { PageState, TabChannel, TabInput } from './live.js'
-import { ITEMS, ITEMS_CHARS, WHERE_CHARS } from './pick.js'
+import { ITEMS, ITEMS_CHARS, Places, WHERE_CHARS } from './pick.js'
 import type { PickedPlace, TabPlace } from './place.js'
 import { stepsOf } from './steps.js'
 
@@ -67,7 +68,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
   const act = async (...steps: unknown[]) => (await browsers.act(ONE, 'main', stepsOf(steps))).text
 
   beforeAll(async () => {
-    local = await site({ '/': PAGE, '/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>', '/settings': SETTINGS, '/tabs': TABS, '/issue': `<h1>Issue</h1><form><input name="getRootNode"><h2>New</h2><button ${at(20)}>Send</button></form>` })
+    local = await site({ '/own-globals': `<button id="add" ${at(20)}>Add</button><script>const CSS = ''; class Map {}</script>`, '/': PAGE,'/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>', '/settings': SETTINGS, '/tabs': TABS, '/issue': `<h1>Issue</h1><form><input name="getRootNode"><h2>New</h2><button ${at(20)}>Send</button></form>` })
   })
   afterAll(() => local.close())
   beforeEach(async () => {
@@ -286,5 +287,35 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
   it('answers with no place when there is nothing', async () => {
     channel.input([{ kind: 'point', id: 'far', x: 5_000, y: 5_000 }])
     await vi.waitFor(() => expect(picked).toEqual([{ id: 'far', place: null, bytes: 0 }]), 5_000)
+  })
+
+  it("picks on a page that names globals of its own as the browser's", async () => {
+    channel.input([{ kind: 'url', url: `${local.origin}/own-globals` }])
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ url: `${local.origin}/own-globals`, loading: false }), 5_000)
+    const button = await pick(40, 30)
+    expect(button).toMatchObject({ on: '#add', text: 'Add' })
+    const area = await pick(0, 0, { width: 400, height: 100 })
+    expect(area.items).toEqual(['button "Add" #add'])
+    mark(button)
+    await lies(button.id, { x: 20, y: 20, width: 200, height: 20 })
+  })
+})
+
+describe('a pick that fails', () => {
+  it.each([
+    ['breaks', () => Promise.reject(new Error('CSS.escape is not a function\n  at pick')), 'CSS.escape is not a function'],
+    ['is not answered', () => new Promise(() => {}), 'no answer in 3 s'],
+  ])('is told when the page %s, with the reason', async (_, evaluate, reason) => {
+    vi.useFakeTimers()
+    try {
+      const places = new Places({ page: { isClosed: () => false, evaluate, reaches: async () => false }, hidden: new Hidden(), collect: async () => {}, shot: async () => 'failed' })
+      const said: unknown[] = []
+      places.onPicked((picked, _jpeg, why) => said.push([picked, why]))
+      places.take({ kind: 'point', id: 'one', x: 1, y: 1 })
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(said).toEqual([[{ id: 'one', place: null, failed: true }, reason]])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -27,6 +27,9 @@ export interface PlacePage {
   reaches(selector: string, id: string): Promise<boolean>
 }
 
+/** `why` — what failed, for the log. */
+type Picked = (picked: PickedPlace, jpeg: Uint8Array, why?: string) => void
+
 interface Said {
   at: { x: number; y: number } | null
   marks: readonly PlaceMark[]
@@ -52,7 +55,7 @@ export class Places {
   private stale = false
   private picking: Promise<void> = Promise.resolve()
   private readonly changes = new Set<() => void>()
-  private readonly answers = new Set<(picked: PickedPlace, jpeg: Uint8Array) => void>()
+  private readonly answers = new Set<Picked>()
 
   constructor(private readonly deps: Deps) {}
 
@@ -62,7 +65,7 @@ export class Places {
     return () => this.changes.delete(listener)
   }
 
-  onPicked(listener: (picked: PickedPlace, jpeg: Uint8Array) => void): () => void {
+  onPicked(listener: Picked): () => void {
     this.answers.add(listener)
     return () => this.answers.delete(listener)
   }
@@ -133,16 +136,23 @@ export class Places {
   }
 
   private async pick(ask: PickAsk): Promise<void> {
-    await this.deps.collect()
-    const raw = (await this.ask(pick(ask, ITEMS), PICK_MS)) as RawPlace | null | undefined
-    if (raw === null || raw === undefined) return this.answer({ id: ask.id, place: null })
-    const shot = await this.deps.shot(around(raw.box, raw.page))
-    const jpeg = typeof shot === 'string' ? undefined : shot
-    this.answer({ id: ask.id, place: await this.placeOf(ask, raw, typeof shot === 'string' ? shot : null) }, jpeg)
+    try {
+      await this.deps.collect()
+      const raw = (await within(this.deps.page.evaluate(pick(ask, ITEMS)), PICK_MS)) as RawPlace | null | undefined
+      if (raw === undefined) throw new Error(`no answer in ${PICK_MS / 1000} s`)
+      if (raw === null) return this.answer({ id: ask.id, place: null })
+      const shot = await this.deps.shot(around(raw.box, raw.page))
+      const jpeg = typeof shot === 'string' ? undefined : shot
+      this.answer({ id: ask.id, place: await this.placeOf(ask, raw, typeof shot === 'string' ? shot : null) }, jpeg)
+    } catch (error) {
+      // The page's own words may be in it.
+      const why = this.deps.hidden.scrub((error as Error).message.split('\n')[0]!)
+      this.answer({ id: ask.id, place: null, failed: true }, undefined, why)
+    }
   }
 
-  private answer(picked: PickedPlace, jpeg: Uint8Array = new Uint8Array()): void {
-    for (const each of [...this.answers]) each(picked, jpeg)
+  private answer(picked: PickedPlace, jpeg: Uint8Array = new Uint8Array(), why?: string): void {
+    for (const each of [...this.answers]) each(picked, jpeg, why)
   }
 
   private async placeOf(ask: PickAsk, raw: RawPlace, noShot: NoShot | null): Promise<TabPlace> {

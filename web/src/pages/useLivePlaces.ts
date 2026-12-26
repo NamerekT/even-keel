@@ -51,6 +51,9 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     ids.current.clear()
     setAsked(null)
   }, [live, mode])
+  /** The last press could not pick anything: said until the next one. */
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [mode, watch])
 
   const own = coarse ? [] : (field?.marks ?? []).filter((mark): mark is PageMark => 'anchor' in mark && mark.ref === tab.ref).slice(-MAX_MARKS)
   const known = own.map(({ id }) => id).join(' ')
@@ -102,12 +105,14 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
   const onPick = (at: { x: number; y: number }, area?: { width: number; height: number }) => {
     const id = newBlockId()
     ids.current.add(id)
+    setFailed(false)
     setAsked({ id, box: area === undefined ? page?.under ?? null : { ...at, ...area } })
     input({ kind: 'point', id, ...at, ...(area && { area }) })
   }
-  const onPlace = ({ id, place }: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => {
+  const onPlace = ({ id, place, failed }: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => {
     if (!ids.current.delete(id)) return
     setAsked((last) => (last?.id === id ? null : last))
+    if (failed === true) setFailed(true)
     if (place === null || places === null) return
     const shot = jpeg.length === 0 ? undefined : new File([jpeg], shotName(id), { type: 'image/jpeg' })
     if (coarse) {
@@ -130,6 +135,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     takes: field !== null,
     mode,
     setMode,
+    failed,
     marks,
     under: asked?.box ?? (mode === 'element' ? page?.under ?? null : null),
     onPick,

@@ -238,7 +238,7 @@ export const recording = (name: string): string => `(() => {
   const definedAs = (node, name) => node && node.namespaceURI === 'http://www.w3.org/1999/xhtml' && node.ownerDocument.defaultView?.customElements.get(name)
   /** The components defined after the mirror was told of their elements. */
   const defined = (name) => {
-    const ids = [...roots].flatMap((root) => [...root.querySelectorAll(CSS.escape(name))]).filter((each) => definedAs(each, name)).map((each) => mirror.getId(each)).filter((id) => id > 0)
+    const ids = [...roots].flatMap((root) => [...root.querySelectorAll('*')]).filter((each) => each.localName === name && definedAs(each, name)).map((each) => mirror.getId(each)).filter((id) => id > 0)
     if (ids.length > 0) own(${JSON.stringify(DEFINED)}, { ids })
   }
   /** The open popovers the walk met: the mirror is told of them after the nodes. */

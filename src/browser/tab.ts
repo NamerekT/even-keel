@@ -10,7 +10,8 @@ import { glideMs, type OpenTab } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
 import { Person } from './person.js'
-import { IS_PICKED } from './pick-page.js'
+import { ownWorld } from './own-world.js'
+import { reachesCode } from './pick-page.js'
 import { Places, type PlacePage } from './pick.js'
 import type { Box, NoShot } from './place.js'
 import { shoot } from './shots.js'
@@ -93,17 +94,15 @@ export function addressOf(raw: string): string {
   throw new BrowserRefused(`the browser opens only http and https addresses, not ${read.wrong.scheme}`)
 }
 
-const REACHES_MS = 1_000
-
-const placePage = (page: Page): PlacePage => ({
-  isClosed: () => page.isClosed(),
-  evaluate: (code) => page.evaluate(code),
-  // Theirs looks through shadow trees, the page's own does not.
-  reaches: async (selector, id) => {
-    const found = page.locator(selector)
-    return (await found.count()) === 1 && (await found.evaluate(new Function(`return ${IS_PICKED}`)() as (element: Element, id: string) => boolean, id, { timeout: REACHES_MS }))
-  },
-})
+const placePage = (page: Page): PlacePage => {
+  const evaluate = ownWorld(page)
+  return {
+    isClosed: () => page.isClosed(),
+    evaluate,
+    // The library counts what a step would find; which element it is, only the world that kept it knows.
+    reaches: async (selector, id) => (await page.locator(selector).count()) === 1 && (await evaluate(reachesCode(selector, id))) === true,
+  }
+}
 
 function originOf(url: string): string {
   try {

@@ -12,6 +12,8 @@ A person points at an element or frames an area of a live tab ([live.md](live.md
 
 The desktop app runs the same `Places` in its tabs ([`desktop/tabs.md`](../desktop/tabs.md#the-marks)), and the note of a place there names the tab as any other.
 
+**All of it runs in a world of its own** (`own-world.ts` over CDP; the app's `WORLD`): a page's globals, such as its own `const CSS`, are not seen there. The nodes a pick keeps are that world's, so the check of a selector's element runs there too (`reachesCode`); how many it finds, a session's tab asks the library.
+
 ## The inputs
 
 They go over the tab's channel with the rest of a person's input. None of them reaches the page, and the agent is told of none but `show`.
@@ -19,7 +21,7 @@ They go over the tab's channel with the rest of a person's input. None of them r
 | Input | What it does | What comes back |
 | --- | --- | --- |
 | `look {at}` | the element under the point; `null` ends it | `PageState.under`, its box |
-| `point {id, x, y, area?}` | picks the element at the point, or what is in the area | a record `{place: {id, place}}` with the picture as its JPEG; `place: null` when there is nothing or the page did not answer |
+| `point {id, x, y, area?}` | picks the element at the point, or what is in the area | a record `{place: {id, place}}` with the picture as its JPEG; `place: null` when there is nothing, with `failed` when the picking broke or had no answer in 3 s: the person is told, the log gets why |
 | `marks {marks}` | every place this viewer keeps, whole each time | `PageState.spots`: the box of each, `null` when it is gone, `seen` false when it is scrolled away |
 | `show {id}` | scrolls the page to a mark; the only one that takes the tab, and the agent hears "scrolled" | the new `spots` |
 

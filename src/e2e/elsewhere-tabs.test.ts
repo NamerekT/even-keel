@@ -140,10 +140,24 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     const path = join(elsewhere.dir, 'saved.bin')
     writeFileSync(path, Buffer.concat(large))
     const saved = vi.spyOn(elsewhere.host.packages, 'tabDownload').mockResolvedValue({ path, name: 'saved.bin' })
-    const download = await done(fetch(`${base()}/api/tab/download?session=${sessionId}&tab=main&file=d1`).then(async (response) => ({ headers: response.headers, hash: await hashOf(response.body!) })), 'the download')
+    // The hub gives only a file the machine has told of (BTN-2479).
+    vi.spyOn(elsewhere.host.packages, 'tabDownloads').mockReturnValue([{ id: 'd1', project: PROJECT_ID, chat: 'ABC-1', name: 'saved.bin', site: 'example.com', by: 'agent', at: 1, size: PART_BYTES + 5, state: 'ready' }])
+    let listed = 0
+    let asking = false
+    await run.until(() => {
+      if (!asking) {
+        asking = true
+        void fetch(`${base()}/api/tab/downloads?session=${sessionId}`).then(async (response) => {
+          listed = ((await response.json()) as { total?: number }).total ?? 0
+          asking = false
+        })
+      }
+      return listed === 1
+    }, 'the file in the list', { step: 500 })
+    const download = await done(fetch(`${base()}/api/tab/download?session=${sessionId}&id=d1`).then(async (response) => ({ headers: response.headers, hash: await hashOf(response.body!) })), 'the download')
     expect(download.hash).toBe(await hashOf(large))
     expect(download.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''saved.bin")
-    expect(saved).toHaveBeenCalledWith({ project: PROJECT_ID, task: 'ABC-1', name: 'main' }, 'd1')
+    expect(saved).toHaveBeenCalledWith(PROJECT_ID, 'ABC-1', 'd1')
 
     const show = vi.spyOn(elsewhere.host.packages, 'showFile').mockResolvedValue('report')
     expect(await done(run.answer('tab/open', { session: sessionId, file: 'report/index.html' }), 'the file open')).toEqual({ tab: 'report' })

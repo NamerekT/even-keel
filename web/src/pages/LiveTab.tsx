@@ -398,6 +398,13 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
               </Band>
             )}
           </FoldPresence>
+          <FoldPresence>
+            {places.failed && (
+              <Band tone="error" className="live-tab__failed">
+                <span role="alert">{words.point.failed}</span>
+              </Band>
+            )}
+          </FoldPresence>
           <ConsentSpot owner={host.chat} shown={shows ? consent : null} onTab />
           <FoldPresence>
             {inexact !== null && !source && (

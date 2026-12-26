@@ -178,6 +178,27 @@ describe.each(WAYS)('the modes %s (BTN-2222)', (_, mirrors) => {
     expect(field.start).not.toHaveBeenCalled()
   })
 
+  it('say so when the page could not be picked from, until the next press', async () => {
+    await show()
+    await give()
+    await press('Element')
+    const click = async () => {
+      await pointer('pointerdown', 150, 80)
+      await pointer('pointerup', 150, 80)
+    }
+    const line = () => host.querySelector('.live-tab__over [role="alert"]')?.textContent
+    await click()
+    await answer(null)
+    expect(line()).toBeUndefined()
+    await click()
+    const { id } = sent.findLast((input) => input.kind === 'point')!
+    await does(() => options.onPlace({ id, place: null, failed: true }, new Uint8Array()))
+    expect(line()).toBe('Could not pick this place: the page did not answer as expected.')
+    expect(field.start).not.toHaveBeenCalled()
+    await click()
+    expect(line()).toBeUndefined()
+  })
+
   it('leave the wheel to the page', async () => {
     await show()
     await give()
