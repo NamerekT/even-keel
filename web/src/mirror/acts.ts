@@ -53,6 +53,17 @@ export class Acts {
     this.presence(window)
   }
 
+  /** A scroll and a load inside a shadow root do not come out to its document. One listener each: added twice, it is there once. */
+  wireRoot(root: ShadowRoot): void {
+    root.addEventListener('scroll', this.scrolled, { capture: true })
+    root.addEventListener('load', this.loaded, { capture: true })
+  }
+
+  private readonly scrolled = (event: Event): void => this.deps.drawn.scrolled(event.target as Document | Element)
+
+  /** A style or a font that came late moves the page from where it stood. */
+  private readonly loaded = (): void => this.deps.drawn.settle()
+
   /** Listens in a document of the mirrored page. */
   wire(page: Document): void {
     const on = <K extends keyof DocumentEventMap>(type: K, act: (event: DocumentEventMap[K]) => void, active = false) => page.addEventListener(type, act, { capture: true, ...(active && { passive: false }) })
@@ -62,13 +73,12 @@ export class Acts {
     on('click', (event) => this.click(event))
     for (const type of ['auxclick', 'submit', 'dragstart', 'reset'] as const) on(type, (event) => event.preventDefault())
     on('wheel', (event) => this.wheel(event), true)
-    on('scroll', (event) => this.deps.drawn.scrolled(event.target as Document | Element))
+    on('scroll', this.scrolled)
     on('touchstart', (event) => this.touch(event, 'start'), true)
     on('touchmove', (event) => this.touch(event, 'move'), true)
     on('touchend', (event) => this.touch(event, 'end'), true)
     on('touchcancel', (event) => this.touch(event, 'cancel'))
-    // A style or a font that came late moves the page from where it stood.
-    on('load', () => this.deps.drawn.settle())
+    on('load', this.loaded)
     on('focusin', (event) => {
       const at = elementOf(event)
       if (isTextField(at)) this.deps.drawn.note(at)

@@ -26,6 +26,8 @@ interface Told {
   scrolled(at: { id: number; x: number; y: number }): void
   /** A document of the mirrored page was written: it has none of the listeners it had. */
   written(document: Document): void
+  /** A shadow root of the mirrored page was drawn or added to; told of one root again and again. */
+  rooted(root: ShadowRoot): void
 }
 interface Spot {
   x: number
@@ -280,7 +282,9 @@ export class Drawn {
     if (type === FULL) this.document.documentElement.classList.remove('rrweb-paused')
     for (const id of this.hosts) {
       const host = this.mirror.getNode(id)
-      if (isElement(host) && host.shadowRoot) hideBars(host.shadowRoot)
+      if (!isElement(host) || !host.shadowRoot) continue
+      hideBars(host.shadowRoot)
+      this.told.rooted(host.shadowRoot)
     }
     for (const [id, modal] of this.dialogs) this.open(id, modal)
     return type === FULL || added.length > 0

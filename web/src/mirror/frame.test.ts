@@ -578,6 +578,31 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     })
   })
 
+  it('scrolls a block in a component in the page too, and here where the page scrolls it, told whole again too', async () => {
+    run(`location.href = '/components'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Components'), 10_000)
+    const BOX = `document.getElementById('room').shadowRoot.querySelector('div')`
+    run(`rooted('room', '<div style="width:300px;height:100px;overflow:auto"><p style="height:900px">words</p></div>')`)
+    const here = () => inner().evaluate<number>(`${BOX}?.scrollTop`)
+    const there = async () => {
+      const before = seen.length
+      run(`fetch('/seen?' + ${BOX}.scrollTop)`)
+      await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before), 5_000)
+      return Number(seen.at(-1))
+    }
+    const goes = async (byPerson: number, byPage: number) => {
+      await inner().evaluate(`${BOX}.scrollTop = ${byPerson}`)
+      await vi.waitFor(async () => expect(await there()).toBe(byPerson), 5_000)
+      run(`${BOX}.scrollTop = ${byPage}`)
+      await vi.waitFor(async () => expect(await here()).toBe(byPage), 5_000)
+    }
+    await vi.waitFor(async () => expect(await here()).toBe(0), 5_000)
+    await goes(300, 100)
+    await joined()
+    await vi.waitFor(async () => expect(await here()).toBe(100), 5_000)
+    await goes(400, 200)
+  })
+
   describe('a component with styles of its own', () => {
     beforeEach(async () => {
       run(`location.href = '/components'`)

@@ -21,6 +21,7 @@ const drawn = new Drawn(root, {
     tell({ t: 'input', input: { kind: 'scroll', id, x, y } })
   },
   written: (document) => acts.wire(document),
+  rooted: (root) => acts.wireRoot(root),
 })
 const checker = new Checker(drawn, tell)
 const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac, pressed: () => checker.pressed() })
