@@ -63,7 +63,7 @@ export function fakeSentFiles(ago: (minutes: number) => string, count: number): 
  * `?panel=start` (BTN-2382): the panel open by hand, with no tab; an address given there opens the made-up page.
  * `?panel=media|film|mediaGone` (BTN-2387): the real tabs of a video, a group and a picture, with the last one on view.
  * `?panel=tabs|many|shut|loading|gone|error` (BTN-2219): a stand-in for a page, the real tab of a file (a stand-in in the states that are not `ready`) and ABC-5's chat with some open;
- * `live`, `person` and the rest of `fakeLiveTab` (BTN-2221) — the real tab of the browser over a made-up page, `html`, `htmlOffline` and `htmlLibraries` (BTN-2224) — an HTML in the isolated frame with the line over it. `english` — the made-up page and the tabs' names under `?content=en`. The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
+ * `live`, `person` and the rest of `fakeLiveTab` (BTN-2221) — the real tab of the browser over a made-up page, `html`, `htmlOffline` and `htmlLibraries` (BTN-2224) — an HTML in the isolated frame with the line over it, `htmlLate` and `htmlFails` (BTN-2476) — its browser late or failed. `english` — the made-up page and the tabs' names under `?content=en`. The tabs are seeded once per mode, so what a person closes or opens then outlives a reload, as in the service.
  */
 export function fillPanel(mode: string, english = false): void {
   const status: TabStatus =

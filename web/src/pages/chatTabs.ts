@@ -84,6 +84,15 @@ export function addTab(now: ChatTabs, tab: ChatTab): ChatTabs {
   return { ...now, tabs: [...now.tabs, tab], active: now.active ?? (now.open ? null : id) }
 }
 
+/** `tab` takes the place of the tab `id` and the view stays where it was; one already open elsewhere stands for both. */
+export function swapTab(now: ChatTabs, id: string, tab: ChatTab): ChatTabs {
+  const place = now.tabs.findIndex((each) => tabId(each) === id)
+  if (place < 0) return now
+  const next = tabId(tab)
+  const there = now.tabs.some((each) => tabId(each) === next)
+  return { ...now, tabs: there ? now.tabs.toSpliced(place, 1) : now.tabs.with(place, tab), active: now.active === id ? next : now.active }
+}
+
 /** The start screen comes on view, the tabs stay in the strip. */
 export const startTab = (now: ChatTabs): ChatTabs => ({ ...now, active: null, open: true })
 

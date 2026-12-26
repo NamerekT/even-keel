@@ -88,7 +88,7 @@ export interface PackagesDeps {
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
   browser?: {
     mcp: LocalMcp
-    host: Pick<Browsers, 'want' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'>
+    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'signOut' | 'watch' | 'download' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'>
     /** The person's desktop app (BTN-2365, `docs/browser/app.md`); absent — tabs live here alone. */
     app?: {
       through(ask: BrowserRoadDeps['app']): void
@@ -263,6 +263,11 @@ export class Packages {
 
   installBrowser(): void {
     this.deps.browser?.host.want(true)
+  }
+
+  /** Starts the project's browser ahead of a file the person may open (BTN-2476). */
+  warmBrowser(project: string): void {
+    this.deps.browser?.host.warm(project)
   }
 
   /** What this machine's browsers wait for a person's yes to (BTN-2209). */

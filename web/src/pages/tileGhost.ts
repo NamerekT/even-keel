@@ -13,8 +13,6 @@ export interface Ghost {
   move(point: Point): void
   /** Back to its tile, or gone at once: the tile left the page, or the person wants no motion. */
   home(): void
-  /** The copy goes, the tile stays faded. */
-  hide(): void
   remove(): void
 }
 
@@ -47,7 +45,6 @@ export function liftGhost(tile: HTMLElement, room: HTMLElement): Ghost {
       if (way === undefined) return remove()
       way.finished.then(remove, remove)
     },
-    hide: () => copy.remove(),
     remove,
   }
 }

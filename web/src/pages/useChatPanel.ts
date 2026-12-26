@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { motionMs, stillMotion } from '../ui/landing.js'
-import { addTab, closeTab, openTab, readTabs, retitle, startTab, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
+import { addTab, closeTab, openTab, readTabs, retitle, startTab, swapTab, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
 import { canReopen } from './openedFiles.js'
 import { readPlace, writePlace, type PanelPlace } from './panelSplit.js'
 
@@ -10,6 +10,8 @@ const APPEAR_MS = 200
 export interface TabViewProps {
   tab: ChatTab
   onClose: () => void
+  /** Another tab takes the place of this one. */
+  onSwap?: (tab: ChatTab) => void
   /** What the tab shows now: its title in the strip and the address to open it again with. */
   onTell?: (what: TabNews) => void
   /** Takes the function that gives the tab a person's name; `null` — it takes none now. */
@@ -55,6 +57,8 @@ export interface ChatPanelState {
   /** Puts a tab last without going to it. */
   add: (tab: ChatTab) => void
   close: (id: string) => void
+  /** Puts `tab` in the place of the tab `id`, with the view as it is. */
+  swap: (id: string, tab: ChatTab) => void
   pick: (id: string) => void
   tell: (id: string, what: TabNews) => void
   show: (shown: boolean) => void
@@ -109,6 +113,7 @@ export function useChatPanel(chat: string, narrow: boolean, starts = false): Cha
         // On a phone too the last tab takes the panel with it.
         if (current.current.now.tabs.length === 0 && !current.current.now.open) setCovers(null)
       },
+      swap: (id: string, tab: ChatTab) => change((each) => swapTab(each, id, tab)),
       start: () => {
         change(startTab)
         setCovers(current.current.chat)
@@ -154,6 +159,7 @@ export function useChatPanel(chat: string, narrow: boolean, starts = false): Cha
     open: actions.open,
     add: actions.add,
     close: actions.close,
+    swap: actions.swap,
     pick: actions.pick,
     tell: actions.tell,
     show,

@@ -413,6 +413,12 @@ An HTML file shown in the isolated frame has a line over it that turns the `brow
 
 **What to check:** in a project with the package off, on a machine without Chromium, open an HTML with a picture beside it and press the button: the line must turn to the download, then the file must open whole, and other projects must stay without the package. Do the same with a session on another machine. **If it is wrong:** the line stays on the download or the offer comes back: turn `browser` on in the project's packages, whose row names the problem, and press the file's tile again.
 
+## An HTML file opens at once, its browser started ahead (BTN-2476)
+
+A press on an HTML file opens its tab with the loader, and the live page or, after 3 s, the file without the browser; the machine's browser starts when a chat shows such a file and stands 15 minutes without a tab ([`docs/web/session-panel/media.md`](../web/session-panel/media.md#a-files-tile-and-tab), [`docs/browser.md`](../browser.md#the-processes)). Covered by unit tests, the browser's part on a real headless shell, and seen on the fake. Not seen: a running service with a session, a machine under load, a phone. The full 20 s two starts took on a Windows machine on 2026-12-25 have no known cause: the log now names the step.
+
+**What to check:** open a chat with an HTML file, wait a few seconds and press it: the live page within 1–2 s, and in the machine's log `started` before the press. After a restart of the service press at once: the loader, then the page or the file with the line, whose button leads to the live page. Read the times of the `started` lines, and any `it did not start`, on the slowest machine. **If it is wrong:** the loader or "Browser is starting…" stays: "Source" and the download work all the same, and the log says at which step the start stopped.
+
 ## The offer of the browser for a local site (BTN-2225)
 
 A chat whose session named an address of `localhost`, in its words or in a command's output, offers over the field to turn the `browser` package on in the project, once a project ([`docs/web/session-panel/composer.md`](../web/session-panel/composer.md#banners-over-the-field)). Unit tests cover the addresses, the mark in the database and the banner; the look was seen on `dev:fake`. Not seen: a real dev server started by a session, whose output comes late or in the background; a session of an agent other than Claude; one on another machine; the session opening the site after the press.

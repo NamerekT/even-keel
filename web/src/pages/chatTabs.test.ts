@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addTab, closeTab, findTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, startTab, tabId, writeTabs,type ChatTab, type ChatTabs } from './chatTabs.js'
+import { addTab, closeTab, findTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, startTab, swapTab, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
 
 const file = (ref: string, title = ref): ChatTab => ({ kind: 'file', ref, title })
 const page = (ref: string, title = ref): ChatTab => ({ kind: 'page', ref, title })
@@ -49,6 +49,16 @@ describe('opening a tab', () => {
 
   it('a page and a file of one address are two tabs', () => {
     expect(opened(file('a'), page('a')).tabs).toHaveLength(2)
+  })
+
+  it('one that takes the place of another stands where it stood, with the view as it was (BTN-2476)', () => {
+    const now = opened(file('a'), file('b'), file('c'))
+    const behind = swapTab(now, tabId(file('a')), page('a'))
+    expect([refs(behind), behind.tabs[0]!.kind, behind.active]).toEqual([['a', 'b', 'c'], 'page', tabId(file('c'))])
+    expect(swapTab(now, tabId(file('c')), page('c')).active).toBe(tabId(page('c')))
+    expect(swapTab(now, tabId(file('gone')), page('gone'))).toBe(now)
+    const twice = swapTab(opened(page('a'), file('a')), tabId(file('a')), page('a'))
+    expect([twice.tabs, twice.active]).toEqual([[page('a')], tabId(page('a'))])
   })
 
   it('one added quietly goes last and leaves the view, and one already there as it is (BTN-2390)', () => {

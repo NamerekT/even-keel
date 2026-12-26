@@ -171,6 +171,8 @@ export interface LinkedMachine {
   closeTab(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine. */
   installBrowser(sessionId: string): Promise<void>
+  /** Starts the browser of the session's project on its machine ahead of a file (BTN-2476). */
+  warmBrowser(sessionId: string): Promise<void>
   /** The desktop apps and the sessions' tabs in them (BTN-2365, `docs/browser/app.md`). */
   apps: AppRoutes
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
@@ -863,6 +865,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       },
     },
     installBrowser: async (sessionId) => (await browserOf((await sessionPlace(tabs, sessionId, '')).machine)).install(),
+    warmBrowser: async (sessionId) => {
+      const { machine, tab } = await sessionPlace(tabs, sessionId, '')
+      await (await browserOf(machine)).warm(tab.project)
+    },
     consents,
     sessionMachine,
     browserRules: () => {

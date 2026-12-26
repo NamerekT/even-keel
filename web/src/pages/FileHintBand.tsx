@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -8,66 +8,33 @@ import { FoldPresence } from '../ui/Fold.js'
 import { CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useBrowserSwitch } from './browserOffer.js'
-import type { ChatTab } from './chatTabs.js'
 import { closeHint, fileHint, hintMark, useClosedHints, type FileHint } from './fileHint.js'
-import { keepRefusal, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
-import { useOpenTab, type TabViewProps } from './useChatPanel.js'
+import type { FileOpening, OpeningState } from './fileOpening.js'
+import { tabWays, useTabHost } from './liveTabs.js'
 
 /** How often the tab asks whether the browser has come. */
 const ENGINE_MS = 5_000
+/** A browser that starts would not show the file either. */
+const NO_HELP = ['browser.noEngine', 'browser.noFolder', 'browser.fileOutside', 'browser.noFile', 'browser.notPage', 'browser.machineOld']
 
 /**
- * The line over an HTML shown in the isolated frame (BTN-2224): what is not loaded there, and the browser package to turn
- * on, or what keeps the browser of a project that has it on. Once the machine has a browser the file moves to a live tab.
+ * The line over an HTML shown in the isolated frame: what is not loaded there, and the way to the browser that is late or
+ * did not start (BTN-2476), or the browser package to turn on, or what keeps the browser of a project that has it on
+ * (BTN-2224). Once the machine has got a browser it lacked, the file moves to a live tab. `appear` — it comes over a page on view.
  */
-export function FileHintBand({ tab, onClose }: Pick<TabViewProps, 'tab' | 'onClose'>) {
-  const host = useTabHost()
-  if (host === null || host.session === '' || tab.file === undefined) return null
-  return <Hint key={host.session} tab={tab} file={tab.file} host={host} onClose={onClose} />
-}
-
-/** `file.ref` is not the tab's own `ref` for a file opened from the person's device (BTN-2382). */
-function Hint({ tab, file, host: { session, project }, onClose }: Pick<TabViewProps, 'tab' | 'onClose'> & { file: NonNullable<ChatTab['file']>; host: TabHostState }) {
+export function FileHintBand({ opening, appear = false }: { opening: FileOpening; appear?: boolean }) {
+  const { session, state: at, quiet } = opening
+  const project = useTabHost()?.project
   const { state } = useLive()
-  const openTab = useOpenTab()
   const closed = useClosedHints()
-  const [refusal, setRefusal] = useState<Notice | null>(() => takeRefusal(session, file.ref))
-  const hint = fileHint(state?.packages, project, refusal)
+  const hint = fileHint(state?.packages, project, at.is === 'refused' ? at.why : null)
   const mark = hint === null ? null : hintMark(project!, hint)
   const shown = hint !== null && !closed.includes(mark!)
-
-  const here = useRef(true)
-  const asking = useRef(false)
-  const ask = async () => {
-    if (asking.current) return
-    asking.current = true
-    try {
-      const page = await tabWays.open(session, { file: file.path })
-      if (!here.current) return
-      openTab({ kind: 'page', ref: page, title: tab.title, file })
-      onClose()
-    } catch (error) {
-      const why = noticeOf(error)
-      // The service restarts or the machine is away for a moment: what was known of the browser still holds.
-      if (!why.code.startsWith('browser.') || why.code === 'browser.machineOffline') return
-      keepRefusal(session, file.ref, why)
-      if (here.current) setRefusal(why)
-    } finally {
-      asking.current = false
-    }
-  }
-  const again = useRef(ask)
-  again.current = ask
-  useEffect(() => {
-    here.current = true
-    void again.current()
-    return () => void (here.current = false)
-  }, [])
 
   const waits = shown && hint.is === 'why'
   useEffect(() => {
     if (!waits) return
-    const timer = setInterval(() => void again.current(), ENGINE_MS)
+    const timer = setInterval(() => void opening.again(), ENGINE_MS)
     return () => clearInterval(timer)
   }, [waits])
   // The package's own check asks for the browser too, but only once its plugin is installed on that machine.
@@ -76,12 +43,60 @@ function Hint({ tab, file, host: { session, project }, onClose }: Pick<TabViewPr
     if (unasked) tabWays.install(session).catch(() => {})
   }, [unasked, session])
 
+  const late = !quiet && !(at.is === 'refused' && NO_HELP.includes(at.why.code))
   return (
-    <FoldPresence>
-      {shown && (
-        <HintBand hint={hint} project={project!} onRetry={() => tabWays.install(session).then(ask)} onDismiss={() => closeHint(mark!)} />
+    <FoldPresence appear={appear}>
+      {shown ? (
+        <HintBand hint={hint} project={project!} onRetry={() => tabWays.install(session).then(opening.again)} onDismiss={() => closeHint(mark!)} />
+      ) : (
+        late && <LateBand state={at} opening={opening} />
       )}
     </FoldPresence>
+  )
+}
+
+function LateBand({ state, opening }: { state: OpeningState; opening: FileOpening }) {
+  const words = t.session.chat.file.hint
+  const now = state.is === 'starting' ? 'starting' : state.is === 'ready' ? 'open' : 'again'
+  return (
+    <FileBand
+      onClose={opening.hush}
+      action={
+        <Tipped inline acts off={state.is !== 'refused'} tip={state.is === 'refused' ? say(state.why) : ''}>
+          <button type="button" className="button button--small file-band__act" disabled={now === 'starting'} onClick={now === 'open' ? opening.show : opening.retry}>
+            {(['starting', 'open', 'again'] as const).map((each) => (
+              <span key={each} aria-hidden={each !== now || undefined}>
+                {words[each]}
+              </span>
+            ))}
+          </button>
+        </Tipped>
+      }
+    >
+      <span>{words.notLoaded}</span>
+    </FileBand>
+  )
+}
+
+function FileBand({ action, onClose, children }: { action: ReactNode; onClose: () => void; children: ReactNode }) {
+  const words = t.session.chat.file.hint
+  return (
+    <Band
+      tone="note"
+      className="file-band"
+      action={
+        <>
+          {action}
+          <Tipped inline acts tip={words.close} className="file-band__close">
+            <button type="button" className="icon-button" aria-label={words.close} onClick={onClose}>
+              <CloseIcon />
+            </button>
+          </Tipped>
+        </>
+      }
+    >
+      {children}
+    </Band>
   )
 }
 
@@ -105,9 +120,8 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
   const error = failure ?? (stuck ? refused : null)
   const lacks = hint.is === 'why' && hint.cause?.code === 'browser.noLibraries' ? hint.cause.params : null
   return (
-    <Band
-      tone="note"
-      className="file-band"
+    <FileBand
+      onClose={onDismiss}
       action={
         <>
           {hint.is === 'offer' && button(hint.name)}
@@ -116,18 +130,13 @@ function HintBand({ hint, project, onRetry, onDismiss }: { hint: FileHint; proje
               {words.retry}
             </button>
           )}
-          <Tipped inline acts tip={words.close} className="file-band__close">
-            <button type="button" className="icon-button" aria-label={words.close} onClick={onDismiss}>
-              <CloseIcon />
-            </button>
-          </Tipped>
         </>
       }
     >
       <span>{words.notLoaded} {hint.is === 'offer' ? `${words.offer} ${t.session.browserOffer.download}` : whyText(hint.cause)}</span>
       {lacks !== null && <CommandBlock command={String(lacks.command)} />}
       {error !== null && <span className="file-band__error" role="alert">{say(error)}</span>}
-    </Band>
+    </FileBand>
   )
 }
 

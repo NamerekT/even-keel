@@ -9,11 +9,6 @@
   cursor: pointer;
 }
 
-.thumb-open[aria-busy] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 /* Over the icon, which stays for a file that is empty or did not come. */
 .file-glance {
   position: absolute;
@@ -177,6 +172,22 @@
 .file-band .ui-band__text {
   flex-basis: 24em;
   gap: var(--space-6);
+}
+
+/* All its words lie in one cell: the button is as wide from the start as it will ever be, and the page under the line stands still. */
+.file-band__act {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.file-band__act > span {
+  grid-area: 1 / 1;
+  /* The button's own trims no line of a grid. */
+  text-box: inherit;
+}
+
+.file-band__act > [aria-hidden] {
+  visibility: hidden;
 }
 
 .file-band__error {

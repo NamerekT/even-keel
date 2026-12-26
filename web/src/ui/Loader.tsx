@@ -41,8 +41,11 @@ export function Loader({ phase, label, time, fit = 'block' }: { phase: Exclude<L
   )
 }
 
-/** The loader while `busy`, then `children`: the content waits for the loader's exit, so the two never overlap. */
-export function Loading({ busy, label, fit, children }: { busy: boolean; label: string; fit?: LoaderFit; children?: ReactNode }) {
-  const phase = useLoader(busy)
+/**
+ * The loader while `busy`, then `children`: the content waits for the loader's exit, so the two never overlap. `goesOn` —
+ * it takes the place of a loader that stood there, and has no entrance of its own.
+ */
+export function Loading({ busy, label, fit, goesOn = false, children }: { busy: boolean; label: string; fit?: LoaderFit; goesOn?: boolean; children?: ReactNode }) {
+  const phase = useLoader(busy, goesOn)
   return phase === 'done' ? <>{children}</> : <Loader phase={phase} label={label} fit={fit} />
 }

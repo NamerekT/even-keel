@@ -117,11 +117,6 @@
   white-space: nowrap;
 }
 
-.panel-start__file[aria-busy] {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 .panel-start__file:active {
   background: color-mix(in srgb, var(--fg) 14%, transparent);
 }

@@ -68,7 +68,7 @@ function Window({ lines = [], tabHost = HOST, own, chat = 'ABC/ABC-5' }: Props) 
   panel = useChatPanel(chat, false, true)
   draft = useChatDraft({ project: 'p-1', task: `T-${task}` }, 's-1')
   const media = useMemo(() => transcriptMedia(lines, { image: (tool, index) => urls.imageUrl('s-1', tool, index), file: (name) => urls.sentFileUrl('s-1', name), shared: (tool, index) => urls.sharedUrl('s-1', tool, index), holder: () => 's-1' }, 'picture'), [lines])
-  const open = useOpenFile(panel, tabHost)
+  const open = useOpenFile(panel)
   const files = useMemo<ChatFilesState>(() => ({ sent: (path) => sentFile(path, 's-1', urls), shared: (share, tool, index) => sharedFile(share, tool, index, 's-1', urls), open }), [open])
   useSentTabs(panel, { session: 's-1', lines, media, files })
   const start = { lines, media, files, attach: draft.attach, ...(own !== undefined && { packages: own }) }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type RefCallback } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefCallback } from 'react'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import type { FileStart } from '../live/reads.js'
@@ -10,6 +10,9 @@ import { fileKind, fileUrl, hasSource, parseFileRef, type FileKind, type FileLoo
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { useDownload } from './Download.js'
 import { FileHintBand } from './FileHintBand.js'
+import { needsMore } from './fileNeeds.js'
+import { useFileOpening } from './fileOpening.js'
+import { useTabHost } from './liveTabs.js'
 import { openedFile } from './openedFiles.js'
 import type { TabViewProps } from './useChatPanel.js'
 import { useFilePlaces } from './useFilePlaces.js'
@@ -44,8 +47,11 @@ export function fileStatus(read: FileRead, again: () => void): TabStatus {
   return { is: 'ready' }
 }
 
-/** A file of the chat the page shows by itself, with no browser on the session's machine (BTN-2217). */
-export function FileTab({ tab, onClose }: TabViewProps) {
+/**
+ * A file of the chat the page shows by itself (BTN-2217). An HTML waits here for the session's browser and goes to a live
+ * tab; with none, or a late one, it stays here in the isolated frame (BTN-2476).
+ */
+export function FileTab({ tab, onClose, onSwap }: TabViewProps) {
   const words = t.session.chat.file
   const [own] = useState(() => openedFile(tab.ref))
   const { source, url, kind, read, again } = useTabFile(tab.file?.ref ?? tab.ref, true, own)
@@ -53,12 +59,26 @@ export function FileTab({ tab, onClose }: TabViewProps) {
   const { box, menu } = useFilePlaces({ tab, file: source && { ref: tab.ref, name: source.name, kind }, read, look, onLook: setLook })
   const start = read.is === 'read' ? read.start : null
   // One element for one text: the field beside the tab draws it anew at each reply, and laying a page out costs much.
-  const page = useMemo(() => (start === null || kind !== 'markdown' ? null : <SessionMarkdown text={start.text} lines />), [start?.text, kind])
+  const laidOut = useMemo(() => (start === null || kind !== 'markdown' ? null : <SessionMarkdown text={start.text} lines />), [start?.text, kind])
+  const host = useTabHost()
+  const opening = useFileOpening(kind === 'html' && host !== null && host.session !== '' ? host.session : null, tab.file, own !== null)
+  const more = useMemo(() => start !== null && kind === 'html' && needsMore(start.text), [start?.text, kind])
+  const page = look === 'preview' && opening?.waits === true && opening.state.is === 'ready' ? opening.state.page : null
+  useLayoutEffect(() => {
+    if (page === null) return
+    onSwap?.({ kind: 'page', ref: page, title: tab.title, file: tab.file! })
+    opening!.moved()
+  }, [page])
+  const waits = look === 'preview' && opening?.waits === true
+  const plain = opening !== null && look === 'preview' && start !== null && !waits
+  useEffect(() => {
+    if (plain) opening.see()
+  }, [plain])
   if (source === null || (url === null && own === null)) return <TabFrame status={{ is: 'gone', text: t.session.chat.share.goneTip }} onClose={onClose} />
   const raw = !hasSource(kind) || look === 'source'
   return (
     <TabFrame
-      status={fileStatus(read, again)}
+      status={waits && read.is !== 'gone' && read.is !== 'error' ? { is: 'loading' } : fileStatus(read, again)}
       onClose={onClose}
       tools={
         <>
@@ -76,11 +96,11 @@ export function FileTab({ tab, onClose }: TabViewProps) {
         <SourceView text={start.text} kind={kind} box={box} />
       ) : kind === 'markdown' ? (
         <div ref={box} className="file-view file-view--markdown">
-          {page}
+          {laidOut}
         </div>
       ) : (
         <>
-          <FileHintBand tab={tab} onClose={onClose} />
+          {opening !== null && more && <FileHintBand opening={opening} appear={own !== null} />}
           <PageView html={start.text} name={source.name} />
         </>
       )}
@@ -151,7 +171,7 @@ export function SourceView({ text, kind, box }: { text: string; kind: FileKind; 
 }
 
 /**
- * HTML of a session where its machine has no browser: an empty page of ours with a policy of its own gets the text by a
+ * HTML of a session without a browser: an empty page of ours with a policy of its own gets the text by a
  * message. Its scripts run, and with no origin (`sandbox` without `allow-same-origin`) they reach neither this page nor
  * the service. The page's own policy would go along into `srcdoc` and a blob, and no script would run there.
  */

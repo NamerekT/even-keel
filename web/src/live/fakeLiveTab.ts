@@ -112,12 +112,18 @@ const WAY: Omit<TabCursor, 'n'>[] = [
   { x: 0.7, y: 0.18, act: 'hover', name: null },
 ]
 
+/** The browser of an HTML that is late or does not start at once (BTN-2476): what each ask in turn takes, ms; the last goes for the rest. */
+const STARTS: Record<string, { ms: number; fails?: true }[]> = {
+  htmlLate: [{ ms: 9_000 }],
+  htmlFails: [{ ms: 1_500, fails: true }, { ms: 4_000 }],
+}
+
 /** The routes of a real browser, as `scripts/tab-bench.ts` serves them. */
 const REAL = 'real'
 
-export const isLiveMode = (mode: string): boolean => mode === REAL || Object.hasOwn(PAGES, mode) || Object.hasOwn(OVER, mode)
+export const isLiveMode = (mode: string): boolean => mode === REAL || Object.hasOwn(PAGES, mode) || Object.hasOwn(OVER, mode) || Object.hasOwn(STARTS, mode)
 
-/** The states of the line over an HTML in the isolated frame (BTN-2224): the chat opens on that file. */
+/** The states of the line over an HTML in the isolated frame (BTN-2224, BTN-2476): the chat opens on that file. */
 export const isHtmlMode = (mode: string): boolean => mode.startsWith('html')
 
 /** What is painted and told, in English under `?content=en`. */
@@ -161,9 +167,14 @@ export function fakeLiveTab(mode: string, english = false): void {
   asked.clear()
   const installing = () => new NoticeError(notice('browser.noEngine', {}, { cause: notice('browser.installing', {}) }))
   tabWays.watch = (options) => (ready || options.tab === REPORT ? fakeWatch(mode, options) : refusedWatch(over!, options))
+  tabWays.warm = async () => ({})
+  let starts = 0
   tabWays.open = async (_session, { tab, file, url } = {}) => {
-    await wait(OPEN_MS)
+    const start = file === undefined ? undefined : STARTS[mode]?.[starts] ?? STARTS[mode]?.at(-1)
+    starts++
+    await wait(start?.ms ?? OPEN_MS)
     if (file !== undefined) {
+      if (start?.fails === true) throw new NoticeError(notice('browser.notOpened', { file }))
       if (!ready && lacksEngine) throw downloading ? installing() : new NoticeError(over)
       return REPORT
     }

@@ -7,7 +7,7 @@ import { descendantsOf, isAlive } from '../claude/tree.js'
 import { processStartedAt } from '../codex/process.js'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { casesOf } from './grid.js'
-import { Browsers, IDLE_MS, TABS_EACH, type Caller } from './host.js'
+import { Browsers, IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller } from './host.js'
 import { RunningBrowsers } from './left.js'
 import { stepsOf } from './steps.js'
 
@@ -23,7 +23,7 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
   let live: Set<string> | undefined
   let browsers: Browsers
   const log: string[] = []
-  const make = () =>
+  const make = (own?: BrowsersDeps['engine']) =>
     new Browsers({
       ...ALL_FREE,
       dir,
@@ -32,7 +32,7 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
       log: (line) => log.push(line),
       onChange: () => {},
       now: () => now,
-      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
+      engine: own ?? { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
   /** The browser's process and all under it. */
   const processes = async (project = 'p1'): Promise<number[]> => {
@@ -91,8 +91,8 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     expect(existsSync(join(dir, 'profiles'))).toBe(false)
   })
 
-  it('closes an idle tab, then the browser with none left', async () => {
-    await browsers.open(ONE, 'main', `${local.origin}/`)
+  it('closes an idle tab, then the browser that stood as long with none, its sign-ins kept', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/in`)
     const pids = await processes()
     now += IDLE_MS - 1
     await browsers.sweep()
@@ -103,8 +103,38 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     now += 1
     await browsers.sweep()
     expect(await browsers.list(ONE)).toEqual([])
+    now += IDLE_MS - 1
+    await browsers.sweep()
+    expect(await processes()).toContain(pids[0])
+    now += 1
+    await browsers.sweep()
     await gone(pids)
     expect(readdirSync(join(dir, 'running'))).toEqual([])
+    expect(await browsers.open(ONE, 'main', `${local.origin}/who`)).toContain('cookies: kept=1, session=1')
+  })
+
+  it('starts ahead of the first tab, and stands for as long as it is asked to (BTN-2476)', async () => {
+    browsers.warm('p1')
+    const pids = await processes()
+    now += IDLE_MS - 1
+    browsers.warm('p1')
+    now += IDLE_MS - 1
+    await browsers.sweep()
+    await browsers.open(ONE, 'main', `${local.origin}/`)
+    expect(await processes()).toContain(pids[0])
+    expect(log.filter((line) => line.includes('started'))).toEqual([expect.stringMatching(/^browser: p1: started, pid \d+, in \d+ ms \(process \d+ ms, connection \d+ ms, downloads \d+ ms, gate \d+ ms, cookies \d+ ms; the event loop was \d+ ms late on average, \d+ ms at most\)$/)])
+  })
+
+  it('starts nothing ahead without the engine, nor for a name that is no project', async () => {
+    const ready = vi.fn(async () => engine!)
+    await browsers.close()
+    browsers = make({ ready, want: () => {}, problem: () => undefined, installed: () => undefined, close: async () => {} })
+    browsers.warm('p1')
+    await browsers.close()
+    browsers = make({ ready, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} })
+    browsers.warm('../p1')
+    await browsers.sweep()
+    expect(ready).not.toHaveBeenCalled()
   })
 
   it('leaves an idle tab the person opened, which opens no second time (BTN-2473)', async () => {
