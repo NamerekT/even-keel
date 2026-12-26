@@ -342,7 +342,8 @@ export const startOver = (inventory: LeaksInventory): boolean => inventory.start
 // ---- What Even Keel knows without Tally (BTN-2031): each machine tells its own files, the hub merges them. ----
 
 /** `user` — the account's CLAUDE.md, `project` — one of the branch's, `memory` — the project's MEMORY.md. */
-export type InstructionKind = 'user' | 'project' | 'memory'
+export const INSTRUCTION_KINDS = ['user', 'project', 'memory'] as const
+export type InstructionKind = (typeof INSTRUCTION_KINDS)[number]
 
 export interface InstructionSection {
   /** The heading, `#` or `##`, without its marks; `''` — the text before the first one. */
@@ -362,7 +363,8 @@ export interface InstructionHere {
 }
 
 /** `user` — the account's `settings.json`, `project` — the branch's `.claude/settings.json`. */
-export type HookLevel = 'user' | 'project'
+export const HOOK_LEVELS = ['user', 'project'] as const
+export type HookLevel = (typeof HOOK_LEVELS)[number]
 
 export interface HookHere {
   level: HookLevel
@@ -377,6 +379,8 @@ export type StartPartKind = 'system' | 'tools' | 'mcp' | 'skills' | 'instruction
 export interface StartItem {
   name: string
   tokens: number
+  /** An instruction file the window opens (BTN-2523, `LeakFileAsk`). */
+  opens?: true
 }
 
 /** Tokens estimated from characters (`CHARS_PER_TOKEN`); `other` is the rest of the first request's real tokens. */

@@ -932,14 +932,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
     notify: ctx.notify.control,
     reports: ctx.reports.control,
     leaks: {
+      file: (query, line) => leaksFile(leakFiles, query, line),
+      growth: (query) => leaksGrowth(leakFiles, query),
       inventory: (query) =>
         leaksInventory(
           {
-            machines: (project) => ctx.machineLink.leaksMachines(project),
-            norms: (id) => {
-              const config = ctx.configStore.current
-              return config.keys[id] === undefined ? null : config.settings[id]?.leaks ?? config.stats.leaks
-            },
+            machines: leakFiles.machines,
+            norms: leakFiles.norms,
             reads: async (query, paths) => {
               const answer = await ctx.stats.fileReads(query, paths)
               return answer.state === 'ok' ? answer.data : null
