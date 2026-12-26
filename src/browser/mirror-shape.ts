@@ -6,13 +6,21 @@ import type { Box } from './place.js'
 
 /**
  * What the viewers of a tab want of it: `full` — the mirror whole once more, for one who joins or fell behind; `dark` —
- * the theme of the page they look on, the one of who came or switched last (BTN-2441), none — the tab keeps its own.
+ * the theme of the page they look on, the one of who came or switched last (BTN-2441), none — the tab keeps its own;
+ * `video` — the picture is wanted as video (BTN-2480), of `density` pixels to one of the page, `alone` — nobody needs
+ * pictures beside it. A tab that has no video goes by `picture` alone.
  */
 export interface Cast {
   picture: boolean
   mirror: boolean
   full?: boolean
   dark?: boolean
+  video?: VideoWish
+}
+
+export interface VideoWish {
+  density: number
+  alone: boolean
 }
 
 export const PICTURE: Cast = { picture: true, mirror: false }

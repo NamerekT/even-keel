@@ -86,6 +86,7 @@ export const FAKE_SHARED: SharedForm = {
   hiddenSkills: ['update-config', 'keybindings-help', 'loop', 'schedule', 'init'],
   browserRisky: ['отправ*', 'оплат*', 'удал*', 'send', 'pay', 'delete', 'publish', 'sign'],
   browserAskForeign: false,
+  browserVideo: false,
   browserAskRisky: true,
   browserAskSend: true,
   browserAskFiles: true,

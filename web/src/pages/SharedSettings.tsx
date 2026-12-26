@@ -49,6 +49,7 @@ import {
   wholeOf,
   type RuleKey,
 } from './settingsParts.js'
+import { Segmented } from '../stats/common.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { ThemeSwitch } from '../ui/ThemeSwitch.js'
 import { TokensInput } from '../ui/TokensInput.js'
@@ -605,6 +606,22 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           {select('language', t.shared.language, [{ value: '', label: t.shared.languageAuto }, ...languages])}
           {/* Not a config key: kept in this browser and applied at once, outside the draft (BTN-1089). */}
           <Field className="settings__field" label={t.shared.theme} hint={t.shared.themeHint} width="fit" control={<ThemeSwitch words />} />
+          <Field
+            className={marks.box('browserVideo')}
+            label={t.shared.browserVideo}
+            hint={t.shared.browserVideoHint}
+            mark={marks.note('browserVideo', (value) => t.shared.browserViews[value === true ? 'video' : 'mirror'])}
+            width="fit"
+            control={
+              <Segmented
+                label={t.shared.browserVideo}
+                options={[['mirror', t.shared.browserViews.mirror], ['video', t.shared.browserViews.video]]}
+                value={draft.edit.browserVideo === true ? 'video' : 'mirror'}
+                onChange={(view) => edit('browserVideo', view === 'video')}
+              />
+            }
+            error={errorOf('browserVideo')}
+          />
           {check('updatesCheck', t.shared.updatesCheck, t.shared.updatesCheckHint, false, 'updates')}
           {check('updatesNotify', t.shared.updatesNotify, t.shared.updatesNotifyHint)}
           {numberField('attachmentLimit', t.shared.attachmentLimit, wholeOf(text('attachmentLimit'), 1) === undefined || errorOf('attachmentLimit') !== null, t.shared.attachmentLimitHint)}

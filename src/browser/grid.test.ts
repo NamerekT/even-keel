@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chromium, type Browser, type BrowserContext } from 'playwright-core'
+import type { Browser, BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { site, testEngine, type Site } from './engine.fixture.js'
+import { launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { casesOf, gridOf, MAX_CASES, refuseRefs, type Case } from './grid.js'
 import { Hidden } from './hidden.js'
 import { stepsOf } from './steps.js'
@@ -76,7 +76,7 @@ describe.skipIf(engine === undefined)('gridOf', { timeout: 30_000 }, () => {
       '/seen': (req, res) => (seen.push(decodeURIComponent((req.url ?? '').split('?')[1] ?? '')), res.end()),
       '/slow': (_req, res) => void setTimeout(() => res.end('<p>Slow</p>'), 3_000),
     })
-    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+    browser = await launchEngine(engine!)
   })
   afterAll(async () => {
     await browser?.close()

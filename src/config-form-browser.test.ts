@@ -77,6 +77,17 @@ describe('the question about foreign sites in the shared form', () => {
   })
 })
 
+describe('the view of the tabs in the shared form (BTN-2480)', () => {
+  it('is the mirror, and the video is written beside the rest', () => {
+    const raw = { projects: [], browser: { risky: ['pay'] } }
+    const base = sharedOf(raw)
+    expect(base.browserVideo).toBe(false)
+    const next = withSharedForm(raw, { ...base, browserVideo: true }, base)
+    expect(next.browser).toEqual({ risky: ['pay'], video: true })
+    expect(withSharedForm(next, base, sharedOf(next)).browser).toEqual({ risky: ['pay'] })
+  })
+})
+
 describe('the words of a risky button in the shared form', () => {
   it('writes a changed list, and drops the key when it is the default again', () => {
     const raw = { projects: [] }

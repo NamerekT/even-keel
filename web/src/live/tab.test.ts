@@ -18,7 +18,7 @@ interface Stream {
 /** The hub of the test: each watch opened, each post, and how a post is answered. */
 function hub() {
   const streams: Stream[] = []
-  const posts: Array<{ watch: string; ack?: number; drawn?: number; input?: TabInput[] }> = []
+  const posts: Array<{ watch: string; ack?: number; drawn?: number; shown?: number; key?: true; input?: TabInput[] }> = []
   const given: string[] = []
   const paths: string[] = []
   const rules = { watch: undefined as (() => Response) | undefined, post: async () => Response.json({}), file: async () => Response.json({ file: `file-${given.length}` }) }
@@ -41,7 +41,7 @@ function hub() {
       out.error(new DOMException('aborted', 'AbortError'))
     })
     streams.push(stream)
-    expect(path).toMatch(/^\/api\/tab\/watch\?session=s1&tab=main(&as=mirror)?(&theme=(dark|light))?$/)
+    expect(path).toMatch(/^\/api\/tab\/watch\?session=s1&tab=main(&as=mirror|&as=video&density=[\d.]+)?(&theme=(dark|light))?$/)
     paths.push(path)
     return new Response(body)
   }) as typeof fetch
@@ -79,7 +79,7 @@ describe('watchTab', () => {
     shown = next
     document.dispatchEvent(new Event('visibilitychange'))
   }
-  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror' | 'dark'> = {}) {
+  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror' | 'onVideo' | 'films' | 'dark'> = {}) {
     watch = watchTab({
       session: 's1',
       tab: 'main',
@@ -100,6 +100,56 @@ describe('watchTab', () => {
     return watch
   }
   const names = () => states.map(({ at }) => at)
+
+  describe('as video (BTN-2480)', () => {
+    const video = (n: number, key = n === 1): RecordHead => ({ n, info, video: { key, codec: 'avc1.42001f' } })
+    const films = async () => true
+
+    it('asks for it at the density of this screen, and confirms with one post all that was shown while the last was on its way', async () => {
+      vi.stubGlobal('devicePixelRatio', 3)
+      const at = hub()
+      const got: string[] = []
+      await open(at, { films, onVideo: ({ key, body }) => void got.push(`${key} ${new TextDecoder().decode(body)}`) })
+      vi.unstubAllGlobals()
+      expect(at.paths[0]).toContain('&as=video&density=2')
+      let answer = () => {}
+      at.rules.post = () => new Promise((resolve) => (answer = () => resolve(Response.json({}))))
+      for (const [n, body] of [[1, 'a'], [2, 'b'], [3, 'c']] as const) at.streams[0]!.record(video(n), body)
+      await settle()
+      expect(got).toEqual(['true a', 'false b', 'false c'])
+      expect(at.posts).toEqual([{ watch: 'w1', shown: 1 }])
+      answer()
+      await settle()
+      expect(at.posts.slice(1)).toEqual([{ watch: 'w1', shown: 3 }])
+    })
+
+    it('gets pictures where the browser shows no video, and what comes in the stead of the video', async () => {
+      const at = hub()
+      const onVideo = vi.fn()
+      await open(at, { films: async () => false, onVideo })
+      expect(at.paths[0]).not.toContain('as=')
+      at.streams[0]!.record({ n: 1, info }, 'a')
+      await settle()
+      expect(drawn).toEqual(['a'])
+      expect(onVideo).not.toHaveBeenCalled()
+    })
+
+    it('asks for a key piece when the video is lost, and gives it up after three losses in a row', async () => {
+      const at = hub()
+      await open(at, { films, onVideo: () => Promise.reject(new Error('broken')) })
+      at.streams[0]!.record(video(1), 'a')
+      await settle()
+      expect(at.posts).toEqual(expect.arrayContaining([{ watch: 'w1', key: true }, { watch: 'w1', shown: 1 }]))
+      at.streams[0]!.record(video(2), 'b')
+      await settle()
+      expect(at.paths).toHaveLength(1)
+      at.streams[0]!.record(video(3), 'c')
+      await settle()
+      expect(at.streams[0]!.aborted).toBe(true)
+      expect(at.paths).toHaveLength(2)
+      expect(at.paths[1]).not.toContain('as=')
+    })
+  })
 
   it('confirms a frame once it is drawn', async () => {
     const at = hub()

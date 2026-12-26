@@ -59,13 +59,13 @@ export function formsOf(config: EvenKeelConfig, adapters: Adapters = ADAPTERS): 
       },
     ]),
   )
-  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
+  const { parallel, brief, chain, provider, profile, accounts, execution, cli, prompt, language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, browserVideo, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats } = config
   const updates = { check: config.updates.check, notify: config.updates.notify }
   const backup = { dir: config.backup.dir, keep: config.backup.keep }
   const shared = {
     protection: config.protection,
     ...{ parallel, brief, chain, provider, profile, accounts, execution, cli, prompt },
-    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
+    ...{ language, promptLanguage, hiddenSkills, browserRisky, browserAskForeign, browserAskRisky, browserAskSend, browserAskFiles, browserVideo, cacheTtl, contextHandoffs, keepWarm, chatSessions, attachmentLimit, defaultGit, setupPassed, cliCheck, switchOnLimit, claudeResets, ci, fillMilestone, landingHold, quietMinutes, wakeMinutes, allowedHosts, machinesAddress, memoryMirror, context, stats, updates, backup },
     notices: config.notices,
     ruleFiles: config.ruleFiles,
     notifications: config.notifications,
@@ -372,6 +372,7 @@ export function withSharedForm(raw: unknown, form: SharedForm, base: SharedForm)
     value('browserAskRisky', 'browser.askRisky', form.browserAskRisky),
     value('browserAskSend', 'browser.askSend', form.browserAskSend),
     value('browserAskFiles', 'browser.askFiles', form.browserAskFiles),
+    value('browserVideo', 'browser.video', form.browserVideo),
     value('protection', 'protection', form.protection),
     value('cacheTtl', 'cacheTtl', form.cacheTtl),
     value('contextHandoffs', 'contextHandoffs', form.contextHandoffs),

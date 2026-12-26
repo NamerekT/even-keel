@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { isAlive } from '../claude/tree.js'
 import { BrowserEngine, engineRevision, type EngineDeps } from './engine.js'
@@ -15,9 +15,9 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 function put(complete = true): string {
-  const folder = join(dir, `chromium_headless_shell-${engineRevision()}`)
-  const file = join(folder, 'chrome-headless-shell-linux64', process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell')
-  mkdirSync(join(folder, 'chrome-headless-shell-linux64'), { recursive: true })
+  const folder = join(dir, `chromium-${engineRevision()}`)
+  const file = join(folder, 'chrome-of-this-system', ...{ win32: ['chrome.exe'], darwin: ['Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'] }[process.platform as string] ?? ['chrome'])
+  mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, '')
   if (complete) writeFileSync(join(folder, 'INSTALLATION_COMPLETE'), '')
   return file
@@ -52,6 +52,14 @@ describe('the browser engine', () => {
     expect(runs).toBe(1)
     expect(made.problem()).toBeUndefined()
     expect(changes).toEqual(['browser.installing', undefined])
+  })
+
+  it('takes the engine of an earlier version off the disk once the new one is here', async () => {
+    const old = join(dir, 'chromium_headless_shell-1200')
+    mkdirSync(old)
+    const { made } = engine({ install: async () => { expect(existsSync(old)).toBe(true); put(); return { ok: true, output: '' } } })
+    await made.ready(1_000)
+    expect(existsSync(old)).toBe(false)
   })
 
   it('says the download goes on when a call cannot wait for its end', async () => {
@@ -94,9 +102,9 @@ describe('the browser engine', () => {
 
   it('names the libraries Linux lacks and the command that brings them', async () => {
     put()
-    const missing = 'chrome-headless-shell: error while loading shared libraries: libnss3.so: cannot open shared object file'
+    const missing = 'chrome: error while loading shared libraries: libnss3.so: cannot open shared object file'
     const { made } = engine({ check: async () => missing })
-    await expect(made.ready(1_000)).rejects.toThrow(/libnss3\.so.*install-deps chromium-headless-shell/)
+    await expect(made.ready(1_000)).rejects.toThrow(/libnss3\.so.*install-deps chromium/)
     expect(made.problem()).toMatchObject({ code: 'browser.noLibraries', params: { library: 'libnss3.so' } })
   })
 

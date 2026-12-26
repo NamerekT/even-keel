@@ -5,7 +5,8 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type BrowserContext, type Frame, type Page } from 'playwright-core'
-import { ALL_FREE, site, testEngine } from '../src/browser/engine.fixture.js'
+import { ALL_FREE, launchEngine, site, testEngine } from '../src/browser/engine.fixture.js'
+import { settleOsPassword } from '../src/browser/local-state.js'
 import { Browsers, type Caller } from '../src/browser/host.js'
 import { VIEWPORT } from '../src/browser/launch.js'
 import type { TabChannel } from '../src/browser/live.js'
@@ -48,7 +49,7 @@ export class Sides {
 
   static async start(dir: string): Promise<Sides> {
     const engine = testEngine()
-    if (engine === undefined) throw new Error('no headless shell: npx playwright install chromium-headless-shell')
+    if (engine === undefined) throw new Error('no Chromium: npx playwright-core install chromium --no-shell')
     const script = await buildMirrorFrame(null)
     let channel: TabChannel | undefined
     let context: BrowserContext | undefined
@@ -63,6 +64,7 @@ export class Sides {
       [TAB_ASSET]: (req, res) => void tabRoute({ tabs, hub: { alongside: () => () => {} } }, req, res, new URL(req.url!, hub.origin), undefined),
     })
     mkdirSync(dir, { recursive: true })
+    settleOsPassword(join(dir, 'profile'))
     const browsers = new Browsers({
       ...ALL_FREE,
       dir,
@@ -75,7 +77,7 @@ export class Sides {
       context: async (_, downloadsPath) => (context = await chromium.launchPersistentContext(join(dir, 'profile'), { executablePath: engine, headless: true, chromiumSandbox: false, acceptDownloads: true, downloadsPath, viewport: VIEWPORT })),
     })
     // With the scroll bars a person's browser on a computer draws.
-    const browser = await chromium.launch({ executablePath: engine, args: ['--no-sandbox'], ignoreDefaultArgs: ['--hide-scrollbars'] })
+    const browser = await launchEngine(engine, { ignoreDefaultArgs: ['--hide-scrollbars'] })
     const host = await browser.newPage({ viewport: VIEWPORT })
     const sides = new Sides(browsers, host, () => context!, async () => {
       channel?.close()

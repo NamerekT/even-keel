@@ -1,10 +1,11 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
-import { glideMs, pagePoint, type FrameInfo, type PageState, type TabCursor, type TabFrame, type TabInput, type TouchPoint } from '../../../src/browser/live.js'
+import { glideMs, pagePoint, type FrameInfo, type PageState, type TabCursor, type TabFrame, type TabInput, type TabVideo, type TouchPoint } from '../../../src/browser/live.js'
 import type { Box } from '../../../src/browser/place.js'
 import { isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import type { TabMirror } from '../live/tab.js'
+import { VideoScreen } from '../live/videoScreen.js'
 import { AgentPointerIcon } from '../ui/icons.js'
 import { PageList } from './LivePicker.js'
 import { buttonOf, clickCounter, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from './liveInput.js'
@@ -23,6 +24,8 @@ const LABEL_ROOM = 60
 export interface PictureHandle {
   /** Draws a frame; resolves once it is on the page. */
   draw(frame: TabFrame): Promise<void>
+  /** Draws the next piece of the video, as `VideoScreen.take`; a native tab has none. */
+  film?(piece: TabVideo): Promise<void>
   /** Draws the next part of the mirror, as `draw`; a native tab has none. */
   mirror?(next: TabMirror): Promise<void>
   /** Gives the page the keyboard; on a phone its keyboard comes up. */
@@ -86,7 +89,25 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
   const focusing = useRef(focusPage)
   focusing.current = focusPage
 
+  const paint = (picture: ImageBitmap | VideoFrame, width: number, height: number, next: FrameInfo) => {
+    const to = canvas.current
+    if (to !== null) {
+      if (to.width !== width || to.height !== height) {
+        to.width = width
+        to.height = height
+      }
+      to.getContext('2d')?.drawImage(picture, 0, 0, width, height)
+    }
+    showAs(next)
+  }
+  const screen = useRef<VideoScreen>(null)
+  useEffect(() => () => {
+    screen.current?.close()
+    screen.current = null
+  }, [])
+
   useImperativeHandle(handle, () => ({
+    film: (piece) => (screen.current ??= new VideoScreen((frame, next) => paint(frame, frame.displayWidth, frame.displayHeight, next))).take(piece),
     mirror: async (next) => {
       const { width, height } = next.head
       showAs({ width, height, scale: 1 })
@@ -96,16 +117,8 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
       if (mirrored.current !== null) return mirrored.current.parts(frame)
       const { info: next, jpeg } = frame
       const picture = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }))
-      const to = canvas.current
-      if (to !== null) {
-        if (to.width !== picture.width || to.height !== picture.height) {
-          to.width = picture.width
-          to.height = picture.height
-        }
-        to.getContext('2d')?.drawImage(picture, 0, 0)
-      }
+      paint(picture, picture.width, picture.height, next)
       picture.close()
-      showAs(next)
     },
     focus: () => focusing.current(),
     rectOf: ({ x, y, width, height }) => {

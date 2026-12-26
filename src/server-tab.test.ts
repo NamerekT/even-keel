@@ -28,12 +28,14 @@ describe("the page's end of a watched tab", () => {
     closed: number
     opening: Promise<void> | undefined
     casts: Cast[]
+    wants: Cast | undefined
+    keys: number
     /** What its page shows, by the address. */
     assets: Record<string, PageAsset>
   }
 
   beforeEach(async () => {
-    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], opened: [], closed: 0, opening: undefined, casts: [], assets: {} }
+    const own: typeof tab = { sink: undefined, typed: [], given: [], chosen: [], opened: [], closed: 0, opening: undefined, casts: [], wants: undefined, keys: 0, assets: {} }
     tab = own
     fixture = await serverFixture({
       tabs: {
@@ -43,7 +45,8 @@ describe("the page's end of a watched tab", () => {
           return {
             key: name,
             name,
-            open: async (to) => {
+            open: async (to, cast) => {
+              own.wants = cast
               await own.opening
               own.sink = to
               return {
@@ -55,6 +58,7 @@ describe("the page's end of a watched tab", () => {
                 },
                 choose: async (ask, ids) => void own.chosen.push([ask, ...ids]),
                 cast: (next) => void own.casts.push(next),
+                key: () => void own.keys++,
                 asset: async (url) => own.assets[url],
                 close: () => void own.closed++,
               }
@@ -139,6 +143,17 @@ describe("the page's end of a watched tab", () => {
     await tab.sink!.mirror!(null)
     await vi.waitFor(() => expect(page.records).toHaveLength(4))
     expect(page.records[3]).toMatchObject({ mirror: null })
+  })
+
+  it('sends the video to one who asked for it, at a density of 2 at most, and takes its confirmation and its call for a key piece (BTN-2480)', async () => {
+    const page = await watch('s1', '&as=video&density=2.6')
+    expect(tab.wants).toEqual({ picture: true, mirror: false, video: { density: 2, alone: true } })
+    await tab.sink!.video!({ info: frame('').info, key: true, codec: 'avc1.420033', body: Buffer.from('whole') })
+    await vi.waitFor(() => expect(page.records).toHaveLength(2))
+    expect(page.records[1]).toEqual({ n: 1, info: frame('').info, video: { key: true, codec: 'avc1.420033' }, jpeg: 'whole' })
+    expect((await send({ watch: page.id(), shown: 'one' })).status).toBe(400)
+    expect((await send({ watch: page.id(), shown: 1, key: true })).status).toBe(200)
+    await vi.waitFor(() => expect(tab.keys).toBe(1))
   })
 
   it('gives the frame of the mirror a picture and a style of the page by the key, harmless when opened by itself', async () => {

@@ -21,6 +21,7 @@
       "pay",
       "удал*"
     ],
+    "/browserVideo": true,
     "/cacheTrial": true,
     "/cacheTtl": "1h",
     "/chain/active": [

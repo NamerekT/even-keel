@@ -94,6 +94,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
           pulse = setInterval(() => send({}), TAB_PULSE_MS)
         },
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),
+        video: (n, { info, body, ...video }) => send({ n, info, video }, body),
         mirror: (n, batch) => {
           if (batch === null) return send({ mirror: null })
           const { body, ...mirror } = batch
@@ -107,7 +108,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
           response.end()
         },
       },
-      { ...(device !== undefined && { device }), gone: gone.signal, mirror: search.get('as') === 'mirror', ...darkOf(search.get('theme')) },
+      { ...(device !== undefined && { device }), gone: gone.signal, mirror: search.get('as') === 'mirror', ...(search.get('as') === 'video' && { density: densityOf(search.get('density')) }), ...darkOf(search.get('theme')) },
     )
     if (gone.signal.aborted) leave()
   } catch (error) {
@@ -119,16 +120,20 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
 /** The theme the page names; nothing for a page that names none. */
 const darkOf = (theme: unknown): { dark?: boolean } => (theme === 'dark' || theme === 'light' ? { dark: theme === 'dark' } : {})
 
+/** Pixels of the viewer's screen to one of the page; more than 2 nobody sees, and the video costs by the pixel. */
+const densityOf = (asked: string | null): number => Math.min(Math.max(Number(asked) || 1, 1), 2)
+
 async function takeInput(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
-    const { watch, ack, drawn, theme, input } = await readJsonBody(request, MAX_INPUT_BYTES)
+    const { watch, ack, drawn, shown, key, theme, input } = await readJsonBody(request, MAX_INPUT_BYTES)
     const id = textOf(watch, 'watch')
     const batch = input === undefined ? undefined : inputsOf(input)
     if (input !== undefined && batch === undefined) throw fail('request.required', { field: 'input' })
     if (ack !== undefined && typeof ack !== 'number') throw fail('request.required', { field: 'ack' })
     if (drawn !== undefined && typeof drawn !== 'number') throw fail('request.required', { field: 'drawn' })
+    if (shown !== undefined && typeof shown !== 'number') throw fail('request.required', { field: 'shown' })
     if (theme !== undefined && darkOf(theme).dark === undefined) throw fail('request.required', { field: 'theme' })
-    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...darkOf(theme), ...(batch !== undefined && { input: batch }) })
+    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...(shown !== undefined && { shown }), ...(key === true && { key }), ...darkOf(theme), ...(batch !== undefined && { input: batch }) })
     sendJson(response, 200, taken ? {} : { gone: true })
   } catch (error) {
     sendFailure(response, error)

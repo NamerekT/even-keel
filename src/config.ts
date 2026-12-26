@@ -104,6 +104,8 @@ export interface EvenKeelConfig {
   browserRisky: string[]
   /** A foreign site waits for a person's yes before the sessions' browser opens it (`browser.askForeign`). */
   browserAskForeign: boolean
+  /** The page shows the tabs of the sessions' browser as video, not as a mirror (`browser.video`). */
+  browserVideo: boolean
   /** A button of a foreign site that says one of `browserRisky` waits for a yes (`browser.askRisky`). */
   browserAskRisky: boolean
   /** What a step sends to a foreign site without a button that says so waits for a yes (`browser.askSend`). */
@@ -392,6 +394,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     hiddenSkills: shared.hiddenSkills as string[],
     browserRisky: shared['browser.risky'] as string[],
     browserAskForeign: shared['browser.askForeign'] as boolean,
+    browserVideo: shared['browser.video'] as boolean,
     browserAskRisky: shared['browser.askRisky'] as boolean,
     browserAskSend: shared['browser.askSend'] as boolean,
     browserAskFiles: shared['browser.askFiles'] as boolean,

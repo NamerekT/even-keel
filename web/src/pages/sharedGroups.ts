@@ -25,7 +25,7 @@ export const GROUPS = [
   // Notifications to outside channels (BTN-123) and the page's banners (BTN-759): each change applies at once, no draft.
   { id: 'notify', keys: [] },
   { id: 'notices', keys: [] },
-  { id: 'page', keys: ['language', 'attachmentLimit', 'updatesCheck', 'updatesNotify'] },
+  { id: 'page', keys: ['language', 'browserVideo', 'attachmentLimit', 'updatesCheck', 'updatesNotify'] },
   // The page's names go through the draft; passkeys, devices and the owner key (BTN-1619) are each sent at once.
   { id: 'signIn', keys: ['allowedHosts'] },
   // Where the state database is (BTN-2163): checked and applied with a restart on its own, no draft.

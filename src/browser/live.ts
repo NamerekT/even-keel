@@ -33,6 +33,18 @@ export interface TabFrame {
   jpeg: Uint8Array
 }
 
+/** The next piece of a tab's video (BTN-2480): H.264 as Annex B, each needs the one before it but for a key one. */
+export interface TabVideo {
+  info: FrameInfo
+  key: boolean
+  /** As `VideoDecoder` takes it: `avc1.420033`. */
+  codec: string
+  body: Uint8Array
+}
+
+/** The head of a piece of the video; its bytes are the record's. */
+export type VideoHead = Omit<TabVideo, 'body' | 'info'>
+
 /** Whose tab and which one. */
 export interface TabTarget {
   project: string
@@ -72,6 +84,11 @@ export const glideMs = (from: { x: number; y: number } | null, to: { x: number; 
 /** Where a watched tab's frames go. `frame` resolves when the next one may come: until then only the newest is kept. */
 export interface TabSink {
   frame(frame: TabFrame): Promise<void>
+  /**
+   * The next of the video, every one in its order; `null` — there is none any more, and pictures come in its place.
+   * Resolves once it is on its way to a viewer: how many may wait for that is `Pace`.
+   */
+  video?(video: TabVideo | null): Promise<void>
   /** The mirror's next batch, every one in its order; `null` — the page cannot be mirrored. Resolves as `frame` does. */
   mirror?(batch: MirrorBatch | null): Promise<void>
   /** Told once the tab is watched and at every change. */
@@ -88,6 +105,8 @@ export interface TabChannel {
   input(batch: readonly TabInput[]): void
   /** What the viewers want now: pictures, the mirror, or both. */
   cast?(next: Cast): void
+  /** The next piece of the video is a key one: a viewer came or lost one. */
+  key?(): void
   /** What the page shows by this address; `undefined` — its browser has none to give. */
   asset?(url: string): Promise<PageAsset | undefined>
   /** Carries one file to the tab's machine as it comes; its id for `choose`. Throws a notice, as `choose` does. */
@@ -120,6 +139,8 @@ export interface RecordHead {
   app?: true
   n?: number
   info?: FrameInfo
+  /** The record's bytes are a piece of the video, with `info` and numbered by `n` as well; `null` — there is none any more. */
+  video?: VideoHead | null
   /** The record's bytes are a batch of the mirror, numbered by `n` as well; `null` — the page cannot be mirrored. */
   mirror?: MirrorHead | null
   /** Only from a machine to its hub. */

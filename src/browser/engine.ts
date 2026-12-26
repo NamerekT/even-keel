@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { notice, type Notice } from '../notice/notice.js'
@@ -8,7 +8,9 @@ import { killBrowser } from './left.js'
 /** A refusal the session can act on: its text is the tool's error. */
 export class BrowserRefused extends Error {}
 
-const ENGINE = 'chromium-headless-shell'
+const ENGINE = 'chromium'
+/** The engine of versions before BTN-2480: its folders only take the room. */
+const OLD_ENGINE = /^chromium_headless_shell-\d+$/
 /** Playwright writes it when a browser is unpacked whole. */
 const COMPLETE = 'INSTALLATION_COMPLETE'
 const RETRY_MS = 10 * 60_000
@@ -49,15 +51,13 @@ export function engineRevision(): string {
 }
 
 export function engineIn(dir: string): string | undefined {
-  const folder = join(dir, `${ENGINE.replaceAll('-', '_')}-${engineRevision()}`)
+  const folder = join(dir, `${ENGINE}-${engineRevision()}`)
   if (!existsSync(join(folder, COMPLETE))) return undefined
-  const names = process.platform === 'win32' ? ['chrome-headless-shell.exe', 'headless_shell.exe'] : ['chrome-headless-shell', 'headless_shell']
-  for (const each of readdirSync(folder, { withFileTypes: true })) {
-    if (!each.isDirectory()) continue
-    const found = names.map((name) => join(folder, each.name, name)).find((file) => existsSync(file))
-    if (found !== undefined) return found
-  }
-  return undefined
+  const file = process.platform === 'win32' ? ['chrome.exe'] : process.platform === 'darwin' ? ['Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'] : ['chrome']
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((each) => each.isDirectory())
+    .map((each) => join(folder, each.name, ...file))
+    .find((each) => existsSync(each))
 }
 
 /** The command that brings the libraries Linux lacks; it needs root. */
@@ -67,8 +67,8 @@ export function librariesCommand(): string {
 }
 
 /**
- * Chromium's headless shell of one machine (BTN-2207, `docs/browser.md`): downloaded when a project has the `browser`
- * package on, not with Even Keel, and again when a new version of the library wants another build.
+ * The Chromium of one machine (BTN-2207, `docs/browser.md`), the whole one: its headless shell captures no tab (BTN-2480).
+ * It is downloaded when a project has the `browser` package on, not with Even Keel, and again when a new version of the library wants another build.
  */
 export class BrowserEngine {
   private running: Promise<void> | undefined
@@ -118,7 +118,7 @@ export class BrowserEngine {
       const outcome = await Promise.race([this.running, late])
       clearTimeout(timer)
       if (this.stopped) throw new BrowserRefused(STOPPING)
-      if (outcome === 'late') throw new BrowserRefused("the browser is being downloaded to this machine, about 130 MB, once: call again in a minute or two")
+      if (outcome === 'late') throw new BrowserRefused("the browser is being downloaded to this machine, about 200 MB, once: call again in a minute or two")
     }
     const file = this.installed()
     if (file === undefined || this.failed !== undefined) throw new BrowserRefused(refusalOf(this.failed?.notice))
@@ -151,6 +151,7 @@ export class BrowserEngine {
           return this.fail(OFFLINE.test(output) ? notice('browser.offline', {}) : notice('browser.installFailed', {}))
         }
         this.deps.log('browser: the engine is downloaded')
+        this.dropOld()
       }
       const library = NO_LIBRARY.exec(await (this.deps.check ?? checkEngine)(this.installed()!, this.deps.env(), started))?.[1]
       if (library !== undefined) {
@@ -161,6 +162,17 @@ export class BrowserEngine {
     } catch (error) {
       this.deps.log(`browser: ${(error as Error).message}`)
       this.fail(notice('browser.installFailed', {}))
+    }
+  }
+
+  private dropOld(): void {
+    for (const name of readdirSync(this.deps.dir)) {
+      if (!OLD_ENGINE.test(name)) continue
+      try {
+        rmSync(join(this.deps.dir, name), { recursive: true, force: true })
+      } catch (error) {
+        this.deps.log(`browser: the old engine stays on the disk: ${(error as Error).message}`)
+      }
     }
   }
 
@@ -194,7 +206,7 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs:
 
 /** The folder goes only into the child's environment: sessions inherit the service's, and a project has a Playwright of its own. */
 function installEngine(dir: string, env: NodeJS.ProcessEnv, started: Started): Promise<{ ok: boolean; output: string }> {
-  return run(process.execPath, [join(library(), 'cli.js'), 'install', ENGINE, '--no-progress'], { ...env, PLAYWRIGHT_BROWSERS_PATH: dir }, INSTALL_TIMEOUT_MS, started)
+  return run(process.execPath, [join(library(), 'cli.js'), 'install', ENGINE, '--no-shell', '--no-progress'], { ...env, PLAYWRIGHT_BROWSERS_PATH: dir }, INSTALL_TIMEOUT_MS, started)
 }
 
 /** Only Linux may lack libraries; the dynamic loader says so before the engine's first line. */

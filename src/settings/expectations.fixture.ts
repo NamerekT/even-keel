@@ -103,6 +103,7 @@ export function configDefaults(projects: Record<string, string> = {}): EvenKeelC
       'senden', 'absenden', 'abschicken', 'versenden', 'zahlen', 'bezahl*', 'zahlungspflichtig*', 'kaufen', 'bestell*', 'spenden', 'überweis*', 'lösch*', 'entfern*', 'veröffentlich*', 'posten', 'unterschreib*', 'unterzeichn*', 'signieren', 'abonnieren', 'bestätig*', 'buchen',
     ],
     browserAskForeign: false,
+    browserVideo: false,
     browserAskRisky: true,
     browserAskSend: true,
     browserAskFiles: true,

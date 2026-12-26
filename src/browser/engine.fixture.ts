@@ -1,8 +1,11 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { mkdtempSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { chromium, type Browser } from 'playwright-core'
 import { engineIn } from './engine.js'
+import { settleOsPassword } from './local-state.js'
 
 function browsersDir(): string {
   const named = process.env.PLAYWRIGHT_BROWSERS_PATH
@@ -12,13 +15,22 @@ function browsersDir(): string {
 }
 
 /**
- * The real headless shell the browser's tests run on: `npx playwright-core install chromium-headless-shell`. CI has to
+ * The real Chromium the browser's tests run on: `npx playwright-core install chromium --no-shell`. CI has to
  * have it, a workstation without it skips them.
  */
 export function testEngine(): string | undefined {
   const found = engineIn(browsersDir())
-  if (found === undefined && process.env.CI) throw new Error(`no headless shell in ${browsersDir()}: run npx playwright-core install chromium-headless-shell`)
+  if (found === undefined && process.env.CI) throw new Error(`no Chromium in ${browsersDir()}: run npx playwright-core install chromium --no-shell`)
   return found
+}
+
+/** A bare browser of the tests. Never `chromium.launch`: on Windows its fresh profile is a failed logon of the user each time (`local-state.ts`). */
+export async function launchEngine(engine: string, options: { args?: string[]; ignoreDefaultArgs?: string[] } = {}): Promise<Browser> {
+  const dir = mkdtempSync(join(tmpdir(), 'even-keel-engine-'))
+  settleOsPassword(dir)
+  const browser = (await chromium.launchPersistentContext(dir, { executablePath: engine, chromiumSandbox: false, ...options })).browser()!
+  browser.once('disconnected', () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  return browser
 }
 
 /** A browser whose every address is the project's own; no secret is kept, and the sessions have no folder. */

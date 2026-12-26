@@ -1,5 +1,5 @@
 import type { Agent, ClientRequest, IncomingMessage } from 'node:http'
-import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type RecordHead, type TabChannel, type TabSink } from '../browser/live.js'
+import { encodeRecord, MAX_RECORD_BYTES, type FilesDone, type RecordHead, type TabChannel, type TabSink, type VideoHead } from '../browser/live.js'
 import type { MirrorHead } from '../browser/mirror-shape.js'
 import { fail, noticeOf } from '../notice/notice.js'
 import { frameReader } from './frames.js'
@@ -7,6 +7,8 @@ import { HEARTBEAT_MS, MISSED_PULSES, TAB_CHANNEL_HEADER, TAB_FILE_HEADER, type 
 
 export const TAB_TIMEOUT_MS = 15_000
 const ASSETS_AT_ONCE = 3
+/** A piece of the video is answered once a viewer has it: over one connection the next would wait for that. */
+const VIDEO_AT_ONCE = 6
 
 /** Carries a tab of this machine to its hub over a channel the hub named; resolves once the tab is shown there, throws why not. */
 export type CarryTab = (channel: string, watch: (sink: TabSink) => Promise<TabChannel>) => Promise<void>
@@ -44,6 +46,9 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
     const files = way.agent(1)
     // Apart from the frames and the mirror: a large picture must not hold up a press.
     const assets = way.agent(ASSETS_AT_ONCE)
+    // The pieces come over them in any order: the hub puts them back by their numbers.
+    const film = way.agent(VIDEO_AT_ONCE)
+    let pieces = 0
     let shown: TabChannel | undefined
     let over = false
     let quiet: NodeJS.Timeout | undefined
@@ -55,6 +60,7 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
       up.destroy()
       files.destroy()
       assets.destroy()
+      film.destroy()
       shown?.close()
     }
     const heard = () => {
@@ -132,6 +138,7 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
         if (over || shown === undefined) return
         if (line.kind === 'input') shown.input(line.input)
         else if (line.kind === 'cast') shown.cast?.(line.cast)
+        else if (line.kind === 'key') shown.key?.()
         else if (line.kind === 'asset') void give(shown, line)
         else if (line.kind === 'upload') void answer(line.id, uploaded(shown, line))
         else if (line.kind === 'choose') void answer(line.id, shown.choose(line.ask, line.files))
@@ -159,6 +166,17 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
           const { body, ...mirror } = batch ?? { body: undefined }
           try {
             await record(encodeRecord({ mirror: batch === null ? null : (mirror as MirrorHead) }, body))
+          } catch (error) {
+            close()
+            throw error
+          }
+        },
+        video: async (piece) => {
+          if (over) return
+          const { info, body, ...video } = piece ?? { info: undefined, body: undefined }
+          const head: RecordHead = piece === null ? { n: ++pieces, video: null } : { n: ++pieces, info: info!, video: video as VideoHead }
+          try {
+            await record(encodeRecord(head, body), film)
           } catch (error) {
             close()
             throw error

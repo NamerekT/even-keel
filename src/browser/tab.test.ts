@@ -1,6 +1,6 @@
-import { chromium, type Browser, type BrowserContext } from 'playwright-core'
+import type { Browser, BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { site, testEngine, type Site } from './engine.fixture.js'
+import { launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { NO_GATE } from './gate.js'
 import { Hidden } from './hidden.js'
 import { stepsOf } from './steps.js'
@@ -53,7 +53,7 @@ describe.skipIf(engine === undefined)('Tab', () => {
 
   beforeAll(async () => {
     local = await site(PAGES)
-    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+    browser = await launchEngine(engine!)
   })
   afterAll(async () => {
     await browser?.close()

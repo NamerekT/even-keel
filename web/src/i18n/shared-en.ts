@@ -74,6 +74,10 @@ export const sharedEn = {
   languages: { en: 'English', ru: 'Русский' },
   theme: 'Theme',
   themeHint: 'Kept in this browser only, so a phone and a computer may each have their own. System follows the device as its theme changes.',
+  browserVideo: 'Show tabs as',
+  browserVideoHint:
+    "The tabs of the sessions' browser beside the chat. A mirror draws the page right here: its text can be selected, and scrolling does not wait for the network. Video is exactly what the browser on the session's machine shows. The button at a tab changes the view of its site, and that choice goes before this setting.",
+  browserViews: { mirror: 'Mirror', video: 'Video' },
   themes: { system: 'System', light: 'Light', dark: 'Dark' },
   hiddenSkills: 'Hidden skills',
   hiddenSkillsHint: 'While tool trimming is on, chain sessions get these skills only through /name. The list offers the skills recent sessions of the projects had; any other name may be typed.',

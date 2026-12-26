@@ -68,7 +68,7 @@ jobs:
 
       # The browser's tests run on the real engine (docs/browser.md, "Tests").
       - if: steps.changes.outputs.code == 'true'
-        run: npx playwright-core install chromium-headless-shell
+        run: npx playwright-core install chromium --no-shell
 
       - if: steps.changes.outputs.code == 'true'
         run: npm test
@@ -108,7 +108,7 @@ jobs:
         run: npm ci
 
       - if: steps.changes.outputs.code == 'true'
-        run: npx playwright-core install chromium-headless-shell
+        run: npx playwright-core install chromium --no-shell
 
       - if: steps.changes.outputs.code == 'true'
         run: npm test

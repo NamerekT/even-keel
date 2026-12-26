@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { Held, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink } from '../browser/live.js'
+import { Held, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink, type TabVideo } from '../browser/live.js'
 import type { Cast, MirrorBatch, PageAsset } from '../browser/mirror-shape.js'
+import { Pace } from '../browser/pace.js'
 import type { PickedPlace, PlaceMark } from '../browser/place.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 
@@ -10,6 +11,13 @@ export const FRAME_WAIT_MS = 100
 export const ACK_MS = 20_000
 /** More of the mirror than this waiting for one viewer is dropped, and the viewer is told the page whole again. */
 const MAX_WAITING_BYTES = 16 * 1024 * 1024
+
+/** A piece of the video waits for a viewer free to take it this long at most: the source is told of a slow way sooner than its post gives up. */
+export const VIDEO_WAIT_MS = 1_000
+/** More pieces than this waiting for one viewer are dropped, and it goes on from a key one. */
+const MAX_PIECES = 15
+/** A key piece is the whole page: viewers who come and fall behind get one between them. */
+export const KEY_EACH_MS = 1_000
 
 /** A tab to watch: viewers of one `key` share its source. */
 export interface WatchedTab {
@@ -29,6 +37,8 @@ export interface TabViewer {
   frame(n: number, frame: TabFrame): void
   /** As `frame`, with numbers of its own (`drawn`); `null` — the page cannot be mirrored. Only to one who asked for the mirror. */
   mirror?(n: number, batch: MirrorBatch | null): void
+  /** The next piece of the video, the first a key one; `n` as of `frame`, several on their way at once. Only to one who asked for the video. */
+  video?(n: number, piece: TabVideo): void
   /** What the page asks for and what it gave: told after `start` and at every change, whatever the frames wait for. */
   files(state: FilesState): void
   /** What the tab is and who drives it, as `files`. */
@@ -43,6 +53,10 @@ export interface ViewerInput {
   ack?: number
   /** The number of the mirror's batch the page has drawn. */
   drawn?: number
+  /** The number of the last piece of the video the page has shown, and with it of all before. */
+  shown?: number
+  /** The page lost the video, and goes on from a key piece. */
+  key?: true
   /** The page switched its theme. */
   dark?: boolean
   input?: readonly TabInput[]
@@ -56,6 +70,8 @@ interface Watching {
   held: Held
   /** It looks at the mirror: of the frames it gets only those with a part of the page on them. */
   mirrored: Mirrored | undefined
+  /** It wants the video: pictures come to it only while there is none. */
+  filmed: Filmed | undefined
   /** The places it keeps marked. */
   marks: readonly PlaceMark[]
   /** An element is lit up for it. */
@@ -77,6 +93,16 @@ interface Mirrored {
   late: NodeJS.Timeout | undefined
 }
 
+interface Filmed {
+  density: number
+  pace: Pace
+  waiting: Array<{ piece: TabVideo; taken: () => void }>
+  /** It goes on from the next key piece. */
+  lost: boolean
+  n: number
+  late: NodeJS.Timeout | undefined
+}
+
 interface Source {
   /** Names the source to the mirror's requests, which come with no sign-in: nobody guesses it. */
   assets: string
@@ -93,6 +119,10 @@ interface Source {
   over: boolean
   n: number
   newest: TabFrame | undefined
+  /** The video goes. */
+  video: boolean
+  keyAt: number
+  keyDue: NodeJS.Timeout | undefined
   files: FilesState | undefined
   page: PageState | undefined
   /** Lets the source send its next frame. */
@@ -109,10 +139,11 @@ export class TabWatches {
 
   /**
    * Throws why the tab cannot be shown, before a word to the viewer; returns what its leaving calls. `gone` — the page
-   * left, or its device was signed out, while the tab was opening.
+   * left, or its device was signed out, while the tab was opening. `density` — the tab is wanted as video, of so many
+   * pixels to one of the page.
    */
-  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal; mirror?: boolean; dark?: boolean } = {}): Promise<() => void> {
-    const source = this.sources.get(tab.key) ?? this.source(tab, who.mirror === true, who.dark)
+  async watch(tab: WatchedTab, viewer: TabViewer, who: { device?: string; gone?: AbortSignal; mirror?: boolean; density?: number; dark?: boolean } = {}): Promise<() => void> {
+    const source = this.sources.get(tab.key) ?? this.source(tab, who)
     source.waiting++
     try {
       await source.channel
@@ -123,12 +154,13 @@ export class TabWatches {
       throw error
     }
     source.waiting--
-    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), mirrored: who.mirror === true ? { doc: undefined, waiting: [], bytes: 0, n: 0, sent: undefined, late: undefined } : undefined, marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
+    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), mirrored: who.mirror === true ? { doc: undefined, waiting: [], bytes: 0, n: 0, sent: undefined, late: undefined } : undefined, filmed: who.density !== undefined && who.mirror !== true ? { density: who.density, pace: new Pace(), waiting: [], lost: true, n: 0, late: undefined } : undefined, marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
     source.viewers.add(watching)
     this.watching.set(watching.id, watching)
     viewer.start(watching.id, source.assets)
     if (who.dark !== undefined) source.dark = who.dark
     this.cast(source, who.mirror === true)
+    if (watching.filmed !== undefined && source.video) this.key(source)
     if (source.files !== undefined) viewer.files(source.files)
     if (source.page !== undefined) viewer.page(source.page)
     this.show(watching)
@@ -136,7 +168,7 @@ export class TabWatches {
   }
 
   /** What a page sent: `false` — no such watch, or another device's. */
-  take(id: string, device: string | undefined, { ack, drawn, dark, input = [] }: ViewerInput): boolean {
+  take(id: string, device: string | undefined, { ack, drawn, shown, key, dark, input = [] }: ViewerInput): boolean {
     const watching = this.watching.get(id)
     if (watching === undefined || watching.device !== device) return false
     if (dark !== undefined) {
@@ -155,6 +187,12 @@ export class TabWatches {
       clearTimeout(watching.late)
       watching.sent = undefined
       this.show(watching)
+    }
+    const { filmed } = watching
+    if (shown !== undefined && filmed !== undefined) this.seen(watching, filmed, shown)
+    if (key === true && filmed !== undefined) {
+      this.skip(filmed)
+      this.key(watching.source)
     }
     const { mirrored } = watching
     if (drawn !== undefined && mirrored !== undefined && drawn === mirrored.sent) {
@@ -175,10 +213,84 @@ export class TabWatches {
   private cast(source: Source, full = false): void {
     const viewers = [...source.viewers]
     const [picture, mirror] = [viewers.some(({ mirrored }) => mirrored === undefined), viewers.some(({ mirrored }) => mirrored !== undefined)]
+    const densities = viewers.flatMap(({ filmed }) => (filmed === undefined ? [] : [filmed.density]))
+    const video = densities.length === 0 ? undefined : { density: Math.max(...densities), alone: viewers.every(({ filmed, mirrored }) => filmed !== undefined || mirrored !== undefined) }
     const { dark, wants } = source
-    if (source.over || viewers.length === 0 || (!full && picture === wants.picture && mirror === wants.mirror && dark === wants.dark)) return
-    source.wants = { picture, mirror, ...(dark !== undefined && { dark }) }
+    const same = picture === wants.picture && mirror === wants.mirror && dark === wants.dark && video?.density === wants.video?.density && video?.alone === wants.video?.alone
+    if (source.over || viewers.length === 0 || (!full && same)) return
+    source.wants = { picture, mirror, ...(video !== undefined && { video }), ...(dark !== undefined && { dark }) }
     source.open?.cast?.({ ...source.wants, ...(full && { full }) })
+  }
+
+  /** Asks for a key piece now, or once the last one asked for is old enough. */
+  private key(source: Source): void {
+    if (source.keyDue !== undefined) return
+    source.keyDue = setTimeout(() => {
+      source.keyDue = undefined
+      if (source.over || !source.video) return
+      source.keyAt = Date.now()
+      source.open?.key?.()
+    }, Math.max(0, source.keyAt + KEY_EACH_MS - Date.now()))
+  }
+
+  /** What waits for this viewer is left out, and it goes on from a key piece. */
+  private skip(filmed: Filmed): void {
+    for (const { taken } of filmed.waiting.splice(0)) taken()
+    filmed.lost = true
+  }
+
+  /** The next piece of the source's video. Resolves once the first of its viewers has taken it. */
+  private video(source: Source, piece: TabVideo | null): Promise<void> {
+    source.video = piece !== null
+    const viewers = [...source.viewers].flatMap((watching) => (watching.filmed === undefined ? [] : [{ watching, filmed: watching.filmed }]))
+    if (piece === null) {
+      for (const { filmed } of viewers) this.skip(filmed)
+      return Promise.resolve()
+    }
+    // What was drawn before the video would come back over it.
+    source.newest = undefined
+    return new Promise((resolve) => {
+      const late = setTimeout(resolve, VIDEO_WAIT_MS)
+      const taken = () => {
+        clearTimeout(late)
+        resolve()
+      }
+      let waits = false
+      for (const { watching, filmed } of viewers) {
+        if (filmed.lost && !piece.key) continue
+        if (piece.key) this.skip(filmed)
+        filmed.lost = false
+        filmed.waiting.push({ piece, taken })
+        // Asked for a key piece only once it has room for one (`seen`).
+        if (filmed.waiting.length > MAX_PIECES) this.skip(filmed)
+        else this.film(watching, filmed)
+        waits = true
+      }
+      if (!waits) taken()
+    })
+  }
+
+  /** Gives the viewer as many of the pieces waiting for it as its way takes. */
+  private film(watching: Watching, filmed: Filmed): void {
+    while (filmed.waiting.length > 0 && filmed.pace.free > 0) {
+      const { piece, taken } = filmed.waiting.shift()!
+      filmed.pace.sent(++filmed.n)
+      filmed.late ??= this.lateOf(watching)
+      watching.viewer.video?.(filmed.n, piece)
+      taken()
+    }
+  }
+
+  private seen(watching: Watching, filmed: Filmed, n: number): void {
+    filmed.pace.arrived(n)
+    clearTimeout(filmed.late)
+    filmed.late = filmed.pace.onWay > 0 ? this.lateOf(watching) : undefined
+    this.film(watching, filmed)
+    if (filmed.lost && filmed.pace.onWay === 0) this.key(watching.source)
+  }
+
+  private lateOf(watching: Watching): NodeJS.Timeout {
+    return setTimeout(() => this.end(watching, notice('browser.channelLost', { name: watching.source.tab.name })), ACK_MS)
   }
 
   private batch(source: Source, batch: MirrorBatch | null): void {
@@ -240,10 +352,10 @@ export class TabWatches {
     return watching.source.open
   }
 
-  private source(tab: WatchedTab, mirror: boolean, dark: boolean | undefined): Source {
+  private source(tab: WatchedTab, { mirror = false, density, dark }: { mirror?: boolean; density?: number; dark?: boolean }): Source {
     // The mirror starts once its viewer is here to take the page whole.
-    const wants = { picture: !mirror, mirror: false, ...(dark !== undefined && { dark }) }
-    const source: Source = { assets: randomBytes(24).toString('base64url'), wants, dark, tab,channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, files: undefined, page: undefined, taken: undefined }
+    const wants: Cast = { picture: !mirror, mirror: false, ...(density !== undefined && !mirror && { video: { density, alone: true } }), ...(dark !== undefined && { dark }) }
+    const source: Source = { assets: randomBytes(24).toString('base64url'), wants, dark, tab, channel: undefined as never, open: undefined, viewers: new Set(), waiting: 0, over: false, n: 0, newest: undefined, video: false, keyAt: 0, keyDue: undefined, files: undefined, page: undefined, taken: undefined }
     this.sources.set(tab.key, source)
     const files = (state: FilesState) => {
       source.files = state
@@ -256,7 +368,7 @@ export class TabWatches {
     const place = (picked: PickedPlace, jpeg: Uint8Array) => {
       for (const { viewer } of source.viewers) viewer.place(picked, jpeg)
     }
-    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), mirror: async (batch) => this.batch(source, batch), files, page, place, ended: (why) => this.ended(source, why) }, wants).then(
+    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), mirror: async (batch) => this.batch(source, batch), video: (piece) => this.video(source, piece), files, page, place, ended: (why) => this.ended(source, why) }, wants).then(
       (channel) => (source.open = channel),
       (error: unknown) => {
         this.forget(source)
@@ -288,9 +400,10 @@ export class TabWatches {
   private show(watching: Watching): boolean {
     const { source } = watching
     if (watching.sent !== undefined || source.newest === undefined || watching.seen === source.n) return false
+    if (watching.filmed !== undefined && source.video) return false
     if (watching.mirrored !== undefined && !source.newest.info.boxes?.length) return false
     watching.sent = watching.seen = source.n
-    watching.late = setTimeout(() => this.end(watching, notice('browser.channelLost', { name: source.tab.name })), ACK_MS)
+    watching.late = this.lateOf(watching)
     watching.viewer.frame(source.n, source.newest)
     source.taken?.()
     return true
@@ -311,7 +424,9 @@ export class TabWatches {
     if (!this.watching.delete(watching.id)) return
     clearTimeout(watching.late)
     clearTimeout(watching.mirrored?.late)
-    const { source } = watching
+    const { source, filmed } = watching
+    clearTimeout(filmed?.late)
+    if (filmed !== undefined) this.skip(filmed)
     source.viewers.delete(watching)
     const held = watching.held.release()
     if (watching.looks) held.push({ kind: 'look', at: null })
@@ -330,6 +445,7 @@ export class TabWatches {
   private forget(source: Source): void {
     source.over = true
     source.newest = undefined
+    clearTimeout(source.keyDue)
     source.taken?.()
     if (this.sources.get(source.tab.key) === source) this.sources.delete(source.tab.key)
   }

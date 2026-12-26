@@ -551,6 +551,16 @@ export function CameraIcon() {
   )
 }
 
+/** A camera of moving pictures. */
+export function VideoIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="1.75" y="4" width="8.75" height="8" rx="1.75" />
+      <path d="m10.5 7.25 3.75-2.25v6L10.5 8.75" />
+    </svg>
+  )
+}
+
 /** Attach from the gallery: a framed picture with a hill and the sun. */
 export function PhotoIcon() {
   return (

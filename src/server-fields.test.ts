@@ -54,6 +54,7 @@ const SHARED: Required<SharedForm> = {
   browserAskRisky: false,
   browserAskSend: false,
   browserAskFiles: false,
+  browserVideo: true,
   cacheTtl: '1h',
   contextHandoffs: false,
   keepWarm: 5,

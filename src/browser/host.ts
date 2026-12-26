@@ -6,6 +6,8 @@ import { fail, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
 import type { Places } from './addresses.js'
 import type { Asks } from './asks.js'
+import { Capture, captureRoom } from './capture.js'
+import { captureFlags } from './capture-page.js'
 import { Consents } from './consents.js'
 import { watchDownloads, type DownloadWatch } from './downloads.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
@@ -16,6 +18,7 @@ import { Hidden } from './hidden.js'
 import { Launcher, pidOf, StartClock } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
+import { settleOsPassword } from './local-state.js'
 import type { Cast, MirrorBatch } from './mirror-shape.js'
 import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
@@ -111,6 +114,9 @@ interface Running {
   /** A blank page nobody sees: the browser stays while its tabs come and go. */
   anchor: Page | undefined
   hidden: Hidden
+  capture: Capture | undefined
+  /** The page its captures live in: no session's, and none sees it. */
+  behind: Page | undefined
   gate: Gate
   downloads: DownloadWatch
   /** By owner, then by the tab's name. */
@@ -420,7 +426,7 @@ export class Browsers {
     }
     try {
       const paint = (dark: boolean) => this.paint(caller.project, browser, tab, dark)
-      const channel = await watchPage(tab.page, name, { frame, mirror, ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(cast !== undefined && { cast }) })
+      const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { hidden: browser.hidden, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.onResized(() => channel.resized()))
@@ -441,6 +447,7 @@ export class Browsers {
           return tab.files.choose(ask, ids)
         },
         cast: (next) => channel.cast(next),
+        key: () => channel.key(),
         asset: (url) => channel.asset(url),
         close: () => channel.close(),
       }
@@ -504,7 +511,7 @@ export class Browsers {
         continue
       }
       // A page may open one that is nobody's popup: no session can reach it.
-      const kept = new Set([browser.anchor, ...[...browser.tabs.values()].flatMap((tabs) => [...tabs.values()].map((tab) => tab.page))])
+      const kept = new Set([browser.anchor, browser.behind, ...[...browser.tabs.values()].flatMap((tabs) => [...tabs.values()].map((tab) => tab.page))])
       for (const page of browser.context.pages()) if (!kept.has(page)) void page.close().catch(() => {})
       await this.keepCookies(project, browser)
     }
@@ -628,6 +635,7 @@ export class Browsers {
       mkdirSync(profile, { recursive: true, mode: 0o700 })
       // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
       for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
+      settleOsPassword(profile)
       const theme = readTheme(join(profile, THEME_FILE))
       if (theme !== undefined) this.dark.set(project, theme)
     }
@@ -645,7 +653,7 @@ export class Browsers {
 
   private async startOn(project: string, { profile, executable, downloadsPath }: { profile: string; executable: string; downloadsPath: string }, clock: StartClock): Promise<Running> {
     const given = this.deps.context
-    const context = given === undefined ? await this.launcher.launch(project, { profile, executable, downloadsPath }, clock) : await given(project, downloadsPath)
+    const context = given === undefined ? await this.launcher.launch(project, { profile, executable, downloadsPath, flags: captureFlags(join(this.deps.dir, 'capture')) }, clock) : await given(project, downloadsPath)
     const { addresses, rules, asks, risky, unattended, secret } = this.deps
     const hidden = new Hidden()
     let gate: Gate
@@ -671,6 +679,8 @@ export class Browsers {
       context,
       anchor: context.pages()[0],
       hidden,
+      capture: given === undefined ? new Capture(() => captureRoom(context, (page) => (browser.behind = page))) : undefined,
+      behind: undefined,
       gate,
       downloads,
       tabs: new Map(),

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { settleOsPassword } from './local-state.js'
 import { BrowserBridge, type BridgedPage } from './bridge.js'
 
 type Params = Record<string, unknown>
@@ -16,10 +17,11 @@ export interface BridgedBrowser {
   close(): Promise<void>
 }
 
-/** The headless shell behind the bridge, a page at a time, as the desktop app's debugger gives them; `downloads` — where the files of the pages go, none — nowhere. */
+/** Chromium behind the bridge, a page at a time, as the desktop app's debugger gives them; `downloads` — where the files of the pages go, none — nowhere. */
 export async function bridgedBrowser(engine: string, downloads?: string): Promise<BridgedBrowser> {
   const dir = mkdtempSync(join(tmpdir(), 'even-keel-bridge-'))
-  const child = spawn(engine, ['--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  settleOsPassword(dir)
+  const child = spawn(engine, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
   const address = await new Promise<string>((resolve, reject) => {
     let said = ''

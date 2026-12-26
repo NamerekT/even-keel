@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { FilesState, PageState, TabFrame as Frame, TabInput } from '../../../src/browser/live.js'
+import type { FilesState, PageState, TabFrame as Frame, TabInput, TabVideo } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { agentTabs, useAgentTab } from '../desktop/agentTabs.js'
 import { appTabs, watchAppTab } from '../desktop/tabs.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
+import { chooseView, siteOf, useChosenView } from '../live/tabViews.js'
 import type { TabMirror, TabWatch, TabWatchOptions, TabWatchState } from '../live/tab.js'
 import { useTheme } from '../theme.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PhotoIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon, VideoIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { useConsentShown, useTabAsks } from './consentPlace.js'
@@ -38,9 +39,6 @@ const ENGINE_MS = 5_000
 const COPIED_MS = 2_000
 /** The app tells of a tab it has got sooner than this. */
 const MOVED_MS = 5_000
-
-/** The tabs the person chose to see as a picture, for as long as the page lives. */
-const asPictures = new Set<string>()
 
 /** A page of the session's browser, live: a person sees it and drives it (BTN-2221, `docs/browser/live.md`). */
 export function LiveTab(props: TabViewProps) {
@@ -114,11 +112,17 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   /** The first frame comes before there is a picture to draw it on. */
   const first = useRef<Frame | null>(null)
   /** As `first`; the next part of the mirror comes once this one is drawn. */
+  const firstPieces = useRef<{ piece: TabVideo; done: () => void; lost: (error: unknown) => void }[]>([])
   const firstMirror = useRef<{ mirror: TabMirror; done: () => void } | null>(null)
-  const place = `${session} ${tab.ref}`
   const canMirror = app === null && tabWays.mirrors
-  /** The page is drawn here from its markup (BTN-2369), not shown as a picture. */
-  const [mirrored, setMirrored] = useState(canMirror && !asPictures.has(place))
+  const site = siteOf(page?.url ?? tab.url ?? '')
+  /** The site whose page could not be drawn here: it is a video until the person asks for the page again. */
+  const [failed, setFailed] = useState<string | null>(null)
+  const fails = useRef(() => {})
+  fails.current = () => setFailed(site)
+  const chosen = useChosenView(site)
+  /** The page is drawn here from its markup (BTN-2369), not shown as video. */
+  const mirrored = canMirror && failed !== site && (chosen ?? (state?.config?.shared.browserVideo === true ? 'video' : 'mirror')) === 'mirror'
   /** The site is shown in the theme of this page (BTN-2441). */
   const dark = useTheme() === 'dark'
   /** The room the panel gives the page: two windows on one tab may give it two, and `size` is what it has. */
@@ -142,12 +146,17 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       dark,
       ...(mirrored && {
         onMirror: (mirror) => {
-          if (mirror === null) return setMirrored(false)
+          if (mirror === null) return fails.current()
           has(mirror.head)
           if (picture.current !== null) return picture.current.mirror?.(mirror)
           return new Promise((done) => (firstMirror.current = { mirror, done }))
         },
       }),
+      onVideo: (piece) => {
+        has(piece.info)
+        if (picture.current !== null) return picture.current.film?.(piece)
+        return new Promise((done, lost) => firstPieces.current.push({ piece, done, lost }))
+      },
       onFrame: (frame) => {
         has(frame.info)
         if (picture.current !== null) return picture.current.draw(frame)
@@ -166,6 +175,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     return () => {
       watch.current = null
       first.current = firstMirror.current = null
+      firstPieces.current = []
       opened.close()
     }
   }, [session, tab.ref, watching, attempt, mirrored])
@@ -181,15 +191,15 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     if (next === null) return
     if (first.current !== null) void next.draw(first.current).catch(() => {})
     if (firstMirror.current !== null) void next.mirror?.(firstMirror.current.mirror).then(firstMirror.current.done)
+    for (const { piece, done, lost } of firstPieces.current.splice(0)) void next.film?.(piece).then(done, lost)
     first.current = firstMirror.current = null
   }, [])
 
-  const onAsPicture = (on: boolean) => {
-    if (on) asPictures.add(place)
-    else asPictures.delete(place)
-    setMirrored(!on)
+  const onAsVideo = (on: boolean) => {
+    setFailed(null)
+    chooseView(site, on ? 'video' : 'mirror')
   }
-  const mirroring = useMemo(() => ({ onFailed: () => setMirrored(false), onEmptied: () => setAttempt((now) => now + 1) }), [])
+  const mirroring = useMemo(() => ({ onFailed: () => fails.current(), onEmptied: () => setAttempt((now) => now + 1) }), [])
 
   const live = watching && at.at === 'live'
   /** Where the page is, before the browser has told: the file, when the tab was opened with one. */
@@ -360,7 +370,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
             places.setMode(null)
             picture.current?.focus()
           }}
-          {...(canMirror && { asPicture: !mirrored, onAsPicture })}
+          {...(canMirror && { asVideo: !mirrored, onAsVideo })}
           takes={places.takes}
           mode={places.mode}
           onMode={places.setMode}
@@ -438,8 +448,8 @@ interface ToolsProps {
   onGo: (url: string) => void
   onKeyboard: () => void
   /** Absent — the page has one way to be shown. */
-  asPicture?: boolean
-  onAsPicture?: (on: boolean) => void
+  asVideo?: boolean
+  onAsVideo?: (on: boolean) => void
   /** The chat has a field for a remark to a place of the page. */
   takes: boolean
   mode: PointMode | null
@@ -451,7 +461,7 @@ const MODES = [
   { mode: 'area', Icon: FrameIcon },
 ] as const
 
-function Tools({ page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asPicture, onAsPicture, takes, mode, onMode }: ToolsProps) {
+function Tools({ page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
@@ -486,7 +496,7 @@ function Tools({ page, address, live, file, download, onHub, onHere, onSignOut, 
         })}
       </div>
       <div className="live-tools__ways">
-        {asPicture !== false && page !== null && page.selection !== '' && canCopy() && (
+        {asVideo !== false && page !== null && page.selection !== '' && canCopy() && (
           <ToolButton tip={copied ? words.copied : words.copy} onPress={() => press(page.selection)}>
             {copied ? <CheckIcon /> : <CopyIcon />}
           </ToolButton>
@@ -501,14 +511,14 @@ function Tools({ page, address, live, file, download, onHub, onHere, onSignOut, 
             <SignOutIcon />
           </ToolButton>
         )}
-        {asPicture !== undefined && (
-          <Tipped inline acts={live} tip={asPicture ? words.asPictureOnTip : words.asPictureTip}>
-            <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.asPicture} aria-pressed={asPicture} aria-disabled={!live || undefined} onClick={live ? () => onAsPicture?.(!asPicture) : undefined}>
-              <PhotoIcon />
+        {asVideo !== undefined && (
+          <Tipped inline acts={live} tip={asVideo ? words.asVideoOnTip : words.asVideoTip}>
+            <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.asVideo} aria-pressed={asVideo} aria-disabled={!live || undefined} onClick={live ? () => onAsVideo?.(!asVideo) : undefined}>
+              <VideoIcon />
             </button>
           </Tipped>
         )}
-        {coarse && onSignOut === undefined && asPicture !== false && (
+        {coarse && onSignOut === undefined && asVideo !== false && (
           <ToolButton tip={words.keyboard} off={!live} onPress={onKeyboard}>
             <KeyboardIcon />
           </ToolButton>

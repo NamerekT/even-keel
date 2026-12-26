@@ -3,9 +3,9 @@ import type { ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { chromium, type Browser, type Frame, type Locator, type Page } from 'playwright-core'
+import { type Browser, type Frame, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ALL_FREE, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
+import { ALL_FREE, launchEngine, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
 import { Browsers, type Caller } from '../../../src/browser/host.js'
 import type { TabChannel, TabInput } from '../../../src/browser/live.js'
 import { TAB_ASSET, type MirrorBatch } from '../../../src/browser/mirror-shape.js'
@@ -110,7 +110,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       },
     })
     // With the scroll bars a person's browser on a computer draws.
-    browser = await chromium.launch({ executablePath: engine!, args: ['--no-sandbox'], ignoreDefaultArgs: ['--hide-scrollbars'] })
+    browser = await launchEngine(engine!, { ignoreDefaultArgs: ['--hide-scrollbars'] })
   }, 60_000)
   afterAll(async () => {
     await browser?.close()

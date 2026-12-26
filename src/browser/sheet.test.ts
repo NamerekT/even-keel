@@ -1,6 +1,6 @@
-import { chromium, type Browser } from 'playwright-core'
+import type { Browser } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { testEngine } from './engine.fixture.js'
+import { launchEngine, testEngine } from './engine.fixture.js'
 import { drawSheets, roomFor, SHEET_SIDE, sheetsOf, type Cell } from './sheet.js'
 
 const cell = (width: number, height: number, caption = ['one']): Cell => ({ caption, picture: undefined, part: { x: 0, y: 0, width, height } })
@@ -42,7 +42,7 @@ const engine = testEngine()
 
 describe.skipIf(engine === undefined)('drawSheets', () => {
   let browser: Browser
-  beforeAll(async () => void (browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })))
+  beforeAll(async () => void (browser = await launchEngine(engine!)))
   afterAll(() => browser?.close())
 
   it('draws a caption as text, and closes its context', async () => {

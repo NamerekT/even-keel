@@ -84,7 +84,7 @@ export class Launcher {
    * goes without. One that ran out of time was not refused: another try would only double the wait, and one that came up
    * would leave the browser without its sandbox.
    */
-  async launch(project: string, { profile, executable, downloadsPath }: { profile: string; executable: string; downloadsPath: string }, clock: StartClock): Promise<BrowserContext> {
+  async launch(project: string, { profile, executable, downloadsPath, flags = [] }: { profile: string; executable: string; downloadsPath: string; flags?: string[] }, clock: StartClock): Promise<BrowserContext> {
     // Loaded only here: most installs never open a page.
     const open: LaunchContext = this.deps.open ?? (await import('playwright-core').then(({ chromium }) => chromium.launchPersistentContext.bind(chromium)))
     const attempt = async (chromiumSandbox: boolean) => {
@@ -95,6 +95,7 @@ export class Launcher {
           executablePath: executable,
           headless: true,
           chromiumSandbox,
+          args: flags,
           // The library's own default is the whole environment, credentials included.
           env: definedOnly(this.deps.env()),
           handleSIGINT: false,

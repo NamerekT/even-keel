@@ -41,6 +41,7 @@ const BROWSER_SHARED: Record<string, string> = {
   askRisky: 'browserAskRisky',
   askSend: 'browserAskSend',
   askFiles: 'browserAskFiles',
+  video: 'browserVideo',
   risky: 'browserRisky',
 }
 

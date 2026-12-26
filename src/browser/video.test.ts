@@ -1,0 +1,148 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Browser, Page } from 'playwright-core'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
+import { Browsers, type Caller } from './host.js'
+import type { TabFrame, TabSink, TabVideo } from './live.js'
+import type { Cast } from './mirror-shape.js'
+
+const engine = testEngine()
+const ONE: Caller = { project: 'p1', task: 'ABC-1' }
+const PAGE = `<title>Video</title><style>body{margin:0;height:4000px;background:rgb(200,0,0)}</style><button id="b" onclick="document.body.style.background='rgb(0,0,200)'">b</button><i id="i" style="position:absolute;top:300px;height:20px;width:20px">i</i>`
+const MOVING = '<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
+const FILM: Cast = { picture: true, mirror: false, video: { density: 2, alone: true } }
+
+/** What a viewer's browser makes of the pieces: the size of the last picture and the colour of its middle. */
+async function seen(viewer: Page, pieces: TabVideo[]): Promise<{ size: number[]; colour: string }> {
+  return viewer.evaluate(async (given) => {
+    let last: VideoFrame | undefined
+    const decoder = new VideoDecoder({ output: (frame) => (last?.close(), (last = frame)), error: (error) => { throw error } })
+    let codec = ''
+    for (const [at, { key, codec: next, body }] of given.entries()) {
+      if (next !== codec) decoder.configure({ codec: (codec = next), optimizeForLatency: true })
+      decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: at, data: Uint8Array.from(atob(body), (each) => each.charCodeAt(0)) }))
+    }
+    await decoder.flush()
+    const canvas = new OffscreenCanvas(1, 1)
+    const context = canvas.getContext('2d')!
+    context.drawImage(last!, last!.displayWidth / 2, last!.displayHeight / 2, 1, 1, 0, 0, 1, 1)
+    const [red, , blue] = context.getImageData(0, 0, 1, 1).data
+    return { size: [last!.displayWidth, last!.displayHeight], colour: red! > 150 && blue! < 60 ? 'red' : blue! > 150 && red! < 60 ? 'blue' : `${red},${blue}` }
+  }, pieces.map(({ key, codec, body }) => ({ key, codec, body: Buffer.from(body).toString('base64') })))
+}
+
+describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60_000 }, () => {
+  let local: Site
+  let other: Browser
+  let viewer: Page
+  let dir: string
+  let browsers: Browsers
+
+  beforeAll(async () => {
+    local = await site({ '/': PAGE, '/moving': MOVING })
+    other = await launchEngine(engine!)
+    viewer = await other.newPage()
+    await viewer.goto(`${local.origin}/`)
+  }, 60_000)
+  afterAll(() => Promise.all([local.close(), other.close()]))
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'even-keel-video-'))
+    browsers = new Browsers({
+      ...ALL_FREE,
+      dir,
+      env: () => process.env,
+      live: () => new Set(['ABC-1']),
+      log: () => {},
+      onChange: () => {},
+      engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
+    })
+  })
+  afterEach(async () => {
+    await browsers.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
+
+  const watch = async (path: string, over: Partial<TabSink> = {}) => {
+    await browsers.open(ONE, 'main', `${local.origin}${path}`)
+    const pieces: TabVideo[] = []
+    const frames: TabFrame[] = []
+    const over_: string[] = []
+    const sink: TabSink = {
+      frame: async (frame) => void frames.push(frame),
+      video: async (piece) => void (piece === null ? over_.push('over') : pieces.push(piece)),
+      files: () => {}, page: () => {}, place: () => {}, ended: () => {}, ...over,
+    }
+    const channel = await browsers.watch(ONE, 'main', sink, FILM)
+    return { channel, pieces, frames, over: over_ }
+  }
+  const quiet = async (pieces: unknown[]) => {
+    for (let before = -1; before !== pieces.length; ) {
+      before = pieces.length
+      await new Promise((resolve) => setTimeout(resolve, 900))
+    }
+  }
+
+  it('begins with a key piece at the density of the viewer, sharp once the page stands still', async () => {
+    const { channel, pieces, over } = await watch('/')
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    await quiet(pieces)
+    expect(over).toEqual([])
+    expect(pieces[0]).toMatchObject({ key: true, info: { width: 1280, height: 800, scale: 1 } })
+    expect(await seen(viewer, pieces)).toEqual({ size: [2560, 1600], colour: 'red' })
+    channel.close()
+  })
+
+  it('sends nothing of a still page, wakes at its first change, and gives a newcomer the page whole', async () => {
+    const { channel, pieces, frames } = await watch('/')
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    await quiet(pieces)
+    const [before, pictures] = [pieces.length, frames.length]
+    channel.input([{ kind: 'mouse', type: 'down', x: 8, y: 8, clicks: 1 }, { kind: 'mouse', type: 'up', x: 8, y: 8, clicks: 1 }])
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(before), 5_000)
+    await quiet(pieces)
+    expect((await seen(viewer, pieces)).colour).toBe('blue')
+    const at = pieces.length
+    channel.key!()
+    await vi.waitFor(() => expect(pieces[at]?.key).toBe(true), 5_000)
+    expect((await seen(viewer, pieces.slice(at))).colour).toBe('blue')
+    expect(frames.length).toBe(pictures)
+    channel.close()
+  })
+
+  it('takes the new size of the page, and goes on after a picture of a part', async () => {
+    const { channel, pieces } = await watch('/')
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    channel.input([{ kind: 'size', width: 701, height: 900 }])
+    await vi.waitFor(() => expect(pieces.at(-1)!.info).toMatchObject({ width: 701, height: 900 }), 10_000)
+    await quiet(pieces)
+    expect(await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).toEqual({ size: [1402, 1800], colour: 'red' })
+    await browsers.shot(ONE, 'main', { on: '#i' })
+    const after = pieces.length
+    channel.input([{ kind: 'mouse', type: 'down', x: 8, y: 8, clicks: 1 }, { kind: 'mouse', type: 'up', x: 8, y: 8, clicks: 1 }])
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(after), 5_000)
+    await quiet(pieces)
+    expect((await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).colour).toBe('blue')
+    channel.close()
+  })
+
+  it('makes no more pieces than the way takes', async () => {
+    let on = 0
+    let most = 0
+    const taken: TabVideo[] = []
+    const { channel } = await watch('/moving', {
+      video: async (piece) => {
+        if (piece === null) return
+        taken.push(piece)
+        most = Math.max(most, ++on)
+        await new Promise((resolve) => setTimeout(resolve, 400 * on))
+        on--
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 5_000))
+    expect(taken.length).toBeGreaterThan(3)
+    expect(most).toBeLessThanOrEqual(4)
+    channel.close()
+  })
+})
