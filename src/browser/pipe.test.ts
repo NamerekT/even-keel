@@ -1,6 +1,5 @@
-import { chromium } from 'playwright-core'
 import { describe, expect, it, vi } from 'vitest'
-import { testEngine } from './engine.fixture.js'
+import { launchEngine, testEngine } from './engine.fixture.js'
 import { guardPipe, MessageFilter } from './pipe.js'
 
 const LIMITS = { kept: 20, message: 1_000 }
@@ -53,7 +52,7 @@ it('counts each message on its own', () => {
 const engine = testEngine()
 
 it.skipIf(engine === undefined)('keeps nothing of what a page writes to its console', { timeout: 30_000 }, async () => {
-  const context = await chromium.launchPersistentContext('', { executablePath: engine!, chromiumSandbox: false })
+  const context = (await launchEngine(engine!)).contexts()[0]!
   try {
     const tooLong = vi.fn()
     guardPipe(context, tooLong, 1_000_000)

@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chromium, type Browser, type BrowserContext } from 'playwright-core'
+import type { Browser, BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { site, testEngine, type Site } from './engine.fixture.js'
+import { launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Hidden } from './hidden.js'
 import { at, finish, HOLD, record, RELEASE, type Seen } from './motion-page.js'
 import { stepsOf } from './steps.js'
@@ -51,7 +51,7 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
 
   beforeAll(async () => {
     local = await site(PAGES)
-    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+    browser = await launchEngine(engine!)
   })
   afterAll(async () => {
     await browser?.close()

@@ -1,8 +1,9 @@
-import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
+import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput, type TabVideo } from '../../../src/browser/live.js'
 import type { MirrorHead } from '../../../src/browser/mirror-shape.js'
 import type { PickedPlace } from '../../../src/browser/place.js'
 import { notice, NoticeError, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { answerFailure, noAnswer, reach } from './answer.js'
+import { showsVideo } from './videoScreen.js'
 
 const FIRST_RETRY_MS = 500
 const MAX_RETRY_MS = 10_000
@@ -12,6 +13,9 @@ const POST_MS = 10_000
 /** How long the files a person chose wait for the tab to be live again. */
 const LIVE_MS = 20_000
 const LIVE_POLL_MS = 100
+/** So many losses of the video in so short a time: this browser does not decode it, and gets pictures. */
+const MOST_LOSSES = 3
+const LOSSES_MS = 30_000
 
 /**
  * `lost` — it broke off and connects again by itself; `hidden` — nobody looks, the stream is closed; `over` — only
@@ -37,6 +41,11 @@ export interface TabWatchOptions {
    * its markup does not hold. The next one is sent once this is drawn. `null` — the page cannot be mirrored.
    */
   onMirror?: (mirror: TabMirror | null) => void | Promise<void>
+  /**
+   * Asks for the page as video where this browser shows one, and `onFrame` then gets only what comes in its stead. Every
+   * piece in its order; resolves once it is shown, throws when the video is lost and goes on from a key piece.
+   */
+  onVideo?: (piece: TabVideo) => void | Promise<void>
   /** The choice of files the page waits for and the files it gave: whole, once the tab is live and at every change. */
   onFiles: (files: FilesState) => void
   /** The address, the title, who drives the tab: whole, as `onFiles`. */
@@ -47,6 +56,8 @@ export interface TabWatchOptions {
   /** The page's theme, which the tab's site is shown in (BTN-2441); `TabWatch.theme` tells of a switch. */
   dark?: boolean
   send?: typeof fetch
+  /** Whether this browser shows video. */
+  films?: () => Promise<boolean>
 }
 
 export interface TabWatch {
@@ -69,6 +80,11 @@ interface Line {
   assets: string
   queue: TabInput[]
   posting: boolean
+  /** The last piece of the video shown, and the last the hub was told of. */
+  shown: number
+  confirmed: number
+  confirming: boolean
+  losses: number[]
   /** The theme the hub was last told. */
   dark: boolean | undefined
 }
@@ -76,7 +92,7 @@ interface Line {
 const themeOf = (dark: boolean): string => (dark ? 'dark' : 'light')
 
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState, dark, send = fetch }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, onPage, onPlace, onState, dark, send = fetch, films = showsVideo }: TabWatchOptions): TabWatch {
   let line: Line | undefined
   let themed = dark
   let state: TabWatchState | undefined
@@ -86,6 +102,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
   let timer: ReturnType<typeof setTimeout> | undefined
   let silence: ReturnType<typeof setTimeout> | undefined
   let closed = false
+  let noVideo = false
 
   const tell = (next: TabWatchState) => {
     if (closed || (state?.at === next.at && next.at !== 'over')) return
@@ -173,6 +190,34 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
     if (from !== line) return
     await post(from, confirm).catch(() => lose(from))
   }
+  /** One post at a time: a confirmation stands for every piece before it. */
+  const confirm = async (from: Line) => {
+    if (from.confirming) return
+    from.confirming = true
+    try {
+      while (from === line && from.confirmed < from.shown) await post(from, { shown: (from.confirmed = from.shown) })
+    } catch {
+      lose(from)
+    } finally {
+      from.confirming = false
+    }
+  }
+  const film = async (from: Line, n: number, piece: TabVideo) => {
+    try {
+      await onVideo?.(piece)
+    } catch {
+      if (from !== line) return
+      const now = Date.now()
+      from.losses = [...from.losses.filter((at) => at > now - LOSSES_MS), now]
+      if (from.losses.length >= MOST_LOSSES) {
+        noVideo = true
+        return open()
+      }
+      void post(from, { key: true }).catch(() => lose(from))
+    }
+    from.shown = Math.max(from.shown, n)
+    void confirm(from)
+  }
   const take = (from: Line, head: RecordHead, jpeg: Uint8Array<ArrayBuffer>) => {
     if (from !== line) return
     heard(from)
@@ -186,6 +231,8 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
       tell({ at: 'live', ...(head.app === true && { app: true as const }) })
       paint(from)
       void pump(from)
+    } else if (head.n !== undefined && head.info !== undefined && head.video != null) {
+      void film(from, head.n, { ...head.video, info: head.info, body: jpeg })
     } else if (head.n !== undefined && head.info !== undefined) {
       const { n, info } = head
       void show(from, () => onFrame({ info, jpeg }), { ack: n })
@@ -205,7 +252,10 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
 
   const run = async (from: Line) => {
     try {
-      const response = await send(`/api/tab/watch?${new URLSearchParams({ session, tab, ...(onMirror !== undefined && { as: 'mirror' }), ...(from.dark !== undefined && { theme: themeOf(from.dark) }) })}`, { cache: 'no-store', signal: from.stop.signal })
+      const video = onVideo !== undefined && onMirror === undefined && !noVideo && (await films())
+      if (from !== line) return
+      const as: Record<string, string> = onMirror !== undefined ? { as: 'mirror' } : video ? { as: 'video', density: `${Math.min(Math.max(window.devicePixelRatio || 1, 1), 2)}` } : {}
+      const response = await send(`/api/tab/watch?${new URLSearchParams({ session, tab, ...as, ...(from.dark !== undefined && { theme: themeOf(from.dark) }) })}`, { cache: 'no-store', signal: from.stop.signal })
       if (!response.ok) {
         throw answerFailure('/api/tab/watch', response.status, (await response.json().catch(() => null)) as { notice?: unknown } | null)
       }
@@ -225,7 +275,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onFiles, onPage, onP
     drop()
     if (closed) return
     if (document.visibilityState === 'hidden') return tell({ at: 'hidden' })
-    line = { stop: new AbortController(), id: undefined, assets: '', queue: [], posting: false, dark: themed }
+    line = { stop: new AbortController(), id: undefined, assets: '', queue: [], posting: false, shown: 0, confirmed: 0, confirming: false, losses: [], dark: themed }
     if (state?.at !== 'lost') tell({ at: 'opening' })
     heard(line)
     void run(line)

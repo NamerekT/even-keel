@@ -3,9 +3,9 @@ import type { ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { chromium, type Browser, type Frame, type Locator, type Page } from 'playwright-core'
+import { type Browser, type Frame, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ALL_FREE, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
+import { ALL_FREE, launchEngine, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
 import { Browsers, type Caller } from '../../../src/browser/host.js'
 import type { TabChannel, TabInput } from '../../../src/browser/live.js'
 import { TAB_ASSET, type MirrorBatch } from '../../../src/browser/mirror-shape.js'
@@ -115,7 +115,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       },
     })
     // With the scroll bars a person's browser on a computer draws.
-    browser = await chromium.launch({ executablePath: engine!, args: ['--no-sandbox'], ignoreDefaultArgs: ['--hide-scrollbars'] })
+    browser = await launchEngine(engine!, { ignoreDefaultArgs: ['--hide-scrollbars'] })
   }, 60_000)
   afterAll(async () => {
     await browser?.close()
@@ -201,8 +201,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     const widths = () => inner().evaluate(`Object.fromEntries([...document.querySelectorAll('[id]'), ...document.querySelector('#host').shadowRoot.querySelectorAll('p, textarea')].map((each) => [each.id || 'shaded ' + each.localName, each.getBoundingClientRect().width]))`)
     const pageWidths = { line: 1265, pinned: 1265, boxed: 285, plain: 300, wide: 206, 'shaded p': 285 }
     await vi.waitFor(async () => expect(await widths()).toMatchObject(pageWidths), 5_000)
-    const field = (await widths() as Record<string, number>).text
-    expect(await inner().evaluate(`document.querySelector('#host').shadowRoot.querySelector('textarea').offsetWidth`)).toBe(field)
+    const { text: field, 'shaded textarea': shaded } = await widths() as Record<string, number>
+    expect(shaded).toBe(field)
 
     run(`document.documentElement.style.scrollbarGutter = 'auto'; document.querySelector('#text').cols = 40; document.querySelector('#room').append(document.querySelector('#boxed').parentElement)`)
     await vi.waitFor(async () => expect(await widths()).toMatchObject({ line: 1280, pinned: 1280, boxed: 285, 'shaded p': 285 }), 5_000)

@@ -204,6 +204,8 @@ export type TabLine =
   | { kind: 'input'; input: readonly TabInput[] }
   /** What the viewers of the tab want now (BTN-2369). */
   | { kind: 'cast'; cast: Cast }
+  /** The next piece of the tab's video is a key one (BTN-2480). */
+  | { kind: 'key' }
   /** What the page shows by this address, answered by a record's `asset` of this id. */
   | { kind: 'asset'; id: string; url: string }
   | ({ kind: 'upload'; id: string } & FileUpload)

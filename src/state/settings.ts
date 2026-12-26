@@ -256,6 +256,8 @@ export interface SharedForm {
   browserAskRisky: boolean
   browserAskSend: boolean
   browserAskFiles: boolean
+  /** The tabs of the sessions' browser are shown as video, not as a mirror (BTN-2480); off by default. */
+  browserVideo: boolean
   cacheTtl: CacheTtl | null
   /** For every project without its own (BTN-255); `false` — no handoffs by context size. */
   contextHandoffs: boolean

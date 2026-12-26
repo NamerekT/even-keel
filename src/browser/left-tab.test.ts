@@ -111,7 +111,7 @@ describe.skipIf(engine === undefined)('a tab that goes from the machine to the d
     await seen('file', 'File')
     shown.clear()
     await machine.sweep()
-    expect(await app.open(ONE, 'file', address)).toContain('404')
+    await expect(app.open(ONE, 'file', address)).rejects.toThrow('did not open: it answered 404 with an empty page')
   })
 
   it('films a movement there', async () => {

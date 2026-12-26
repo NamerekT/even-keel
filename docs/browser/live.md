@@ -1,6 +1,6 @@
 # A session's tab live: the picture and a person's input (BTN-2208)
 
-A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or, as the way to fall back to, a stream of pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md). A tab that stands in the desktop app comes to its person elsewhere the same way, the app in the place of the machine: [`app.md`](app.md#seen-elsewhere).
+A person looks at a tab of a session's browser ([browser.md](../browser.md)) and clicks and types in it from the page of Even Keel, whatever machine the browser is on. They see the page's markup drawn by their own browser ([mirror.md](mirror.md)), or the page as [video](#the-video) (BTN-2480), and where the video does not work, a stream of JPEG pictures. This is the way of both and of the input, and who drives the tab; the tab on the page is in [`live-tab.md`](../web/session-panel/live-tab.md). A tab that stands in the desktop app comes to its person elsewhere the same way, the app in the place of the machine: [`app.md`](app.md#seen-elsewhere).
 
 ## Why a way of its own
 
@@ -12,24 +12,74 @@ The link's events and commands are numbered and kept until they are confirmed, i
 | --- | --- | --- |
 | browser → machine, `watchPage` (`src/browser/watch.ts`) | `Page.startScreencast` in a CDP session of its own, JPEG at quality 60 | `Input.*` one after another |
 | machine → hub, `carryTabs` (`src/link/tab-line.ts`) over `httpsTabs` (`pinned-tabs.ts`), `TabDoor` (`tab-door.ts`, `tab-server.ts`) | one post a frame to `/link/tab/frame`, over one connection kept open; the answer asks for the next | events of the answer to the machine's `/link/tab` |
-| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…`, `&as=mirror` for the mirror | `POST /api/tab/input` with `{watch, ack?, drawn?, input?}` |
+| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…`, `&as=mirror` for the mirror, `&as=video&density=…` for the video | `POST /api/tab/input` with `{watch, ack?, drawn?, shown?, key?, input?}` |
+
+The video has a way of its own on the first two legs: [below](#the-video).
+
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.
 - **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
-- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the JPEG, 4 bytes each, then both. The head is `{watch, assets}` first on the page's leg (`assets` is the key of [the mirror's pictures and styles](mirror.md#pictures-styles-and-fonts)), `{n, info}` with a picture, `{n, mirror}` with a batch of the mirror and `{mirror: null}` when the page cannot be mirrored, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice, and `{asset}` with a picture, a style or a font the hub asked for.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the bytes, 4 bytes each, then both. The head is `{watch, assets}` first on the page's leg (`assets` is the key of [the mirror's pictures and styles](mirror.md#pictures-styles-and-fonts)), `{n, info}` with a picture, `{n, info, video}` with a piece of the video and `{video: null}` when there is none any more, `{n, mirror}` with a batch of the mirror and `{mirror: null}` when the page cannot be mirrored, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice, and `{asset}` with a picture, a style or a font the hub asked for.
 - **The input and its check** are in `src/browser/tab-input.ts`, the shape of the page's state in `page-shape.ts`, apart from the records: the desktop app takes them for [its own tabs](../desktop/tabs.md) and must not bring in the notices. The rest of the code imports both through `live.ts`.
-- **What the viewers want** goes the other way: `cast` tells the machine whether pictures, the mirror or both are looked at, and `asset` asks for one of the page's files, which comes over connections of its own, so that a large picture holds up no press.
+- **What the viewers want** goes the other way: `cast` tells the machine whether pictures, the video, the mirror or several of them are looked at, `key` asks for a key piece of the video, and `asset` asks for one of the page's files, which comes over connections of its own, so that a large picture holds up no press.
 - **A person's files** go beside the frames: `POST /api/tab/file` and `/api/tab/files` to the hub, `/link/tab/file` to a machine elsewhere, which fetches the bytes over a connection of its own once the channel told it of the file ([files.md](files.md)). They are lost with the channel, never sent again.
 
-## One frame on the way
+## One picture on the way
 
-Each leg has one unconfirmed frame at most, and keeps only the newest of those that came meanwhile: memory does not grow, and a slow viewer sees the present, not a queue.
+Each leg has one unconfirmed picture at most, and keeps only the newest of those that came meanwhile: memory does not grow, and a slow viewer sees the present, not a queue.
 
 - The browser is confirmed at once: Chromium drops frames past a few unconfirmed ones, the last too.
 - The page confirms a frame with `ack` once it has drawn it (`onFrame` resolved). The hub takes the next one from the machine when some viewer took this one, or after `FRAME_WAIT_MS` (100 ms).
 - A viewer that confirms nothing for `ACK_MS` (20 s) is let go.
 
 A batch of the mirror goes the same way with `drawn` in the place of `ack`, but none of them is left out ([mirror.md](mirror.md#the-way-of-a-page)).
+
+## The video
+
+BTN-2480. The browser captures its own tab and encodes it: H.264, at the density of the viewer's screen, 2 at most. A screencast would give the page's own size however dense the screen, and up to ten times the traffic.
+
+| Part | Where |
+| --- | --- |
+| the hidden page that captures and encodes | `capture-page.ts`, an extension written into the profile at the start (`captureFlags`), its own page `capture.html` |
+| that page's life and its captures | `Capture` (`capture.ts`): opened for the first video, closed 10 s after the last |
+| the video of one watched tab | `Video` (`video.ts`), begun by `WatchedPage.filmed` (`watch.ts`) |
+| how many pieces may be on the way | `Pace` (`pace.ts`) |
+| the way to the hub | up to 6 posts at once, put back in order by their numbers (`TabDoor.video`) |
+| the viewers | `TabWatches.video`: each has a `Pace` of its own |
+| the page | `showsVideo`, `VideoScreen` (`web/src/live/videoScreen.ts`): `VideoDecoder` into a canvas |
+
+- **The tab is chosen by its CDP target**, not by its title, which a site may change: the extension asks `chrome.debugger.getTargets` for the tab and `chrome.tabCapture` for its stream. No site sees the extension, and its page is no tab of the session: neither the agent nor the list of tabs has it.
+- **Two viewers get one video**, at the higher of their densities. One who wants pictures gets them beside it.
+- **A page to its edges.** As the capture of a tab behind another one begins, Chromium lays the tab out at the window's size again, though the page keeps the size it was given; the video would be the window's, with black around it. So each capture says it has begun (`opened`), `Emulation.setVisibleSize` gives the tab its size back, and only then its frames go.
+
+### Several pieces on the way
+
+A piece needs the one before it, so none can be left out once encoded. A slow way gets fewer frames instead: a frame is encoded only once there is room for it, and what the page showed meanwhile is never made.
+
+- **`Pace`** allows 3 pieces at first and 12 at most. It gives more room while they arrive in the way's own time, the shortest of the last 60 answers, and less once they come 150 ms later than that. Such a way counts as slow for 3 s, and the page moves at the plain density meanwhile.
+- **A piece is confirmed** by `shown`, the number of the last one the page has drawn, and with it all before. The hub answers the machine once some viewer took the piece, or after 1 s.
+- **A key piece** is the whole page. A newcomer begins with one, and so does a viewer who fell more than 15 pieces behind or whose decoder failed (`key` of `POST /api/tab/input`). They are at least 1 s apart, one for all the viewers.
+- **A weak machine**: where a piece at the full density takes over 18 ms to encode, the page moves at the plain one for 30 s. Once it stops, the last frame goes again, whole and sharp.
+
+### A page that stands still
+
+450 ms after the last frame the capture is turned off, and nothing is encoded. A watchman stays: a screencast of 64 pixels at quality 10, whose first frame says how the page stands and any later one that it moves. It wakes the video. A viewer's `key` gets the last frame again without waking anything.
+
+**A person's input wakes it before the page changes**, and it stays awake for 5 s after the last one (`HAND_MS`). Woken by the change alone, a click showed after 280 ms at the plain density and 420 at the double one, instead of the 80 and 120 below.
+
+- **A capture that is off gives black frames**, and one may come after it is on again: such a one is left out until the first that is not black.
+- **What changed during the sleep may bring no frame.** No frame in 80 ms after a wake begins the capture anew, for that always gives one. The first frame may be lost on a busy machine too: that is waited for 1 s.
+- **While a picture of a part is taken** ([places.md](places.md#the-picture-of-a-part-and-the-stream)) the video is held: the tab shows that part at another size.
+
+### Pictures in its place
+
+The JPEG stream goes on where the video cannot:
+
+- **the viewer's browser has no `VideoDecoder` or no H.264**: a page of Even Keel opened over plain `http://` from another machine, Firefox on Android. The page then asks for pictures from the start;
+- **the capture failed**: the viewers get `{video: null}` and then pictures, and the log has `browser: a tab goes as pictures, its video failed: …`. It is not tried again until the tab is opened anew;
+- **a tab of the desktop app**, which is captured by nobody yet, and a machine older than this: they pass the wish by.
+
+Until the first piece comes a viewer sees pictures as well, so the tab is never empty.
 
 ## No viewer, no stream
 
@@ -105,3 +155,14 @@ The picture beside the mirror: [mirror.md](mirror.md#measured). The picture alon
 | a link of two processes, HTTPS on loopback | 10.6 ms | 12.2 ms | 60 frames/s | 25 Mbit/s |
 
 The moving page is a heavy case, a canvas redrawn 60 times a second with frames of 54 KB; a still page sends nothing but a pulse each 20 s. With a second viewer the machine sent 28 Mbit/s, not 50. A slower network gets fewer frames, not a delay.
+
+The video beside the pictures, 2026-12-26, Linux, i5-3470 with a chain working beside it, the whole Chromium, a page of text at 1280×800 that scrolls by itself. At the machine: neither the way to the viewer nor its drawing is in it. The cores are of all the browser's processes.
+
+| | Frames/s | Cores | Traffic | Click to frame, median: page at rest / in use |
+| --- | --- | --- | --- | --- |
+| JPEG | 26 | 1.37 | 21.4 Mbit/s | 72 / 83 ms |
+| video, density 1 | 26 | 1.34 | 0.2 Mbit/s | 80 / 69 ms |
+| video, density 2 | 29 | 1.43 | 0.2 Mbit/s | 123 / 123 ms |
+| a still page, either | 0 | 0.05 | 0 | |
+
+With the headless shell the same JPEG went at 55 frames/s on this computer: the whole Chromium draws half as many here.

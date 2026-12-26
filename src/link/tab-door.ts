@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AssetDone, FilesDone, FilesState, PageState, TabChannel, TabFrame, TabSink } from '../browser/live.js'
+import type { AssetDone, FilesDone, FilesState, PageState, TabChannel, TabFrame, TabSink, TabVideo } from '../browser/live.js'
 import type { MirrorBatch, PageAsset } from '../browser/mirror-shape.js'
 import type { PickedPlace } from '../browser/place.js'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
@@ -40,6 +40,8 @@ interface Channel {
   jobs: Map<string, Job>
   /** Those waiting for an asset, by the id asked under. */
   assets: Map<string, (asset: PageAsset | undefined) => void>
+  /** The number of the video's next piece, and those that came before their turn. */
+  video: { next: number; early: Map<number, () => void> }
   /** Lets the opening go with the reason. */
   refuse: (error: Error) => void
 }
@@ -55,7 +57,7 @@ export class TabDoor {
     const id = randomUUID()
     let timer: NodeJS.Timeout | undefined
     const refused = new Promise<never>((_, reject) => {
-      this.channels.set(id, { machine, name, sink, stream: undefined, jobs: new Map(), assets: new Map(), refuse: reject })
+      this.channels.set(id, { machine, name, sink, stream: undefined, jobs: new Map(), assets: new Map(), video: { next: 1, early: new Map() }, refuse: reject })
       timer = setTimeout(() => reject(fail('browser.noPicture', { name })), this.openMs)
     })
     try {
@@ -78,6 +80,7 @@ export class TabDoor {
     return {
       input: (input) => this.channels.get(id)?.stream?.send({ kind: 'input', input }),
       cast: (cast) => this.channels.get(id)?.stream?.send({ kind: 'cast', cast }),
+      key: () => this.channels.get(id)?.stream?.send({ kind: 'key' }),
       asset: (url) =>
         new Promise((resolve) => {
           const channel = this.channels.get(id)
@@ -166,6 +169,28 @@ export class TabDoor {
     return this.channels.has(id)
   }
 
+  /** Piece `n` of the video, given on in its turn; resolves as `TabSink.video` does. */
+  async video(id: string, n: number, piece: TabVideo | null): Promise<boolean> {
+    const film = this.channels.get(id)?.video
+    // Sent once more, for its first answer was lost.
+    if (film !== undefined && n < film.next) return true
+    if (film !== undefined && n > film.next) {
+      await new Promise<void>((resolve) => {
+        film.early.get(n)?.()
+        film.early.set(n, resolve)
+      })
+    }
+    const channel = this.channels.get(id)
+    if (channel === undefined) return false
+    if (n < channel.video.next) return true
+    channel.video.next = n + 1
+    const taken = channel.sink.video?.(piece)
+    channel.video.early.get(n + 1)?.()
+    channel.video.early.delete(n + 1)
+    await taken
+    return this.channels.has(id)
+  }
+
   /** The machine's answer to an asset asked for; no `type` — it has none. */
   asset(id: string, { id: asked, type }: AssetDone, body: Uint8Array): boolean {
     const channel = this.channels.get(id)
@@ -199,6 +224,7 @@ export class TabDoor {
     this.channels.delete(id)
     channel?.stream?.close()
     for (const taken of channel?.assets.values() ?? []) taken(undefined)
+    for (const turn of channel?.video.early.values() ?? []) turn()
     for (const job of channel?.jobs.values() ?? []) job.reject(fail('browser.channelLost', { name: channel!.name }))
   }
 }

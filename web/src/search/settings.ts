@@ -153,6 +153,7 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('page', 'theme', () => t.shared.theme, () => t.shared.themeHint),
   entry('page', 'updatesCheck', () => t.shared.updatesCheck, () => t.shared.updatesCheckHint),
   entry('page', 'updatesNotify', () => t.shared.updatesNotify, () => t.shared.updatesNotifyHint),
+  entry('page', 'browserVideo', () => t.shared.browserVideo, () => t.shared.browserVideoHint),
   entry('page', 'attachmentLimit', () => t.shared.attachmentLimit, () => t.shared.attachmentLimitHint),
   entry('signIn', 'allowedHosts', () => t.shared.allowedHosts, () => t.shared.allowedHostsHint),
   entry('signIn', 'ownerKey', () => t.secrets.token, () => t.secrets.tokenHint),

@@ -92,7 +92,7 @@ export const sessionEn = {
   accept: 'Accept as answer',
   acceptTitle: "The session's last message goes on the task as a comment, the task moves to Done, and the chain cleans up and takes the next one. For a task with no change in the repository.",
   browserOffer: {
-    download: "Turning it on downloads Chromium to the session's machine once, about 130 MB.",
+    download: "Turning it on downloads Chromium to the session's machine once, about 200 MB.",
     turnOn: 'Turn on the browser for this project',
     site: (address: string) => `You can watch ${address} beside the chat.`,
     close: 'Do not offer this in this project again',

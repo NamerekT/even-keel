@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FilesState, FileUpload, PageState, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { FilesState, FileUpload, PageState, TabFrame, TabInput, TabSink, TabVideo } from '../browser/live.js'
 import { PICTURE, type Cast, type MirrorBatch } from '../browser/mirror-shape.js'
 import type { PickedPlace, PlaceMark } from '../browser/place.js'
 import { notice, type Notice } from '../notice/notice.js'
-import { ACK_MS, FRAME_WAIT_MS, TabWatches, type WatchedTab } from './tab-watches.js'
+import { ACK_MS, FRAME_WAIT_MS, KEY_EACH_MS, TabWatches, VIDEO_WAIT_MS, type WatchedTab } from './tab-watches.js'
 
 const frame = (name: string): TabFrame => ({ info: { width: 800, height: 600, scale: 1 }, jpeg: Buffer.from(name) })
 const down: TabInput = { kind: 'mouse', type: 'down', x: 10, y: 20, button: 'left' }
@@ -13,6 +13,7 @@ function tab(key = 'one') {
   const seen = {
     opened: 0,
     closed: 0,
+    keys: 0,
     typed: [] as TabInput[],
     given: [] as Array<FileUpload & { text: string }>,
     chosen: [] as string[][],
@@ -37,6 +38,7 @@ function tab(key = 'one') {
         },
         choose: async (ask, ids) => void seen.chosen.push([ask, ...ids]),
         cast: (next) => void seen.casts.push(next),
+        key: () => void seen.keys++,
         asset: async (url) => ({ type: 'image/png', body: Buffer.from(url) }),
         close: () => void seen.closed++,
       }
@@ -432,5 +434,135 @@ describe('the mirror of a watched tab (BTN-2369)', () => {
     const { seen, watched } = tab()
     await watches.watch(watched, viewer(), { mirror: true, dark: true })
     expect(seen.casts).toEqual([{ picture: false, mirror: false, dark: true }, { picture: false, mirror: true, full: true, dark: true }])
+  })
+})
+
+describe('the video of a tab (BTN-2480)', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  const piece = (name: string): TabVideo => ({ info: { width: 800, height: 600, scale: 1 }, key: name.startsWith('K'), codec: 'avc1.42001f', body: Buffer.from(name) })
+  /** A page that looks at the video; `confirm` — it has shown all that came. */
+  async function film(watches: TabWatches, watched: WatchedTab, density = 2) {
+    const page = viewer()
+    const films: string[] = []
+    let last = 0
+    const leave = await watches.watch(watched, { ...page, video: (n, { body }) => ((last = n), void films.push(Buffer.from(body).toString())) }, { density })
+    const id = page.ids[0]!
+    return { ...page, films, leave, id, confirm: () => watches.take(id, undefined, { shown: last }) }
+  }
+  const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
+
+  it('is wanted at the largest density, alone while nobody looks at pictures', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    await film(watches, watched, 1)
+    const second = await film(watches, watched, 2)
+    const leave = await watches.watch(watched, viewer())
+    leave()
+    second.leave()
+    expect(seen.casts.map((cast) => cast?.video)).toEqual([{ density: 1, alone: true }, { density: 2, alone: true }, { density: 2, alone: false }, { density: 2, alone: true }, { density: 1, alone: true }])
+    expect(seen.casts.every((cast) => cast?.picture)).toBe(true)
+  })
+
+  it('gives a second viewer the video from a key piece', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const first = await film(watches, watched)
+    await seen.sink!.video!(piece('K1'))
+    first.confirm()
+    const second = await film(watches, watched)
+    await wait()
+    expect(seen.keys).toBe(1)
+    for (const name of ['d2', 'K3', 'd4']) await seen.sink!.video!(piece(name))
+    expect(first.films).toEqual(['K1', 'd2', 'K3', 'd4'])
+    expect(second.films).toEqual(['K3', 'd4'])
+  })
+
+  it('gathers no delay for a slow viewer: it leaves pieces out and goes on from a key one, and the fast one has them all', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const [fast, slow] = [await film(watches, watched), await film(watches, watched)]
+    const names = Array.from({ length: 40 }, (_, at) => (at === 0 ? 'K0' : `d${at}`))
+    for (const name of names) {
+      await seen.sink!.video!(piece(name))
+      fast.confirm()
+      await wait(30)
+    }
+    expect(fast.films).toEqual(names)
+    expect(slow.films).toEqual(names.slice(0, 3))
+    expect(seen.keys).toBe(0)
+    slow.confirm()
+    await wait(KEY_EACH_MS)
+    expect(seen.keys).toBe(1)
+    await seen.sink!.video!(piece('d40'))
+    await seen.sink!.video!(piece('K41'))
+    expect(slow.films.slice(3)).toEqual(['K41'])
+  })
+
+  it('takes the next piece from the source once a viewer has the one before, and in a while without it', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await film(watches, watched)
+    let taken = 0
+    for (const name of ['K1', 'd2', 'd3', 'd4', 'd5']) void seen.sink!.video!(piece(name)).then(() => taken++)
+    await wait()
+    expect([page.films.length, taken]).toEqual([3, 3])
+    page.confirm()
+    await wait()
+    expect([page.films.length, taken]).toEqual([5, 5])
+    void seen.sink!.video!(piece('d6')).then(() => taken++)
+    for (const name of ['d7', 'd8', 'd9']) void seen.sink!.video!(piece(name)).then(() => taken++)
+    const before = taken
+    await wait(VIDEO_WAIT_MS)
+    expect(before).toBeLessThan(9)
+    expect(taken).toBe(9)
+  })
+
+  it('asks for a key piece at most once a second for a page that lost the video', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await film(watches, watched)
+    await seen.sink!.video!(piece('K1'))
+    for (let each = 0; each < 5; each++) {
+      watches.take(page.id, undefined, { key: true })
+      await wait(100)
+    }
+    expect(seen.keys).toBe(1)
+    await wait(KEY_EACH_MS)
+    expect(seen.keys).toBe(2)
+    await seen.sink!.video!(piece('d2'))
+    await seen.sink!.video!(piece('K3'))
+    expect(page.films).toEqual(['K1', 'K3'])
+  })
+
+  it('sends pictures to a viewer of the video only while there is none', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await film(watches, watched)
+    await seen.sink!.frame(frame('a'))
+    watches.take(page.id, undefined, { ack: page.numbers[0]! })
+    await seen.sink!.video!(piece('K1'))
+    void seen.sink!.frame(frame('b'))
+    await wait()
+    expect(page.got).toEqual(['a'])
+    await seen.sink!.video!(null)
+    await seen.sink!.frame(frame('c'))
+    expect(page.got).toEqual(['a', 'c'])
+    page.leave()
+    expect(seen.closed).toBe(1)
+  })
+
+  it('ends for a page that confirms nothing', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const page = await film(watches, watched)
+    await seen.sink!.video!(piece('K1'))
+    page.confirm()
+    await wait(ACK_MS)
+    expect(page.ends).toEqual([])
+    await seen.sink!.video!(piece('d2'))
+    await wait(ACK_MS)
+    expect(page.ends).toMatchObject([{ code: 'browser.channelLost' }])
   })
 })

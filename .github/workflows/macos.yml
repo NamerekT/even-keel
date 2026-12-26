@@ -78,7 +78,7 @@ jobs:
 
       # The browser's tests run on the real engine (docs/browser.md, "Tests").
       - if: steps.changes.outputs.code == 'true'
-        run: npx playwright-core install chromium-headless-shell
+        run: npx playwright-core install chromium --no-shell
 
       # The unit tests' timeouts are doubled too, with the same one retry of a timeout: the Intel runner timed out a
       # different test on each of three attempts (2026-11-30). The night takes the files in random order, a new one each

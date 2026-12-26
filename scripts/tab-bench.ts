@@ -47,7 +47,7 @@ const dir = resolve('.temp/tab-bench')
 const folder = join(dir, 'session')
 mkdirSync(folder, { recursive: true })
 const engine = testEngine()
-if (engine === undefined) throw new Error('no headless shell: npx playwright install chromium-headless-shell')
+if (engine === undefined) throw new Error('no Chromium: npx playwright-core install chromium --no-shell')
 
 const browsers = new Browsers({
   ...ALL_FREE,

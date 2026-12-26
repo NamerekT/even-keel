@@ -28,7 +28,10 @@ The list of the opened page is 3,459 characters of it, against 12,122 of the tre
 
 ## The engine
 
-- `playwright-core` is a dependency of the build; it brings no browser. `BrowserEngine` (`engine.ts`) downloads Chromium's headless shell of the library's own build into `state/browser/engine/` with the library's installer: about 130 MB to fetch, 280 MB on the disk. An update of the library that wants another build downloads it anew.
+- `playwright-core` is a dependency of the build; it brings no browser. `BrowserEngine` (`engine.ts`) downloads the whole Chromium of the library's own build (`install chromium --no-shell`) into `state/browser/engine/` with the library's installer: about 200 MB to fetch, 400 MB on the disk. An update of the library that wants another build downloads it anew. It runs in the new headless mode: no window, but the same browser as one with a window.
+- **Not the headless shell**, which took 270 MB and was the engine before BTN-2480: it cannot capture a tab, and the video of a live tab is a capture ([browser/live.md](browser/live.md#the-video)). A machine that had the shell gets the new engine by the same check, and its folder `chromium_headless_shell-*` is removed once the new one is there. The profile goes on: a cookie and `localStorage` written by the shell were there in the whole Chromium (Linux, 2026-12-25).
+- **The start is slower** by 0.2 s: 250–290 ms against 70–110 ms on an empty profile (i5-3470, Linux, 4 runs each).
+- **The blank password of Windows.** The whole Chromium tries once a profile whether the user's password is blank, which is a failed logon, and a few of them lock the account. `settleOsPassword` (`local-state.ts`) writes into the profile's `Local State` before each start that it was tried already.
 - **When.** The check of a project's packages (`projectPackages`, `CheckInput.browser`) asks for the engine once the package is on in a project, in the background; a call that comes first asks too and waits up to 40 s. A failure is tried again every 10 minutes by the check, and at once by a call or a person's press (`POST /api/tab/engine`). The hub's own machine downloads it as well, also when only another machine runs the project's sessions.
 - **What keeps it** is a notice, `browser.installing`, `browser.offline`, `browser.installFailed` or `browser.noLibraries` with the library and the command to run. The page shows it in the package's row of the project (`PackageProblem` of the kind `browser`): a lamp on the folded row, the reason and the command to copy inside, a muted note while it downloads; the shared catalog shows nothing of it, a machine's problem being the project's. It never holds the chain and makes no entry in the event log. The session that calls a tool gets the same in words.
 - **A machine elsewhere** sends the hub only the problems that hold a chain (`heldPackages`), so its browser's problem does not show on the hub's page; its sessions are told.
@@ -36,7 +39,7 @@ The list of the opened page is 3,459 characters of it, against 12,122 of the tre
 
 ### Docker
 
-The image carries the libraries of Chromium and two fonts, which a container cannot add by itself; the engine is downloaded into the state folder in the volume, so an install without the package stays without its 280 MB and an update of the image does not lose it. A container usually refuses Chromium's sandbox (below).
+The image carries the libraries of Chromium and two fonts, which a container cannot add by itself; the engine is downloaded into the state folder in the volume, so an install without the package stays without its 400 MB and an update of the image does not lose it. A container usually refuses Chromium's sandbox (below).
 
 Seen on 2026-12-22 in an image of this build, as its user `node`: the engine downloaded and a form filled ([verified/packages.md](verified/packages.md)).
 
@@ -98,6 +101,6 @@ Playwright has no public way to its pipe, so `guardPipe` reaches it through the 
 
 ## Tests
 
-`src/browser/*.test.ts` run on the real headless shell and a local page (`engine.fixture.ts`): `npx playwright-core install chromium-headless-shell` once. A workstation without it skips them, CI has to have it. Do not raise `playwright-core` alone: it and `playwright` drive one build of the engine.
+`src/browser/*.test.ts` run on the real Chromium and a local page (`engine.fixture.ts`): `npx playwright-core install chromium --no-shell` once. `npm run shot` stays on the headless shell. A workstation without it skips them, CI has to have it. Do not raise `playwright-core` alone: it and `playwright` drive one build of the engine.
 
 They run on GitHub's Macs too, which draw slowly and without a GPU (BTN-2292). Do not expect a number of missed frames or a movement's start unless the test itself holds the frame; to see a slow page here, send `Emulation.setCPUThrottlingRate` (20–60) to the tab. A shortcut is `ControlOrMeta+…`: Chromium on a Mac takes Cmd, and `Control+Enter` on a link opens it in the same tab.

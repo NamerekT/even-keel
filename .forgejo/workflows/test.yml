@@ -16,7 +16,7 @@ jobs:
       - uses: https://github.com/actions/checkout@v4
       - run: npm ci
       - run: npm run typecheck
-      - run: npx playwright-core install --with-deps chromium-headless-shell
+      - run: npx playwright-core install --with-deps chromium --no-shell
       - run: npm test
 
   e2e:

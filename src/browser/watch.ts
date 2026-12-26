@@ -1,11 +1,13 @@
 import type { CDPSession, Page } from 'playwright-core'
 import { notice, type Notice } from '../notice/notice.js'
+import type { Capture } from './capture.js'
 import type { Hidden } from './hidden.js'
 import { Mirror } from './mirror.js'
 import { PICTURE, type Cast, type PageAsset } from './mirror-shape.js'
 import { Held, queueInput, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
 import { shortcutOf } from './shortcut.js'
 import { isShot, onShots } from './shots.js'
+import { Video } from './video.js'
 import { within } from './wait.js'
 
 const QUALITY = 60
@@ -29,9 +31,16 @@ const DRAWN = 'new Promise((done) => requestAnimationFrame(() => requestAnimatio
 /** A page out of sight draws nothing: it is not waited for longer. */
 const DRAWN_MS = 250
 
+/** The pictures of a page whose video sleeps only tell that something moves: as small as they come. */
+const WATCHMAN = { quality: 10, maxWidth: 64, maxHeight: 64 }
+/** The watchman's first frame may hold a change already: this is enough for the video to get it too, and then it stays awake. */
+const DOZE_MS = 120
+/** The video stays awake so long after a person's last input. */
+const HAND_MS = 5_000
+
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
-type PageSink = Pick<TabSink, 'frame' | 'mirror' | 'ended'>
-type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset'>> & {
+type PageSink = Pick<TabSink, 'frame' | 'video' | 'mirror' | 'ended'>
+type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset' | 'key'>> & {
   /** The page got another size by itself. */
   resized(): void
 }
@@ -50,6 +59,8 @@ export interface WatchOptions {
   sized?: boolean
   /** The size of the page where the library does not know it: its `viewportSize()` is `null` for a page it did not size. */
   sizeOf?: () => Size | undefined
+  /** Takes the page as video (BTN-2480); without it, or where it fails, a viewer who wants one gets pictures. */
+  capture?: Capture
   /** Gives the page the theme of who looks at it (`Cast.dark`), before anything is taken of it. */
   paint?: (dark: boolean) => Promise<void>
 }
@@ -58,9 +69,9 @@ export interface WatchOptions {
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint }: WatchOptions = {}): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint, capture }: WatchOptions = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint, capture)
   try {
     await watched.start(cast)
   } catch (error) {
@@ -78,14 +89,20 @@ class WatchedPage implements PageChannel {
   private typing: Promise<void> | undefined
   private readonly held = new Held()
   private want: Cast = { picture: false, mirror: false }
-  /** Every which frame is cast now; 0 — none. */
-  private each = 0
+  /** Every which frame is cast now; 0 — none, `watchman` — only to see that the page moves. */
+  private each: number | 'watchman' = 0
+  private video: Video | undefined
+  /** `shown` — it goes, and pictures are not needed beside it; `resting` — the page stands still and the watchman is on its way; `asleep`. */
+  private film: 'none' | 'opening' | 'shown' | 'resting' | 'asleep' | 'failed' = 'none'
   private mirror: Mirror | undefined
   /** The parts move fast. */
   private busy = false
   private counted: number[] = []
   private calms: NodeJS.Timeout | undefined
   private stills: NodeJS.Timeout | undefined
+  private dozes: NodeJS.Timeout | undefined
+  private rests: NodeJS.Timeout | undefined
+  private touchedAt = 0
   private casting: Promise<void> = Promise.resolve()
   /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
   private shot = false
@@ -106,12 +123,15 @@ class WatchedPage implements PageChannel {
     private readonly sized: boolean,
     private readonly sizeOf: WatchOptions['sizeOf'],
     private readonly paint: WatchOptions['paint'],
+    private readonly capture: Capture | undefined,
   ) {
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
     this.noShots = onShots(page, (taking) => {
-      if (taking) this.shot = true
-      else void this.anew(true)
+      if (taking) {
+        this.shot = true
+        this.video?.hold(true)
+      } else void this.anew(true)
     })
   }
 
@@ -119,10 +139,12 @@ class WatchedPage implements PageChannel {
     this.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-      if (this.closed || this.shot) return
+      if (this.closed) return
+      if (this.film === 'resting' || this.film === 'asleep') this.watch()
+      if (this.shot || this.each === 'watchman') return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
       // A picture taken past `shoot` is a frame too, of its part's size: left as the last one it would stay in view.
-      const view = this.page.viewportSize() ?? this.sizeOf?.()
+      const view = this.viewed
       if (view !== undefined && (Math.abs(width - view.width) > ROUNDED || Math.abs(height - view.height) > ROUNDED)) return
       this.pace()
       void this.framed({ info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') })
@@ -130,9 +152,45 @@ class WatchedPage implements PageChannel {
     await this.recast(cast)
   }
 
+  /** A frame while the video rests: the first is how the page stands, any after it — that it moves. */
+  private watch(): void {
+    if (this.film === 'resting') {
+      this.film = 'asleep'
+      this.dozes = setTimeout(() => this.video?.sleep(), DOZE_MS)
+      return
+    }
+    this.wake()
+  }
+
+  private wake(): void {
+    clearTimeout(this.dozes)
+    this.film = 'shown'
+    this.video?.wake()
+    void this.recast(this.want).catch(() => {})
+  }
+
+  /** What a person does is about to change the page: woken by the change itself the video would show it a third of a second late. */
+  private touched(): void {
+    this.touchedAt = Date.now()
+    if (this.film === 'resting' || this.film === 'asleep') this.wake()
+  }
+
+  /** The page stands still, and its video may rest unless a hand is in the tab. */
+  private rest(): void {
+    clearTimeout(this.rests)
+    if (this.closed || this.film !== 'shown') return
+    const left = this.touchedAt + HAND_MS - Date.now()
+    if (left > 0) {
+      this.rests = setTimeout(() => this.rest(), left)
+      return
+    }
+    this.film = 'resting'
+    void this.recast(this.want).catch(() => {})
+  }
+
   private pace(): void {
     clearTimeout(this.calms)
-    if (this.want.picture || this.closed) return
+    if (this.want.picture || this.closed || this.film === 'shown') return
     const turn = (busy: boolean) => {
       this.busy = busy
       this.counted = []
@@ -168,6 +226,7 @@ class WatchedPage implements PageChannel {
       const { full, dark, ...want } = next
       this.want = want
       if (dark !== undefined) await this.paint?.(dark)
+      this.filmed()
       if (want.mirror && this.mirror === undefined) {
         const mirror = new Mirror(this.page, this.cdp, this.hidden, {
           batch: (batch) => this.sink.mirror?.(batch) ?? Promise.resolve(),
@@ -187,18 +246,88 @@ class WatchedPage implements PageChannel {
     return done
   }
 
+  key(): void {
+    this.video?.key()
+  }
+
+  private get viewed(): Size | undefined {
+    return this.page.viewportSize() ?? this.sizeOf?.()
+  }
+
+  /** Begins or ends the video as the viewers want it. One that failed is not tried again for them. */
+  private filmed(): void {
+    const { video: wish } = this.want
+    if (wish === undefined) {
+      this.video?.close()
+      this.video = undefined
+      this.film = 'none'
+      return
+    }
+    if (this.video !== undefined) return this.video.wants(wish.density)
+    const size = this.viewed
+    const { sink } = this
+    if (this.film !== 'none' || this.capture === undefined || sink.video === undefined || size === undefined) return
+    const again = () => void this.recast(this.want).catch(() => {})
+    const failed = () => {
+      if (this.video !== video || this.closed) return
+      this.video = undefined
+      this.film = 'failed'
+      void sink.video?.(null).catch(() => {})
+      again()
+    }
+    const video = new Video(this.capture, this.page, (piece) => sink.video!(piece), {
+      opened: () => this.laid(),
+      shown: () => {
+        this.film = 'shown'
+        again()
+      },
+      still: () => {
+        if (this.film === 'asleep') this.video?.sleep()
+        else this.rest()
+      },
+      failed,
+    }, size, wish.density)
+    this.video = video
+    this.film = 'opening'
+    if (isShot(this.page)) video.hold(true)
+    video.start().catch(failed)
+  }
+
+  /**
+   * A tab behind another one, the hidden page too, gets the window's size from Chromium as its capture begins: the page
+   * keeps the size it was given, but the video would show the window's, with black around it.
+   */
+  private async laid(): Promise<void> {
+    const size = this.viewed
+    if (this.closed || size === undefined || isShot(this.page)) return
+    await this.cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height })
+  }
+
+  private get wanted(): number | 'watchman' {
+    const filmed = this.film === 'shown' || this.film === 'resting' || this.film === 'asleep'
+    if (this.want.picture && !(filmed && this.want.video?.alone === true)) return 1
+    if (this.mirror?.pictures === true) return this.busy ? PARTS_EACH : 1
+    return this.film === 'resting' || this.film === 'asleep' ? 'watchman' : 0
+  }
+
   private async frames(again = false): Promise<void> {
-    const each = this.want.picture ? 1 : this.mirror?.pictures !== true ? 0 : this.busy ? PARTS_EACH : 1
+    const each = this.wanted
     if (each === this.each && !again) return
-    if (this.each > 0) await this.cdp.send('Page.stopScreencast')
+    if (this.each !== 0) await this.cdp.send('Page.stopScreencast')
     this.each = each
     // Before the start: its frame may come ahead of the answer.
     this.shot = isShot(this.page)
-    if (each > 0 && !this.closed) await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: QUALITY, everyNthFrame: each })
+    if (each === 0 || this.closed) return
+    // The browser draws at twice the density for the video: a picture is the page's own size.
+    const size = this.viewed
+    const asked = each === 'watchman' ? { ...WATCHMAN, everyNthFrame: 1 } : { quality: QUALITY, everyNthFrame: each, ...(size !== undefined && { maxWidth: size.width, maxHeight: size.height }) }
+    await this.cdp.send('Page.startScreencast', { format: 'jpeg', ...asked })
   }
 
   /** After a picture was taken Chromium may send no frame of a new size, nor of a change, and the last one stays: a stream begun anew sends one at once. */
   private async resize(size: { width: number; height: number }): Promise<void> {
+    // The video of the size before would show the new page squeezed.
+    this.video?.hold(true)
     if (!this.sized) await this.page.setViewportSize(size)
     await this.anew()
   }
@@ -212,15 +341,29 @@ class WatchedPage implements PageChannel {
     if (this.closed) return this.casting
     const begin = async () => {
       // Until the page has drawn itself whole again, a stream begins with the picture of the part.
-      if (drawn && this.each > 0) await within(this.page.evaluate(DRAWN).catch(() => {}), DRAWN_MS)
+      if (drawn && (this.each !== 0 || this.video !== undefined)) await within(this.page.evaluate(DRAWN).catch(() => {}), DRAWN_MS)
+      this.refilm()
       await this.frames(true)
     }
     this.casting = this.casting.then(begin).catch(() => {})
     return this.casting
   }
 
+  /** The video goes on after a picture of a part or at another size of the page. */
+  private refilm(): void {
+    const size = this.viewed
+    if (this.video === undefined || isShot(this.page)) return
+    clearTimeout(this.dozes)
+    if (this.film === 'resting' || this.film === 'asleep') this.film = 'shown'
+    // The capture may have begun during the picture.
+    void this.laid().catch(() => {})
+    if (size !== undefined) this.video.resize(size)
+    this.video.hold(false)
+  }
+
   input(batch: readonly TabInput[]): void {
     if (this.closed) return
+    this.touched()
     for (const input of batch) queueInput(this.queue, input)
     if (this.queue.length > MAX_QUEUE) return this.end(notice('browser.stuck', { name: this.name }))
     this.typing ??= this.type().finally(() => (this.typing = undefined))
@@ -231,9 +374,12 @@ class WatchedPage implements PageChannel {
     this.closed = true
     clearTimeout(this.calms)
     clearTimeout(this.stills)
+    clearTimeout(this.dozes)
+    clearTimeout(this.rests)
     this.newest = undefined
     this.queue.length = 0
     this.noShots()
+    this.video?.close()
     this.page.off('close', this.onClose)
     this.page.off('crash', this.onCrash)
     void this.letGo()
@@ -249,7 +395,7 @@ class WatchedPage implements PageChannel {
   private async letGo(): Promise<void> {
     try {
       await this.casting
-      if (this.each > 0) await this.cdp.send('Page.stopScreencast')
+      if (this.each !== 0) await this.cdp.send('Page.stopScreencast')
       await this.mirror?.stop()
       await this.typing
       for (const input of this.held.release()) await this.dispatch(input)

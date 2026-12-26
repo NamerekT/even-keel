@@ -50,7 +50,7 @@ They go through the session's machine, for a dev server on its `localhost` is cl
 
 A canvas, a video, WebGL and a frame of another site have no markup the recorder could read. While one of them is in view (`pictures`), the machine casts the page as before and names in each frame where these parts are (`FrameInfo.boxes`); the mirror cuts them out and lays them over their elements. A viewer of the mirror gets no other frames.
 
-**A captcha is not shown at all**, such as the check of a human on npm: it stands in a closed shadow root, which no script reads into, so the machine does not know of it either. **Show as a picture** is for it.
+**A captcha is not shown at all**, such as the check of a human on npm: it stands in a closed shadow root, which no script reads into, so the machine does not know of it either. **Show as video** is for it.
 
 While the parts move fast (10 frames in half a second), every fourth frame of the page is taken. Not always: of a page that stands still Chromium would then send none, and of one that stopped not its last.
 
@@ -89,7 +89,7 @@ Only the last one is slower than the picture. Opening a page costs about 100 KB 
 ## Seeing it and testing it
 
 - `scripts/tab-bench.ts` with `dev:fake` and `?panel=real` ([live-tab.md](../web/session-panel/live-tab.md#seeing-it)). The bench passes the check of rights by: a new route has to be tried in `needs.test.ts` as well.
-- `src/browser/mirror.test.ts` runs the recorder in the real headless shell, `web/src/mirror/frame.test.ts` the built frame in it: no script of the page runs, a press reaches the same element after the page has moved. The legs: `tab-watches.test.ts`, `tab-carrier.test.ts`, `server-tab.test.ts`, and the scenario `elsewhere-tabs`.
+- `src/browser/mirror.test.ts` runs the recorder in the real Chromium, `web/src/mirror/frame.test.ts` the built frame in it: no script of the page runs, a press reaches the same element after the page has moved. The legs: `tab-watches.test.ts`, `tab-carrier.test.ts`, `server-tab.test.ts`, and the scenario `elsewhere-tabs`.
 - Playwright's `addInitScript` and `exposeFunction` in a page that holds the mirror make `evaluate` in the inner frame never return: use a host page and a script of its own, as `frame.test.ts` does.
 - `npm run mirror-check` after a change of the recorder or the drawing: it finds what the mirror lost or drew elsewhere, the next section.
 

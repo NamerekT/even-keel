@@ -1,0 +1,278 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** The public half of a key nobody kept: it alone gives the extension its id. */
+const KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmlU69I5yDLB3E8igH/Kd7lnwSUYfKaTJZ/mN1ILs94Q3gdqfO0Rir0V88xR5C+LmUdK9HXH6CavvTYbON3ElENpcOXFGZn5zTuP840JtQs9ixAlLysx7RrWZvNztQPK62aYKAzdKCNlFXewVpKO0F3/klyXYZe9eCIyAXfjeumnx7zmOeIjitokeNhVUDRl6P4lFMcF/d2OzZvRuybkGyJPXdyCUosyYbHEvXNFn6PlzvoKtFLCnHYpJUtaC9LKJFY2+HC0W7XFKjb0L8ffme95tjBozppAfioqKJ/34EtPxaoNZPWPdtU52Ntgj/Dkot171mNJLIG6tIPpB/amE0QIDAQAB'
+export const CAPTURE_ID = 'nfbmccabodilflokefijjipkecglihfa'
+export const CAPTURE_URL = `chrome-extension://${CAPTURE_ID}/capture.html`
+/** What the page calls with each thing it has to tell: the id of the capture, a JSON head, a line break, the bytes in base64. */
+export const TOLD = 'evenKeelTold'
+
+/**
+ * Writes the extension that may capture a tab and gives the flags a browser needs for it. No site sees the extension: it
+ * opens nothing of its own to them. The scale is the surface's alone: a page and a picture of it keep the density they had.
+ */
+export function captureFlags(dir: string): string[] {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Even Keel', version: '1', key: KEY, permissions: ['tabCapture', 'debugger'] }))
+  writeFileSync(join(dir, 'capture.html'), '<!doctype html><meta charset="utf-8"><title>Even Keel</title>')
+  return [`--load-extension=${dir}`, `--disable-extensions-except=${dir}`, `--allowlisted-extension-id=${CAPTURE_ID}`, '--force-device-scale-factor=2']
+}
+
+/** The tab to capture: a CDP target of this browser, or the id Electron gave for its view. */
+export type CaptureSource = { target: string } | { stream: string }
+
+export interface CaptureSize {
+  /** The page's visible part, CSS pixels. */
+  width: number
+  height: number
+  /** Pixels of the video to one of the page, 2 at most. */
+  density: number
+}
+
+/** What the page tells of one capture. */
+export type Told =
+  /** The capture number `at` of the tab goes, and waits for `laid` of that number. */
+  | { is: 'opened'; at: number }
+  | { is: 'frame'; n: number; key: boolean; codec: string; width: number; height: number }
+  /** Nothing has moved for a while, and the last frame went out sharp: it may sleep. */
+  | { is: 'still' }
+  | { is: 'failed'; why: string }
+
+/**
+ * The hidden page (BTN-2480, `docs/browser/live.md`), as text for the reason of `in-page.ts`. It captures tabs of its
+ * browser and encodes them; `evenKeelCapture` is what `Capture` calls. H.264 as Annex B: a key frame brings its own
+ * parameters, so a viewer may begin at any.
+ */
+export const CAPTURE = `(() => {
+  const FPS = 30
+  /** An encoder slower than this at the full density gets the plain one while the page moves, ms a frame. */
+  const HEAVY_MS = 18
+  const HEAVY_FOR_MS = 30000
+  /** So long without a new frame is a page that stopped, and then the last frame goes once more, whole and sharp. */
+  const STOPPED_MS = 150
+  const STOPPED_SLOW_MS = 600
+  const SLEEP_MS = 300
+  const AWAKE_MS = 80
+  const FIRST_MS = 1000
+  /** A tab given its size anew draws itself in this long; the frame before that is of the window's size. */
+  const LAID_MS = 60
+  const MOST_PIXELS = 9400000
+  const all = new Map()
+  const tell = (id, head, body) => ${TOLD}(id + ' ' + JSON.stringify(head) + '\\n' + (body || ''))
+  const codecOf = (width, height) => {
+    const blocks = Math.ceil(width / 16) * Math.ceil(height / 16)
+    return 'avc1.4200' + (blocks <= 3600 ? '1f' : blocks <= 8704 ? '2a' : '33')
+  }
+  const even = (value) => Math.max(2, Math.round(value / 2) * 2)
+  const sizeAt = (size, density) => ({ width: even(size.width * density), height: even(size.height * density) })
+  const configOf = ({ width, height }) => {
+    const codec = codecOf(width, height)
+    return { codec, width, height, framerate: FPS, latencyMode: 'realtime', contentHint: 'text', bitrate: Math.round(Math.min(10e6, Math.max(1.5e6, width * height * (width * height > 1500000 ? 2 : 4)))), avc: { format: 'annexb' } }
+  }
+  const streamOf = async (source, { width, height }) => {
+    let id = source.stream
+    if (id === undefined) {
+      const found = (await chrome.debugger.getTargets()).find((each) => each.id === source.target)
+      if (!found || found.tabId === undefined) throw new Error('the tab to capture is gone')
+      id = await chrome.tabCapture.getMediaStreamId({ targetTabId: found.tabId })
+    }
+    return navigator.mediaDevices.getUserMedia({ video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, maxWidth: width, maxHeight: height, maxFrameRate: FPS } } })
+  }
+  const small = new OffscreenCanvas(16, 16).getContext('2d', { willReadFrequently: true })
+  const isBlack = (frame) => {
+    small.drawImage(frame, 0, 0, 16, 16)
+    return small.getImageData(0, 0, 16, 16).data.every((value, at) => at % 4 === 3 || value === 0)
+  }
+
+  class Captured {
+    constructor(id, source) {
+      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, beginning: 0, opened: 0, laying: false, over: false, turn: Promise.resolve() })
+    }
+
+    /** Captures the tab at this size from now on. The capture before goes first: a tab gives one at a time. */
+    begin(size) {
+      clearTimeout(this.wakes)
+      this.asked = size
+      this.beginning++
+      this.turn = this.turn.then(() => this.open(size)).catch((error) => this.fail(error)).then(() => void this.beginning--)
+      return this.turn
+    }
+    async open(asked) {
+      if (this.over || asked !== this.asked) return
+      const most = Math.sqrt(MOST_PIXELS / (asked.width * asked.height))
+      const size = { ...asked, density: Math.min(asked.density, 2, most) }
+      if (size.density > 1 && !(await VideoEncoder.isConfigSupported(configOf(sizeAt(size, size.density)))).supported) size.density = 1
+      clearTimeout(this.stops)
+      this.sharpen = this.still = false
+      this.track?.stop()
+      this.track = undefined
+      this.drop('raw')
+      this.drop('last')
+      const stream = await streamOf(this.source, sizeAt(size, size.density))
+      const track = stream.getVideoTracks()[0]
+      if (this.over) return track.stop()
+      this.track = track
+      this.size = size
+      this.doubted = false
+      this.laying = true
+      tell(this.id, { is: 'opened', at: ++this.opened })
+      track.enabled = !this.held
+      // The first frame of a page that stands still comes once, and on a busy machine it may be lost.
+      if (!this.held) this.wakes = setTimeout(() => this.begin(this.asked), FIRST_MS)
+      void this.read(track, new MediaStreamTrackProcessor({ track }).readable.getReader())
+    }
+    laid(at) {
+      setTimeout(() => {
+        if (at !== this.opened) return
+        this.laying = false
+        this.push()
+      }, LAID_MS)
+    }
+    async read(track, reader) {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (this.track !== track || this.over) return void value?.close()
+        if (done) return this.fail(new Error('the capture ended'))
+        // A track that is off gives black frames in the place of the tab's, and one may come after it is on again.
+        if (!track.enabled || (this.doubted && isBlack(value))) {
+          value.close()
+          continue
+        }
+        this.doubted = false
+        clearTimeout(this.wakes)
+        this.drop('raw')
+        this.raw = value
+        this.moves()
+        this.push()
+      }
+    }
+
+    moves() {
+      this.sharpen = this.still = false
+      clearTimeout(this.stops)
+      this.stops = setTimeout(() => {
+        this.sharpen = true
+        this.push()
+        this.rest()
+      }, this.slow ? STOPPED_SLOW_MS : STOPPED_MS)
+    }
+    rest() {
+      clearTimeout(this.stops)
+      this.stops = setTimeout(() => {
+        if (this.sharpen || this.encoding > 0 || this.raw) return this.rest()
+        this.still = true
+        tell(this.id, { is: 'still' })
+      }, SLEEP_MS)
+    }
+
+    push() {
+      if (this.over || this.laying || this.encoding > 0 || this.n >= this.limit) return
+      const again = this.raw === undefined
+      const frame = this.raw ?? (this.sharpen || this.wantsKey ? this.last : undefined)
+      if (frame === undefined) return
+      const plain = this.size.density > 1 && !this.sharpen && !again && (this.slow || performance.now() < this.heavyUntil)
+      const to = sizeAt(this.size, plain ? 1 : this.size.density)
+      if (again) this.sharpen = false
+      if (this.encoder === undefined || this.encoder.state === 'closed') this.make()
+      if (this.to?.width !== to.width || this.to?.height !== to.height) {
+        this.to = to
+        this.encoder.configure(configOf(to))
+        this.wantsKey = true
+      }
+      const [key, at, full] = [this.wantsKey, performance.now(), !plain]
+      const copy = new VideoFrame(frame, { timestamp: Math.round(at * 1000) })
+      if (!again) {
+        this.drop('last')
+        this.last = frame
+        this.raw = undefined
+      }
+      this.wantsKey = false
+      this.encoding++
+      this.now = { key, at, full, codec: codecOf(to.width, to.height), width: this.size.width, height: this.size.height }
+      this.encoder.encode(copy, { keyFrame: key })
+      copy.close()
+    }
+    make() {
+      this.to = undefined
+      this.encoder = new VideoEncoder({ output: (chunk) => this.made(chunk), error: (error) => this.fail(error) })
+    }
+    made(chunk) {
+      const { at, full, codec, width, height } = this.now
+      this.encoding = 0
+      const key = chunk.type === 'key'
+      if (full && !key) {
+        this.average += (performance.now() - at - this.average) * 0.2
+        if (this.average > HEAVY_MS) {
+          this.heavyUntil = performance.now() + HEAVY_FOR_MS
+          this.average = 0
+        }
+      }
+      const bytes = new Uint8Array(chunk.byteLength)
+      chunk.copyTo(bytes)
+      tell(this.id, { is: 'frame', n: ++this.n, key, codec, width, height }, bytes.toBase64())
+      this.push()
+    }
+
+    grant(limit, slow) {
+      this.limit = limit
+      this.slow = slow
+      this.push()
+    }
+    key() {
+      this.wantsKey = true
+      this.push()
+    }
+    /** Nothing is taken off the tab, and it costs nothing, until \`wake\`. */
+    sleep() {
+      // A frame that came since it was told still is to be followed by another word of it.
+      if (!this.still || this.held) return
+      clearTimeout(this.wakes)
+      this.track.enabled = false
+    }
+    wake() {
+      if (!this.track || this.held) return
+      this.doubted ||= !this.track.enabled
+      this.track.enabled = true
+      // What changed while nothing was taken may bring no frame: a capture begun anew always gives one.
+      clearTimeout(this.wakes)
+      if (this.beginning === 0) this.wakes = setTimeout(() => this.begin(this.asked), AWAKE_MS)
+    }
+    /** A picture is taken of a part of the page: what the tab shows meanwhile is not the page. */
+    hold(on) {
+      this.held = on
+      if (!on) return this.wake()
+      clearTimeout(this.wakes)
+      if (this.track) this.track.enabled = false
+    }
+
+    drop(what) {
+      this[what]?.close()
+      this[what] = undefined
+    }
+    fail(error) {
+      if (this.over) return
+      this.end()
+      tell(this.id, { is: 'failed', why: String(error?.message ?? error) })
+    }
+    end() {
+      this.over = true
+      all.delete(this.id)
+      clearTimeout(this.stops)
+      clearTimeout(this.wakes)
+      this.track?.stop()
+      this.drop('raw')
+      this.drop('last')
+      if (this.encoder && this.encoder.state !== 'closed') this.encoder.close()
+    }
+  }
+
+  globalThis.evenKeelCapture = (id, what, ...given) => {
+    if (what === 'start') {
+      const captured = new Captured(id, given[0])
+      all.set(id, captured)
+      return void captured.begin(given[1])
+    }
+    all.get(id)?.[what](...given)
+  }
+})()`

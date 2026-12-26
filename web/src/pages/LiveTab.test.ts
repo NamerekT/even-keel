@@ -278,12 +278,13 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
 describe('the page drawn from its markup (BTN-2369)', () => {
   const mirror = { head: { doc: 'd1', full: true, width: 800, height: 600, dark: true }, body: new Uint8Array([1]), assets: 'key' }
   const frame = () => find<HTMLIFrameElement>('iframe.live-picture__mirror')
-  const asPicture = () => button('Show as a picture')
-  // The choice outlives the panel, so each test has a tab of its own.
-  const own = (ref: string): ChatTab => ({ ...TAB, ref })
+  const asVideo = () => button('Show as video')
+  // The choice outlives the panel, so each test has a site of its own.
+  let site = ''
+  const own = (name: string): ChatTab => ((site = `https://${name}.example.com/`), { ...TAB, url: site })
   const mirrored = async () => {
     await does(() => last().options.onState({ at: 'live' }))
-    await does(() => last().options.onPage({ ...PAGE, selection: 'some text' }))
+    await does(() => last().options.onPage({ ...PAGE, url: site, selection: 'some text' }))
     // Drawn once the frame says so, which here it never does.
     await does(() => void last().options.onMirror!(mirror))
     for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
@@ -297,30 +298,30 @@ describe('the page drawn from its markup (BTN-2369)', () => {
   })
   afterEach(() => void (settings().enableIframePageLoading = false))
 
-  it('stands in a frame of its own; a picture is asked for by the button, and the page again by the same one', async () => {
+  it('stands in a frame of its own; video is asked for by the button, and the page again by the same one', async () => {
     await show(own('one'))
     await mirrored()
     expect(frame()?.getAttribute('src')).toMatch(/^data:text\/html/)
     expect(find('canvas')).toBeNull()
-    expect(asPicture()?.getAttribute('aria-pressed')).toBe('false')
+    expect(asVideo()?.getAttribute('aria-pressed')).toBe('false')
     // The person's own browser copies the text.
     expect(button('Copy the selected text')).toBeUndefined()
-    await press('Show as a picture')
+    await press('Show as video')
     expect(watches).toHaveLength(2)
     expect(watches[0]!.close).toHaveBeenCalled()
     expect(last().options.onMirror).toBeUndefined()
-    await live()
+    await live({ url: site })
     expect(frame()).toBeNull()
     expect(find('canvas')).not.toBeNull()
-    expect(asPicture()?.getAttribute('aria-pressed')).toBe('true')
-    await press('Show as a picture')
+    expect(asVideo()?.getAttribute('aria-pressed')).toBe('true')
+    await press('Show as video')
     expect(last().options.onMirror).toBeDefined()
   })
 
-  it('stays a picture where the person chose it, when the tab is opened again', async () => {
+  it('stays video on the site the person chose it for, in every tab, and on that one alone', async () => {
     await show(own('two'))
     await mirrored()
-    await press('Show as a picture')
+    await press('Show as video')
     await act(async () => root.render(null))
     await show(own('two'))
     expect(last().options.onMirror).toBeUndefined()
@@ -329,17 +330,30 @@ describe('the page drawn from its markup (BTN-2369)', () => {
     expect(last().options.onMirror).toBeDefined()
   })
 
+  it('follows the general setting, which the choice for a site goes before, and goes over with the tab to another site (BTN-2480)', async () => {
+    snapshot = { state: { config: { shared: { browserVideo: true }, projects: {} }, taskSessions: {} }, link: 'live' }
+    await show(own('five'))
+    expect(last().options.onMirror).toBeUndefined()
+    await live({ url: site })
+    await press('Show as video')
+    expect(last().options.onMirror).toBeDefined()
+    await does(() => last().options.onPage({ ...PAGE, url: 'https://six.example.com/' }))
+    expect(last().options.onMirror).toBeUndefined()
+    await does(() => last().options.onPage({ ...PAGE, url: site }))
+    expect(last().options.onMirror).toBeDefined()
+  })
+
   it.each([
     ['the page cannot be mirrored', () => last().options.onMirror!(null)],
     ['the frame does not start', () => vi.advanceTimersByTime(10_000)],
-  ])('is a picture when %s, and the button brings the page back', async (_, breaks) => {
+  ])('is video when %s, and the button brings the page back', async (_, breaks) => {
     await show(own('four'))
     await mirrored()
     await does(breaks)
     expect(last().options.onMirror).toBeUndefined()
-    await live()
-    expect(asPicture()?.getAttribute('aria-pressed')).toBe('true')
-    await press('Show as a picture')
+    await live({ url: site })
+    expect(asVideo()?.getAttribute('aria-pressed')).toBe('true')
+    await press('Show as video')
     expect(last().options.onMirror).toBeDefined()
   })
 })

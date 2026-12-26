@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium, type Browser, type Page } from 'playwright-core'
+import type { Browser, Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUIET_MS } from './drive.js'
-import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
+import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { PagePicker, PageState, TabChannel, TabInput } from './live.js'
 import { Picker } from './picker.js'
@@ -161,7 +161,7 @@ describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', () => 
   const list = () => page.evaluate(`({ open: colour.matches(':open'), focused: document.activeElement === colour, style: colour.getAttribute('style'), value: colour.value, said })`)
 
   beforeAll(async () => {
-    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+    browser = await launchEngine(engine!)
   })
   afterAll(() => browser?.close())
   beforeEach(async () => {
@@ -235,7 +235,7 @@ late.addEventListener('input',()=>setTimeout(()=>{found.innerHTML='<option value
     local = await site({ '/': CITIES, '/around': `<style>body{margin:0}</style><input id="mine" list="own" style="position:absolute;top:500px;left:20px"><datalist id="own"><option>Mine</datalist><iframe src="${other.origin.replace('127.0.0.1', 'localhost')}/" style="position:absolute;left:50px;top:40px;width:500px;height:400px;border:0"></iframe>` })
     const close = local.close
     local.close = async () => void (await Promise.all([close(), other.close()]))
-    browser = await chromium.launch({ executablePath: engine!, chromiumSandbox: false })
+    browser = await launchEngine(engine!)
   })
   afterAll(async () => {
     await browser?.close()

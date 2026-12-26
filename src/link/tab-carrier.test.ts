@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BIG, BIG_LIMIT, bytes, grown, hashOf } from '../browser/files.fixture.js'
-import type { FilesState, PageState, TabChannel, TabFrame, TabInput, TabSink } from '../browser/live.js'
+import type { FilesState, PageState, TabChannel, TabFrame, TabInput, TabSink, TabVideo } from '../browser/live.js'
 import type { Cast, MirrorBatch } from '../browser/mirror-shape.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
 import { createCertificate } from './cert.js'
@@ -63,7 +63,7 @@ async function bench(openMs?: number) {
 
 /** The machine's tab: what was typed, whether it is closed, and the sink of its frames; `upload` — how it takes a file. */
 function machineTab(upload: TabChannel['upload'] = async () => 'f1') {
-  const seen = { typed: [] as TabInput[], casts: [] as Cast[], closed: 0, sink: undefined as TabSink | undefined, chosen: [] as unknown[] }
+  const seen = { typed: [] as TabInput[], keys: 0, casts: [] as Cast[], closed: 0, sink: undefined as TabSink | undefined, chosen: [] as unknown[] }
   return {
     seen,
     watch: async (sink: TabSink): Promise<TabChannel> => {
@@ -71,6 +71,7 @@ function machineTab(upload: TabChannel['upload'] = async () => 'f1') {
       return {
         input: (batch) => void seen.typed.push(...batch),
         cast: (next) => void seen.casts.push(next),
+        key: () => void seen.keys++,
         asset: async (url) => {
           if (url === 'broken') throw new Error('no answer')
           return url === 'none' ? undefined : { type: 'image/png', body: Buffer.from(url) }
@@ -162,6 +163,32 @@ describe('a watched tab over HTTPS', () => {
     expect(given.map((asset) => asset && [asset.type, Buffer.from(asset.body).toString()])).toEqual([['image/png', 'a.png'], undefined, undefined, ['image/png', 'b.png']])
     channel.close()
     expect(await channel.asset!('a.png')).toBeUndefined()
+  })
+
+  it('carries the pieces of the video in their order, several on their way at once, and asks for a key one (BTN-2480)', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    const pieces: string[] = []
+    const taken: Array<() => void> = []
+    const video = (piece: TabVideo | null) => {
+      pieces.push(piece === null ? 'over' : `${Buffer.from(piece.body).toString()} ${piece.key} ${piece.codec} ${piece.info.width}`)
+      return new Promise<void>((resolve) => void taken.push(resolve))
+    }
+    const channel = await tabs.open(machine, 'main', { ...page.sink, video }, (id) => httpsTabs(token)(id, tab.watch))
+    const piece = (body: string): TabVideo => ({ info: { width: 800, height: 600, scale: 1 }, key: body === 'a', codec: 'avc1.42001f', body: Buffer.from(body) })
+    let done = 0
+    // The first is the longest on its way.
+    const long = 'a'.repeat(3_000_000)
+    for (const body of [long, 'b', 'c']) void tab.seen.sink!.video!({ ...piece(body), key: body === long }).then(() => done++)
+    void tab.seen.sink!.video!(null).then(() => done++)
+    await until(() => pieces.length === 4, 'the pieces')
+    expect(pieces.map((each) => each.replace(/^a+/, 'a'))).toEqual(['a true avc1.42001f 800', 'b false avc1.42001f 800', 'c false avc1.42001f 800', 'over'])
+    expect(done).toBe(0)
+    for (const take of taken) take()
+    await until(() => done === 4, 'the pieces taken')
+    channel.key!()
+    await until(() => tab.seen.keys === 1, 'the key asked for')
+    channel.close()
   })
 
   it('tells the hub why the tab is over', async () => {

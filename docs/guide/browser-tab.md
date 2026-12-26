@@ -24,7 +24,7 @@ There are two uses for it:
 
 The browser is off until you turn it on, for each project by itself: the project's settings → **Sessions** → **Project packages**, the switch of `browser`. For one chat alone it is among [the chat's packages](project-chats.md). When a session starts a site on `localhost` or gives you a link to one, its chat offers the same switch over the message field, once a project; ✕ there means it is not offered again. [The panel beside the chat](chat-panel.md) has the switch too, in the place of the address.
 
-Even Keel then downloads Chromium, about 130 MB, to the machine the session runs on. With [several machines](hub-machine.md) each one gets its own, once. The computer or phone you look from needs nothing.
+Even Keel then downloads Chromium, about 200 MB, to the machine the session runs on. With [several machines](hub-machine.md) each one gets its own, once. The computer or phone you look from needs nothing.
 
 A session already running gets the browser at once or with your next message ([the chat window](chat.md#the-chat-window)).
 
@@ -41,7 +41,11 @@ The page runs in the browser on the session's machine, not in yours. So `localho
 
 Over the page are its address, back, forward, reload and **Open in your browser**. That last button is grey for a `localhost` address your own browser cannot reach: point at it to read why. Use the button for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
 
-The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as a picture** over it: you then get a live picture of the page. The same button brings the page back.
+The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
+
+To see every site as video from the start, choose **Video** in **Settings** → **Interface** → **Show tabs as**. A choice made at a tab goes before it.
+
+Video needs a page of Even Keel opened over `https://`, or on the machine itself. Over plain `http://` from another device, and in a browser that shows no such video, you get pictures one after another instead: less sharp, and more to download.
 
 The page is as wide as the panel. Drag the panel's edge, and the page takes the new size once you let go, so a narrow panel shows how it looks on a phone.
 
@@ -78,7 +82,7 @@ These questions stop a session that a page has talked into something, not every 
 
 Click the page, and the keyboard goes to it: a blue frame shows it. Every key then belongs to the page, Escape too, and the hotkeys of Even Keel rest. **Shift+Escape** takes the keyboard back.
 
-Paste with Ctrl+V or Cmd+V. To copy, select text on the page and press Ctrl+C or Cmd+C. A right click opens your own browser's menu, where you can copy a text or a link's address. When the page is shown as a picture, there is a copy button over it while something is selected.
+Paste with Ctrl+V or Cmd+V. To copy, select text on the page and press Ctrl+C or Cmd+C. A right click opens your own browser's menu, where you can copy a text or a link's address. When the page is shown as video, there is a copy button over it while something is selected.
 
 A drop-down list opens at its field, as on any page. For a date, a time or a colour a card opens over the page: pick the value there and press **Choose**. While such a list or card is open the session waits for you, up to a minute.
 
@@ -123,7 +127,7 @@ Where the session's machine has no browser, Even Keel shows the file closed off 
 
 There is nothing to install on the phone: the browser runs on the session's machine, and the phone only draws the page.
 
-The button in the chat's head changes between the chat and the panel. A tap presses and a swipe scrolls the page. Tap a field, and the phone's keyboard comes up. Hold a finger on a text to select it. When the page is shown as a picture, the keyboard does not come up by itself: press the keyboard button over the page.
+The button in the chat's head changes between the chat and the panel. A tap presses and a swipe scrolls the page. Tap a field, and the phone's keyboard comes up. Hold a finger on a text to select it. When the page is shown as video, the keyboard does not come up by itself: press the keyboard button over the page.
 
 **Element** and **Area** work with a finger too, one place at a time: the chat comes back with the place as a quote in the reply box and its picture among the files. Write your remark under it.
 
@@ -131,7 +135,7 @@ The button in the chat's head changes between the chat and the panel. A tap pres
 
 The tab says what is wrong and has the button for it:
 
-- **There is no browser on the machine yet**: **Install the browser** downloads it, about 130 MB; the tab then opens by itself. If the download failed, or Linux lacks a library, the tab says so and what to do.
+- **There is no browser on the machine yet**: **Install the browser** downloads it, about 200 MB; the tab then opens by itself. If the download failed, or Linux lacks a library, the tab says so and what to do.
 - **The tab is closed** or its page crashed: **Open again** opens it where it was.
 - **The machine is offline** or runs an older version of Even Keel: bring it back or update it, then press **Retry**.
 - **The connection broke off**: the page stays as it was, faded, and the tab connects again by itself.
