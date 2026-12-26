@@ -55,6 +55,8 @@ export class Drawn {
   private stands: Caret | undefined
   private stood = true
   private settling: ReturnType<typeof setTimeout> | undefined
+  /** Events are being applied: some of what they tell of is not built yet. */
+  private applying = false
   /** What the library noted of each document told of: another note each time it writes the document. */
   private readonly notes = new WeakSet<object>()
   /** The dialogs the event at hand tells open, and whether they are modal. */
@@ -108,14 +110,19 @@ export class Drawn {
     }
     const had = document.hasFocus()
     let documents = full
-    for (const event of events) {
-      try {
-        this.rewrite(event)
-        documents = this.take(event) || documents
-      } catch (error) {
-        if (event.type === FULL) throw error
-        console.debug('even keel: the mirror', error)
+    this.applying = true
+    try {
+      for (const event of events) {
+        try {
+          this.rewrite(event)
+          documents = this.take(event) || documents
+        } catch (error) {
+          if (event.type === FULL) throw error
+          console.debug('even keel: the mirror', error)
+        }
       }
+    } finally {
+      this.applying = false
     }
     if (!this.stood && this.stands !== undefined) this.caret(this.stands)
     this.stood = true
@@ -405,6 +412,8 @@ export class Drawn {
 
   /** Brings the page to where it says it is, now and once the person's own scroll, typing and press are over. */
   settle(): void {
+    // Writing a document anew closes the old one, whose `load` comes at once: the places of what is not built yet would be dropped.
+    if (this.applying) return
     clearTimeout(this.settling)
     this.settling = undefined
     const now = performance.now()
