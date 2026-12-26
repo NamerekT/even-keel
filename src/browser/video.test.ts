@@ -117,6 +117,16 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     channel.close()
   })
 
+  it('is awake once a hand is in the tab, before the page changes', async () => {
+    const { channel, pieces } = await watch('/')
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    await quiet(pieces)
+    const before = pieces.length
+    channel.input([{ kind: 'mouse', type: 'move', x: 200, y: 200 }])
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(before), 5_000)
+    channel.close()
+  })
+
   it('takes the new size of the page, and goes on after a picture of a part', async () => {
     const { channel, pieces } = await watch('/')
     await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)

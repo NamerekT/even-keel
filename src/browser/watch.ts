@@ -35,6 +35,8 @@ const DRAWN_MS = 250
 const WATCHMAN = { quality: 10, maxWidth: 64, maxHeight: 64 }
 /** The watchman's first frame may hold a change already: this is enough for the video to get it too, and then it stays awake. */
 const DOZE_MS = 120
+/** The video stays awake so long after a person's last input. */
+const HAND_MS = 5_000
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'video' | 'mirror' | 'ended'>
@@ -99,6 +101,8 @@ class WatchedPage implements PageChannel {
   private calms: NodeJS.Timeout | undefined
   private stills: NodeJS.Timeout | undefined
   private dozes: NodeJS.Timeout | undefined
+  private rests: NodeJS.Timeout | undefined
+  private touchedAt = 0
   private casting: Promise<void> = Promise.resolve()
   /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
   private shot = false
@@ -155,9 +159,32 @@ class WatchedPage implements PageChannel {
       this.dozes = setTimeout(() => this.video?.sleep(), DOZE_MS)
       return
     }
+    this.wake()
+  }
+
+  private wake(): void {
     clearTimeout(this.dozes)
     this.film = 'shown'
     this.video?.wake()
+    void this.recast(this.want).catch(() => {})
+  }
+
+  /** What a person does is about to change the page: woken by the change itself the video would show it a third of a second late. */
+  private touched(): void {
+    this.touchedAt = Date.now()
+    if (this.film === 'resting' || this.film === 'asleep') this.wake()
+  }
+
+  /** The page stands still, and its video may rest unless a hand is in the tab. */
+  private rest(): void {
+    clearTimeout(this.rests)
+    if (this.closed || this.film !== 'shown') return
+    const left = this.touchedAt + HAND_MS - Date.now()
+    if (left > 0) {
+      this.rests = setTimeout(() => this.rest(), left)
+      return
+    }
+    this.film = 'resting'
     void this.recast(this.want).catch(() => {})
   }
 
@@ -255,9 +282,8 @@ class WatchedPage implements PageChannel {
         again()
       },
       still: () => {
-        if (this.film === 'asleep') return this.video?.sleep()
-        this.film = 'resting'
-        again()
+        if (this.film === 'asleep') this.video?.sleep()
+        else this.rest()
       },
       failed,
     }, size, wish.density)
@@ -337,6 +363,7 @@ class WatchedPage implements PageChannel {
 
   input(batch: readonly TabInput[]): void {
     if (this.closed) return
+    this.touched()
     for (const input of batch) queueInput(this.queue, input)
     if (this.queue.length > MAX_QUEUE) return this.end(notice('browser.stuck', { name: this.name }))
     this.typing ??= this.type().finally(() => (this.typing = undefined))
@@ -348,6 +375,7 @@ class WatchedPage implements PageChannel {
     clearTimeout(this.calms)
     clearTimeout(this.stills)
     clearTimeout(this.dozes)
+    clearTimeout(this.rests)
     this.newest = undefined
     this.queue.length = 0
     this.noShots()
