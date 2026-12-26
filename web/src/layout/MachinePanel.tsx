@@ -166,6 +166,7 @@ export function CardLine({ view, now }: { view: MachineState; now: Date }) {
     </>
   )
   if (view.lamp === 'working' && view.task !== undefined) return <span className="machine-card__line">{key(view.task)}</span>
+  if (view.lamp === 'free' && view.reason === 'git') return <span className="machine-card__line">{t.machinePanel.git}</span>
   if (view.lamp === 'free')
     return <span className="machine-card__line">{view.task === undefined ? t.machinePanel.idle : <>{t.machinePanel.next} {key(view.task)}</>}</span>
   if (view.lamp === 'limit') return <span className="machine-card__line">{t.machinePanel.limit(formatMoment(view.until!, now))}</span>

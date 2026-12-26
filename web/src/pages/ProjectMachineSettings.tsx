@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
+import { useMachineFilter } from '../layout/MachineFilter.js'
+import { hasProject } from '../machineView.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
@@ -37,6 +39,8 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
   const other = pool?.others.filter((each) => each.id === card.id) ?? []
   const held = card.projects.find((each) => each.project === project && each.packagesBlocked)
   const blocked = held !== undefined
+  const { cards } = useMachineFilter()
+  const commits = state !== null && hasProject(state, cards, card)
   const job = state?.jobs?.find((each) => each.kind === 'machine' && each.project === project)
   const done = job?.done === true
   // A finished connection put the machine into the pool: read it again.
@@ -92,7 +96,7 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
                         {card.gitEmail && <WholeText text={card.gitEmail} className="pool__author-email" />}
                       </div>
                     ) : (
-                      <span className="chip pool__chip pool__chip--warn">{view.gitUnset}</span>
+                      <span className={commits ? 'chip pool__chip pool__chip--warn' : 'pool__muted'}>{view.gitUnset}</span>
                     )
                   }
                 >

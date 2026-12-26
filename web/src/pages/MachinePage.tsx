@@ -7,6 +7,7 @@ import { say, t } from '../i18n/index.js'
 import { checkText } from '../layout/MachineJoined.js'
 import { useNow } from '../layout/useNow.js'
 import { useMachineFilter, usePaintMachineStrip } from '../layout/MachineFilter.js'
+import { hasProject } from '../machineView.js'
 import { spanOf } from '../layout/MachinePanel.js'
 import { every } from '../live/background.js'
 import { useLive } from '../live/context.js'
@@ -389,6 +390,7 @@ function SettingsCard({ page, reload, show }: { page: MachinePageView; reload: (
 function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: MachinePageView; now: Date; reload: () => void }) {
   const text = t.machinePage
   const about = page.about
+  const { cards } = useMachineFilter()
   if (about === null) {
     return (
       <Card title={text.report} titleId="machine-report">
@@ -400,6 +402,13 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
   const { found, lacking } = machineAgents(about, page.missing, state.account.accounts.map((entry) => entry.agent))
   // A machine older than the git name and e-mail of its report (BTN-1307) says only that both are set.
   const userOnly = about.gitUser && about.gitName === undefined && about.gitEmail === undefined
+  // No cards with one machine: every project is its own.
+  const card = cards.find((each) => each.id === page.id)
+  const commits = card === undefined ? Object.keys(state.config.projects).length > 0 : hasProject(state, cards, card)
+  const gitFact = (key: string, label: string, value: string | undefined) => {
+    const unset = value === undefined
+    return <ValueFact key={key} label={label} value={value ?? text.gitUnset} effect={unset ? text.gitUnsetTip : undefined} quiet={unset && !commits} />
+  }
   const facts = [
     <Fact key="system" label={text.system}>
       <dd>{osLabel(about.os)}</dd>
@@ -423,10 +432,7 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
       ? []
       : userOnly
         ? [<ValueFact key="git-user" label={text.gitUser} value={t.machines.gitUser} />]
-        : [
-            <ValueFact key="git-name" label={text.gitName} value={about.gitName ?? text.gitUnset} effect={about.gitName === undefined ? text.gitUnsetTip : undefined} />,
-            <ValueFact key="git-email" label={text.gitEmail} value={about.gitEmail ?? text.gitUnset} effect={about.gitEmail === undefined ? text.gitUnsetTip : undefined} />,
-          ]),
+        : [gitFact('git-name', text.gitName, about.gitName), gitFact('git-email', text.gitEmail, about.gitEmail)]),
   ].filter((fact) => fact !== false)
   // The agents fill the rest of their row: no hole is left at its end.
   const rest = 3 - (facts.length % 3)
@@ -514,11 +520,11 @@ function UpdateButton({ machine, reload }: { machine: string; reload: () => void
   )
 }
 
-/** A fact of one value, framed as a warning when something follows from it: that is the value's tip. */
-function ValueFact({ label, value, effect }: { label: string; value: string; effect?: string | undefined }) {
+/** A fact of one value, framed as a warning when something follows from it: that is the value's tip. `quiet` — nothing waits for it yet: grey, no frame. */
+function ValueFact({ label, value, effect, quiet = false }: { label: string; value: string; effect?: string | undefined; quiet?: boolean }) {
   return (
-    <Fact label={label} tone={effect === undefined ? 'ok' : 'warn'}>
-      <dd className="machine-page__value">
+    <Fact label={label} tone={effect === undefined || quiet ? 'ok' : 'warn'}>
+      <dd className={quiet ? 'machine-page__value machine-page__muted' : 'machine-page__value'}>
         {effect === undefined ? value : (
           <Tipped tip={effect} inline align="start">
             <span>{value}</span>

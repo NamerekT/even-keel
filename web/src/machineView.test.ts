@@ -49,6 +49,19 @@ describe('machineState', () => {
     expect(machineState(view, cards, card('srv', { online: false, offlineSince: 5, otherBuild: '0.3.9' }), 'ABC')).toEqual({ lamp: 'blocked', reason: 'version', version: '0.3.9' })
   })
 
+  it('holds a missing git name against a machine only when it has a project', () => {
+    const cards = [card('pc'), card('srv', { projects: [], gitUser: false })]
+    // No project of its own: nobody works there yet, on any page.
+    expect(machineState(state(), cards, cards[1]!)).toEqual({ lamp: 'free', reason: 'git' })
+    expect(machineState(state(), cards, cards[1]!, 'ABC')).toEqual({ lamp: 'free', reason: 'git' })
+    expect(machineState(state(), cards, card('srv', { gitUser: false, projects: [projectRow('ABC', false)] }))).toEqual({ lamp: 'free', reason: 'git' })
+    // A project counts whether its chain is queued or not; the own machine also has those without a pool.
+    const pooled = [card('pc'), card('srv', { gitUser: false })]
+    expect(machineState(state({ queue: [] }), pooled, pooled[1]!)).toEqual({ lamp: 'blocked', reason: 'git' })
+    const unpooled = [card('pc', { projects: [], gitUser: false })]
+    expect(machineState(state({ queue: [] }), unpooled, unpooled[0]!)).toEqual({ lamp: 'blocked', reason: 'git' })
+  })
+
   it('guesses the next task past the ones held, skipped and of a provider the machine has no account of', () => {
     const cards = [card('pc'), card('srv', { agents: ['claude', 'codex'] })]
     const view = state({ active: [lane('srv', 'ABC-1')] as never, skipped: { ABC: ['ABC-2'] } })

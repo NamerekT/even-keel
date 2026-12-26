@@ -18,7 +18,7 @@ export interface MachineState {
   task?: { id: string; title: string | null }
   /** `limit` — when the first of its accounts frees. */
   until?: string
-  /** `blocked` — why it takes no task. */
+  /** `blocked` — why it takes no task; `free` with `git` — no name or e-mail, which nothing waits for yet. */
   reason?: 'git' | 'packages' | 'version' | 'state' | 'proxy'
   /** `blocked` by `version` — Even Keel's version the machine runs. */
   version?: string
@@ -79,7 +79,7 @@ export function machineState(state: View, cards: readonly MachineCard[], card: M
   const lanes = lanesOfMachine(state, card).filter((lane) => lane.current !== null && (project === undefined || lane.project === project))
   const running = lanes[0]?.current
   if (running) return { lamp: 'working', task: { id: running.task, title: titleOf(state, lanes[0]!.project, running.task) } }
-  if (card.gitUser === false) return { lamp: 'blocked', reason: 'git' }
+  if (card.gitUser === false) return { lamp: hasProject(state, cards, card) ? 'blocked' : 'free', reason: 'git' }
   const projects = projectsOf(state, cards, card, project)
   if (project !== undefined && card.projects.some((row) => row.project === project && row.packagesBlocked)) return { lamp: 'blocked', reason: 'packages' }
   const limited = projects.map((each) => card.limitedUntil[providerOf(state, each, null)]).find((until) => until !== undefined)
@@ -91,7 +91,12 @@ export function machineState(state: View, cards: readonly MachineCard[], card: M
   return { lamp: 'free' }
 }
 
-function projectsOf(state: View, cards: readonly MachineCard[], card: MachineCard, project: string | undefined): string[] {
+/** Whether any project's pool has the machine, queued or not: without one no commit waits for it (BTN-2504). */
+export function hasProject(state: Pick<EvenKeelState, 'config'>, cards: readonly MachineCard[], card: MachineCard): boolean {
+  return Object.keys(state.config.projects).some((project) => poolOf(cards, project).some((member) => member.id === card.id))
+}
+
+function projectsOf(state: View,cards: readonly MachineCard[], card: MachineCard, project: string | undefined): string[] {
   if (project !== undefined) return [project]
   const named = [...state.chain.active.map((lane) => lane.project), ...state.chain.queue]
   return [...new Set(named)].filter((each) => poolOf(cards, each).some((member) => member.id === card.id))
