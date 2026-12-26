@@ -63,6 +63,7 @@ Most files share a worker with their neighbours ("The unit suite's speed" below)
 - **Put back what you set** on `navigator`, `window`, `document` or a prototype, in the same file. Vitest undoes `vi.stubGlobal`, `vi.stubEnv` and spies; it does not see `Object.defineProperty` or a plain assignment (BTN-2142, BTN-2281).
 - **Unmount and close** in `afterEach` what the test mounted or opened: a dialog left open is the first one the next file finds (BTN-2289).
 - **Do not count on a module's shared object being empty.** Make an instance of your own, or check without the order (BTN-2245).
+- **A constant a module reads from the browser as it loads** (`canRecord` of `useRecording.ts`) is what the first file to load it had. A test that needs another one calls `vi.resetModules()` in `vi.hoisted`, before its stubs, and again in `afterAll`.
 - **A frame loop or a timer that outlives its component is a bug of the product**, not of the test (BTN-2282). `npx vitest run --detectAsyncLeaks <file>` names it.
 
 **Red in the full run, green alone.** Look for a neighbour before blaming the load: run the suspects in one worker in a random order, and try a few seeds: some of them keep the order that passes.

@@ -282,8 +282,9 @@ class WatchedPage implements PageChannel {
         again()
       },
       still: () => {
-        if (this.film === 'asleep') this.video?.sleep()
-        else this.rest()
+        const rest = () => (this.film === 'asleep' ? this.video?.sleep() : this.rest())
+        // On a busy machine the window's size may come after `opened`: a page laid out anew gives a frame, and is still later.
+        void this.laid().then(rest, rest)
       },
       failed,
     }, size, wish.density)
