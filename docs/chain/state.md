@@ -38,6 +38,7 @@ The tracker is the source of truth for statuses; the dispatcher keeps no status 
 - the machines it gave a connection token and the commands they have not confirmed (`machines`, `machine_commands`, BTN-988), and the machine this installation itself is (`machines.own`);
 - the machines each project may run on and the machine each task went to with its launch, until its place there is cleaned up (`project_machines`, `machine_tasks`, BTN-1216);
 - the capacity of each machine elsewhere and the machine of each lane and of each launch (`machines.capacity`, `ActiveChain.machine`, `LaunchEntry.machine`, BTN-993);
+- on a paused lane, the task whose launch its machine refused (`ActiveChain.refused`, EKR-269, `docs/machines/landings.md`, "The lane that refused it");
 - the tasks moved by hand off a machine gone, with the machine left and the branch, until their next launch and cleanup (`task_moves`, BTN-1270).
 
 **Chats**

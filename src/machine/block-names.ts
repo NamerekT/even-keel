@@ -35,6 +35,15 @@ export function launchBlockAt(places: LaunchPlaces, blockOf: (machine: string) =
 }
 
 /**
+ * Whether the block says the machine cannot take the task: it has no folder of the account, or its sign-in there is gone
+ * or run out (EKR-269). A lapsed sign-in keeps a task that already launched there (`launched`): it waits for it.
+ */
+export function cannotRun(block: Notice | undefined, launched: () => boolean): boolean {
+  if (block?.code === 'machines.accountAbsent') return true
+  return (block?.code === 'account.signedOut' || block?.code === 'account.loginExpired') && !launched()
+}
+
+/**
  * A machine's launch block as the hub's chain shows it: only the hub knows the name the person gave the machine. A
  * missing checked copy on a machine elsewhere is not the hub page's to download (BTN-1516): it says whether the machine
  * is downloading it, waits for the hub's consent (`consents`, the hub's `cli.downloaded`) or failed with it.

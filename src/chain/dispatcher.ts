@@ -16,6 +16,7 @@ import {
   newChain,
   type ActiveChain,
   type CarrySession,
+  type ChainMachines,
   type ChainState,
   type CurrentTask,
   type DispatcherDeps,
@@ -23,7 +24,7 @@ import {
   type ProjectOrder,
   type ReleaseReason,
 } from './model.js'
-import { goneLanes, laneMachine, laneOf, lanesOf, leaveLane, unbindIdle } from './lanes.js'
+import { goneLanes, laneMachine, laneOf, lanesOf, laneTasks, leaveLane, unbindIdle } from './lanes.js'
 import { byNumber } from './order.js'
 import { LaunchPauses } from './pauses.js'
 import { LanePlacement } from './placement.js'
@@ -157,7 +158,7 @@ export class Dispatcher {
       waits: this.waits,
       pauses: this.pauses,
       placement: this.placement,
-      halt: (chain, error, keep) => this.halt(chain, error, keep),
+      halt: (chain, error, keep, refused) => this.halt(chain, error, keep, refused),
       release: (chain, reason, blockers) => this.release(chain, reason, blockers),
       letGo: (chain) => this.letGo(chain),
       take: (chain, current) => this.take(chain, current),
@@ -654,19 +655,41 @@ export class Dispatcher {
   }
 
   /**
-   * A task bound to a machine elsewhere that is off the link or revoked and never launched there goes (BTN-1974): there
-   * is nothing of it to lose, and kept, it would hold the project until the machine is back. A machine moving to the
-   * hub's build is back in a moment and keeps its tasks.
+   * A task never launched on the machine it is bound to goes, there being nothing of it to lose: off a machine elsewhere
+   * that is off the link or revoked (BTN-1974), where it would hold the project until the machine is back — one moving to
+   * the hub's build is back in a moment and keeps its tasks — and off one that may not run it, its account missing or
+   * signed out there while another machine has it (EKR-269). The fix of a red main goes the same way, and the lane that
+   * refused a launch ends with its task.
    */
-  private unbindAway(): void {
+  private unbindIdle(): void {
     const machines = this.deps.machines
     if (machines?.unbind === undefined) return
     const revoked = (id: string) => machines.gone?.(id) === true
-    const off = (id: string) => id !== machines.own() && machines.updating?.(id) !== true && (revoked(id) || machines.online?.(id) === false)
+    const away = (id: string) => id !== machines.own() && machines.updating?.(id) !== true && (revoked(id) || machines.online?.(id) === false)
     for (const [project, tasks] of this.lists.tasks) {
+      const off = (id: string, task: string) => away(id) || !machines.runs(project, task, id)
       for (const { task, machine } of unbindIdle(this.state, machines, project, tasks, off)) {
-        this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine is ${revoked(machine) ? 'revoked' : 'off the link'}`)
+        const why = !away(machine) ? 'may not run it' : revoked(machine) ? 'is revoked' : 'is off the link'
+        this.deps.log(`chain: ${task} leaves machine ${machine}: it never launched there and the machine ${why}`)
       }
+      this.fixes?.unbindRefused(project)
+      this.endRefused(machines, project, off)
+    }
+  }
+
+  /**
+   * Ends the project's lanes paused on the launch of a task that has left their machine and may not go back, so that it
+   * goes on where the task went. Asked at every pass: the pause and the task's leaving come in any order (BTN-2135).
+   */
+  private endRefused(machines: ChainMachines, project: string, off: (machine: string, task: string) => boolean): void {
+    for (const lane of lanesOf(this.state, project)) {
+      const { refused } = lane
+      if (!lane.paused || refused === undefined || laneTasks(lane).length > 0) continue
+      const machine = laneMachine(lane, machines)
+      if (machines.holder(project, refused) === machine || !off(machine, refused)) continue
+      this.deps.log(`chain: the lane of ${project} on machine ${machine} ends: it was paused on the launch of ${refused}`)
+      leaveLane(this.state, lane)
+      this.deps.save(this.state)
     }
   }
 
@@ -679,7 +702,7 @@ export class Dispatcher {
       leaveLane(this.state, lane)
     }
     if (gone.length > 0) this.deps.save(this.state)
-    this.unbindAway()
+    this.unbindIdle()
     await this.cleanups.sweep()
     await this.reviews.sweep()
     await this.waits.settle()
@@ -733,10 +756,12 @@ export class Dispatcher {
   }
 
   /** `keep` — the current task stays current, for the user to act on it (`ReviewHost.hold`). */
-  private halt(chain: ActiveChain, error: Notice, keep = false): void {
+  private halt(chain: ActiveChain, error: Notice, keep = false, refused?: string): void {
     if (!keep) this.letGo(chain)
     chain.paused = true
     chain.error = error
+    if (refused === undefined) delete chain.refused
+    else chain.refused = refused
     delete chain.limitUntil
     delete chain.modelWeek
     delete chain.slotWait
