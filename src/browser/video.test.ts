@@ -14,9 +14,11 @@ const PAGE = `<title>Video</title><style>body{margin:0;height:4000px;background:
 const MOVING = '<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
 const FILM: Cast = { picture: true, mirror: false, video: { density: 2, alone: true } }
 
-/** What a viewer's browser makes of the pieces: the size of the last picture and the colour of its middle. */
-async function seen(viewer: Page, pieces: TabVideo[]): Promise<{ size: number[]; colour: string }> {
-  return viewer.evaluate(async (given) => {
+const CORNERS = '<title>Corners</title><style>body{margin:0}i{position:fixed;width:40px;height:40px;background:rgb(200,0,0)}</style><i style="left:0;top:0"></i><i style="right:0;bottom:0"></i>'
+
+/** What a viewer's browser makes of the pieces: the size of the last picture and the colour of its middle, or `inset` pixels from its top left (from its bottom right, if negative). */
+async function seen(viewer: Page, pieces: TabVideo[], inset = 0): Promise<{ size: number[]; colour: string }> {
+  return viewer.evaluate(async ([given, inset]) => {
     let last: VideoFrame | undefined
     const decoder = new VideoDecoder({ output: (frame) => (last?.close(), (last = frame)), error: (error) => { throw error } })
     let codec = ''
@@ -27,10 +29,11 @@ async function seen(viewer: Page, pieces: TabVideo[]): Promise<{ size: number[];
     await decoder.flush()
     const canvas = new OffscreenCanvas(1, 1)
     const context = canvas.getContext('2d')!
-    context.drawImage(last!, last!.displayWidth / 2, last!.displayHeight / 2, 1, 1, 0, 0, 1, 1)
+    const from = (side: number) => (inset === 0 ? side / 2 : inset > 0 ? inset : side + inset)
+    context.drawImage(last!, from(last!.displayWidth), from(last!.displayHeight), 1, 1, 0, 0, 1, 1)
     const [red, , blue] = context.getImageData(0, 0, 1, 1).data
     return { size: [last!.displayWidth, last!.displayHeight], colour: red! > 150 && blue! < 60 ? 'red' : blue! > 150 && red! < 60 ? 'blue' : `${red},${blue}` }
-  }, pieces.map(({ key, codec, body }) => ({ key, codec, body: Buffer.from(body).toString('base64') })))
+  }, [pieces.map(({ key, codec, body }) => ({ key, codec, body: Buffer.from(body).toString('base64') })), inset] as const)
 }
 
 describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60_000 }, () => {
@@ -42,7 +45,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
   let failures: string[]
 
   beforeAll(async () => {
-    local = await site({ '/': PAGE, '/moving': MOVING })
+    local = await site({ '/': PAGE, '/moving': MOVING, '/corners': CORNERS })
     other = await launchEngine(engine!)
     viewer = await other.newPage()
     await viewer.goto(`${local.origin}/`)
@@ -67,7 +70,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 
-  const watch = async (path: string, over: Partial<TabSink> = {}) => {
+  const watch = async (path: string, over: Partial<TabSink> = {}, cast = FILM) => {
     await browsers.open(ONE, 'main', `${local.origin}${path}`)
     const pieces: TabVideo[] = []
     const frames: TabFrame[] = []
@@ -77,7 +80,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
       video: async (piece) => void (piece === null ? over_.push('over') : pieces.push(piece)),
       files: () => {}, page: () => {}, place: () => {}, ended: () => {}, ...over,
     }
-    const channel = await browsers.watch(ONE, 'main', sink, FILM)
+    const channel = await browsers.watch(ONE, 'main', sink, cast)
     return { channel, pieces, frames, over: over_ }
   }
   const quiet = async (pieces: unknown[]) => {
@@ -127,6 +130,22 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(after), 5_000)
     await quiet(pieces)
     expect((await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).colour).toBe('blue')
+    channel.close()
+  })
+
+  it('shows the whole page to its edges at a size the page had before the video', async () => {
+    const size = { kind: 'size', width: 954, height: 828 } as const
+    const pictures = await watch('/corners', {}, { picture: true, mirror: false })
+    pictures.channel.input([size])
+    await vi.waitFor(() => expect(pictures.frames.at(-1)?.info).toMatchObject({ width: 954, height: 828 }), 10_000)
+    pictures.channel.close()
+    const { channel, pieces } = await watch('/corners')
+    channel.input([size])
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    await quiet(pieces)
+    const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
+    expect(await seen(viewer, last, 30)).toEqual({ size: [1908, 1656], colour: 'red' })
+    expect(await seen(viewer, last, -30)).toEqual({ size: [1908, 1656], colour: 'red' })
     channel.close()
   })
 

@@ -32,6 +32,8 @@ export interface CaptureSize {
 
 /** What the page tells of one capture. */
 export type Told =
+  /** The capture number `at` of the tab goes, and waits for `laid` of that number. */
+  | { is: 'opened'; at: number }
   | { is: 'frame'; n: number; key: boolean; codec: string; width: number; height: number }
   /** Nothing has moved for a while, and the last frame went out sharp: it may sleep. */
   | { is: 'still' }
@@ -53,6 +55,8 @@ export const CAPTURE = `(() => {
   const SLEEP_MS = 300
   const AWAKE_MS = 80
   const FIRST_MS = 1000
+  /** A tab given its size anew draws itself in this long; the frame before that is of the window's size. */
+  const LAID_MS = 60
   const MOST_PIXELS = 9400000
   const all = new Map()
   const tell = (id, head, body) => ${TOLD}(id + ' ' + JSON.stringify(head) + '\\n' + (body || ''))
@@ -83,7 +87,7 @@ export const CAPTURE = `(() => {
 
   class Captured {
     constructor(id, source) {
-      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, beginning: 0, over: false, turn: Promise.resolve() })
+      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, beginning: 0, opened: 0, laying: false, over: false, turn: Promise.resolve() })
     }
 
     /** Captures the tab at this size from now on. The capture before goes first: a tab gives one at a time. */
@@ -111,10 +115,19 @@ export const CAPTURE = `(() => {
       this.track = track
       this.size = size
       this.doubted = false
+      this.laying = true
+      tell(this.id, { is: 'opened', at: ++this.opened })
       track.enabled = !this.held
       // The first frame of a page that stands still comes once, and on a busy machine it may be lost.
       if (!this.held) this.wakes = setTimeout(() => this.begin(this.asked), FIRST_MS)
       void this.read(track, new MediaStreamTrackProcessor({ track }).readable.getReader())
+    }
+    laid(at) {
+      setTimeout(() => {
+        if (at !== this.opened) return
+        this.laying = false
+        this.push()
+      }, LAID_MS)
     }
     async read(track, reader) {
       for (;;) {
@@ -154,7 +167,7 @@ export const CAPTURE = `(() => {
     }
 
     push() {
-      if (this.over || this.encoding > 0 || this.n >= this.limit) return
+      if (this.over || this.laying || this.encoding > 0 || this.n >= this.limit) return
       const again = this.raw === undefined
       const frame = this.raw ?? (this.sharpen || this.wantsKey ? this.last : undefined)
       if (frame === undefined) return

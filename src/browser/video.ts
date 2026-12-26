@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Capture, CapturedFrame, Capturing } from './capture.js'
+import type { Capture, CapturedFrame, CaptureEvents, Capturing } from './capture.js'
 import type { TabSink } from './live.js'
 import { Pace } from './pace.js'
 
@@ -8,7 +8,7 @@ interface Size {
   height: number
 }
 
-export interface VideoEvents {
+export interface VideoEvents extends Pick<CaptureEvents, 'opened'> {
   /** The first piece is on its way: pictures are not needed beside it. */
   shown(): void
   /** The page stands still: once `asleep`, only `wake` brings the video back. */
@@ -39,6 +39,7 @@ export class Video {
   async start(): Promise<void> {
     const { page, size, density } = this
     const capturing = await this.capture.start(page, { ...size, density }, {
+      opened: () => this.events.opened(),
       frame: (frame) => this.take(frame),
       still: () => this.events.still(),
       failed: (why) => {

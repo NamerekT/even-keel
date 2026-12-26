@@ -249,6 +249,7 @@ class WatchedPage implements PageChannel {
       again()
     }
     const video = new Video(this.capture, this.page, (piece) => sink.video!(piece), {
+      opened: () => this.laid(),
       shown: () => {
         this.film = 'shown'
         again()
@@ -264,6 +265,16 @@ class WatchedPage implements PageChannel {
     this.film = 'opening'
     if (isShot(this.page)) video.hold(true)
     video.start().catch(failed)
+  }
+
+  /**
+   * A tab behind another one, the hidden page too, gets the window's size from Chromium as its capture begins: the page
+   * keeps the size it was given, but the video would show the window's, with black around it.
+   */
+  private async laid(): Promise<void> {
+    const size = this.viewed
+    if (this.closed || size === undefined || isShot(this.page)) return
+    await this.cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height })
   }
 
   private get wanted(): number | 'watchman' {
@@ -318,6 +329,8 @@ class WatchedPage implements PageChannel {
     if (this.video === undefined || isShot(this.page)) return
     clearTimeout(this.dozes)
     if (this.film === 'resting' || this.film === 'asleep') this.film = 'shown'
+    // The capture may have begun during the picture.
+    void this.laid().catch(() => {})
     if (size !== undefined) this.video.resize(size)
     this.video.hold(false)
   }

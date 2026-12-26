@@ -8,6 +8,8 @@ const KEEP_MS = 10_000
 export type CapturedFrame = Extract<Told, { is: 'frame' }> & { body: Uint8Array }
 
 export interface CaptureEvents {
+  /** The tab is being taken, anew at each new size and at some wakes: its frames wait until this is done. */
+  opened(): Promise<void>
   frame(frame: CapturedFrame): void
   still(): void
   /** It is over, and gives nothing more. */
@@ -35,6 +37,9 @@ export interface CaptureRoom {
   close(): Promise<void>
 }
 
+const call = (cdp: CaptureRoom['cdp'], ...given: unknown[]) =>
+  void cdp.send('Runtime.evaluate', { expression: `evenKeelCapture(${given.map((each) => JSON.stringify(each)).join(', ')})` }).catch(() => {})
+
 /** The captures of one browser (BTN-2480, `docs/browser/live.md`). Their page is opened for the first and goes after the last. */
 export class Capture {
   private room: Promise<CaptureRoom> | undefined
@@ -51,20 +56,19 @@ export class Capture {
     const id = randomUUID()
     clearTimeout(this.idle)
     this.events.set(id, events)
-    const call = (cdp: CaptureRoom['cdp'], what: string, ...given: unknown[]) =>
-      void cdp.send('Runtime.evaluate', { expression: `evenKeelCapture(${[id, what, ...given].map((each) => JSON.stringify(each)).join(', ')})` }).catch(() => {})
     try {
       const room = await (this.room ?? this.enter())
-      call(room.cdp, 'start', await room.sourceOf(page), size)
+      const say = (what: string, ...given: unknown[]) => call(room.cdp, id, what, ...given)
+      say('start', await room.sourceOf(page), size)
       return {
-        grant: (limit, slow) => call(room.cdp, 'grant', limit, slow),
-        key: () => call(room.cdp, 'key'),
-        resize: (next) => call(room.cdp, 'begin', next),
-        sleep: () => call(room.cdp, 'sleep'),
-        wake: () => call(room.cdp, 'wake'),
-        hold: (on) => call(room.cdp, 'hold', on),
+        grant: (limit, slow) => say('grant', limit, slow),
+        key: () => say('key'),
+        resize: (next) => say('begin', next),
+        sleep: () => say('sleep'),
+        wake: () => say('wake'),
+        hold: (on) => say('hold', on),
         close: () => {
-          call(room.cdp, 'end')
+          say('end')
           this.left(id)
         },
       }
@@ -120,6 +124,10 @@ export class Capture {
     if (events === undefined) return
     if (head.is === 'frame') return events.frame({ ...head, body: Buffer.from(payload.slice(line + 1), 'base64') })
     if (head.is === 'still') return events.still()
+    if (head.is === 'opened') {
+      const go = () => void this.room?.then(({ cdp }) => call(cdp, id, 'laid', head.at)).catch(() => {})
+      return void events.opened().then(go, go)
+    }
     this.left(id)
     this.fell(head.why)
     events.failed(head.why)
