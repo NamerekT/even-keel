@@ -323,6 +323,37 @@ const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:
     await vi.waitFor(() => expect(told()[2]).toBe(`${local.origin}/late.png?next`), 5_000)
   })
 
+  /** A picture of another site, added after the mirror began: the page itself may not read it. */
+  const added = async () => {
+    const { channel, events, nodes, idOf } = await watched('/')
+    const url = `${local.origin.replace('127.0.0.1', 'localhost')}/late.png?other`
+    await run(`const it = new Image(); it.id = 'other'; it.src = '${url}'; document.querySelector('#room').append(it)`)
+    await vi.waitFor(() => expect(nodes().some(({ attributes }) => attributes?.id === 'other')).toBe(true), 5_000)
+    await vi.waitFor(() => expect(late).toHaveLength(1), 5_000)
+    const again = () => events().flatMap(({ data }) => data.attributes ?? []).filter(({ id }) => id === idOf('other')).map(({ attributes }) => attributes.src)
+    return { channel, url, again, nodes }
+  }
+
+  it('tells of a slow picture of another site once more when it comes, and gives it to who asked before (BTN-2493)', async () => {
+    const { channel, url, again } = await added()
+    const asked = channel.asset!(url)
+    // Time for a second request of the page's, which there must be none of.
+    await new Promise((done) => setTimeout(done, 500))
+    expect(late).toHaveLength(1)
+    late[0]!.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL)
+    await vi.waitFor(() => expect(again()).toEqual([url]), 5_000)
+    const found = await asked
+    expect(found && Buffer.from(found.body).equals(PIXEL)).toBe(true)
+  })
+
+  it('tells nothing more of a picture of another site that is not there (BTN-2493)', async () => {
+    const { again, nodes } = await added()
+    late.shift()!.writeHead(404).end()
+    await run(`document.querySelector('#room').append('the end')`)
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent === 'the end')).toBe(true), 5_000)
+    expect(again()).toEqual([])
+  })
+
   it('gives a picture the address and the size its source has', async () => {
     const { events, nodes, idOf } = await watched('/sourced')
     const now = (name: string) => {

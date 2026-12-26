@@ -4,7 +4,7 @@ import { deflate } from 'node:zlib'
 import type { CDPSession, Page } from 'playwright-core'
 import { Hidden } from './hidden.js'
 import type { Look } from './mirror-look.js'
-import { BOXES, caretAt, DOC, fetched, fileOf, full, LOOK, placeOf, recording, scrollTo, STOP, type Told } from './mirror-page.js'
+import { BOXES, caretAt, DOC, fetched, fileOf, full, LOOK, pending, placeOf,recording, scrollTo, STOP, type Told } from './mirror-page.js'
 import { isAssetType, type MirrorBatch, type PageAsset, type PicturedBox } from './mirror-shape.js'
 import type { OnElement } from './tab-input.js'
 import { within } from './wait.js'
@@ -119,9 +119,19 @@ export class Mirror {
   async asset(url: string): Promise<PageAsset | undefined> {
     const kept = await this.kept(url).catch(() => undefined)
     if (kept !== undefined) return kept
-    const { result } = await this.cdp.send('Runtime.evaluate', { expression: fetched(url), awaitPromise: true, returnByValue: true, timeout: FETCH_MS }).catch(() => ({ result: undefined }))
-    const found = result?.value as { type: string; data: string } | null | undefined
+    // Fetched while the page's picture is on its way, the answer takes the picture's place in what the page has loaded,
+    // and one of another site it may not read.
+    if ((await this.settled(pending(url, FETCH_MS))) === true) return undefined
+    const late = await this.kept(url).catch(() => undefined)
+    if (late !== undefined) return late
+    const found = (await this.settled(fetched(url))) as { type: string; data: string } | null | undefined
     return found == null || !isAssetType(found.type) ? undefined : { type: found.type, body: Buffer.from(found.data, 'base64') }
+  }
+
+  /** What a promise of the page comes to; `undefined` — the page does not say. */
+  private async settled(expression: string): Promise<unknown> {
+    const { result } = await this.cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, timeout: FETCH_MS }).catch(() => ({ result: undefined }))
+    return result?.value as unknown
   }
 
   private async file(url: string): Promise<void> {

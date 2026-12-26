@@ -114,6 +114,8 @@ export const recording = (name: string): string => `(() => {
   const mirror = record.mirror
   // The mirror shows the very picture the page chose: its screen, and so its choice, may be another.
   const shown = new WeakMap()
+  /** Told by their address before they had loaded: the mirror may have asked for it too early. */
+  const early = new WeakSet()
   /** The source of a \`picture\` the page chose for its \`img\`: with a size of its own, that is the size of the picture. */
   const sourceOf = (node) => {
     for (const each of node.parentElement.children) {
@@ -142,6 +144,7 @@ export const recording = (name: string): string => `(() => {
     if (node.complete && node.currentSrc) attributes.src = node.currentSrc
     // The page draws the last picture until the next one is there.
     else if (!node.complete && (node.loading === 'lazy' || !attributes.src)) attributes.src = shown.get(node) || ${JSON.stringify(EMPTY)}
+    else if (!node.complete) early.add(node)
     // On the picture itself: out of a shadow root or a frame no such event comes.
     if (!node.complete) for (const type of ['load', 'error']) node.addEventListener(type, loaded, { once: true })
     shown.set(node, attributes.src)
@@ -326,8 +329,11 @@ export const recording = (name: string): string => `(() => {
     caret()
   }
   /** Or failed: the mirror fails to load it too, and shows its words as the page does. */
-  const loaded = ({ target }) => {
-    if (!target || target.localName !== 'img' || !target.currentSrc || shown.get(target) === target.currentSrc) return
+  const loaded = ({ type, target }) => {
+    if (!target || target.localName !== 'img' || !target.currentSrc) return
+    // The same address once more makes the mirror ask again; after a failure there is nothing to ask for.
+    const again = early.delete(target) && type === 'load'
+    if (!again && shown.get(target) === target.currentSrc) return
     const id = mirror.getId(target)
     if (!(id > 0)) return
     shown.set(target, target.currentSrc)
@@ -469,6 +475,13 @@ export const recording = (name: string): string => `(() => {
       }
       try { record.takeFullSnapshot() } catch (error) { failed(error) }
     },
+    /** Waits for the pictures of this address that are still loading; \`true\` — one still is after \`ms\`. */
+    pending: async (url, ms) => {
+      const loading = [document, ...roots].flatMap((root) => [...root.querySelectorAll('img')]).filter((each) => !each.complete && (each.currentSrc || each.src) === url)
+      if (loading.length === 0) return false
+      await Promise.race([new Promise((done) => setTimeout(done, ms)), ...loading.map((each) => new Promise((done) => ['load', 'error'].forEach((type) => each.addEventListener(type, done, { once: true }))))])
+      return loading.every((each) => !each.complete)
+    },
     file: (url, text) => {
       files.set(url, text)
       if (asked.delete(url) && asked.size === 0) release()
@@ -500,6 +513,7 @@ export const DOC = call('doc()')
 export const BOXES = call('boxes()')
 export const STOP = call('stop()')
 export const full = (anew: boolean): string => call(`full(${anew})`)
+export const pending = (url: string, ms: number): string => call(`pending(${JSON.stringify(url)}, ${ms})`)
 /** The text of a style file the page asked for; `null` — there is none. */
 export const fileOf = (url: string, text: string | null): string => call(`file(${JSON.stringify(url)}, ${JSON.stringify(text)})`)
 export const placeOf = ({ id, fx, fy }: { id: number; fx: number; fy: number }): string => call(`at(${id}, ${fx}, ${fy})`)
