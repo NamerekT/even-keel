@@ -32,6 +32,7 @@ import { adviceRu } from './notices-advice-ru.js'
 import type { NoticeAdvice } from '../../../src/notice/notice.js'
 import { eventsRu } from './events-ru.js'
 import { hotkeysRu } from './hotkeys-ru.js'
+import { railRu } from './rail-ru.js'
 import { searchRu } from './search-ru.js'
 import { plural } from './plural.js'
 import { keysRu } from './keys.js'
@@ -117,6 +118,7 @@ export const ru = {
     external: 'Откроется GitHub в новой вкладке',
   },
   hotkeys: hotkeysRu,
+  rail: railRu,
   search: searchRu,
   updates: {
     version: (version: string) => `Even Keel ${version}`,

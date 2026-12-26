@@ -141,7 +141,6 @@ export const en = {
   'dictation.ownKey': () => 'Your own server refused the key of live dictation: enter a new one in Settings → Dictation.',
   'dictation.ownFailed': () => 'Live dictation is off for a few minutes: your own server did not write the words down. Check it in Settings → Dictation. Meanwhile the microphone works without it.',
   'dictation.limit': () => 'Dictation stopped: it listens up to ten minutes at a time. The text is in the field; press the microphone again to go on.',
-  'chain.queueChanged': (p: { queue: string[] }) => `chain: the queue has changed, it is now ${list(p.queue) || 'empty'}`,
   'chain.queueHeldAway': (p: { name: string; machine: string; tasks: string[] }) =>
     `A place is free, but the chain waits: ${list(p.tasks)} stay with machine ${p.name}, which is off the link. Bring it back, or Reassign the tasks in the list below.`,
   'chain.currentFirst': (p: { task: string }) => `chain: ${p.task} is running and stays first`,

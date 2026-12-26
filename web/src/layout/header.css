@@ -34,31 +34,6 @@
   background: linear-gradient(var(--border), var(--border)) left center / 1px 16px no-repeat;
 }
 
-/* The queue popover hangs under the work block: the anchor is outside it, so the block's overflow does not clip the popover.
-   It stands by the block's right edge and grows left, narrowed to the room `usePopoverRoom` measures (BTN-1730). */
-.work-anchor {
-  position: relative;
-  display: flex;
-}
-
-.work-anchor .queue {
-  left: auto;
-  right: 0;
-  width: min(380px, var(--room, calc(100vw - 2 * var(--gutter))));
-}
-
-.work-block > .queue-menu {
-  display: flex;
-}
-
-.work-block .queue-toggle {
-  gap: 7px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 0;
-}
-
-.work-block .queue-toggle:focus-visible,
 .account-block__toggle:focus-visible {
   outline-offset: -2px;
 }

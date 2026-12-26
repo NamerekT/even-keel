@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultHotkeys, type HotkeyAction } from '../../../src/hotkeys.js'
 import { chainControls } from '../state.js'
 import { chainRunControl } from './actions.js'
-import { comboOf, formatCombo, isMac, keysBlocked, refusalOf, type KeyPress } from './combo.js'
+import { comboOf, formatCombo, isMac, keysBlocked, modifiersOf, refusalOf, type KeyPress } from './combo.js'
 
 const press = (code: string, mods: Partial<KeyPress> = {}): KeyPress => ({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods })
 
@@ -25,6 +25,12 @@ describe('comboOf', () => {
     expect(comboOf(press('MetaRight', { metaKey: true }), true)).toBeNull()
     expect(comboOf(press('MediaPlayPause'), false)).toBeNull()
   })
+})
+
+it('modifiersOf names what is held in the order a combination is written in', () => {
+  const held = { ctrlKey: true, metaKey: false, altKey: true, shiftKey: true }
+  expect(modifiersOf(held, false)).toEqual(['Mod', 'Alt', 'Shift'])
+  expect(modifiersOf(held, true)).toEqual(['Ctrl', 'Alt', 'Shift'])
 })
 
 describe('formatCombo', () => {
@@ -95,6 +101,15 @@ describe('keysBlocked', () => {
 
   it('holds keys while any dialog is open', () => {
     expect(keysBlocked(key({ tagName: 'BODY' }), page(true))).toBe(true)
+  })
+
+  it('lets an action that runs while typing through from a field, never over a dialog', () => {
+    expect(keysBlocked(key({ tagName: 'TEXTAREA' }), page(false), true)).toBe(false)
+    expect(keysBlocked(key({ tagName: 'TEXTAREA' }), page(true), true)).toBe(true)
+  })
+
+  it('leaves a press somebody has already taken', () => {
+    expect(keysBlocked({ ...key({ tagName: 'BODY' }), defaultPrevented: true }, page(false), true)).toBe(true)
   })
 })
 

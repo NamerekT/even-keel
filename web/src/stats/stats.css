@@ -936,7 +936,7 @@
   z-index: 1;
 }
 
-@media (max-width: 640px) {
+:where([data-under~='640']) {
   .stats-section .stats-remark {
     flex-basis: 100%;
     max-width: 100%;

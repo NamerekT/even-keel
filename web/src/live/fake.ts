@@ -75,7 +75,7 @@ import { fakeTrackerProblems, withFeedScopeRefusal, withOrgScopeRefusal, withPro
 import { fakeJob } from './fakeCreation.js'
 import { FakeNetwork, fakeMachineColors, fakeMachineCommand, fakeMachineLaneWait, fakeMachineNames, fakeMachinePools, fakeMachineRequests, fakeMachineSignIns, fakePeriodMachines, fakeRevokedMachines } from './fakeMachines.js'
 import { fakeCheck, fakeGitChanges, fakeNoProjects } from './fakeProjects.js'
-import { withManyProjects, withOneProject } from './fakeMany.js'
+import { withCrowd, withManyProjects, withOneProject } from './fakeMany.js'
 import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { fixLaneSteps, withFixLaneBase } from './fakeFixLane.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
@@ -324,6 +324,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.has('lists') && current.state !== null) current.state = withFakeLists(current.state, params.get('lists')!)
   if (params.get('projects') === 'none' && current.state !== null) current.state = fakeNoProjects(current.state)
   if (params.get('projects') === 'many' && current.state !== null) current.state = withManyProjects(current.state)
+  if (params.get('projects') === 'crowd' && current.state !== null) current.state = withCrowd(current.state)
   if (params.get('projects') === 'one' && current.state !== null) current.state = withOneProject(current.state)
   // The demo's band (`running`) or its end card (`finished`) over ABC (BTN-776).
   if ((params.get('demo') === 'running' || params.get('demo') === 'finished') && current.state !== null) current.state.demo = { project: 'ABC', finished: params.get('demo') === 'finished' }

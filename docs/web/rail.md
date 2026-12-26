@@ -1,0 +1,58 @@
+# Page: the rail
+
+The list of every project at the left of the page (BTN-2528): `web/src/rail/`, `Rail` in `App`. A phone (≤ 760 px, `useNarrow`) and the first run's `/setup` have none.
+
+## What a row says
+
+`railView` (`railRows.ts`) turns the state into plain rows: the lamp, the key, the name, one line of what goes on, the chats' count.
+
+- **The line** (`RailLine`) is the first that holds: the task at work, with `+N` for the other lanes and one word after it (Question, Paused, until a time, a wait); what the chain waits for; its place in the queue; an error; "N tasks ready"; the last chat; nothing. The name is cut, the key never.
+- **The chats** come from `state.pulse` (`projectPulses`, `src/chats/pulse.ts`): by project the waiting and unread chats, the last word of its chats and `movedAt`, the later of that and the last launch. So no tab asks `chats/list` for every project. Moments are to the minute, or a chat at work would change the state every second. A project with neither a chat nor a launch is left out.
+- **`calls`** — something waits for the person: a question, an error, a wait with a button, a waiting chat. It feeds the edges' marks and keeps a row bright in a machine's view.
+- **No start and stop** here, and no removal from the queue: a queued project leaves it by Stop on its own page.
+
+## The order
+
+`src/projects/order.ts`, shared by the service and the page. One order for the rail, the home page and the queue: `service_state` keeps it as `projects.order`, and `state.projects` comes in it. A new project goes to the end.
+
+- `chain/queue` is its only writer. It takes any part of the projects, and they change places among themselves (`mergeOrder`): the rail sends its main part, the phone's queue panel the queued ones. The queue is sorted by the order at every change and before a start (`byProjectOrder`).
+- The rail never sorts itself by state.
+- `useRailOrder` shows a move at once. Of two moves in a row, the answer to the first does not take back the second; a refusal puts the rows back and is told at the foot of the list.
+- The hub's main-branch work (`hubMainDeps`, `src/service/chain.ts`) goes through the projects in the config's order on purpose.
+
+## Quiet and Test
+
+Two folded lines at the end of the list, each with a count, amber when a project inside calls.
+
+- **Quiet**: nothing has moved for 14 days (`QUIET_DAYS`), the chain is idle, no chat waits or is unread. Having no tasks does not make a project quiet, and one that never moved stays in the list. The fold is the browser's (`even-keel.rail.quiet`).
+- **Test**: the projects marked `testProject`, but not the demo's. Its fold is the setting `homeShowTests`, so on a wide window it also lays out the home page's cards; the flask button is only on a phone.
+- **Nothing leaves from under the pointer**: while it is over the rail, the quiet list stays as it was.
+- **The open page's project** stands in the main part while its own fold is shut (`liftedNext`), so the page always has its row.
+
+## The page's room
+
+`railRoom.ts`. The rail is 246 px open and 72 px folded, and the page beside it is narrower than the window, so the page's styles do not ask the window's width. `setRailWidth` puts on `<html>`:
+
+- `--rail`, the rail's width, and `data-rail` while there is one;
+- `data-under`, the steps (1200, 1140, 1000, 900, 640) the room is under: `:where([data-under~='900'])` in place of `@media (max-width: 900px)`. A component asks `useRoomUnder`;
+- `data-room`, `wide` from 1100 px of room, where the project page keeps its side column (`useWide`).
+
+`@media (max-width: 760px)` stays for the phone: there is no rail there. Tried and dropped: `container-type` on `.content`, which in some browsers holds the fixed children, and `window.innerWidth`, which a phone's pinch changes.
+
+## Folded
+
+- At a window of 1100 px and less the rail is folded by itself. The person's choice is kept in the browser apart for wide and for close windows (`foldedIn`, `even-keel.rail`).
+- A project is a tile of its colour with its lamp and chats on the corners. Pointing at it, or the keyboard's focus, shows the full row beside it; opened by the keyboard it is `inert`, read but not reached by Tab.
+
+## Dragging, edges, keys
+
+- **A drag** (`useRailDrag`) starts after 5 px, at any point of a row but its own controls; not by touch, which scrolls. The row follows a CSS variable; React draws only a new place. The list scrolls at its edges, Escape puts the row back, the click that ends a drag opens nothing. `setPointerCapture` would take the click from the link. `Alt+↑` and `Alt+↓` move the row in focus.
+- **The edges** (`RailEdges`): "↓ 2 wait for you" while rows that call are out of sight; a press scrolls to the nearest.
+- **The keys** (`RailKeys`, [`hotkeys.md`](hotkeys.md)): `Alt+1`…`Alt+9` by the place in the main part, `Alt+0` the home page. Alt held for 0.2 s shows the numbers on the rows.
+- **A machine's view** dims the projects that are not on it; they keep their places, and one that calls stays bright.
+
+## What it costs
+
+The rail is on every page and must not add to each state event. It reads its part through `useLivePart(readRail)`, which gives the same object until something shown has changed, and a row is `still`: drawn again only when its own data changed. `Rail.test.ts` counts the renders: a session's changed state draws one row, its growing context none.
+
+So no `ProjectLabel`, `useCommand` or `useLive` in the list and its rows: each draws on every event. What needs the whole state (`AddProject`, `RailKeys`) stands apart, and commands go through `useActions`.

@@ -15,6 +15,8 @@ interface Extra {
   remote?: string
 }
 
+const DAY = 24 * 60
+
 const SHOP = { id: 'git.example.com/john/shop', path: 'john/shop' }
 
 const EXTRAS: Extra[] = [
@@ -26,6 +28,17 @@ const EXTRAS: Extra[] = [
   { key: 'LAB', name: 'Experiments', color: 4, done: 0, open: [], launches: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   { key: 'CRM', name: 'Sales CRM', color: 6, done: 40, open: [], launches: [0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
 ]
+
+/** MOB has unread chats, CRM only its last chat, LAB is quiet. */
+const MANY_PULSE: EvenKeelState['pulse'] = {
+  WEB: { waiting: 0, unread: 0, movedAt: ago(18) },
+  API: { waiting: 1, unread: 1, chatAt: ago(30), movedAt: ago(30) },
+  BOT: { waiting: 0, unread: 0, movedAt: ago(4 * DAY) },
+  MOB: { waiting: 0, unread: 3, chatAt: ago(25), movedAt: ago(25) },
+  DOC: { waiting: 0, unread: 0, movedAt: ago(9 * DAY) },
+  LAB: { waiting: 0, unread: 0, chatAt: ago(40 * DAY), movedAt: ago(40 * DAY) },
+  CRM: { waiting: 0, unread: 0, chatAt: ago(2 * 60), movedAt: ago(2 * 60) },
+}
 
 /** `?projects=one` — OPS alone, its chain not started and nothing launched in the 14 days: the home page of a first evening. */
 export function withOneProject(state: EvenKeelState): EvenKeelState {
@@ -61,6 +74,7 @@ export function withManyProjects(state: EvenKeelState): EvenKeelState {
   return {
     ...state,
     projects: [...state.projects, ...keys],
+    pulse: { ...state.pulse, ...MANY_PULSE },
     projectKeys: { ...state.projectKeys, ...Object.fromEntries(keys.map((key) => [key, key])) },
     projectLabels: { ...state.projectLabels, ...Object.fromEntries(keys.map((key) => [key, key])) },
     taskPrefixes: { ...state.taskPrefixes, ...Object.fromEntries(keys.map((key) => [key, key])) },
@@ -91,6 +105,35 @@ export function withManyProjects(state: EvenKeelState): EvenKeelState {
         ...state.chain.projects,
         ...Object.fromEntries(EXTRAS.map((extra) => [extra.key, { order: orderOf(extra), waiting: [], backlog: backlogOf(extra), error: null }])),
       },
+    },
+  }
+}
+
+const CROWD = 18
+
+/** `?projects=crowd` — `many` and 18 more, for a rail longer than the screen: some wait for an answer, every fourth is quiet. */
+export function withCrowd(state: EvenKeelState): EvenKeelState {
+  const many = withManyProjects(state)
+  const keys = Array.from({ length: CROWD }, (_, index) => `P${index + 1}`)
+  const named = Object.fromEntries(keys.map((key) => [key, key]))
+  return {
+    ...many,
+    projects: [...many.projects, ...keys],
+    projectKeys: { ...many.projectKeys, ...named },
+    projectLabels: { ...many.projectLabels, ...named },
+    taskPrefixes: { ...many.taskPrefixes, ...named },
+    config: {
+      ...many.config,
+      projects: { ...many.config.projects, ...Object.fromEntries(keys.map((key, index) => [key, { ...many.config.projects.OPS!, repo: `D:/Projects/${key.toLowerCase()}`, name: `Project ${index + 1}`, color: (index % 6) + 1 }])) },
+    },
+    trackers: many.trackers.map((tracker, index) => (index === 0 ? { ...tracker, projects: [...tracker.projects, ...keys] } : tracker)),
+    chain: { ...many.chain, projects: { ...many.chain.projects, ...Object.fromEntries(keys.map((key) => [key, { order: [], waiting: [], backlog: [], error: null }])) } },
+    pulse: {
+      ...many.pulse,
+      ...Object.fromEntries(keys.map((key, index) => {
+        const at = ago(index % 4 === 3 ? 30 * DAY : (index + 1) * 60)
+        return [key, { waiting: index % 6 === 4 ? 2 : 0, unread: 0, chatAt: at, movedAt: at }]
+      })),
     },
   }
 }

@@ -23,12 +23,14 @@ import { fail, notice } from '../notice/notice.js'
 import { isInside } from '../paths.js'
 import { profileFor } from '../profiles/model.js'
 import { BranchControl } from '../projects/branch-control.js'
+import { orderProjects } from '../projects/order.js'
 import { checkoutRemotes, remotePeers, repositoryIds, sameRepository, sharedRemote } from '../projects/remotes.js'
 import { type RemovalFacts } from '../projects/removal.js'
 import { reviewDeps } from '../review/wiring.js'
 import type { ServiceContext } from '../service.js'
 import { isLive } from '../sessions/agents.js'
 import type { ProjectForm } from '../state.js'
+import { setStateValue } from '../storage/service-state.js'
 import { readFresh } from '../tracker/health.js'
 import { issueLink } from '../tracker/model.js'
 import { disabledBlock } from './accounts.js'
@@ -104,6 +106,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'profileBlock'
   | 'profiles'
   | 'projectOf'
+  | 'projectOrder'
   | 'promptLanguage'
   | 'pullBlock'
   | 'pullRefusals'
@@ -183,7 +186,11 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     archiveClosed: ctx.archiveClosed,
     recordClosed: (project, task, outcome) => ctx.reports.closed(project, task, outcome),
     event: (draft) => ctx.eventLog.add(draft),
-    projects: () => Object.keys(ctx.configStore.current.projects),
+    projects: () => orderProjects(ctx.projectOrder, Object.keys(ctx.configStore.current.projects)),
+    saveProjectOrder: (order) => {
+      ctx.projectOrder = order
+      ctx.writes.add('the order of the projects', setStateValue(ctx.db, 'projects.order', order))
+    },
     parallel: () => ctx.configStore.current.parallel,
     machines: ctx.machineLink.machines,
     rules: ctx.rulesOf,

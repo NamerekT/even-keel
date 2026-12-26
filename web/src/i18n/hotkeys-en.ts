@@ -1,5 +1,7 @@
 import type { hotkeysRu } from './hotkeys-ru.js'
 
+const PROJECT_TIP = 'Opens the project at that place of the list at the left; works in a text field too. Hold Alt, and the numbers show on the projects.'
+
 /** The hotkeys window (BTN-880). */
 export const hotkeysEn: typeof hotkeysRu = {
   title: 'Hotkeys',
@@ -10,6 +12,16 @@ export const hotkeysEn: typeof hotkeysRu = {
     chatPanel: 'Panel beside the chat',
     dictate: 'Microphone in the chat',
     search: 'Search',
+    project1: 'Project 1 of the list',
+    project2: 'Project 2 of the list',
+    project3: 'Project 3 of the list',
+    project4: 'Project 4 of the list',
+    project5: 'Project 5 of the list',
+    project6: 'Project 6 of the list',
+    project7: 'Project 7 of the list',
+    project8: 'Project 8 of the list',
+    project9: 'Project 9 of the list',
+    noProject: 'Page without a project',
   },
   tips: {
     chainRun: "On a project's page, the same as the button in its head. A running chain is never stopped or restarted.",
@@ -17,6 +29,16 @@ export const hotkeysEn: typeof hotkeysRu = {
     chatPanel: 'In the chat window, opens and closes the panel with sites and files; works in the reply field too. While the keyboard is with a page in a tab, the page gets the keys.',
     dictate: 'In the chat window, turns the microphone on and off, while you type too. With the window of an answer to a quote open, dictates into it.',
     search: 'Opens and closes the bar that searches tasks, chats, projects and pages. Works everywhere: in a text field, in the chat, over a card.',
+    project1: PROJECT_TIP,
+    project2: PROJECT_TIP,
+    project3: PROJECT_TIP,
+    project4: PROJECT_TIP,
+    project5: PROJECT_TIP,
+    project6: PROJECT_TIP,
+    project7: PROJECT_TIP,
+    project8: PROJECT_TIP,
+    project9: PROJECT_TIP,
+    noProject: 'Opens the page of all the projects; works in a text field too.',
   },
   draft: {
     save: 'Save',

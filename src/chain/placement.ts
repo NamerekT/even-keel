@@ -1,3 +1,4 @@
+import { byProjectOrder } from '../projects/order.js'
 import type { Task } from '../tracker/model.js'
 import { heldFrom, laneMachine, lanesOf, projectOn, widens } from './lanes.js'
 import type { TaskLists } from './lists.js'
@@ -83,11 +84,12 @@ export class LanePlacement {
   }
 
   /**
-   * Takes queued projects while fewer chains than `parallel` are active; a lowered `parallel` stops nothing that runs.
+   * Takes queued projects, in the projects' order (BTN-2528), while fewer chains than `parallel` are active; a lowered `parallel` stops nothing that runs.
    * With machines (BTN-993) each machine with a free place pulls: the first project by the chain's order — the active
    * ones, then the queue — that `placeFor` gives it gets a lane there.
    */
   fill(): void {
+    this.state.queue = byProjectOrder(this.state.queue, this.deps.projects())
     if (this.deps.machines !== undefined) {
       this.pull(this.deps.machines)
       return

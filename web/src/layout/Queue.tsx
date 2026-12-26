@@ -10,7 +10,6 @@ import { ProjectLabel } from '../ui/ProjectLabel.js'
 import { seriesStyle } from '../ui/series.js'
 import { StatusChip } from '../ui/StatusChip.js'
 import { useDragList } from '../ui/useDragList.js'
-import { mergeQueue } from '../machineView.js'
 import { chainWaits } from '../waits.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { activeProjects, chainKind, queueRows } from './queueRows.js'
@@ -18,9 +17,9 @@ import { usePopover, usePopoverRoom } from './usePopover.js'
 
 /**
  * The header's chains block; `row` is the burger's row: the word at the left, the lamp and the count at the right (BTN-1162).
- * `queue` — the whole queue where `state` shows a machine's part of it (BTN-1279): a move keeps the other projects' places.
+ * A move sends only the projects shown: in a machine's view the service keeps the others' places (`mergeOrder`).
  */
-export function QueueMenu({ state, row = false, queue: whole }: { state: EvenKeelState; row?: boolean; queue?: string[] }) {
+export function QueueMenu({ state, row = false }: { state: EvenKeelState; row?: boolean }) {
   const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const { queue } = state.chain
   const kind = chainKind(state.chain)
@@ -52,7 +51,7 @@ export function QueueMenu({ state, row = false, queue: whole }: { state: EvenKee
           <QueueContents state={state} />
         )}
       </button>
-      {mounted && <QueuePanel state={state} whole={whole} leaving={leaving} />}
+      {mounted && <QueuePanel state={state} leaving={leaving} />}
     </div>
   )
 }
@@ -68,7 +67,7 @@ export function QueueContents({ state }: { state: EvenKeelState }) {
   )
 }
 
-function QueuePanel({ state, whole, leaving }: { state: EvenKeelState; whole: string[] | undefined; leaving: boolean }) {
+function QueuePanel({ state, leaving }: { state: EvenKeelState; leaving: boolean }) {
   const { send, sending, failure } = useCommand()
   const [pending, setPending] = useState<string[] | null>(null)
   const served = state.chain.queue
@@ -79,7 +78,7 @@ function QueuePanel({ state, whole, leaving }: { state: EvenKeelState; whole: st
 
   const move = async (order: string[]) => {
     setPending(order)
-    if (!(await send('chain/queue', { order: whole === undefined ? order : mergeQueue(whole, order) }))) setPending(null)
+    if (!(await send('chain/queue', { order }))) setPending(null)
   }
 
   return (

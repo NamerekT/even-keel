@@ -4,7 +4,7 @@ What the project page's side column holds while no panel is open: `IdlePanel` �
 
 ## The side column
 
-- From 1200 px the project page always keeps the side column, so the chain does not change width when a panel opens; with no panel open it holds `IdlePanel`. Below 1200 px nothing is reserved and `IdlePanel` is not mounted at all (`useWide`), so its loops do not run unseen; in a hidden tab the boat's interval stops (`useVisible`), the meme's `requestAnimationFrame` is paused by the browser itself.
+- With 1100 px of room, the window without [the rail](../rail.md#the-pages-room), the project page always keeps the side column, so the chain does not change width when a panel opens; with no panel open it holds `IdlePanel`. In less room nothing is reserved and `IdlePanel` is not mounted at all (`useWide`), so its loops do not run unseen; in a hidden tab the boat's interval stops (`useVisible`), the meme's `requestAnimationFrame` is paused by the browser itself.
 - Arriving at a project page with an empty hash opens the session panel of the chain's current task (`focusOnEntry` in `web/src/ui/focus.ts`): the hash is set with `replace`, so "back" still leaves the page, and only once per arrival — a mount or another project key — so the cross keeps the panel closed. The boat is left for a project without a current session. Up to 760 px, where the panel covers the whole window, nothing opens by itself.
 
 ## The boat

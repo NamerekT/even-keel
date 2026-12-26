@@ -8,13 +8,11 @@ import { AccountBlock } from './AccountBlock.js'
 import { Limits } from './Limits.js'
 import { LeaksLink } from '../leaks/LeaksLink.js'
 import { LogLink } from './LogLink.js'
-import { machineHeader } from '../machineView.js'
 import { MachineAccountsBlock } from './MachineAccounts.js'
 import { useMachineFilter } from './MachineFilter.js'
 import { MachineBlock } from './MachinePanel.js'
 import { MobileMenu } from './Menu.js'
 import { NightSky, useNightDrawn } from './NightSky.js'
-import { QueueMenu } from './Queue.js'
 import { GearMenu } from './Status.js'
 import { useNarrow } from './useNarrow.js'
 import { useTabBadge } from './tabBadge.js'
@@ -37,10 +35,9 @@ export function Header() {
   const levels = project === undefined ? undefined : live?.account.headerLevels?.[project]
   // A phone shows the limits of the account the header's chip would name, as thin bars along the header's bottom (BTN-600).
   const phoneLimits = live?.account.accounts.find((entry) => entry.key === (levels?.[0]?.account ?? live.account.active))?.limits
-  // A machine's view narrows the header to its lanes, queue and sessions; its accounts are its own but on the own machine (BTN-1279).
+  // In a machine's view the accounts are its own but on the own machine (BTN-1279).
   const machines = useMachineFilter()
   const picked = machines.selected
-  const work = live === null || picked === null ? live : machineHeader(live, machines.cards, picked.id)
   const ownAccounts = !machines.shown || picked?.own === true
   // Unattended mode is a night sky on every page with the header, setup's included (BTN-1883).
   const night = state?.unattended === true
@@ -86,13 +83,6 @@ export function Header() {
           <div className="header__aside">
             {live !== null && <SearchButton />}
             {live !== null && <MachineBlock />}
-            {live !== null && work !== null && (
-              <div className="work-anchor">
-                <div className="hblock work-block">
-                  <QueueMenu state={work} queue={picked === null ? undefined : live.chain.queue} />
-                </div>
-              </div>
-            )}
             {live !== null && (ownAccounts ? <AccountBlock account={live.account} limits={live.limits} now={now} levels={levels} /> : <MachineAccountsBlock now={now} project={project} />)}
             <GearMenu now={now} />
           </div>

@@ -1,5 +1,6 @@
 import { taskMoves, type TaskMoves } from '../machine/tasks.js'
 import { englishOf, fail, notice, NoticeError, type Notice } from '../notice/notice.js'
+import { byProjectOrder } from '../projects/order.js'
 import type { SilentRestart } from '../sessions/silence.js'
 import { type Task } from '../tracker/model.js'
 import type { Answerable } from './answers.js'
@@ -311,7 +312,7 @@ export class Dispatcher {
       const chain: ActiveChain = machine === undefined ? newChain(project) : { ...newChain(project), machine }
       this.pauses.admit(chain)
       active.push(chain)
-    } else queue.push(project)
+    } else this.state.queue = byProjectOrder([...queue, project], this.deps.projects())
     this.changed()
   }
 

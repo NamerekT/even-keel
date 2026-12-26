@@ -46,20 +46,20 @@ export function lastSetupStep(state: EvenKeelState): SetupStep {
 
 /**
  * A way into adding a project (BTN-1023): a link to the wizard, or, while the setup is not done, a button that asks
- * first whether to set Even Keel up, and leaves the person where they are on No.
+ * first whether to set Even Keel up, and leaves the person where they are on No. `label` names one that may be an icon.
  */
-export function AddProjectLink({ state, className, children }: { state: EvenKeelState; className?: string; children: ReactNode }) {
+export function AddProjectLink({ state, className, label, children }: { state: EvenKeelState; className?: string; label?: string; children: ReactNode }) {
   const [asking, setAsking] = useState(false)
   const step = unfinishedStep(state)
   if (step === null)
     return (
-      <Link to={ADD_PROJECT} className={className}>
+      <Link to={ADD_PROJECT} className={className} aria-label={label} title={label}>
         {children}
       </Link>
     )
   return (
     <>
-      <button type="button" className={className} onClick={() => setAsking(true)}>
+      <button type="button" className={className} aria-label={label} title={label} onClick={() => setAsking(true)}>
         {children}
       </button>
       {asking && <SetupQuestion step={step} onClose={() => setAsking(false)} />}

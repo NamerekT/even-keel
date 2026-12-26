@@ -224,6 +224,35 @@
   align-items: start;
 }
 
+/* A page this narrow leaves the chain under 400 px beside the panel (BTN-2528): the title goes under the key's line. */
+@media (min-width: 761px) {
+  [data-under~='900'] .project--panel .block {
+    grid-template-columns: 2.5ch auto minmax(0, 1fr);
+    grid-template-areas: 'number head side' '. title title';
+  }
+
+  [data-under~='900'] .project--panel .block--acting {
+    grid-template-areas: 'number head side' '. title title' '. action action';
+  }
+
+  [data-under~='900'] .project--panel .block__divider {
+    display: none;
+  }
+
+  [data-under~='900'] .project--panel .chain__archive .chain__toggle {
+    gap: var(--space-4);
+  }
+
+  [data-under~='900'] .project--panel .chain__archive .chain__chevron {
+    margin-right: 0;
+  }
+
+  [data-under~='900'] .project--panel .chain__archive .chain__milestone-name,
+  [data-under~='900'] .project--panel .chain__milestone-count {
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 760px) {
   .project--panel {
     display: block;
@@ -462,7 +491,8 @@
   display: none;
 }
 
-@media (min-width: 1200px) {
+/* The page is wide by its own room, not the window's (`rail/railRoom.ts`). */
+:where([data-room='wide']) {
   .project {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(400px, 30%, 600px);
@@ -494,6 +524,7 @@
 
 /* One strip with dividers, flat at the bottom: it stands on the card under it. */
 .side-tabs {
+  container: side-tabs / inline-size;
   display: flex;
   height: var(--side-tabs);
   border: 1px solid var(--border);
@@ -520,6 +551,20 @@
   transition:
     background-color var(--motion-fast),
     color var(--motion-fast);
+}
+
+/* The column at its narrowest: every name still whole. */
+@container side-tabs (max-width: 460px) {
+  .side-tab.side-tab--wide {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: var(--text-14);
+  }
+
+  .side-tab {
+    gap: 6px;
+    padding: 0 10px;
+  }
 }
 
 .side-tab + .side-tab {

@@ -1,0 +1,505 @@
+/* The list of projects at the left of every page (`docs/web/rail.md`). `--rail` is its width, 0 where there is none. */
+.app {
+  padding-left: var(--rail);
+}
+
+.app__header {
+  margin-left: calc(-1 * var(--rail));
+}
+
+/* The header's name stands over the rail, its right edge over the page's. */
+[data-rail] .header__inner {
+  max-width: none;
+}
+
+[data-rail] .header {
+  padding-right: max(var(--gutter), (100% - var(--rail) - var(--column)) / 2, env(safe-area-inset-right));
+}
+
+[data-rail] .banner {
+  padding-left: calc(var(--rail) + var(--gutter));
+}
+
+.rail {
+  position: fixed;
+  top: var(--header-height);
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rail__list,
+.rail__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  list-style: none;
+}
+
+.rail__rows {
+  padding: 0;
+}
+
+.rail__list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: var(--space-8) 0 var(--space-8) var(--space-8);
+}
+
+.rail__item {
+  position: relative;
+  flex: none;
+  transition: opacity var(--motion-fast);
+}
+
+/* Not of the machine whose view is open. */
+.rail__item--away {
+  opacity: 0.45;
+}
+
+.rail__list--dragging {
+  cursor: grabbing;
+}
+
+.rail__list--dragging > .rail__item {
+  transition: translate var(--motion-fast) ease-out;
+}
+
+.rail__list--dragging > .rail__item--held {
+  z-index: 3;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  box-shadow: var(--shadow-popover);
+  translate: 0 var(--drag);
+  transition: none;
+}
+
+.rail__list--dragging [data-press] {
+  cursor: grabbing;
+}
+
+.rail-row {
+  --press-offset: -2px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  column-gap: var(--space-8);
+  align-items: center;
+  height: 52px;
+  padding: 0 var(--space-8) 0 var(--space-4);
+  border-radius: var(--radius-control);
+  user-select: none;
+}
+
+.rail-row:hover {
+  background: var(--surface-muted);
+}
+
+.rail-row--open,
+.rail-row--open:hover {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.rail-row__mark {
+  display: grid;
+  place-items: center;
+}
+
+.lamp.rail-lamp--ready,
+.lamp.rail-lamp--none {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--lamp-idle);
+}
+
+.lamp.rail-lamp--ready {
+  box-shadow: inset 0 0 0 2px var(--lamp-done);
+}
+
+.rail-place {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border: 1px solid var(--fg-muted);
+  border-radius: var(--radius-pill);
+  color: var(--fg);
+  font-size: var(--text-11);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.rail-row__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.rail-row__name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-14);
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rail-row__key {
+  flex: none;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.rail-row__title,
+.rail-row__cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail-row__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.rail-row__task {
+  flex: none;
+  color: var(--fg);
+  font-family: var(--mono);
+}
+
+.rail-row__ready {
+  color: var(--fg);
+}
+
+.rail-row__error {
+  color: var(--lamp-error);
+}
+
+.rail-row__lane {
+  display: block;
+  font-family: var(--mono);
+}
+
+/* What is pressed or pointed at by itself stands over the row's stretched link. */
+.rail-row__more,
+.rail-row__ask,
+.rail-chats {
+  position: relative;
+  z-index: 1;
+}
+
+.chip.rail-row__ask,
+.chip.rail-row__paused {
+  flex: none;
+  padding: 0 var(--space-6);
+  font-size: var(--text-11);
+  line-height: 16px;
+  text-decoration: none;
+}
+
+.chip.rail-row__ask {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.chip.rail-row__ask:hover {
+  filter: brightness(1.15);
+}
+
+.rail-chats {
+  text-decoration: none;
+}
+
+/* A badge of 18 px is pressed over 24. */
+.rail-chats::after {
+  position: absolute;
+  inset: -4px;
+  content: '';
+  pointer-events: auto;
+}
+
+.rail-chats:focus-visible,
+.rail-row__ask:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rail__fold {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-control);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.rail__fold:hover {
+  background: var(--surface-muted);
+  color: var(--fg);
+}
+
+.rail__fold:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail__digit {
+  position: absolute;
+  top: 14px;
+  left: 4px;
+  z-index: 2;
+  min-width: 24px;
+  height: 24px;
+  border-radius: var(--radius-small);
+  background: var(--fg);
+  color: var(--bg);
+  font: 600 var(--text-12)/24px var(--mono);
+  text-align: center;
+  pointer-events: none;
+}
+
+.rail__past {
+  position: absolute;
+  left: 50%;
+  z-index: 4;
+  padding: var(--space-4) var(--space-12);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--lamp-waiting);
+  box-shadow: var(--shadow-popover);
+  color: var(--on-bright);
+  font: 600 var(--text-12)/1.5 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  translate: -50% 0;
+}
+
+.rail__past:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rail__past--up {
+  top: var(--space-8);
+}
+
+.rail__past--down {
+  bottom: 52px;
+}
+
+.rail__failure {
+  flex: none;
+  margin: 0 var(--space-8) var(--space-8);
+}
+
+.rail__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 var(--space-8);
+  border-top: 1px solid var(--border);
+}
+
+.rail__add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 30px;
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-muted);
+  font: var(--text-13) var(--font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rail__add:hover {
+  background: var(--surface-muted);
+  color: var(--fg);
+}
+
+.rail__add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rail-skeleton {
+  flex: none;
+  height: 52px;
+  margin-right: var(--space-8);
+  border-radius: var(--radius-control);
+  background: linear-gradient(100deg, var(--surface-muted) 35%, var(--surface) 50%, var(--surface-muted) 65%);
+  background-size: 300% 100%;
+  animation: shimmer var(--motion-skeleton) linear infinite var(--endless);
+}
+
+/* Folded: a tile a project. */
+.rail--folded .rail__list {
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) 0;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+
+.rail--folded .rail__list::-webkit-scrollbar {
+  display: none;
+}
+
+.rail--folded .rail__rows {
+  align-items: center;
+  gap: var(--space-12);
+  /* Room for the marks on the tiles' corners, which the fold would cut. */
+  padding: var(--space-8) 14px;
+}
+
+.rail-tile {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--series) 45%, var(--surface));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--series) 16%, var(--surface));
+  user-select: none;
+  transition: border-color var(--motion-fast);
+}
+
+.rail-tile:hover {
+  border-color: var(--series);
+}
+
+.rail-tile--open {
+  background: color-mix(in srgb, var(--series) 42%, var(--surface));
+}
+
+.rail-tile--open::before {
+  position: absolute;
+  left: -15px;
+  width: 4px;
+  height: 24px;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  background: var(--fg);
+  content: '';
+}
+
+.rail-tile__key {
+  color: var(--fg);
+  font: 600 var(--text-12) var(--mono);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rail-tile--long .rail-tile__key {
+  font-size: var(--text-11);
+  letter-spacing: -0.04em;
+}
+
+.rail-tile__lamp {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  pointer-events: none;
+}
+
+.rail-tile .rail-chats {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.rail--folded .rail__item--held {
+  border-radius: var(--radius);
+}
+
+.rail--folded .rail__digit {
+  top: 10px;
+  left: 10px;
+}
+
+.rail--folded .rail__word {
+  display: none;
+}
+
+.rail--folded .rail__fold {
+  width: 44px;
+  gap: var(--space-2);
+  justify-content: center;
+  padding: 0;
+}
+
+.rail--folded .rail__past--down {
+  bottom: 84px;
+}
+
+.rail--folded .rail__foot {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  height: 76px;
+  padding: 0;
+}
+
+.rail--folded .rail-skeleton {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+
+/* The whole row beside a pointed tile; it stands over the tile's right edge, so the pointer crosses no gap. */
+.rail__fly {
+  position: absolute;
+  left: 62px;
+  z-index: 5;
+  width: 246px;
+  margin-top: -9px;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail__item,
+  .rail-tile,
+  .rail__list--dragging > .rail__item {
+    transition: none;
+  }
+
+  .rail-skeleton {
+    animation: none;
+  }
+}

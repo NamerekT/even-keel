@@ -4,6 +4,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { localized, say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { useMachineFilter } from '../layout/MachineFilter.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { machineProjects } from '../machineView.js'
 import { openQuestions, ownProjects, projectSlots, questionPath } from '../state.js'
 import { EmptyState, PageHead } from '../ui/blocks.js'
@@ -43,6 +44,8 @@ export function Home({ state }: { state: EvenKeelState }) {
   const [view, setView] = useHomeView()
   // A machine's view shows the projects of its pool (BTN-1279).
   const machines = useMachineFilter()
+  // Elsewhere the rail's Test fold is this switch.
+  const narrow = useNarrow()
   const picked = machines.selected
   const projects = picked === null ? state.projects : machineProjects(machines.cards, state.projects, picked.id)
   const tests = homeTests(state, projects)
@@ -72,7 +75,7 @@ export function Home({ state }: { state: EvenKeelState }) {
         className="home__head"
         actions={
           <>
-            {tests.tests.length > 0 && <TestsSwitch hidden={tests.hidden} shown={state.showTests.home} onChange={setShowTests} />}
+            {narrow && tests.tests.length > 0 && <TestsSwitch hidden={tests.hidden} shown={state.showTests.home} onChange={setShowTests} />}
             {state.projects.length > 1 && <ViewSwitch value={view} onChange={setView} />}
             {state.projects.length > 1 && <GroupingSwitch value={grouping} onChange={setGrouping} />}
             <AddProjectLink state={state} className="button button--small">

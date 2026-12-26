@@ -23,7 +23,6 @@ export const helpEn = {
     context: 'Share of the context window used. Amber and red warn that the session is nearing its context limit.',
   },
   signs: {
-    queue: 'The number is how many projects have a chain started; the dot is blue while one runs, amber when all are paused, grey when there is none. Opens the queue: those projects and the ones queued after them.',
     account: 'The active account, with its assigned colour. Red means sign-in is needed; blinking amber means sign-in is in progress. Opens Accounts.',
     limit: 'How much of a limit window is used, five hours or the week: amber from 80%, red at 100%; the time beside it is left until it resets.',
     others: 'Other accounts used by projects. Each ring shows its most-used limit window. Point at the header block for their names and limits.',

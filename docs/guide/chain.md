@@ -97,7 +97,7 @@ One task at a time holds per folder, not per repository: different projects, or 
 
 ## Several projects at once
 
-Sequential within a project, not across them: **Chains at once** (Settings → **Chain**) lets that many chains on different projects run at once (one by default). Other projects wait in a queue and start as soon as a chain ends. The usage limit stays shared: every running chain takes tasks until the window is used up, then they all wait for the reset.
+Sequential within a project, not across them: **Chains at once** (Settings → **Chain**) lets that many chains on different projects run at once (one by default). Other projects wait in a queue and start as soon as a chain ends, in the order of [the project list](page.md#the-project-list). The usage limit stays shared: every running chain takes tasks until the window is used up, then they all wait for the reset.
 
 ## What happens to a task
 

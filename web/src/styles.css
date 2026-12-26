@@ -155,7 +155,9 @@
   --gutter: 16px;
   --header-row-height: 52px;
   --header-height: var(--header-row-height);
-  --column: min(94vw, 2400px);
+  /* The width the list of projects takes at the left; `rail/railRoom.ts` sets it on <html>. */
+  --rail: 0px;
+  --column: min((100vw - var(--rail)) * 0.94, 2400px);
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
 

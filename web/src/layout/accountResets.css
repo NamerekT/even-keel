@@ -195,7 +195,7 @@ p.limit-resets__more {
   display: none;
 }
 
-@media (max-width: 1200px) {
+:where([data-under~='1200']) {
   .limit-resets__line > .limit-resets__long {
     display: none;
   }

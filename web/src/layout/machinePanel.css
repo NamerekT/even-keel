@@ -68,7 +68,7 @@
 .machine-layer {
   position: fixed;
   top: var(--header-height);
-  left: 0;
+  left: var(--rail);
   right: 0;
   z-index: 20;
   pointer-events: none;

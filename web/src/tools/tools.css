@@ -545,13 +545,13 @@
   }
 }
 
-@media (max-width: 900px) {
+:where([data-under~='900']) {
   .tools-page__body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 640px) {
+:where([data-under~='640']) {
   .tools__group {
     grid-template-columns: 1fr;
     gap: 2px;

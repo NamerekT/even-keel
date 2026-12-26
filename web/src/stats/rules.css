@@ -535,7 +535,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 640px) {
+:where([data-under~='640']) {
   .rule-mark { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-6) var(--space-12); }
   .rule-mark__when { grid-column: 1 / -1; flex-direction: row; gap: var(--space-6); }
   .rule-mark__what, .rule-mark__who { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }

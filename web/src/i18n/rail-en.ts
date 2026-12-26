@@ -1,0 +1,32 @@
+import { plural } from './plural.js'
+import type { railRu } from './rail-ru.js'
+
+const nth = (place: number) => {
+  const teen = place % 100 >= 11 && place % 100 <= 13
+  return `${place}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th')}`
+}
+
+/** The list of projects at the left of every page (BTN-2528). */
+export const railEn: typeof railRu = {
+  label: 'Projects',
+  question: 'Question',
+  paused: 'Paused',
+  starting: 'Starting…',
+  queued: (place: number) => `In queue, ${nth(place)}`,
+  ready: (count: number) => `${count} ${plural('en', count, { one: 'task', other: 'tasks' })} ready`,
+  lastChat: (ago: string) => `Last chat ${ago}`,
+  reading: 'Reading tasks…',
+  none: 'No tasks',
+  moreLanes: 'Also in work',
+  openQuestion: 'Open the question',
+  chatsWaiting: (count: number) => `${count} ${plural('en', count, { one: 'chat waits', other: 'chats wait' })} for you`,
+  chatsUnread: (count: number) => `${count} unread ${plural('en', count, { one: 'chat', other: 'chats' })}`,
+  quiet: 'Quiet',
+  quietTip: 'Projects with no chat and no launch for two weeks',
+  tests: 'Test',
+  waits: (count: number) => `${count} ${plural('en', count, { one: 'waits', other: 'wait' })} for you`,
+  add: 'Add project',
+  fold: 'Fold the list',
+  unfold: 'Unfold the list',
+  lamp: { ready: 'ready to start', none: 'not started', queued: 'in the queue' },
+}

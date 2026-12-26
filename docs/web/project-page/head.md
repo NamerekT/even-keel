@@ -37,7 +37,7 @@ Before the block stands the chip (BTN-615, `ToolsChip` in `web/src/pages/ToolsLi
 
 - **The tabs.** The CI badge, "Backlog" with its count plaque, "Chats", "Settings" and the help "?" are tabs over the side column (`.side-tabs`), one strip: CI, Settings and "?" narrow ones — Settings only its icon with the word as its tip (`.side-tab--icon`, BTN-1231), so the strip holds in 400 px —, Backlog and Chats share the rest. The strip stands on the card under it; each opens its own card (`#ci`, `#backlog`, `#chats`, `#settings`, `#help`), and the open one takes the card's background.
 - **Motion.** On a desktop the card's frame does not animate, only its content fades in (`fade-in`); up to 760 px the panel still slides in.
-- **No side column** (under 1200 px with no panel open): they end the head row as the chip and the tags.
+- **No side column** (under 1100 px of room beside [the rail](../rail.md#the-pages-room), with no panel open): they end the head row as the chip and the tags.
 
 ### On a phone
 
@@ -141,7 +141,7 @@ A message to a chat whose cache went cold or whose account is at its limit (`cha
 
 The "?" tab (`web/src/pages/HelpPanel.tsx`, samples in `HelpSamples.tsx`) groups marks by location: top header, project row, side panel tabs, task card and session strip.
 
-- **Shared parts.** QueueContents and AccountName are shared with the actual header, using the current chain count, names and account colours. CacheRing, priority numbers and the remaining icons use their page components and styles.
+- **Shared parts.** AccountName is shared with the actual header, using the current names and account colours. CacheRing, priority numbers and the remaining icons use their page components and styles.
 - **Lamps and counters.** Task state lamps are separate from priority numbers; the lock counters (blockers), key counters (dependents) and lock replacing a lamp (blocker outside the chain) have separate explanations.
 - **What shows.** All state lamps and priorities are explained even on an empty chain; the question label's amber corner and family rails appear when the chain has them.
 - The panel leaves the chain visible for comparison. Samples are inert; Escape closes the panel.

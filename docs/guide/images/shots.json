@@ -7,7 +7,7 @@
     {
       "id": "chain-rows",
       "route": "/p/ABC?content=en",
-      "crop": { "x": 24, "y": 204, "width": 800, "height": 372 }
+      "crop": { "x": 255, "y": 204, "width": 576, "height": 372 }
     },
     {
       "id": "setup-agent-step",
@@ -18,7 +18,7 @@
     {
       "id": "home-demo-cards",
       "route": "/?projects=none&content=en",
-      "crop": { "x": 240, "y": 80, "width": 792, "height": 236 }
+      "crop": { "x": 363, "y": 80, "width": 792, "height": 236}
     },
     {
       "id": "project-wizard",
@@ -34,7 +34,7 @@
         { "wait": "1500" }
       ],
       "height": 1620,
-      "crop": { "x": 240, "y": 80, "width": 792, "height": 1444 }
+      "crop": { "x": 363, "y": 80, "width": 792, "height": 1444}
     },
     {
       "id": "project-creation",
@@ -59,7 +59,7 @@
       "id": "gear-menu",
       "route": "/p/ABC?update=0.2.0&content=en",
       "steps": [{ "click": ".gear-toggle" }, { "wait": "#gear-panel" }],
-      "crop": { "x": 990, "y": 0, "width": 262, "height": 449 }
+      "crop": { "x": 997,"y": 0, "width": 262, "height": 449 }
     },
     {
       "id": "status-screen",
@@ -91,19 +91,19 @@
       "id": "header-account-chip",
       "route": "/p/ABC?header=two&content=en",
       "steps": [{ "hover": ".account-block__toggle" }, { "wait": "800" }],
-      "crop": { "x": 876, "y": 0, "width": 320, "height": 206 }
+      "crop": { "x": 883,"y": 0, "width": 320, "height": 206 }
     },
     {
       "id": "ci-panel",
       "route": "/p/ABC?ci=redpush&content=en",
       "steps": [{ "click": "[class*=\"chip--ci-\"]" }, { "wait": ".ci-card" }],
-      "crop": { "x": 830, "y": 70, "width": 416, "height": 704 }
+      "crop": { "x": 837,"y": 70, "width": 416, "height": 704 }
     },
     {
       "id": "project-chats",
       "route": "/p/ABC?content=en#chats",
       "steps": [{ "wait": ".chat-card" }, { "click": "h1" }],
-      "crop": { "x": 838, "y": 77, "width": 400, "height": 692 }
+      "crop": { "x": 845,"y": 77, "width": 400, "height": 692 }
     },
     {
       "id": "chat-permission",
@@ -195,7 +195,7 @@
       "route": "/settings?content=en",
       "steps": [{ "click": ".settings-nav__item:has-text(\"Packages\")" }, { "wait": ".packages" }],
       "height": 900,
-      "crop": { "x": 168, "y": 72, "width": 936, "height": 764 }
+      "crop": { "x": 291,"y": 72, "width": 936, "height": 764 }
     }
   ]
 }

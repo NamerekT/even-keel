@@ -31,7 +31,7 @@
 }
 
 /* Here and not in stats.css: the build links this sheet's own copy after stats.css (BTN-2001). */
-@media (max-width: 900px) {
+:where([data-under~='900']) {
   .stats-page__body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -55,7 +55,7 @@
   min-width: 0;
 }
 
-@media (max-width: 640px) {
+:where([data-under~='640']) {
   .stats-page__main {
     gap: var(--space-24);
   }
@@ -332,7 +332,7 @@ a.stats__key:hover {
   transform: rotate(-1.5deg);
 }
 
-@media (max-width: 640px) {
+:where([data-under~='640']) {
   .stats-stamp {
     position: static;
     grid-column: 1 / -1;
@@ -404,7 +404,7 @@ a.stats__key:hover {
   display: none;
 }
 
-@media (max-width: 900px) {
+:where([data-under~='900']) {
   .spend .spend__legend {
     display: flex;
   }

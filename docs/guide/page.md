@@ -2,6 +2,7 @@
 
 Everything is driven from one web page: the chains, the sessions, the accounts and the settings. This part of the guide walks through what you see there — a project's chain, task cards, notices, the event log and the status screen — and ends with the smaller things: hotkeys, the language, the theme and the tray icon. The chat with a session has [a page of its own](chat.md).
 
+- [The project list](#the-project-list)
 - [The home page](#the-home-page)
 - [The project page](#the-project-page)
 - [Task cards](#task-cards)
@@ -15,6 +16,25 @@ Everything is driven from one web page: the chains, the sessions, the accounts a
 - [Languages](#languages)
 - [Theme](#theme)
 - [Elsewhere](#elsewhere)
+
+## The project list
+
+The list at the left of every page (not on a phone) has all your projects. Press one to open it. A row shows:
+
+- **A lamp**, the project's key and name.
+- **What goes on**: the task at work, with `+2` when two more run beside it; **Question** or **Paused**; until when the usage limit holds it; its place in the queue; how many tasks are ready to start; or when its last chat was.
+- **Chats** at the right: a yellow number for the ones waiting for your answer, a blue one for answers you have not read. Press it to open the project's chats.
+
+The list never sorts itself. Drag a row to where you want it, or press Alt+↑ and Alt+↓ on the row in focus. The home page keeps the same order, and so does the queue: of the projects waiting for a free place, the higher one starts first. Even Keel keeps the order, so every computer shows the same one. To take a project out of the queue, open it and press **Stop**.
+
+Two folded lines stand at the end of the list:
+
+- **Quiet** — projects where nothing has run and nobody has written for 14 days. A project comes back by itself once something happens there.
+- **Test** — your [test projects](stats.md#test-projects). Unfolded, it shows their cards on the home page too.
+
+When a project that needs you is out of sight, a mark such as "↓ 2 wait for you" stands at the edge of the list; press it to scroll there.
+
+The button at the bottom folds the list to coloured tiles; point at a tile to see its whole row. In a narrow window the list starts folded. **+ Add project** is beside the button.
 
 ## The home page
 
@@ -204,6 +224,7 @@ The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even
 
 - Ctrl+. (Cmd+. on a Mac) opens the search bar on any page, even while you type in a field or with a window open.
 - On a project page Ctrl+Enter (Cmd+Enter on a Mac) starts the chain, or resumes it from a pause; a running chain is left as it is.
+- Alt+1 to Alt+9 (Option on a Mac) open the first nine projects of [the list](#the-project-list), Alt+0 the home page, also while you type in a field. Hold Alt to see the numbers on the rows.
 - A double click on a chain task opens its card.
 - Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, Ctrl+Alt+B (Cmd+Option+B) [the panel beside the chat](chat-panel.md), and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. None of them can be set to Enter, which the reply box keeps.
 - In the settings and in a tracker's window Ctrl+S (Cmd+S) saves, like the save button, even while you type in a field; with a tracker's window open over the project settings it saves the window.
