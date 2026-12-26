@@ -110,3 +110,9 @@ The download button and its list are checked on the fake data and by tests with 
 If wrong, a file is missing from the list or does not save: it is in the session's `.temp/downloads/` (the agent's) or on the computer of the app.
 
 To check, on the bench: download a file in a tab of the app and save it from a browser and a phone; the same for a tab of a machine as a mirror and as a picture; a file of some 200 MB with a cancel; then switch the machine off.
+
+## Picking a place in a session's tab of the desktop app (BTN-2571)
+
+The picking runs in an isolated world over a CDP session of the page (`own-world.ts`). Seen in a real Chromium by the tests. Not seen: the same calls through the app's bridge to Electron (`bridge.ts`), which forwards them to the page's debugger as it does those of the watching.
+
+To check: in an app of a build with BTN-2571, open a session's tab on a page with `const CSS = ''`, pick an element and an area. Both make a remark. If wrong, each press says the place could not be picked: open the page on the session's machine (`tab_open` with `where: machine`); the app's log says why.
