@@ -65,6 +65,7 @@ export const CARET = 'even-keel.caret'
 export const FOCUS = 'even-keel.focus'
 export const POPOVER = 'even-keel.popover'
 export const ROOM = 'even-keel.room'
+export const DEFINED = 'even-keel.defined'
 
 /** A popover opened or closed: its markup is the same either way. */
 export interface Popover {

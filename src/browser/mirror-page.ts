@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { CARET, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
+import { CARET, DEFINED, FOCUS, POPOVER, ROOM } from './mirror-shape.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
 import { STYLES } from './mirror-styles.js'
@@ -191,7 +191,15 @@ export const recording = (name: string): string => `(() => {
   }
   /** The style sheets each of them had when the mirror was told of them last. */
   let worn = new WeakMap()
+  /** The component's class in the window of its document; the recorder asks the top window alone. */
+  const definedAs = (node, name) => node && node.namespaceURI === 'http://www.w3.org/1999/xhtml' && node.ownerDocument.defaultView?.customElements.get(name)
+  /** The components defined after the mirror was told of their elements. */
+  const defined = (name) => {
+    const ids = [...roots].flatMap((root) => [...root.querySelectorAll(CSS.escape(name))]).filter((each) => definedAs(each, name)).map((each) => mirror.getId(each)).filter((id) => id > 0)
+    if (ids.length > 0) own(${JSON.stringify(DEFINED)}, { ids })
+  }
   const walk = (node) => {
+    if (node.tagName && definedAs(mirror.getNode(node.id), node.tagName)) node.isCustom = true
     if (node.isShadowHost) {
       const { shadowRoot } = mirror.getNode(node.id)
       if (shadowRoot) {
@@ -253,6 +261,8 @@ export const recording = (name: string): string => `(() => {
       focus()
       return
     }
+    // Told before the definition is made: look for its elements after it.
+    if (event.type === 3 && event.data.source === 16) return void Promise.resolve().then(() => defined(event.data.define.name))
     if (event.type === 3 && event.data.source === 0) {
       for (const { node } of event.data.adds) walk(node)
       for (const { id, attributes } of event.data.attributes) {

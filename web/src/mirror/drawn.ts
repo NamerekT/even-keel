@@ -1,6 +1,6 @@
 import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
-import { CARET, FOCUS, POPOVER, ROOM, type Caret, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
+import { CARET, DEFINED, FOCUS,POPOVER, ROOM, type Caret, type MirrorHead, type Popover, type Room } from '../../../src/browser/mirror-shape.js'
 import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
 import { BAR_RULES, hideBars, Rooms } from './rooms.js'
 import { CHANGE, DOCUMENT, FULL, OWN, rewriter, Source, type Attributes, type Recorded, type Written } from './rewrite.js'
@@ -238,6 +238,7 @@ export class Drawn {
       }
       else if (tag === POPOVER) this.popover(payload)
       else if (tag === ROOM) this.rooms.set(payload)
+      else if (tag === DEFINED) this.define((payload as unknown as { ids: number[] }).ids)
       return false
     }
     const { source, id, x, y } = data as { source?: number; id?: number; x?: number; y?: number }
@@ -283,6 +284,15 @@ export class Drawn {
     }
     for (const [id, modal] of this.dialogs) this.open(id, modal)
     return type === FULL || added.length > 0
+  }
+
+  /** As the library does for the components known when it was told of them: an empty class, so that `:defined` holds. */
+  private define(ids: number[]): void {
+    for (const id of ids) {
+      const node = this.mirror.getNode(id)
+      const view = isElement(node) ? (node.ownerDocument.defaultView as (Window & typeof globalThis) | null) : null
+      if (isElement(node) && view && !view.customElements.get(node.localName)) view.customElements.define(node.localName, class extends view.HTMLElement {})
+    }
   }
 
   /**

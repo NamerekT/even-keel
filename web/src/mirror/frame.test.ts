@@ -33,6 +33,12 @@ const sheet = (css) => { const made = new CSSStyleSheet(); made.replaceSync(css)
 const rooted = (id, html = '<p>words</p>') => { const at = document.getElementById(id); at.attachShadow({ mode: 'open' }).innerHTML = html; return at.shadowRoot }</script>
 <title>Components</title><div id="early"></div><div id="late"></div><div id="room"></div><script>rooted('early').adoptedStyleSheets.push(sheet('p{color:rgb(1, 2, 3)}')); rooted('late')</script>`
 
+/** Components hidden until defined: \`my-late\` by nobody yet, \`my-own\` by the frame alone. */
+const HIDING = '<style>:not(:defined){display:none}</style>'
+const DEFINED = `<!doctype html><script>new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Defined</title>${HIDING}
+<my-late>late</my-late><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '${HIDING}<my-late>shaded</my-late>'</script>
+<iframe srcdoc="${HIDING}<my-late>framed</my-late><my-own>own</my-own><script>customElements.define('my-own', class extends HTMLElement {})</script>"></iframe>`
+
 /** A page that stands scrolled, with a scrolled block in it, before anything is recorded; on its own or in a frame. */
 const SCROLLED = `<script>if (window === top) new EventSource('/run').onmessage = (e) => (0, eval)(e.data)</script><title>Scrolled</title>
 <style>body{margin:0;height:5000px} #box{width:200px;height:100px;overflow:auto} #box p{height:900px}</style><div id="box"><p></p></div>
@@ -87,6 +93,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/': PAGE,
       '/focused': FOCUSED,
       '/components': COMPONENTS,
+      '/defined': DEFINED,
       '/lazy': LAZY,
       '/rooms': ROOMS,
       '/scrolled': `<!doctype html>${SCROLLED}`,
@@ -648,6 +655,20 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
         await wide(`document.getElementById('framed')?.contentDocument?.getElementById('in')?.shadowRoot`)
       })
     })
+  })
+
+  it('shows a component the page defines later, in the document, a frame and a shadow root, and one a frame alone knows', async () => {
+    run(`location.href = '/defined'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Defined'), 10_000)
+    const shown = () => inner().evaluate(`(() => {
+      const of = (root, name) => { const at = root?.querySelector(name); return at ? at.checkVisibility() : null }
+      const frame = document.querySelector('iframe').contentDocument
+      return { top: of(document, 'my-late'), shaded: of(document.querySelector('#host').shadowRoot, 'my-late'), framed: of(frame, 'my-late'), own: of(frame, 'my-own'), added: of(frame, '#added my-own') }
+    })()`)
+    await vi.waitFor(async () => expect(await shown()).toEqual({ top: false, shaded: false, framed: false, own: true, added: null }), 5_000)
+
+    run(`for (const view of [window, document.querySelector('iframe').contentWindow]) view.eval('customElements.define("my-late", class extends HTMLElement {})'); document.querySelector('iframe').contentDocument.body.insertAdjacentHTML('beforeend', '<div id="added"><my-own>more</my-own></div>')`)
+    await vi.waitFor(async () => expect(await shown()).toEqual({ top: true, shaded: true, framed: true, own: true, added: true }), 5_000)
   })
 
   describe('a modal dialog of the page', () => {
