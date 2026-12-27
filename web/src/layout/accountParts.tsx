@@ -8,9 +8,11 @@ import { limitSpans } from '../../../src/limits/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
-import { accountRefused, loginRow, providerHint, retryBody, type LoginRow } from '../accountAdd.js'
-import { chatGptRevoked, renewWay } from '../machineSignIn.js'
-import { useSignInWay } from './SignInWay.js'
+import { accountRefused, loginRow, providerHint, type LoginRow } from '../accountAdd.js'
+import { chatGptRevoked } from '../machineSignIn.js'
+import { retryBody } from '../signin/commands.js'
+import { useOpenSignIn } from '../signin/open.js'
+import { HUB_PLACE } from '../signin/target.js'
 import { accountName, agentLabel, globalFolder, sameAccountAs } from '../accountName.js'
 import { CLI_MISSING, connectionOf, paysPerToken, type Provider } from '../accounts.js'
 import { formatMoment } from '../format.js'
@@ -25,7 +27,7 @@ import { ClaudeIcon, CodexIcon, CopilotIcon, OpenCodeIcon } from '../ui/icons.js
 import { Tipped } from '../ui/Tipped.js'
 import { CommandBlock } from '../ui/blocks.js'
 import { installCommand } from './cliText.js'
-import { keyWord, ReplaceKeyDialog } from './ReplaceKeyDialog.js'
+import { keyWord } from './keyWord.js'
 import './accountAdd.css'
 
 export type Send = (name: string, body?: Record<string, unknown>) => Promise<boolean>
@@ -294,6 +296,9 @@ export function signInMixup(entry: AccountEntry, accounts: AccountEntry[]): { te
   return { text: t.account.sameAccount(folderOf(entry), folderOf(holder)), short: t.account.sameAccountShort(folderOf(entry), folderOf(holder)) }
 }
 
+/** Limits unread because the sign-in ran out while the folder still reads signed in: a new sign-in gets them back. */
+const signInRunOut = ({ usage }: AccountEntry): boolean => usage.reason?.code === 'usage.chatGptExpired' || usage.reason?.code === 'usage.copilotSignIn'
+
 /** The exceptions of an account, each with its action: sign-in needed or ending, removal pending, configuration pending, a failed check. */
 export function AccountNotes({ entry, view, now, sending, send, bare = false, quiet = false }: NotesProps) {
   const left = loginLeft(entry.loginExpiresAt, now)
@@ -309,10 +314,18 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
   const token = entry.longToken === undefined ? null : tokenProblem(entry.longToken, now)
   // A revoked ChatGPT sign-in reads signed in: its own line, unless the sign-in's line already gives the button.
   const revoked = signsIn && !entry.needsLogin && !left.renew && chatGptRevoked(entry)
+  const runOut = !entry.needsLogin && !left.renew && mixup === null && entry.longToken === undefined && entry.terminalLogin === undefined && signInRunOut(entry)
 
   return (
     <>
-      {!brief && !goExpired && stale !== null && <p className="accounts__state">{stale}</p>}
+      {!brief && !goExpired && !runOut && stale !== null && <p className="accounts__state">{stale}</p>}
+      {runOut && (
+        <div className="accounts__problem">
+          <span>{say(entry.usage.reason!)}</span>
+          {entry.apiKey ? entry.keyReplaceable === true && actions(<ReplaceKeyButton entry={entry} view={view} sending={sending} />)
+            : signsIn && actions(<RenewButton entry={entry} view={view} sending={sending} send={send} again />)}
+        </div>
+      )}
       {goExpired && (
         <div className="accounts__problem">
           <span>{say(entry.usage.reason!)}</span>
@@ -391,11 +404,12 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
 export function NoteActions({ entry, view, now, sending, send }: Omit<NotesProps, 'bare' | 'quiet'>) {
   const left = loginLeft(entry.loginExpiresAt, now)
   const goExpired = entry.usage.reason?.code === 'usage.goKeyExpired'
+  const wanted = left.renew || entry.needsLogin || chatGptRevoked(entry) || signInRunOut(entry) || signInMixup(entry, view.accounts) !== null
   return (
     <>
-      {!goExpired && !paysPerToken(entry) && entry.longToken === undefined && entry.terminalLogin === undefined && (left.renew || entry.needsLogin || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null) &&
+      {!goExpired && !paysPerToken(entry) && entry.longToken === undefined && entry.terminalLogin === undefined && wanted &&
         <RenewButton entry={entry} view={view} sending={sending} send={send} again={!left.renew} />}
-      {((entry.apiKey && entry.needsLogin) || goExpired || (entry.longToken !== undefined && tokenProblem(entry.longToken, now) !== null)) && entry.keyReplaceable === true && <ReplaceKeyButton entry={entry} view={view} sending={sending} />}
+      {((entry.apiKey && (entry.needsLogin || signInRunOut(entry))) || goExpired || (entry.longToken !== undefined && tokenProblem(entry.longToken, now) !== null)) && entry.keyReplaceable === true && <ReplaceKeyButton entry={entry} view={view} sending={sending} />}
       {entry.removing && <KeepButton entry={entry} sending={sending} send={send} />}
     </>
   )
@@ -406,7 +420,7 @@ function RenewButton({ entry, view, sending, send, again: wrong = false }: Omit<
   const held = renewBlock(view, entry.key)
   // A folder holding the wrong account signs in again, it renews nothing; neither does a revoked one.
   const again = entry.needsLogin || wrong || chatGptRevoked(entry)
-  const { signIn, asking } = useSignInWay()
+  const open = useOpenSignIn()
   const label = again ? t.account.login : t.account.renew
   // Short on the button, next to the "sign-in: 4d" it renews; the full name is for screen readers.
   const name = again ? undefined : t.account.renewFull
@@ -420,31 +434,26 @@ function RenewButton({ entry, view, sending, send, again: wrong = false }: Omit<
     )
   }
   return (
-    <>
-      <button
-        type="button"
-        className="button button--small"
-        aria-label={name}
-        disabled={sending || view.login !== null}
-        onClick={() => signIn(entry.agent, renewWay(entry), (method) => void send('account/renew', { account: entry.key, ...(method !== undefined && { method }) }))}
-      >
-        {label}
-      </button>
-      {asking}
-    </>
+    <button
+      type="button"
+      className="button button--small"
+      aria-label={name}
+      disabled={sending || view.login !== null}
+      onClick={() => open({ on: HUB_PLACE, agent: entry.agent, folder: entry.key, account: accountName(entry, view.accounts) })}
+    >
+      {label}
+    </button>
   )
 }
 
-/** The fix of a refused key next to its line: the same dialog as the ⋯ menu's item. */
+/** The fix of a refused key next to its line: the same window as the ⋯ menu's item. */
 function ReplaceKeyButton({ entry, view, sending }: Pick<NotesProps, 'entry' | 'view' | 'sending'>) {
-  const [replacing, setReplacing] = useState(false)
+  const open = useOpenSignIn()
   return (
-    <>
-      <button type="button" className="button button--small" disabled={sending} onClick={() => setReplacing(true)}>
-        {t.account.replaceKey[keyWord(entry)]}
-      </button>
-      {replacing && <ReplaceKeyDialog account={entry.key} word={keyWord(entry)} title={accountName(entry, view.accounts)} onClose={() => setReplacing(false)} />}
-    </>
+    <button type="button" className="button button--small" disabled={sending}
+      onClick={() => open({ on: HUB_PLACE, agent: entry.agent, folder: entry.key, account: accountName(entry, view.accounts), ...(entry.longToken !== undefined && { sign: 'token' }) })}>
+      {t.account.replaceKey[keyWord(entry)]}
+    </button>
   )
 }
 

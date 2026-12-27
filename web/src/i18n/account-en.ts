@@ -7,6 +7,7 @@ export const accountEn = {
     usedByLabel: 'Used by',
     machinesLabel: 'Machines',
     renameAction: 'Rename',
+    signAgain: 'Sign in again',
     hubLink: {
       action: 'Link to a hub account',
       pick: "The hub's account",

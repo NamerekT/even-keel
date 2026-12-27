@@ -3,6 +3,7 @@ import { NO_SIGN_IN } from '../../src/agent/providers.js'
 import { PROVIDERS, type Provider } from './accounts.js'
 import { cloudDirty, type CloudDraft } from './cloudDraft.js'
 import { t } from './i18n/index.js'
+import { HUB_PLACE, withSignIn } from './signin/target.js'
 
 /** What an agent's card says under its name: a sentence, or for OpenCode its ways to sign in, drawn as tags (BTN-1380). */
 export const providerHint = (provider: Provider): string | readonly string[] => provider === 'opencode'
@@ -41,86 +42,6 @@ export const WAYS: Record<Provider, readonly Way[]> = {
     { id: 'machine', kind: 'instant', method: NO_SIGN_IN },
     { id: 'token', kind: 'key' },
   ],
-}
-
-export interface AddAt {
-  /** null — the provider is to be picked. */
-  provider: Provider | null
-  way: Way | null
-}
-
-/** Not `add`, the add dialog of /tools, nor `account`, the /stats filter: the dialog opens over any page (BTN-629). */
-const ADD = 'addAccount'
-const WAY = 'addWay'
-const ON = 'addOn'
-
-function providerOf(name: string | null): Provider | null {
-  return PROVIDERS.find((each) => each === name) ?? null
-}
-
-function wayOf(provider: Provider, id: string | null): Way {
-  const ways = WAYS[provider]
-  return ways.find((way) => way.id === id) ?? ways[0]!
-}
-
-/** A way is picked in the address: the dialog then goes to it and does not offer the CLI's sign-in on the machine. */
-export function wayGiven(search: URLSearchParams): boolean {
-  return search.has(WAY)
-}
-
-/**
- * The add dialog from the address of the page it is over, so a reload and the browser's Back keep it: null — closed;
- * an unknown provider — its pick; the way picked, the provider's first when absent.
- */
-export function addOf(search: URLSearchParams): AddAt | null {
-  if (!search.has(ADD)) return null
-  const provider = providerOf(search.get(ADD))
-  return provider === null ? { provider, way: null } : { provider, way: wayOf(provider, search.get(WAY)) }
-}
-
-/** The page's search with the dialog open at a provider (null — its pick) and a way of it. */
-export function withAdd(search: string, provider: Provider | null, way?: string): string {
-  const params = new URLSearchParams(search)
-  params.delete(WAY)
-  params.set(ADD, provider ?? '')
-  if (provider !== null && way !== undefined) params.set(WAY, way)
-  return `?${params.toString()}`
-}
-
-/** The page's search with the dialog closed. */
-export function withoutAdd(search: string): string {
-  const params = new URLSearchParams(search)
-  params.delete(ADD)
-  params.delete(WAY)
-  params.delete(ON)
-  const text = params.toString()
-  return text === '' ? '' : `?${text}`
-}
-
-/** The hub as the place of a new account, next to the ids of machines elsewhere. */
-export const HUB_PLACE = 'hub'
-
-/**
- * Where the new account signs in (BTN-1308), picked at the dialog's first step while the hub has machines elsewhere:
- * `HUB_PLACE` or a machine's id; null — not picked yet.
- */
-export function placeOf(search: URLSearchParams): string | null {
-  const value = search.get(ON)
-  return value === null || value === '' ? null : value
-}
-
-/** The page's search with the dialog at the first step after the place `place`. */
-export function withPlace(search: string, place: string): string {
-  const params = new URLSearchParams(search)
-  params.set(ON, place)
-  return `?${params.toString()}`
-}
-
-/** Where an address of the old add page goes: the accounts list with the dialog, its key connection as the provider's key way. */
-export function legacyAdd(search: URLSearchParams): string {
-  const provider = providerOf(search.get('provider'))
-  const key = provider === null || search.get('connection') !== 'apiKey' ? undefined : WAYS[provider].find((way) => way.kind === 'key' && way.id !== 'go')?.id
-  return `/accounts${withAdd('', provider, key)}`
 }
 
 /** What is typed for one provider; the key stays in the page's memory only, never in the address or the storage. */
@@ -176,6 +97,13 @@ export function dirty(drafts: Drafts): boolean {
   return Object.values(drafts).some((draft) => draft.name.trim() !== '' || draft.key.trim() !== '' || (draft.token ?? '').trim() !== '' || cloudDirty(draft.cloud))
 }
 
+/** Where an address of the old add page goes: the accounts list with the window, its key connection as the provider's key way. */
+export function legacyAdd(search: URLSearchParams): string {
+  const provider = PROVIDERS.find((each) => each === search.get('provider'))
+  const way = provider === undefined || search.get('connection') !== 'apiKey' ? undefined : WAYS[provider].find((each) => each.kind === 'key' && each.id !== 'go')?.id
+  return `/accounts${withSignIn('', { ...(provider !== undefined && { agent: provider, on: HUB_PLACE }), ...(way !== undefined && { way }) })}`
+}
+
 export type LoginRow = 'open' | 'signIn' | 'code'
 
 /**
@@ -213,12 +141,6 @@ export function cliShown(held: { agent: string; account: CliSignIn } | null, che
   if (provider === null || newAccount) return null
   if (held?.agent === provider) return held.account
   return checked && check?.agent === provider ? check.account : null
-}
-
-/** The command that starts a failed sign-in again: the same way for a new account, the renewal for an existing one. */
-export function retryBody(login: AccountLogin): [string, Record<string, unknown>] {
-  if (login.target !== null) return ['account/renew', { account: login.target, ...(login.method !== undefined && { method: login.method }) }]
-  return ['account/add', { agent: login.agent, ...(login.method !== undefined && { method: login.method }) }]
 }
 
 /**

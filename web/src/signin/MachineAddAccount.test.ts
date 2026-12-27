@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
-import { MachineAgents } from './AddAccountPlace.js'
+import { SignInDialog } from './SignInDialog.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 // happy-dom has no popover API: the key menu only needs it not to throw.
@@ -26,16 +27,17 @@ afterEach(async () => {
   live.command.mockClear()
 })
 
-async function open() {
-  const onPick = vi.fn()
+/** "Add account" on the machine's page: the window told the place alone. */
+async function open(patch: Partial<EvenKeelState> = {}) {
+  live.state = { account: { accounts: [], login: null }, machineSignIns: [MACHINE], ownMachine: 'hub', ...patch } as unknown as EvenKeelState
   const host = document.createElement('div')
-  host.className = 'account-add'
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root.render(createElement(MachineAgents, { machine: MACHINE, accounts: [], busy: false, failure: null, back: null, onPick, onAdded: () => {} })))
+  const dialog = createElement(SignInDialog, { state: live.state })
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/machines/machine-1?signAgent=&signOn=machine-1'] }, dialog)))
   const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
   const card = (title: string) => [...host.querySelectorAll<HTMLLabelElement>('.account-add__way')].find((each) => each.textContent?.includes(title))
-  return { host, onPick, button, card }
+  return { host, button, card }
 }
 
 async function type(input: HTMLInputElement, value: string) {
@@ -55,14 +57,14 @@ describe('"Add account" on a machine elsewhere: the hub\'s providers and ways (B
   })
 
   it("shows Claude's cloud greyed with why, never hidden; the subscription keeps the full sign-in", async () => {
-    const { button, card, onPick } = await open()
+    const { button, card } = await open()
     await act(async () => button(t.account.agents.claude)!.click())
     const cloud = card(t.addAccount.way.claude.cloud.title)!
     expect(cloud.getAttribute('aria-disabled')).toBe('true')
     expect(cloud.querySelector('input')!.disabled).toBe(true)
     expect(cloud.parentElement!.textContent).toContain(t.addAccount.place.offCloud('Example laptop'))
     await act(async () => button(t.addAccount.onMachine.signIn)!.click())
-    expect(onPick).toHaveBeenCalledWith({ agent: 'claude', missing: false })
+    expect(live.command).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'claude' })
   })
 
   it("sends OpenCode Go's key to the machine with its provider", async () => {
@@ -76,28 +78,24 @@ describe('"Add account" on a machine elsewhere: the hub\'s providers and ways (B
 
   it('takes a key from the hub by its folder, never the key: the field shows its tail, the strip its account (EKR-155)', async () => {
     const held = { kind: 'anthropic' as const, tail: '0d9e', print: 'p1' }
-    live.state = { account: { accounts: [{ key: 'team', name: 'Team key', agent: 'claude', heldKey: held }] }, ownMachine: 'hub', machineSignIns: [MACHINE] } as unknown as EvenKeelState
-    try {
-      const { host, button, card } = await open()
-      await act(async () => button(t.account.agents.claude)!.click())
-      await act(async () => card(t.addAccount.way.claude.apiKey.title)!.querySelector('input')!.click())
-      await act(async () => button(t.machinePanel.view.keyFrom)!.click())
-      await act(async () => button('Team key')!.click())
-      expect(host.querySelector<HTMLInputElement>('.add-package__input--mono')!.value).toBe('••••••••••••0d9e')
-      expect(host.querySelector('.field-strip')!.textContent).toContain(t.machinePanel.view.keyFromPicked(false, 'Team key', null))
-      expect(host.querySelector<HTMLInputElement>('input:not(.add-package__input--mono):not([type=radio])')!.value).toBe('Team key')
-      await act(async () => button(t.addAccount.way.claude.apiKey.action)!.click())
-      expect(live.command).toHaveBeenCalledWith('machines/sharedKey', { machine: 'machine-1', agent: 'claude', from: 'team', name: 'Team key' })
-    } finally {
-      live.state = {} as unknown as EvenKeelState
-    }
+    const account = { accounts: [{ key: 'team', name: 'Team key', agent: 'claude', heldKey: held }], login: null } as unknown as EvenKeelState['account']
+    const { host, button, card } = await open({ account })
+    await act(async () => button(t.account.agents.claude)!.click())
+    await act(async () => card(t.addAccount.way.claude.apiKey.title)!.querySelector('input')!.click())
+    await act(async () => button(t.machinePanel.view.keyFrom)!.click())
+    await act(async () => button('Team key')!.click())
+    expect(host.querySelector<HTMLInputElement>('.add-package__input--mono')!.value).toBe('••••••••••••0d9e')
+    expect(host.querySelector('.field-strip')!.textContent).toContain(t.machinePanel.view.keyFromPicked(false, 'Team key', null))
+    expect(host.querySelector<HTMLInputElement>('input:not(.add-package__input--mono):not([type=radio])')!.value).toBe('Team key')
+    await act(async () => button(t.addAccount.way.claude.apiKey.action)!.click())
+    expect(live.command).toHaveBeenCalledWith('machines/sharedKey', { machine: 'machine-1', agent: 'claude', from: 'team', name: 'Team key' })
   })
 
   it("places OpenCode's free folder on the machine at once, as the hub does", async () => {
-    const { button, card, onPick } = await open()
+    const { button, card } = await open()
     await act(async () => button(t.account.agents.opencode)!.click())
     await act(async () => card(t.addAccount.way.opencode.free.title)!.querySelector('input')!.click())
     await act(async () => button(t.addAccount.way.opencode.free.action)!.click())
-    expect(onPick).toHaveBeenCalledWith({ agent: 'opencode', missing: false, method: 'none' })
+    expect(live.command).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'opencode', method: 'none' })
   })
 })

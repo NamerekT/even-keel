@@ -4,11 +4,12 @@ import type { JoinRequest } from '../../src/jobs/model.js'
 import { matchPath } from 'react-router'
 import { sameEmail } from '../../src/account/same-account.js'
 import { CLAUDE } from '../../src/claude/name.js'
-import { HUB_PLACE, WAYS, type Way } from './accountAdd.js'
+import { WAYS, type Way } from './accountAdd.js'
 import { accountName } from './accountName.js'
 import { paysPerToken, PROVIDERS, type Provider } from './accounts.js'
 import { MACHINE_PARAM } from './machineView.js'
-import { machineGaps, machineTokens, type MachineGap } from './machineSignIn.js'
+import { HUB_PLACE } from './signin/target.js'
+import { machineGaps, machineTokens, subscriptionEmail, type MachineGap } from './machineSignIn.js'
 
 const KEY = 'addMachine'
 
@@ -127,17 +128,21 @@ export interface MachineAccountRow {
   token?: true
 }
 
-/** Each hub subscription signed in through a browser, once per agent and e-mail, with its sign-in on the machine. */
+/**
+ * Each hub subscription, once per agent and e-mail — its full sign-in that reads signed in first — with its sign-in on
+ * the machine.
+ */
 export function machineAccounts(accounts: AccountEntry[], machine: MachineSignIn): MachineAccountRow[] {
-  const seen = new Set<string>()
-  return accounts.flatMap((entry) => {
-    const email = entry.status?.loggedIn === true ? entry.status.email : null
-    if (email === null || paysPerToken(entry) || entry.longToken !== undefined) return []
+  const rank = (entry: AccountEntry) => (entry.longToken === undefined ? 0 : 2) + (entry.status?.loggedIn === true ? 0 : 1)
+  const best = new Map<string, AccountEntry>()
+  for (const entry of accounts) {
+    const email = subscriptionEmail(entry)
+    if (email === null) continue
     const id = `${entry.agent} ${email.toLowerCase()}`
-    if (seen.has(id)) return []
-    seen.add(id)
-    return [{ entry, gap: machineGaps(entry, [machine])[0] ?? null, ...(machineTokens(entry, [machine]).length > 0 && { token: true as const }) }]
-  })
+    const held = best.get(id)
+    if (held === undefined || rank(entry) < rank(held)) best.set(id, entry)
+  }
+  return [...best.values()].map((entry) => ({ entry, gap: machineGaps(entry, [machine])[0] ?? null, ...(machineTokens(entry, [machine]).length > 0 && { token: true as const }) }))
 }
 
 /**

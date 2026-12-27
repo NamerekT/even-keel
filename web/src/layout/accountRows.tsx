@@ -17,7 +17,7 @@ import { useNarrow } from './useNarrow.js'
 import { OwnSettings } from './accountSettings.js'
 import { AccountMarketplace } from './AccountMarketplace.js'
 import { AccountWork, rolesOf } from './AccountRoles.js'
-import { useOpenAdd } from './AddAccountDialog.js'
+import { useOpenSignIn } from '../signin/open.js'
 import { AccountFolder, AccountMark, AccountName, AgentIcon, KeepButton, limitsNote, planText, sharedLimitText, spendsByKey, staleText, TransportNote, type Send, type Spend, type Tokens } from './accountParts.js'
 import { accountAnchor, AccountProblem } from './accountProblems.js'
 import { FULL_PERCENT, spanNames, WARM_PERCENT, windowFact, windowValue } from './Limits.js'
@@ -67,7 +67,7 @@ function measureOf(rows: AccountEntry[]): Measure {
 /** A card per agent and inside it a block per connection, its stripe in the colour of who bills it (BTN-576). */
 export function AccountGroups({ entries, ...props }: RowsProps & { entries?: AccountEntry[] }) {
   const { view, now, page = false, marketplace, machine } = props
-  const openAdd = useOpenAdd()
+  const openSignIn = useOpenSignIn()
   const signIns = useLive().state?.machineSignIns
   const machines = page && machine === undefined && (signIns?.length ?? 0) > 0
   // A machine's view keeps the rows it is not signed in to at the end of their group: its own signed out, then the hub's.
@@ -82,10 +82,9 @@ export function AccountGroups({ entries, ...props }: RowsProps & { entries?: Acc
       <span className="account-provider__count">{groupCount(rows, machine)}</span>
     </>} actions={page ? <>
       {agent === 'claude' && marketplace != null && machine === undefined && <AccountMarketplace marketplace={marketplace} send={props.send} sending={props.sending} />}
-      {view.login === null && (PROVIDERS as readonly string[]).includes(agent) && <button type="button" className="button button--small"
+      {(view.login === null || machines) && (PROVIDERS as readonly string[]).includes(agent) && <button type="button" className="button button--small"
         disabled={machine?.addOff === true}
-        // A machine's "Add" opens the pick of the place, the machine picked: an opener naming the agent adds on the hub.
-        onClick={() => openAdd(machine === undefined ? agent as Provider : null)}>+ {t.account.addHere}</button>}
+        onClick={() => openSignIn({ agent, ...(machine !== undefined && { on: machine.card.id }) })}>+ {t.account.addHere}</button>}
     </> : undefined}>
       {accessGroups(rows).map(({ access, entries: members }) => <AccessBlock key={access} agent={agent} access={access} rows={members} {...props} machines={machines} />)}
     </Card>)}
@@ -165,7 +164,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
     </div>
   // A subscription of the hub with no folder there has nothing to change on the machine: only "Sign in".
   if (away?.why === 'hub') return <div className={`account-row ${className}`}>{grid}</div>
-  return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} sending={machine.busy} className={className} resets={away === undefined ? resets.item : undefined}
+  return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} signOn={machine.card.id} signFolder={machine.folders.get(entry.key)} sending={machine.busy} className={className} resets={away === undefined ? resets.item : undefined}
     off={machine.online ? undefined : t.machinePanel.view.accountsOffline(machine.card.name)} switchOff={machine.switchOff(entry.key)}
     link={{ linked: machine.hub.accounts.find((each) => each.key === machine.linked.get(entry.key)) ?? null, now: machine.hubFolders.get(entry.key) ?? null, hub: machine.hub.accounts }}>
 
@@ -234,7 +233,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
         {resets.line}
       </div>
       {page && roles}
-      {props.machines === true && <div className="account-detail account-machine-cell"><AccountMachines entry={entry} send={send} sending={sending} /></div>}
+      {props.machines === true && <div className="account-detail account-machine-cell"><AccountMachines entry={entry} sending={sending} /></div>}
       <div className="account-windows">
         {spendsByKey(entry) || counted ? <>
           {(['day', 'month'] as const).map((period) => <Tipped key={period} className="account-sum" tip={tip} align="start" focusable>
@@ -257,7 +256,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
     </div>
     <AccountProblem entry={entry} view={view} now={now} send={send} sending={sending} />
     <OverageWarning entry={entry} view={view} />
-    <MachineNotes entry={entry} send={send} sending={sending} />
+    <MachineNotes entry={entry} sending={sending} />
     {page && <OwnSettings entry={entry} send={send} sending={sending} />}
     {copilotFree(entry) && !(unsupported && held.length === 0) && <p className="account-provider__state">{say(copilotFreeNote())}</p>}
     {resets.sheet}

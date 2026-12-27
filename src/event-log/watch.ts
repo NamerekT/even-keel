@@ -130,7 +130,8 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     const code = health === 'off' ? 'eventLog.usageOff' : 'eventLog.usageUnread'
     conditions.set(`usage|${entry.key}|${health}:${since}`, {
       level: health === 'off' ? 'error' : 'warning',
-      notice: notice(code, { account: entry.key }, reason === null ? {} : { cause: reason }),
+      // The agent and the folder let the page open this account's sign-in (BTN-2599).
+      notice: notice(code, { account: entry.key, agent: entry.agent, folder: entry.key }, reason === null ? {} : { cause: reason }),
       place: { view: 'accounts' },
     })
   }
@@ -139,7 +140,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     if (entry.needsLogin || !(left > 0 && left <= SIGN_IN_NOTICE_MS)) continue
     conditions.set(`signIn|${entry.key}|${entry.loginExpiresAt}`, {
       level: 'warning',
-      notice: notice('eventLog.signInEnds', { key: entry.name ?? entry.key, at: entry.loginExpiresAt! }),
+      notice: notice('eventLog.signInEnds', { key: entry.name ?? entry.key, at: entry.loginExpiresAt!, agent: entry.agent, folder: entry.key }),
       place: { view: 'accounts' },
     })
   }

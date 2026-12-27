@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import type { EvenKeelState } from '../../../src/state.js'
 import { useLive } from '../live/context.js'
+import { FixButton } from '../pages/FixButtons.js'
 import { FoldList } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { usageGroups, usageNotices, type AccountUsageNotice, type UsageGroup } from './usageNotices.js'
@@ -24,6 +25,7 @@ function usageShown(state: EvenKeelState | null): AccountUsageNotice[] {
 }
 
 function UsageGroupBanner({ group }: { group: UsageGroup }) {
+  const first = group.notices.find((each) => each.signIn !== undefined)?.signIn
   return (
     <div className={`banner banner--${group.tone}`} role="alert">
       <div className="banner__inner">
@@ -39,9 +41,12 @@ function UsageGroupBanner({ group }: { group: UsageGroup }) {
           {`: ${group.reason}`}
         </span>
         <span className="banner__actions">
+          {/* One button names one account: of several the person picks on the accounts page. */}
+          {first !== undefined && <FixButton project={null} fix={group.notices.length === 1 ? { to: 'signIn', ...first } : { to: 'accounts' }} className="button button--small" />}
           <NoticeButtons
             stamps={Object.fromEntries(group.notices.map((notice) => [markOf(notice), notice.key]))}
             kind={group.tone === 'error' ? undefined : 'usage.unread'}
+            small={first !== undefined}
           />
         </span>
       </div>

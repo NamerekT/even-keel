@@ -5,7 +5,7 @@ import type { EvenKeelState, MachineView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { joinRequests, machineAccounts, machineChecks, osLabel, signInOf, type MachineCheck } from '../machineAdd.js'
-import { gapCommand, machineLogin } from '../machineSignIn.js'
+import { useOpenSignIn } from '../signin/open.js'
 import { JobWindow } from '../pages/JobWindow.js'
 import { MachineFolderField, useFolderAnswers } from '../pages/MachineFolderField.js'
 import { folderBlocked, lastFolder, machineFolder, NEW_FOLDER, type FolderPick, type FolderPlace } from '../pages/machinePicks.js'
@@ -16,9 +16,7 @@ import { DialogFailure } from '../ui/DialogFailure.js'
 import { BangIcon, CheckIcon } from '../ui/icons.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { Tipped } from '../ui/Tipped.js'
-import { MachineTokenDialog, type MachineTokenTarget } from './MachineTokenDialog.js'
 import { GapSignIn } from './MachineAccounts.js'
-import { useSignInWay } from './SignInWay.js'
 
 const agentName = (agent: string): string => t.account.agents[agent as keyof typeof t.account.agents] ?? agent
 
@@ -72,11 +70,11 @@ interface MachineJoinedProps {
 /**
  * The machine that joined: what it reported, the projects to connect it to (each with its folder there, free for a
  * clone or holding the project's clone, BTN-1298; connected by one job in `JobWindow`, BTN-1263) and
- * the hub's accounts to sign in to there. The sign-in itself runs in `MachineLoginDialog`, over this window.
+ * the hub's accounts to sign in to there. The sign-in itself runs in the sign-in window, over this one.
  */
 export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
   const { send, sending, failure } = useCommand()
-  const { signIn: signInWay, asking } = useSignInWay()
+  const open = useOpenSignIn()
   const [chosen, setChosen] = useState<Set<string>>(() => new Set())
   const [picks, setPicks] = useState<Record<string, FolderPick>>({})
   const hubAgents = [...new Set(state.account.accounts.map((entry) => entry.agent))]
@@ -93,8 +91,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
   const asked = useFolderAnswers(fresh.flatMap((each) => (each.folder === undefined ? [] : [{ id: each.project, machine: machine.id, folder: each.folder, project: each.project }])))
   const probes = asked.answers
   const blocked = fresh.some((each) => folderBlocked(pickOf(each.project), place, probes[each.project]))
-  const busy = sending || machineLogin(state.machineSignIns) !== undefined
-  const [token, setToken] = useState<MachineTokenTarget | null>(null)
+  const busy = sending || signIn.login !== null
   const job = state.jobs?.find((each) => each.kind === JOIN_KIND)
 
   const toggle = (project: string, on: boolean) =>
@@ -215,22 +212,20 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
                         </Tipped>
                       )}
                     </span>
-                  ) : gap.noCli ? (
-                    <span className="add-machine__effect">{t.machines.noCli(agentName(entry.agent))}</span>
                   ) : gap.global !== undefined ? (
                     <span className="add-machine__actions">
                       <span className="add-machine__muted">{t.machinePanel.view.notAdded}</span>
-                      <GapSignIn agent={entry.agent} gap={gap} busy={busy} noCli={null} send={send} />
+                      <GapSignIn agent={entry.agent} gap={gap} account={entry.status?.email ?? entry.key} busy={busy} send={send} />
                     </span>
                   ) : signIn.online ? (
                     <span className="add-machine__actions">
-                      {entry.agent === CLAUDE && (
+                      {entry.agent === CLAUDE && !gap.noCli && (
                         <Tipped tip={t.account.machineTokenTip} align="end" inline>
                           <button
                             type="button"
                             className="button button--small"
                             disabled={busy}
-                            onClick={() => setToken({ machine: machine.id, name: machine.name, account: entry.key, who: entry.status?.email ?? entry.key })}
+                            onClick={() => open({ on: machine.id, agent: entry.agent, account: entry.status?.email ?? entry.key, sign: 'token' })}
                           >
                             {t.account.machineToken}
                           </button>
@@ -240,7 +235,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
                         type="button"
                         className="button button--small"
                         disabled={busy}
-                        onClick={() => signInWay(entry.agent, gap.method, (method) => void send(...gapCommand(entry.agent, { ...gap, ...(method !== undefined && { method }) })))}
+                        onClick={() => open({ on: machine.id, agent: entry.agent, account: entry.status?.email ?? entry.key, ...(gap.account !== undefined && { folder: gap.account }) })}
                       >
                         {t.machines.signIn}
                       </button>
@@ -275,8 +270,6 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
           {t.machines.connect}
         </button>
       </footer>
-      {token !== null && <MachineTokenDialog target={token} onClose={() => setToken(null)} />}
-      {asking}
       {job !== undefined && (
         <JobWindow
           job={job}

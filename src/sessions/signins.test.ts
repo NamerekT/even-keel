@@ -8,12 +8,10 @@ function bench(options: { machine?: string } = {}) {
   const session: SignInSession = { sessionId: 's1', task: 'ABC-1', agent: 'claude', folder: 'work', apiErrorKind: 'auth', apiErrorAt: REFUSED_AT }
   const folder: FolderSignIn = { signedIn: false, signingIn: false }
   const goOn = vi.fn(async (_session: SignInSession, _restart: boolean) => true)
-  const login = vi.fn(async (_machine: string | undefined, _agent: string, _account: string, _method?: string) => undefined)
   const waits = new SignIns({
     sessions: () => [session],
     machineOf: () => options.machine,
     folder: (_machine, account) => (account === 'work' ? folder : undefined),
-    login,
     goOn,
     changed: () => undefined,
     log: () => undefined,
@@ -31,7 +29,7 @@ function bench(options: { machine?: string } = {}) {
     folder.signedIn = true
     waits.check()
   }
-  return { waits, session, folder, goOn, login, tick, at, signIn }
+  return { waits, session, folder, goOn, tick, at, signIn }
 }
 
 describe('SignIns', () => {
@@ -42,10 +40,9 @@ describe('SignIns', () => {
     expect(waits.cards()).toEqual([])
   })
 
-  it('starts the sign-in into the session folder on its machine and continues once it ran and the folder reads signed in', async () => {
-    const { waits, goOn, login, signIn, session } = bench({ machine: 'pc' })
-    await waits.arm('s1')
-    expect(login).toHaveBeenCalledWith('pc', 'claude', 'work')
+  it('waits after the press and continues once a sign-in into the folder ran and it reads signed in', () => {
+    const { waits, goOn, signIn, session } = bench({ machine: 'pc' })
+    waits.arm('s1')
     expect(waits.cards()[0]).toMatchObject({ phase: 'waiting' })
     signIn()
     expect(goOn).toHaveBeenCalledTimes(1)
@@ -55,23 +52,44 @@ describe('SignIns', () => {
     expect(goOn).toHaveBeenCalledTimes(1)
   })
 
-  it('signs in the way the card named (BTN-2601)', async () => {
-    const { waits, login } = bench()
-    await waits.arm('s1', 'copilot')
-    expect(login).toHaveBeenCalledWith(undefined, 'claude', 'work', 'copilot')
-  })
-
-  it('does not continue on a folder that reads signed in before any sign-in ran', async () => {
+  it('does not continue on a folder that reads signed in before any sign-in ran', () => {
     const { waits, goOn, folder } = bench()
     folder.signedIn = true
-    await waits.arm('s1')
+    waits.arm('s1')
     waits.check()
     expect(goOn).not.toHaveBeenCalled()
   })
 
-  it('keeps waiting after a cancelled sign-in, and "Don\'t continue" ends the wait', async () => {
+  it('does not continue a folder on a token after a full sign-in into it was cancelled, and does after one that passed (BTN-2599)', () => {
     const { waits, goOn, folder } = bench()
-    await waits.arm('s1')
+    folder.way = 'token'
+    folder.signedIn = true
+    waits.arm('s1')
+    folder.signingIn = true
+    waits.check()
+    folder.signingIn = false
+    waits.check()
+    expect(goOn).not.toHaveBeenCalled()
+    folder.signingIn = true
+    waits.check()
+    folder.signingIn = false
+    delete folder.way
+    waits.check()
+    expect(goOn).toHaveBeenCalledTimes(1)
+  })
+
+  it('continues once a long token is put into a subscription folder, which runs no sign-in (BTN-2599)', () => {
+    const { waits, goOn, folder, session } = bench({ machine: 'pc' })
+    waits.arm('s1')
+    folder.way = 'token'
+    folder.signedIn = true
+    waits.check()
+    expect(goOn).toHaveBeenCalledWith(session, false)
+  })
+
+  it('keeps waiting after a cancelled sign-in, and "Don\'t continue" ends the wait', () => {
+    const { waits, goOn, folder } = bench()
+    waits.arm('s1')
     folder.signingIn = true
     waits.check()
     expect(waits.cards()[0]).toMatchObject({ phase: 'waiting', signingIn: true })
@@ -83,9 +101,9 @@ describe('SignIns', () => {
     expect(waits.cards()[0]).toMatchObject({ phase: 'out' })
   })
 
-  it('restarts the session once when its process refuses again, and gives up on a third refusal', async () => {
+  it('restarts the session once when its process refuses again, and gives up on a third refusal', () => {
     const { waits, goOn, signIn, session, tick, at } = bench()
-    await waits.arm('s1')
+    waits.arm('s1')
     signIn()
     tick(5_000)
     const again = at()
@@ -102,9 +120,9 @@ describe('SignIns', () => {
     expect(waits.cards()[0]).toMatchObject({ phase: 'failed' })
   })
 
-  it('takes a refusal after the session answered for a new one, with a card to sign in again', async () => {
+  it('takes a refusal after the session answered for a new one, with a card to sign in again', () => {
     const { waits, goOn, signIn, session, tick, at } = bench()
-    await waits.arm('s1')
+    waits.arm('s1')
     signIn()
     session.apiErrorKind = null
     waits.check()
@@ -120,26 +138,24 @@ describe('SignIns', () => {
   it('fails the card when the continue does not reach the session', async () => {
     const { waits, goOn, signIn } = bench()
     goOn.mockResolvedValueOnce(false)
-    await waits.arm('s1')
+    waits.arm('s1')
     signIn()
     await vi.waitFor(() => expect(waits.cards()[0]).toMatchObject({ phase: 'failed' }))
   })
 
-  it('refuses to arm a session that is not on a refused sign-in', async () => {
-    const { waits, session, login } = bench()
+  it('refuses to arm a session that is not on a refused sign-in', () => {
+    const { waits, session } = bench()
     session.apiErrorKind = 'limit'
-    await expect(waits.arm('s1')).rejects.toMatchObject({ notice: { code: 'signIn.notOut' } })
-    expect(login).not.toHaveBeenCalled()
+    expect(() => waits.arm('s1')).toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'signIn.notOut' }) }))
   })
 
-  it.each(['token', 'key'] as const)('starts no browser sign-in into a folder on a %s, and continues once that is replaced there', async (way) => {
-    const { waits, folder, login, goOn, session } = bench({ machine: 'pc' })
+  it.each(['token', 'key'] as const)('continues a folder on a %s once that is replaced there', (way) => {
+    const { waits, folder, goOn, session } = bench({ machine: 'pc' })
     folder.way = way
     folder.signedIn = true
     expect(waits.cards()[0]).toMatchObject({ phase: 'out', way })
-    await waits.arm('s1')
+    waits.arm('s1')
     waits.check()
-    expect(login).not.toHaveBeenCalled()
     expect(goOn).not.toHaveBeenCalled()
     expect(waits.cards()[0]).toMatchObject({ phase: 'waiting', way })
     waits.replaced(undefined, 'work')
@@ -159,27 +175,25 @@ describe('SignIns', () => {
     expect(goOn).not.toHaveBeenCalled()
   })
 
-  it('refuses to arm a folder whose key is not replaced from Even Keel', async () => {
-    const { waits, folder, login } = bench()
+  it('refuses to arm a folder whose key is not replaced from Even Keel', () => {
+    const { waits, folder } = bench()
     folder.way = 'outside'
-    await expect(waits.arm('s1')).rejects.toMatchObject({ notice: { code: 'account.keyNotHeld' } })
-    expect(login).not.toHaveBeenCalled()
+    expect(() => waits.arm('s1')).toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'account.keyNotHeld' }) }))
     expect(waits.cards()[0]).toMatchObject({ phase: 'out', way: 'outside' })
   })
 
-  it('forgets the wait of a session no longer shown', async () => {
+  it('forgets the wait of a session no longer shown', () => {
     const sessions: SignInSession[] = [{ sessionId: 's1', task: 'chat-1', agent: 'claude', folder: 'work', apiErrorKind: 'auth', apiErrorAt: REFUSED_AT }]
     const waits = new SignIns({
       sessions: () => sessions,
       machineOf: () => undefined,
       folder: () => ({ signedIn: false, signingIn: false }),
-      login: async () => undefined,
       goOn: async () => true,
       changed: () => undefined,
       log: () => undefined,
       now: () => new Date(),
     })
-    await waits.arm('s1')
+    waits.arm('s1')
     sessions.length = 0
     waits.check()
     sessions.push({ sessionId: 's1', task: 'chat-1', agent: 'claude', folder: 'work', apiErrorKind: 'auth', apiErrorAt: REFUSED_AT })

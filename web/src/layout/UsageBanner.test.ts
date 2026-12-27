@@ -43,6 +43,32 @@ afterEach(async () => {
   host.remove()
 })
 
+describe('a banner of limits a new sign-in gets back (BTN-2599)', () => {
+  const runOut = (key: string) => ({ ...account(key, 'off'), agent: 'copilot', status: null, usage: { state: 'off', reason: { code: 'usage.copilotSignIn', params: {} }, since: '2026-01-01T00:00:00Z' } })
+  const buttons = () => [...host.querySelectorAll('.banner__actions button')].map((each) => each.textContent)
+  const show = async (accounts: object[]) => {
+    live.state = { ...stateWith({}), account: { pool: [{ account: 'main' }, { account: 'spare' }], accounts } }
+    await act(async () => root.render(createElement(MemoryRouter, null, createElement(UsageBanner))))
+  }
+
+  it('offers the sign-in of the one account it names', async () => {
+    await show([runOut('main')])
+    expect(buttons()).toContain('Sign in')
+  })
+
+  it('leads to the accounts where it names several', async () => {
+    await show([runOut('main'), runOut('spare')])
+    expect(buttons()).toContain('Open Accounts')
+    expect(buttons()).not.toContain('Sign in')
+  })
+
+  it('has no button for limits a sign-in does not bring back', async () => {
+    await show([account('main', 'off')])
+    expect(buttons()).not.toContain('Sign in')
+    expect(buttons()).not.toContain('Open Accounts')
+  })
+})
+
 describe('a dismissed group of the usage banner (BTN-2234)', () => {
   it('keeps its text until its fold has closed, the others stay open', async () => {
     const notices = usageNotices(view as never)

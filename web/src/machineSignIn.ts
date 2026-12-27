@@ -6,7 +6,6 @@ import { OPENCODE } from '../../src/opencode/name.js'
 import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../src/state.js'
 import { sameChoices } from './accountAdd.js'
 import { paysPerToken, type Access } from './accounts.js'
-import type { Send } from './layout/accountParts.js'
 import { placedOn } from './machineChoice.js'
 
 /**
@@ -111,21 +110,21 @@ export interface MachineGap {
   noCli: boolean
 }
 
-/** What a gap's button sends: the CLI folder not added is added as it is, else a sign-in on the machine. */
-export function gapCommand(agent: string, gap: MachineGap): [string, Record<string, unknown>] {
-  if (gap.global !== undefined) return ['machines/useGlobal', { machine: gap.machine, agent }]
-  return ['machines/login', { machine: gap.machine, agent, ...(gap.account !== undefined && { account: gap.account }), ...(gap.method !== undefined && { method: gap.method }) }]
-}
-
 export const sameEmail = (a: string | null, b: string | null): boolean => a !== null && b !== null && a.toLowerCase() === b.toLowerCase()
 
 /**
+ * The e-mail a hub subscription is known by, one whose sign-in ran out on the hub or that is on a long token there
+ * included (BTN-2599); null — a key, a cloud or an unknown account.
+ */
+export const subscriptionEmail = (entry: AccountEntry): string | null => paysPerToken(entry) ? null : entry.status?.email ?? entry.lastEmail ?? null
+
+/**
  * The machines elsewhere where the hub's account is not signed in. Only a subscription the person signs in to in a
- * browser counts, known by its e-mail: a key, a cloud or a long token is not carried to a machine this way.
+ * browser counts, known by its e-mail: a key or a cloud is not carried to a machine this way.
  */
 export function machineGaps(entry: AccountEntry, machines: MachineSignIn[] | undefined): MachineGap[] {
-  const email = entry.status?.loggedIn === true ? entry.status.email : null
-  if (email === null || paysPerToken(entry) || entry.longToken !== undefined) return []
+  const email = subscriptionEmail(entry)
+  if (email === null) return []
   return (machines ?? []).flatMap((machine) => {
     const own = machine.accounts.filter((each) => each.agent === entry.agent && sameEmail(each.email, email))
     if (own.some((each) => each.signedIn)) return []
@@ -225,31 +224,7 @@ export function hubSessionsOnly(entry: AccountEntry, accounts: AccountEntry[], m
   return entry.longToken !== undefined && sameChoices(accounts).every((each) => each.needsLogin) && !polledThere
 }
 
-/**
- * The command of "Sign in fully" (BTN-1266): the hub's Claude folder of the e-mail on a sign-in of its own signs in
- * again, else a new Claude folder signs in.
- */
-export function fullSignIn(email: string | null, accounts: AccountEntry[]): [string, Record<string, unknown>] {
-  const folder = accounts.find((each) => each.agent === CLAUDE && each.longToken === undefined && !paysPerToken(each) &&
-    sameEmail(each.status?.email ?? each.lastEmail ?? null, email))
-  return folder === undefined ? ['account/add', { agent: CLAUDE }] : ['account/renew', { account: folder.key }]
-}
-
 /** The machine's sign-in under way, the first if several; `undefined` — none. */
 export function machineLogin(machines: MachineSignIn[] | undefined): MachineSignIn | undefined {
   return machines?.find((machine) => machine.login !== null)
-}
-
-/**
- * The sign-in steps' commands, made for the machine: they go to the hub, which hands them to that machine. "Try again"
- * of the steps renews the folder it signed in to or adds the same agent anew.
- */
-export function machineSend(machine: string, send: Send): Send {
-  return (name, body = {}) => {
-    if (name === 'account/code') return send('machines/code', { machine, code: body.code })
-    if (name === 'account/cancel') return send('machines/cancel', { machine })
-    if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }), ...(body.method !== undefined && { method: body.method }) })
-    if (name === 'account/add') return send('machines/login', { machine, ...body })
-    return send(name, body)
-  }
 }

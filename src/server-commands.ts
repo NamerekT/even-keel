@@ -123,7 +123,7 @@ export const COMMANDS: Record<string, Command> = {
   'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
   'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
   'session/command/stop': ({ sessions }, body) => sessions.stopCommand(textOf(body.sessionId, 'sessionId'), textOf(body.tool, 'tool'), textOf(body.title, 'title')),
-  'session/signin': ({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId'), ...(body.method === undefined ? [] : [textOf(body.method, 'method')])),
+  'session/signin': ({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
   'session/signin/cancel': ({ sessions }, body) => sessions.cancelSignIn(textOf(body.sessionId, 'sessionId')),
   'project/settings': ({ settings }, body) => settings.save(projectOf(body), projectFormOf(body), projectFormOf(baseOf(body))),
   'project/add': ({ settings }, body) => settings.add(draftOf(body)),
@@ -294,12 +294,12 @@ export const COMMANDS: Record<string, Command> = {
       ...(body.provider === undefined ? [] : [textOf(body.provider, 'provider')]),
     ),
   'account/cloud': ({ account }, body) => account.addCloud(typeof body.name === 'string' ? body.name : '', cloudConnectionOf(body)),
-  'account/token': ({ account }, body) =>
-    account.addLongToken(
-      typeof body.name === 'string' ? body.name : '',
-      textOf(body.token, 'token'),
-      ...(typeof body.sameAs === 'string' && body.sameAs !== '' ? [body.sameAs] : []),
-    ),
+  'account/token': async ({ account, sessions }, body) => {
+    const sameAs = typeof body.sameAs === 'string' && body.sameAs !== '' ? body.sameAs : undefined
+    await account.addLongToken(typeof body.name === 'string' ? body.name : '', textOf(body.token, 'token'), ...(sameAs === undefined ? [] : [sameAs]))
+    // The account's folder may have been on a token already: the new one shows in nothing the cards read.
+    if (sameAs !== undefined) sessions.secretReplaced(sameAs)
+  },
   'account/aws': ({ account }) => account.readAws(),
   'account/gcloud': ({ account }) => account.readGcloud(),
   'account/azure': ({ account }) => account.readAzure(),

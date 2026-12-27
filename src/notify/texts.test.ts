@@ -33,6 +33,9 @@ describe('eventPath', () => {
   it('leads the accounts events to the accounts and the rest to home', () => {
     expect(eventPath(event({ kind: 'limitSwitch', project: 'p1' }))).toBe('/accounts')
     expect(eventPath(event({ kind: 'signInEnds' }))).toBe('/accounts')
+    // The sign-in of the very account that ends (BTN-2599).
+    const ends = notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', agent: 'claude', folder: 'work' })
+    expect(eventPath(event({ kind: 'signInEnds', notice: ends }))).toBe('/accounts?signAgent=claude&signOn=hub&signFolder=work')
     expect(eventPath(event({ kind: 'update' }))).toBe('/')
   })
 })

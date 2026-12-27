@@ -4,15 +4,11 @@ import { intoFolder, SIGNS, type Draft, type Sign } from '../accountAdd.js'
 import { accountName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { HelpTip } from '../pages/settingsParts.js'
-import { CommandBlock } from '../ui/blocks.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { CheckIcon, KeyIcon } from '../ui/icons.js'
-import { secretInput } from '../ui/secret.js'
 import { Select } from '../ui/Select.js'
-import { AgentIcon } from './accountParts.js'
-
-/** Needs a terminal of its own: without one it prints nothing, so the page does not drive it (BTN-1005). */
-const SETUP_TOKEN = 'claude setup-token'
+import { AgentIcon } from '../layout/accountParts.js'
+import { TokenFields } from './SecretField.js'
 
 /**
  * The two cards of a Claude subscription's sign-in (BTN-1005), on the hub and on a machine elsewhere alike (BTN-1501):
@@ -79,7 +75,7 @@ interface Props {
 }
 
 /**
- * How a Claude subscription signs in (BTN-1005): the CLI's full sign-in with what it gives, or a long token with only
+ * How a new Claude subscription signs in (BTN-1005): the CLI's full sign-in with what it gives, or a long token with only
  * what it lacks; for the token — the command that issues it, the field to paste it and the account it is of.
  */
 export function SignFields({ draft, onDraft, choices, accounts, failure, hint, checking = false }: Props) {
@@ -95,25 +91,7 @@ export function SignFields({ draft, onDraft, choices, accounts, failure, hint, c
       {sign === 'token' && (
         <>
           {!tied && <p className="notice notice--warn">{words.resets}</p>}
-          <div className="add-package__field">
-            <span className="add-package__label-row">
-              <span className="add-package__label">{words.command}</span>
-              <HelpTip text={words.commandNote} align="start" />
-            </span>
-            <CommandBlock command={SETUP_TOKEN} />
-          </div>
-          <label className="add-package__field">
-            <span className="add-package__label">{words.token.field}</span>
-            <FieldStrip line={failure === null ? null : { tone: 'error', text: failure }} fold wide>
-              <input
-                className="add-package__input add-package__input--mono"
-                {...secretInput()}
-                value={draft.token ?? ''}
-                aria-invalid={failure !== null}
-                onChange={(event) => onDraft({ ...draft, token: event.target.value })}
-              />
-            </FieldStrip>
-          </label>
+          <TokenFields label={words.token.field} note={words.commandNote} value={draft.token ?? ''} error={failure} onChange={(token) => onDraft({ ...draft, token })} />
           {choices.length > 0 && (
             <div className="add-package__field">
               <span className="add-package__label-row">

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../src/account/model.js'
 import type { MachineAbout, MachineRequest, MachineSignIn, MachineView } from '../../src/state.js'
-import { HUB_PLACE, WAYS } from './accountAdd.js'
+import { WAYS } from './accountAdd.js'
 import type { Provider } from './accounts.js'
+import { HUB_PLACE } from './signin/target.js'
 import { addMachineOf, defaultPlace, firstMachineWay, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineWayAct, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenOwners, withAddMachine } from './machineAdd.js'
 
 describe('the colours machines have', () => {
@@ -113,6 +114,22 @@ describe('what the window that adds a machine shows', () => {
     ])
   })
 
+  it('lists a subscription whose sign-in ran out on the hub or is on a long token there, the full sign-in of an e-mail first (BTN-2599)', () => {
+    const machine: MachineSignIn = { machine: 'machine-1', name: 'Example laptop', online: true, login: null, missing: [], accounts: [] }
+    const signedOut = { loggedIn: false, authMethod: null, email: null, orgName: null, subscriptionType: null }
+    const accounts = [
+      entry({ key: 'john-token', longToken: { until: null } }),
+      entry({ key: 'john' }),
+      entry({ key: 'ann', status: signedOut, lastEmail: 'ann.lee@example.com', needsLogin: true }),
+      entry({ key: 'max-token', status: null, lastEmail: 'max.roe@example.com', longToken: { until: null } }),
+    ]
+    expect(machineAccounts(accounts, machine).map((row) => [row.entry.key, row.gap === null ? 'signed in' : 'gap'])).toEqual([
+      ['john', 'gap'],
+      ['ann', 'gap'],
+      ['max-token', 'gap'],
+    ])
+  })
+
   it('marks an account the machine runs on a long token (BTN-1002)', () => {
     const machine: MachineSignIn = {
       machine: 'machine-1', name: 'Example laptop', online: true, login: null, missing: [],
@@ -182,7 +199,7 @@ describe('where "Add account" signs in (BTN-1308)', () => {
     const machines = [machine(), machine({ machine: 'machine-2', name: 'Example server', online: false })]
     expect(defaultPlace('/machines/machine-1', '', machines)).toBe('machine-1')
     expect(defaultPlace('/accounts', '?machine=machine-1', machines)).toBe('machine-1')
-    expect(defaultPlace('/', '?machine=machine-1&addAccount=', machines)).toBe('machine-1')
+    expect(defaultPlace('/', '?machine=machine-1&signAgent=', machines)).toBe('machine-1')
     expect(defaultPlace('/machines/machine-2', '', machines)).toBe(HUB_PLACE)
     expect(defaultPlace('/machines/machine-9', '', machines)).toBe(HUB_PLACE)
     expect(defaultPlace('/accounts', '?machine=own-pc', machines)).toBe(HUB_PLACE)

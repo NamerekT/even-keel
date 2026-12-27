@@ -525,7 +525,7 @@ export const en = {
   'account.unknown': (p: { key: string }) => `claude: there is no account ${p.key}`,
   'account.alreadyActive': (p: { key: string }) => `claude: ${p.key} is already active`,
   'account.removing': (p: { account: string }) => `claude: ${p.account} is being removed; keep it first`,
-  'account.needsLogin': (p: { account: string }) => `claude: ${p.account} needs a login first`,
+  'account.needsLogin': (p: { account: string; agent?: string; folder?: string }) => `claude: ${p.account} needs a login first`,
   'account.globalKept': () => "Claude Code's own account cannot be removed from here",
   'account.activeKept': () => 'claude: the active account cannot be removed; switch to another one first',
   'account.sharedPool': (p: { agent: string }) =>
@@ -632,7 +632,7 @@ export const en = {
   'account.planLapsed': (p: { account: string }) =>
     `Claude Code can't use the plan of ${p.account}: it ran out or is unpaid. Renew it on claude.ai or switch the project to another account or an API key; the chain retries within an hour`,
   'account.loginExpired': (p: { account: string; agent?: string; folder?: string }) => `the login of ${p.account} has run out; sign in to it again, and a paused chain goes on by itself`,
-  'account.keyRejected': (p: { account: string }) =>
+  'account.keyRejected': (p: { account: string; agent?: string; folder?: string }) =>
     `the provider doesn't accept the API key of ${p.account}; replace it on the Accounts page, then resume`,
   'account.keyRejectedOutside': (p: { account: string }) =>
     `the provider doesn't accept the API key of ${p.account}; put a working key where the folder takes it from (its settings or the environment), then resume`,
@@ -1275,8 +1275,8 @@ export const en = {
   // `projects` — of a server that does not answer, every project that has it; ids, which the page shows by their labels.
   'eventLog.packages': (p: { project: string; package?: string; problem: LoggedPackageProblem; detail: string; projects?: string[] }) =>
     `${p.package === undefined ? 'the package set' : `the package ${p.package}`} — ${PACKAGE_PROBLEMS[p.problem](p.detail)}${(p.projects?.length ?? 0) > 1 ? ` in ${p.projects!.join(', ')}` : ''}`,
-  'eventLog.usageUnread': (p: { account: string }) => `The limits of the account ${p.account} can't be read, taken from the sessions`,
-  'eventLog.usageOff': (p: { account: string }) => `The limits of the account ${p.account} are not read until a restart`,
+  'eventLog.usageUnread': (p: { account: string; agent?: string; folder?: string }) => `The limits of the account ${p.account} can't be read, taken from the sessions`,
+  'eventLog.usageOff': (p: { account: string; agent?: string; folder?: string }) => `The limits of the account ${p.account} are not read until a restart`,
   // `feed` — the key of the project's feed whose rules name the status (BTN-1771); none — the project's own rules.
   'eventLog.statusGone': (p: { project: string; tracker: string; status: string; feed?: string }) =>
     `${p.tracker} no longer has the status “${p.status}” the chain rules${p.feed === undefined ? '' : ` of the feed ${p.feed}`} name`,

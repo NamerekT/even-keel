@@ -2,7 +2,7 @@ import { guideUrl } from '../../../src/docs-site.js'
 import type { MoveLevel } from '../../../src/notice/en.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import type { SignTarget } from '../accountSignIn.js'
+import type { SignTarget } from '../signin/target.js'
 import { fieldOf, type FieldError } from './settingsField.js'
 
 type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'machines' | 'ci'
@@ -18,9 +18,8 @@ type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' |
  * turned-off tracker profile on, `stopChains` — stops the chains (project ids) that keep a profile from turning off (BTN-830) or the active account from signing in again (BTN-1731);
  * `milestoneOrder` — the "Milestone order" block of the project's tracker window (BTN-792); `gitOn` — the "Turn on git"
  * dialog of the project it is shown at (BTN-1025); `takeOver` — the project's folder taken over, once confirmed, from
- * the machine `owner` (`name`) whose mark holds it, on `machine` (none — the hub's own) (BTN-1261); `addOn` — the add
- * account dialog over the page with the sign-in on `machine` picked (BTN-1311); `signIn` — the window that signs the
- * account the notice names in at once (`accountSignIn.ts`, BTN-2560); `guide` — fixed outside Even Keel, the
+ * the machine `owner` (`name`) whose mark holds it, on `machine` (none — the hub's own) (BTN-1261); `signIn` — the
+ * sign-in window with what the notice tells (`signin/target.ts`, BTN-2599); `guide` — fixed outside Even Keel, the
  * guide's section at `href` says how (BTN-1844); `launch` — where the launch of `task` is chosen: its card, the settings
  * of its project or the shared ones (`launchPlace`, BTN-2113).
  */
@@ -28,7 +27,6 @@ export type NoticeFix =
   | { to: 'launch'; task: string }
   | { to: 'gitOn' }
   | { to: 'guide'; href: string }
-  | { to: 'addOn'; machine: string }
   | ({ to: 'signIn' } & SignTarget)
   | { to: 'takeOver'; owner: string; name: string; machine?: string }
   | { to: 'enableProfile'; profile: string }
@@ -50,6 +48,8 @@ const PAGE: NoticeFix = { to: 'shared', tab: 'page' }
 const SIGN_IN: NoticeFix = { to: 'shared', tab: 'signIn' }
 const DICTATION: NoticeFix = { to: 'shared', tab: 'dictation' }
 const ACCOUNTS: NoticeFix = { to: 'accounts' }
+/** Why a folder's limits are not read that a new sign-in or key of that folder fixes (BTN-2599). */
+export const SIGN_IN_REASONS: ReadonlySet<string> = new Set<Notice['code']>(['usage.chatGptExpired', 'usage.chatGptRevoked', 'usage.copilotSignIn', 'usage.goKeyExpired'])
 
 const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   // The state database's Postgres (BTN-2163): its address and password are fixed in its settings.
@@ -80,12 +80,10 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'chain.modelUnavailable': { to: 'project', tab: 'sessions' },
   'chain.opencodeCopilot': { to: 'project', tab: 'sessions' },
   'copilot.modelUnavailable': { to: 'project', tab: 'sessions' },
-  'copilot.notSignedIn': ACCOUNTS,
   'chain.limitSpent': { to: 'project', tab: 'sessions' },
   'changelog.limitSpent': { to: 'project', tab: 'sessions' },
   'usage.goKeyExpired': ACCOUNTS,
   'account.planLapsed': ACCOUNTS,
-  'account.keyRejected': ACCOUNTS,
   'account.activeGone': ACCOUNTS,
   'account.sharedPool': { to: 'shared', tab: 'launch' },
   'profiles.paused': PROFILES,
@@ -127,13 +125,25 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
     const { account, machine, agent } = notice.params
     if (machine === '') return null
     const folder = notice.code === 'machines.accountSignedOut' ? notice.params.folder : undefined
-    // A machine of an older version names no agent or folder: "Add account" asks them.
-    if (agent === undefined || (notice.code === 'machines.accountSignedOut' && folder === undefined)) return { to: 'addOn', machine }
-    return { to: 'signIn', agent, account, ...(folder !== undefined && { folder }), machine }
+    // A machine of an older version names no agent or folder: "Add account" there asks them.
+    if (agent === undefined || (notice.code === 'machines.accountSignedOut' && folder === undefined)) return { to: 'signIn', on: machine }
+    return { to: 'signIn', agent, account, ...(folder !== undefined && { folder }), on: machine }
   }
   if (notice.code === 'account.signedOut' || notice.code === 'account.loginExpired') {
     const { account, agent, folder } = notice.params
     return account === undefined || agent === undefined || folder === undefined ? ACCOUNTS : { to: 'signIn', agent, account, folder }
+  }
+  // A notice that names the folder opens its sign-in (BTN-2599): a refused key its new key, a sign-in run out its way.
+  if (notice.code === 'account.keyRejected' || notice.code === 'account.needsLogin' || notice.code === 'eventLog.signInEnds') {
+    const { account, agent, folder } = notice.params as { account?: string; agent?: string; folder?: string }
+    if (agent !== undefined && folder !== undefined) return { to: 'signIn', agent, folder, ...(account !== undefined && { account }) }
+    return notice.code === 'account.keyRejected' ? ACCOUNTS : null
+  }
+  if (notice.code === 'copilot.notSignedIn') return { to: 'signIn', agent: 'copilot' }
+  // Limits not read because the sign-in or its key is gone: that folder's sign-in.
+  if ((notice.code === 'eventLog.usageOff' || notice.code === 'eventLog.usageUnread') && notice.cause !== undefined && SIGN_IN_REASONS.has(notice.cause.code)) {
+    const { account, agent, folder } = notice.params
+    if (agent !== undefined && folder !== undefined) return { to: 'signIn', agent, folder, account }
   }
   // A machine-only account can be a project's without the hub (BTN-1986): the button leads to that field, not to the hub's sign-in.
   if (notice.code === 'machines.accountNotOnHub') {

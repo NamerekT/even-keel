@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import type { AccountView } from '../../../src/account/model.js'
 import type { MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
+import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { MACHINE_PARAM } from '../machineView.js'
 import { NoticeFixButton } from '../pages/FixButtons.js'
@@ -12,7 +13,7 @@ import { useMachineRows } from './MachineAccounts.js'
 import { AccountProblems } from './accountProblems.js'
 import { AccountGroups } from './accountRows.js'
 import { AccountSettingsEdits } from './accountSettings.js'
-import { useOpenAdd } from './AddAccountDialog.js'
+import { useOpenSignIn } from '../signin/open.js'
 import { useNow } from './useNow.js'
 import { MachineLabel } from '../ui/MachineLabel.js'
 import type { MachineRows } from './machineRows.js'
@@ -49,11 +50,11 @@ function MachinePanel({ card, ...panel }: { card: MachineCard } & Pick<PanelProp
 export function AccountPanel({ account, spend, tokens, onClose, leaving, machine }: PanelProps) {
   const { send, sending, failure: own } = useCommand()
   const now = useNow(60_000)
-  const openAdd = useOpenAdd()
+  const openSignIn = useOpenSignIn()
   const props = { view: account, now, spend, tokens, sending, send, machine }
   const failure = machine?.failure ?? own
-  // The pick of the place opens on the machine of the view while it is on the link (`defaultPlace`).
-  const addOff = machine === undefined ? account.login !== null : machine.addOff
+  const machines = useLive().state?.machineSignIns?.length ?? 0
+  const addOff = machine === undefined ? account.login !== null && machines === 0 : machine.addOff
   const all = machine === undefined ? '/accounts' : `/accounts?${new URLSearchParams({ [MACHINE_PARAM]: machine.card.id })}`
   return <aside id="account-panel" className={leaving ? 'drawer account-drawer panel-leaving' : 'drawer account-drawer'} inert={leaving} role="dialog" aria-label={t.account.title}>
     <div className="drawer__head">
@@ -62,7 +63,7 @@ export function AccountPanel({ account, spend, tokens, onClose, leaving, machine
     </div>
     <section className="queue__section">
       <div className="accounts__add">
-        <button type="button" className="button" disabled={addOff} onClick={() => { onClose(); openAdd(null) }}>+ {t.account.add}</button>
+        <button type="button" className="button" disabled={addOff} onClick={() => { onClose(); openSignIn(machine === undefined ? {} : { on: machine.card.id }) }}>+ {t.account.add}</button>
         <Link to={all} className="button accounts__all" onClick={onClose}>{t.account.all} →</Link>
       </div>
       {machine === undefined && <><AccountProblems view={account} now={now} /><AccountSettingsEdits {...props} /></>}

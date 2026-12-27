@@ -217,8 +217,8 @@ export interface SessionControl {
   dismissMail(sessionId: string): void
   /** The chat's "Stop the command" (BTN-2129): the shell command of call `tool` ends, the session goes on. `title` — as the page shows it. */
   stopCommand(sessionId: string, tool: string, title: string): Promise<void>
-  /** The sign-in card's "Sign in" (BTN-2024): a sign-in into the session's folder, then its continue. */
-  signIn(sessionId: string, method?: string): Promise<void>
+  /** The sign-in card's "Sign in" (BTN-2024): the session waits for its folder's sign-in, then goes on. */
+  signIn(sessionId: string): void
   /** The sign-in card's "Don't continue": the session is left as it is. */
   cancelSignIn(sessionId: string): void
   /** A new token or key went into the hub's account folder: the cards waiting for it go on (BTN-2600). */

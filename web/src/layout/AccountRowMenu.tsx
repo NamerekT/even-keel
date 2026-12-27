@@ -1,9 +1,14 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { removeProblem, type AccountEntry, type AccountView } from '../../../src/account/model.js'
+import { loginBlockNotice, removeProblem, renewBlock, type AccountEntry, type AccountView } from '../../../src/account/model.js'
+import { COPILOT } from '../../../src/copilot/name.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { accountName } from '../accountName.js'
+import { paysPerToken } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
+import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
+import { useOpenSignIn } from '../signin/open.js'
+import { HUB_PLACE } from '../signin/target.js'
 import { fixLabel, useFix } from '../pages/FixButtons.js'
 import { noticeFixOf } from '../pages/noticeFix.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
@@ -15,7 +20,7 @@ import { rolesOf } from './AccountRoles.js'
 import { removeQuestion, type Send } from './accountParts.js'
 import { HubLinkDialog, type HubLink } from './HubLinkDialog.js'
 import { ManagementKeyDialog } from './ManagementKeyDialog.js'
-import { keyWord, ReplaceKeyDialog } from './ReplaceKeyDialog.js'
+import { keyWord } from './keyWord.js'
 import { useNarrow } from './useNarrow.js'
 
 interface Props {
@@ -38,6 +43,9 @@ interface Props {
    * machine's settings, so no button opens the hub's (EKR-168).
    */
   route?: (send: Send) => Send
+  /** A machine elsewhere's row: its machine and its folder there, where "Sign in again" goes. */
+  signOn?: string
+  signFolder?: string
   /** A machine elsewhere's folder: its link to a hub account by hand (EKR-170). */
   link?: HubLink
   /** The limit resets a phone's row does not show itself (`useRowResets`). */
@@ -47,7 +55,7 @@ interface Props {
 const asIs = (send: Send): Send => send
 
 /** A real button covers the row; the independent details sit above it, never inside another button. */
-export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route, link, resets }: Props) {
+export function AccountRowMenu({ entry, view, sending, send, children, fresh = false, head, className = '', off, switchOff, route, signOn, signFolder, link, resets }: Props) {
   const clickX = useRef<number | undefined>(undefined)
   const { open, setOpen, root, button, menu, onKeyDown } = usePopoverMenu<HTMLUListElement>(
     (element, at) => placeRowMenu(element, at, clickX.current),
@@ -55,8 +63,9 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   const [renaming, setRenaming] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [managing, setManaging] = useState(false)
-  const [replacing, setReplacing] = useState(false)
   const [linking, setLinking] = useState(false)
+  const openSignIn = useOpenSignIn()
+  const liveState = useLive().state
   const name = accountName(entry, view.accounts)
   const roles = rolesOf(entry, view, send, switchOff)
   const held = roles.filter((role) => role.held)
@@ -71,6 +80,11 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
   const pick = (action: () => void) => { setOpen(false); action() }
   // Beside the advice to add the account on the hub first, when Even Keel can not move to it (EKR-170); else after "Rename".
   const linkBeside = link !== undefined && link.linked === null && switchOff?.code === 'machines.accountNotOnHub'
+  // "Sign in again" (BTN-2599): a subscription signed in a browser, to move it between the full sign-in and a long token
+  // or to sign in anew. A machine's row signs in on its machine, the hub's on the hub.
+  const signAgain = !entry.removing && !paysPerToken(entry) && entry.cloud === undefined && entry.agent !== COPILOT && (route === undefined || signOn !== undefined)
+  const renewHeld = signOn === undefined ? renewBlock(view, entry.key) : null
+  const signBlocked = blocked || renewHeld !== null || (signOn === undefined ? view.login !== null : liveState?.machineSignIns?.find((each) => each.machine === signOn)?.login != null)
   const linkItem = link === undefined ? null : <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={sending}
     onClick={() => {
       if (sending) return
@@ -119,8 +133,12 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
           <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={blocked}
             onClick={() => { if (!blocked) pick(() => setRenaming(true)) }}>{t.account.renameAction}</button></li>
           {!linkBeside && linkItem}
+          {signAgain && <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={signBlocked}
+            onClick={() => { if (!signBlocked) pick(() => openSignIn({ on: signOn ?? HUB_PLACE, agent: entry.agent, folder: signFolder ?? entry.key, account: name })) }}>
+            {t.account.signAgain}{renewHeld !== null && <span className="roles__why">{say(loginBlockNotice(renewHeld))}</span>}
+          </button></li>}
           {entry.keyReplaceable === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer"
-            onClick={() => pick(() => setReplacing(true))}>{t.account.replaceKey[keyWord(entry)]}</button></li>}
+            onClick={() => pick(() => openSignIn({ on: HUB_PLACE, agent: entry.agent, folder: entry.key, account: name, ...(entry.longToken !== undefined && { sign: 'token' }) }))}>{t.account.replaceKey[keyWord(entry)]}</button></li>}
           {entry.remoteOff === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer" title={t.account.enableRemoteNote}
             aria-disabled={sending} onClick={() => { if (!sending) pick(() => void send('account/remote', { account: entry.key })) }}>
             {t.account.enableRemote}
@@ -137,7 +155,6 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
         </>}
       </ul>
       {renaming && <RenameAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRenaming(false); button.current?.focus() }} />}
-      {replacing && <ReplaceKeyDialog account={entry.key} word={keyWord(entry)} title={name} onClose={() => { setReplacing(false); button.current?.focus() }} />}
       {linking && link !== undefined && <HubLinkDialog entry={entry} title={t.account.hubLink.action} link={link} route={route ?? asIs} sending={sending}
         onClose={() => { setLinking(false); button.current?.focus() }} />}
       {managing && <ManagementKeyDialog entry={entry} title={name} onClose={() => { setManaging(false); button.current?.focus() }} />}

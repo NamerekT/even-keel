@@ -4,9 +4,9 @@ import { PROVIDERS, readinessOf, type Provider } from '../accounts.js'
 import { accountName } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
 import { AgentIcon, ProviderHint } from '../layout/accountParts.js'
-import { useOpenAdd } from '../layout/AddAccountDialog.js'
+import { useOpenSignIn } from '../signin/open.js'
+import { HUB_PLACE } from '../signin/target.js'
 import { CliSourceChoice } from '../layout/CliSource.js'
-import { useSignInWay } from '../layout/SignInWay.js'
 import { cliText } from '../layout/cliText.js'
 import { useCommand } from '../live/useCommand.js'
 import { CheckIcon } from '../ui/icons.js'
@@ -83,7 +83,7 @@ function AgentCard({ state, provider, chosen, disabled, onPick }: CardProps) {
  * adding at once (BTN-542): the copy was fetched to sign in with it.
  */
 function ChosenAgent({ state, provider, save }: { state: EvenKeelState; provider: Provider; save: Save }) {
-  const openAdd = useOpenAdd()
+  const open = useOpenSignIn()
   const copy = state.cliCopies?.[provider]
   const key = state.config.shared.accounts[provider] ?? ''
   const signedUp = state.account.accounts.some((each) => each.key === key && each.agent === provider)
@@ -92,7 +92,7 @@ function ChosenAgent({ state, provider, save }: { state: EvenKeelState; provider
   useEffect(() => {
     const was = before.current
     before.current = status
-    if (was === 'downloading' && status === 'ready' && !signedUp) openAdd(provider)
+    if (was === 'downloading' && status === 'ready' && !signedUp) open({ on: HUB_PLACE, agent: provider })
   }, [status])
   const runnable = cliRunnable(provider, copy, state.account.missing)
   const usable = runnable && status !== 'downloading'
@@ -111,7 +111,7 @@ function ChosenAgent({ state, provider, save }: { state: EvenKeelState; provider
       <Section
         title={text.accountOf(name)}
         mark={<PartDot check={account} first={cli === 'passed'} />}
-        aside={usable ? <button type="button" className="button" disabled={state.account.login !== null} onClick={() => openAdd(provider)}>+ {t.account.addHere}</button> : undefined}
+        aside={usable ? <button type="button" className="button" disabled={state.account.login !== null} onClick={() => open({ on: HUB_PLACE, agent: provider })}>+ {t.account.addHere}</button> : undefined}
         className="project-add__step"
       >
         {usable ? <AccountTable state={state} provider={provider} save={save} /> : <p className="setup-agent__who setup-account__state">{status === 'downloading' ? text.accountAfter : copy?.installable === false ? text.accountLaterCopy : text.accountLater}</p>}
@@ -126,7 +126,7 @@ function ChosenAgent({ state, provider, save }: { state: EvenKeelState; provider
  */
 function CliOffer({ provider, signIn, busy }: { provider: Provider; signIn: NonNullable<EvenKeelState['account']['cliSignIns']>[number]; busy: boolean }) {
   const { send, sending, failure } = useCommand()
-  const openAdd = useOpenAdd()
+  const open = useOpenSignIn()
   const who = signIn.status.email ?? signIn.status.orgName ?? t.account.agents[provider]
   return (
     <div className="setup-cli">
@@ -138,7 +138,7 @@ function CliOffer({ provider, signIn, busy }: { provider: Provider; signIn: NonN
       {freePlan(signIn.status) && <p className="setup-cli__plan">{t.setup.cliFree}</p>}
       {failure !== null && <p role="alert" className="notice notice--error">{say(failure)}</p>}
       <div className="setup-cli__actions">
-        <button type="button" className="button" disabled={sending || busy} onClick={() => openAdd(provider, WAYS[provider][0]!.id)}>{t.addAccount.otherAccount}</button>
+        <button type="button" className="button" disabled={sending || busy} onClick={() => open({ on: HUB_PLACE, agent: provider, way: WAYS[provider][0]!.id })}>{t.addAccount.otherAccount}</button>
         <button type="button" className="button button--primary" disabled={sending || busy} onClick={() => void send('account/global', { agent: provider })}>{t.addAccount.useCli}</button>
       </div>
     </div>
@@ -153,7 +153,7 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
   const busy = state.account.login !== null
   const text = cliText()
   const found = state.account.cliSignIns?.find((each) => each.agent === provider)
-  const { signIn, asking } = useSignInWay()
+  const open = useOpenSignIn()
   if (entries.length === 0 && found !== undefined) return <CliOffer provider={provider} signIn={found} busy={busy} />
   if (entries.length === 0) return <p className="setup-agent__who setup-account__state">{t.setup.noAccount(t.account.agents[provider])}</p>
   return (
@@ -177,7 +177,7 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
                   {ready.state === 'unsupported' && say(copilotFreeNote())}
                   {ready.state === 'signIn' && <>
                     <span>{text.needsSignIn}</span>
-                    <button type="button" className="button button--small" disabled={sending || busy} onClick={() => signIn(entry.agent, entry.signInMethod, (method) => void send('account/renew', { account: entry.key, ...(method !== undefined && { method }) }))}>{t.setup.login}</button>
+                    <button type="button" className="button button--small" disabled={sending || busy} onClick={() => open({ on: HUB_PLACE, agent: entry.agent, folder: entry.key, account: name })}>{t.setup.login}</button>
                   </>}
                   {ready.state === 'ready' && entry.status === null && text.checking}
                 </td>
@@ -187,7 +187,6 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
         </tbody>
       </table>
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
-      {asking}
     </>
   )
 }

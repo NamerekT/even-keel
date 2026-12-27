@@ -468,7 +468,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         ctx.hub.broadcastSoon('state', ctx.getState)
       },
       stopCommand: (sessionId, tool, title) => ctx.stopCommand(sessionId, tool, title),
-      signIn: (sessionId, method) => ctx.signIns.arm(sessionId, method),
+      signIn: (sessionId) => ctx.signIns.arm(sessionId),
       cancelSignIn: (sessionId) => ctx.signIns.cancel(sessionId),
       secretReplaced: (account) => ctx.signIns.replaced(undefined, account),
     },

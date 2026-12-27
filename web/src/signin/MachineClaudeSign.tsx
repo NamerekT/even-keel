@@ -6,14 +6,12 @@ import { say, t } from '../i18n/index.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { useCommand } from '../live/useCommand.js'
 import { sharedTokens, tokenOwners, type TokenOwner } from '../machineAdd.js'
-import { CommandBlock } from '../ui/blocks.js'
 import { DialogFailure } from '../ui/DialogFailure.js'
-import { FieldStrip } from '../ui/FieldStrip.js'
 import { KeyIcon } from '../ui/icons.js'
-import { secretInput } from '../ui/secret.js'
 import { Select } from '../ui/Select.js'
+import { TokenFields } from './SecretField.js'
 import { SignWays } from './SignFields.js'
-import './machineAccounts.css'
+import '../layout/machineAccounts.css'
 
 interface Props {
   /** Over the choice: the way cards of Claude (`MachineWays`). */
@@ -33,6 +31,8 @@ interface Props {
   of?: string
   /** The machine's folder the sign-in is for where the hub has no account of it: its account is the token's (BTN-2561). */
   folder?: string
+  /** The card picked at first: a folder on a long token starts at it. */
+  preset?: Sign
 }
 
 const valueOf = (owner: TokenOwner): string => (owner.account !== undefined ? `account:${owner.account}` : `folder:${owner.folder}`)
@@ -43,16 +43,15 @@ const valueOf = (owner: TokenOwner): string => (owner.account !== undefined ? `a
  * one of `claude setup-token` (`machines/token`, BTN-1002): of an account known to the hub or the machine, else of one
  * named here (BTN-2561).
  */
-export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded, of, folder }: Props) {
+export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded, of, folder, preset = 'full' }: Props) {
   const words = t.addAccount.onMachine
-  const [sign, setSign] = useState<Sign>('full')
+  const [sign, setSign] = useState<Sign>(preset)
   const shared = sharedTokens(accounts, machine, Date.now(), of)
   const owners = tokenOwners(accounts, machine, { ...(of !== undefined && { of }), ...(folder !== undefined && { folder }) })
   const fixed = (of !== undefined || folder !== undefined) && owners.length > 0
   const [picked, setPicked] = useState(owners[0] === undefined ? '' : valueOf(owners[0]))
   const [name, setName] = useState('')
   const [token, setToken] = useState('')
-  const tokenId = useId()
   const nameId = useId()
   const [via, setVia] = useState<'shared' | 'paste' | null>(null)
   const { send, sending, failure: refused } = useCommand()
@@ -119,25 +118,12 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
                 <input className="add-package__input" id={nameId} value={name} onChange={(event) => setName(event.target.value)} />
               </div>
             )}
-            <CommandBlock command="claude setup-token" />
-            <div className="add-package__field">
-              <span className="add-package__label-row">
-                <label className="add-package__label" htmlFor={tokenId}>
-                  {t.account.newKey.longToken}
-                </label>
-                <HelpTip text={owner === undefined ? `${t.account.machineTokenLeadOther} ${t.account.machineTokenLacksOther}` : `${t.account.machineTokenLead(owner.who)} ${t.account.machineTokenLacks}`} align="start" />
-              </span>
-              <FieldStrip line={via === 'paste' && refused !== null ? { tone: 'error', text: say(refused) } : null} fold wide>
-                <input
-                  className="add-package__input add-package__input--mono"
-                  {...secretInput()}
-                  id={tokenId}
-                  value={token}
-                  aria-invalid={via === 'paste' && refused !== null}
-                  onChange={(event) => setToken(event.target.value)}
-                />
-              </FieldStrip>
-            </div>
+            <TokenFields
+              help={owner === undefined ? `${t.account.machineTokenLeadOther} ${t.account.machineTokenLacksOther}` : `${t.account.machineTokenLead(owner.who)} ${t.account.machineTokenLacks}`}
+              value={token}
+              onChange={setToken}
+              error={via === 'paste' && refused !== null ? say(refused) : null}
+            />
           </>
         )}
       </div>

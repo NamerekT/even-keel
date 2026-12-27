@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from 'react-router'
-import { withAdd, withPlace } from '../accountAdd.js'
-import { signPlan, withSignIn } from '../accountSignIn.js'
+import { useOpenSignIn } from '../signin/open.js'
+import { signPlan } from '../signin/plan.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -40,7 +40,6 @@ export function FixButton({ project, fix, className = 'button button--small noti
   }
   if (fix.to === 'guide') return <a className={className} href={fix.href} target="_blank" rel="noreferrer">{t.fix.guide}</a>
   if (fix.to === 'resume') return project === null ? null : <ResumeButton project={project} className={className} />
-  if (fix.to === 'addOn') return <AddOnButton machine={fix.machine} className={className} />
   if (fix.to === 'signIn') return <SignInButton fix={fix} className={className} />
   if (fix.to === 'gitOn') return project === null ? null : <GitOnButton state={state} project={project} className={className} />
   if (fix.to === 'takeOver') {
@@ -69,12 +68,11 @@ export function fixLabel(fix: Extract<NoticeFix, { to: 'accounts' | 'project' | 
   return fix.tab === 'trackers' || fix.tab === 'page' || fix.tab === 'signIn' || fix.tab === 'machines' ? t.fix[fix.tab] : t.fix.shared
 }
 
-/** Opens "Add account" over the page with the machine picked as the place it signs in (BTN-1308). */
+/** Opens the window of a new account over the page, the machine picked as the place it signs in (BTN-1308). */
 export function AddOnButton({ machine, className, label = t.fix.addOn, disabled = false }: { machine: string; className: string; label?: string; disabled?: boolean }) {
-  const location = useLocation()
-  const navigate = useNavigate()
+  const open = useOpenSignIn()
   return (
-    <button type="button" className={className} disabled={disabled} onClick={() => void navigate({ pathname: location.pathname, search: withPlace(withAdd(location.search, null), machine) }, { state: { adding: 1 } })}>
+    <button type="button" className={className} disabled={disabled} onClick={() => open({ on: machine })}>
       {label}
     </button>
   )
@@ -82,22 +80,21 @@ export function AddOnButton({ machine, className, label = t.fix.addOn, disabled 
 
 /**
  * Opens the sign-in of the account the notice names (BTN-2560), a way that needs no answer started at once. What that
- * window can not do goes where it went before: "Add account" for a machine elsewhere, else the accounts page.
+ * window can not do goes where it went before: "Add account" for a machine elsewhere, else the accounts page. A notice
+ * with an agent alone is a new account of it.
  */
 function SignInButton({ fix, className }: { fix: Extract<NoticeFix, { to: 'signIn' }>; className: string }) {
-  const location = useLocation()
   const navigate = useNavigate()
+  const open = useOpenSignIn()
   const { state } = useLive()
   const { to: _to, ...target } = fix
   if (state === null || signPlan(state, target) === null) {
-    return target.machine !== undefined && target.machine !== state?.ownMachine
-      ? <AddOnButton machine={target.machine} className={className} />
+    return target.on !== undefined && target.on !== state?.ownMachine
+      ? <AddOnButton machine={target.on} className={className} />
       : <button type="button" className={className} onClick={() => void navigate('/accounts')}>{t.fix.accounts}</button>
   }
   return (
-    <button type="button" className={className} onClick={() => void navigate(
-      { pathname: location.pathname, search: withSignIn(location.search, target), hash: location.hash }, { state: { adding: 1, start: true } },
-    )}>
+    <button type="button" className={className} onClick={() => open(target)}>
       {t.fix.signInAccount}
     </button>
   )

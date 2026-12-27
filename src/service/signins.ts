@@ -10,9 +10,8 @@ type SignInsContext = Pick<ServiceContext, 'configuredProject' | 'dispatcher' | 
 const CHECK_MS = 1_000
 
 /**
- * The chat's sign-in card on the hub (BTN-2024, invariant 1, exception 16): a sign-in into the session's folder on its
- * machine — the hub's own panel's "Renew", a machine elsewhere's sign-in — and the continue through the chain's answer or
- * the project chat's message.
+ * The chat's sign-in card on the hub (BTN-2024, invariant 1, exception 16): what the session's folder reads, on the hub
+ * or a machine elsewhere, and the continue through the chain's answer or the project chat's message.
  */
 export function wireSignIns(ctx: SignInsContext): SignIns {
   const link = ctx.machineLink
@@ -38,10 +37,6 @@ export function wireSignIns(ctx: SignInsContext): SignIns {
     sessions: () => link.sessions.sessions(),
     machineOf: elsewhere,
     folder,
-    login: async (machine, agent, account, method) => {
-      if (machine === undefined) await link.services.account.renew(account, ...(method === undefined ? [] : [method]))
-      else await link.network.login(machine, agent, account, method)
-    },
     goOn: async (session, restart) => {
       if (isChatName(session.task)) return ctx.projectChats.signedIn(session.task, session.sessionId, SIGN_IN_CONTINUE, restart)
       const project = ctx.configuredProject(session.task)
