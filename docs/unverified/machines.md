@@ -632,3 +632,11 @@ Assumed: the machine's notice carries the agent and the folder; a full Claude si
 
 To check, on the benches: a chain paused on a machine's signed-out folder — press **Sign in**, finish the sign-in, watch the folder's row and the chain; the same with an account the machine lacks and with a signed-out hub account. A row in `docs/verified/machines.md`.
 
+## A session on a machine's long-token folder named by its account (BTN-2570)
+
+Every place that names a session of a machine elsewhere by its folder uses the rule of the machine's accounts page ([accounts](../accounts/page.md), "A machine's accounts"). Covered by unit tests (`accountName.test.ts`, `chatStatusAccount.test.ts`, `machine-network.test.ts`), with no real machine folder on a long token.
+
+Assumed: the machine or the hub tells whose the token is — a link by hand, the machine's `hubKeys` or the token's e-mail. If none does, the chip still shows the folder's name.
+
+To check, on the benches: a chat on a machine in a folder on a long token — the footer chip has the account's name and colour, its tooltip says the long token; link the folder by hand to another hub account — the chip follows with no reload; `/stats` names it with the machine's tag. A row in `docs/verified/machines.md`.
+

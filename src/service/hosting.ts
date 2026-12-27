@@ -898,6 +898,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       linked: () => {
         void network.catchUp()
         ctx.hub.broadcast('machines', { changedAt: Date.now() })
+        // A sign-in's account names the link too (`MachineAccount.linked`).
+        ctx.hub.broadcastSoon('state', ctx.getState)
       },
       replaced: (machine, account) => ctx.signIns.replaced(machine, account),
       log: (line) => console.log(line),

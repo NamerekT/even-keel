@@ -74,7 +74,7 @@ export function useChatChoice(project: string, choice: ChatChoice | null, agent?
   const [byUser, setMachine] = useState<string | null>(null)
   // One picked by hand and gone from the project since gives way to the offer.
   const shownMachine = answer?.machines.some((each) => each.id === byUser) === true ? byUser : machineFirst(answer, choice?.machine)
-  const view = machinePanel(answer, shownMachine, state?.account)
+  const view = machinePanel(answer, shownMachine, state?.account, state?.machineSignIns)
   const groups = view === undefined ? [] : accountGroups(chatOptions(view), now)
   const open = groups.flatMap((group) => group.entries).filter((entry) => blockOf(entry, now) === null)
   const [wanted, setAccount] = useState(choice?.account ?? '')

@@ -2,8 +2,7 @@ import type { AccountEntry, AccountView } from '../../src/account/model.js'
 import type { AccountLevel } from '../../src/account/header-levels.js'
 import { levelsOn } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
-import { hubFolderOf } from '../../src/account/same-account.js'
-import { folderName } from './accountName.js'
+import { BLANK_ENTRY, hubFoldersOf, machineEntry } from './accountName.js'
 import { hubGapsOn } from './machineAdd.js'
 import { folderWay, type FolderWay } from './machineSignIn.js'
 import { launchSettings } from './pages/launchChoice.js'
@@ -60,22 +59,12 @@ export interface MachineUse {
   project?: string
 }
 
-const BLANK = {
-  global: false, error: null, loginExpiresAt: null, needsLogin: false, sessions: [], projects: [], removing: false,
-  configPending: false, apiKey: false, limits: null, usage: { state: 'ok', reason: null, since: null },
-} satisfies Partial<AccountEntry>
-
-/** A signed-out folder of the machine alone, no name or e-mail: its folder's name, never the view's `codex:…` key (EKR-155). */
-const rawName = (account: MachineCardAccount): string | null => (!account.signedIn && account.email === null ? folderName(account.agent, account.key) : null)
-
 const keyOf = (account: Pick<MachineCardAccount, 'agent' | 'key'>): string => `${account.agent}:${account.key}`
 
 /**
  * The view a machine elsewhere's header and accounts page show in the hub's blocks: an account of the machine takes
- * the name and plan of the hub's folder its chain runs there (`hubKeys`, the machine's `folderHere`, EKR-159), else,
- * from a machine that told none, of the same e-mail (`hubFolderOf`), one name for the hub and every machine
- * (BTN-1584); one the hub lacks its own name there. The limits are the machine's own. Keys are the
- * view's own, so no control of the hub's rows can reach a folder of the hub from it.
+ * the name and plan of the hub's folder it stands for (`hubFoldersOf`), one name for the hub and every machine
+ * (BTN-1584); one the hub lacks its own name there (`machineEntry`, the chat's too). The limits are the machine's own.
  */
 export function machineAccountView(hub: AccountView, card: MachineCard, signIn: MachineSignIn | undefined): MachineAccounts {
   const away = new Map<string, MachineAway>()
@@ -87,15 +76,13 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
   const outgrown = new Map<string, string>()
   const ordered = [...card.accounts.filter((each) => each.signedIn), ...card.accounts.filter((each) => !each.signedIn)]
   const own = ordered.map((account): AccountEntry => {
-    // The link by hand goes first (EKR-170): the machine runs that hub folder's account here once its brief has it.
-    const keys = [...new Set([...(account.linked === undefined ? [] : [account.linked]), ...(account.hubKeys ?? [])])]
-    const told = keys.flatMap((each) => hub.accounts.filter((entry) => entry.key === each))
-    const match = keys.length === 0 ? hubFolderOf(hub.accounts, account.agent, account.email, account.heldKey?.print) : told[0]
+    const stands = hubFoldersOf(hub.accounts, account)
+    const match = stands[0]
     const key = keyOf(account)
     if (account.linked !== undefined) linked.set(key, account.linked)
     if (account.outgrown !== undefined) outgrown.set(key, account.outgrown)
     folders.set(key, account.key)
-    for (const each of told.slice(1)) if (!here.has(each.key)) here.set(each.key, key)
+    for (const each of stands.slice(1)) if (!here.has(each.key)) here.set(each.key, key)
     if (account.longToken === true) {
       // The hub works the two marks out over the machine's sign-ins, not over its card.
       const told = signIn?.accounts.find((each) => keyOf(each) === key) ?? account
@@ -106,20 +93,8 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     if (match !== undefined && !here.has(match.key)) here.set(match.key, key)
     if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), ...(account.signInMethod !== undefined && { method: account.signInMethod }), noCli: signIn?.missing.includes(account.agent) === true })
     return {
-      ...BLANK,
-      key,
-      name: match !== undefined ? match.name : account.name ?? rawName(account),
+      ...machineEntry(account, match),
       ...(account.worksIn !== undefined && { worksIn: account.worksIn }),
-      agent: account.agent,
-      status: {
-        loggedIn: account.signedIn,
-        email: account.email ?? match?.status?.email ?? null,
-        orgName: match?.status?.orgName ?? null,
-        // How an OpenCode folder is signed in is the machine's own: the hub's folder of the e-mail may hold other providers (BTN-1982).
-        ...(account.openCode === undefined
-          ? { authMethod: match?.status?.authMethod ?? null, subscriptionType: match?.status?.subscriptionType ?? null }
-          : { authMethod: account.openCode.authMethod, subscriptionType: account.openCode.providers }),
-      },
       limits: account.signedIn ? account.limits : null,
       sessions: account.sessions ?? [],
       projects: account.projects ?? [],
@@ -132,7 +107,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     const key = `hub:${entry.key}`
     if (!here.has(entry.key)) here.set(entry.key, key)
     away.set(key, { agent: entry.agent, ...(gap.account !== undefined && { account: gap.account }), ...(gap.method !== undefined && { method: gap.method }), ...(gap.global !== undefined && { global: gap.global }), why: 'hub', way: 'subscription', noCli: gap.noCli })
-    return { ...BLANK, key, name: entry.name, agent: entry.agent, status: entry.status }
+    return { ...BLANK_ENTRY, key, name: entry.name, agent: entry.agent, status: entry.status }
   })
   const active = card.accounts.find((each) => each.key === card.active)
   const viewKeyOf = (folder: string | null) => {

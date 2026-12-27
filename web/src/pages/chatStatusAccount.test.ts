@@ -76,3 +76,39 @@ describe("the footer's account chip of a session whose folder is signed out (BTN
     }
   })
 })
+
+describe("the footer's account chip of a session on a machine elsewhere, in a folder on a long token (BTN-2570)", () => {
+  const folder = { key: 'token', agent: 'claude', email: null, signedIn: true, longToken: true as const }
+  const state = (patch: object) => {
+    const view = fakeAccount(null, false, FAKE_LIMITS)
+    const accounts = view.accounts.map((entry) => (entry.key === 'global' ? { ...entry, name: 'Work' } : entry))
+    return { ...elsewhere, account: { ...view, accounts }, taskSessions: {}, machineSignIns: [{ ...desk, accounts: [{ ...folder, ...patch }] }] }
+  }
+  const listed: SessionView = { ...view, folder: 'token' }
+
+  function ChatFooter({ account }: { account: string }) {
+    const facts = useStatusFacts(listed.sessionId, account, listed, 'desk')
+    return createElement(ChatStatus, { facts, scale: null, edits: null, session: listed, starting: false, quiet: false })
+  }
+
+  const chat = () => renderToStaticMarkup(createElement(ChatFooter, { account: 'token' }))
+
+  it.each([{ hubKeys: ['global'] }, { linked: 'global' }])("names a project chat's chip after the hub's account, the folder and the token in its tip (%o)", (known) => {
+    live.state = state(known)
+    const html = chat()
+    expect(html).toContain('>Work</span>')
+    expect(html).toContain('Account: token')
+    expect(html).toContain('long token')
+    expect(html).toMatch(/class="account-tag" style="/)
+  })
+
+  it('names a task session the same', () => {
+    live.state = { ...state({ hubKeys: ['global'] }), taskSessions: { 'ABC-5': [{ sessionId: view.sessionId, machine: 'desk' }] } }
+    expect(chip(listed)).toEqual(['account-tag', 'Work'])
+  })
+
+  it("is named by the agent, as the machine's page names it, while nothing is known of its account", () => {
+    live.state = state({})
+    expect(chat()).toContain('>Claude Code</span>')
+  })
+})

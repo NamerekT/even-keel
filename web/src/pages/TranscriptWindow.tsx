@@ -4,6 +4,7 @@ import type { Ask } from '../../../src/sessions/ask.js'
 import type { RunningCommand } from '../../../src/sessions/feed.js'
 import type { FeedLine, Turn } from '../../../src/sessions/transcript.js'
 import { isOwnName } from '../../../src/chain/fix.js'
+import { folderAccount } from '../accountName.js'
 import { useDialogHotkey } from '../hotkeys/useHotkeys.js'
 import { localized, say, t } from '../i18n/index.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -224,7 +225,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // The list mounts once the loaders have left, so the effects that pin it to its end wait for that too.
   const listed = entries != null && loader === 'done' && handing.phase === 'done'
   const listedSession = chat?.session ?? state?.sessions.find((each) => each.sessionId === sessionId) ?? null
-  const told = useStatusFacts(sessionId, account, listedSession)
+  const told = useStatusFacts(sessionId, account, listedSession, machine)
   let facts = told
   if (known !== undefined) {
     facts = starting
@@ -653,7 +654,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
                 href={remoteUrl}
                 target="_blank"
                 rel="noreferrer"
-                title={`${t.session.openRemote}${account === null ? '' : t.session.onlyIn(account)}`}
+                title={`${t.session.openRemote}${account === null ? '' : t.session.onlyIn(facts.folder === undefined ? account : folderAccount(state, facts.folder).name)}`}
                 aria-label={t.session.openRemote}
               >
                 <OpenOutIcon />

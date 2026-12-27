@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties } from 'react'
 import type { CheckpointThreshold } from '../../../src/stats/checkpoint.js'
 import type { StatsPeriod, StatsShare } from '../../../src/stats/model.js'
-import { folderLabel } from '../accountName.js'
+import { folderAccount, folderLabel, tallyPlace } from '../accountName.js'
 import { formatTokens } from '../format.js'
 import { useLive } from '../live/context.js'
 import { language, t } from '../i18n/index.js'
@@ -139,15 +139,16 @@ function LimitAccounts({ rows }: { rows: AccountWindows[] }) {
         {closed && <span>{summary.closed}</span>}
         {open && <span>{summary.open}</span>}
       </li>
-      {rows.map((row) => (
-        <li key={row.account}>
-          <span className="limit-accounts__name" title={row.account}>
-            {folderLabel(state?.account, row.account)}
+      {rows.map((row) => {
+        const place = tallyPlace(state, row.account)
+        return <li key={row.account}>
+          <span className="limit-accounts__name" title={place?.account ?? row.account}>
+            {place === undefined ? folderLabel(state?.account, row.account) : <>{folderAccount(state, place).name} <span className="tag">{state!.machineNames![place.machine]}</span></>}
           </span>
           {closed && <span className="limit-accounts__peaks">{peaks(row.closed)}</span>}
           {open && <span className="limit-accounts__peaks limit-accounts__peaks--open">{peaks(row.open, summary.open)}</span>}
         </li>
-      ))}
+      })}
     </ul>
   )
 }

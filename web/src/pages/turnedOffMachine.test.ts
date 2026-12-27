@@ -105,7 +105,8 @@ describe('"New session" with the last machine off the link (BTN-2424)', () => {
     expect(start(host).disabled).toBe(true)
 
     back.add(DESKTOP)
-    await become(() => ({ machineSignIns: [{ machine: DESKTOP, name: 'Example desktop', online: true, accounts: state().account.accounts, login: null, missing: [] }] as unknown as EvenKeelState['machineSignIns'] }))
+    const told = state().account.accounts.map((entry) => ({ key: entry.key, agent: entry.agent, email: entry.status?.email ?? null, signedIn: true }))
+    await become(() => ({ machineSignIns: [{ machine: DESKTOP, name: 'Example desktop', online: true, accounts: told, login: null, missing: [] }] }))
     await vi.waitFor(() => expect(start(host).disabled).toBe(false))
     expect(machine(host)).toContain('Example desktop')
     expect(machine(host)).not.toContain(t.chats.dialog.offline)

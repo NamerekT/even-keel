@@ -39,8 +39,11 @@ export interface StatusFacts {
   context: { tokens: number; window: number | null } | null
 }
 
-/** The facts of the window's session: from the chat's target or the state, else read once from its record. */
-export function useStatusFacts(sessionId: string, account: string | null, listed: SessionView | null): StatusFacts {
+/**
+ * The facts of the window's session: from the chat's target or the state, else read once from its record. `machine` — a
+ * project chat's, whose `account` is then its folder there.
+ */
+export function useStatusFacts(sessionId: string, account: string | null, listed: SessionView | null, machine?: string): StatusFacts {
   const { state, session } = useLive()
   const [record, setRecord] = useState<SessionRecord | null>(null)
   const known = listed !== null
@@ -56,8 +59,9 @@ export function useStatusFacts(sessionId: string, account: string | null, listed
       alive = false
     }
   }, [sessionId, known])
+  const named = machine === undefined || account === null ? undefined : { account, machine }
   if (listed !== null) {
-    const folder = signedOutFolder(state, account, listed)
+    const folder = sessionFolder(state, account, listed, named)
     return {
       sessionId,
       agent: listed.agent,
@@ -74,6 +78,7 @@ export function useStatusFacts(sessionId: string, account: string | null, listed
     sessionId,
     agent: record?.agent,
     account: account ?? record?.account ?? null,
+    ...(named !== undefined && { folder: named }),
     branch: record?.branch ?? null,
     model: record?.model ?? null,
     ...(record?.modelTitle === undefined ? {} : { modelTitle: record.modelTitle }),
@@ -86,10 +91,14 @@ export function useStatusFacts(sessionId: string, account: string | null, listed
 const openCard = (state: EvenKeelState | null | undefined, sessionId: string) =>
   state?.signIns?.find((card) => card.sessionId === sessionId && (card.phase === 'out' || card.phase === 'waiting'))
 
-/** The folder to name the session's account by: its open sign-in card's, else its own while it tells no e-mail. */
-function signedOutFolder(state: EvenKeelState | null | undefined, account: string | null, listed: SessionView): FolderPlace | undefined {
+/**
+ * The folder to name the session's account by: its open sign-in card's, else the chat's own (`chat`), else the session's
+ * while it tells no e-mail.
+ */
+export function sessionFolder(state: EvenKeelState | null | undefined, account: string | null, listed: SessionView, chat?: FolderPlace): FolderPlace | undefined {
   const card = openCard(state, listed.sessionId)
   if (card !== undefined) return card
+  if (chat !== undefined) return chat
   if (account !== null || listed.folder === undefined) return undefined
   const machine = state?.signIns?.find((each) => each.sessionId === listed.sessionId)?.machine
     ?? state?.taskSessions[listed.task]?.find((run) => run.sessionId === listed.sessionId)?.machine

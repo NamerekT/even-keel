@@ -610,6 +610,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       takeOvers.set(project, owner)
       await agree(true)
     },
+    linked: (machine, folder) => accountLinks.hubOf(machine, folder),
     polled: (account) => polls.poller(account) !== undefined,
     differs: (account) => polls.differs(account),
     hubAccount: (key) => {

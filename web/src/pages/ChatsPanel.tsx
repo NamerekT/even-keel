@@ -291,7 +291,8 @@ function ChatCardButton({ chat, machine, now, narrow, onOpen }: { chat: ChatCard
   const tone = chatTone(chat.state)
   const chip = chatChip(chat.state, chat.cutOff)
   const percent = contextPercent(chat.context)
-  const account = useAccountLabel(chat.account, chat.agent)
+  // A chat's account is its folder on its machine.
+  const account = useAccountLabel(chat.account, chat.agent, chat.machine === undefined ? undefined : { account: chat.account, machine: chat.machine })
   // Narrow, the account has no column: its tip joins the machine's, or the model's without a machine.
   const accountTip = narrow && account !== null ? account.tip : null
   const withAccount = (tip: string | null) => [tip, accountTip].filter((line) => line !== null).join('\n') || undefined

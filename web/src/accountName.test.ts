@@ -3,7 +3,9 @@ import type { AccountEntry, AccountView } from '../../src/account/model.js'
 import { AGENT_NAMES } from '../../src/account/name.js'
 import { accountEn } from './i18n/account-en.js'
 import { accountRu } from './i18n/account-ru.js'
-import { accountName, accountOf, folderLabel, sameAccountAs, shortAccountName } from './accountName.js'
+import { accountName, accountOf, folderAccount, folderLabel, sameAccountAs, shortAccountName, tallyPlace } from './accountName.js'
+import { machineAccountView } from './machineAccountView.js'
+import type { MachineCard, MachineCardAccount } from '../../src/state.js'
 
 const entry = (key: string, agent: string, email: string | null, extra: Partial<AccountEntry> = {}): AccountEntry => ({
   key,
@@ -148,6 +150,48 @@ describe('accountOf with a session agent', () => {
     expect(accountOf(view, email)).toBe(claude)
     expect(accountOf(view, email, undefined)).toBe(claude)
     expect(accountOf({ ...view, accounts: [codex, { ...codex, key: 'spare' }] }, email, 'codex')).toBe(codex)
+  })
+})
+
+describe("a machine's folder in a session and on the machine's accounts page (BTN-2570)", () => {
+  const hub: AccountView = {
+    active: 'work', login: null, loginBlock: null, apps: [], pool: [], missing: [],
+    accounts: [entry('work', 'claude', 'jane.roe@example.com', { name: 'Work' }), entry('spare', 'claude', 'john.doe@example.com')],
+  }
+  const there = (key: string, extra: Partial<MachineCardAccount> = {}): MachineCardAccount => ({ key, agent: 'claude', email: null, signedIn: true, name: null, limits: null, ...extra })
+  const folders = [
+    there('linked', { longToken: true, linked: 'work', hubKeys: ['spare'] }),
+    there('run', { longToken: true, hubKeys: ['spare'] }),
+    there('mail', { email: 'jane.roe@example.com' }),
+    there('named', { longToken: true, name: 'Desk' }),
+    there('unknown', { longToken: true }),
+    there('second', { longToken: true }),
+    there('gone', { signedIn: false }),
+  ]
+  const state = { account: hub, ownMachine: 'hub', machineNames: { hub: 'Example hub', desk: 'Example desktop' }, machineSignIns: [{ machine: 'desk', name: 'Example desktop', online: true, login: null, missing: [], accounts: folders }] }
+  const named = (key: string) => folderAccount(state, { account: key, machine: 'desk' })
+
+  it("names every folder as the machine's page does", () => {
+    const card = { id: 'desk', name: 'Example desktop', accounts: folders, active: null } as unknown as MachineCard
+    const page = machineAccountView(hub, card, state.machineSignIns[0]!).view.accounts
+    for (const folder of folders) {
+      const listed = page.find((each) => each.key === `claude:${folder.key}`)!
+      expect([folder.key, named(folder.key).name]).toEqual([folder.key, accountName(listed, page)])
+    }
+  })
+
+  it('takes the link by hand, then the account the machine runs there, then the e-mail', () => {
+    expect(['linked', 'run', 'mail', 'named'].map((key) => [named(key).name, named(key).entry?.key])).toEqual([
+      ['Work', 'work'], ['john.doe@example.com', 'spare'], ['Work', 'work'], ['Desk', undefined],
+    ])
+    expect(named('gone').name).toBe('gone')
+    expect([named('unknown').name, named('second').name]).toEqual(['Claude Code 2', 'Claude Code'])
+  })
+
+  it('finds the folder of a Tally account of a machine, `<key>@<machine id>` (BTN-1280)', () => {
+    expect(tallyPlace(state, 'john.doe@example.com@desk')).toEqual({ account: 'john.doe@example.com', machine: 'desk' })
+    expect(tallyPlace(state, 'john.doe@example.com')).toBeUndefined()
+    expect(tallyPlace(state, 'work')).toBeUndefined()
   })
 })
 

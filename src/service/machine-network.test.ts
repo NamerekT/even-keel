@@ -737,7 +737,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       write: async () => {},
     }
     const lines: string[] = []
-    const { network, settings } = await started(peers, (line) => void lines.push(line))
+    const { network, settings } = await started(peers, (line) => void lines.push(line), undefined, false, { linked: (_machine, folder) => (folder === 'token' ? 'hub-folder' : undefined) })
     settings.address = '127.0.0.1'
     await network.apply()
     const joined = await joinHub(parseToken((await network.invite('Example laptop')).line)!, ABOUT, 5_000)
@@ -778,7 +778,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       accounts: [
         { key: 'john.doe@example.com', agent: 'claude', email: 'john.doe@example.com', signedIn: false },
         { key: 'codex', agent: 'codex', email: 'jane.doe@example.com', signedIn: true },
-        { key: 'token', agent: 'claude', email: 'jane.roe@example.com', signedIn: true, longToken: true },
+        { key: 'token', agent: 'claude', email: 'jane.roe@example.com', signedIn: true, longToken: true, linked: 'hub-folder' },
       ],
       login,
       missing: ['opencode'],

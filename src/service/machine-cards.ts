@@ -5,7 +5,6 @@ import type { MachineCard, MachineCardAccount, StateTooLarge } from '../link/vie
 import { currentLimits, exhaustedReset, type RateLimits } from '../limits/model.js'
 import type { MachineFacts } from '../machine/facts.js'
 import type { RemoteMachine } from '../machine/remote.js'
-import { OPENCODE } from '../opencode/name.js'
 import { machineAccountOf } from './machine-page.js'
 import { buildGap } from './machine-updates.js'
 
@@ -44,7 +43,6 @@ function panelAccountOf(entry: AccountView['accounts'][number]): Omit<MachineCar
     ...(entry.transport !== undefined && { transport: entry.transport }),
     ...(entry.removing && { removing: true as const }),
     ...(entry.apiKey && { apiKey: true as const }),
-    ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
   }
 }
 

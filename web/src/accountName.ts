@@ -1,7 +1,9 @@
 import { CODEX_ACCOUNT, GLOBAL_ACCOUNT, namedAfter, type AccountEntry, type AccountView } from '../../src/account/model.js'
 import { accountNameOf, emailOf, globalFolder } from '../../src/account/name.js'
-import type { EvenKeelState } from '../../src/state.js'
+import { hubFolderOf } from '../../src/account/same-account.js'
+import type { EvenKeelState, MachineAccount } from '../../src/state.js'
 import { t } from './i18n/index.js'
+import { tokenTip } from './longToken.js'
 
 export { globalFolder }
 
@@ -44,20 +46,93 @@ export interface FolderPlace {
   machine?: string
 }
 
+/** A Tally account of a machine elsewhere is `<key>@<machine id>` (BTN-1280): its folder there; undefined — the hub's own. */
+export function tallyPlace(state: Pick<EvenKeelState, 'machineNames'> | null | undefined, account: string): Required<FolderPlace> | undefined {
+  const at = account.lastIndexOf('@')
+  const machine = account.slice(at + 1)
+  return at < 0 || state?.machineNames?.[machine] === undefined ? undefined : { account: account.slice(0, at), machine }
+}
+
 /**
- * The folder by the name the accounts page gives it there, signed in or not (BTN-2116). `entry` — the hub's account it
- * stands for: the folder itself, or for a machine elsewhere the one of its e-mail, never the hub's folder of the same key.
+ * The hub's folders a machine elsewhere's folder stands for, the first the one whose name and colour it takes (BTN-1584):
+ * the one linked by hand (EKR-170), then those its chain runs there (`hubKeys`, EKR-159), else, from a machine that told
+ * none, the one of its e-mail or key (`hubFolderOf`). Never the hub's folder of the same key.
  */
-export function folderAccount(state: Pick<EvenKeelState, 'account' | 'machineSignIns' | 'ownMachine'> | null | undefined, { account, machine }: FolderPlace): { name: string; email: string | null; entry?: AccountEntry } {
+export function hubFoldersOf(hub: readonly AccountEntry[], folder: MachineAccount): AccountEntry[] {
+  const keys = [...new Set([...(folder.linked === undefined ? [] : [folder.linked]), ...(folder.hubKeys ?? [])])]
+  if (keys.length > 0) return keys.flatMap((each) => hub.filter((entry) => entry.key === each))
+  const same = hubFolderOf(hub, folder.agent, folder.email, folder.heldKey?.print)
+  return same === undefined ? [] : [same]
+}
+
+/** A signed-out folder of a machine alone, no name or e-mail: its folder's name, never the view's `codex:…` key (EKR-155). */
+const rawName = (folder: MachineAccount): string | null => (!folder.signedIn && folder.email === null ? folderName(folder.agent, folder.key) : null)
+
+/** What a row of a machine's view has of an `AccountEntry` while nothing of it is told. */
+export const BLANK_ENTRY = {
+  global: false, error: null, loginExpiresAt: null, needsLogin: false, sessions: [], projects: [], removing: false,
+  configPending: false, apiKey: false, limits: null, usage: { state: 'ok', reason: null, since: null },
+} satisfies Partial<AccountEntry>
+
+/**
+ * A machine elsewhere's folder as an account of the machine's view, named by `accountName` among the view's others:
+ * after `match`, the hub's folder it stands for, else by itself. The key is the view's own, so no control of the hub's
+ * rows reaches a folder of the hub from it; limits, sessions and the like are the view's to add.
+ */
+export function machineEntry(folder: MachineAccount, match: AccountEntry | undefined): AccountEntry {
+  return {
+    ...BLANK_ENTRY,
+    key: `${folder.agent}:${folder.key}`,
+    name: match !== undefined ? match.name : folder.name ?? rawName(folder),
+    agent: folder.agent,
+    status: {
+      loggedIn: folder.signedIn,
+      email: folder.email ?? match?.status?.email ?? null,
+      orgName: match?.status?.orgName ?? null,
+      // How an OpenCode folder is signed in is the machine's own: the hub's folder of the e-mail may hold other providers (BTN-1982).
+      ...(folder.openCode === undefined
+        ? { authMethod: match?.status?.authMethod ?? null, subscriptionType: match?.status?.subscriptionType ?? null }
+        : { authMethod: folder.openCode.authMethod, subscriptionType: folder.openCode.providers }),
+    },
+  }
+}
+
+/** A session's folder as the page shows it; `entry` — the hub's account it stands for, `token` — what to say of a long token. */
+export interface FolderAccount {
+  name: string
+  email: string | null
+  entry?: AccountEntry
+  token?: string
+}
+
+/**
+ * The folder by the name the accounts page gives it on its machine, signed in or not (BTN-2116, BTN-2570). Its folder's
+ * name alone only while nothing else is known of it.
+ */
+export function folderAccount(state: Pick<EvenKeelState, 'account' | 'machineSignIns' | 'ownMachine'> | null | undefined, { account, machine }: FolderPlace): FolderAccount {
   const view = state?.account
   if (machine === undefined || machine === state?.ownMachine) {
     const entry = view?.accounts.find((each) => each.key === account)
-    return { name: folderLabel(view, account), email: entry?.status?.email ?? entry?.lastEmail ?? null, ...(entry !== undefined && { entry }) }
+    return {
+      name: folderLabel(view, account),
+      email: entry?.status?.email ?? entry?.lastEmail ?? null,
+      ...(entry !== undefined && { entry }),
+      ...(entry?.longToken !== undefined && { token: tokenTip(entry.longToken) }),
+    }
   }
-  const there = state?.machineSignIns?.find((each) => each.machine === machine)?.accounts.find((each) => each.key === account)
-  const email = there?.email ?? null
-  const entry = email === null ? undefined : view?.accounts.find((each) => each.agent === there!.agent && each.status?.email === email)
-  return { name: there?.name ?? email ?? account, email, ...(entry !== undefined && { entry }) }
+  const listed = (state?.machineSignIns?.find((each) => each.machine === machine)?.accounts ?? []).map((folder) => {
+    const match = hubFoldersOf(view?.accounts ?? [], folder)[0]
+    return { folder, match, entry: machineEntry(folder, match) }
+  })
+  const found = listed.find(({ folder }) => folder.key === account)
+  if (found === undefined) return { name: account, email: null }
+  return {
+    name: accountName(found.entry, listed.map((each) => each.entry)),
+    email: found.entry.status?.email ?? null,
+    ...(found.match !== undefined && { entry: found.match }),
+    // Of a machine's long token only the fact is told, not its last day.
+    ...(found.folder.longToken === true && { token: t.account.longTokenTip(null) }),
+  }
 }
 
 /**

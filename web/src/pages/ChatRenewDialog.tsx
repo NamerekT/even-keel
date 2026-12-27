@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
-import { accountName } from '../accountName.js'
+import { folderAccount } from '../accountName.js'
 import { formatAgo, formatSpan, formatTokens } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { spanNames } from '../layout/Limits.js'
+import { useLive } from '../live/context.js'
 import '../tools/addPackage.css'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { ButtonWithTip } from '../ui/ButtonWithTip.js'
@@ -85,8 +86,8 @@ export function ChatRenewDialog({ chat, accounts, renewal, message = '', choice,
   const [quote] = useState(message)
   const [packages, setPackages] = useState<OwnPackages>(chat.packages ?? {})
   const [extras, setExtras] = useState(false)
-  const chatEntry = accounts.find((each) => each.key === chat.account)
-  const chatName = chatEntry === undefined ? chat.account : accountName(chatEntry, accounts)
+  const { state } = useLive()
+  const chatName = folderAccount(state, { account: chat.account, ...(chat.machine !== undefined && { machine: chat.machine }) }).name
 
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
