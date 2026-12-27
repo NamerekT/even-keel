@@ -1,6 +1,6 @@
 // The app `person-tabs.test.ts` runs in the real Electron: a tab the person opened with `+`, which its session drives too,
 // and the one store of sign-ins behind it. Its arguments are the test site's address and the file for what was seen.
-import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { duplexPair } from 'node:stream'
 import { app, BaseWindow, dialog, session, webContents, WebContentsView, type Session, type WebContents } from 'electron'
@@ -76,9 +76,17 @@ async function look(results: Record<string, unknown>): Promise<void> {
     },
     listed: () => {},
   })
+  /** The files handed to the person's own folder. */
+  const own: string[] = []
   const agents = new AgentTabs({
     dir: join(app.getPath('userData'), 'session-tabs'),
     downloadsDir: join(app.getPath('userData'), 'downloads'),
+    own: async (_id, from, name) => {
+      const path = join(app.getPath('userData'), name)
+      copyFileSync(from, path)
+      own.push(name)
+      return { name, path, size: statSync(path).size }
+    },
     version: '1',
     hub: () => null,
     context: (place, downloads) => siteTabs.context(place, downloads),
@@ -135,15 +143,10 @@ async function look(results: Record<string, unknown>): Promise<void> {
   await press('ask')
   results.personAnswer = [await until('the answer of the person', async () => (await inPage('document.title')) === 'Yes' && 'Yes'), ...asked]
 
-  const saved: string[] = []
-  main.on('will-download', (_event, item) => {
-    const taken = item.getSavePath() !== ''
-    saved.push(taken ? 'session' : 'system')
-    // The dialog of the system would wait for a hand.
-    if (!taken) item.setSavePath(join(app.getPath('userData'), 'mine.txt'))
-  })
+  // A download the app has not taken would open the dialog of the system, which waits for a hand.
+  main.on('will-download', (_event, item) => void (item.getSavePath() === '' && item.setSavePath(join(app.getPath('userData'), 'asked.txt'))))
   await press('file')
-  await until('the download of the person', () => saved.length === 1)
+  await until('the download of the person', () => own.length === 1)
 
   // The site wants to stay, and so does the person: at the reload, at another address, not at the last reload.
   const news: unknown[] = []
@@ -167,7 +170,8 @@ async function look(results: Record<string, unknown>): Promise<void> {
   results.questions = questions
 
   await until('the agent has the tab back', async () => (await call('tab_act', { tab: 'tab', steps: [{ do: 'click', on: '#file' }] })).includes('downloaded'))
-  results.saved = saved
+  results.own = own
+  results.by = heard.findLast((each) => each.kind === 'downloads')?.files.map(({ by }) => by)
 
   // The same address on another machine, with the same sign-ins.
   results.elsewhere = await call('tab_open', { url: `${site}/` }, 'other')
@@ -178,8 +182,9 @@ async function look(results: Record<string, unknown>): Promise<void> {
   siteTabs.handle(page.webContents, { do: 'input', id: TAB, input: { kind: 'url', url: `${site}/away` } })
   results.away = await until('the other site', async () => contents.getURL().startsWith('http://away.example.com') && !contents.isLoading() && ((await inPage('document.body.innerText')) as string))
 
+  const before = heard.length
   agents.take({ kind: 'hello', fresh: true, keeps: true })
-  results.told = heard.at(-1)
+  results.told = heard.slice(before).find((each) => each.kind === 'tabs')
   await until("the agents' tabs are gone", () => tabsAt(`${site}/`).length === 0)
   results.alive = !contents.isDestroyed()
 }

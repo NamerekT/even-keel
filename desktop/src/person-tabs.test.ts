@@ -40,8 +40,9 @@ describe.skipIf(electron === undefined)('a tab the person opened in the app, in 
     expect([seen.stayed, seen.questions]).toEqual([['kept', false], 3])
   })
 
-  it("leaves the person's download to the system, and gives the agent's to the session", () => {
-    expect((seen.saved as string[]).slice(0, 2)).toEqual(['system', 'session'])
+  it("puts the person's download into their own folder, and gives the agent's to the session", () => {
+    expect(seen.own).toEqual(['report.txt'])
+    expect((seen.by as string[]).slice(0, 2)).toEqual(['person', 'agent'])
   })
 
   it('leads localhost to the machine of each tab, with one store for them all', () => {
