@@ -2,6 +2,7 @@ import type { AccountEntry } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
+import { signInBroken } from '../../src/limits/usage.js'
 import { OPENCODE } from '../../src/opencode/name.js'
 import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../src/state.js'
 import { sameChoices } from './accountAdd.js'
@@ -22,7 +23,7 @@ export function folderWay(account: Pick<MachineAccount, 'key' | 'agent' | 'email
   const same = hub.find((entry) => entry.agent === account.agent && entry.key === account.key)
   if (same !== undefined && paysPerToken(same)) return 'key'
   if (same?.longToken !== undefined) return 'token'
-  return account.email === null && !chatGptRevoked(account) ? 'unknown' : 'subscription'
+  return account.email === null && !signInBroken(account.usage) ? 'unknown' : 'subscription'
 }
 
 /** Whose sign-in a browser one of the agent is: Claude's subscription, ChatGPT, GitHub, OpenCode's own. */
@@ -41,9 +42,6 @@ export function askedWays(agent: string, told: string | undefined): readonly str
 
 /** An account whose ChatGPT sign-in the provider revoked: it reads signed in, so only its limits say so. */
 export const chatGptRevoked = (entry: Pick<MachineAccount, 'usage'>): boolean => entry.usage?.reason?.code === 'usage.chatGptRevoked'
-
-/** An OpenCode Go key expired or revoked: the folder reads signed in, the fix is a new key. */
-export const goKeyExpired = (entry: Pick<MachineAccount, 'usage'>): boolean => entry.usage?.reason?.code === 'usage.goKeyExpired'
 
 /** The way an account's sign-in again goes:a revoked ChatGPT sign-in of OpenCode is ChatGPT's, else the folder's own. */
 export function renewWay(entry: Pick<MachineAccount, 'agent' | 'signInMethod' | 'usage'>): string | undefined {

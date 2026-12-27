@@ -167,6 +167,11 @@ describe('the way of a sign-in again (BTN-2601)', () => {
     expect(renewWay(hub({ agent: 'codex', usage: revoked }))).toBeUndefined()
   })
 
+  it.each(['usage.chatGptRevoked', 'usage.chatGptExpired', 'usage.copilotSignIn'] as const)('knows a folder with no e-mail that reads %s for a subscription (BTN-2625)', (code) => {
+    const usage = { state: 'off', reason: { code, params: {} }, since: null } as const
+    expect(folderWay({ key: 'work', agent: 'codex', email: null, usage }, [])).toBe('subscription')
+  })
+
   it("carries the way to a machine: in the folder's own, or the hub account's for a new one", () => {
     const account = hub({ agent: 'opencode', signInMethod: 'chatgpt' })
     const folder = { key: 'work', agent: 'opencode', email: 'john.doe@example.com', signedIn: false, signInMethod: 'copilot' }

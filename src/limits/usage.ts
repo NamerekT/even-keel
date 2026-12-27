@@ -16,6 +16,14 @@ export interface UsageHealth {
   since: string | null
 }
 
+const BROKEN_SIGN_INS: ReadonlySet<Notice['code']> = new Set<Notice['code']>(['usage.chatGptExpired', 'usage.chatGptRevoked', 'usage.copilotSignIn'])
+
+/** A folder that reads signed in while its limits say the sign-in no longer works: only a new one is the fix. */
+export const signInBroken = (usage: UsageHealth | undefined): boolean => usage?.reason != null && BROKEN_SIGN_INS.has(usage.reason.code)
+
+/** An OpenCode Go key expired or revoked: the folder reads signed in too, the fix is a new key, not a new sign-in. */
+export const goKeyExpired = (usage: UsageHealth | undefined): boolean => usage?.reason?.code === 'usage.goKeyExpired'
+
 const SUBSCRIPTION_LINE = /^You are currently using your subscription\b/m
 const LIMIT_LINE = /^Current (session|week)\b/m
 const SESSION_START = /^Current session\b/m

@@ -6,12 +6,13 @@ import { accountName, agentLabel, folderName } from '../accountName.js'
 import { paysPerToken } from '../accounts.js'
 import { t } from '../i18n/index.js'
 import { tokenState } from '../longToken.js'
-import { chatGptRevoked, goKeyExpired } from '../machineSignIn.js'
+import { goKeyExpired } from '../../../src/limits/usage.js'
+import { chatGptRevoked } from '../machineSignIn.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence, FoldSlot } from '../ui/Fold.js'
 import { stillMotion } from '../ui/landing.js'
-import { AccountNotes, NoteActions, SignInLeft, signInMixup, type Send } from './accountParts.js'
+import { AccountNotes, NoteActions, runOutShown, SignInLeft, signInMixup, type Send } from './accountParts.js'
 
 export type ProblemTone = 'error' | 'warn'
 
@@ -26,10 +27,16 @@ const CLAUDE_BILLING = 'https://claude.ai/settings/billing'
  */
 export function problemTone(entry: AccountEntry, view: AccountView, now: Date): ProblemTone | null {
   const end = endTone(entry, now)
-  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || goKeyExpired(entry) || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
-    end === 'error') return 'error'
-  if (entry.removing || entry.spendingLimit != null || launchBlock(view, entry.key)?.code === 'account.extraFree' || end === 'warn') return 'warn'
+  const runOut = runOutShown(entry, view.accounts, now) ? signInTone(entry) : null
+  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || goKeyExpired(entry.usage) || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
+    end === 'error' || runOut === 'error') return 'error'
+  if (entry.removing || entry.spendingLimit != null || launchBlock(view, entry.key)?.code === 'account.extraFree' || end === 'warn' || runOut === 'warn') return 'warn'
   return null
+}
+
+/** How bad a sign-in that reads signed in but does not work is: an expired access token a session may still renew. */
+export function signInTone(entry: AccountEntry): ProblemTone {
+  return entry.usage.reason?.code === 'usage.chatGptExpired' ? 'warn' : 'error'
 }
 
 /** What the end of a sign-in or of a long token alone says of a row, the hub's or a machine's (BTN-2602). */

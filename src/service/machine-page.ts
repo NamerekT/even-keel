@@ -1,5 +1,6 @@
 import type { AccountView } from '../account/model.js'
 import type { AccountTie } from '../limits/polls.js'
+import { goKeyExpired, signInBroken } from '../limits/usage.js'
 import { MACHINE_PALETTE } from '../link/colors.js'
 import type { MachineRecord } from '../link/hub-store.js'
 import { API_VERSION } from '../link/protocol.js'
@@ -43,9 +44,6 @@ export function sessionsOnly(entry: PanelEntry, polls: PollsOf): boolean {
   return !polls.panel.some((each) => each.key === same && each.longToken === undefined)
 }
 
-/** Why a folder that reads signed in does not work: only its limits say so (BTN-2609, BTN-2626). */
-const BROKEN_SIGNED_IN: ReadonlySet<string> = new Set(['usage.chatGptRevoked', 'usage.goKeyExpired'])
-
 /** An account of a machine's panel as the hub's page names it: no token, no credentials. */
 export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAccount {
   return {
@@ -62,7 +60,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...(entry.keyReplaceable === true && entry.longToken === undefined && { keyReplaceable: true as const }),
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
     ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
-    ...(BROKEN_SIGNED_IN.has(entry.usage?.reason?.code ?? '') && { usage: entry.usage }),
+    ...((signInBroken(entry.usage) || goKeyExpired(entry.usage)) && { usage: entry.usage }),
     ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
     ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),

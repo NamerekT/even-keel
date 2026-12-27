@@ -315,7 +315,7 @@ export interface MachineAccount {
   keyReplaceable?: true
   /** The way of `SIGN_INS` it signed in by there (BTN-2601); absent — one way, or the folder tells none. */
   signInMethod?: string
-  /** Its limits' health, only of a revoked ChatGPT sign-in or an expired OpenCode Go key: such a folder reads signed in. */
+  /** Its limits' health, only of a broken sign-in (`signInBroken`) or an expired Go key (`goKeyExpired`): such a folder reads signed in. */
   usage?: import('../limits/usage.js').UsageHealth
   /** That key's kind, tail and print (EKR-155): never the key itself. */
   heldKey?: import('../account/model.js').HeldKey

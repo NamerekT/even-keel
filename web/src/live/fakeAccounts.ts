@@ -546,6 +546,15 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
       : entry)
     return { ...base, accounts: [...revoked, out] }
   }
+  if (mode === 'signInRunOut') {
+    // A ChatGPT access token ran out and GitHub refused a Copilot sign-in, both folders reading signed in (BTN-2625).
+    const base = fakeAccount('opencode', idle, limits)
+    const copilot = fakeAccount('copilot', idle, limits).accounts.find((entry) => entry.key === 'copilot')!
+    const expired = base.accounts.map((entry) => entry.key === 'codex'
+      ? { ...entry, limits: null, usage: stale(notice('usage.chatGptExpired', {})) }
+      : entry)
+    return { ...base, accounts: [...expired, { ...copilot, usage: stale(notice('usage.copilotSignIn', {})) }] }
+  }
   if (mode === 'opencode') {
     // OPS runs on OpenCode's free models, which have no limits; a second folder signs in with the ChatGPT account the
     // Codex folder is on, and shows their one limit.
