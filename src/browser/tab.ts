@@ -5,19 +5,19 @@ import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
 import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { CLICKED, COLLECT, COVER, coverGrab, coverLive, coverStyle, FIELD_ORIGIN, focused, functionOf, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_GRAB, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { CLICKED, COLLECT, coverLive, FIELD_ORIGIN, focused, functionOf, hasText, IS_FIELD, keyed, quiet, scrollPage, SIDEWAYS, TYPE_SECRET, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
 import { glideMs, type OpenTab } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
 import { Person } from './person.js'
-import { ownWorld, WORLD_NAME, type OwnWorld } from './own-world.js'
+import { FRAME_MS, ownWorld, WORLD_NAME, type OwnWorld } from './own-world.js'
 import { reachesCode } from './pick-page.js'
 import { Places, type PlacePage } from './pick.js'
-import type { Box, NoShot } from './place.js'
 import { shoot } from './shots.js'
 import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
 import { TabFiles, type FileDeps } from './tab-files.js'
+import { TabShots, type Grab, type Shot } from './tab-shots.js'
 import { pause, within } from './wait.js'
 
 const STEP_MS = 5_000
@@ -28,7 +28,6 @@ const NO_SOCKET = 'ERR_NO_BUFFER_SPACE'
 const SOCKET_MS = 500
 const EMPTY_ERROR = 'ERR_HTTP_RESPONSE_CODE_FAILURE'
 const SNAPSHOT_MS = 10_000
-const FRAME_MS = 2_000
 /** The page counts as settled after this long without a change and with no request of the action's left. */
 const QUIET_MS = 150
 const SETTLE_MS = 3_000
@@ -49,8 +48,6 @@ const SHOWN_ERRORS = 5
 const KEPT_ERRORS = 50
 const ERROR_CHARS = 300
 const ADDRESS_CHARS = 200
-/** A bigger picture is scaled down before the model sees it, and one past 8000 px is refused with the whole request. */
-const SHOT_SIDE = 4_000
 const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 /** A step whose request was held has this long to end by itself once it goes on. */
 const RELEASED_MS = 1_000
@@ -60,18 +57,13 @@ const PRESSING_KEY = /(?:^|\+)(Enter|NumpadEnter|Space| )$/
 /** What was on its way before an action: requests, and new tabs by their target. */
 type Begun = ReadonlySet<Request | string>
 
+export type { Grab, Shot }
+
 export interface Look {
   /** One part of the page, by its ref. */
   in?: string
   /** Only the lines with every word. */
   find?: string
-}
-
-export interface Shot {
-  data: Buffer
-  note: string
-  /** What the person did in the tab since the last answer, in the page's words. */
-  person?: string[]
 }
 
 /** The library calls only a function with the element: a text that is one it would only read. */
@@ -109,9 +101,6 @@ function originOf(url: string): string {
   }
 }
 
-/** A picture of a part of a view as it stands on a screen: the site is not drawn anew for it. */
-export type Grab = (clip: Box) => Promise<Buffer>
-
 /** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
 export class Tab {
   /** `OpenTab.id`. */
@@ -143,6 +132,7 @@ export class Tab {
   readonly drive: Drive
   readonly person: Person
   readonly places: Places
+  private readonly shots: TabShots
   /** Where the passwords are read and covered, out of reach of the page's globals. */
   private readonly world: OwnWorld
   /** The secrets the steps typed and the files they attached since the last answer, in words. */
@@ -185,7 +175,8 @@ export class Tab {
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
     this.world = ownWorld(page)
-    this.places = new Places({ page: placePage(page, this.world), hidden, collect: () =>this.collect(), shot: (clip) => this.part(clip) })
+    this.places = new Places({ page: placePage(page, this.world), hidden, collect: () =>this.collect(), shot: (clip) => this.shots.part(clip) })
+    this.shots = new TabShots({ page, world: this.world, hidden, limits, blind: () => this.blind, element: (on) => this.element(on), grab: () => this.grabs?.() })
     page.on('close', () => this.drive.close())
     page.on('crash', () => {
       this.broken = true
@@ -386,7 +377,7 @@ export class Tab {
     const deadline = Date.now() + this.limits.actMs - this.guard.heldMs()
     const left = () => Math.max(deadline + this.guard.heldMs() - Date.now(), 1)
     try {
-      await this.unseen()
+      await this.shots.unseen()
       const { picture, text } = await motionOf(
         {
           page: this.page,
@@ -409,7 +400,7 @@ export class Tab {
         ask,
       )
       await this.collect()
-      if (picture !== undefined) await this.unseen()
+      if (picture !== undefined) await this.shots.unseen()
       this.late()
       return { picture, text: this.hidden.scrub([text, ...this.told()].join('\n')) }
     } catch (error) {
@@ -430,67 +421,11 @@ export class Tab {
   async shot(options: { on?: string; full?: boolean }): Promise<Shot> {
     await this.free()
     await this.collect()
-    await this.unseen()
-    const shot = await shoot(this.page, () => this.picture(options))
+    await this.shots.unseen()
+    const shot = await shoot(this.page, () => this.shots.picture(options))
     // The page may have come to show it while the picture was taken.
-    await this.unseen()
+    await this.shots.unseen()
     return { ...shot, person: this.person.told() }
-  }
-
-  /** A picture of a part of what is seen, for a place the person points at. */
-  private async part(clip: Box): Promise<Buffer | NoShot> {
-    const clear = () => this.unseen().then(() => true, () => false)
-    if (!(await clear())) return 'secret'
-    const grab = this.grabs?.()
-    // A grab draws nothing anew, so no watcher is told of it (`shoot`).
-    const taken = grab === undefined ? shoot(this.page, async () => (await this.picture({ clip })).data) : this.grabbed(grab, clip)
-    const data = await taken.catch(() => undefined)
-    if (!(await clear())) return 'secret'
-    return data ?? 'failed'
-  }
-
-  private async grabbed(grab: Grab, clip: Box): Promise<Buffer> {
-    await this.world.everyFrame(coverGrab(this.blind), FRAME_MS)
-    try {
-      return await grab(clip)
-    } finally {
-      await this.world.everyFrame(UNCOVER_GRAB, FRAME_MS)
-    }
-  }
-
-  /** Refuses a picture of a page that shows a kept secret: the text of an answer is scrubbed, a picture cannot be. */
-  private async unseen(): Promise<void> {
-    if (!this.hidden.keeps) return
-    const shown = await this.world.everyFrame(SHOWN, FRAME_MS)
-    if (shown.some((answer) => answer === undefined || (!answer.failed && this.hidden.shows(String(answer.value))))) throw new BrowserRefused('the page shows a kept secret, so there is no picture of it: read it with tab_look, where the secret is hidden')
-  }
-
-  private async picture(options: { on?: string; full?: boolean; clip?: Box }): Promise<Shot> {
-    await this.world.everyFrame(COVER, FRAME_MS)
-    const common = { type: 'jpeg' as const, quality: 80, style: coverStyle(this.blind), timeout: this.limits.snapshotMs }
-    try {
-      if (options.clip !== undefined) return { data: await this.page.screenshot({ ...common, clip: options.clip }), note: 'a part of the tab' }
-      if (options.on === undefined && options.full !== true) return { data: await this.page.screenshot(common), note: 'the visible part of the tab' }
-      const page = (await this.page.evaluate('({ x: scrollX, y: scrollY, width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })')) as { x: number; y: number; width: number; height: number }
-      let area = { x: 0, y: 0, width: page.width, height: page.height }
-      if (options.on !== undefined) {
-        const element = await this.element(options.on)
-        await element.scrollIntoViewIfNeeded({ timeout: this.limits.stepMs })
-        const box = await element.boundingBox({ timeout: this.limits.stepMs })
-        if (box === null || box.width === 0 || box.height === 0) throw new BrowserRefused(`${options.on} is not visible`)
-        if (box.width <= SHOT_SIDE && box.height <= SHOT_SIDE) return { data: await element.screenshot(common), note: options.on }
-        area = { x: box.x + page.x, y: box.y + page.y, width: box.width, height: box.height }
-      }
-      const clip = { ...area, width: Math.min(area.width, SHOT_SIDE), height: Math.min(area.height, SHOT_SIDE) }
-      const cut = clip.width < area.width || clip.height < area.height
-      const note = `${options.on ?? 'the whole page'}${cut ? `, only its first ${Math.round(clip.width)}×${Math.round(clip.height)} px of ${Math.round(area.width)}×${Math.round(area.height)}` : ''}`
-      return { data: await this.page.screenshot({ ...common, fullPage: true, clip }), note }
-    } catch (error) {
-      if (error instanceof BrowserRefused) throw error
-      throw new BrowserRefused(`no picture was taken: ${/Timeout/.test(String(error)) ? 'the page does not answer' : reasonOf(error)}`)
-    } finally {
-      await this.world.everyFrame(UNCOVER, FRAME_MS)
-    }
   }
 
   async close(): Promise<void> {

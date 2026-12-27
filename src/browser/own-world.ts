@@ -4,6 +4,9 @@ import { within } from './wait.js'
 /** The same world for every session of the tab: what one script keeps on `window` there, another finds. */
 export const WORLD_NAME = 'even-keel'
 
+/** How long a frame of a page is waited for, ms. */
+export const FRAME_MS = 2_000
+
 type FrameTree = Awaited<ReturnType<typeof frameTreeOf>>
 
 /** What a frame answered; `failed` — the code did not run there; `undefined` — the frame said nothing in time. */
