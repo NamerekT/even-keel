@@ -105,8 +105,8 @@ npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=<N>
 
 **One whole run is enough for a merge.** It takes up to 20 minutes, so what goes around it matters:
 
-- **Merge the main checkout's branch first, look, then start the run.** The merge is a command of its own: in `git merge … | tail -3 && npm run test:changed` the exit code is `tail`'s, so a conflict goes unseen and the tests run on conflict markers.
-- **A red run**: fix, then run only the files that were red, `npx vitest run <files>`. When they are green, the run counts as passed.
+- **Merge the main checkout's branch first, look, then start the run.** The merge is a command of its own: in `git merge … | tail -3 && npm run test:changed` the exit code is `tail`'s, so a conflict goes unseen. `test:changed` then runs nothing: over files with unresolved conflicts it names them and exits with an error. A merge whose conflicts are resolved and not committed yet runs.
+- **A red run**: fix, then run only the files that were red. When they are green, the run counts as passed. `test:changed` prints the ready `npx vitest run <files>` before the e2e line, from this run's `.temp/vitest-last.json`; with more than 20 red files, only their number.
 - **The whole run again** only when the fix changed product code that other tests reach, or when a newer merge brought changes to the files the branch changed too. New commits elsewhere are no reason: CI runs the whole suite after the push.
 
 In BTN-2560 (2026-12-27) four such runs and one of whole folders took 94 of the task's 174 minutes: one went over conflict markers, one repeated 15,000 tests for a lost space and an old expectation.
