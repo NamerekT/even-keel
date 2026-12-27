@@ -1,4 +1,4 @@
-import { AGENT_NAMES, FORGES, megabytes, MODELS_NAMED, npmTrouble, PROVIDER_NAMES, sizeShown, whose, type BuiltinField, type ConsentAct, type ContinuedWhy,type GitStep, type HandoffWhy, type LoggedPackageProblem } from '../../../src/notice/en.js'
+import { AGENT_NAMES, FORGES, megabytes, MODELS_NAMED, npmTrouble, PROVIDER_NAMES, sizeShown, whose, type BuiltinField, type ConsentAct, type ContinuedWhy, type GitStep, type HandoffWhy, type LoggedPackageProblem } from '../../../src/notice/en.js'
 import type { NoticeTexts } from '../../../src/notice/notice.js'
 import type { UpdateBlock } from '../../../src/updates/model.js'
 import { plural } from './plural.js'
@@ -25,7 +25,7 @@ const chats = (count: number) => `${count} ${plural('ru', count, { one: 'чат'
 const consentAct = (p: ConsentAct): string =>
   p.kind === 'file' ? `передать ${(p.files ?? []).join(', ')} на ${p.site}` : p.kind === 'secret' ? `ввести секрет ${p.secret} на ${p.site}` : p.kind === 'open' ? `открыть ${p.site}` : p.kind === 'send' ? `отправить данные на ${p.site}` : p.label === undefined ? `нажать кнопку на ${p.site}` : `нажать «${p.label}» на ${p.site}`
 
-const GIT_STEPS: Record<GitStep,(subject: string) => string> = {
+const GIT_STEPS: Record<GitStep, (subject: string) => string> = {
   excludeFile: () => 'найти файл exclude в',
   addWorktree: (task) => `добавить worktree задачи ${task} в`,
   listRemotes: () => 'получить список remote в',
@@ -184,7 +184,7 @@ export const noticesRu: NoticeTexts = {
   'chain.stopGone': () => 'Этого стопа уже нет.',
   'chain.fixReportMissing': (p) => `${p.task}: отчёта о поломке нет, новой сессии нечего чинить — проверьте main и снимите с паузы`,
   'chain.briefMissing': (p) => `машина не получила от хаба бриф ${p.task}, и новая сессия начала бы без задачи — снимите цепочку с паузы, хаб пришлёт его снова`,
-  'chain.interrupted':(p) => `запуск ${p.task} прервал перезапуск службы — проверьте её сессию и снимите с паузы`,
+  'chain.interrupted': (p) => `запуск ${p.task} прервал перезапуск службы — проверьте её сессию и снимите с паузы`,
   'chain.stepFailed': () => 'диспетчер споткнулся на шаге этой цепочки и поставил её на паузу — снимите с паузы, чтобы попробовать снова',
   'chain.unchangedNotChecked': (p) =>
     `сессия ${p.task} отметила, что задача не требует изменений, но её папку не удалось проверить`,
@@ -724,7 +724,7 @@ export const noticesRu: NoticeTexts = {
     `${p.window === undefined ? 'Лимит' : `${{ fiveHour: 'Пятичасовой', sevenDay: 'Недельный', month: 'Месячный' }[p.window]} лимит`} аккаунта «${p.account}» исчерпан${p.until === undefined ? '' : ` до ${p.until}`}, черновик не написан. Дождитесь сброса или выберите другой аккаунт в «Настройки проекта → Сессии».`,
   'changelog.unnoticed': (p) =>
     `агент не нашёл в сделанных задачах ${p.milestone} (${list(p.tasks)}) ничего заметного пользователю, и записей в разделе нет`,
-  'changelog.noDraft':(p) => `у ${p.milestone} ещё нет черновика`,
+  'changelog.noDraft': (p) => `у ${p.milestone} ещё нет черновика`,
   'changelog.released': (p) => `раздел ${p.milestone} выпущен как ${p.tag} и больше не правится`,
   'changelog.nothingNew': (p) => `все сделанные задачи ${p.milestone} уже в черновике`,
   'changelog.notOnBranch': (p) => `основной чекаут на ${p.current || 'отсоединённом HEAD'}, а не на ${p.branch}: ченджлог не записан`,
@@ -833,7 +833,7 @@ export const noticesRu: NoticeTexts = {
   'browser.tabCrashed': (p) => `Страница во вкладке ${p.name} упала. Попросите сессию открыть её снова`,
   'browser.stuck': (p) => `Страница во вкладке ${p.name} не отвечает на ввод. Откройте вкладку снова; если не поможет, попросите сессию перезагрузить страницу`,
   'browser.consentGone': () => 'Этот запрос уже закрыт: на него ответили, или сессия закрыла вкладку',
-  'browser.noSession':() => 'Вкладки этой сессии не показать: её запустил не Even Keel, или она закончилась',
+  'browser.noSession': () => 'Вкладки этой сессии не показать: её запустил не Even Keel, или она закончилась',
   'browser.machineOffline': (p) => `Вкладка на машине ${p.name}, а та сейчас не подключена к хабу: вкладка откроется, когда машина вернётся`,
   'browser.machineOld': (p) => `На машине ${p.name} другая версия Even Keel, она не умеет показывать вкладки: обновите на ней Even Keel`,
   'browser.noPicture': (p) => `Картинка вкладки ${p.name} не пришла вовремя. Откройте вкладку снова`,
@@ -1034,7 +1034,7 @@ export const noticesRu: NoticeTexts = {
   'config.browserSites': (p) => `${p.where}: ${p.value} — не сайт, пишите, например, docs.example.com или localhost:3000`,
   'config.browserRisky': () => 'browser.risky должен быть списком слов',
   'config.ciKey': (p) => `${p.where}.${p.key} — не настройка CI, есть: ${list(p.known)}`,
-  'config.ciKinds':(p) => `${p.where} должен быть списком CI, есть: ${list(p.known)}`,
+  'config.ciKinds': (p) => `${p.where} должен быть списком CI, есть: ${list(p.known)}`,
   'config.ciWait': (p) => `${p.where} должен быть целым числом минут от 0 или null`,
   'config.minutes': (p) => `${p.where} должен быть целым числом минут от ${p.from}, а не ${p.value}`,
   'config.remoteProfiles': (p) => `${p.where} должен сопоставлять виду remote (${list(p.known)}) id профиля`,

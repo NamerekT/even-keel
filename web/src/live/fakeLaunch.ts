@@ -25,7 +25,7 @@ const LINKED: ModelRow[] = [
   { title: 'GPT-6.1 Sol', efforts: EFFORTS, names: [{ provider: 'codex', model: 'gpt-6.1-sol' }, { provider: 'opencode', model: 'openai/gpt-6.1-sol' }, { provider: 'copilot', model: 'gpt-6.1-sol' }] },
   // Every agent names the family, only Codex has a version of it: the accounts without a profile's model (BTN-2113).
   { latest: 'gpt-luna', title: null, efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'latest:gpt-luna' }, { provider: 'opencode', model: 'latest:gpt-luna' }] },
-  { title: 'GPT-6 Luna',efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'gpt-6-luna' }] },
+  { title: 'GPT-6 Luna', efforts: ['low', 'medium', 'high'], names: [{ provider: 'codex', model: 'gpt-6-luna' }] },
 ]
 
 /** `launch/models`: the models of the fake's accounts, a row each. */

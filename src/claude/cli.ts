@@ -242,7 +242,7 @@ export class ClaudeCli {
     // A kept job's saved options are put on its line by the daemon itself.
     const saved = kept ? flags : []
     const printed = await this.start(home, args, saved, cwd, notice('claude.resumeFailed', { task, cwd }))
-    const found = await this.appear(home, resumedAs(agentId, sessionId, task, cwd, resumedAt, jobOf(extras, printed), fit === 'unsettled'),notice('claude.resumedNotShown', { task }))
+    const found = await this.appear(home, resumedAs(agentId, sessionId, task, cwd, resumedAt, jobOf(extras, printed), fit === 'unsettled'), notice('claude.resumedNotShown', { task }))
     if (found.sessionId !== sessionId) rareEvents.copy(sessionId, { ...found, task }, resumedAt,
       await new TranscriptTail(join(home.dir, 'projects'), found).exists())
     return found

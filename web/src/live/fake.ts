@@ -92,7 +92,7 @@ import { fakeSignInCommand, signInFeed, withSignIn } from './fakeSignIn.js'
 /** How many live reads `?grow=calls` or `?grow=answers` has answered: what the next one adds. */
 let growPolls = 0
 import { fakeTaskHistory, withHistoryLeft } from './fakeHistory.js'
-import { fakeArchiveCount, fakeArchiveHas, fakeArchivePage,withClosedParents, withFakeArchive } from './fakeArchive.js'
+import { fakeArchiveCount, fakeArchiveHas, fakeArchivePage, withClosedParents, withFakeArchive } from './fakeArchive.js'
 import { fakeSearch } from './fakeSearch.js'
 import { fakeOutside, fakeOutsideArchive } from './fakeOutside.js'
 import { withFeeds, withLongNames, withMixedNames } from './fakeLong.js'
@@ -479,7 +479,7 @@ export function createFakeSource(search: string): LiveSource {
     state.stranded = { [active.project]: held }
     state.queueWaits = { [active.project]: notice('chain.queueHeldAway', { name: state.machineNames?.['machine-1'] ?? 'Example laptop', machine: 'machine-1', tasks: Object.keys(held) }) }
   }
-  const packageWaits: Record<string, string> ={ packages: 'probing', packagesSilent: 'silent', gateway: 'gateway' }
+  const packageWaits: Record<string, string> = { packages: 'probing', packagesSilent: 'silent', gateway: 'gateway' }
   const packageWait = packageWaits[params.get('chain') ?? '']
   if (packageWait !== undefined && active) {
     current.state!.packages = fakePackages(current.state!.projects, packageWait)
@@ -589,7 +589,7 @@ export function createFakeSource(search: string): LiveSource {
     current.state.chain.active = current.state.chain.active.map((each) => (each.project === 'ABC' ? { ...each, current: null, paused: true, error } : each))
   }
   if (params.get('chain') === 'skip' && current.state !== null) {
-    current.state.chain.skipped ={ ABC: ['ABC-12'], OPS: ['OPS-2', 'OPS-3'] }
+    current.state.chain.skipped = { ABC: ['ABC-12'], OPS: ['OPS-2', 'OPS-3'] }
     current.state.taskSessions['ABC-9'] = [
       {
         sessionId: session('ABC-9', 0).sessionId,

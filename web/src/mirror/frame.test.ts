@@ -192,7 +192,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await drawn
     }
     const mirror = async (batch: MirrorBatch | null) => (hold ? void kept.push(batch!) : draw(batch!))
-    channel = await browsers.watch(ONE, 'main', { frame, mirror,files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
+    channel = await browsers.watch(ONE, 'main', { frame, mirror, files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Shop'), 5_000)
   }, 40_000)
   afterEach(async () => {
@@ -255,6 +255,17 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(async () => expect(await widths()).toMatchObject({ line: 1280, pinned: 1280, boxed: 285, 'shaded p': 285 }), 5_000)
     // Its new width comes by the size observer, a batch after the markup that is enough for the rest.
     await vi.waitFor(async () => expect((await widths() as Record<string, number>).text).toBeGreaterThan(field! + 50), 5_000)
+  })
+
+  it('follows a new width of the root scroll bar', async () => {
+    run(`location.href = '/rooms'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
+    const line = () => inner().evaluate(`document.querySelector('#line').getBoundingClientRect().width`)
+    await vi.waitFor(async () => expect(await line()).toBe(1265), 5_000)
+
+    // No sheet changes here: with one the browser would build the bar anew by itself.
+    run(`document.documentElement.style.scrollbarWidth = 'thin'`)
+    await vi.waitFor(async () => expect(await line()).toBe(1270), 5_000)
   })
 
   it('never draws a box without its room for a scroll bar: in the whole document, replaced, moved or named by a late style', async () => {

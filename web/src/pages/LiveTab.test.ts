@@ -12,7 +12,7 @@ import type { TabWatchOptions } from '../live/tab.js'
 import { tabId, type ChatTab } from './chatTabs.js'
 import { LiveTab } from './LiveTab.js'
 import { ChatPanelOpen } from './useChatPanel.js'
-import { askHere, newTab, TabHost,tabWays, type TabHostState } from './liveTabs.js'
+import { askHere, newTab, TabHost, tabWays, type TabHostState } from './liveTabs.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 

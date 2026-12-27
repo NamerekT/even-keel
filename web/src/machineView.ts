@@ -96,7 +96,7 @@ export function hasProject(state: Pick<EvenKeelState, 'config'>, cards: readonly
   return Object.keys(state.config.projects).some((project) => poolOf(cards, project).some((member) => member.id === card.id))
 }
 
-function projectsOf(state: View,cards: readonly MachineCard[], card: MachineCard, project: string | undefined): string[] {
+function projectsOf(state: View, cards: readonly MachineCard[], card: MachineCard, project: string | undefined): string[] {
   if (project !== undefined) return [project]
   const named = [...state.chain.active.map((lane) => lane.project), ...state.chain.queue]
   return [...new Set(named)].filter((each) => poolOf(cards, each).some((member) => member.id === card.id))

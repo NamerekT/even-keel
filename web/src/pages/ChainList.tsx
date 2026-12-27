@@ -511,7 +511,7 @@ function endsInTask(section: Section<ChainBlock>): boolean {
   return last !== undefined && last.stop === undefined
 }
 
-function ghostOf(section:Section<ChainBlock>, adding: Adding | null): boolean {
+function ghostOf(section: Section<ChainBlock>, adding: Adding | null): boolean {
   return adding !== null && takesGhost({ ...section, blocks: tasksOf(section.blocks) }, adding.rules)
 }
 

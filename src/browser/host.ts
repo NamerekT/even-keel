@@ -749,7 +749,7 @@ export class Browsers {
       downloads = await watchDownloads(context, downloadsPath, this.deps.downloadLimit ?? this.fileLimit)
       await context.addInitScript({ content: KEEP_PROPERTIES })
       clock.step('gate')
-      gate =await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
+      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
     } catch (error) {
       this.deps.log(`browser: ${project}: it did not start: stopped at ${clock.at} after ${clock.told()}: ${reasonOf(error)}`)
       // A browser nobody watches opens nothing.

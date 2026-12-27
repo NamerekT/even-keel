@@ -1,6 +1,6 @@
 import { fail } from '../notice/notice.js'
 
-const PLACEHOLDER =/\$\{[^}]*\}|\{\{[^}]*\}\}|\{\s*[A-Za-z_][\w.-]*\s*\}/
+const PLACEHOLDER = /\$\{[^}]*\}|\{\{[^}]*\}\}|\{\s*[A-Za-z_][\w.-]*\s*\}/
 
 export function fill(strings: TemplateStringsArray, ...values: string[]): string {
   return strings.reduce((text, part, index) => {

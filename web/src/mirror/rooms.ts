@@ -80,10 +80,10 @@ export class Rooms {
     const { left, right } = room
     // The root's own room narrows what is fixed to the view too, and a padding would not.
     if (node === node.ownerDocument.documentElement && (this.keeps ??= keepsRoom())) {
-      node.toggleAttribute(MARK, left + right > 0)
-      if (left + right === 0) return
+      if (left + right === 0) return void node.removeAttribute(MARK)
       const own = { [WIDTH]: `${/both/.test(getComputedStyle(node).scrollbarGutter) ? left : left + right}px`, [COLOR]: colorOf(node.ownerDocument) }
-      for (const [name, value] of Object.entries(own)) if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value)
+      const stale = Object.entries(own).filter(([name, value]) => node.style.getPropertyValue(name) !== value)
+      if (stale.length > 0 || !node.hasAttribute(MARK)) rebuildBar(node, stale)
       return
     }
     const given = this.given.get(node)
@@ -91,6 +91,22 @@ export class Rooms {
     for (const each of given?.animations ?? []) each.cancel()
     this.given.set(node, { room, animations: [...pad(node, room)] })
   }
+}
+
+/**
+ * Chromium keeps the bar of the view as it was first built: a new value of the variable alone leaves its width, and a
+ * bar built before the variable was there stays the browser's own. So it goes and comes back with the values in place.
+ */
+function rebuildBar(root: HTMLElement, values: [string, string][]): void {
+  const view = root.ownerDocument.defaultView!
+  const { scrollX, scrollY } = view
+  root.removeAttribute(MARK)
+  for (const [name, value] of values) root.style.setProperty(name, value)
+  // Laid out without the bar, or the browser sees no change.
+  void root.offsetWidth
+  root.setAttribute(MARK, '')
+  // The wider view without it may have pulled the scroll back.
+  view.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' })
 }
 
 /** Animations that are over from the start: they leave the page's own styles as they are, reach into a shadow root and add to a padding of any unit. */

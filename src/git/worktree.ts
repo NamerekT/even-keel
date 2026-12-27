@@ -142,7 +142,7 @@ export async function finishWorktree(git: Git, repo: string, task: string, main 
         const left = await deleteLeftFolder(repo, place.path, removed.out)
         if (left !== null) warnings.push(left)
       } else {
-        warnings.push(notice('cleanup.worktreeKept', shownUnder(place.path, repo),{ detail: removed.out }))
+        warnings.push(notice('cleanup.worktreeKept', shownUnder(place.path, repo), { detail: removed.out }))
         branch = null
       }
     }

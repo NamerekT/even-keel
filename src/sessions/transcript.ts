@@ -31,7 +31,7 @@ import {
 } from './entry.js'
 import { editOfCall } from './shell-edit.js'
 import { pageCallOf } from './page-call.js'
-import { plainNotes } from './page-note.js'
+import { plainNotes, plainWords } from './page-note.js'
 import { IDLE_HEAD, idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
@@ -48,7 +48,7 @@ import { lateAnswerLine, SECRET_TOOL, secretLineOf } from '../secret-requests/ou
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
 
 export { changeMachineOf, checkpointOf, MESSAGE_LIMIT, messageNoteOf, noChangesOf, NOTE_HEAD, pullRequestOf, withoutMark, type MachineMark } from './marks.js'
-export type { ApiErrorKind, CacheTtl, CacheWindow, Feed,FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
+export type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 
 const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
   ['rate_limit', 'limit'],
@@ -76,8 +76,8 @@ const ASK_TOOL = 'AskUserQuestion'
 /** CLI 2.1.3xx: "…and no person did (the permission prompt timed out, or none was shown)" — or "…this session cannot prompt". */
 const EXPIRED_APPROVAL = /\bthe permission prompt timed out\b/
 const EXPIRED_KEPT = 10
-const SHELLS =new Set(['Bash', 'PowerShell'])
-export const TTL_MS:Record<CacheTtl, number> ={ '5m': 5 * 60_000, '30m': 30 * 60_000, '1h': 60 * 60_000 }
+const SHELLS = new Set(['Bash', 'PowerShell'])
+export const TTL_MS: Record<CacheTtl, number> = { '5m': 5 * 60_000, '30m': 30 * 60_000, '1h': 60 * 60_000 }
 /** The tools that stop a background command at the model's own word. */
 const STOP_TOOLS = new Set(['TaskStop', 'KillShell'])
 const STAGE_RANK: Record<Stage, number> = { task: 0, recon: 1, edit: 2, test: 3, commit: 4, merge: 5 }
@@ -684,11 +684,12 @@ export function userLine(at: string, prompt: string, answered: Ask | null, whole
   const reply = replyParts(whole ? prompt : (splitUserMessage(prompt)?.message ?? prompt), answered)
   const typed = asTyped(reply.text)
   const text = feedText(whole ? typed : plainNotes(typed), whole)
-  const files = reply.files.length > 0 ? { files: reply.files } : {}
-  if (answered !== null) return { at, kind: 'answer', text, answers: { ask: answered.id, answers: reply.answers }, ...files }
-  if (Object.keys(reply.answers).length > 0) return { at, kind: 'answer', text, answers: { answers: reply.answers }, ...files }
+  const words = whole ? text : flatten(plainWords(typed), TEXT_LIMIT)
+  const extra = { ...(reply.files.length > 0 && { files: reply.files }), ...(words !== text && { words }) }
+  if (answered !== null) return { at, kind: 'answer', text, answers: { ask: answered.id, answers: reply.answers }, ...extra }
+  if (Object.keys(reply.answers).length > 0) return { at, kind: 'answer', text, answers: { answers: reply.answers }, ...extra }
   if (text === '' && reply.files.length === 0) return null
-  return { at, kind: 'prompt', text, ...files }
+  return { at, kind: 'prompt', text, ...extra }
 }
 
 /** The words with an expanded chat command back as typed, also under the head of a handover. */

@@ -12,7 +12,7 @@ import { projectLabel } from '../config.js'
 export const secretUsed = (ctx: Pick<ServiceContext, 'configStore'>, log: (line: string) => void): SecretUseDeps['used'] => (owner, name, origin) =>
   log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}${origin === undefined ? '' : ` in a tab on ${origin}`}`)
 
-type SecretsContext =Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'packages' | 'stateChanged'>
+type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'packages' | 'stateChanged'>
 
 /**
  * The hub's open secret requests (BTN-2075, `docs/sessions/secrets.md`): a given value goes into the kept secrets, a

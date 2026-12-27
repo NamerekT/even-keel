@@ -5,7 +5,7 @@ import type { PackageCell, PackagesView, PackageView, ProjectPackages } from '..
 import { en } from '../i18n/en.js'
 import { t } from '../i18n/index.js'
 import { ru } from '../i18n/ru.js'
-import { aboutPackage, addablePlugins, catalogIssues, enabledPackages, isTrackerPlugin, looseKeys, marketplaceOf, packageGroups, packageKeys, packagesOver, packagesPath,projectGroups, projectIssues, shortName } from './packageGroups.js'
+import { aboutPackage, addablePlugins, catalogIssues, enabledPackages, isTrackerPlugin, looseKeys, marketplaceOf, packageGroups, packageKeys, packagesOver, packagesPath, projectGroups, projectIssues, shortName } from './packageGroups.js'
 
 const base: PackageView = {
   name: '',

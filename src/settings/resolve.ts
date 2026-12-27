@@ -1,5 +1,5 @@
 import { mergeRuleSwitches, type RuleFileMap } from '../projects/ruleFiles.js'
-import { DEFINITIONS,LABEL_PARSERS, definitionOf, type CheckContext, type SettingDefinition, type TaskLabel } from './registry.js'
+import { DEFINITIONS, LABEL_PARSERS, definitionOf, type CheckContext, type SettingDefinition, type TaskLabel } from './registry.js'
 
 /**
  * One value of a setting at one level. No row is inheritance; a row whose value is JSON `null` is a value

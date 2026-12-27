@@ -122,7 +122,7 @@ async function identityValue(db: PGlite, key: IdentityKey): Promise<string | und
   return rows[0]?.value
 }
 
-const setIdentity = async (db: Queryable,key: IdentityKey, value: string): Promise<void> => {
+const setIdentity = async (db: Queryable, key: IdentityKey, value: string): Promise<void> => {
   await db.query('insert into identity (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value', [key, value])
 }
 

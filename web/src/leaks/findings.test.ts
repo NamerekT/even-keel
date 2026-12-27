@@ -123,7 +123,7 @@ describe('findingRows', () => {
     const byId = Object.fromEntries(rowsOf(leaks()).map((row) => [row.id, row]))
     expect(byId.loops!.line).toEqual([{ code: 'npm run build' }, ' failed 9 times in a row with the same error.'])
     expect(byId.reread!.line[0]).toEqual({ code: 'src/cart/Cart.tsx' })
-    expect(byId.overEstimate!.line).toEqual([{ task: 'ABC-205' }, ': estimated 20 min, worked 1 h 14 min.', ' ',{ accent: 'A split was offered.', tip: expect.any(String) }])
+    expect(byId.overEstimate!.line).toEqual([{ task: 'ABC-205' }, ': estimated 20 min, worked 1 h 14 min.', ' ', { accent: 'A split was offered.', tip: expect.any(String) }])
   })
 
   it('counts the tasks over the estimate only by waiting when none is by its work, and names the longest wait', () => {

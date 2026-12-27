@@ -120,7 +120,7 @@ export const FAKE_SHARED: SharedForm = {
   ruleFiles: FAKE_SHARED_SWITCHES,
 }
 
-const project =(repo: string, change: Partial<ProjectForm>): ProjectForm => ({
+const project = (repo: string, change: Partial<ProjectForm>): ProjectForm => ({
   testProject: false,
   name: null,
   repo,

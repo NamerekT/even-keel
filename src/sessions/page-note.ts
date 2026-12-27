@@ -1,6 +1,6 @@
 import type { Box, TabPlace } from '../browser/place.js'
 import { ownWords } from './own-words.js'
-import { chatQuoteSource, FILE_NOTE_SOURCE, fileQuoteOf, plainFileQuote, type FileQuote } from './quote-note.js'
+import { chatQuoteSource, FILE_NOTE_SOURCE, fileQuoteOf, plainFileQuote, withoutOpenTab, type FileQuote } from './quote-note.js'
 
 /**
  * A place of a browser page (BTN-2222), or of a picture or a video of the chat (BTN-2388), that a person points at, as
@@ -112,6 +112,17 @@ export function noteParts(message: string): NotePart[] {
 
 /** The words with no lines on where their quotes are from. */
 const withoutHeads = (text: string): string => text.split('\n').filter((line, index, lines) => chatQuoteSource(line) === null || lines[index + 1]?.startsWith('>') !== true).join('\n')
+
+const FILE_NOTES = new RegExp(FILE_NOTE_SOURCE, 'gm')
+
+/**
+ * The message as a chat's card says it (BTN-2595): the person's words without what they quote, which the chat is not
+ * known by; a message of quotes alone is its quotes.
+ */
+export function plainWords(message: string): string {
+  const own = withoutHeads(withoutOpenTab(message)).replace(FILE_NOTES, '').replace(/^>.*$/gm, '').trim()
+  return plainNotes(own === '' ? message : own).trim()
+}
 
 /** The message in the person's words, for where it is only told of: a list of chats, a copy, a tip. */
 export function plainNotes(message: string): string {

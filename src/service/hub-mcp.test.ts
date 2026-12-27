@@ -29,7 +29,7 @@ beforeEach(async () => {
   lines = []
   replyTo = undefined
   replyAfterMs = 0
-  reply ={ status: 200, body: '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Commented."}]}}' }
+  reply = { status: 200, body: '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Commented."}]}}' }
   upstream = createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))

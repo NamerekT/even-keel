@@ -154,7 +154,7 @@ describe('TrackerLink', () => {
 
   it('connects once and reuses the connection', async () => {
     const connect = vi.fn(async () => fakeSource())
-    const link = new TrackerLink({ name: 'huly',connect, timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect, timeoutMs: 1000 })
     await link.run(async () => 1)
     await link.run(async () => 2)
     expect(connect).toHaveBeenCalledTimes(1)
@@ -162,7 +162,7 @@ describe('TrackerLink', () => {
 
   it('shares a single pending connect between concurrent runs', async () => {
     const connect = vi.fn(async () => fakeSource())
-    const link = new TrackerLink({ name: 'huly',connect, timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect, timeoutMs: 1000 })
     await Promise.all([link.run(async () => 1), link.run(async () => 2)])
     expect(connect).toHaveBeenCalledTimes(1)
   })
@@ -170,7 +170,7 @@ describe('TrackerLink', () => {
   it('drops the connection after a failed call and reconnects on the next one', async () => {
     const first = fakeSource()
     const connect = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(fakeSource())
-    const link = new TrackerLink({ name: 'huly',connect, timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect, timeoutMs: 1000 })
 
     await expect(link.run(async () => Promise.reject(new Error('socket closed')))).rejects.toThrow('socket closed')
     expect(first.closed).toBe(true)
@@ -195,7 +195,7 @@ describe('TrackerLink', () => {
 
   it('retries the connect itself after it failed', async () => {
     const connect = vi.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValueOnce(fakeSource())
-    const link = new TrackerLink({ name: 'huly',connect, timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect, timeoutMs: 1000 })
     await expect(link.run(async () => 'x')).rejects.toThrow('refused')
     await expect(link.run(async () => 'ok')).resolves.toBe('ok')
   })
@@ -203,7 +203,7 @@ describe('TrackerLink', () => {
   it('treats a call that hangs past the timeout as a broken connection', async () => {
     vi.useFakeTimers()
     const source = fakeSource()
-    const link = new TrackerLink({ name: 'huly',connect: async () => source, timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect: async () => source, timeoutMs: 1000 })
     const pending = link.run(() => new Promise(() => {}))
     const assertion = expect(pending).rejects.toThrow(/^huly: call timed out/)
     await vi.advanceTimersByTimeAsync(1000)
@@ -233,7 +233,7 @@ describe('TrackerLink', () => {
 
   it('reports down with the error and keeps the last success until a call goes through again', async () => {
     let now = new Date('2026-01-01T10:00:00.000Z')
-    const link = new TrackerLink({ name: 'huly',connect: async () => fakeSource(), timeoutMs: 1000, now: () => now })
+    const link = new TrackerLink({ name: 'huly', connect: async () => fakeSource(), timeoutMs: 1000, now: () => now })
     await link.run(async () => 1)
 
     now = new Date('2026-01-01T10:01:00.000Z')
@@ -246,7 +246,7 @@ describe('TrackerLink', () => {
   })
 
   it('reports down when the connect itself fails before any success', async () => {
-    const link = new TrackerLink({ name: 'huly',connect: async () => Promise.reject(new Error('refused')), timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect: async () => Promise.reject(new Error('refused')), timeoutMs: 1000 })
     await expect(link.run(async () => 1)).rejects.toThrow()
     expect(link.health).toEqual({ state: 'down', lastOkAt: null, error: 'refused' })
   })
@@ -301,7 +301,7 @@ describe('TrackerLink', () => {
 
   it('does not report a change when a failure repeats with the same error', async () => {
     const onHealth = vi.fn()
-    const link = new TrackerLink({ name: 'huly',connect: async () => Promise.reject(new Error('refused')), timeoutMs: 1000, onHealth })
+    const link = new TrackerLink({ name: 'huly', connect: async () => Promise.reject(new Error('refused')), timeoutMs: 1000, onHealth })
     await expect(link.run(async () => 1)).rejects.toThrow()
     await expect(link.run(async () => 1)).rejects.toThrow()
     expect(onHealth).toHaveBeenCalledTimes(1)
@@ -309,7 +309,7 @@ describe('TrackerLink', () => {
 
   it('closes the live connection and refuses further calls', async () => {
     const source = fakeSource()
-    const link = new TrackerLink({ name: 'huly',connect: async () => source, timeoutMs: 1000 })
+    const link = new TrackerLink({ name: 'huly', connect: async () => source, timeoutMs: 1000 })
     await link.run(async () => 1)
     await link.close()
     expect(source.closed).toBe(true)

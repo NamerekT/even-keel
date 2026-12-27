@@ -77,7 +77,7 @@ export function settled(stored: Draft | undefined, saved: Values, same: Same): D
   return kept ? undefined : next
 }
 
-export const edited =(draft: Draft, key: string, value: Value): Draft => ({ ...pendingRow(draft, key, null), edit: { ...draft.edit, [key]: value } })
+export const edited = (draft: Draft, key: string, value: Value): Draft => ({ ...pendingRow(draft, key, null), edit: { ...draft.edit, [key]: value } })
 
 /**
  * An edit of a field whose '' is "as shared" and whose control shows the value in force. Set back to the value it started

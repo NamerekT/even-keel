@@ -64,7 +64,7 @@ describe('changelog versions', { timeout: 60_000 }, () => {
     expect(await writtenTasks(db)).toEqual({})
     await markWritten(db, ABC, 'v0.1', 1, { at: '2026-10-18T11:05:00.000Z', commit: 'abc' })
     await markWritten(db, ABC, 'v0.1', 2, { at: '2026-10-18T11:06:00.000Z', commit: 'def' })
-    expect(await writtenTasks(db)).toEqual({ [ABC]: { 'v0.1':['ABC-1', 'ABC-2'] } })
+    expect(await writtenTasks(db)).toEqual({ [ABC]: { 'v0.1': ['ABC-1', 'ABC-2'] } })
     expect((await latestVersion(db, ABC, 'v0.1'))?.written).toBeNull()
   })
 })

@@ -9,7 +9,7 @@ import { canon, claudeJsonRules, isSkillFile, ruleFileOf, stripFrontmatter, type
 const MAX_BYTES = 1024 * 1024
 export const MAX_CLAUDE_JSON_BYTES = 64 * 1024 * 1024
 const SKIPPED_DIRS = new Set(['node_modules', '.git', '__pycache__'])
-export const PROJECT_SPECS =['CLAUDE.md', '**/CLAUDE.md', '.claude/skills/**', '.claude/agents/**', '.claude/settings.json']
+export const PROJECT_SPECS = ['CLAUDE.md', '**/CLAUDE.md', '.claude/skills/**', '.claude/agents/**', '.claude/settings.json']
 
 export interface RuleSource {
   path: string

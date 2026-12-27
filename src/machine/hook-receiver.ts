@@ -63,7 +63,7 @@ const INBOX_ROUTE = /^\/api\/sessions\/([^/]+)\/inbox$/
 const PERMISSION_ROUTE = /^\/api\/sessions\/([^/]+)\/permission$/
 const TESTS_ROUTE = /^\/api\/sessions\/([^/]+)\/tests$/
 const PAGES_ROUTE = /^\/api\/sessions\/([^/]+)\/pages$/
-const WARM_ROUTE ='/api/updates/warm'
+const WARM_ROUTE = '/api/updates/warm'
 
 /**
  * Where the hooks of a machine's sessions ask Even Keel on a machine with no page (BTN-1260,
@@ -253,7 +253,7 @@ export class HookReceiver {
     json(response, 200, JSON.stringify({ pages: await this.options.unshownPages!(sessionId, files) }))
   }
 
-  private async permission(request: IncomingMessage,response: ServerResponse, encoded: string): Promise<void> {
+  private async permission(request: IncomingMessage, response: ServerResponse, encoded: string): Promise<void> {
     const body = await bodyOf(request)
     if (body === null) return void response.writeHead(413).end()
     let fields: { tool?: unknown; input?: unknown; since?: unknown }

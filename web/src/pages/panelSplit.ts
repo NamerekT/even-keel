@@ -45,7 +45,7 @@ export function keyedWidth(key: string, width: number, frame: number, side: Pane
 
 export function readPlace(storage: Pick<Storage, 'getItem'>): PanelPlace {
   try {
-    const { side, share, corner } =JSON.parse(storage.getItem(KEY) ?? 'null') ?? {}
+    const { side, share, corner } = JSON.parse(storage.getItem(KEY) ?? 'null') ?? {}
     return {
       side: side === 'left' || side === 'right' ? side : DEFAULT_PLACE.side,
       share: typeof share === 'number' && share > 0 && share < 1 ? share : DEFAULT_PLACE.share,
