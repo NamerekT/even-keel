@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
     pool: 'forks' as const,
     // Vitest empties every stylesheet by default, `?raw` too; the design test (`web/src/design.test.ts`) reads them raw.
     css: { include: [/\.css\?raw$/] },
-    // `E2E_SLOW_RUNNER` of the macOS e2e job: the default timeouts scaled, one retry of a test that timed out (docs/ci/workflows.md, "macOS").
+    // A hook's time, and on `E2E_SLOW_RUNNER` of the macOS e2e job the timeouts scaled with one retry of a test that timed out (docs/ci/workflows.md, "macOS").
     ...slowRunnerConfig(process.env),
   }
   const sharedSetup = [...project.setupFiles, 'test/shared-worker.ts']

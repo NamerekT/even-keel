@@ -752,9 +752,12 @@ export class Browsers {
     return tab
   }
 
-  /** A browser that dies closes its pages too: such a tab was not closed on purpose, and is to be there again. */
+  /**
+   * A browser that dies closes its pages too: such a tab was not closed on purpose, and is to be there again. One
+   * closed here since (`closing`: a stop of the service, an idle end) was alive when the page closed.
+   */
   private async diedWith(browser: Running, tab: KeptTab): Promise<void> {
-    if ((await this.known(tab.project)) === browser || this.kept.get(shutKey(tab.project, tab.owner, tab.name)) !== undefined) return
+    if ((await this.known(tab.project)) === browser || browser.closing || this.kept.get(shutKey(tab.project, tab.owner, tab.name)) !== undefined) return
     this.kept.put(tab)
   }
 

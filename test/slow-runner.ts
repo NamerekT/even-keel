@@ -1,7 +1,7 @@
 /**
  * A slow CI runner (macOS, docs/ci/workflows.md "macOS"): `E2E_SLOW_RUNNER=<factor>` multiplies every e2e timeout by the factor
  * and runs once more a test that failed on a timeout of its own or of a hook; any other failure is not retried. Unset,
- * the factor is 1 and nothing is retried: Linux, Windows and a workstation run as before.
+ * the factor is 1 and nothing is retried: Linux, Windows and a workstation.
  */
 export const SLOW_RUNNER_ENV = 'E2E_SLOW_RUNNER'
 
@@ -17,14 +17,16 @@ export function slowness(env: NodeJS.ProcessEnv = process.env): number {
 /** The start of vitest's message for a test or a hook past its timeout: the only failure a slow runner retries. */
 export const TIMED_OUT = /^(Test|Hook) timed out in \d+ms/
 
-// vitest's own defaults of `testTimeout` and `hookTimeout`.
+// vitest's own default of `testTimeout`.
 const TEST_TIMEOUT = 5_000
-const HOOK_TIMEOUT = 10_000
+// Six times vitest's 10 s: on a busy machine a Chromium takes tens of seconds to close, and the `timeout` of a
+// `describe` does not reach its hooks (BTN-2646).
+const HOOK_TIMEOUT = 60_000
 
-/** What `vitest.config.ts` adds on a slow runner: the default timeouts scaled, one retry of a timed-out test. */
+/** The timeouts `vitest.config.ts` takes from here; on a slow runner scaled, and a timed-out test runs once more. */
 export function slowRunnerConfig(env: NodeJS.ProcessEnv = process.env) {
   const factor = slowness(env)
-  if (factor === 1) return {}
+  if (factor === 1) return { hookTimeout: HOOK_TIMEOUT }
   return { testTimeout: TEST_TIMEOUT * factor, hookTimeout: HOOK_TIMEOUT * factor, retry: { count: 1, condition: TIMED_OUT } }
 }
 

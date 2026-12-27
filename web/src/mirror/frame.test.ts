@@ -612,7 +612,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await over()
       await page.mouse.wheel(0, 100)
       await vi.waitFor(async () => expect(await at()).toBe(140), 2_000)
-      run(`{ const long = document.querySelector('#long'); long.value += ' more'; long.scrollTop = 20 }`)
+      // The task goes on past the next frame, as on a busy machine: the scroll is heard before the new text is.
+      run(`{ const long = document.querySelector('#long'); long.value += ' more'; long.scrollTop = 20; for (const until = performance.now() + 100; performance.now() < until;); }`)
       await later()
       expect(await at()).toBe(20)
     })

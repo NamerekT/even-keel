@@ -21,12 +21,12 @@ describe('slowness', () => {
 })
 
 describe('slowRunnerConfig', () => {
-  it('changes nothing without the variable: no retry, the default timeouts', () => {
-    expect(slowRunnerConfig({})).toEqual({})
+  it('adds no retry without the variable, and gives a hook the time to close a browser on a busy machine', () => {
+    expect(slowRunnerConfig({})).toEqual({ hookTimeout: 60_000 })
   })
 
-  it('scales the default timeouts and retries once on a timeout on a slow runner', () => {
-    expect(slowRunnerConfig({ E2E_SLOW_RUNNER: '2' })).toEqual({ testTimeout: 10_000, hookTimeout: 20_000, retry: { count: 1, condition: TIMED_OUT } })
+  it('scales the timeouts and retries once on a timeout on a slow runner', () => {
+    expect(slowRunnerConfig({ E2E_SLOW_RUNNER: '2' })).toEqual({ testTimeout: 10_000, hookTimeout: 120_000, retry: { count: 1, condition: TIMED_OUT } })
   })
 })
 

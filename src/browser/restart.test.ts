@@ -93,6 +93,18 @@ describe.skipIf(engine === undefined)('the tabs after a restart of the machine',
     for (const name of ['mine', 'theirs', 'shut', 'popup-1']) await expect(browsers.watch(ONE, name, viewer().sink)).rejects.toMatchObject({ notice: { code: 'browser.noTab' } })
   })
 
+  it('brings back no tab whose page closed by itself right before the restart', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/opens`)
+    await browsers.act(ONE, 'main', stepsOf([{ do: 'click', on: 'text=Open' }]))
+    const left = [expect.stringContaining('main: ')]
+    await vi.waitFor(async () => expect(await browsers.list(ONE)).toEqual(left), 5_000)
+    await browsers.close()
+    // Past the look for a browser that died with its page, which comes after the stop.
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    browsers = make()
+    expect(await browsers.list(ONE)).toEqual(left)
+  })
+
   it('does not bring back a tab closed by the person while it waited to be shown', async () => {
     await browsers.open(ONE, 'main', `${local.origin}/`)
     await restart()

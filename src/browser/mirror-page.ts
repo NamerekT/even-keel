@@ -16,6 +16,8 @@ const PIECE = 4_000_000
 const FILE_MS = 1_500
 /** A document told anew waits for those of its frames no longer than this. */
 const FRAMES_MS = 500
+/** A scroll of a text field waits this long: more than the browser's least for a timer set deep in others, 4 ms. */
+const FIELD_SCROLL_MS = 5
 /** Stands for a picture not loaded yet and takes the same room, whatever gives it its size; without an address the browser would write the picture's words instead. */
 const EMPTY = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='0' height='0'/>`
 const HANDLE = `globalThis[Symbol.for('even-keel.mirror')]`
@@ -358,6 +360,12 @@ export const recording = (name: string): string => `(() => {
       if (holding.has(node)) holding.set(node, '')
     }
     if (event.type === 3 && CHANGES_STYLE.has(event.data.source)) stale = true
+    // The recorder tells a text a script gave a field a timer turn later, and the frame that tells the scroll may come
+    // first: the mirror would take that scroll for the echo of the person's own, and drop it (BTN-2646).
+    if (event.type === 3 && event.data.source === 3 && /^(input|textarea)$/.test(mirror.getNode(event.data.id)?.localName)) return void setTimeout(queue, ${FIELD_SCROLL_MS}, event)
+    queue(event)
+  }
+  const queue = (event) => {
     events.push(event)
     if (!waits) {
       waits = true
