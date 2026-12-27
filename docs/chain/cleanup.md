@@ -70,6 +70,20 @@ A session that answered but forgot the mark (Codex most often) leaves its task w
   - **Git Bash's own programs** (BTN-2471, `src/sessions/msys-marks.ts`): `sh`, `bash`, `sleep` get their environment past Windows, so their PEB has no marks, and their parent there is a process that has exited. The copy of MSYS or Cygwin they run from knows both in its `/proc`: `environ`, `ppid` and `winpid`, the pid Windows gives. So the same PowerShell call starts the `bash.exe` of every copy with a running process, found by the folder of its programs, beside the reading of the PEBs; it prints the marks alone. The mark is added to the process, and the copy's parent replaces the one Windows names, so a script is killed before what it runs. A copy that does not start or answer in 5 s is a line in the log (`the session marks of Git Bash's processes could not be read`), and the look goes on without it.
   - Not seen live: macOS (entry 237 of `docs/unverified.md`); on Windows a Codex or Agent SDK session, Windows 10 and ARM64 (entry 562).
 
+## Temporary folders of Claude sessions (BTN-2487)
+
+A `claude --bg` session has `<account folder>/jobs/<first 8 of its id>/tmp` (`$CLAUDE_JOB_DIR/tmp`). The CLI's own prompt tells the agent it goes with the job, so the agent leaves files there; Even Keel only stops sessions, and the job stays. Only the content of `tmp` is removed: `state.json`, `timeline.jsonl` and the job folder are read by Even Keel, and `claude rm` would take the session off the listing and delete its worktree.
+
+- **Two halves.** The hub's `TempSweep` (`src/service/session-temp.ts`) says whose folders are due, since it knows the tasks' statuses and the chats; the machine (`temp.list`, `temp.clean`; `src/sessions/job-temp.ts`) says which hold anything, and leaves those not at rest. It runs on every machine on the link over every Claude account folder: hourly, 5 min after the start, and a minute after a Done.
+- **Due.** Only sessions of the launch log and of the project chats; any other folder is left.
+  - A task in Done — at once. A session the cleanup lets finish its turn is live until then, so its folder goes at a later run.
+  - A task closed without Done, gone from its tracker or skipped, and a fix or carry session — after 7 days without messages. A skipped task is one in the chain's `skipped`; its session is resumed without the files if the task comes back.
+  - A chat — after 7 days without messages, by the chat's `lastAt` and by the session's transcript. The chat goes on as before.
+  - An open task, and one whose tracker did not answer, is left.
+- **Left whatever the hub said.** A session with a live process or resting, waiting for an answer (`waiting`, `blocked`), or still starting; also a copy of it in another account folder. A folder a process works from, by its working folder or command line (`src/sessions/process-places.ts`); Windows shows no working folder of another process, and refuses to remove that folder and its open files by itself. Before the monitor's first read of the sessions nothing is removed (BTN-646). Nothing is stopped or written to (invariant 1).
+- **Removal** (`emptyFolder` in `src/git/slot-clean.ts`): links and junctions go as links, a `tmp` that is a link itself is not entered, read-only files and folders go too. A held file stays for the next run. The machine's log has one line with what was freed and one for what was left.
+- **Other agents.** Agent SDK sessions, Codex, OpenCode and Copilot have no folder of this kind. Claude Code's scratchpad under the system's temporary folder is not Even Keel's to clean.
+
 ## git sync
 
 - **What it is** (`src/git/sync.ts`): the `main` synchronization. If the repository has an `alias.sync` (`--local`), that one; the user's global alias only when the branch is named `main`, since such an alias is written for `main`. Otherwise Even Keel does it itself: the main checkout must stand on `main`; for each remote `git fetch` and `git merge --no-edit <remote>/main` (if it does not merge cleanly — `merge --abort` and an error), then `git push <remote> main` to each.

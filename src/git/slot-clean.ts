@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { lstat, readdir, rmdir, unlink } from 'node:fs/promises'
+import { chmod, lstat, readdir, rmdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { notice, type Notice } from '../notice/notice.js'
 import { shownUnder } from '../paths.js'
@@ -60,6 +60,16 @@ export async function cleanSlot(git: Git, repo: string, slot: string, task: stri
   return { warnings, bytes: walk.bytes, files: walk.files }
 }
 
+/**
+ * Removes everything inside `folder` and keeps the folder. Links are removed as links, read-only files and folders go
+ * too, and what cannot go is named in `left`.
+ */
+export async function emptyFolder(folder: string, io: CleanIo = { unlink }): Promise<{ bytes: number; files: number; left: string[] }> {
+  const walk: Walk = { slot: folder, clean: [], keep: [], io, bytes: 0, files: 0, left: [] }
+  await visit(walk, '', true, true)
+  return { bytes: walk.bytes, files: walk.files, left: walk.left.map((rel) => join(folder, rel)) }
+}
+
 /** `root` as git lists it, a folder with a trailing `/`: whether `path` is that folder or lies inside it. */
 function under(path: string, root: string): boolean {
   const folder = root.replace(/\/$/, '')
@@ -112,8 +122,9 @@ async function visit(walk: Walk, rel: string, cleanedAbove: boolean, all: boolea
     if (cleanedAbove) walk.left.push(rel)
     return
   }
+  if (cleanedAbove) await makeWritable(join(walk.slot, rel))
   for (const entry of entries) {
-    const child = `${rel}/${entry.name}`
+    const child = rel === '' ? entry.name : `${rel}/${entry.name}`
     if (!all && child === TASK_FILES) continue
     const stat = entry.isFile() ? null : await lstat(join(walk.slot, child)).catch(() => null)
     const link = stat?.isSymbolicLink() ?? false
@@ -127,6 +138,12 @@ async function visit(walk: Walk, rel: string, cleanedAbove: boolean, all: boolea
       await removeFile(walk, child, link ? 0 : (stat ?? (await lstat(join(walk.slot, child)).catch(() => null)))?.size ?? 0)
     }
   }
+}
+
+/** Off Windows an entry of a read-only folder cannot be removed (a package cache is one). */
+async function makeWritable(folder: string): Promise<void> {
+  const stat = await lstat(folder).catch(() => null)
+  if (stat !== null && (stat.mode & 0o200) === 0) await chmod(folder, stat.mode | 0o200).catch(() => {})
 }
 
 /** A link goes as a link: `unlink`, or `rmdir` for a folder link Windows will not unlink, neither entering its target. */

@@ -224,6 +224,12 @@ export async function loadChatSessions(db: Queryable, machine: string): Promise<
   return rows.map((row) => [row.id, row.session_id])
 }
 
+/** The session and the last word, ms, of every chat that holds one, archived chats too (BTN-2487). */
+export async function chatActivity(db: Queryable): Promise<{ sessionId: string; lastAt: number }[]> {
+  const { rows } = await db.query<Pick<ChatRow, 'session_id' | 'last_at'>>('select session_id, last_at from chats where session_id is not null')
+  return rows.map((row) => ({ sessionId: row.session_id!, lastAt: Date.parse(iso(row.last_at)!) }))
+}
+
 /**
  * The machine of the chat whose session `sessionId` is, archived chats too (BTN-1794); `undefined` — no chat's. Read
  * from the database: an archived chat is there long before its transcript is opened.

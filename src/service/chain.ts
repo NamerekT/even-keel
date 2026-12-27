@@ -127,6 +127,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'sessions'
   | 'setTaskRun'
   | 'settingsFor'
+  | 'tempSweep'
   | 'slotSpan'
   | 'slotUse'
   | 'slotsSeen'
@@ -184,7 +185,10 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
   return new Dispatcher(await loadChainState(ctx.db), {
     machine,
     archiveClosed: ctx.archiveClosed,
-    recordClosed: (project, task, outcome) => ctx.reports.closed(project, task, outcome),
+    recordClosed: (project, task, outcome) => {
+      ctx.reports.closed(project, task, outcome)
+      ctx.tempSweep.soon()
+    },
     event: (draft) => ctx.eventLog.add(draft),
     projects: () => orderProjects(ctx.projectOrder, Object.keys(ctx.configStore.current.projects)),
     saveProjectOrder: (order) => {

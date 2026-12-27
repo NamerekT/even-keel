@@ -121,6 +121,8 @@ While the task runs, Even Keel pushes its branch to the repository's remote (`or
 
 A task taken in from an outsider's issue is not pushed while its branch changes CI workflows, agent files or `package.json` ([Security](security.md)). The branch on the remote goes with the local one after Done. A refused push is only a line in the log; the chain goes on.
 
+After Done, Even Keel also deletes the temporary files Claude Code keeps for each background session of the task (`jobs/<id>/tmp` in the account folder); the conversation stays. The sessions of a task you skipped or closed without Done, and of a [project chat](project-chats.md), lose theirs after 7 days without messages.
+
 After Done, Even Keel syncs `main` with the remote once more, for work merged into it by hand. A sync that cannot reach the remote (no connection, a timeout, DNS) is tried again 30 s and 2 min later while the next task runs; only after the third failure does the project page show a warning to sync by hand.
 
 ### A task with nothing to merge

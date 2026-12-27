@@ -20,6 +20,7 @@ import type { ProjectCheck, ProjectDraft, RepoSource } from '../projects/state.j
 import type { CallIo, CallIoQuery } from '../sessions/callIo.js'
 import type { FeedCut } from '../sessions/feed-cut.js'
 import type { Mail, MailReason } from '../sessions/mail.js'
+import type { TempFolder, TempTarget } from '../sessions/job-temp.js'
 import type { CommandOutcome } from '../sessions/stop-command.js'
 import type { WarmPing } from '../sessions/warm-pings.js'
 import type { CarriedFile } from './carried-file.js'
@@ -370,6 +371,13 @@ export interface MachineBrowser {
   tunnel(channel: string): Promise<void>
 }
 
+/** The temporary folders of the machine's Claude sessions (BTN-2487): the hub says whose are due, the machine what is at rest. */
+export interface MachineTemp {
+  list(): Promise<TempFolder[]>
+  /** Does nothing before the monitor has read the sessions. */
+  clean(targets: TempTarget[]): Promise<void>
+}
+
 /**
  * What the hub's page, hooks and chat ask of a machine besides the chain's port (`docs/machines/seam.md`, "The seam"): each
  * member is the link's command `<group>.<member>` with `{args}`, its value in `command.done` as for `port.*`.
@@ -388,6 +396,7 @@ export interface MachineServices {
   history: MachineHistory
   leaks: MachineLeaks
   browser: MachineBrowser
+  temp: MachineTemp
 }
 
 export const SERVICE_COMMANDS = {
@@ -407,6 +416,7 @@ export const SERVICE_COMMANDS = {
   roots: ['setMain', 'remove'],
   history: ['task'],
   leaks: ['here', 'file', 'growth'],
+  temp: ['list', 'clean'],
   browser: ['signOut', 'watch', 'consent', 'download', 'actDownload', 'show', 'openTab', 'closeTab', 'install', 'warm', 'moveTab', 'tunnel'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
