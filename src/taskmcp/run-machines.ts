@@ -1,4 +1,4 @@
-import { fits, SYSTEM_NAMES, systemEntry, systemNamed, systemOfEntry, type System } from '../machine/choice.js'
+import { fits, SYSTEM_NAMES, systemEntry, systemNamed, systemOfEntry, type MachineChoice, type System } from '../machine/choice.js'
 import { EditRefused } from '../tracker/editor.js'
 import { profileText, type RunPatch, type TaskRun } from '../sessions/runs.js'
 
@@ -53,22 +53,20 @@ export function machinesAround(here: string, pool: readonly PoolMachine[]): { he
   return own === undefined ? { here, others: [] } : { here: machineText(own), others: pool.filter((each) => each !== own).map(machineText) }
 }
 
-/** The warning of a run no machine of the pool fits: the task waits for one; `null` — some fits, or the pool is not known. */
-export function noMachineLine(run: TaskRun | null, pool: readonly PoolMachine[]): string | null {
-  const choice = run?.machines ?? []
+/** `no macOS machine in the project's pool` for a choice no machine fits; `null` — some does, or the pool is not known. */
+export function missingSystem(choice: MachineChoice, pool: readonly PoolMachine[]): string | null {
   const systems = Object.fromEntries(pool.flatMap(({ id, system }) => (system === undefined ? [] : [[id, system]])))
   if (pool.length === 0 || pool.some(({ id }) => fits(choice, id, systems))) return null
   const wanted = choice.flatMap((entry) => systemOfEntry(entry) ?? []).map((system) => SYSTEM_NAMES[system])
-  return `warning: no ${wanted.length === 0 ? 'such' : wanted.join(' or ')} machine in the project's pool: the task waits for one`
+  return `no ${wanted.length === 0 ? 'such' : wanted.join(' or ')} machine in the project's pool`
 }
 
 /**
- * The line of the project's machines with their systems, for a session that files tasks (BTN-2512); `null` — they are
- * all of one system, and there is nothing to choose.
+ * The line of the project's machines with their systems, for a session that files tasks (BTN-2512), machines of one
+ * system too: a task may need a check on another one (BTN-2608). `null` — the pool is not known.
  */
 export function machinesLine(pool: readonly PoolMachine[]): string | null {
-  if (new Set(pool.flatMap(({ system }) => system ?? [])).size < 2) return null
-  return `machines: ${pool.map(machineText).join(', ')}`
+  return pool.length === 0 ? null : `machines: ${pool.map(machineText).join(', ')}`
 }
 
 /** How many of the nearest models a warning names. */

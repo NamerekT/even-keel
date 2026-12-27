@@ -9,6 +9,7 @@ import { profileOf } from '../sessions/profiles.js'
 import { sameRun, type TaskRun } from '../sessions/runs.js'
 import { RunChange, type RunChangeDeps } from './run-change.js'
 import { machinesLine, missingModelLine, runLine, type PoolMachine, type RunNames } from './run-machines.js'
+import { anywhereLine, placeNew, waitsLine } from './placement.js'
 import { Args, checkToolArgs } from './args.js'
 import { cardText, entryNames, shut, type Shut } from './card-text.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
@@ -16,7 +17,6 @@ import { Duplicates } from './duplicates.js'
 import { componentMadeIn, componentToMake, makeComponent, newComponentArg, type ComponentPlan } from './components.js'
 import { componentsLine, labelsLine, questionLabel, rolesLine, termsOf, vocabularyFor, type TrackerTerms } from './vocabulary.js'
 import { labelsToMake, makeLabels, newLabelsArg, type NewLabel } from './labels.js'
-import type { SessionFiles } from './files.js'
 import { attachmentLines } from './downloads.js'
 import { askUser, NOT_KEPT, type Unattended } from './ask-user.js'
 import { KeptQuestions } from './kept-question.js'
@@ -24,57 +24,22 @@ import type { Language } from '../language.js'
 import { ASK_USER_TOOL } from './asks.js'
 import { HANDOFF_TOOL, type ToolFields } from './tools.js'
 import type { HandoffNote, NoteRefusal } from '../chain/handoff-note.js'
-import type { NoteWriter } from './carried.js'
 import { handoffWrite } from './handoff.js'
 import { historyText } from './history.js'
 import { outsideWriting, writingAs } from '../tracker/author.js'
+import { TaskAddresses, trackerArg, type AddressDeps, type TaskReader, type TasksScope } from './addressing.js'
 import { BLOCKING, componentName, crossesTrackers, crossRefusal, estimateArg, estimateOf, filesOf, labelName, LINKS, milestoneName, NO_BLOCKING, plannedTask, refusalText, statusName, type PlannedTask } from './fields.js'
 
 export { refusalText }
+export type { TaskReader, TasksScope }
 
-/** Where a call came from: the project of the server's address and, for a chain session, its task. */
-export interface TasksScope {
-  /** The project's id; `null` — an address without one (a session started by hand): each call names its project. */
-  project: string | null
-  task: string | null
-  /** The project chat whose session made the call, from the logbook's address (BTN-1890); absent — none named. */
-  chat?: string
-  /** The session's agent has no question tool of its own, so its address shows `ask_user` (BTN-2138). */
-  asks?: true
-  /**
-   * The session's working folder as the call may use it (BTN-895, BTN-990): a chain session's worktree, otherwise the
-   * repository of the project; absent — not known, nothing is attached or downloaded.
-   */
-  files?: SessionFiles
-  /** The task's session that made the call, as the machine's gateway names it (`handoff_write`, BTN-1046). */
-  writer?: NoteWriter
-  /** The machine whose gateway carried the call to the hub (`HubMcp`); absent — the hub's own gateway. */
-  machine?: string
-}
-
-/** A tracker of a project the tools serve (BTN-892): the project's own or one of its feeds. */
-export interface TaskReader {
-  /** What the tracker layer reads it by: the project's GUID or the feed's. */
-  id: string
-  /** The project it belongs to. */
-  project: string
-  /** The prefix of its task keys, in upper case. */
-  prefix: string
-}
-
-export interface TasksDeps extends RunChangeDeps {
+export interface TasksDeps extends RunChangeDeps, AddressDeps {
   db: Queryable
   /**
    * Runs `call` on the reader's tracker; throws when the tracker is off. `write` names a write (`create`, `update`,
    * `comment`): it runs while the tracker keeps answering, not under one read's timeout (BTN-929).
    */
   run<T>(reader: string, call: (tracker: Tracker) => Promise<T>, write?: string): Promise<T>
-  /** The project's trackers, its own first, then its feeds. */
-  readers(project: string): TaskReader[]
-  /** The tracker the tools serve whose task keys carry this prefix, a project's or a feed's; `null` — none. */
-  readerOfPrefix(prefix: string): TaskReader | null
-  /** The key of the task that had this one in a tracker its project left (`FormerNames`); `null` — none had. */
-  nowOf?(key: string): Promise<string | null>
   /** The chain rules the reader's tasks are judged by: the project's, or a feed's own (`feedRules`). */
   rulesOf(reader: string): ChainRules
   /** Whether the reader's project lets sessions make labels (BTN-2279); `null` — whether any project does. Absent — none does. */
@@ -117,11 +82,6 @@ export interface TasksDeps extends RunChangeDeps {
    * history (BTN-1125), so a text changed after its entry label is told by the chain's list; `undefined` — none known.
    */
   editedOf(reader: string, task: string): TextEdit | undefined
-  /**
-   * Whether a machine may reach the project's tasks (`HubMcp.inPool`, BTN-1573): asked of each call on `/tasks` without a
-   * project that a machine carried; absent — every project.
-   */
-  inPool?(machine: string, project: string): Promise<boolean>
   /** A line of the service's log; absent — nothing is written (tests). */
   log?(line: string): void
   /** Runs a check later, the duplicate check of a repeated create (BTN-2171); absent — an unref'd timer. */
@@ -144,8 +104,10 @@ export class TasksTools {
   private readonly retries: TaskRetries
   private readonly duplicates: Duplicates
   private readonly questions: KeptQuestions
+  private readonly addresses: TaskAddresses
 
   constructor(private readonly deps: TasksDeps) {
+    this.addresses = new TaskAddresses(deps)
     this.retries = new TaskRetries(deps.db)
     this.duplicates = new Duplicates({
       run: (reader, call, write) => deps.run(reader, call, write),
@@ -196,7 +158,7 @@ export class TasksTools {
         // A fix or carry session has a name of its own in place of a task key: there is no task to keep the question on.
         if (parseTaskId(task.toUpperCase()) === null) return NOT_KEPT
         try {
-          const { key, reader } = await this.taskOf(task.toUpperCase(), scope)
+          const { key, reader } = await this.addresses.taskOf(task.toUpperCase(), scope)
           const kept = await this.questions.keep(reader.id, key, questions, on.language, this.modelOf(scope))
           if (kept.comment) await this.refreshed(reader.project)
           return kept
@@ -230,7 +192,7 @@ export class TasksTools {
   }
 
   private async list(args: Args, scope: TasksScope): Promise<string> {
-    const { readers } = await this.projectOf(args, scope)
+    const { readers } = await this.addresses.projectOf(args, scope)
     const statuses = args.texts('status').map((each) => each.trim().toLocaleLowerCase())
     const milestone = args.text('milestone')?.trim().toLocaleLowerCase()
     const label = args.text('label')?.trim().toLocaleLowerCase()
@@ -293,7 +255,7 @@ export class TasksTools {
   }
 
   private async read(args: Args, scope: TasksScope): Promise<string> {
-    const { key, reader } = await this.taskOf(args.required('key').trim().toUpperCase(), scope)
+    const { key, reader } = await this.addresses.taskOf(args.required('key').trim().toUpperCase(), scope)
     const rules = this.deps.rulesOf(reader.id)
     const { card, rev, terms, files, why } = await this.deps.run(reader.id, async (tracker) => {
       const editor = editorOf(tracker)
@@ -312,7 +274,7 @@ export class TasksTools {
   }
 
   private async create(args: Args, scope: TasksScope): Promise<string> {
-    const { readers, named } = await this.projectOf(args, scope)
+    const { readers, named } = await this.addresses.projectOf(args, scope)
     // A blocker lives with the task it holds: by default the tracker of the session's task.
     const own = scope.task === null ? undefined : readers.find((each) => each.prefix === parseTaskId(scope.task!.toUpperCase())?.project)
     const reader = trackerArg(args, readers) ?? named ?? own ?? readers[0]!
@@ -323,6 +285,7 @@ export class TasksTools {
     const component = newComponentArg(args)
     // The tasks left without a component, in a project that has them (BTN-2514).
     let bare: string[] = []
+    let anywhere: string | null = null
     // What the batch has created, for the answer when the tracker breaks the call off.
     let made: () => string[] = () => []
     const batch = async (tracker: Tracker): Promise<CreatedTask[]> => {
@@ -330,9 +293,11 @@ export class TasksTools {
       const terms = await this.termsOf(tracker, project, reader.project)
       const fresh = offered.length === 0 ? [] : labelsToMake(offered, items.flatMap((item) => item.texts('labels')), vocabularyFor(terms), terms.newLabels)
       const used = items.flatMap((item) => item.text('component') ?? [])
-      const newOne = componentToMake(component, used, terms, this.deps.poolMachines?.(reader.project) ?? [])
+      const pool = this.deps.poolMachines?.(reader.project) ?? []
+      const newOne = componentToMake(component, used, terms, pool)
       const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, fresh, newOne))
       const runs = await this.plannedRuns(reader.project, planned)
+      const places = placeNew(planned, terms, pool, newOne)
       // Every file is read before anything is created: a refused path refuses the whole batch.
       const uploads = await Promise.all(
         planned.map((each) => (each.attach.length === 0 ? [] : this.uploads(each.attach, scope))),
@@ -386,6 +351,8 @@ export class TasksTools {
                 notes[index]!.push(`run ${this.runText(reader.project, run)}`, ...said, ...this.modelWarning(reader.project, retry.ids[index]!, run))
               }
               notes[index]!.push(...(runs[index]?.modelNote(retry.ids[index]!) ?? []))
+              const { note } = places[index]!
+              if (note !== null) notes[index]!.push(note)
             } catch (error) {
               // The tracker took the task and refused only the rest of it: it is created, and a repeat must skip it (BTN-1166).
               if (error instanceof CreatedThenRefused && retry.ids[index] === undefined) {
@@ -429,6 +396,7 @@ export class TasksTools {
         if (terms.components !== null && (terms.components.length > 0 || newOne !== null)) {
           bare = planned.flatMap((each, index) => (each.draft.component == null ? [retry.ids[index]!] : []))
         }
+        anywhere = anywhereLine(planned.flatMap((each, index) => (places[index]!.free ? [{ id: retry.ids[index]!, title: each.draft.title }] : [])), pool)
         return created()
       }
       return retryKey === undefined ? run(unsavedRetry()) : this.retries.run(project, retryKey, run)
@@ -441,7 +409,8 @@ export class TasksTools {
         throw error
       }), 'create')
       const lines = await this.createdLines(project, created)
-      return bare.length === 0 ? lines : `${lines}\nno component: ${bare.join(', ')} — set the one that fits with task_update, or leave it`
+      const unset = bare.length === 0 ? [] : [`no component: ${bare.join(', ')} — set the one that fits with task_update, or leave it`]
+      return [lines, ...unset, ...(anywhere === null ? [] : [anywhere])].join('\n')
     } catch (error) {
       if (error === failed || error instanceof EditRefused) throw error
       const soFar = made()
@@ -500,7 +469,7 @@ export class TasksTools {
     const groups = new Map<string, { reader: TaskReader; at: number[] }>()
     for (const [index, given] of keys.entries()) {
       try {
-        const { key, reader } = await this.taskOf(given, scope)
+        const { key, reader } = await this.addresses.taskOf(given, scope)
         keys[index] = key
         const group = groups.get(reader.id) ?? { reader, at: [] }
         group.at.push(index)
@@ -540,6 +509,9 @@ export class TasksTools {
     const apply = async (tracker: Tracker, project: string, key: string, plan: UpdatePlan, said: string[]): Promise<void> => {
       const editor = editorOf(tracker)
       const notes: string[] = []
+      // What moves the task's machines: a run that names them or is cleared, another component.
+      let repinned = false
+      let recomponented = false
       if (plan.files.length > 0) await editor.files!.check?.(key, plan.files)
       if (run !== undefined) {
         // The run is Even Keel's record, not the tracker's: the tracker is asked only that the task exists.
@@ -553,11 +525,16 @@ export class TasksTools {
           this.deps.setRun(project, key, next)
           await editor.noteRun?.(key, current ?? null, next)
           said.push(`run → ${next === null ? 'as the project says' : this.runText(project, next)}`, ...noted, ...this.modelWarning(project, key, next), ...(change?.modelNote(key) ?? []))
+          repinned = run === null || run.machines !== undefined
         } else said.push(...noted.filter((each) => !each.startsWith('warning: ')))
       }
       if (whole !== undefined && (await editor.describe(key, whole, rev!, notes))) said.push('description replaced', ...notes)
       if ((patches.length > 0 || append !== null) && (await editor.patch(key, patches, append, notes))) said.push('description patched', ...notes)
-      for (const field of plan.fields) if (await editor.set(key, field)) said.push(fieldLine(field))
+      for (const field of plan.fields) {
+        if (!(await editor.set(key, field))) continue
+        said.push(fieldLine(field))
+        recomponented ||= field.field === 'component'
+      }
       if (estimate !== null && (await estimateOf(editor, plan.terms)(key, estimate))) said.push(`estimate → ${estimate} min`)
       if (plan.add.length > 0 || labels.remove.length > 0) {
         const before = (await tracker.tasks([key]))[0]?.labels ?? []
@@ -582,6 +559,13 @@ export class TasksTools {
         const notes: string[] = []
         await editor.files!.attach(key, plan.files, notes)
         said.push(`attached ${plan.files.map((file) => file.name).join(', ')}`, ...notes)
+      }
+      const own = repinned || recomponented ? this.deps.runOf(project, key)?.machines : undefined
+      // A component's machines count only for a task with none of its own.
+      if (repinned || (recomponented && own === undefined)) {
+        const choice = own ?? (await tracker.tasks([key]))[0]?.componentMachines ?? []
+        const line = waitsLine(choice, this.deps.poolMachines?.(project) ?? [])
+        if (line !== null) said.push(line)
       }
     }
     const list = [...groups.values()]
@@ -641,7 +625,7 @@ export class TasksTools {
 
   private async comment(args: Args, scope: TasksScope): Promise<string> {
     const body = args.required('text')
-    const { key, reader } = await this.taskOf(args.required('key').trim().toUpperCase(), scope)
+    const { key, reader } = await this.addresses.taskOf(args.required('key').trim().toUpperCase(), scope)
     const model = this.modelOf(scope)
     const attach = args.texts('attach')
     const notes: string[] = []
@@ -724,75 +708,6 @@ export class TasksTools {
       clearTimeout(timer)
     }
   }
-
-  /**
-   * The trackers of the call's project: a chain session's address's; otherwise the project whose key — its own or a
-   * feed's — `project` gives, by default the address's (the page's chat, BTN-1747); `named` — the tracker that key gives.
-   */
-  private async projectOf(args: Args, scope: TasksScope): Promise<{ readers: TaskReader[]; named: TaskReader | null }> {
-    const chain = scope.project !== null && scope.task !== null
-    const key = chain ? undefined : args.text('project')?.trim().toUpperCase() || undefined
-    if (scope.project !== null && key === undefined) return { readers: this.deps.readers(scope.project), named: null }
-    if (key === undefined) throw new EditRefused('"project" is required: the key of the project, as in its task keys')
-    const named = await this.anyReader(key, scope)
-    return { readers: this.deps.readers(named.project), named }
-  }
-
-  /**
-   * The tracker of a task by its key's prefix: a chain session's only among its project's (BTN-1127); otherwise the
-   * address's project's first, then any project's.
-   */
-  private async readerOfTask(key: string, scope: TasksScope): Promise<TaskReader> {
-    const parsed = parseTaskId(key)
-    if (parsed === null) throw new EditRefused(`"${key}" is not a task key such as ABC-12`)
-    const readers = scope.project === null ? [] : this.deps.readers(scope.project)
-    const found = readers.find((each) => each.prefix === parsed.project)
-    if (found !== undefined) return found
-    if (scope.project !== null && scope.task !== null) {
-      throw new EditRefused(`${key} is not a task of this project; its trackers give ${readers.map((each) => each.prefix).join(', ')} keys`)
-    }
-    return this.anyReader(parsed.project, scope)
-  }
-
-  /**
-   * The task `key` names and its tracker. A key no tracker of the call gives may be a former name of a task whose project
-   * came back to the built-in tracker (BTN-1294): the task goes by its key now.
-   */
-  private async taskOf(key: string, scope: TasksScope): Promise<{ key: string; reader: TaskReader }> {
-    try {
-      return { key, reader: await this.readerOfTask(key, scope) }
-    } catch (error) {
-      const now = error instanceof EditRefused ? ((await this.deps.nowOf?.(key)) ?? null) : null
-      if (now === null) throw error
-      return { key: now, reader: await this.readerOfTask(now, scope) }
-    }
-  }
-
-  /** The tracker of any project the tools serve whose keys carry this prefix, within a machine's pool. */
-  private async anyReader(prefix: string, scope: TasksScope): Promise<TaskReader> {
-    const found = this.deps.readerOfPrefix(prefix)
-    if (found === null) throw new EditRefused(`no project ${prefix} keeps its tasks where these tools reach`)
-    await this.checkPool(found, scope)
-    return found
-  }
-
-  /** A machine's call without the project in its address reaches only the projects of the machine's pool. */
-  private async checkPool(reader: TaskReader, scope: TasksScope): Promise<void> {
-    if (scope.machine === undefined || this.deps.inPool === undefined) return
-    if (await this.deps.inPool(scope.machine, reader.project)) return
-    throw new EditRefused(
-      `the project of ${reader.prefix} keys is not on this machine: its tasks are reached from the hub or a machine of the project; a person adds this machine in the project's machines ("Connect a machine")`,
-    )
-  }
-}
-
-/** The tracker `tracker` names among the project's; `null` — none named. */
-function trackerArg(args: Args, readers: TaskReader[]): TaskReader | null {
-  const prefix = args.text('tracker')?.trim().toUpperCase()
-  if (prefix === undefined || prefix === '') return null
-  const found = readers.find((each) => each.prefix === prefix)
-  if (found === undefined) throw new EditRefused(`the project has no tracker ${prefix}; its trackers are ${readers.map((each) => each.prefix).join(', ')}`)
-  return found
 }
 
 /** A `task_update` checked against one tracker's names (BTN-957): the same for every key of that tracker. */

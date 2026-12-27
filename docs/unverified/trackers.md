@@ -391,6 +391,12 @@ A session reads the components with their descriptions, makes one with `newCompo
 
 If it is wrong, tasks stay without a component or a project gathers near-duplicate ones. **Workaround:** turn **Sessions may create components** off; delete a spare component, moving its tasks to another. To check: in a project on the built-in tracker with two components, one without a description, ask a session started by hand to file a task for a part neither covers and one for the undescribed one; look at the Components tab.
 
+## A task placed by the system it needs, by a real session (BTN-2608)
+
+A session sets a component or `run.machines` on a task that needs one system, and the tasks server puts one no machine fits into the backlog, warns and hints ([`../machines/pins.md`](../machines/pins.md#setting-it)). The server's answers are checked by unit tests on the built-in tracker and the pool of the machines; no agent session has worked by the new rules of `tasks:task`. Assumed: an agent asks whether a container or CI would do before it names a system, takes an existing component over `run.machines`, files a check it cannot make as a `relates` task without asking, and reads the backlog line as something to tell the user.
+
+If it is wrong, tasks are pinned that any machine could do, or a check stays a line in a comment. **Workaround:** set or clear the machines on the task's card. To check: in a project on the built-in tracker with Windows and Linux machines, ask a session started by hand to file a task checked only on Linux, one for macOS and one whose shared code needs a check on both; read the tasks' statuses, components and machines.
+
 ## Label descriptions in the trackers (BTN-2279)
 
 A session gets the description of a tracker's label as its meaning, the import into the built-in tracker keeps it as the label's meaning, and the copy out writes a meaning into a label whose description is empty ([`../trackers/layer.md`](../trackers/layer.md#vocabulary)). Checked by unit tests on each adapter's request and answer with a stub API; no description was read from or written to a real tracker. Assumed: GitHub's `updateLabel` takes a description with the token the profile has and refuses one over 100 characters; GitLab names a project's own label by `is_project_label`; Forgejo's `PATCH /labels/{id}` with a description alone keeps the name and the color; Linear's `issueLabelUpdate` takes a description and a label of the workspace has no `team`; Huly shows a `TagElement`'s `description` and keeps the rest of the label.

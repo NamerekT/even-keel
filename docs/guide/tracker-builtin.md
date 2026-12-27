@@ -36,6 +36,8 @@ Sessions see each component with the first line of its description and pick a ta
 
 **Machines.** In a project with several [machines](hub-machine.md#projects-and-tasks-on-machines) a component can say where its tasks run: open it and pick **Windows**, **Linux** or **macOS**, or tick machines by name. Its open tasks then run there without setting each one; before you save, the window says how many of them follow and how many keep a choice of their own. A task already started stays where it is.
 
+A session that files a task for a system none of the project's machines has, by the task's own choice or its component's, puts it in **Backlog** and says so. Move it on yourself once such a machine is there; it does not leave Backlog by itself.
+
 The chain does not look at components otherwise, except for **Lanes by component** on a project that runs several tasks at once: a task then waits while another task of the same component runs, so tasks at once seldom edit the same files.
 
 ### Labels

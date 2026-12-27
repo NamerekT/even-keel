@@ -31,6 +31,9 @@ const LISTED = 40
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/** A name as its words alone: "Server (Linux)" and "linux-server" are the component "Server Linux" (BTN-2608). */
+const wordsOf = (name: string) => (name.toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? []).sort().join(' ')
+
 /** The first line of a Markdown description as plain text, cut to the limit of a meaning. */
 function firstLine(description: string): string {
   const line = oneLine((description.split('\n').find((each) => each.trim() !== '') ?? '').replace(/^\s*(#+|[-*+]|\d+[.)])\s+/, ''))
@@ -60,14 +63,24 @@ export function newComponentArg(args: Args): NewComponent | null {
   return { name: oneLine(given.required('name')), description: (given.text('description') ?? '').trim(), ...(machines === undefined ? {} : { machines }) }
 }
 
+/** The machines of the component a task takes, the one the call makes among them; empty — it names none. */
+export function componentMachinesOf(terms: TrackerTerms, name: string | null | undefined, made: ComponentPlan | null): readonly string[] {
+  if (name == null) return []
+  if (made !== null && sameName(made.name, name)) return made.machines
+  return factsOf(terms, name)?.machines ?? []
+}
+
 /**
- * What a call's `newComponent` writes, `null` — nothing, since the tracker has it as named. Refused: where the user did not
- * allow it, a new one without a description, one no task of the call takes (`used`), and any change of a written
- * description or of the machines of an existing one.
+ * What a call's `newComponent` writes, `null` — nothing, since the tracker has it as named. Refused: a name much like an
+ * existing one, where the user did not allow it, a new one without a description, one no task of the call takes (`used`),
+ * and any change of a written description or of the machines of an existing one.
  */
 export function componentToMake(offered: NewComponent | null, used: readonly string[], terms: TrackerTerms, pool: readonly PoolMachine[]): ComponentPlan | null {
   if (offered === null) return null
   const existing = (terms.components ?? []).find((each) => sameName(each, offered.name))
+  const words = wordsOf(offered.name)
+  const alike = existing === undefined && words !== '' ? (terms.components ?? []).find((each) => wordsOf(each) === words) : undefined
+  if (alike !== undefined) throw new EditRefused(`the project has the component "${alike}" already: name it in "component" instead of "${offered.name}"`)
   const name = existing ?? offered.name
   if (!terms.newComponents) throw new EditRefused(`the component "${name}" was not made: only the user makes a new one here`)
   if (!used.some((each) => sameName(each, name))) throw new EditRefused(`the new component "${name}" is on no task of this call: name it in "component" too`)

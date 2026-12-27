@@ -112,7 +112,7 @@ The page's routes:
 
 Sessions set it through the tasks server's `component` (`TaskEditor.components: true`) and, with the project's "Sessions may create components" on (`sessionComponents`, on by default), make one through `newComponent: {name, description, machines?}` (`src/taskmcp/components.ts`).
 
-A session reads the components where it reads the labels, each with the first line of its description and its machines; the refusal of an unknown name says how to make one. Refused: a new one without a description, one no task of the call takes, a change of a written description or of an existing one's machines. `tasks_create` ends with `no component: ABC-44 — …` for the tasks left without one.
+A session reads the components where it reads the labels, each with the first line of its description and its machines; the refusal of an unknown name says how to make one. Refused: a new one whose name has the words of an existing one's, in another order or with other signs or case (`Linux Server`, `server-linux` beside `Server Linux`; the refusal names it, BTN-2608), a new one without a description, one no task of the call takes, a change of a written description or of an existing one's machines. `tasks_create` ends with `no component: ABC-44 — …` for the tasks left without one.
 
 **Made by a session** (`by_session`, `made_for`, step 108, BTN-2514): the page shows it as "new", and in its window the task it was made for, until a person saves it, changed or not. A session writes through `saveSessionComponent` (`TaskEditor`), which also fills an empty description of an existing component.
 
