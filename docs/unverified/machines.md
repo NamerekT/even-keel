@@ -640,3 +640,11 @@ Assumed: the machine or the hub tells whose the token is — a link by hand, the
 
 To check, on the benches: a chat on a machine in a folder on a long token — the footer chip has the account's name and colour, its tooltip says the long token; link the folder by hand to another hub account — the chip follows with no reload; `/stats` names it with the machine's tag. A row in `docs/verified/machines.md`.
 
+## Limits of a machine's folder, live (BTN-2584)
+
+The page takes the limits of a session or a chat on a machine from that machine's folder, else from the same account on the hub or another machine, and a link by hand counts as the account when the hub hands limits out ([`../machines/limits.md`](../machines/limits.md), "The limits of a machine's folder on the page"). Covered by unit tests and the fake page's screenshots, with no real machine, long token or link.
+
+Assumed: a machine's folder on a long token linked to a hub account gets that account's limits, and unlinking takes them back. If not: the chat's ring popover or the phone header on the machine shows none or another account's.
+
+To check, on the benches: a chat on a machine in a long-token folder linked by hand to a hub account with a full sign-in — the ring popover and, on a phone in the machine's view, the header show that account and its limits; unlink — the folder's limits go within a minute; the other way round, a hub long-token folder and the machine's full sign-in: the hub's row shows the limits. A row in `docs/verified/machines.md`.
+

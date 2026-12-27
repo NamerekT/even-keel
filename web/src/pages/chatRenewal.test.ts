@@ -92,6 +92,13 @@ describe('the question before a message to a project chat (BTN-1232)', () => {
 })
 
 describe('the choice the window offers first (BTN-1232)', () => {
+  it("does not offer another folder of the chat's own account at a limit (BTN-2584)", () => {
+    const limit = { kind: 'limit' as const, span: 'fiveHour' as const, resetsAt: RESET }
+    const same = (a: AccountEntry, b: AccountEntry) => a.key === b.key || [a.key, b.key].every((key) => key === 'work' || key === 'twin')
+    expect(renewalChoice(chat(), limit, { account: 'twin', model: null, effort: null }, [entry('work'), entry('twin'), entry('spare')], same).account).toBe('spare')
+    expect(renewalChoice(chat(), limit, null, [entry('work'), entry('twin')], same).account).toBe('work')
+  })
+
   const cold = { kind: 'cold', since: '', tokens: 0 } as const
   const limit = { kind: 'limit', span: 'fiveHour', resetsAt: RESET } as const
 

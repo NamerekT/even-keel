@@ -161,6 +161,10 @@ export class LimitsWatcher {
       }
       this.skip = skip
     }
+    for (const key of plan.drop ?? []) {
+      const known = this.accounts.get(key)
+      if (known !== undefined) known.hub = undefined
+    }
     for (const [key, limits] of Object.entries(plan.picture ?? {})) {
       const known = this.of(key)
       known.hub = newestLimits(known.hub, limits)

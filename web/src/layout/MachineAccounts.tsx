@@ -62,6 +62,7 @@ export function machineAccountsNone(card: MachineCard, signIns: MachineSignIn[] 
  */
 export function useMachineRows(card: MachineCard, project?: string): MachineRows | null {
   const { state } = useLive()
+  const { cards } = useMachineFilter()
   const { send, sending, failure } = useCommand()
   if (state === null) return null
   const hub = state.account
@@ -69,7 +70,7 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
   const signIn = signIns?.find((each) => each.machine === card.id)
   const online = signIn?.online ?? card.online
   const busy = sending || machineLogin(signIns) !== undefined
-  const accounts = machineAccountView(hub, card, signIn)
+  const accounts = machineAccountView(hub, card, signIn, cards)
   const projects = project === undefined ? card.projects.filter((each) => each.enabled).map((each) => each.project) : [project]
   const levels = Object.fromEntries(projects.map((each) => [each, launchLevelsOn(state, card.id, each)]))
   return {

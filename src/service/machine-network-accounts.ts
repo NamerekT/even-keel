@@ -14,7 +14,8 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
     if (panel === undefined) return []
     const { login } = panel
     const { polled, differs } = host.options
-    const polls = polled === undefined ? undefined : { panel: panel.accounts, identities: peer.remote.facts()?.identities, polled, ...(differs !== undefined && { differs }) }
+    const identities = host.options.identities?.(machine) ?? peer.remote.facts()?.identities
+    const polls = polled === undefined ? undefined : { panel: panel.accounts, identities, polled, ...(differs !== undefined && { differs }) }
     return [{
       machine,
       name: peer.name,

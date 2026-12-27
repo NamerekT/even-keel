@@ -4,9 +4,9 @@ import { notice } from '../../src/notice/notice.js'
 import type { RateLimits } from '../../src/limits/model.js'
 import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
 import { accessOf } from './accounts.js'
-import { launchLevelsOn, machineAccountView, machineLevels, machineUses } from './machineAccountView.js'
+import { headerAccount, launchLevelsOn, machineAccountView, machineLevels, machineUses, placeAccount } from './machineAccountView.js'
 
-const limits = (used: number) => ({ fiveHour: { usedPercentage: used, resetsAt: null }, sevenDay: null, updatedAt: '', source: 'usage' }) as unknown as RateLimits
+const limits = (used: number) => ({ fiveHour: { usedPercentage: used, resetsAt: '2099-01-01T00:00:00.000Z' }, sevenDay: null, updatedAt: '', source: 'usage' }) as unknown as RateLimits
 
 const account = (key: string, patch: Partial<MachineCardAccount> = {}): MachineCardAccount => ({
   key, agent: 'claude', email: `${key}@example.com`, signedIn: true, name: null, limits: null, ...patch,
@@ -175,6 +175,34 @@ describe('machineAccountView', () => {
       ['claude:differs', { email: 'differs@example.com', sessionsOnly: false, limitsDiffer: true }],
       ['claude:out', { email: 'out@example.com', sessionsOnly: false, limitsDiffer: false }],
     ])
+  })
+})
+
+describe("an account by its folder's machine (BTN-2584)", () => {
+  const AT = new Date('2026-12-20T12:00:00.000Z')
+  const used = (value: AccountEntry | undefined) => value?.limits?.fiveHour?.usedPercentage
+  const accounts = [account('token', { linked: 'john', longToken: true, limits: limits(61) }), account('john', { email: 'other@example.com', limits: limits(12) })]
+  const desk = card({ accounts, active: 'token' })
+  const state = {
+    account: { ...hub([entry('john'), entry('jane', { limits: limits(80) })], 'jane'), headerLevels: { ABC: [{ account: 'john', source: 'project' }] } },
+    ownMachine: 'hub', machineSignIns: [signIn(accounts)], config: { profiles: [], shared: {}, projects: {} },
+  } as unknown as EvenKeelState
+
+  it('is the hub account of the folder there, never of the same name, with the limits read there', () => {
+    const of = (place: string) => placeAccount(state, [desk], { account: place, machine: 'm1' }, AT)
+    expect([of('token')!.entry.key, used(of('token')!.entry), of('token')!.view]).toEqual(['john', 61, state.account])
+    expect([of('john')!.entry.key, used(of('john')!.entry)]).toEqual(['claude:john', 12])
+    expect(of('gone')).toBeUndefined()
+    expect(used(placeAccount(state, [desk], { account: 'john' }, AT)!.entry)).toBe(5)
+    // The cards not read yet, the hub's folder of the account stands.
+    expect(placeAccount(state, [], { account: 'token', machine: 'm1' }, AT)!.entry.key).toBe('john')
+  })
+
+  it("gives the header the hub's account, in a machine's view the machine's of its launch", () => {
+    expect(used(headerAccount(state, [desk], null, 'ABC', AT))).toBe(5)
+    expect(used(headerAccount(state, [desk], null, undefined, AT))).toBe(80)
+    expect(used(headerAccount(state, [desk], desk, 'ABC', AT))).toBe(61)
+    expect(used(headerAccount(state, [desk], desk, undefined, AT))).toBe(61)
   })
 })
 

@@ -1,5 +1,5 @@
 import { resetKind } from '../../../src/limits/resets.js'
-import type { EvenKeelState } from '../../../src/state.js'
+import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { shortAccountName } from '../accountName.js'
 import { formatMoment } from '../format.js'
 import { resetTexts } from '../i18n/reset-texts.js'
@@ -13,9 +13,9 @@ import './limitResetBand.css'
 const markOf = (project: string) => noticeId('limit.reset', project)
 
 /** The wait a reset would end, unless the kind is turned off or this wait was closed with "Got it". */
-export function resetHoldShown(state: EvenKeelState, project: string): ResetHold | null {
+export function resetHoldShown(state: EvenKeelState, project: string, cards: readonly MachineCard[] = []): ResetHold | null {
   if (!kindShown(state, 'limit.reset')) return null
-  const hold = resetHold(state, project)
+  const hold = resetHold(state, project, cards)
   return hold !== null && notDismissed(state, markOf(project), hold.stamp) ? hold : null
 }
 

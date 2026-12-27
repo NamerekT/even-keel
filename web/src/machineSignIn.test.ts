@@ -80,6 +80,16 @@ describe('a hub account on the machines elsewhere', () => {
     expect(hubSessionsOnly(token, [token, hub()])).toBe(false)
     expect(hubSessionsOnly(hub(), [hub()])).toBe(false)
   })
+
+  it("drops the mark once a machine's full sign-in of the folder's account polls it (BTN-2584)", () => {
+    const token = hub({ key: 'token', longToken: { until: null } })
+    const there = (patch: Record<string, unknown>) => [machine({ accounts: [{ key: 'full', agent: 'claude', email: null, signedIn: true, ...patch }] })]
+    expect(hubSessionsOnly(token, [token], there({ linked: 'token' }))).toBe(false)
+    expect(hubSessionsOnly(token, [token], there({ hubKeys: ['token'] }))).toBe(false)
+    expect(hubSessionsOnly(token, [token], there({ linked: 'token', longToken: true }))).toBe(true)
+    expect(hubSessionsOnly(token, [token], there({ linked: 'token', signedIn: false }))).toBe(true)
+    expect(hubSessionsOnly(token, [token], there({ linked: 'other' }))).toBe(true)
+  })
 })
 
 describe("the machines column of a hub account (BTN-1309)", () => {

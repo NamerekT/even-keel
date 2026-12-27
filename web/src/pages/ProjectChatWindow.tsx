@@ -13,6 +13,7 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { AgentIcon } from '../layout/accountParts.js'
 import { useNarrow } from '../layout/useNarrow.js'
+import { sameAccountOn } from '../machineLimits.js'
 import { FoldPresence } from '../ui/Fold.js'
 import { ContinuedIcon } from '../ui/icons.js'
 import { MoreMenu, type MoreItem } from '../ui/MoreMenu.js'
@@ -301,7 +302,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
           busy={sending}
           failure={failure}
           message={asking ? '' : message.trim() !== '' ? plainNotes(message).trim() : files.map((file) => file.name).join(', ')}
-          choice={renewalChoice(chat, renewal, choice, accounts)}
+          choice={renewalChoice(chat, renewal, choice, accounts, sameAccountOn(state, chat.machine))}
           onClose={() => setRenewal(null)}
           onReply={() => {
             setRenewal(null)

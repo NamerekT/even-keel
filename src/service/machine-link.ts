@@ -17,7 +17,7 @@ import { sessionLaunchMachine, withLaunchMachine } from '../chain/launches.js'
 import { fileNote, keepHandoffNote, keepMessageNote, lastHandoffNote, messageNote } from '../chain/handoff-notes.js'
 import type { HandoffSession } from '../chain/relay.js'
 import { saveSnapshot } from '../chain/snapshots.js'
-import { AccountPolls } from '../limits/polls.js'
+import { AccountPolls, linkedTies, type MachineAccounts } from '../limits/polls.js'
 import { AccountIdentities } from '../limits/identity.js'
 import { briefAccounts, type BriefAccount } from '../machine/account-here.js'
 import { AccountLinks, outgrown } from '../link/account-links.js'
@@ -198,6 +198,8 @@ export interface LinkedMachine {
   ownConfigs: OwnConfigs
   /** The links of machines' account folders to the hub's made by hand (EKR-170); read at `start`. */
   accountLinks: AccountLinks
+  /** Hands each machine its limits plan anew: a link by hand counts as the account at once (BTN-2584). */
+  steerLimits: () => void
   /** What each machine elsewhere says of its sessions between the task and the hub (BTN-2106). */
   runLevels: RunLevelStore
   /** Whose account each of the hub's folders is, as the brief tells it (`briefAccounts`). */
@@ -454,12 +456,16 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
   })
   const polls = new AccountPolls({ hub: () => own, log })
+  /** The own machine's folders and each machine elsewhere's, a link by hand counting as the account (BTN-2584). */
+  const tied = (): MachineAccounts[] => {
+    const facts = remote.facts()
+    const mine = facts === undefined ? [] : [{ machine: own, online: hub.connected(own), identities: facts.identities ?? {}, limits: facts.limits }]
+    return linkedTies([...mine, ...network.accounts()], own, (machine) => accountLinks.of(machine))
+  }
   /** One poller per account and the newest limits for the others (`docs/machines/limits.md`, "The account and its poller"). */
   const steerLimits = (): void => {
-    const facts = remote.facts()
-    if (facts === undefined) return
-    const machines = [{ machine: own, online: hub.connected(own), identities: facts.identities ?? {}, limits: facts.limits }, ...network.accounts()]
-    for (const [machine, plan] of polls.plan(machines)) {
+    if (remote.facts() === undefined) return
+    for (const [machine, plan] of polls.plan(tied())) {
       (machine === own ? remote.tellLimits(plan) : network.tellLimits(machine, plan)).catch((error: unknown) => {
         polls.connected(machine)
         log(`limits: the plan for machine ${machine} was not taken: ${messageOf(error)}`)
@@ -611,6 +617,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       await agree(true)
     },
     linked: (machine, folder) => accountLinks.hubOf(machine, folder),
+    identities: (machine) => tied().find((each) => each.machine === machine)?.identities,
     polled: (account) => polls.poller(account) !== undefined,
     differs: (account) => polls.differs(account),
     hubAccount: (key) => {
@@ -933,6 +940,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     memoryFolders,
     ownConfigs,
     accountLinks,
+    steerLimits,
     runLevels,
     hubAccounts,
     requests,

@@ -219,8 +219,10 @@ function outMark(base: Pick<MachineMark, 'machine' | 'name' | 'online'>, folder:
  * A hub long-token folder while no Claude folder of the hub is on a full sign-in (BTN-1266): nobody polls `/usage` of
  * it, so its limits come only from its sessions; the fix is a full sign-in on the hub.
  */
-export function hubSessionsOnly(entry: AccountEntry, accounts: AccountEntry[]): boolean {
-  return entry.longToken !== undefined && sameChoices(accounts).length === 0
+export function hubSessionsOnly(entry: AccountEntry, accounts: AccountEntry[], machines: readonly MachineSignIn[] = []): boolean {
+  const polledThere = machines.some((machine) => machine.accounts.some((folder) =>
+    folder.signedIn && folder.longToken !== true && folder.paysPerToken !== true && (folder.linked === entry.key || folder.hubKeys?.includes(entry.key) === true)))
+  return entry.longToken !== undefined && sameChoices(accounts).length === 0 && !polledThere
 }
 
 /**

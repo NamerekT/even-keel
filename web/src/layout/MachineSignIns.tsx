@@ -29,7 +29,7 @@ import './machineAccounts.css'
 export function MachineNotes({ entry, send, sending }: { entry: AccountEntry; send: Send; sending: boolean }) {
   const { state } = useLive()
   const busy = sending || machineLogin(state?.machineSignIns) !== undefined
-  return <FoldPresence appear={false}>{hubSessionsOnly(entry, state?.account?.accounts ?? []) && <div className="account-machines">
+  return <FoldPresence appear={false}>{hubSessionsOnly(entry, state?.account?.accounts ?? [], state?.machineSignIns) && <div className="account-machines">
     <div className="account-machines__row"><SessionsOnly email={null} send={send} sending={busy} /></div>
   </div>}</FoldPresence>
 }

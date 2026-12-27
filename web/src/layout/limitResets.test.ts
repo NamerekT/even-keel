@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { ActiveChain } from '../../../src/chain/model.js'
 import type { LimitReset } from '../../../src/limits/resets.js'
-import type { EvenKeelState } from '../../../src/state.js'
+import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { lastResets, resetHold, resetLine, resetRows } from './limitResets.js'
 
 const NOW = new Date(2026, 11, 23, 12, 0)
@@ -109,6 +109,18 @@ describe('a chain that waits for a limit a reset would open', () => {
     const accounts = [entry('a', []), entry('b', [full(at(30))], spent)]
     expect(resetHold(state([held()], accounts), 'P')).toMatchObject({ entry: { key: 'b' } })
     expect(resetHold(state([held({ acted: 'relay' })], accounts), 'P')).toBeNull()
+  })
+
+  it("finds the account of a hold's folder, on a machine elsewhere by that machine's (BTN-2584)", () => {
+    const limit = { at: NOW.toISOString(), resetsAt: at(26, 7, 48), lastReplyAt: null, then: 'relay' as const, acted: null }
+    const held = (account: string, machine?: string) => lane({ ...(machine !== undefined && { machine }), current: { task: 'P-1', sessionId: 's', since: NOW.toISOString(), limit: { ...limit, account } } })
+    const accounts = [entry('a', []), entry('b', [full(at(30))], spent)]
+    expect(resetHold(state([held('b/b@example.com')], accounts), 'P')).toMatchObject({ entry: { key: 'b' } })
+    // The folder "a" there runs the hub's account "b".
+    const folder = { key: 'a', agent: 'claude', email: null, signedIn: true, name: null, linked: 'b', limits: entry('a', [full(at(30))], spent).limits }
+    const card = { id: 'desk', own: false, accounts: [folder], active: 'a', pool: [] } as unknown as MachineCard
+    const found = resetHold(state([held('a/a@example.com', 'desk')], accounts, { ownMachine: 'hub' }), 'P', [card], NOW)
+    expect(found).toMatchObject({ entry: { key: 'b' } })
   })
 
   it('keeps one mark through the jitter of the same end and takes a new one for the next wait', () => {

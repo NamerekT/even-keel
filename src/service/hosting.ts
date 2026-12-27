@@ -896,6 +896,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       hubAccounts: ctx.machineLink.hubAccounts,
       identity: (machine, folder) => network.remote(machine)?.facts()?.identities?.[folder]?.account,
       linked: () => {
+        ctx.machineLink.steerLimits()
         void network.catchUp()
         ctx.hub.broadcast('machines', { changedAt: Date.now() })
         // A sign-in's account names the link too (`MachineAccount.linked`).

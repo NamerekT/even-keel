@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { ChatCard, ChatMachines } from '../../../src/chats/model.js'
+import { useMachineFilter } from '../layout/MachineFilter.js'
 import { useLive } from '../live/context.js'
+import { withLimits } from '../machineLimits.js'
 import { chatAccounts } from './chatMachines.js'
 
 /**
@@ -11,6 +13,7 @@ import { chatAccounts } from './chatMachines.js'
  */
 export function useChatAccounts(chat: ChatCard, renewing: boolean): AccountEntry[] | undefined {
   const { state, query } = useLive()
+  const { cards } = useMachineFilter()
   const [answer, setAnswer] = useState<ChatMachines | null>(null)
   const elsewhere = chat.machine !== undefined && chat.machine !== state?.ownMachine
   useEffect(() => {
@@ -28,5 +31,6 @@ export function useChatAccounts(chat: ChatCard, renewing: boolean): AccountEntry
       live = false
     }
   }, [renewing, elsewhere, chat.project])
-  return chatAccounts(answer, chat.machine, state?.ownMachine, state?.account)
+  const accounts = chatAccounts(answer, chat.machine, state?.ownMachine, state?.account)
+  return accounts && withLimits(state, cards, chat.machine, accounts, new Date())
 }

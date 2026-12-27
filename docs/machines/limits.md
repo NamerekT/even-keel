@@ -6,6 +6,7 @@ BTN-991: the hub holds the picture of each claude.ai account's limits, and one p
 
 - **The account** of a Claude folder is `oauthAccount.accountUuid` of the `.claude.json` the CLI reads with it (`AccountIdentities`, `src/limits/identity.ts`, read again at most every 30 s). The machine posts it in the facts' `identities` section by folder (`AccountTie`): the account, its e-mail, whether its watcher could poll the folder (`LimitsWatcher.pollable`: a full sign-in, not a long token, not an API key) and whether it skips it now.
 - **A long-token folder** has no `oauthAccount`: it is posted under the hub's account its token was said to be of (`LongToken.account`, BTN-1002; `accountTie`), never as a poller, so it gets the poller's limits in `picture` and its sessions' windows reach the account's other machines. An account only long tokens are signed in to has no poller: each machine knows it from its sessions alone.
+- **A link by hand counts as the account** (BTN-2584, `linkedTies`). A linked folder that names no account — a long token said of none, no sign-in — takes the one of the folder on the other side, never as a poller; the hub's folders take first, so what one machine tells of a hub folder reaches the other machines linked to it. A folder that names its own account keeps it. The hub adds this itself (`tied()` in `src/service/machine-link.ts`), so a machine needs no new build; link and unlink plan anew at once, and the marks of "Long tokens' limits" read the same accounts.
 - **The poller** (`AccountPolls`, `src/limits/polls.ts`) is chosen among the machines on the link whose folder of the account could be polled, the first that fits:
   - the hub's own machine whenever it is one of them;
   - the machine named before, while it stays on the link;
@@ -15,11 +16,20 @@ BTN-991: the hub holds the picture of each claude.ai account's limits, and one p
 
 ## The plan
 
-- **The command** `limits.plan` (`LimitsPlan`): `skip` — the folders whose account another machine polls, sent whole when it changes; `picture` — by folder, the newest limits another machine posted of the folder's account, sent once per time and only when newer than what the machine itself posted, so a picture handed over and posted back is no news.
+- **The command** `limits.plan` (`LimitsPlan`): `skip` — the folders whose account another machine polls, sent whole when it changes; `picture` — by folder, the newest limits another machine posted of the folder's account, sent once per time and only when newer than what the machine itself posted, so a picture handed over and posted back is no news; `drop` — the folders whose handed limits are no longer their account's (a link by hand taken off, another sign-in), which the machine forgets. What was handed outlives a new connection, as the machine's memory does; a machine of an older build ignores the field.
 - **When.** The hub works it out at every change of the mirror and at a machine's going offline; a new connection forgets what the machine was told, and the first plan of every machine but the hub's own carries `skip`, an empty list too (BTN-1247), so a machine elsewhere always gets the plan it waits for. A command that fails makes the hub tell everything again. The hub plans its accounts with the own machine's (`MachineNetwork.accounts()` in `steerLimits`) and sends each machine elsewhere's plan through its own `RemoteMachine` (`tellLimits`).
 - **On the machine** `LimitsWatcher.plan` keeps the skip list and the handed limits (`hub`, newest of all sources as any other): a skipped folder is not polled, its chain does not wait for a first poll of it (`unread`), and its health is "ok". The exception is a Claude folder whose access token expires within 5 minutes or has expired (`renewDue`, EKR-203). The round polls it anyway: no other call of the service renews the sign-in, and a token left expired for hours is the one the CLI then clears ([`docs/accounts/folders.md`](../accounts/folders.md), "When the CLI renews"). A folder given back is polled no sooner than a poll interval later: its poller may just have polled it. Handed limits are not saved to `account_limits`; the hub hands them again after a restart.
 - **A machine elsewhere** (BTN-1247) starts its watcher with `planFirst`: no round of polls before the hub's first `limits.plan`, or it might poll what another machine polls. Off the link it keeps the plan it had: it takes a limit from the session's refusal and does not start polling an account another machine polls.
 - **With one machine** the hub's own machine polls every account and nothing is ever sent: behaviour does not change.
+
+## The limits of a machine's folder on the page
+
+BTN-2584. A session or a chat on a machine names its account by the machine and the folder, never by the folder's name among the hub's: the hub's folder it stands for is found by the rule of the machine's accounts page (`hubFoldersOf`, [`../accounts/page.md`](../accounts/page.md)), and the limits are the folder's own (`folderLimits`, `web/src/machineLimits.ts`):
+
+- what the machine read; else, of a Claude subscription, the newest of the same account on the hub or another machine; a window past its reset is left out; a signed-out folder has none;
+- `placeAccount` and `headerAccount` (`web/src/machineAccountView.ts`) feed the chat's ring popover, the header of a machine's view (the phone's bars too), the limit reset band and the chain's notices; `withLimits` the accounts a chat's window offers;
+- another folder of the chat's own account is not offered as another one at a limit (`sameAccountOn`): the window is the same;
+- a hub long-token row drops "limits from sessions only" once a machine's full sign-in of the folder's account polls it (`hubSessionsOnly`).
 
 ## Long tokens' limits
 
