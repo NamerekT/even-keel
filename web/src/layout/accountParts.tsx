@@ -299,7 +299,12 @@ export function signInMixup(entry: AccountEntry, accounts: AccountEntry[]): { te
 /** Limits unread because the sign-in ran out while the folder still reads signed in: a new sign-in gets them back. */
 const signInRunOut = ({ usage }: AccountEntry): boolean => usage.reason?.code === 'usage.chatGptExpired' || usage.reason?.code === 'usage.copilotSignIn'
 
-/** The exceptions of an account, each with its action: sign-in needed or ending, removal pending, configuration pending, a failed check. */
+/** A sign-in's time left, the window it may end in on pointing. */
+export function SignInLeft({ expiresAt, now }: { expiresAt: string; now: Date }) {
+  return <Tipped inline tip={loginWindowTip(expiresAt, now)} align="start" focusable>{t.account.expiry(loginLeft(expiresAt, now).text)}</Tipped>
+}
+
+/** The exceptions of an account, each with its action:sign-in needed or ending, removal pending, configuration pending, a failed check. */
 export function AccountNotes({ entry, view, now, sending, send, bare = false, quiet = false }: NotesProps) {
   const left = loginLeft(entry.loginExpiresAt, now)
   const actions = (button: ReactNode) => (bare ? null : button)
@@ -368,7 +373,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
       {!goExpired && signsIn && (left.renew || entry.needsLogin) && entry.terminalLogin === undefined && (
         <div className="accounts__problem">
           {entry.needsLogin || entry.loginExpiresAt === null ? <span>{entry.needsLogin ? t.account.needsLogin : t.account.expiry(left.text)}</span>
-            : <Tipped inline tip={loginWindowTip(entry.loginExpiresAt, now)} align="start" focusable>{t.account.expiry(left.text)}</Tipped>}
+            : <SignInLeft expiresAt={entry.loginExpiresAt} now={now} />}
           {actions(<RenewButton entry={entry} view={view} sending={sending} send={send} />)}
         </div>
       )}

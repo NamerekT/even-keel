@@ -1,8 +1,9 @@
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router'
 import { launchBlock, type AccountEntry, type AccountView } from '../../../src/account/model.js'
-import { loginEndsFrom } from '../account-state.js'
+import { loginEndsFrom, loginLeft } from '../account-state.js'
 import { accountName, agentLabel, folderName } from '../accountName.js'
+import { paysPerToken } from '../accounts.js'
 import { t } from '../i18n/index.js'
 import { tokenState } from '../longToken.js'
 import { chatGptRevoked } from '../machineSignIn.js'
@@ -10,7 +11,7 @@ import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence, FoldSlot } from '../ui/Fold.js'
 import { stillMotion } from '../ui/landing.js'
-import { AccountNotes, NoteActions, signInMixup, type Send } from './accountParts.js'
+import { AccountNotes, NoteActions, SignInLeft, signInMixup, type Send } from './accountParts.js'
 
 export type ProblemTone = 'error' | 'warn'
 
@@ -40,7 +41,15 @@ export function endTone(entry: AccountEntry, now: Date): ProblemTone | null {
   return ending || token === 'ending' ? 'warn' : null
 }
 
-/** The row's `id`, the same in the drawer and on `/accounts`, whose address carries it as `#account-<key>`. */
+/**
+ * A claude.ai sign-in in its last week: its row shows the time left with "Renew" (BTN-2622), while the account's
+ * problem waits for `endTone`.
+ */
+export function renewDue(entry: AccountEntry, now: Date): boolean {
+  return !paysPerToken(entry) && entry.longToken === undefined && loginLeft(entry.loginExpiresAt, now).renew
+}
+
+/** The row's `id`,the same in the drawer and on `/accounts`, whose address carries it as `#account-<key>`. */
 export function accountAnchor(key: string): string {
   return `${ANCHOR}${key}`
 }
@@ -107,9 +116,12 @@ interface ProblemProps {
   sending: boolean
 }
 
-/** The account's problems under its row, each with its fix: red for an error, yellow for a warning. */
+/**
+ * The account's problems under its row, each with its fix: red for an error, yellow for a warning; a plain band with
+ * the sign-in's time left and "Renew" while that is no problem yet (`renewDue`).
+ */
 export function AccountProblem({ entry, view, now, send, sending }: ProblemProps) {
-  const tone = problemTone(entry, view, now)
+  const tone = problemTone(entry, view, now) ?? (renewDue(entry, now) ? 'note' : null)
   return <FoldPresence appear={false}>{tone !== null && <Band tone={tone} className="account-problem" action={<>
     <NoteActions entry={entry} view={view} now={now} send={send} sending={sending} />
     {entry.error !== null && !entry.needsLogin && <a className="button button--small" href="/status">{t.account.checkConnection}</a>}
@@ -117,6 +129,7 @@ export function AccountProblem({ entry, view, now, send, sending }: ProblemProps
       <a className="button button--small" href={CLAUDE_BILLING} target="_blank" rel="noreferrer">{t.account.renewPlan}</a>}
     {launchBlock(view, entry.key)?.code === 'account.extraFree' && <Link className="button button--small" to="/settings" onClick={() => openTab(SHARED_SCOPE, 'launch')}>{t.shared.launch}</Link>}
   </>}>
-    <AccountNotes entry={entry} view={view} now={now} send={send} sending={sending} bare />
+    {tone === 'note' ? <SignInLeft expiresAt={entry.loginExpiresAt!} now={now} />
+      : <AccountNotes entry={entry} view={view} now={now} send={send} sending={sending} bare />}
   </Band>}</FoldPresence>
 }

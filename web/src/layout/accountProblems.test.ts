@@ -3,8 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
+import { t } from '../i18n/index.js'
 import { fakeAccount, FAKE_LIMITS } from '../live/fakeAccounts.js'
 import { accountAnchor, accountOfAnchor, AccountProblem, AccountProblems, problemTone } from './accountProblems.js'
+import { MachineEndBand } from './MachineEndBand.js'
+import type { MachineRows } from './machineRows.js'
 
 vi.mock('../signin/open.js', () => ({ useOpenSignIn: () => () => {}, useFreshAccounts: () => [] }))
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }) }))
@@ -103,6 +106,41 @@ describe('AccountProblems', () => {
     const key = account.accounts.find((entry) => entry.needsLogin)!.key
     expect(summary(account, true)).toContain(`href="/#${accountAnchor(key)}"`)
     expect(summary(account)).toContain('<button')
+  })
+})
+
+describe('the last week of a sign-in (BTN-2622)', () => {
+  /** The account whose sign-in's window starts in `days` and an hour: the window is three days before its late end. */
+  function ending(days: number): { account: AccountView; entry: AccountEntry } {
+    const loginExpiresAt = new Date(NOW.getTime() + (days + 3) * 86_400_000 + 3_600_000).toISOString()
+    const account = patch(view('expired'), 'global', { needsLogin: false, loginExpiresAt })
+    return { account, entry: account.accounts.find((each) => each.key === 'global')! }
+  }
+  const hubRow = (days: number) => {
+    const { account, entry } = ending(days)
+    return renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))
+  }
+  const machineRow = (days: number) => {
+    const { account, entry } = ending(days)
+    const machine = { card: { id: 'machine-1', name: 'Example laptop' }, folders: new Map([[entry.key, 'global']]), online: true, busy: false }
+    return renderToStaticMarkup(createElement(MachineEndBand, { entry, view: account, machine: machine as unknown as MachineRows, now: NOW }))
+  }
+
+  it.each([['the hub', hubRow], ['a machine', machineRow]])('shows the time left and "Renew" on %s\'s row, with no warning yet', (_, row) => {
+    for (const days of [1, 5, 6]) {
+      const html = row(days)
+      expect(html).toContain('ui-band--note')
+      expect(html).toContain(t.account.expiry(t.account.days(days)))
+      expect(html).toContain(`aria-label="${t.account.renewFull}"`)
+    }
+    expect(row(7)).not.toContain('ui-band')
+  })
+
+  it('leaves the account without a problem until a day before the end', () => {
+    const { account, entry } = ending(5)
+    expect(problemTone(entry, account, NOW)).toBeNull()
+    expect(summary(account)).not.toContain('ui-band')
+    expect(hubRow(0)).toContain('ui-band--warn')
   })
 })
 

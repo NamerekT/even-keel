@@ -4,7 +4,7 @@ import { beforeAll, expect, it, vi } from 'vitest'
 import { fakeAccount, FAKE_LIMITS } from '../live/fakeAccounts.js'
 import { AccountProblem } from './accountProblems.js'
 
-vi.mock('./AddAccountDialog.js', () => ({ useOpenAdd: () => () => {} }))
+vi.mock('../signin/open.js', () => ({ useOpenSignIn: () => () => {} }))
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }) }))
 beforeAll(() => vi.stubGlobal('localStorage', { getItem: () => null }))
 
