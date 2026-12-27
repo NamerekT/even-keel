@@ -391,6 +391,12 @@ A session reads the components with their descriptions, makes one with `newCompo
 
 If it is wrong, tasks stay without a component or a project gathers near-duplicate ones. **Workaround:** turn **Sessions may create components** off; delete a spare component, moving its tasks to another. To check: in a project on the built-in tracker with two components, one without a description, ask a session started by hand to file a task for a part neither covers and one for the undescribed one; look at the Components tab.
 
+## A required component, by a real session (BTN-2615)
+
+With "Sessions must choose a component" on, `tasks_create`'s schema requires `component`, a name or `null` ([`../trackers/tasks-server/components.md`](../trackers/tasks-server/components.md)). Checked by tests against the tasks server and the built-in tracker, and the switch on fake data; no agent session got that schema, and no Huly or Jira project had it on. Assumed: each agent CLI takes a required field typed `["string", "null"]`, the model sends a name or `null` rather than leaving it out, and does not answer `null` for a task a component fits.
+
+If it is wrong, tasks stay without a component, or an agent's tools are refused whole. **Workaround:** turn the switch off and start a new session. To check: turn it on in a project with two components, ask a session of each agent to file a task one of them covers and one none does; read the call in the session and the tasks' components.
+
 ## A task placed by the system it needs, by a real session (BTN-2608)
 
 A session sets a component or `run.machines` on a task that needs one system, and the tasks server puts one no machine fits into the backlog, warns and hints ([`../machines/pins.md`](../machines/pins.md#setting-it)). The server's answers are checked by unit tests on the built-in tracker and the pool of the machines; no agent session has worked by the new rules of `tasks:task`. Assumed: an agent asks whether a container or CI would do before it names a system, takes an existing component over `run.machines`, files a check it cannot make as a `relates` task without asking, and reads the backlog line as something to tell the user.
