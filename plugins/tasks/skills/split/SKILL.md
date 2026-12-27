@@ -11,7 +11,7 @@ Every session pays an entry fee: rules, task, reading the code. A long task carr
 
 1. **An unchosen fork** — options with none picked: a blocking question first (`tasks:task` §3), not a split.
 2. **A side bug or idea** — always its own task.
-3. **A piece checked differently** — checking one says nothing about the other.
+3. **A piece checked differently** — checking one says nothing about the other. Another system is such a reason too, but only the check that cannot be made here is cut off: a `relates` task, filed without proposing it, as it is no split (`tasks:task` §4).
 4. **Numbers nobody set** that are the user's to choose.
 
 Many results or several layers alone are no reason. Cut along the seams of the domain; a trifle (a rename, a docs line) is no task; at most three pieces in one area. Check when the task is worded, right after reading it, and again after the first look at the code.

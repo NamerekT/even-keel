@@ -531,6 +531,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | BTN-2593 | [Files changed by a shell command, on a live service](unverified/sessions.md#files-changed-by-a-shell-command-on-a-live-service-btn-2593) | anyone whose agent edits files by a command | the command shows as a plain command, or an account guard or standards guard refuses a command that only reads | — |
 | BTN-2600 | [A new token or key from the chat's card](unverified/sessions.md#a-new-token-or-key-from-the-chats-card-btn-2600) | anyone whose session on a long token or an API key was refused for its sign-in | the session gets no card or does not go on after the new one; send the message again or pick another account | — |
 | BTN-2601 | [Signing in again to an OpenCode folder, live](unverified/accounts.md#signing-in-again-to-an-opencode-folder-live-btn-2601) | anyone whose OpenCode account asks to sign in again | the sign-in opens the wrong way or none, or the account stays signed out; add the account anew | — |
+| BTN-2608 | [A task placed by the system it needs, by a real session](unverified/trackers.md#a-task-placed-by-the-system-it-needs-by-a-real-session-btn-2608) | projects on the built-in tracker with machines, whose sessions file tasks | a task is pinned that any machine could do, or a check stays a line in a comment; set the machines on the card | — |
 
 ### Waiting for the event / not checked by choice
 

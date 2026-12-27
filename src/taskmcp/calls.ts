@@ -9,6 +9,7 @@ import { profileOf } from '../sessions/profiles.js'
 import { sameRun, type TaskRun } from '../sessions/runs.js'
 import { RunChange, type RunChangeDeps } from './run-change.js'
 import { machinesLine, missingModelLine, runLine, type PoolMachine, type RunNames } from './run-machines.js'
+import { anywhereLine, placeNew, waitsLine } from './placement.js'
 import { Args, checkToolArgs } from './args.js'
 import { cardText, entryNames, shut, type Shut } from './card-text.js'
 import { TaskRetries, unsavedRetry, type Retry } from './retries.js'
@@ -284,6 +285,7 @@ export class TasksTools {
     const component = newComponentArg(args)
     // The tasks left without a component, in a project that has them (BTN-2514).
     let bare: string[] = []
+    let anywhere: string | null = null
     // What the batch has created, for the answer when the tracker breaks the call off.
     let made: () => string[] = () => []
     const batch = async (tracker: Tracker): Promise<CreatedTask[]> => {
@@ -291,9 +293,11 @@ export class TasksTools {
       const terms = await this.termsOf(tracker, project, reader.project)
       const fresh = offered.length === 0 ? [] : labelsToMake(offered, items.flatMap((item) => item.texts('labels')), vocabularyFor(terms), terms.newLabels)
       const used = items.flatMap((item) => item.text('component') ?? [])
-      const newOne = componentToMake(component, used, terms, this.deps.poolMachines?.(reader.project) ?? [])
+      const pool = this.deps.poolMachines?.(reader.project) ?? []
+      const newOne = componentToMake(component, used, terms, pool)
       const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, fresh, newOne))
       const runs = await this.plannedRuns(reader.project, planned)
+      const places = placeNew(planned, terms, pool, newOne)
       // Every file is read before anything is created: a refused path refuses the whole batch.
       const uploads = await Promise.all(
         planned.map((each) => (each.attach.length === 0 ? [] : this.uploads(each.attach, scope))),
@@ -347,6 +351,8 @@ export class TasksTools {
                 notes[index]!.push(`run ${this.runText(reader.project, run)}`, ...said, ...this.modelWarning(reader.project, retry.ids[index]!, run))
               }
               notes[index]!.push(...(runs[index]?.modelNote(retry.ids[index]!) ?? []))
+              const { note } = places[index]!
+              if (note !== null) notes[index]!.push(note)
             } catch (error) {
               // The tracker took the task and refused only the rest of it: it is created, and a repeat must skip it (BTN-1166).
               if (error instanceof CreatedThenRefused && retry.ids[index] === undefined) {
@@ -390,6 +396,7 @@ export class TasksTools {
         if (terms.components !== null && (terms.components.length > 0 || newOne !== null)) {
           bare = planned.flatMap((each, index) => (each.draft.component == null ? [retry.ids[index]!] : []))
         }
+        anywhere = anywhereLine(planned.flatMap((each, index) => (places[index]!.free ? [{ id: retry.ids[index]!, title: each.draft.title }] : [])), pool)
         return created()
       }
       return retryKey === undefined ? run(unsavedRetry()) : this.retries.run(project, retryKey, run)
@@ -402,7 +409,8 @@ export class TasksTools {
         throw error
       }), 'create')
       const lines = await this.createdLines(project, created)
-      return bare.length === 0 ? lines : `${lines}\nno component: ${bare.join(', ')} — set the one that fits with task_update, or leave it`
+      const unset = bare.length === 0 ? [] : [`no component: ${bare.join(', ')} — set the one that fits with task_update, or leave it`]
+      return [lines, ...unset, ...(anywhere === null ? [] : [anywhere])].join('\n')
     } catch (error) {
       if (error === failed || error instanceof EditRefused) throw error
       const soFar = made()
@@ -501,6 +509,9 @@ export class TasksTools {
     const apply = async (tracker: Tracker, project: string, key: string, plan: UpdatePlan, said: string[]): Promise<void> => {
       const editor = editorOf(tracker)
       const notes: string[] = []
+      // What moves the task's machines: a run that names them or is cleared, another component.
+      let repinned = false
+      let recomponented = false
       if (plan.files.length > 0) await editor.files!.check?.(key, plan.files)
       if (run !== undefined) {
         // The run is Even Keel's record, not the tracker's: the tracker is asked only that the task exists.
@@ -514,11 +525,16 @@ export class TasksTools {
           this.deps.setRun(project, key, next)
           await editor.noteRun?.(key, current ?? null, next)
           said.push(`run → ${next === null ? 'as the project says' : this.runText(project, next)}`, ...noted, ...this.modelWarning(project, key, next), ...(change?.modelNote(key) ?? []))
+          repinned = run === null || run.machines !== undefined
         } else said.push(...noted.filter((each) => !each.startsWith('warning: ')))
       }
       if (whole !== undefined && (await editor.describe(key, whole, rev!, notes))) said.push('description replaced', ...notes)
       if ((patches.length > 0 || append !== null) && (await editor.patch(key, patches, append, notes))) said.push('description patched', ...notes)
-      for (const field of plan.fields) if (await editor.set(key, field)) said.push(fieldLine(field))
+      for (const field of plan.fields) {
+        if (!(await editor.set(key, field))) continue
+        said.push(fieldLine(field))
+        recomponented ||= field.field === 'component'
+      }
       if (estimate !== null && (await estimateOf(editor, plan.terms)(key, estimate))) said.push(`estimate → ${estimate} min`)
       if (plan.add.length > 0 || labels.remove.length > 0) {
         const before = (await tracker.tasks([key]))[0]?.labels ?? []
@@ -543,6 +559,13 @@ export class TasksTools {
         const notes: string[] = []
         await editor.files!.attach(key, plan.files, notes)
         said.push(`attached ${plan.files.map((file) => file.name).join(', ')}`, ...notes)
+      }
+      const own = repinned || recomponented ? this.deps.runOf(project, key)?.machines : undefined
+      // A component's machines count only for a task with none of its own.
+      if (repinned || (recomponented && own === undefined)) {
+        const choice = own ?? (await tracker.tasks([key]))[0]?.componentMachines ?? []
+        const line = waitsLine(choice, this.deps.poolMachines?.(project) ?? [])
+        if (line !== null) said.push(line)
       }
     }
     const list = [...groups.values()]

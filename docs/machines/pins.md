@@ -67,7 +67,13 @@ The tests are `src/chain/machine-change.test.ts`, `src/sessions/change-machine.t
 ## Setting it
 
 - **On the card** (`docs/web/project-page/task-card.md`, "Machines") and **in the component's window** (`docs/trackers/builtin.md`, "Components"), one picker for both: `MachinePicker` (`web/src/pages/`).
-- **A session** through the tasks server: `run.machines` of `tasks_create` and `task_update` (`docs/trackers/tasks-server.md`, "Run"). A session that files tasks is told the project's machines with their systems, `machines: Workstation (Windows), home-server (Linux)`, only when there is more than one system (`machinesLine`, `src/taskmcp/run-machines.ts`): a chain session in its prompt after the labels, a session by hand at the end of `tasks_list`. The rule of when to set a system without being asked is in the skill `tasks:task`.
+- **A session** through the tasks server: `run.machines` of `tasks_create` and `task_update` (`docs/trackers/tasks-server.md`, "Run"). A session that files tasks is told the project's machines with their systems, `machines: Workstation (Windows), home-server (Linux)`, machines of one system too, since a task may need a check on another (BTN-2608; `machinesLine`, `src/taskmcp/run-machines.ts`): a chain session in its prompt after the labels, a session by hand at the end of `tasks_list`. The rule of when to set a system without being asked is in the skill `tasks:task`.
+
+**A choice no machine of the project fits** (BTN-2608, `src/taskmcp/placement.ts`), the task's own or its component's; a machine turned off or out of the link is in the project and counts, and an unknown pool says nothing.
+
+- **A new task without a status** takes one before the chain (the tracker's `UnStarted` status the chain does not take: the backlog) instead of the default, and the answer says so, with the system. A named status stays, with a warning, as does the default where there is no such status or where the system of some machine is not known. A person moves the task on once there is a machine: nothing does it by itself.
+- **`task_update`** moves no status: it warns when the run changes the task's machines, and when another component brings its own to a task with none.
+- **A title that names a system** (`Windows` with the capital, `Linux`, `macOS`; descriptions are not read) on a new task with no machines of its own or its component's, in a project with a machine of another system, ends the answer of `tasks_create` with one line: the task may go to any machine, and how to set the system.
 
 ## `dev:fake`
 

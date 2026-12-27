@@ -750,12 +750,11 @@ describe('a run pinned to machines (BTN-1623)', () => {
     expect(await call('task_update', { key: 'ABC-1', run: { machines: ['macOS'] } })).toMatch(/^ABC-1: run → machines any macOS.*warning: no macOS machine in the project's pool: the task waits for one/s)
   })
 
-  it('tells a session started by hand the machines with their systems, where there is more than one system (BTN-2512)', async () => {
+  it('tells a session started by hand the machines with their systems (BTN-2512)', async () => {
     const mixed = [{ id: 'pc-0001', name: 'Desk-PC', system: 'windows' as const }, { id: 'srv-0002', name: 'home-server', system: 'linux' as const }]
     const listedIn = (pool: typeof mixed, task: string | null) => new TasksTools({ ...deps(), poolMachines: () => pool }).call('tasks_list', {}, { ...CHAIN, task })
     expect((await listedIn(mixed, null)).split('\n').at(-1)).toBe('machines: Desk-PC (Windows), home-server (Linux)')
     expect(await listedIn(mixed, 'ABC-1')).not.toContain('machines:')
-    expect(await listedIn([mixed[0]!], null)).not.toContain('machines:')
   })
 
   it('a machine off the pool is refused with the names of the pool, and nothing is kept', async () => {
