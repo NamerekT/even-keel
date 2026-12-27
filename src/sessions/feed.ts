@@ -271,6 +271,8 @@ export interface TranscriptSummary {
   lastReplyAt: string | null
   gitBranch: string | null
   workdir: string | null
+  /** The session has changed a file of its project (`ProjectChanges`, BTN-2551); absent — it has not. */
+  edited?: true
   /** The model of the last answer (Claude) or turn (Codex), as the agent names it; `null` — none yet. */
   model: string | null
   /** The model's name in the agent's own catalogue (OpenCode's models.dev copy); absent — the agent keeps none, or it names no such model. */

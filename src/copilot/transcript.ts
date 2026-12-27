@@ -2,6 +2,7 @@ import { AskCalls, isAskCall } from '../sessions/ask-call.js'
 import { ttlWithin } from '../sessions/cache.js'
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
 import { mailIn, type DeliveredMail } from '../sessions/mail.js'
+import { ProjectChanges } from '../sessions/project-changes.js'
 import { tookOf } from '../sessions/took.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
@@ -166,6 +167,7 @@ export class CopilotFold {
   private readonly asks = new AskCalls()
   /** The calls of the tasks server's `ask_user` not completed yet, by call id: the question opens once one went through. */
   private readonly askCalls = new Map<string, { name: string; input: Json; line: FeedLine }>()
+  private readonly changes = new ProjectChanges()
   /** The delivered messages not fed yet, oldest first. */
   private readonly mail: DeliveredMail[]
   /** The tool lines of a whole feed waiting for their call's completion, by call id: its time, and its output with `extras.results`. */
@@ -283,6 +285,7 @@ export class CopilotFold {
       lastReplyAt: this.lastReplyAt,
       gitBranch: this.branch,
       workdir: this.workdir,
+      ...(this.changes.edited && { edited: true as const }),
       model: this.model,
       ...(this.whole && { commands: this.shells.list() }),
     }
@@ -290,6 +293,7 @@ export class CopilotFold {
 
   private pushContext(context: Json | undefined): void {
     if (typeof context?.cwd === 'string') this.workdir = context.cwd
+    this.changes.at(context?.cwd)
     if (typeof context?.branch === 'string' && context.branch !== '') this.branch = context.branch
   }
 
@@ -373,6 +377,7 @@ export class CopilotFold {
     this.noChanges = null
     this.changeMachine = null
     const id = typeof call.toolCallId === 'string' ? call.toolCallId : undefined
+    if (id !== undefined) this.changes.called(id, tool, call.arguments, this.workdir ?? undefined)
     const lines = tool === 'apply_patch' ? patchCalls(call.arguments) : [claudeCall(tool, record(call.arguments) ?? {})]
     for (const { name, input, size } of lines) {
       const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }
@@ -398,6 +403,8 @@ export class CopilotFold {
   private pushResult(at: string, data: Json): void {
     const id = typeof data.toolCallId === 'string' ? data.toolCallId : undefined
     if (id !== undefined) this.running.delete(id)
+    const code = record(data.shellExecution)?.exitCode
+    if (id !== undefined) this.changes.answered(id, data.success === false || (typeof code === 'number' && code !== 0))
     const asked = id === undefined ? undefined : this.askCalls.get(id)
     if (asked !== undefined) {
       this.askCalls.delete(id!)

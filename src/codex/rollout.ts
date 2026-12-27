@@ -7,6 +7,7 @@ import { AskCalls } from '../sessions/ask-call.js'
 import { callEnd } from '../sessions/checks.js'
 import { SECRET_TOOL, secretLineOf, secretsHeardIn } from '../secret-requests/outcome.js'
 import { mailIn } from '../sessions/mail.js'
+import { ProjectChanges } from '../sessions/project-changes.js'
 import { isTransientError } from '../sessions/transient.js'
 import {
   callFacts,
@@ -88,6 +89,7 @@ export class RolloutFold {
   private readonly asks = new AskCalls()
   private readonly mailSeen = new Set<number>()
   private readonly imagePaths = new Map<string, string>()
+  private readonly changes = new ProjectChanges()
 
   /** `whole` keeps texts and prompts as written and adds shell commands to tool lines; `results` adds calls' outputs to them. */
   constructor(
@@ -104,10 +106,12 @@ export class RolloutFold {
       const branch = record(payload.git)?.branch
       if (typeof branch === 'string' && branch !== '') this.gitBranch = branch
       if (typeof payload.cwd === 'string') this.workdir = payload.cwd
+      this.changes.at(payload.cwd)
       return
     }
     if (line.type === 'turn_context') {
       if (typeof payload.cwd === 'string') this.workdir = payload.cwd
+      this.changes.at(payload.cwd)
       if (typeof payload.model === 'string' && payload.model !== '') this.model = payload.model
       this.effort = turnEffort(payload)
       return
@@ -173,6 +177,7 @@ export class RolloutFold {
       lastReplyAt: this.lastReplyAt,
       gitBranch: this.gitBranch,
       workdir: this.workdir,
+      ...(this.changes.edited && { edited: true as const }),
       model: this.model,
       effort: this.effort,
       ...(this.secretsHeard !== null && { secretsHeard: [...this.secretsHeard].map(([name, heardAt]) => ({ name, at: heardAt })) }),
@@ -301,7 +306,9 @@ export class RolloutFold {
       this.action = line
       this.addFeedByTime(line)
       this.advanceStage(stageOfCommand(command))
+      this.changes.ran(command, this.workdir ?? undefined, item.status === 'failed' || (typeof item.exit_code === 'number' && item.exit_code !== 0))
     } else if (item.type === 'FileChange') {
+      if (item.status !== 'failed' && item.status !== 'declined') this.changes.wrote(Object.keys(record(item.changes) ?? {}))
       for (const [path, change] of Object.entries(record(item.changes) ?? {})) {
         const line: FeedLine = { at, kind: 'tool', text: describeTool('Edit', { file_path: path }, this.workdir ?? undefined) }
         if (this.whole) Object.assign(line, this.callOf(item, 'Edit', changeInput(path, record(change)), changeSize(record(change))))
