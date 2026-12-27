@@ -28,6 +28,7 @@ import { OPENCODE } from '../opencode/name.js'
 import { isLive, type AgentEntry } from '../sessions/agents.js'
 import { replyPrompt, type Ask } from '../sessions/ask.js'
 import type { FeedLine } from '../sessions/transcript.js'
+import { makeCodexCheckHome, removeCodexCheckHome } from './codex-home.js'
 import { checkCodexHookList, checkHookRequests, bridgePackages, checkRolloutUsage, checkUsage, hookService, type HookRequest } from './support.js'
 
 const NAME = 'cli-check'
@@ -179,16 +180,42 @@ function accountSkillsOff(dir: string): Record<string, string> {
   return Object.fromEntries(names.map((name) => [name, 'off']))
 }
 
-/** Resolves with what the check saw; rejects with a `CliCheckFailure` naming the first failed step. */
+/** The check's `CODEX_HOME`: what a Codex check writes goes there, not into the person's folder. */
+export const codexCheckHomeIn = (work: string): string => join(work, 'codex-home')
+
+/**
+ * Resolves with what the check saw; rejects with a `CliCheckFailure` naming the first failed step. The copy of the
+ * version goes once the check passed, hundreds of megabytes the next one downloads anew; a failed one keeps it.
+ */
 export async function runCliCheck<S>(options: CliCheckOptions<S>): Promise<CliCheckReport<S>> {
   const steps = new Steps(options.say)
+  const own = options.agent === CODEX ? codexCheckHomeIn(options.work) : undefined
   try {
-    const report = await checkVersion(options, steps)
+    const home = own === undefined ? options.home : await steps.step('a Codex folder of the check', async () => makeCodexCheckHome(options.home, own))
+    const report = await checkVersion({ ...options, home }, steps)
     if (steps.failure !== undefined) throw new CliCheckFailure(steps.failure)
+    remove(join(options.work, 'cli', options.agent), options.say)
     return report
   } catch (error) {
     if (error instanceof CliCheckFailure) throw error
     throw new CliCheckFailure(steps.failure ?? (error instanceof Error ? error.message : String(error)))
+  } finally {
+    if (own !== undefined) {
+      try {
+        removeCodexCheckHome(own)
+      } catch (error) {
+        options.say(`      ${own} stays until the next check: ${String(error)}`)
+      }
+    }
+  }
+}
+
+/** A file still held by a process of the check's stays for the next download's sweep. */
+function remove(dir: string, say: (line: string) => void): void {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+  } catch (error) {
+    say(`      ${dir} was not removed: ${String(error)}`)
   }
 }
 
@@ -199,7 +226,13 @@ async function checkVersion<S>(options: CliCheckOptions<S>, steps: Steps): Promi
   let hookUrl: string | undefined
   const failures: string[] = []
   const agent: Agent = adapter.setup({
-    env: () => ({ ...options.env(), ...NO_PRIVATE_CONTEXT, ...(hookUrl === undefined ? {} : { EVEN_KEEL_URL: hookUrl }) }),
+    env: () => ({
+      ...options.env(),
+      ...NO_PRIVATE_CONTEXT,
+      // The check's own folder, for the calls that name no account too: `codex --version` writes into it.
+      ...(options.agent === CODEX ? { CODEX_HOME: home.dir } : {}),
+      ...(hookUrl === undefined ? {} : { EVEN_KEEL_URL: hookUrl }),
+    }),
     timeoutMs: CALL_TIMEOUT_MS,
     workDir: work,
     checkedCli: () => true,

@@ -16,7 +16,7 @@ import { hostname, homedir, userInfo } from 'node:os'
 import { accountsRoot, AccountHomes } from '../src/account/homes.js'
 import { AGENTS } from '../src/agent/adapters.js'
 import { sessionBase } from '../src/agent/env.js'
-import { CHECK_MODELS, runCliCheck } from '../src/cli-check/run.js'
+import { CHECK_MODELS, codexCheckHomeIn, runCliCheck } from '../src/cli-check/run.js'
 import { root, stateDirOf } from '../src/locations.js'
 import { accountLeaks, accountTexts } from './cli-sample-account.js'
 import { captureSnapshot } from './cli-sample-capture.js'
@@ -66,7 +66,7 @@ async function run(options: Options): Promise<void> {
   // Checked before anonymization: a line with a path in it would no longer match after.
   const leaks = accountLeaks(sample, accountTexts(home.dir))
   if (leaks.length > 0) throw new Error(`cli-check: the capture holds the account folder's own instructions or memory, not saved: ${leaks.join(', ')}`)
-  const privateValues = [homedir(), userInfo().username, hostname(), home.dir, cwd,
+  const privateValues = [homedir(), userInfo().username, hostname(), home.dir, codexCheckHomeIn(work), cwd,
     ...Object.entries(process.env).filter(([key]) => /token|secret|password|api_?key/i.test(key)).map(([, value]) => value ?? '')]
   const file = saveSample(join(root, 'test/fixtures/cli'), anonymizeSample(sample, privateValues))
   console.log(`ok    anonymized transcript sample — ${file}`)

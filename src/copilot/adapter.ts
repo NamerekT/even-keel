@@ -18,6 +18,7 @@ import { copilotEnv, eventsFile, tokenOf } from './home.js'
 import { COPILOT } from './name.js'
 import { machineToken } from './machine.js'
 import { readCopilotModels } from './models.js'
+import { packageInUse, packagesEnv } from './packages.js'
 import { copilotBinaryIn, copilotPackage, fetchCopilot } from './release.js'
 import { CopilotTail } from './tail.js'
 import { CopilotFold, foldEvents } from './transcript.js'
@@ -52,10 +53,15 @@ export const copilot: AgentAdapter = {
             onReady: onCliChange,
             onChange: onCliProgress ?? onCliChange,
             onFailure: onCliFailure,
+            keep: packageInUse,
           })
-    const envOf = (home: AccountHome) => copilotEnv(env(), home.dir)
-    const latest = supported ? latestCopyOf(options, COPILOT, { latest: () => npmLatest('@github/copilot'), binary: (folder) => copilotBinaryIn(folder), fetch: fetchCopilot }) : undefined
-    const bin = () => resolveCopilotBinary(env(), ownCopyPath(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_COPILOT_BIN))
+    const latest = supported
+      ? latestCopyOf(options, COPILOT, { latest: () => npmLatest('@github/copilot'), binary: (folder) => copilotBinaryIn(folder), fetch: fetchCopilot, keep: packageInUse })
+      : undefined
+    const own = () => ownCopyPath(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_COPILOT_BIN)
+    const bin = () => resolveCopilotBinary(env(), own())
+    const base = () => packagesEnv(env(), own())
+    const envOf = (home: AccountHome) => copilotEnv(base(), home.dir)
     const system = () => resolveCopilotBinary(env())
     const onMachine = () => findBinary(system(), env())
     const registry = new TurnRegistry(join(workDir, COPILOT))
@@ -111,7 +117,7 @@ export const copilot: AgentAdapter = {
       installed: () => findBinary(bin(), env()),
       pinned: () => ownCopyVersion(copy, latest, { checkedCli, latestCli }, !!env().EVEN_KEEL_COPILOT_BIN, version),
       // As a session runs: without it a binary answers with the newer version it updated itself to.
-      version: () => cli.version({ ...env(), COPILOT_AUTO_UPDATE: 'false' }),
+      version: () => cli.version({ ...base(), COPILOT_AUTO_UPDATE: 'false' }),
       system: { installed: onMachine, version: () => cli.version({ ...env(), COPILOT_AUTO_UPDATE: 'false' }, system()) },
       keyUsage: true,
       // A call without `cacheExpiresAt` (`mai-code-1.1-flash`) is taken for GPT's half hour.
