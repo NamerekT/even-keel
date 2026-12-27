@@ -94,6 +94,16 @@ describe('a sign-in again on the hub', () => {
     expect(signPlan(hub({ needsLogin: true }), at())).toEqual({ agent: 'claude', step: { do: 'claude', preset: 'full', folder: 'john', hubKey: 'john' } })
   })
 
+  it('ties the offered token to a full sign-in only where one stays beside it', () => {
+    const tied = (extra: Partial<AccountEntry>) => (signPlan(hub(extra), at())?.step as { tied?: boolean }).tied ?? false
+    // A token goes into the folder itself, over its sign-in; the shared folder keeps it and the token goes elsewhere.
+    expect(tied({})).toBe(false)
+    expect(tied({ global: true })).toBe(true)
+    expect(tied({ global: true, needsLogin: true })).toBe(false)
+    expect(tied({ longToken: {} as never, keyReplaceable: true })).toBe(false)
+    expect(tied({ longToken: { sameAs: 'work' } as never, keyReplaceable: true })).toBe(true)
+  })
+
   it('does not ask again the way the button gave', () => {
     expect(signPlan(hub(), at({ sign: 'full' }))?.step).toEqual({ do: 'sign', folder: 'john' })
     expect(signPlan(hub(), at({ sign: 'token' }))?.step).toEqual({ do: 'token', folder: 'john', hubKey: 'john' })

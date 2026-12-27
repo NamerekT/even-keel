@@ -131,7 +131,7 @@ export function KeyStep({ word, ...props }: SecretProps & { word: 'key' | 'token
 }
 
 /** The hub folder's Claude subscription signed in again: the full sign-in or a long token (BTN-2599). */
-export function HubClaudeStep({ plan, step, preset, busy, failure, onFull, onDone, onCancel }: SecretProps & { preset: Sign; busy: boolean; failure: ReactNode; onFull: () => void }) {
+export function HubClaudeStep({ plan, step, preset, tied = false, busy, failure, onFull, onDone, onCancel }: SecretProps & { preset: Sign; tied?: boolean; busy: boolean; failure: ReactNode; onFull: () => void }) {
   const [sign, setSign] = useState<Sign>(preset)
   // A folder on a token takes the new one in place of its own; a full sign-in keeps it, and the token gets its folder's account.
   const token = useSecret({ plan, step: { ...step, ...(preset === 'token' && { replace: true }) }, onDone })
@@ -148,7 +148,7 @@ export function HubClaudeStep({ plan, step, preset, busy, failure, onFull, onDon
   return (
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">
-        <SignWays sign={sign} tied onSign={setSign} />
+        <SignWays sign={sign} tied={tied} onSign={setSign} />
         {sign === 'token' && <TokenFields note={t.addAccount.sign.commandNote} value={token.value} onChange={token.setValue} error={token.error} />}
       </div>
       <DialogFailure>{sign === 'full' && failure}</DialogFailure>

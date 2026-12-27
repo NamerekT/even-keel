@@ -37,7 +37,7 @@ export function wireSignIns(ctx: SignInsContext): SignIns {
     sessions: () => link.sessions.sessions(),
     machineOf: elsewhere,
     folder,
-    goOn:async (session, restart) => {
+    goOn: async (session, restart) => {
       if (isChatName(session.task)) return ctx.projectChats.signedIn(session.task, session.sessionId, SIGN_IN_CONTINUE, restart)
       const project = ctx.configuredProject(session.task)
       if (project === undefined) throw fail('config.unknownProject', { key: session.task })

@@ -42,10 +42,11 @@ function UsageGroupBanner({ group }: { group: UsageGroup }) {
         </span>
         <span className="banner__actions">
           {/* One button names one account: of several the person picks on the accounts page. */}
-          {first !== undefined && <FixButton project={null} fix={group.notices.length === 1 ? { to: 'signIn', ...first } : { to: 'accounts' }} />}
+          {first !== undefined && <FixButton project={null} fix={group.notices.length === 1 ? { to: 'signIn', ...first } : { to: 'accounts' }} className="button button--small" />}
           <NoticeButtons
             stamps={Object.fromEntries(group.notices.map((notice) => [markOf(notice), notice.key]))}
             kind={group.tone === 'error' ? undefined : 'usage.unread'}
+            small={first !== undefined}
           />
         </span>
       </div>

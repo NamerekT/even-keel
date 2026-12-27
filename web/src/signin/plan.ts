@@ -18,8 +18,11 @@ export type Step =
   | { do: 'install' }
   /** A new account: the agent's way cards; on the hub the CLI's own sign-in on the computer is offered first. */
   | { do: 'add' }
-  /** Claude's full sign-in or long token, for an account that is there. `hubKey` — the hub's account a token is of. */
-  | { do: 'claude'; preset: Sign; folder?: string; hubKey?: string }
+  /**
+   * Claude's full sign-in or long token, for an account that is there. `hubKey` — the hub's account a token is of;
+   * `tied` — on the hub, a full sign-in stays beside the token and hands it the limits.
+   */
+  | { do: 'claude'; preset: Sign; folder?: string; hubKey?: string; tied?: true }
   /** A long token only; `replace` — in the place of the folder's own. */
   | { do: 'token'; folder?: string; hubKey?: string; replace?: true }
   /** The one way there is: it starts by itself when a button opened the window. */
@@ -81,7 +84,9 @@ function hubStep(hub: AccountEntry[], agent: Provider, target: SignTarget): Step
   if (agent === CLAUDE) {
     if (target.sign === 'full') return signStep(folder, undefined)
     if (target.sign === 'token') return { do: 'token', folder, hubKey: folder }
-    return { do: 'claude', preset: way === 'token' ? 'token' : 'full', folder, hubKey: folder }
+    // A token goes into the folder itself, over its sign-in; only the shared `~/.claude` keeps it (`tokenFolder`).
+    const tied = way === 'token' ? entry.longToken?.sameAs !== undefined : entry.global && !entry.needsLogin
+    return { do: 'claude', preset: way === 'token' ? 'token' : 'full', folder, hubKey: folder, ...(tied && { tied: true }) }
   }
   const method = renewWay(entry)
   return askedWays(agent, method) === null ? signStep(folder, method) : { do: 'choose', folder, ways: WAYS[agent].filter((each) => each.kind === 'login') }

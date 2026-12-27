@@ -336,7 +336,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
           : <MachineWays {...at} provider={provider} way={way} onWay={pickWay} {...(back !== null && { back })} onSign={(method) => void sign(undefined, method)} onAdded={done} />
       case 'claude':
         return at === undefined
-          ? <HubClaudeStep plan={plan} step={step} preset={step.preset} busy={busy} failure={hubRefused} onFull={() => void sign(step.folder, undefined)} onDone={done} onCancel={close} />
+          ? <HubClaudeStep plan={plan} step={step} preset={step.preset} tied={step.tied} busy={busy} failure={hubRefused} onFull={() => void sign(step.folder, undefined)} onDone={done} onCancel={close} />
           : <MachineClaudeSign {...at} preset={step.preset} {...(step.hubKey !== undefined ? { of: step.hubKey } : step.folder !== undefined && { folder: step.folder })} onFull={() => void sign(step.folder, undefined)} onAdded={done} />
       case 'token': {
         const of = account.accounts.find((each) => each.key === step.hubKey)
