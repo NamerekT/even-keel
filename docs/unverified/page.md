@@ -535,6 +535,12 @@ Unit tests cover the hub's choice of the place, the memory of where a message ca
 
 **What to check:** in the desktop app ask a session for a page and switch to another window for 3 minutes: the tab stands in the app. Write to the same chat from a phone and ask for another: it opens on the machine, and the answer says why. In the app press the **Show the tab** card of that one, and **Open again** on a closed tab: both stand in the app. **If it is wrong:** the tab still opens on the machine; **Open here** moves it, and the hub's log names why.
 
+## A closed tab of a file opens again, and the agent hears who closed it (BTN-2566)
+
+Unit tests cover the path carried by the card, what a press opens, the hub's memory of a tab the person closed and the machine's answer for a name opened again. Not seen with a real desktop app.
+
+**What to check:** in the desktop app (a build with this task) ask a session to show an HTML file of its folder in a tab, close the tab and press its **Show the tab** card: the file stands in the app again. Close it from the page once more and ask the session to look at it: it says the person closed the tab, not that the app is not connected. Then open it from a phone and ask again: the session sees the page. **If it is wrong:** the tab opens empty or on the machine; ask the session to open the file again.
+
 ## A remark over a page that redraws itself (BTN-2611)
 
 Tests run the page's code in a real Chromium over a row redrawn as new elements, and the window's place in a stand-in page. Not seen: the whole way in a running Even Keel, in a live tab of a machine and in one of the desktop app, and a real framework that redraws by its own rules.

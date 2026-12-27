@@ -55,6 +55,8 @@ export interface BrowserRoadDeps {
   folder(caller: Caller): string | undefined
   /** The address of a page file of the session's folder, served by this machine. */
   fileAddress(caller: Caller, file: string): Promise<string>
+  /** The same for a tab of the person: a refusal is a notice. */
+  personFile(caller: Caller, file: string): Promise<string>
   /** Whether this machine's browser has the tab. */
   has(caller: Caller, name: string): Promise<boolean>
   /** Of `files`, the page files of the session's folder that no tab of this machine's browser shows. */
@@ -97,21 +99,33 @@ export class BrowserRoad {
   }
 
   /**
-   * Opens a tab for the person in their app: a new one under a name nobody has, or `name` again after the app has quit. It
-   * is the session's from its first moment, as one opened in a browser is; an app that is away leaves it to this machine.
-   * A tab `name` that stands on this machine is moved there.
+   * Opens a tab for the person, in their app (`into`) or in this machine's browser: a new one under a name nobody has, or
+   * `name` again. It is the session's from its first moment, as one opened in a browser is; an app that is away leaves it
+   * to this machine. A tab `name` that stands on this machine is moved to the app. `file` — a page file of the session's
+   * folder instead of the address (BTN-2566).
    */
-  async openFor({ name, ...caller }: TabTarget, url: string | null, { app, taken }: IntoApp): Promise<string> {
-    if (name !== '' && !taken.includes(name) && (await this.deps.has(caller, name))) {
-      await this.move({ ...caller, name }, app)
+  async openFor({ name, ...caller }: TabTarget, url: string | null, into: IntoApp | undefined, file?: string): Promise<string> {
+    if (into !== undefined && name !== '' && !into.taken.includes(name) && (await this.deps.has(caller, name))) {
+      await this.move({ ...caller, name }, into.app)
       return name
     }
+    const address = file === undefined ? url : await this.deps.personFile(caller, file)
+    if (into === undefined) {
+      const opened = await this.deps.openFor({ ...caller, name }, address)
+      // The hub lets a named tab open here only when no app holds it: this machine answers for the name from now on.
+      if (name !== '') this.forget(caller, opened)
+      return opened
+    }
+    const { app, taken } = into
     const names = [...(this.there.get(callerKey(caller)) ?? []), ...taken]
     let free = name === '' ? NEW : name
     for (let number = 2; name === '' && (names.includes(free) || (await this.deps.has(caller, free))); number++) free = `${NEW}-${number}`
-    const answer = await this.deps.app({ app, scope: scopeOf(caller), name: free, left: { url: url ?? '', cookies: [], storage: {} }, lasts: true })
+    const answer = await this.deps.app({ app, scope: scopeOf(caller), name: free, left: { url: address ?? '', cookies: [], storage: {} }, lasts: true })
     if (answer === undefined) this.deps.log(tabLine(caller, free, 'not in the app: the hub does not answer'))
-    if (answer?.at !== 'app') return this.deps.openFor({ ...caller, name: free }, url)
+    if (answer?.at !== 'app') {
+      this.forget(caller, free)
+      return this.deps.openFor({ ...caller, name: free }, address)
+    }
     this.keep(caller, answer.tabs)
     const { notice } = answer.reply
     if (notice !== undefined) throw new NoticeError(asNotice(notice))
@@ -188,7 +202,7 @@ export class BrowserRoad {
       if (there) {
         await this.known({ ...message, params: { name: 'tab_close', arguments: { tab } } }, scope, caller, { tab })
         // Closed or not, the name is this machine's from here on.
-        this.keep(caller, [...(this.there.get(callerKey(caller)) ?? [])].filter((name) => name !== tab))
+        this.forget(caller, tab)
       }
       return noted(await this.deps.local.handle(plain, scope), here ? undefined : HERE)
     }
@@ -248,6 +262,11 @@ export class BrowserRoad {
   private keep(caller: Caller, tabs: readonly string[]): void {
     if (tabs.length === 0) this.there.delete(callerKey(caller))
     else this.there.set(callerKey(caller), new Set(tabs))
+  }
+
+  private forget(caller: Caller, tab: string): void {
+    this.keep(caller, [...(this.there.get(callerKey(caller)) ?? [])].filter((name) => name !== tab))
+    this.untold.delete(tabKey(caller, tab))
   }
 
   /** The arguments with the files of `attach` by their paths from the session's folder, and those files. */

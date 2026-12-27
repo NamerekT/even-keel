@@ -96,7 +96,7 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 | --- | --- |
 | nothing yet | the loader until the first frame |
 | `lost` | the last picture faded, "connecting again" in the foot |
-| `browser.noTab`, `browser.tabClosed`, `browser.tabCrashed` | what happened and **Open again**, with the last address |
+| `browser.noTab`, `browser.tabClosed`, `browser.tabCrashed` | what happened and **Open again**, with the last address or the tab's file; with neither, a line to ask the session (BTN-2566) |
 | `browser.noEngine` | **Install the browser**; the tab then tries every 5 s and opens by itself. A download that failed is told why |
 | `browser.machineOffline`, `browser.machineOld` and the rest | the notice with **Retry** |
 
@@ -104,7 +104,7 @@ A new tab that did not open stands in the strip all the same and says why (`take
 
 ## In the feed
 
-A call of the browser's tools carries `FeedLine.page` (`pageCallOf`, `src/sessions/page-call.ts`): what it did, the tab, the address and the kinds of its steps, never what was typed. A folded group counts the steps, "Did 8 steps in the browser", and each row says them in words. Under a group stand the cards of the pages it opened and did not close again, whether the group is folded or not; a press shows the tab.
+A call of the browser's tools carries `FeedLine.page` (`pageCallOf`, `src/sessions/page-call.ts`): what it did, the tab, the address and the kinds of its steps, never what was typed. A tab opened from a file of the session's folder carries the file's path instead of the address, which lives no longer than the tab (BTN-2566). A folded group counts the steps, "Did 8 steps in the browser", and each row says them in words. Under a group stand the cards of the pages it opened and did not close again, whether the group is folded or not; a press shows the tab.
 
 ## Seeing it
 

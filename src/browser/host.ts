@@ -164,6 +164,8 @@ export class Browsers {
   private readonly missed = new Map<string, number>()
   /** By project: when its browser was last at work, or asked to be ready. */
   private readonly usedAt = new Map<string, number>()
+  /** The tabs the person closed (`shutKey`), for their agent to hear it was them: a browser with no tab left may be gone by then. */
+  private readonly shutByPerson = new Set<string>()
   /** By project: the theme its tabs were last watched in (BTN-2441), for those nobody watches. */
   private readonly dark = new Map<string, boolean>()
   private timer: NodeJS.Timeout | undefined
@@ -267,25 +269,37 @@ export class Browsers {
    */
   async show({ name: _, ...caller }: TabTarget, file: string): Promise<string> {
     this.installed()
-    const folder = this.deps.folder(caller)
-    if (folder === undefined) throw fail('browser.noFolder', {})
-    const found = await fileInside(folder, file)
-    if (found === 'outside') throw fail('browser.fileOutside', { file })
-    if (found === 'gone') throw fail('browser.noFile', { file })
-    if (!isPageFile(found.path)) throw fail('browser.notPage', { file })
+    const path = await this.personPage(caller, file)
     try {
       return await this.inTurn(caller, SHOWN, async (owner) => {
-        const address = await this.pages.addressOf(`${caller.project}/${owner}`, found.path)
+        const address = await this.pages.addressOf(`${caller.project}/${owner}`, path)
         const tabs = tabsOf(await this.browserOf(caller.project), owner)
         const shown = tabShowing(tabs, address)
         if (shown === undefined && tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
-        const name = shown ?? nameFor(found.path, tabs)
+        const name = shown ?? nameFor(path, tabs)
         await this.openAt(caller, name, async () => address, 'the person')
         return name
       })
     } catch (error) {
       throw error instanceof BrowserRefused ? fail('browser.notOpened', { file }, { detail: error.message }) : error
     }
+  }
+
+  /** The address of a page file of the session's folder for a tab of the person (BTN-2566); throws a notice. */
+  async personAddress(caller: Caller, file: string): Promise<string> {
+    const path = await this.personPage(caller, file)
+    return this.pages.addressOf(`${caller.project}/${ownerOf(caller)}`, path)
+  }
+
+  /** The real path of a page file of the session's folder a person asks for; throws a notice. */
+  private async personPage(caller: Caller, file: string): Promise<string> {
+    const folder = this.deps.folder(caller)
+    if (folder === undefined) throw fail('browser.noFolder', {})
+    const found = await fileInside(folder, file)
+    if (found === 'outside') throw fail('browser.fileOutside', { file })
+    if (found === 'gone') throw fail('browser.noFile', { file })
+    if (!isPageFile(found.path)) throw fail('browser.notPage', { file })
+    return found.path
   }
 
   /**
@@ -443,7 +457,7 @@ export class Browsers {
     return this.turn(caller, name, async (owner) => {
       const tabs = (await this.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
-      if (tab === undefined) throw missing(name, tabs)
+      if (tab === undefined) throw missing(name, tabs, this.shutByPerson.has(shutKey(caller.project, owner, name)))
       tabs!.delete(name)
       await tab.close()
       this.say(caller, name, `closed ${why}`)
@@ -454,7 +468,7 @@ export class Browsers {
   async closeFor({ name, ...caller }: TabTarget, why = 'by the person'): Promise<void> {
     const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
     if (tabs?.has(name) !== true) return
-    tabs.closedByPerson(name)
+    this.shutByPerson.add(shutKey(caller.project, ownerOf(caller), name))
     await this.closeTab(caller, name, why).catch((error: unknown) => {
       if (tabs.has(name)) throw error
     })
@@ -659,7 +673,7 @@ export class Browsers {
     return this.turn(caller, name, async (owner) => {
       const tabs = (await this.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
-      if (tab === undefined) throw missing(name, tabs)
+      if (tab === undefined) throw missing(name, tabs, this.shutByPerson.has(shutKey(caller.project, owner, name)))
       if (tab.closed) {
         tabs!.delete(name)
         throw new BrowserRefused(`tab ${name} closed or crashed: open the address again`)
@@ -803,6 +817,7 @@ export class Browsers {
     if (opener !== undefined) tab.openedBy = opener.persons ? 'person' : 'agent'
     const tabs = tabsOf(browser, owner)
     tabs.set(name, tab)
+    this.shutByPerson.delete(shutKey(caller.project, owner, name))
     page.on('close', () => {
       if (tabs.get(name) !== tab) return
       tabs.delete(name)
@@ -917,9 +932,11 @@ function freeName(name: string, tabs: Map<string, Tab>): string {
   return free
 }
 
-function missing(name: string, tabs: OwnerTabs | undefined): BrowserRefused {
+const shutKey = (project: string, owner: string, name: string): string => `${project}/${owner}/${name}`
+
+function missing(name: string, tabs: OwnerTabs | undefined, shut: boolean): BrowserRefused {
   const others = tabs === undefined || tabs.size === 0 ? 'none is open' : `open: ${[...tabs.keys()].join(', ')}`
-  if (tabs?.wasClosedByPerson(name) === true) return new BrowserRefused(`the person closed tab ${name} (${others}): go on without it, or open its address again with tab_open if the work needs it`)
+  if (shut) return new BrowserRefused(`the person closed tab ${name} (${others}): go on without it, or open its address again with tab_open if the work needs it`)
   return new BrowserRefused(`there is no tab ${name} (${others}): open an address in it with tab_open. A tab closes after ${IDLE_MS / 60_000} minutes without a call; sign-ins are kept`)
 }
 

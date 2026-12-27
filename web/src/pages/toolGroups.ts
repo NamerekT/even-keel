@@ -147,13 +147,13 @@ export function summarize(calls: Call[]): GroupSummary {
   }
 }
 
-/** The tabs these calls opened and did not close again, each with its last address. */
-export function openedTabs(calls: readonly Call[]): { tab: string; url?: string }[] {
-  const tabs = new Map<string, { tab: string; url?: string }>()
+/** The tabs these calls opened and did not close again, each with its last address or file. */
+export function openedTabs(calls: readonly Call[]): { tab: string; url?: string; file?: string }[] {
+  const tabs = new Map<string, { tab: string; url?: string; file?: string }>()
   for (const { line: { page }, failure } of calls) {
     if (page === undefined || failure !== null) continue
     if (page.does === 'close') tabs.delete(page.tab)
-    if (page.does === 'open') tabs.set(page.tab, { tab: page.tab, ...(page.url !== undefined && { url: page.url }) })
+    if (page.does === 'open') tabs.set(page.tab, { tab: page.tab, ...(page.url !== undefined && { url: page.url }), ...(page.file !== undefined && { file: page.file }) })
   }
   return [...tabs.values()]
 }

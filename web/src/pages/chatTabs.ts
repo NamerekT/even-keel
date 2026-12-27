@@ -26,6 +26,8 @@ export interface ChatTab {
    * with its path to open it in the browser, and a file the person opened from their device, once it was sent (BTN-2382).
    */
   file?: { ref: string; path: string }
+  /** The page file the session opened its tab from (BTN-2566): the address ends with the tab, so it opens again by this path. */
+  pageFile?: string
   /** What a tab of pictures shows: one, or a folded group in its order. */
   media?: TabMedia[]
 }

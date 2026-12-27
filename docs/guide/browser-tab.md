@@ -140,7 +140,7 @@ The button in the chat's head changes between the chat and the panel. A tap pres
 The tab says what is wrong and has the button for it:
 
 - **There is no browser on the machine yet**: **Install the browser** downloads it, about 200 MB; the tab then opens by itself. If the download failed, or Linux lacks a library, the tab says so and what to do.
-- **The tab is closed** or its page crashed: **Open again** opens it where it was.
+- **The tab is closed** or its page crashed: **Open again** opens it where it was, and a page the session opened from a file opens that file again. Where there is nothing left to open, there is no button: ask the session to open the page again.
 - **The machine is offline** or runs an older version of Even Keel: bring it back or update it, then press **Retry**.
 - **The connection broke off**: the page stays as it was, faded, and the tab connects again by itself.
 - **The tab stands in the Even Keel app on a computer**: elsewhere only [the person of that app](desktop.md#the-sessions-tabs-in-the-app) sees it, and the app has to be up to date. If it is yours, update the app. **Close the tab** closes it there too.

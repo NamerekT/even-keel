@@ -6,7 +6,7 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { answerFailure, reach } from '../live/answer.js'
 import { watchTab } from '../live/tab.js'
 import { agentTabs, appListed } from '../desktop/agentTabs.js'
-import type { ChatTab } from './chatTabs.js'
+import { isOldAppTab, type ChatTab } from './chatTabs.js'
 import { loopbackName } from './inviteOrigin.js'
 
 /** The chat whose tabs the side panel shows. */
@@ -82,6 +82,20 @@ export function opensHere(url: string, { page, onHub }: { page: string; onHub: b
   return !local || (onHub && loopbackName(page)) ? 'yes' : 'elsewhere'
 }
 
+/**
+ * What opens a closed tab again (BTN-2566): `show` — a file of the chat, on the session's machine; `null` — nothing is left
+ * to open, and an empty page would only look broken.
+ */
+export function againOf(tab: ChatTab, url: string): { show: string } | { tab: string; url?: string; file?: string } | null {
+  // The address of a session's file lives no longer than its tab.
+  const path = tab.file?.path ?? tab.pageFile
+  if (url !== '' && !(path !== undefined && isFileSite(url))) return { tab: tab.ref, url }
+  if (tab.file !== undefined) return { show: tab.file.path }
+  if (tab.pageFile !== undefined) return { tab: tab.ref, file: tab.pageFile }
+  // A tab the person opened with `+` was empty before.
+  return tab.app === true || isOldAppTab(tab.ref) || /^tab(-\d+)?$/.test(tab.ref) ? { tab: tab.ref } : null
+}
+
 async function ask<T>(path: string, body: object): Promise<T> {
   const response = await reach(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   const answer = (await response.json().catch(() => null)) as (T & { notice?: unknown }) | null
@@ -148,7 +162,7 @@ export const keepRefusal = (session: string, name: string, why: Notice): void =>
 export const forgetRefusal = (session: string, name: string): void => void refusals.delete(refusalKey(session, name))
 
 /** Opens a tab for the person in the desktop app this page is open in, and in a browser on the session's machine; its name. */
-export async function openTab(host: Pick<TabHostState, 'session' | 'chat' | 'project'>, what: { tab?: string; url?: string }): Promise<Pick<ChatTab, 'ref' | 'app'>> {
+export async function openTab(host: Pick<TabHostState, 'session' | 'chat' | 'project'>, what: { tab?: string; url?: string; file?: string }): Promise<Pick<ChatTab, 'ref' | 'app'>> {
   const app = host.project === undefined ? null : agentTabs()
   if (app === null) return { ref: await tabWays.open(host.session, what) }
   const ref = await tabWays.open(host.session, { ...what, app: app.id })

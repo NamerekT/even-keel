@@ -77,6 +77,8 @@ export class Apps {
   private readonly apps = new Map<string, App>()
   /** The app of each tab, by the machine and the caller, then by the tab's name. */
   private readonly tabs = new Map<string, Map<string, string>>()
+  /** The app of each tab the person closed from the page, until its agent has heard of it: by the key of `tabs` and the name. */
+  private readonly closed = new Map<string, string>()
   private readonly door = new TabDoor()
   /** What waits for a `part` from an app. */
   private readonly reads = new Map<string, (part: Part | undefined) => void>()
@@ -166,13 +168,17 @@ export class Apps {
     const tabs = this.tabs.get(key)
     if (params.name === 'tab_list') return this.list(key, machine, ask, [...new Set(tabs?.values())])
     const named = params.arguments?.tab
-    const id = tabs?.get(typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main') ?? (ask.want === 'known' ? tabs?.values().next().value : undefined)
+    const tab = typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main'
+    // A tab the person closed from the page: its app says who closed it. A new one goes where any other would.
+    const shut = params.name === 'tab_open' && ask.want !== 'known' ? undefined : this.closed.get(`${key}\0${tab}`)
+    this.closed.delete(`${key}\0${tab}`)
+    const id = tabs?.get(tab) ?? shut ?? (ask.want === 'known' ? tabs?.values().next().value : undefined)
     const fresh = id === undefined && ask.want !== 'known'
     const written = fresh ? await this.writtenFrom(caller) : undefined
     const app = id !== undefined ? this.apps.get(id) : !fresh ? undefined : written !== undefined && written.presence?.locked !== true ? written : await this.nearest(caller.project)
     const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }), app !== undefined && app === written)
     if (why !== undefined) {
-      if (params.name === 'tab_open') this.notHere(caller, typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main', why, ask.want, app)
+      if (params.name === 'tab_open') this.notHere(caller, tab, why, ask.want, app)
       return { at: 'machine', why, tabs: this.namesOf(key) }
     }
     return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files, ...(ask.here !== undefined && { here: ask.here }) })
@@ -190,12 +196,22 @@ export class Apps {
     return this.run(app, key, machine, scope, { kind: 'move', name, left, ...(lasts === true && { lasts }), ...(here !== undefined && { here }) })
   }
 
-  /** The person closes a tab of an app from elsewhere; `false` — it stands in none. */
+  /** The person closes a tab of an app from the page: its name is free at once; `false` — it stands in none. */
   closeFor(machine: string, { name, ...caller }: TabTarget): boolean {
-    const app = this.tabs.get(`${machine}\0${callerKey(caller)}`)?.get(name)
-    if (app === undefined) return false
+    const key = `${machine}\0${callerKey(caller)}`
+    const tabs = this.tabs.get(key)
+    const app = tabs?.get(name)
+    if (tabs === undefined || app === undefined) return false
     this.say(this.apps.get(app), { kind: 'close', machine, scope: scopeOf(caller), name })
+    tabs.delete(name)
+    if (tabs.size === 0) this.tabs.delete(key)
+    this.closed.set(`${key}\0${name}`, app)
     return true
+  }
+
+  /** The person opens the name anew on the machine: whatever closed under it before is no news. */
+  reopened(machine: string, { name, ...caller }: TabTarget): void {
+    this.closed.delete(`${machine}\0${callerKey(caller)}\0${name}`)
   }
 
   /** Whether the app is connected, and of this device. */

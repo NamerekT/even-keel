@@ -76,6 +76,8 @@ export const liveTabEn = {
   closed: 'This tab is closed.',
   crashed: 'The page in this tab crashed.',
   openAgain: 'Open again',
+  /** A closed tab with no address and no file left to open (BTN-2566). */
+  askSession: 'Ask the session to open the page again.',
   /** A session's tab in the desktop app (BTN-2365). */
   here: 'Open here',
   hereTip: 'Open here, in the app: the page moves off the machine of the session and loads anew. What you typed on it is lost, the sign-in of the site comes along.',

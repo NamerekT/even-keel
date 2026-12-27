@@ -354,8 +354,8 @@ export interface MachineBrowser {
   actDownload(project: string, chat: string, id: string, act: DownloadAct): Promise<void>
   /** Opens a page file of the session's folder in a tab of the session (BTN-2211), whatever `tab.name` says; the tab's name. */
   show(tab: TabTarget, file: string): Promise<string>
-  /** Opens a tab for the person (BTN-2221), an empty one without `url`; an empty `tab.name` — a new one; `into` — in their desktop app. The tab's name. */
-  openTab(tab: TabTarget, url: string | null, into?: IntoApp): Promise<string>
+  /** Opens a tab for the person (BTN-2221), an empty one without `url`; an empty `tab.name` — a new one; `into` — in their desktop app; `file` — a page file of the session's folder instead of `url` (BTN-2566). The tab's name. */
+  openTab(tab: TabTarget, url: string | null, into?: IntoApp | null, file?: string): Promise<string>
   /** Closes a tab for the person (BTN-2390); one that is gone already is no failure. */
   closeTab(tab: TabTarget): Promise<void>
   /** Brings the browser itself to the machine, in the background: `openTab` says how it goes. */

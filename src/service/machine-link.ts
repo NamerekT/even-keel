@@ -894,14 +894,18 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       const { machine, tab } = await sessionPlace(tabs, sessionId, '')
       return (await browserOf(machine)).show(tab, file)
     },
-    openTab: async (sessionId, name, url, into) => {
+    openTab: async (sessionId, name, url, into, file) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)
       if (into !== undefined && apps.has(into.app, into.device)) {
         if (apps.holdsBeside(into.app, machine, tab)) throw fail('browser.inApp', { name })
-        return (await browserOf(machine)).openTab(tab, url, { app: into.app, taken: apps.names(machine, tab) })
+        const [browser, there] = [await browserOf(machine), { app: into.app, taken: apps.names(machine, tab) }]
+        return file === undefined ? browser.openTab(tab, url, there) : browser.openTab(tab, url, there, file)
       }
       if (tabs.inApp(machine, tab)) throw fail('browser.inApp', { name })
-      return (await browserOf(machine)).openTab(tab, url)
+      apps.reopened(machine, tab)
+      const browser = await browserOf(machine)
+      // A `null` in place of the app: the arguments cross the link as JSON.
+      return file === undefined ? browser.openTab(tab, url) : browser.openTab(tab, url, null, file)
     },
     closeTab: async (sessionId, name) => {
       const { machine, tab } = await sessionPlace(tabs, sessionId, name)

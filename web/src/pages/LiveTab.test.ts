@@ -172,6 +172,56 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     expect(open).toHaveBeenCalledWith('s-1', { tab: 'main', url: 'http://localhost:4761/cart' })
   })
 
+  describe('a closed tab the session opened from a file (BTN-2566)', () => {
+    const AT: TabHostState = { ...HOST, project: 'p-1' }
+    const FILE_URL = `http://${'0f'.repeat(16)}.localhost:4000/a.html`
+    const CARD: ChatTab = { kind: 'page', ref: 'main', title: 'main', pageFile: 'out/a.html' }
+    const settled = async () => {
+      for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    }
+
+    it('opens the file again under its name, on the machine of the session', async () => {
+      delete window.evenKeelApp
+      await show({ ...CARD, url: FILE_URL }, AT)
+      await over(notice('browser.noTab', { name: 'main' }))
+      await press('Open again')
+      expect(open.mock.calls).toEqual([['s-1', { tab: 'main', file: 'out/a.html' }]])
+    })
+
+    it('opens it in the app the person pressed in, from the card and from the closed tab', async () => {
+      await show(CARD, AT)
+      await does(() => askHere('s-1', 'main'))
+      await settled()
+      expect(open.mock.calls).toEqual([['s-1', { tab: 'main', file: 'out/a.html', app: 'app-1' }]])
+      await does(() => tell.list([ID]))
+      await does(() => tell.news(ID, page({ url: FILE_URL })))
+      await does(() => tell.news(ID, { kind: 'gone', why: 'closed' }))
+      open.mockClear()
+      await press('Open again')
+      await settled()
+      expect(open.mock.calls).toEqual([['s-1', { tab: 'main', file: 'out/a.html', app: 'app-1' }]])
+    })
+
+    it('makes no empty tab when nothing is left to open, and says to ask the session', async () => {
+      await show({ kind: 'page', ref: 'main', title: 'main' }, AT)
+      await over(notice('browser.noTab', { name: 'main' }))
+      expect(host.textContent).toContain('This tab is closed.')
+      expect(host.textContent).toContain('Ask the session to open the page again.')
+      expect(button('Open again')).toBeUndefined()
+      await does(() => askHere('s-1', 'main'))
+      await settled()
+      expect(open).not.toHaveBeenCalled()
+    })
+
+    it('opens an empty tab of the person again all the same', async () => {
+      delete window.evenKeelApp
+      await show({ kind: 'page', ref: 'tab-2', title: 'New tab' }, AT)
+      await over(notice('browser.noTab', { name: 'tab-2' }))
+      await press('Open again')
+      expect(open.mock.calls).toEqual([['s-1', { tab: 'tab-2' }]])
+    })
+  })
+
   it('moves a tab of the machine here, and says why it did not', async () => {
     await show()
     await live()
