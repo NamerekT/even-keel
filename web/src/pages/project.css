@@ -455,19 +455,14 @@
   outline-offset: -2px;
 }
 
-/* A pressable button beside the primary one is the quiet button of the other screens, a ring of its colour drawn inside
-   the segment; a greyed one has no ring and is dimmed whole, its icon too, so the two differ at a glance (BTN-1312). */
-.project__buttons > .seg-button {
-  position: relative;
+/* A pressable button that is not the primary one is a segment tinted with the accent; a greyed one has no tint and is
+   dimmed whole, its icon too, so the two differ at a glance (BTN-1312). */
+.project__buttons > .seg-button:not(.seg-button--primary, :disabled) {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
 }
 
-.project__buttons > .seg-button:not(.seg-button--primary, :disabled)::before {
-  content: '';
-  position: absolute;
-  inset: var(--space-4);
-  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
-  border-radius: var(--radius-small);
-  pointer-events: none;
+.project__buttons > .seg-button:not(.seg-button--primary, :disabled):hover {
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface));
 }
 
 .seg-button:disabled {
