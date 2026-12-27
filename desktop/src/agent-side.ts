@@ -28,6 +28,8 @@ export interface AgentSideDeps {
   /** What we draw in the site is shown, or not: resolves once it is drawn so. */
   layer(on: boolean): Promise<unknown>
   close(): void
+  /** The person is not the last to drive the page any more. */
+  handedOver(): void
 }
 
 /** The agent's hands in a tab of the app (`docs/browser/app.md`), and the person's told to the agent. */
@@ -112,7 +114,9 @@ export class AgentSide {
     if (this.seen) tab.watchers++
     tab.asks = (type, message) => this.ask(type, message)
     this.ends.push(tab.drive.onChange(() => {
-      if (tab.drive.driver !== null) this.mine = this.byPerson
+      if (tab.drive.driver === null) return
+      this.mine = this.byPerson
+      if (!this.mine) this.deps.handedOver()
     }))
     this.ends.push(tab.files.onChange(() => {
       void this.choose()

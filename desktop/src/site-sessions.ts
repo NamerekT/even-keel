@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
 import { app, dialog, session, type DownloadItem, type Session, type WebContents } from 'electron'
@@ -6,6 +6,7 @@ import type { Addresses } from '../../src/browser/addresses.js'
 import { LocalProxy, MACHINE_HEADER, machineHeader } from '../../src/browser/local-proxy.js'
 import { appAddresses, isLed, type AgentPlace } from './agent-tabs.js'
 import { CAPTURE_ADDRESS } from './capture-room.js'
+import { listLayer } from './list-layer.js'
 import { bringOld, dropBrought, isOldStore } from './old-stores.js'
 import { siteOf } from './rules.js'
 import { siteKey, SitePermissions, thingsAsked, type SiteQuestion } from './site-permissions.js'
@@ -102,6 +103,7 @@ export class SiteSessions {
   private guard(made: Session, project: string, proxy: LocalProxy): void {
     made.setUserAgent(siteAgent(this.deps.agent()))
     made.registerPreloadScript({ type: 'frame', filePath: join(import.meta.dirname, 'site.cjs') })
+    made.registerPreloadScript({ type: 'frame', filePath: listPreload() })
     made.setPermissionRequestHandler((contents, permission, answer, details) => {
       // Our own capture of the tab (`capture-room.ts`), not a thing the site asks for.
       if (permission === 'display-capture' && 'securityOrigin' in details && details.securityOrigin === CAPTURE_ADDRESS) return answer(true)
@@ -156,6 +158,13 @@ export class SiteSessions {
 }
 
 const partitions = (): string => join(app.getPath('userData'), 'Partitions')
+
+/** A preload is a file: this one is made of the browser's own code, so it is written and not built. */
+function listPreload(): string {
+  const file = join(app.getPath('userData'), 'site-list.cjs')
+  writeFileSync(file, listLayer())
+  return file
+}
 
 function storesOnDisk(): string[] {
   try {

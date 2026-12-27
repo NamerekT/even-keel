@@ -10,6 +10,7 @@ import { glideMs } from '../../src/browser/live.js'
 import type { AppTabMark, AppTabNews, AppTabNotice } from '../../web/src/desktop/bridge.js'
 import { AgentSide } from './agent-side.js'
 import type { AgentTab } from './agent-tabs.js'
+import { LIST_ASK, LIST_CLOSE } from './list-layer.js'
 import { drawLayer, showLayer } from './mark-layer.js'
 import { park, type Parked } from './parked.js'
 import { cssCursor, markAt, siteKeys } from './tab-rules.js'
@@ -70,6 +71,8 @@ export class SiteTab {
   private pressed: string | null = null
   private said = ''
   private following: NodeJS.Timeout | undefined
+  /** The site's window is taken away (`silence`). */
+  private silenced = false
   private ended = false
   private emptied = false
   /** Who waits for the person to look at it (`inSight`). */
@@ -101,6 +104,7 @@ export class SiteTab {
       },
       layer: (on) => (this.layered ? this.evaluate(showLayer(on)) : Promise.resolve()),
       close: () => deps.close(),
+      handedOver: () => this.closeLists(),
     })
     this.park()
   }
@@ -322,7 +326,14 @@ export class SiteTab {
     // On a Mac "copy" and "paste" are keys of the menu.
     contents.setIgnoreMenuShortcuts(process.platform !== 'darwin')
     contents.setWindowOpenHandler((details) => deps.opens(details))
+    contents.ipc.handle(LIST_ASK, (_event, on: unknown) => {
+      this.silence(on === true)
+      // The agent's typing opens no list: it would cover what the agent presses next.
+      return this.agent.last === 'person'
+    })
     const moved = () => {
+      // A page that has gone says nothing of the field it left.
+      this.silence(false)
       this.changed()
       this.places.moved()
       this.redraw()
@@ -347,6 +358,8 @@ export class SiteTab {
     contents.on('leave-html-full-screen', () => deps.fullScreen(false))
     contents.on('context-menu', (_event, params) => deps.menu(params))
     contents.on('before-mouse-event', (event, mouse) => {
+      // Heard before the site: a frame taken away with its field said nothing, and the field pressed now says so anew.
+      if (mouse.type === 'mouseDown') this.silence(false)
       if (!this.agent.ownMouse(mouse) && this.markTakes(mouse)) event.preventDefault()
     })
     contents.on('before-input-event', (event, key) => {
@@ -363,6 +376,24 @@ export class SiteTab {
     })
     contents.on('render-process-gone', () => this.lose('crashed'))
     contents.on('destroyed', () => this.lose('closed'))
+  }
+
+  /**
+   * Electron puts a field's suggestions into the window that owns the site as if the site began at its corner, and with
+   * no owner puts them nowhere: the frames draw their own then (`list-layer.ts`). Without an owner the site gets no full
+   * screen and no system dialog, so it has one back as soon as the field is left. A view moved to a window gets it anew.
+   */
+  private silence(on: boolean): void {
+    if (this.isClosed || (!on && !this.silenced)) return
+    this.silenced = on
+    // Not in Electron's types.
+    const owned = this.contents as unknown as { _setOwnerWindow(window: BaseWindow | null): void }
+    owned._setOwnerWindow(on ? null : (this.parked?.window ?? this.window))
+  }
+
+  private closeLists(): void {
+    if (this.isClosed) return
+    for (const frame of this.contents.mainFrame.framesInSubtree) frame.send(LIST_CLOSE)
   }
 
   /** The developer tools in a window of their own: docked they would take the view's room, which the hub's page rules. */

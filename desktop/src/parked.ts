@@ -9,6 +9,8 @@ interface Size {
 }
 
 export interface Parked {
+  /** The window that holds the view. */
+  window: BaseWindow
   resize(size: Size): void
   end(): void
 }
@@ -26,6 +28,7 @@ export function park(view: WebContentsView, { width, height }: Size): Parked {
   // A system may bring a new window onto a screen.
   window.setPosition(AWAY, AWAY)
   return {
+    window,
     resize: ({ width, height }) => {
       if (window.isDestroyed()) return
       window.setBounds({ x: AWAY, y: AWAY, width, height })

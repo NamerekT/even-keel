@@ -76,7 +76,7 @@ export const FOCUSED = `(() => {
 })()`
 
 /** The types of a field whose `<datalist>` is suggestions for what is typed, not marks in a window of its own. */
-const SUGGESTED = '/^(text|search|url|tel|email|number)$/'
+export const SUGGESTED = '/^(text|search|url|tel|email|number)$/'
 
 /**
  * The focused field of a frame while the browser shows its list, calendar or palette outside the page; one the page draws

@@ -1,11 +1,12 @@
 # The app's tabs
 
-In the desktop app a tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars and file choices are the system's. The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
+In the desktop app a tab in the chat's side panel is a real browser view and not a picture of one (BTN-2364): the site gets the mouse and the keyboard of the computer, and its lists, calendars and file choices are the system's, all but [the suggestions of a field](#a-fields-suggestions). The tab as the page shows it is in [`live-tab.md`](../web/session-panel/live-tab.md#a-tab-of-the-desktop-app), the app around it in [`desktop.md`](../desktop.md).
 
 - [Whose tab it is](#whose-tab-it-is)
 - [The parts](#the-parts)
 - [Over the tab and under it](#over-the-tab-and-under-it)
 - [The mouse and the keyboard](#the-mouse-and-the-keyboard)
+- [A field's suggestions](#a-fields-suggestions)
 - [The marks](#the-marks)
 - [What a site may do](#what-a-site-may-do)
 - [The person's downloads](#the-persons-downloads)
@@ -35,6 +36,7 @@ Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `site.cts` | the preload of every page and frame of a site: the answers about passkeys |
 | `mark-layer.ts` | what draws the marks inside the site |
+| `list-layer.ts` | what draws [the suggestions of a field](#a-fields-suggestions) inside the site |
 | `downloads.ts`, `downloads-here.ts` | [the person's downloads](#the-persons-downloads) |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
 | `agent-*.ts`, `parked.ts`, `presence.ts` and others | the sessions' tabs: [`browser/app.md`](../browser/app.md#what-stands-where) |
@@ -65,6 +67,16 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **The wheel** over the hole is caught by the page and sent as an input: Electron gives no wheel to intercept.
 - **Keys** are all the site's but the ones of `siteKeys`: Shift+Escape back to the panel, reload, back and forward, the developer tools. The app's menu shortcuts are off in a site, except on a Mac, where copy and paste are among them.
 - **The focus** goes to the site with a press and after a typed address, and comes back to who had it with the window.
+
+## A field's suggestions
+
+The list of a field with a `<datalist>` is the one thing of a site the app draws itself (BTN-2634). Electron puts its own at the field's place in the site but into the window that owns the site, and adds where the site stands only for a `<webview>` (`electron_autofill_driver.cc`): in a view it came out as far from the field as the tab is from the window's corner. `<select>`, a date and a color are Chromium's own and stand right.
+
+- **Electron's list is silenced by taking the owner window away** (`contents._setOwnerWindow(null)`, not in Electron's types): with no owner it draws nothing. `list-layer.ts`, a preload of every frame written to `userData/site-list.cjs`, says `site:list` when such a field gets the focus or a key, and again when it is left. `SiteTab` takes the window away and gives it back, at a press and at a navigation too: a frame removed with its field says nothing.
+- **Without an owner the site gets no full screen and no system dialog**, so nothing may keep it away longer than the field has the focus.
+- **The list** follows the watched tab's rules (`OFFERS`, `PICK` of `src/browser/person-page.ts`). It is a popover in a closed shadow tree, put inside the field's own dialog or popover: outside a modal dialog it would take no press. Its mouse and keys are taken on the window at capture, so the site hears only the `input` and `change` of a choice.
+- **At the agent's turn** no list opens, and an open one closes (`AgentSide`'s `handedOver`): it would cover what the agent presses next.
+- **Where it falls short**: a list in a small frame is cut by the frame's edges; a field inside a closed shadow tree and `email multiple` keep Electron's list, out of place.
 
 ## The marks
 
@@ -115,4 +127,4 @@ What the person downloads in the app lies in one folder of this computer (BTN-26
 
 ## Seeing it
 
-A tab needs a running hub with a session: `npm run desktop -- <the hub's address>`, a chat with its side panel and `+`. Over `npm run dev:fake` the app shows the made-up tab, as a browser does. `desktop/src/person-tabs.test.ts` and `agent-seen.test.ts` run the tabs in the real Electron with a script in the place of the hub, on Linux under `xvfb-run`. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).
+A tab needs a running hub with a session: `npm run desktop -- <the hub's address>`, a chat with its side panel and `+`. Over `npm run dev:fake` the app shows the made-up tab, as a browser does. `desktop/src/person-tabs.test.ts`, `agent-seen.test.ts` and `site-list.test.ts` run the tabs in the real Electron with a script in the place of the hub, on Linux under `xvfb-run`. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).

@@ -276,3 +276,15 @@ The service starts `mingw64\bin\git.exe` instead of the wrapper `cmd\git.exe` ([
 **Check:** as administrator, trace process starts for a minute while chains work (`Register-CimIndicationEvent -ClassName Win32_ProcessStartTrace`) and count `git.exe` by path: the service's own come from `mingw64\bin`.
 
 If it is wrong: a git action of the service fails where the same command in a terminal works, or the starts still come in pairs.
+
+## A field's suggestions in the app's tabs outside Windows and in the whole app (BTN-2634)
+
+The app draws the list of a field with a `<datalist>` itself, having taken the site's owner window away for the time ([how](../desktop/tabs.md#a-fields-suggestions)). It was checked on Windows, with the app's tab in a window of a script and input sent into it ([verified](../verified/platforms.md)). Assumed:
+
+- in the installed app over a real hub, a real mouse and keyboard and an input method do the same, and nothing of the tab is lost while the field has the focus and the window has another view over it;
+- on Linux and macOS taking the owner away silences Electron's list too and the site keeps drawing and taking input;
+- on macOS Cmd+C and Cmd+V, which are items of the menu there, still work in such a field.
+
+**Check:** in the app open a page with a `<datalist>` field, type by hand, choose with the mouse and with the arrows, copy and paste in the field; on macOS and Linux run `desktop/src/site-list.test.ts` as well.
+
+If it is wrong: two lists, or one out of place, or the keys of the menu do nothing in the field. Leave the field, or use "Open in your browser".
