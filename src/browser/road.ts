@@ -29,10 +29,11 @@ const MOVED = "The user moved this tab into their desktop app, on their computer
 const NOT_DONE = 'Nothing of this call was done. What is on the page now:'
 const IN_APP = "The tab is open in the user's desktop app, on their computer."
 const HERE = 'The tab is open in the browser of this machine.'
+const UNHEARD = "The tab is open in the browser of this machine: Even Keel's hub does not answer."
 const WHY: Record<NotInApp, string> = {
   away: "The tab is open in the browser of this machine: the user's desktop app is not connected.",
   locked: "The tab is open in the browser of this machine: the user's computer is locked or asleep.",
-  elsewhere: HERE,
+  elsewhere: "The tab is open in the browser of this machine: the user's last message in this chat did not come from their desktop app, and they are not at it with this chat open.",
 }
 
 /** The app a tab of the person goes to, and the names of the caller's tabs the hub knows in the apps. */
@@ -98,8 +99,13 @@ export class BrowserRoad {
   /**
    * Opens a tab for the person in their app: a new one under a name nobody has, or `name` again after the app has quit. It
    * is the session's from its first moment, as one opened in a browser is; an app that is away leaves it to this machine.
+   * A tab `name` that stands on this machine is moved there.
    */
   async openFor({ name, ...caller }: TabTarget, url: string | null, { app, taken }: IntoApp): Promise<string> {
+    if (name !== '' && !taken.includes(name) && (await this.deps.has(caller, name))) {
+      await this.move({ ...caller, name }, app)
+      return name
+    }
     const names = [...(this.there.get(callerKey(caller)) ?? []), ...taken]
     let free = name === '' ? NEW : name
     for (let number = 2; name === '' && (names.includes(free) || (await this.deps.has(caller, free))); number++) free = `${NEW}-${number}`
@@ -200,7 +206,7 @@ export class BrowserRoad {
       if (here && opened) await this.deps.local.handle({ jsonrpc: '2.0', id: message.id, method: 'tools/call', params: { name: 'tab_close', arguments: { tab } } }, scope)
       return noted(await this.taken(caller, answer), there || !opened ? undefined : IN_APP)
     }
-    return noted(await this.deps.local.handle(plain, scope), here ? undefined : where === 'app' || there ? WHY[answer?.why ?? 'away'] : HERE)
+    return noted(await this.deps.local.handle(plain, scope), here ? undefined : answer === undefined ? UNHEARD : WHY[answer.why])
   }
 
   /** A call to a tab that lives in the app. */

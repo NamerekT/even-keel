@@ -1,11 +1,13 @@
 import type { IncomingMessage } from 'node:http'
+import type { Visitor } from '../guard.js'
 import { fail } from '../notice/notice.js'
+import { writerOf } from '../server-app.js'
 import type { ServerDeps } from '../server.js'
 import { numberOf, projectOf, textOf } from '../server-request.js'
 import type { ChatMessageIn, ProjectChats } from './chats.js'
 import type { ChatChoice } from './model.js'
 
-type Query = (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage) => Promise<unknown>
+type Query = (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage, visitor: Pick<Visitor, 'device'>) => Promise<unknown>
 
 /** A message carries its files whole, as an answer from the page does. */
 const MESSAGE_BYTES = 64 * 1024 * 1024
@@ -23,13 +25,23 @@ export const CHATS_QUERIES: Record<string, Query> = {
     await chats(deps).remember(projectOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined)
     return {}
   },
-  'chats/send': (deps, body) => chats(deps).send(idOf(body), messageOf(body)),
+  'chats/send': async (deps, body, _request, visitor) => {
+    const [id, message] = [idOf(body), messageOf(body)]
+    const project = await chats(deps).projectOfChat(id)
+    // Before the send: the session may ask for a tab as soon as it has the message.
+    if (project !== undefined) deps.apps?.wrote(project, id, writerOf(body), visitor.device?.id)
+    return chats(deps).send(id, message)
+  },
   'chats/packages': (deps, body) => {
     const packages = packagesOf(body.packages)
     if (packages === undefined) throw fail('request.required', { field: 'packages' })
     return chats(deps).choosePackages(idOf(body), packages)
   },
-  'chats/renew': (deps, body) => chats(deps).renew(idOf(body), messageOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
+  'chats/renew': async (deps, body, _request, visitor) => {
+    const card = await chats(deps).renew(idOf(body), messageOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined)
+    deps.apps?.wrote(card.project, card.id, writerOf(body), visitor.device?.id)
+    return card
+  },
   'chats/continue': (deps, body) => chats(deps).continueEarly(idOf(body), choiceOf(body), optionalText(body.machine, 'machine') ?? undefined),
   'chats/rename': (deps, body) => chats(deps).rename(idOf(body), textOf(body.name ?? '', 'name')),
   'chats/read': async (deps, body) => {

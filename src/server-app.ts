@@ -32,6 +32,8 @@ export const APP_BODY_LIMITS: Record<string, number> = { [APP_SAY]: MAX_SAID_BYT
 export interface AppRoutes {
   /** The app's line is up; what its end calls. `live` — the app shows its tabs elsewhere; one of an earlier version cannot. */
   join(app: string, device: string | undefined, line: AppLine, live: boolean): () => void
+  /** The person wrote to the chat, from the app `app` or, without one, from elsewhere (`Apps.wrote`). */
+  wrote(project: string, chat: string, app?: string, device?: string): void
   /** `false` — no such app of this device: it is to open its line anew. */
   take(app: string, device: string | undefined, up: AppUp): boolean
   /** The person takes a session's tab into their app; whose it is, as the app names it. Throws why it stays. */
@@ -59,6 +61,9 @@ function upOf(body: Record<string, unknown>): AppUp {
   if (!whole) throw fail('request.required', { field: 'kind' })
   return body as unknown as AppUp
 }
+
+/** The app a message of the page came from, as its body names it. */
+export const writerOf = (body: Record<string, unknown>): string | undefined => (typeof body.app === 'string' && body.app !== '' ? body.app : undefined)
 
 /** The desktop app's end of the hub: `false` — the request is not for it. */
 export async function appRoute(

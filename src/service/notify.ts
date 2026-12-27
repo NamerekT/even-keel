@@ -36,7 +36,10 @@ export async function wireNotify(ctx: NotifyContext) {
   const input = (): ClassifyInput => ({ sessions: seen?.sessions ?? [], fixes: seen?.fixes ?? {}, account: seen?.account ?? { accounts: [] } as unknown as ClassifyInput['account'] })
   const actions = new NotifyActions(issued, {
     input,
-    answer: ({ project, task, sessionId, ask, answers, text, files, renew }) => ctx.answerSession(project, task, sessionId, ask, { from: 'page', answers, text, files }, renew),
+    answer: ({ project, task, sessionId, ask, answers, text, files, renew }) => {
+      ctx.machineLink.apps.wrote(project, task)
+      return ctx.answerSession(project, task, sessionId, ask, { from: 'page', answers, text, files }, renew)
+    },
     switchTo: async (account) => ctx.machineLink.services.account.switchTo(account),
     event: (draft) => ctx.eventLog.add(draft),
     save: (list) => ctx.writes.add('the notification actions', setStateValue(ctx.db, 'notify.actions', list)),

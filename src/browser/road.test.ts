@@ -76,7 +76,7 @@ describe('BrowserRoad', () => {
     expect(local).toEqual([])
 
     answers.push({ at: 'machine', why: 'elsewhere', tabs: ['main'] })
-    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two' }))).toBe('The tab is open in the browser of this machine.\nhere: tab_open two')
+    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two' }))).toMatch(/^The tab is open in the browser of this machine: .*\nhere: tab_open two$/)
     // The first tab is still known to be in the app.
     answers.push(inApp('changed'))
     expect(await said(call('tab_act', { steps: [{ do: 'back' }] }))).toBe('changed')
@@ -87,7 +87,7 @@ describe('BrowserRoad', () => {
     expect(asked).toEqual([])
     expect(local[0]!.arguments).toEqual({ url: 'http://a.test' })
     answers.push(undefined)
-    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two', where: 'app' }))).toMatch(/^The tab is open in the browser of this machine: the user's desktop app is not connected/)
+    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two', where: 'app' }))).toMatch(/^The tab is open in the browser of this machine: Even Keel's hub does not answer/)
     expect(await said(call('tab_open', { url: 'http://a.test', where: 'moon' }))).toBe('where is app or machine')
   })
 
@@ -98,6 +98,13 @@ describe('BrowserRoad', () => {
       'tab: p1 ABC-1 main: call tab_open where=machine, N ms: ok',
       'tab: p1 ABC-1 two: call tab_open where=moon, N ms: failed: where is app or machine',
     ])
+  })
+
+  it('says why a new tab is on this machine when nobody asked for the app (BTN-2572)', async () => {
+    answers.push({ at: 'machine', why: 'elsewhere', tabs: [] }, { at: 'machine', why: 'away', tabs: [] }, undefined)
+    expect(await said(call('tab_open', { url: 'http://a.test' }))).toMatch(/^The tab is open in the browser of this machine: the user's last message in this chat did not come from their desktop app/)
+    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two' }))).toMatch(/^The tab is open in the browser of this machine: the user's desktop app is not connected/)
+    expect(await said(call('tab_open', { url: 'http://a.test', tab: 'three' }))).toMatch(/^The tab is open in the browser of this machine: Even Keel's hub does not answer/)
   })
 
   it('says why the app the agent wanted has no tab', async () => {
@@ -207,6 +214,14 @@ describe('BrowserRoad', () => {
       answers.push({ at: 'machine', why: 'away', tabs: [] })
       expect(await open('', null, ['tab'])).toBe('tab-2')
       expect(here).toEqual(new Set(['tab-2']))
+    })
+
+    it('takes a tab that stands on this machine with what it holds (BTN-2572)', async () => {
+      here.add('main')
+      answers.push(inApp('', ['main']))
+      expect(await open('main')).toBe('main')
+      expect(asked).toEqual([{ app: 'app-1', scope: SCOPE, name: 'main', left: LEFT }])
+      expect(here).toEqual(new Set())
     })
 
     it('says why the app did not open it', async () => {

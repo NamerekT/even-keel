@@ -6,6 +6,12 @@ import type { AgentTabs } from './bridge.js'
 /** The tabs of the sessions in the desktop app this page is open in (`docs/browser/app.md`); `null` — a browser, or an app older than them. */
 export const agentTabs = (): AgentTabs | null => appThat('agentTabs', window.evenKeelApp)?.agentTabs ?? null
 
+/** What a person's message carries from a page in the desktop app: a tab the session asks for opens there then. */
+export function fromApp(): { app?: string } {
+  const app = agentTabs()?.id
+  return app === undefined ? {} : { app }
+}
+
 /** The chat as the app and the hub name it, from the key of its panel (`TabHostState.chat`); `null` — it can have no such tab. */
 export function appChat({ chat, project }: { chat: string; project?: string }): string | null {
   const [, own] = /^chat:(.+)$/.exec(chat) ?? []

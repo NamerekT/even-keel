@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventHub, formatEvent } from './events.js'
 import { guardHosts } from './guard.js'
 import { RULE, serverFixture, STANDARD } from '../test/server.fixture.js'
@@ -439,6 +439,24 @@ describe('Even Keel HTTP server', () => {
     expect(text).toContain('event: state\ndata: {"chain":[]}\n\n')
     expect(text).toContain('event: ping\ndata: {"n":1}\n\n')
     controller.abort()
+  })
+
+  it('remembers which app a message of the page came from, none for one from elsewhere (BTN-2572)', async () => {
+    await close()
+    rmSync(publicDir, { recursive: true, force: true })
+    const wrote = vi.fn()
+    const chats = { projectOfChat: async () => 'ABC',send: async () => ({}), renew: async () => ({ project: 'ABC', id: 'c2' }) }
+    ;({ hub, publicDir, calls, base, close } = await serverFixture({ apps: { wrote } as never, chats: chats as never }))
+    const post = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const answer = { project: 'ABC', task: 'ABC-1', sessionId: '0a1b2c3d', ask: null, answers: {}, text: 'Show it' }
+    const choice = { account: 'main', text: 'Show it' }
+
+    await post('/api/session/answer', { ...answer, app: 'app-1' })
+    await post('/api/session/answer', answer)
+    await post('/api/chats/send', { id: 'c1', text: 'Show it', app: 'app-1' })
+    await post('/api/chats/renew', { id: 'c1', ...choice, app: 'app-1' })
+
+    expect(wrote.mock.calls).toEqual([['ABC', 'ABC-1', 'app-1', undefined], ['ABC', 'ABC-1', undefined, undefined], ['ABC', 'c1', 'app-1', undefined], ['ABC', 'c2', 'app-1', undefined]])
   })
 
   it('joins the stream of a desktop app to its pushes and leaves with it, an odd id gets the plain stream (BTN-2363)', async () => {

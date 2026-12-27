@@ -123,7 +123,8 @@ A site there cannot show notifications or share your screen. If you need that, o
 
 A tab the session opens can stand in the app too, so that you and the session work in one real page. The session may run on another computer: `localhost` in the tab is still that computer, so you see the site it works on.
 
-- **A new tab opens in the app by itself** while you are at it: the session's chat is open, the app's window is in front, and you touched the mouse or the keyboard in the last two minutes. Otherwise it opens on the session's machine, as in a browser. You can also tell the session where to open a page.
+- **A new tab opens in the app by itself** if your last message in the session's chat was written in the app, however long ago, or while you are at it: the chat is open, the app's window is in front, and you touched the mouse or the keyboard in the last two minutes. Otherwise, and while the computer is locked or asleep, it opens on the session's machine, as in a browser. You can also tell the session where to open a page.
+- **Open again** and a page's **Show the tab** card, pressed in the app, bring the tab into the app.
 - **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
 - **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
 - **A file the page gave** goes to the session and shows in a row under the page. Press it to save it on your computer too; the row goes away with the tab. A file you download yourself in a tab you opened with **+** is saved on your computer as usual, and the session does not get it.

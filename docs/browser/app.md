@@ -21,12 +21,15 @@ A tab of a session may stand in the person's desktop app instead of the headless
 
 | `where` | In the app when |
 | --- | --- |
-| nothing | an app is connected, its computer is awake and unlocked, its window is in front, the mouse or the keyboard was touched in the last 2 minutes (`HERE_MS`), and the session's chat is open in it |
+| nothing | an app is connected, its computer awake and unlocked, and either the person's last message in this chat came from it, or they are at it: its window in front, the mouse or the keyboard touched in the last 2 minutes (`HERE_MS`), the session's chat open in it |
 | `app` | an app is connected, its computer awake and unlocked |
 | `machine` | never |
 
+- **Where the person wrote from** (BTN-2572, `Apps.wrote`): a page in the app sends its app's id with an answer and a chat message. It has no term: a message from a browser, a phone, a notification or a tracker forgets it. The id is checked when used, by the device that signed in and its right to the project. The hub keeps it in memory, so after a restart only "they are at it" counts.
+- **A press of the person in the app** (**Open again**, a page's **Show the tab** card) opens the tab there, whoever opened it before; one that stands on the machine moves as by [Open here](#open-here). A tab of a file, and any press in a browser or on a phone, opens on the machine.
+
 - **The other tools go where the tab of that name lives.** `tab_list` names the tabs of both places, and a call to a tab the machine knows nothing of asks the hub: the person may have opened it in the app a moment ago. `tab_grid` always works on the machine.
-- **Two computers with the app**: the one whose person touched the mouse or the keyboard last, a locked one after the others (`Apps.nearest`). An app counts only if the person of its device may work in the project.
+- **Two computers with the app**: the one the person wrote from, else the one whose person touched the mouse or the keyboard last, a locked one after the others (`Apps.nearest`). An app counts only if the person of its device may work in the project.
 - **Presence** (`desktop/src/presence.ts`): the app tells the hub of what changes the answer, and once a minute while the person is there. The page tells the app which chats are open (`useOpenChat`). Lock and sleep come from Electron's `powerMonitor`; the lock events exist on Windows and macOS only.
 
 ## The way of a call

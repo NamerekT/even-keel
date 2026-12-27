@@ -81,13 +81,70 @@ describe('Apps', () => {
     expect(await placeOf(askOf('tab_open', { url: 'http://localhost' }, { want }))).toBe(place)
   })
 
+  describe('the app the person last wrote the chat from (BTN-2572)', () => {
+    const AWAY: AppPresence = { locked: false, front: false, idleMs: 600_000, chats: [] }
+    const wrote = (app: string | undefined, device = app, chat = 'ABC-1') => apps.wrote('p1', chat, app, device)
+    const open = () => placeOf(askOf('tab_open', { url: 'http://a.test' }))
+
+    it.each([
+      ['the window is behind and the computer idle', AWAY, 'app'],
+      ['the computer is locked', { ...AWAY, locked: true }, 'locked'],
+    ] as const)('takes the tab while %s', async (_, presence, place) => {
+      appOf('a', { presence: { ...presence, chats: [] } })
+      wrote('a')
+      expect(await open()).toBe(place)
+    })
+
+    it('is forgotten with a message from elsewhere, after which the person at the chat decides', async () => {
+      appOf('a', { presence: AWAY })
+      wrote('a')
+      wrote(undefined)
+      expect(await open()).toBe('elsewhere')
+      apps.take('a', 'a', { kind: 'presence', ...HERE })
+      expect(await open()).toBe('app')
+    })
+
+    it('is of one chat, of the device that signed in, and of a project its person may work in', async () => {
+      appOf('a', { presence: AWAY })
+      wrote('a', 'a', 'ABC-2')
+      expect(await open()).toBe('elsewhere')
+      wrote('a', 'thief')
+      expect(await open()).toBe('elsewhere')
+      appOf('c', { device: 'guest', presence: AWAY })
+      wrote('c', 'guest')
+      expect(await open()).toBe('elsewhere')
+    })
+
+    it('comes before the app the person was at last, until it is gone or locked', async () => {
+      const first = appOf('a', { presence: AWAY })
+      const second = appOf('b')
+      wrote('a')
+      await apps.call('m1', askOf('tab_open'))
+      expect([first.calls().length, second.calls().length]).toEqual([1, 0])
+      apps.take('a', 'a', { kind: 'presence', ...AWAY, locked: true })
+      await apps.call('m1', askOf('tab_open', { tab: 'two' }))
+      expect(second.calls()).toHaveLength(1)
+      apps.take('a', 'a', { kind: 'presence', ...AWAY })
+      first.leave()
+      await apps.call('m1', askOf('tab_open', { tab: 'three' }))
+      expect(second.calls()).toHaveLength(2)
+    })
+
+    it('is named in the log of a tab that did not go there', async () => {
+      appOf('a', { presence: { ...AWAY, locked: true } })
+      wrote('a')
+      await open()
+      expect(log.at(-1)).toMatch(/^tab: p1 ABC-1 main: not in the app: locked \(asked any; last message from it, /)
+    })
+  })
+
   it('says in the log why a new tab is not in the app, with what it knew of the person (BTN-2573)', async () => {
     await apps.call('m1', askOf('tab_open', { url: 'http://a.test' }))
     appOf('a', { presence: { locked: false, front: false, idleMs: 340_000, chats: [] } })
     await apps.call('m1', askOf('tab_open', { url: 'http://a.test', tab: 'two' }))
     expect(log.filter((line) => line.startsWith('tab: '))).toEqual([
       'tab: p1 ABC-1 main: not in the app: away (asked any; no app of this person is connected)',
-      'tab: p1 ABC-1 two: not in the app: elsewhere (asked any; app window behind, 340 s without mouse or keyboard, chat not open, computer unlocked)',
+      'tab: p1 ABC-1 two: not in the app: elsewhere (asked any; last message from no app, app window behind, 340 s without mouse or keyboard, chat not open, computer unlocked)',
     ])
   })
 

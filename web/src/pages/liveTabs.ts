@@ -1,5 +1,5 @@
 /** What a live tab of the browser is on the page beside its picture: its name, its address, its opening (BTN-2221, `docs/browser/live.md`). */
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import type { PageState } from '../../../src/browser/live.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -104,6 +104,34 @@ export const tabWays = {
   install: (session: string): Promise<unknown> => ask('/api/tab/engine', { session }),
   /** Has the browser of the session's project started ahead of a file, where its machine has one (BTN-2476). */
   warm: (session: string): Promise<unknown> => ask('/api/tab/warm', { session }),
+}
+
+/** The tabs whose card the person has pressed, until each has come to the app. */
+const asked = new Set<string>()
+const askers = new Set<() => void>()
+
+const askKey = (session: string, name: string) => `${session} ${name}`
+
+function setAsked(key: string, on: boolean): void {
+  if (on === asked.has(key)) return
+  if (on) asked.add(key)
+  else asked.delete(key)
+  for (const each of [...askers]) each()
+}
+
+/** The person wants the tab before them: in the desktop app the page is open in, it comes there. */
+export const askHere = (session: string, name: string): void => setAsked(askKey(session, name), true)
+
+export const answerAsk = (session: string, name: string): void => setAsked(askKey(session, name), false)
+
+export function useAsked(session: string, name: string): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      askers.add(changed)
+      return () => void askers.delete(changed)
+    },
+    () => asked.has(askKey(session, name)),
+  )
 }
 
 /** Why a tab did not open, by its name, until the tab on the page shows it. */

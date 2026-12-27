@@ -80,8 +80,17 @@ export class Apps {
   private readonly door = new TabDoor()
   /** What waits for a `part` from an app. */
   private readonly reads = new Map<string, (part: Part | undefined) => void>()
+  /** The app the person's last message in a chat came from, by the caller. */
+  private readonly writers = new Map<string, { id: string; device: string | undefined }>()
 
   constructor(private readonly deps: AppsDeps) {}
+
+  /** The person wrote to the chat: from the app `app`, or, without one, from elsewhere. The id is the page's word, checked when used. */
+  wrote(project: string, chat: string, app?: string, device?: string): void {
+    const key = callerKey({ project, task: chat })
+    if (app === undefined) this.writers.delete(key)
+    else this.writers.set(key, { id: app, device })
+  }
 
   /** The app's line is up; what its end calls. */
   join(id: string, device: string | undefined, line: AppLine, live = false): () => void {
@@ -158,10 +167,12 @@ export class Apps {
     if (params.name === 'tab_list') return this.list(key, machine, ask, [...new Set(tabs?.values())])
     const named = params.arguments?.tab
     const id = tabs?.get(typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main') ?? (ask.want === 'known' ? tabs?.values().next().value : undefined)
-    const app = id === undefined && ask.want !== 'known' ? await this.nearest(caller.project) : id === undefined ? undefined : this.apps.get(id)
-    const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }))
+    const fresh = id === undefined && ask.want !== 'known'
+    const written = fresh ? await this.writtenFrom(caller) : undefined
+    const app = id !== undefined ? this.apps.get(id) : !fresh ? undefined : written !== undefined && written.presence?.locked !== true ? written : await this.nearest(caller.project)
+    const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }), app !== undefined && app === written)
     if (why !== undefined) {
-      if (params.name === 'tab_open') this.notHere(caller, typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main', why, ask.want, app?.presence)
+      if (params.name === 'tab_open') this.notHere(caller, typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main', why, ask.want, app)
       return { at: 'machine', why, tabs: this.namesOf(key) }
     }
     return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files, ...(ask.here !== undefined && { here: ask.here }) })
@@ -239,14 +250,24 @@ export class Apps {
   }
 
   /** Why a new tab is not in the app, with what the hub knew of the person this second. */
-  private notHere(caller: Caller, name: string, why: NotInApp, want: AppWant, presence: AppPresence | undefined): void {
+  private notHere(caller: Caller, name: string, why: NotInApp, want: AppWant, app: App | undefined): void {
+    const presence = app?.presence
+    const from = this.writers.get(callerKey(caller))?.id
     const known =
       why === 'away'
         ? 'no app of this person is connected'
         : presence === undefined
           ? 'the app has told nothing of the person'
-          : `app window ${presence.front ? 'in front' : 'behind'}, ${Math.round(presence.idleMs / 1_000)} s without mouse or keyboard, chat ${presence.chats.includes(callerKey(caller)) ? 'open' : 'not open'}, computer ${presence.locked ? 'locked' : 'unlocked'}`
+          : `last message from ${from === undefined ? 'no app' : from === app!.id ? 'it' : 'another app'}, app window ${presence.front ? 'in front' : 'behind'}, ${Math.round(presence.idleMs / 1_000)} s without mouse or keyboard, chat ${presence.chats.includes(callerKey(caller)) ? 'open' : 'not open'}, computer ${presence.locked ? 'locked' : 'unlocked'}`
     this.deps.log(tabLine(caller, name, `not in the app: ${why} (asked ${want}; ${known})`))
+  }
+
+  /** The app the person last wrote the caller's chat from, while it is connected, of the device that wrote and may work in the project. */
+  private async writtenFrom(caller: Caller): Promise<App | undefined> {
+    const from = this.writers.get(callerKey(caller))
+    const app = from === undefined ? undefined : this.apps.get(from.id)
+    if (app?.line === undefined || app.device !== from!.device) return undefined
+    return (await this.deps.may(app.device, caller.project)) ? app : undefined
   }
 
   private namesOf(key: string): string[] {

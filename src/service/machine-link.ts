@@ -901,6 +901,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     },
     apps: {
       join: (id, device, line, live) => apps.join(id, device, line, live),
+      wrote: (project, chat, app, device) => apps.wrote(project, chat, app, device),
       take: (id, device, up) => apps.take(id, device, up),
       live: (id, device) => apps.live(id, device),
       move: async (sessionId, name, app, device) => {

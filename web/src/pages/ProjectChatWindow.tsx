@@ -8,6 +8,7 @@ import { guardWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
 import type { SessionView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
+import { fromApp } from '../desktop/agentTabs.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { AgentIcon } from '../layout/accountParts.js'
@@ -243,7 +244,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
     const note = openTabNote(owner, tabOnView(files))
     const echo = parts.onSent(asking ? sentLine(ask.id, answers, '', []) : sentLine(ask?.id ?? null, answers, note.line(message), outgoing), asking ? [] : outgoing, midTurn, decisionOf(ask, answers))
     if (ask !== null) setPending(ask.id)
-    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId }), mailing, asking, note.line)
+    const ok = await send(async (message, sendId) => deliver('chats/send', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), sendId, ...fromApp() }), mailing, asking, note.line)
     if (ok) {
       note.told()
       echo.taken()
@@ -266,7 +267,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const goOn = async () => {
     const shown = chat.unsent === true && chat.last?.from === 'user' ? guardWords(chat.last.text) : CHAT_CUT_OFF_REPLY
     const { retract } = parts.onSent(sentLine(null, {}, shown, []), [], false)
-    const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId, goOn: true }), false, true)
+    const ok = await send((_message, sendId) => deliver('chats/send', { id: chat.id, text: CHAT_CUT_OFF_REPLY, answers: {}, files: [], sendId, goOn: true, ...fromApp() }), false, true)
     if (ok) {
       setCutOffClosed(chat.sessionId)
       onChanged()
@@ -277,7 +278,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
     const answers = ask === null ? {} : askAnswers(ask, picks)
     const note = openTabNote(owner, tabOnView(files), true)
     const ok = await send(async (message) => {
-      const next = await query<ChatCard>('chats/renew', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), ...picked })
+      const next = await query<ChatCard>('chats/renew', { id: chat.id, text: message.text, answers, files: await Promise.all(message.files.map(encoded)), ...picked, ...fromApp() })
       note.told(ownerKey({ project: chat.project, task: null, chat: next.id }))
       onChanged()
       onRenewed(next)
