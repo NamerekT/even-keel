@@ -13,8 +13,17 @@ const html = (element: Parameters<typeof renderToStaticMarkup>[0]): string => re
 
 describe('the machine screens glue no facts with a dot (BTN-1381)', () => {
   it("names git by its version alone and puts its name and e-mail into the row's tip", () => {
-    expect(checkText({ id: 'git', ok: true, version: '2.47.0', user: true })).toEqual({ text: 'git 2.47.0', tip: t.machines.gitUser })
-    expect(checkText({ id: 'git', ok: false, version: '2.47.0', user: false })).toEqual({ text: 'git 2.47.0', tip: t.machines.gitNoUser, effect: t.machines.gitNoUserEffect })
+    expect(checkText({ id: 'git', ok: true, version: '2.47.0', lacks: null })).toEqual({ text: 'git 2.47.0', tip: t.machines.gitUser })
+  })
+
+  it('names in the row what git lacks, not only in a tip (BTN-2267)', () => {
+    for (const [lacks, words] of [
+      ['name', t.machines.gitNoName],
+      ['email', t.machines.gitNoEmail],
+      ['both', t.machines.gitNoUser],
+    ] as const) {
+      expect(checkText({ id: 'git', ok: false, version: '2.47.0', lacks })).toEqual({ text: `git 2.47.0: ${words}`, effect: t.machines.gitNoUserEffect })
+    }
   })
 
   it('shows the joined machine\'s system and Even Keel as captioned cells', () => {
