@@ -1,5 +1,6 @@
 import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { SCROLL_HASH } from '../../../src/browser/place.js'
 import { ChatFeed } from './chatFeed.js'
 import { ChatPlacesLink, type FieldMark } from './chatPlaces.js'
 import { quoteBlock } from './chatQuote.js'
@@ -62,9 +63,23 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
   const [pointed, setPointed] = useState<string | null>(null)
   /** The same as `writing`, read by what runs between two renders. */
   const now = useRef<Writing | null>(null)
+  /** Where the open window last saw the place it is written at. */
+  const seenAt = useRef<DOMRect[] | null>(null)
   const set = (next: Writing | null) => {
+    if (next?.block.id !== now.current?.block.id) seenAt.current = null
     now.current = next
     setWriting(next)
+  }
+  /**
+   * The lines of the block's place the window stands at; `null` — there is none. A page on the same address that has lost
+   * the place of a remark leaves the window where it was: it would jump under the person who types (BTN-2611).
+   */
+  const stands = (block: BesideBlock): DOMRect[] | null => {
+    const at = places?.whereIs(block)
+    if (at === undefined) return null
+    if (at.box !== null) return (seenAt.current = at.rects ?? [at.box])
+    const same = block.kind === 'place' && at.url?.replace(SCROLL_HASH, '') === block.on.anchor.url
+    return same && places?.tabOf(block)?.over() === false ? seenAt.current : null
   }
   const blocksRef = useRef(blocks)
   blocksRef.current = blocks
@@ -200,9 +215,9 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
       const block = now.current?.block
       const field = box.current?.getBoundingClientRect() ?? new DOMRect()
       if (block !== undefined && isBeside(block)) {
-        const at = places?.whereIs(block)
+        const rects = stands(block)
         const view = (places?.tabOf(block) ?? places?.tab ?? places?.file)?.view() ?? null
-        if (at !== undefined && at.box !== null && view !== null) return windowSpot(at.rects ?? [at.box], size, view, field)
+        if (rects !== null && view !== null) return windowSpot(rects, size, view, field)
         // A chat folded away has no field on view.
         const hidden = view !== null && box.current?.closest('[inert]') != null
         return windowSpot([], size, field, hidden ? new DOMRect(view.left + EDGE, view.bottom, 0, 0) : field)
@@ -213,9 +228,8 @@ export function useReplies(given: Replies | undefined, box: RefObject<HTMLElemen
     /** The place written about is not on view now: `gone` — from its page or with its file, `away` — it may still come. */
     lost: (): 'gone' | 'away' | null => {
       const block = now.current?.block
-      if (block === undefined || !isBeside(block)) return null
+      if (block === undefined || !isBeside(block) || stands(block) !== null) return null
       const at = places?.whereIs(block)
-      if (at !== undefined && at.box !== null) return null
       return block.kind !== 'place' && (at === undefined || at.away === true) ? 'away' : 'gone'
     },
     /** No render: the window's field holds its own text. */

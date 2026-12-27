@@ -534,3 +534,9 @@ The chat opens at its last compaction and reads the segments above as the reader
 Unit tests cover the hub's choice of the place, the memory of where a message came from, the texts of the answer, the move of a machine's tab and the page's two presses. Not seen with a real desktop app.
 
 **What to check:** in the desktop app ask a session for a page and switch to another window for 3 minutes: the tab stands in the app. Write to the same chat from a phone and ask for another: it opens on the machine, and the answer says why. In the app press the **Show the tab** card of that one, and **Open again** on a closed tab: both stand in the app. **If it is wrong:** the tab still opens on the machine; **Open here** moves it, and the hub's log names why.
+
+## A remark over a page that redraws itself (BTN-2611)
+
+Tests run the page's code in a real Chromium over a row redrawn as new elements, and the window's place in a stand-in page. Not seen: the whole way in a running Even Keel, in a live tab of a machine and in one of the desktop app, and a real framework that redraws by its own rules.
+
+**What to check:** in a live tab open a page that redraws a row of elements every 90 ms, frame an area over it with **Area**, write a few words, scroll the page and change the panel's width; then pick one of the elements with **Element**. Do the same in a tab of the desktop app. The window stands still while you type, and the mark stays on the row. **If it is wrong:** the window jumps between the page and the message field, or says that the place is gone; close it, the words are kept in the block.

@@ -156,7 +156,7 @@ describe.each(WAYS)('the modes %s (BTN-2222)', (_, mirrors) => {
     const id = await answer(PLACE)
     expect(field.start).toHaveBeenCalledExactlyOnceWith({ id, kind: 'place', quote: 'Pay', reply: '', tab: { ref: 'main', title: 'Cart' }, on: PLACE, shot: expect.objectContaining({ name: shotName(id), type: 'image/jpeg' }) })
     // Its window stands there before the page tells where the mark is.
-    expect(places.tab!.where(id)).toEqual({ box: new DOMRect(150, 75, 40, 15), seen: true })
+    expect(places.tab!.where(id)).toMatchObject({ box: new DOMRect(150, 75, 40, 15), seen: true })
   })
 
   it('frame an area from any corner; a slip of the press is none', async () => {
@@ -262,7 +262,8 @@ describe.each(WAYS)('the marks %s', (_, mirrors) => {
     expect(circles()).toEqual([['1', '90px', '30px'], ['3', '388px', '12px']])
     await tell({ spots: [spot('a', { box: { x: 100, y: 10, width: 80, height: 30 } }), spot('c', { box: null })] })
     expect(circles()).toEqual([['1', '90px', '12px']])
-    expect(places.tab!.where('c')).toEqual({ box: null, seen: true })
+    // The address too: the window of a remark stays where it was while the page on it has lost the place.
+    expect(places.tab!.where('c')).toEqual({ box: null, seen: true, url: PLACE.url })
     await tell({ spots: [spot('a', { seen: false })] })
     expect(circles()).toEqual([])
   })

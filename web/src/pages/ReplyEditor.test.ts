@@ -419,6 +419,37 @@ describe('a remark to a place of a page (BTN-2222)', () => {
     expect(window()!.querySelector('img')).toBeNull()
   })
 
+  it('stays where its place was last seen while the same page has lost it, and says so once opened anew (BTN-2611)', async () => {
+    const url = 'http://localhost:4761/cart'
+    await show()
+    await tab()
+    await pick('a')
+    await type('Make it wider')
+    await moves('a', { ...stands(500), url })
+    await moves('a', { box: null, seen: false, url: `${url}#total` })
+    expect(place().bottom).toBe(`${SCREEN - 494}px`)
+    expect(window()!.textContent).not.toContain('This place is no longer on the page.')
+    expect(window()!.querySelector('img')).toBeNull()
+    await press('Escape')
+    await act(async () => buttons()[0]!.click())
+    expect(place()).toEqual(OVER_FIELD)
+    expect(window()!.textContent).toContain('This place is no longer on the page.')
+  })
+
+  it.each([
+    ['its page went to another address', { url: 'http://localhost:4761/pay' }, false],
+    ['its tab closed its page', { url: 'http://localhost:4761/cart' }, true],
+  ])('goes over the field when %s', async (_, gone, over) => {
+    let closed = false
+    await show()
+    await act(async () => void places.setTab({ ref: 'main', over: () => closed, where: (id) => spots.get(id), view: () => PAGE, show: asked }))
+    await pick('a')
+    await moves('a', { ...stands(), url: 'http://localhost:4761/cart' })
+    closed = over
+    await moves('a', { box: null, seen: false, ...gone })
+    expect(place()).toEqual(OVER_FIELD)
+  })
+
   describe('of a picture or a video (BTN-2388)', () => {
     const shows = (ref: string, ...pictures: string[]) => act(async () => void places.setTab({ ref, pictures: () => pictures, over: () => false, where: (id) => spots.get(id), view: () => PAGE, show: asked }))
     const words = t.session.chat.selection.media

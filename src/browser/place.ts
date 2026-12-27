@@ -17,12 +17,24 @@ export interface PlaceNode {
   path: string[]
   tag: string
   name: string
+  /** Only its order among siblings and next to no text tell it: a like element found there proves nothing (BTN-2611). */
+  weak?: boolean
+}
+
+/** The block around a place's nodes, which stands when they are drawn anew. */
+export interface PlaceBlockAround {
+  path: string[]
+  tag: string
+  /** The place as picked: from the block's corner, and its size. */
+  box: [x: number, y: number, width: number, height: number]
 }
 
 /** `[node, shift]` — so far from the same side of that node. */
 type Edge = [node: number, shift: number]
 
 export interface PlaceAnchor {
+  /** None from a machine or a draft of before BTN-2611. */
+  around?: PlaceBlockAround
   /** The page it is on, without a hash that only scrolls. */
   url: string
   /** Its edges are counted from the words of a text, not from its block. */
@@ -45,6 +57,9 @@ export interface PlaceSpot {
   box: Box | null
   seen: boolean
 }
+
+/** What of an address is left out of `PlaceAnchor.url`: a hash that only scrolls. */
+export const SCROLL_HASH = /#(?![/!]).*$/
 
 /** Why a place has no picture. */
 export type NoShot = 'secret' | 'failed'
@@ -99,18 +114,26 @@ export function marksOf(raw: unknown): PlaceMark[] | undefined {
   return marks.includes(undefined) ? undefined : (marks as PlaceMark[])
 }
 
+const isPath = (path: unknown): path is string[] => Array.isArray(path) && path.length > 0 && path.length <= MAX_PATH && path.every((each) => isText(each, MAX_SELECTOR))
+
+function aroundOf(raw: unknown): PlaceBlockAround | undefined {
+  const { path, tag, box } = (raw ?? {}) as Record<string, unknown>
+  return isPath(path) && isText(tag, 100) && Array.isArray(box) && box.length === 4 && box.every(isNumber) ? { path, tag, box: box as PlaceBlockAround['box'] } : undefined
+}
+
 export function anchorOf(raw: unknown): PlaceAnchor | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { url, tight, nodes, left, top, right, bottom } = raw as Record<string, unknown>
+  const { url, tight, nodes, left, top, right, bottom, around } = raw as Record<string, unknown>
   if (!isText(url, MAX_ADDRESS) || !Array.isArray(nodes) || nodes.length === 0 || nodes.length > MAX_NODES) return undefined
-  const read = nodes.map((node: { path?: unknown; tag?: unknown; name?: unknown } | null): PlaceNode | undefined => {
-    if (!Array.isArray(node?.path) || node.path.length === 0 || node.path.length > MAX_PATH || !node.path.every((each) => isText(each, MAX_SELECTOR))) return undefined
-    return isText(node.tag, 100) && isText(node.name, 200) ? { path: node.path as string[], tag: node.tag, name: node.name } : undefined
+  const read = nodes.map((node: { path?: unknown; tag?: unknown; name?: unknown; weak?: unknown } | null): PlaceNode | undefined => {
+    if (!isPath(node?.path)) return undefined
+    return isText(node.tag, 100) && isText(node.name, 200) ? { path: node.path, tag: node.tag, name: node.name, ...(node.weak === true && { weak: true }) } : undefined
   })
-  if (read.includes(undefined)) return undefined
+  const block = around === undefined ? undefined : aroundOf(around)
+  if (read.includes(undefined) || (around !== undefined && block === undefined)) return undefined
   const edge = (value: unknown): Edge | undefined =>
     Array.isArray(value) && value.length === 2 && Number.isInteger(value[0]) && value[0] >= 0 && value[0] < nodes.length && isNumber(value[1]) ? [value[0] as number, value[1]] : undefined
   const edges = { left: edge(left), top: edge(top), right: edge(right), bottom: edge(bottom) }
   if (Object.values(edges).includes(undefined)) return undefined
-  return { url, tight: tight === true, nodes: read as PlaceNode[], ...(edges as Record<keyof typeof edges, Edge>) }
+  return { url, tight: tight === true, nodes: read as PlaceNode[], ...(edges as Record<keyof typeof edges, Edge>), ...(block && { around: block }) }
 }

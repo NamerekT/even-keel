@@ -99,7 +99,7 @@ A small window opens at that place: write your remark and press Enter. The place
 
 Nothing is sent until you send the message. The remarks go with it, together with your [replies to phrases of the chat](chat.md#what-the-feed-shows). The session gets a picture of each place, what it is and how to find it on the page. Passwords are hidden.
 
-Press a block, or its number on the page, to change the remark; ✕ on the block removes both, and the numbers close up. If the page has changed and the place is no more, the remark opens over the reply box with its picture.
+Press a block, or its number on the page, to change the remark; ✕ on the block removes both, and the numbers close up. A place on a part of the page that keeps redrawing itself stays where you put it, and the window you are writing in does not move while the page's address stays the same. If the page has changed and the place is no more, the remark opens over the reply box with its picture.
 
 The two buttons are grey while a question of the session waits for your answer: answer it first.
 

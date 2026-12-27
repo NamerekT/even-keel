@@ -79,7 +79,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     where: (id: string): MarkSpot | undefined => {
       const spot = spotOf(id)
       if (spot === undefined || picture.current === null) return undefined
-      return { box: spot.box === null ? null : picture.current.rectOf(spot.box), seen: spot.seen }
+      return { box: spot.box === null ? null : picture.current.rectOf(spot.box), seen: spot.seen, url: page?.url }
     },
     view: () => picture.current?.view() ?? new DOMRect(),
     show: (id: string) => input({ kind: 'show', id }),

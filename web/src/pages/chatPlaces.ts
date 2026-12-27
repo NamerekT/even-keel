@@ -45,6 +45,8 @@ export interface MarkSpot {
   rects?: DOMRect[]
   /** False while it is scrolled out of the page's view. */
   seen: boolean
+  /** The address of the page the tab shows; a picture or a file has none. */
+  url?: string
   /** It has no `box` only now: its picture is not loaded, another one is on view, or another moment of the video. */
   away?: boolean
 }

@@ -106,7 +106,10 @@ describe('inputsOf', () => {
       { kind: 'caret', id: 7, start: 0, end: 3 },
     ]
     expect(inputsOf(batch)).toEqual(batch)
-    for (const anchor of [null, { ...ANCHOR, nodes: [] }, { ...ANCHOR, left: [1, 0] }, { ...ANCHOR, nodes: [{ path: [1], tag: 'p', name: '' }] }]) {
+    // With the block that stands for redrawn nodes (BTN-2611) it arrives whole; the batch above has an anchor of before it.
+    const held = [{ kind: 'marks', marks: [{ id: 'a', anchor: { ...ANCHOR, nodes: [{ ...ANCHOR.nodes[0]!, weak: true }], around: { path: ['pre'], tag: 'pre', box: [60, 0, 200, 60.5] } } }] }]
+    expect(inputsOf(held)).toEqual(held)
+    for (const anchor of [null, { ...ANCHOR, nodes: [] }, { ...ANCHOR, left: [1, 0] }, { ...ANCHOR, nodes: [{ path: [1], tag: 'p', name: '' }] }, { ...ANCHOR, around: { path: ['pre'], tag: 'pre', box: [0, 0, 1] } }]) {
       expect(inputsOf([{ kind: 'marks', marks: [{ id: 'a', anchor }] }])).toBeUndefined()
     }
     for (const wrong of [{ kind: 'look' }, { kind: 'point', id: '', x: 1, y: 1 }, { kind: 'point', id: 'a', x: 1, y: 1, area: { width: 0, height: 5 } }, { kind: 'marks', marks: Array(51).fill({ id: 'a', anchor: ANCHOR }) }]) {
