@@ -34,6 +34,9 @@ const PAGES = {
   '/eval': `<title>Eval</title><style>${BOX} @keyframes spin { to { transform: rotate(360deg) } } #box { animation: spin .5s linear infinite }</style><div id="box"></div>
     <script>eval("setTimeout(function busy() { const end = performance.now() + 120; while (performance.now() < end); }, 300)")</script>`,
   '/shows': `<title>Shows</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.className = p.value; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>`,
+  '/own-globals': `<title>Globals</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>
+    <script>window.CSSStyleSheet = undefined
+    new MutationObserver(() => { if (document.querySelector('[data-even-keel-covered]')) window.covered = document.adoptedStyleSheets.length }).observe(document, { subtree: true, attributes: true })</script>`,
 }
 
 describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 }, () => {
@@ -178,6 +181,12 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     keep('shows', picture)
     expect(text).not.toContain('hunter2')
     expect(await tab.page.evaluate("document.adoptedStyleSheets.length + document.querySelectorAll('[data-even-keel-covered]').length")).toBe(0)
+  })
+
+  it('covers a password on a page that took the name of a built-in the cover needs', async () => {
+    await tab.open(`${local.origin}/own-globals`)
+    await go()
+    expect(await tab.page.evaluate("[window.covered, document.adoptedStyleSheets.length, document.querySelectorAll('[data-even-keel-covered]').length]")).toEqual([1, 0, 0])
   })
 
   it('says in words what could not be done', async () => {

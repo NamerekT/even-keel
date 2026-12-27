@@ -1,4 +1,5 @@
 import type { Box, PlaceAnchor, PlaceMark, PlaceSpot } from './place.js'
+import { PASSWORD } from './in-page.js'
 import { NAMED } from './person-page.js'
 import { WHERE } from './where-page.js'
 
@@ -175,7 +176,7 @@ const PICKED = `
     if (!isField(element)) return (tidy(element.innerText) || nameOf(element) || '').slice(0, RAW)
     mark(element)
     const held = element.localName === 'select' ? [...element.selectedOptions].map((each) => each.text).join(', ') : element.isContentEditable ? element.innerText : element.value
-    const value = element[MARK] ? (held ? '\\u2022\\u2022\\u2022' : '') : tidy(held)
+    const value = element.hasAttribute('${PASSWORD}') ?(held ? '\\u2022\\u2022\\u2022' : '') : tidy(held)
     return [nameOf(element) || '', value].filter((each) => each !== '').join(': ').slice(0, RAW)
   }
   const nodeOf = (element) => ({ path: pathOf(element, shortWay).path, whole: pathOf(element, wholeWay).path, tag: element.localName, name: signOf(element) })

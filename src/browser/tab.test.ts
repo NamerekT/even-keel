@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Browser, BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { launchEngine, site, testEngine, type Site } from './engine.fixture.js'
@@ -12,6 +13,11 @@ const FORM = `<title>Sign up</title><h1>Sign up</h1>
 <form action="/done"><label>Email <input name="email"></label><label>Password <input type="password" name="password"></label>
 <label>Plan <select name="plan"><option>Free<option>Paid</select></label><button>Send</button></form>`
 
+/** Takes the names of built-in globals, and remembers whether a field was ever covered. */
+const OWN_GLOBALS = `<script>window.Symbol = window.Set = window.CSSStyleSheet = undefined
+new MutationObserver(() => { if (document.querySelector('[data-even-keel-covered]')) window.wasCovered = true }).observe(document, { subtree: true, attributes: true })</script>`
+const revealed = (value: string) => `<input id="p" type="password" value="${value}"><button type="button" onclick="p.type = 'text'; out.textContent = 'You typed ' + p.value">Show</button><p id="out"></p>`
+
 const PAGES = {
   '/': `<title>Start</title><h1>Start</h1><button onclick="late()">Add</button><button disabled>Off</button><a href="/form">To the form</a>
     <script>function late() { setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<p>Added line</p>'), 60) }</script>`,
@@ -20,6 +26,11 @@ const PAGES = {
   '/secret': `<title>Secret</title><form><label>Password <input id="p" type="password" value="hunter2-old"></label>
     <button type="button" onclick="p.type = 'text'">Show</button>
     <button type="button" onclick="out.textContent = 'You typed ' + p.value; console.error('login ' + p.value)">Tell</button></form><p id="out"></p>`,
+  '/own-globals': (req: IncomingMessage, res: ServerResponse) => {
+    const inner = `http://localhost:${req.socket.localPort}/own-globals-inner`
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<title>Globals</title>${OWN_GLOBALS}${revealed('hunter2-old')}<iframe src="${inner}"></iframe>`)
+  },
+  '/own-globals-inner': `${OWN_GLOBALS}${revealed('foreign9-old')}`,
   '/errors': `<title>Errors</title><button onclick="fetch('/missing'); console.error('boom'); setTimeout(() => { throw new Error('late') })">Break</button>`,
   '/long': `<title>Long</title>${Array.from({ length: 900 }, (_, index) => `<button>Button ${index}</button>`).join('')}`,
   '/grow': `<title>Grow</title><ul id="l">${Array.from({ length: 400 }, (_, index) => `<li>Old item number ${index}</li>`).join('')}</ul>
@@ -215,6 +226,18 @@ describe.skipIf(engine === undefined)('Tab', () => {
     expect(covered.note).toBe('#p')
     expect(await tab.page.evaluate('document.querySelectorAll("[data-even-keel-covered]").length')).toBe(0)
     await expect(tab.shot({ on: 'e999' })).rejects.toThrow('there is no element e999')
+  })
+
+  it('keeps a password hidden on a page whose globals took the names of the built-in ones, a frame of another site too', async () => {
+    await tab.open(`${local.origin}/own-globals`)
+    await act({ do: 'click', on: 'text=Show' })
+    const frame = tab.page.frames()[1]!
+    await frame.click('button')
+    const text = await tab.look({})
+    expect(text).toContain('You typed •••')
+    expect(text).not.toMatch(/hunter2|foreign9/)
+    await tab.shot({})
+    for (const each of [tab.page.mainFrame(), frame]) expect(await each.evaluate('[window.wasCovered, document.querySelectorAll("[data-even-keel-covered]").length]')).toEqual([true, 0])
   })
 
   it('cuts a page too long for a picture', async () => {

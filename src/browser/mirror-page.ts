@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { ADDRESS, CARET, DEFINED, FOCUS, FULLSCREEN, POPOVER, ROOM } from './mirror-shape.js'
 import { FILLS } from './mirror-filled.js'
+import { PASSWORD } from './in-page.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
 import { STATES } from './mirror-states.js'
@@ -59,8 +60,7 @@ export const recording = (name: string): string => `(() => {
   /** Something has changed since the elements were asked last. */
   let stale = false
   const secret = new Set()
-  const MARK = Symbol.for('even-keel.password')
-  const isSecret = (each) => each && each.localName === 'input' && (each.type === 'password' || each[MARK] || /current-password|new-password|one-time-code/.test(each.getAttribute('autocomplete') || ''))
+  const isSecret = (each) => each && each.localName === 'input' && (each.type === 'password' || each.hasAttribute('${PASSWORD}') || /current-password|new-password|one-time-code/.test(each.getAttribute('autocomplete') || ''))
   /** The batches that wait for the style files asked for. */
   let held = []
   const asked = new Set()

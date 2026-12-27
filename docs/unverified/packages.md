@@ -132,3 +132,11 @@ A session that only named an HTML file by its path is reminded that it can open 
 If wrong, the session is told once of a file the person already sees, or is never told on Copilot or on that machine.
 
 To check, on a bench with the app: a chat whose tabs stand in the app opens an HTML file and then answers with its path alone, and nothing follows. A chat on Copilot, and one on a machine elsewhere, asked for an HTML file and only its path: the tab opens by itself.
+
+## Passwords of a session's tab in the desktop app (BTN-2575)
+
+Passwords are read and covered in an isolated world over a CDP session of the page (`own-world.ts`); a frame of another site gives no session through the app's bridge and is read by the library instead. Seen in a real Chromium by the tests, the bridge's refusal by a stand-in. Not seen: the same calls through the bridge to Electron.
+
+If wrong, a list of a tab in the app hides the value of every text field (the reading is taken for blind), or a password the page reveals is told or pictured.
+
+To check, in an app of a build with BTN-2575: open in a session's tab a page with a password field, its "show password" button and a frame of another site with the same; type, reveal, `tab_look` and `tab_shot`. Both values are `•••` and drawn as dots, the other fields keep their values.

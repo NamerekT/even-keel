@@ -14,19 +14,21 @@ const WALK = `
     }
   }`
 
+/** The mark of a password field: an attribute, since the code that sets and reads it runs in more than one world. */
+export const PASSWORD = 'data-even-keel-password'
+
 /**
  * Marks the password fields of a frame and gives their values, and whether the document is a new one. A marked field
  * stays marked after the page's "show password" turned it into a text field.
  */
 export const COLLECT = `(() => {
-  const mark = Symbol.for('even-keel.password')
   const seen = Symbol.for('even-keel.seen')
   const values = []
   ${WALK}
   each(document, (element) => {
     if (element.localName !== 'input' && element.localName !== 'textarea') return
-    if (element.type === 'password' || /current-password|new-password|one-time-code/.test(element.getAttribute('autocomplete') || '')) element[mark] = true
-    if (element[mark] && element.value) values.push(element.value)
+    if (element.type === 'password' || /current-password|new-password|one-time-code/.test(element.getAttribute('autocomplete') || '')) element.setAttribute('${PASSWORD}', '')
+    if (element.hasAttribute('${PASSWORD}') && element.value) values.push(element.value)
   })
   const fresh = !document[seen]
   document[seen] = true
@@ -54,7 +56,7 @@ export const TYPE_SECRET = `(element, { origin, value }) => {
   if (!view || view.location.origin !== origin) return 'moved'
   if (field.localName !== 'textarea' && field.localName !== 'input') return 'no field'
   if (field.disabled || field.readOnly) return 'closed'
-  field[Symbol.for('even-keel.password')] = true
+  field.setAttribute('${PASSWORD}', '')
   field.focus()
   const before = field.value
   const set = Object.getOwnPropertyDescriptor(field.localName === 'input' ? view.HTMLInputElement.prototype : view.HTMLTextAreaElement.prototype, 'value').set
@@ -95,11 +97,10 @@ export const CANCEL_CHOICE = `(element) => void element.dispatchEvent(new Event(
 
 /** What the frame shows a person: its text and the fields that are not covered, shadow trees too. */
 export const SHOWN = `(() => {
-  const mark = Symbol.for('even-keel.password')
   const shown = [document.body ? document.body.innerText : '']
   ${WALK}
   each(document, (element) => {
-    if ((element.localName === 'input' || element.localName === 'textarea') && !element[mark]) shown.push(element.value, element.placeholder)
+    if ((element.localName === 'input' || element.localName === 'textarea') && !element.hasAttribute('${PASSWORD}')) shown.push(element.value, element.placeholder)
     if (element.shadowRoot) for (const child of element.shadowRoot.children) shown.push(child.innerText || '')
   })
   return shown.join('\\n')
@@ -109,9 +110,8 @@ export const COVERED = 'data-even-keel-covered'
 
 /** Before a shot: a password shown as text is drawn as dots (`COVER_STYLE`). */
 export const COVER = `(() => {
-  const mark = Symbol.for('even-keel.password')
   ${WALK}
-  each(document, (element) => { if (element[mark]) element.setAttribute('${COVERED}', '') })
+  each(document, (element) => { if (element.hasAttribute('${PASSWORD}')) element.setAttribute('${COVERED}', '') })
 })()`
 
 export const UNCOVER = `(() => {
@@ -173,13 +173,12 @@ export const focused = (enter: boolean) => `(() => {
  * a document that only opens it also covers the fields known by their attributes: nobody has marked them yet.
  */
 export const coverLive = (blind: boolean) => `(() => {
-  const mark = Symbol.for('even-keel.password')
   ${WALK}
   const sheet = new CSSStyleSheet()
   sheet.replaceSync(${JSON.stringify(`${coverStyle(blind)} [autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`)})
   const roots = [document]
   each(document, (element) => {
-    if (element[mark]) element.setAttribute('${COVERED}', '')
+    if (element.hasAttribute('${PASSWORD}')) element.setAttribute('${COVERED}', '')
     if (element.shadowRoot) roots.push(element.shadowRoot)
   })
   for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]

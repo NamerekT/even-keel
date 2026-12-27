@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CDPSession, Dialog, Frame, Locator, Page, Request, Response } from 'playwright-core'
+import type { CDPSession, Dialog, Locator, Page, Request, Response } from 'playwright-core'
 import { readAddress } from './address.js'
 import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
@@ -10,7 +10,7 @@ import { glideMs, type OpenTab } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
 import { Person } from './person.js'
-import { ownWorld } from './own-world.js'
+import { ownWorld, WORLD_NAME, type OwnWorld } from './own-world.js'
 import { reachesCode } from './pick-page.js'
 import { Places, type PlacePage } from './pick.js'
 import type { Box, NoShot } from './place.js'
@@ -94,15 +94,12 @@ export function addressOf(raw: string): string {
   throw new BrowserRefused(`the browser opens only http and https addresses, not ${read.wrong.scheme}`)
 }
 
-const placePage = (page: Page): PlacePage => {
-  const evaluate = ownWorld(page)
-  return {
-    isClosed: () => page.isClosed(),
-    evaluate,
-    // The library counts what a step would find; which element it is, only the world that kept it knows.
-    reaches: async (selector, id) => (await page.locator(selector).count()) === 1 && (await evaluate(reachesCode(selector, id))) === true,
-  }
-}
+const placePage = (page: Page, evaluate: OwnWorld): PlacePage => ({
+  isClosed: () => page.isClosed(),
+  evaluate,
+  // The library counts what a step would find; which element it is, only the world that kept it knows.
+  reaches: async (selector, id) => (await page.locator(selector).count()) === 1 && (await evaluate(reachesCode(selector, id))) === true,
+})
 
 function originOf(url: string): string {
   try {
@@ -138,6 +135,8 @@ export class Tab {
   readonly drive: Drive
   readonly person: Person
   readonly places: Places
+  /** Where the passwords are read and covered, out of reach of the page's globals. */
+  private readonly world: OwnWorld
   /** The secrets the steps typed and the files they attached since the last answer, in words. */
   private readonly given: string[] = []
   private blind = false
@@ -177,7 +176,8 @@ export class Tab {
     this.files = new TabFiles(name, page, guard, files)
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
-    this.places = new Places({ page: placePage(page), hidden, collect: () => this.collect(), shot: (clip) => this.part(clip) })
+    this.world = ownWorld(page)
+    this.places = new Places({ page: placePage(page, this.world),hidden, collect: () => this.collect(), shot: (clip) => this.part(clip) })
     page.on('close', () => this.drive.close())
     page.on('crash', () => {
       this.broken = true
@@ -441,13 +441,12 @@ export class Tab {
   /** Refuses a picture of a page that shows a kept secret: the text of an answer is scrubbed, a picture cannot be. */
   private async unseen(): Promise<void> {
     if (!this.hidden.keeps) return
-    const shown = await Promise.all(this.page.frames().map((frame) => within(frame.evaluate(SHOWN).then(String, () => ''), FRAME_MS)))
-    if (shown.some((text) => text === undefined || this.hidden.shows(text))) throw new BrowserRefused('the page shows a kept secret, so there is no picture of it: read it with tab_look, where the secret is hidden')
+    const shown = await this.world.everyFrame(SHOWN, FRAME_MS)
+    if (shown.some((answer) => answer === undefined || (!answer.failed && this.hidden.shows(String(answer.value))))) throw new BrowserRefused('the page shows a kept secret, so there is no picture of it: read it with tab_look, where the secret is hidden')
   }
 
   private async picture(options: { on?: string; full?: boolean; clip?: Box }): Promise<Shot> {
-    const frames = this.page.frames()
-    await Promise.all(frames.map((frame) => within(frame.evaluate(COVER).catch(() => {}), FRAME_MS)))
+    await this.world.everyFrame(COVER, FRAME_MS)
     const common = { type: 'jpeg' as const, quality: 80, style: coverStyle(this.blind), timeout: this.limits.snapshotMs }
     try {
       if (options.clip !== undefined) return { data: await this.page.screenshot({ ...common, clip: options.clip }), note: 'a part of the tab' }
@@ -470,7 +469,7 @@ export class Tab {
       if (error instanceof BrowserRefused) throw error
       throw new BrowserRefused(`no picture was taken: ${/Timeout/.test(String(error)) ? 'the page does not answer' : reasonOf(error)}`)
     } finally {
-      await Promise.all(frames.map((frame) => within(frame.evaluate(UNCOVER).catch(() => {}), FRAME_MS)))
+      await this.world.everyFrame(UNCOVER, FRAME_MS)
     }
   }
 
@@ -480,14 +479,13 @@ export class Tab {
 
   private async covered<T>(cdp: CDPSession, work: () => Promise<T>): Promise<T> {
     await this.collect()
-    const every = (code: string) => Promise.all(this.page.frames().map((frame) => within(frame.evaluate(code).catch(() => {}), FRAME_MS)))
-    const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: coverLive(this.blind) })
+    const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: coverLive(this.blind), worldName: WORLD_NAME })
     try {
-      await every(coverLive(this.blind))
+      await this.world.everyFrame(coverLive(this.blind), FRAME_MS)
       return await work()
     } finally {
       await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }).catch(() => {})
-      await every(UNCOVER_LIVE)
+      await this.world.everyFrame(UNCOVER_LIVE, FRAME_MS)
     }
   }
 
@@ -710,17 +708,15 @@ export class Tab {
   /** The passwords of every frame, to be hidden from now on, and whether the document is one not looked at yet. */
   async collect(): Promise<void> {
     let blind = false
-    const main = this.page.mainFrame()
-    const from = async (frame: Frame): Promise<void> => {
-      const found = (await within(frame.evaluate(COLLECT).catch(() => undefined), FRAME_MS)) as Collected | undefined
-      if (found === undefined) {
-        if (!frame.isDetached()) blind = true
-        return
+    for (const answer of await this.world.everyFrame(COLLECT, FRAME_MS)) {
+      if (answer === undefined || answer.failed) {
+        blind = true
+        continue
       }
+      const found = answer.value as Collected
       found.values.forEach((value) => this.hidden.add(value))
-      if (found.fresh && frame === main) this.fresh = true
+      if (found.fresh && answer.main) this.fresh = true
     }
-    await Promise.all(this.page.frames().map(from))
     this.blind = blind
   }
 

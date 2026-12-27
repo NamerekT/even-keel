@@ -95,6 +95,7 @@ Playwright has no public way to its pipe, so `guardPipe` reaches it through the 
 ## Passwords
 
 - The accessibility tree gives the value of a password field in plain text, as the field's value and inside the name of an element it labels. `Hidden` (`hidden.ts`) collects the values of the password fields of every frame before and after each reading and replaces them with `•••` in every text a session gets: the list, addresses, titles, console errors, reasons of a failure. A field stays marked after the page's "show password" made it a text field; `autocomplete` with `current-password`, `new-password` or `one-time-code` marks one too.
+- The mark is the attribute `data-even-keel-password`: the mirror reads it in the page's world, so it cannot live in another. Reading the passwords and covering them for a picture run in a world of their own in every frame, a frame of another site too (`own-world.ts`): a page's own `Symbol` or `CSSStyleSheet` breaks neither. In the desktop app the bridge gives a session to a page only, so there a frame of another site runs this code in the page's world, as before.
 - A frame that did not answer in time leaves the reading *blind*: the values of all its text fields are hidden then.
 - A picture draws a marked field as dots. **A password the page itself prints as plain text is in the picture**: text can be hidden, pixels cannot.
 - What a step types is never repeated, neither in an answer nor in the log: a failure is told in words of our own (`reasonOf`), since the library's message holds the typed text.
