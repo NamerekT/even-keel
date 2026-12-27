@@ -28,6 +28,7 @@ BTN-2129. A running Bash or PowerShell command of a live Claude session has the 
 - **After the press**, with no confirmation, the command is being stopped until it leaves `Feed.commands`, a refusal comes, or 30 s pass after the answer. The turn line says so in its text, "Stopping: " in place of "Running: ", and its button only dims, keeping its words and width; a row of the feed says "Stopping…" in the button. A refusal stands in a red banner over the turn line.
 - **Stopped** reads "stopped by the user" in the command's row, in the grey of the row: the group does not count it as failed, and the **Checks** tab calls its run "stopped".
 - **On a phone** (760 px and below) the button is its icon alone, with the words in `aria-label`: with them the turn line had 5 px left for the command. A pressed one in the feed shows the word "Stopping…".
+- **In a squeezed chat** (the chat 520 px wide or less, beside the side panel; BTN-2616) the turn line's button is the icon alone too, with the words in its `title`: with them it ran past the chat's edge at 360 px.
 - **dev:fake**: `?stop=on|stuck|refused` ([chain states](../fake-states/chain-states.md)).
 
 ### The delivery phase

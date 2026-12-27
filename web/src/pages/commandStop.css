@@ -20,6 +20,13 @@
   margin-left: auto;
 }
 
+/* A chat squeezed by the side panel: the words would push the turn line's button past the chat's edge. */
+@container chat (max-width: 520px) {
+  .transcript__turn > .command-stop .command-stop__label {
+    display: none;
+  }
+}
+
 /* On a phone the words would leave the turn line no room for the command: the icon alone. After the press a call's row says "Stopping…" in its button, the turn line in its text. */
 @media (max-width: 760px) {
   .command-stop {

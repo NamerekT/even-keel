@@ -78,7 +78,7 @@ export function StopCommandButton({ line, told = false }: { line: FeedLine; told
   const busy = line.tool !== undefined && stopping.has(line.tool)
   const label = busy && !told ? t.session.chat.tools.stopping : t.session.chat.tools.stop
   return (
-    <button type="button" className="button button--small command-stop" aria-label={label} aria-disabled={busy || undefined} onClick={() => !busy && stop(line)}>
+    <button type="button" className="button button--small command-stop" aria-label={label} title={told ? label : undefined} aria-disabled={busy || undefined} onClick={() => !busy && stop(line)}>
       <StopIcon />
       <span className="command-stop__label">{label}</span>
     </button>
