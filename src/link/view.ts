@@ -199,11 +199,6 @@ export interface MachineCardAccount extends MachineAccount {
   removing?: true
   /** It pays from a key there: its removal asks "Remove the folder with the key?" (BTN-1584). */
   apiKey?: true
-  /**
-   * How an OpenCode folder there is signed in, its own status's fields (`src/opencode/home.ts`): the providers of its
-   * `auth.json` and whether it holds a Zen key. Its view groups it by them, not by the hub's folder of the e-mail (BTN-1982).
-   */
-  openCode?: { authMethod: string | null; providers: string | null }
   /** The projects whose sessions run on it there by their pool entry (`AccountEntry.projects`, EKR-168); none — none. */
   projects?: string[]
 }
@@ -320,6 +315,11 @@ export interface MachineAccount {
   heldKey?: import('../account/model.js').HeldKey
   /** The name the person gave it on that machine; absent or null — none. */
   name?: string | null
+  /**
+   * How an OpenCode folder there is signed in, its own status's fields (`src/opencode/home.ts`): the providers of its
+   * `auth.json` and whether it holds a Zen key. Its view groups it by them, not by the hub's folder of the e-mail (BTN-1982).
+   */
+  openCode?: { authMethod: string | null; providers: string | null }
   /** A long token whose account no machine polls: its limits come only from its sessions (BTN-1266). */
   sessionsOnly?: true
   /** A long token whose sessions tell other limit windows than the poll of its account's full sign-in (BTN-1267). */

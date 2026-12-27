@@ -6,6 +6,7 @@ import { API_VERSION } from '../link/protocol.js'
 import type { HubBuild, MachineAbout, MachineAccount, MachineBuildView, MachinePage, MemoryFolderView, StateTooLarge, TakenFolder } from '../link/view.js'
 import type { RemoteMachine } from '../machine/remote.js'
 import { fail } from '../notice/notice.js'
+import { OPENCODE } from '../opencode/name.js'
 import { rootsInside } from './machine-roots.js'
 import { buildGap, followTarget, type MachineUpdates } from './machine-updates.js'
 
@@ -56,6 +57,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
     ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
     ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
+    ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),
     ...(polls !== undefined && limitsDiffer(entry, polls) && { limitsDiffer: true as const }),
   }

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router'
 import type { PeriodQuery, StatsFilter, StatsScope } from '../../../src/stats/model.js'
 import type { RulesQuery } from '../../../src/stats/rules.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { folderLabel } from '../accountName.js'
+import { folderAccount, folderLabel, tallyPlace } from '../accountName.js'
 import { formatMoment } from '../format.js'
 import { formatUsd } from './format.js'
 import { t } from '../i18n/index.js'
@@ -35,12 +35,11 @@ import './stats.css'
 
 const SCOPES: StatsScope[] = ['all', 'chain']
 
-/** An account of a machine elsewhere is `<key>@<machine id>` in Tally (BTN-1280): its key, and the machine's name as a tag beside it. */
-function accountOption(state: EvenKeelState, machineNames: Record<string, string>, account: string): SelectOption {
-  const at = account.lastIndexOf('@')
-  const name = at < 0 ? undefined : machineNames[account.slice(at + 1)]
-  if (name === undefined) return { value: account, label: folderLabel(state.account, account) }
-  return { value: account, label: account.slice(0, at), aside: <span className="tag">{name}</span> }
+/** An account of a machine elsewhere has its machine's name as a tag beside it. */
+function accountOption(state: EvenKeelState, account: string): SelectOption {
+  const place = tallyPlace(state, account)
+  if (place === undefined) return { value: account, label: folderLabel(state.account, account) }
+  return { value: account, label: folderAccount(state, place).name, aside: <span className="tag">{state.machineNames![place.machine]}</span> }
 }
 
 export function StatsPage({ state }: { state: EvenKeelState }) {
@@ -65,7 +64,6 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
     setView({ includeTests: undefined })
     void testsCommand.send('view/tests', { page: 'stats', on }).then((sent) => sent || setPressed(null))
   }
-  const machineNames = state.machineNames ?? {}
   const filter: StatsFilter = {
     scope: view.scope, account: view.account, tz, ...(includeTests ? { includeTests: true } : {}), ...(view.machine === undefined ? {} : { machine: view.machine }),
   }
@@ -164,7 +162,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
               value={view.account ?? ''}
               options={[
                 { value: '', label: t.stats.all },
-                ...[...new Set([...(history?.accounts ?? []), ...(view.account === null ? [] : [view.account])])].map((account) => accountOption(state, machineNames, account)),
+                ...[...new Set([...(history?.accounts ?? []), ...(view.account === null ? [] : [view.account])])].map((account) => accountOption(state, account)),
               ]}
               onChange={(account) => setView({ account: account || null })}
             />

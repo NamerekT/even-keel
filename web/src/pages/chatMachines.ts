@@ -1,26 +1,30 @@
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { hubFolderOf } from '../../../src/account/same-account.js'
 import type { ChatMachine, ChatMachineBlock, ChatMachines } from '../../../src/chats/model.js'
-import type { EvenKeelState } from '../../../src/state.js'
+import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
+import { hubFoldersOf } from '../accountName.js'
 
 /** The machines the "New session" window lets the user pick from (BTN-1614): none while there is only one. */
 export const machineChoices = (answer: ChatMachines | null): ChatMachine[] => (answer !== null && answer.machines.length > 1 ? answer.machines : [])
 
 /**
  * The accounts panel of the machine: the own one's is the page's live one, one elsewhere's comes with the answer, each
- * account named as the hub names the same e-mail or key (`hubFolderOf`), as the machine's accounts panel does (BTN-1670).
- * `undefined` — not read yet. Without the answer or a machine named, the own one's.
+ * account named after the hub's folder it stands for, as the machine's accounts page does (BTN-1670, BTN-2570):
+ * `hubFoldersOf` of what `signIns` tell of the folder, else by its e-mail or key. `undefined` — not read yet. Without the
+ * answer or a machine named, the own one's.
  */
-export function machinePanel(answer: ChatMachines | null, machine: string | null, own: AccountView | undefined): AccountView | undefined {
+export function machinePanel(answer: ChatMachines | null, machine: string | null, own: AccountView | undefined, signIns?: MachineSignIn[]): AccountView | undefined {
   const picked = answer?.machines.find((each) => each.id === machine)
   if (picked === undefined || picked.own) return own
   if (picked.accounts === null) return undefined
   const hub = own?.accounts ?? []
+  const told = signIns?.find((each) => each.machine === machine)?.accounts ?? []
   return {
     ...picked.accounts,
     accounts: picked.accounts.accounts.map((entry) => {
+      const folder = told.find((each) => each.key === entry.key)
       const email = entry.status?.email ?? entry.longToken?.account?.email ?? entry.lastEmail ?? null
-      const match = hubFolderOf(hub, entry.agent, email, entry.heldKey?.print)
+      const match = folder === undefined ? hubFolderOf(hub, entry.agent, email, entry.heldKey?.print) : hubFoldersOf(hub, folder)[0]
       return match === undefined ? entry : { ...entry, name: match.name }
     }),
   }

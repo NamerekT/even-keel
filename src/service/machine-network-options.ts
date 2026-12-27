@@ -108,6 +108,8 @@ export interface MachineNetworkOptions {
   peers?: NetworkPeers
   /** The own machine takes the project's folder over from `owner`'s mark. */
   takeOverOwn?: (project: string, owner: string) => Promise<void>
+  /** The hub's folder a machine elsewhere's folder is linked to by hand (`AccountLinks.hubOf`, EKR-170). */
+  linked?: (machine: string, folder: string) => string | undefined
   /** The claude.ai account of a hub's Claude folder with a full sign-in; `undefined` — none known (BTN-1002). */
   hubAccount?: (key: string) => TokenAccountOf | undefined
   /** The long token of a hub's Claude folder with whom it was said to be of; `undefined` — the folder runs on none (BTN-1501). */

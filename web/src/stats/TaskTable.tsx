@@ -6,6 +6,7 @@ import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from '
 import type { StatsChatRow, StatsTaskDetail, StatsTaskRow } from '../../../src/stats/model.js'
 import { formatMoment, formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
+import { tallyPlace } from '../accountName.js'
 import { useLive } from '../live/context.js'
 import { AccountTag } from '../ui/AccountTag.js'
 import { Fact, FactList } from '../ui/blocks.js'
@@ -433,7 +434,7 @@ function Timeline({ detail }: { detail: StatsTaskDetail }) {
                   </Tipped>
                 )}
               </span>
-              {session.account !== null && <AccountTag account={session.account} agent={state?.sessions.find((each) => each.sessionId === session.sessionId)?.agent} />}
+              {session.account !== null && <AccountTag account={session.account} agent={state?.sessions.find((each) => each.sessionId === session.sessionId)?.agent} folder={tallyPlace(state, session.account)} />}
             </span>
             <span className="timeline__track">
               <span className="timeline__bar" style={{ ...seriesStyle((index % 8) + 1), left: at(session.firstAt), width: width(session.firstAt, session.lastAt) }} />
