@@ -5,32 +5,27 @@ import { join, relative, sep } from 'node:path'
 import type { Page } from 'playwright-core'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
-import { Capture, captureRoom } from './capture.js'
-import { captureFlags } from './capture-page.js'
 import { Consents } from './consents.js'
 import type { DownloadAct, TabDownload } from './download-list.js'
 import { DownloadRecords, type DownloadRecord } from './download-records.js'
-import { watchDownloads, type DownloadWatch } from './downloads.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
 import { fileInside, NO_FOLDER, withFiles } from './folder.js'
-import { Gate, type GateTab } from './gate.js'
+import type { GateTab } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
-import { Hidden } from './hidden.js'
-import { callerOfOwner, freeName, gateOwner, missing, nameFor, ownerOf, PROJECT, readCookies, readTheme, shutKey, tabShowing, tabsOf } from './host-helpers.js'
+import { callerOfOwner, freeName, gateOwner, missing, nameFor, ownerOf, PROJECT, readTheme, shutKey, tabShowing, tabsOf } from './host-helpers.js'
 import { closedUnder, CUT_SHORT, fileNameOf, followAddress, lostLine, reopened } from './host-kept.js'
 import { KeptTabs, type KeptTab } from './kept-tabs.js'
 import { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller, type Engine, type Running } from './host-types.js'
-import { Launcher, pidOf, StartClock } from './launch.js'
+import { Launcher, StartClock } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import { settleOsPassword } from './local-state.js'
 import type { Cast } from './mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from './live.js'
+import { CLOSE_MS, COOKIES_FILE, startBrowser, type StartHost } from './host-start.js'
 import { paintTabs, watchTabOf, type WatchHost } from './host-watch.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
-import { KEEP_PROPERTIES } from './mirror-states.js'
-import { guardPipe, LIMITS } from './pipe.js'
 import { refusalOf, shownAddress, tabLine } from './tab-log.js'
 import { isPageFile, SessionFiles } from './session-files.js'
 import { reasonOf, type Step } from './steps.js'
@@ -43,12 +38,10 @@ export { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller }
 const SWEEP_MS = 30_000
 /** A session missing from two looks in a row has ended: one look may fall into its restart. */
 const MISSED_LOOKS = 2
-const CLOSE_MS = 5_000
 /** A browser that dies is known to be gone this long after its pages closed. */
 const DEATH_MS = 1_000
 /** The CLIs give a call about a minute; the rest of a download goes on without it. */
 const ENGINE_WAIT_MS = 40_000
-const COOKIES_FILE = 'session-cookies.json'
 /** `dark` or `light`, in the project's profile. */
 const THEME_FILE = 'theme'
 /** The turn of a caller's grids; no tab can have this name. */
@@ -687,56 +680,19 @@ export class Browsers {
     mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
     const clock = new StartClock()
     try {
-      return await this.startOn(project, { profile, executable, downloadsPath }, clock)
+      const host: StartHost = {
+        deps: this.deps,
+        launcher: this.launcher,
+        consents: this.consents,
+        left: this.left,
+        now: () => this.now(),
+        downloadLimit: this.deps.downloadLimit ?? this.fileLimit,
+        closed: (project, browser) => void this.closedItself(project, browser),
+      }
+      return await startBrowser(host, project, { profile, executable, downloadsPath }, clock)
     } finally {
       clock.stop()
     }
-  }
-
-  private async startOn(project: string, { profile, executable, downloadsPath }: { profile: string; executable: string; downloadsPath: string }, clock: StartClock): Promise<Running> {
-    const given = this.deps.context
-    const context = given === undefined ? await this.launcher.launch(project, { profile, executable, downloadsPath, flags: captureFlags(join(this.deps.dir, 'capture')) }, clock) : await given(project, downloadsPath)
-    const { addresses, rules, asks, risky, unattended, secret } = this.deps
-    const hidden = new Hidden()
-    let gate: Gate
-    let downloads: DownloadWatch
-    try {
-      const longest = this.deps.messageLimit ?? LIMITS.message
-      if (given === undefined) guardPipe(context, () => this.deps.log(`browser: ${project}: ended, a page made it send a message longer than ${longest / 1024 / 1024} MB`), longest)
-      clock.step('downloads')
-      downloads = await watchDownloads(context, downloadsPath, this.deps.downloadLimit ?? this.fileLimit)
-      await context.addInitScript({ content: KEEP_PROPERTIES })
-      clock.step('gate')
-      gate = await Gate.on(context, { addresses, consents: this.consents, rules: () => rules(project), asks, words: risky, unattended, now: () => this.now(), secret, scrub: (text) => hidden.scrub(text) })
-    } catch (error) {
-      this.deps.log(`browser: ${project}: it did not start: stopped at ${clock.at} after ${clock.told()}: ${reasonOf(error)}`)
-      // A browser nobody watches opens nothing.
-      await within(context.close().catch(() => {}), CLOSE_MS)
-      throw error
-    }
-    clock.step('cookies')
-    const saved = given === undefined ? readCookies(join(profile, COOKIES_FILE)) : []
-    if (saved.length > 0) await context.addCookies(saved).catch(() => this.deps.log(`browser: ${project}: the kept session cookies were not taken`))
-    const pid = await pidOf(context)
-    const browser: Running = {
-      context,
-      anchor: context.pages()[0],
-      hidden,
-      capture:
-        given === undefined
-          ? new Capture(() => captureRoom(context, (page) => (browser.behind = page)), this.deps.log)
-          : this.deps.captures && new Capture(this.deps.captures, this.deps.log),
-      behind: undefined,
-      gate,
-      downloads,
-      tabs: new Map(),
-      pid,
-      recorded: pid === undefined ? Promise.resolve() : this.left.write(project, pid).catch(() => {}),
-      cookies: JSON.stringify(saved),
-    }
-    context.on('close', () => void this.closedItself(project, browser))
-    this.deps.log(`browser: ${project}: started${pid === undefined ? '' : `, pid ${pid}`}, in ${clock.told()}`)
-    return browser
   }
 
   private keep(browser: Running, caller: Caller, name: string, page: Page, { opener, lasts = false }: { opener?: GateTab; lasts?: boolean } = {}): Tab {
