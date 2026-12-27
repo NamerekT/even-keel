@@ -28,9 +28,10 @@ function setup(patch: Partial<MachineAccountDeps> = {}) {
     identity: () => undefined,
     linked: () => {},
     log: () => {},
+    replaced: vi.fn(),
     ...patch,
   }
-  return { commands: machineAccountCommands(deps), machine, hub, links: deps.links }
+  return { commands: machineAccountCommands(deps), machine, hub, links: deps.links, replaced: deps.replaced }
 }
 
 function memoryLinks(): MachineAccountDeps['links'] {
@@ -164,10 +165,22 @@ describe('machineAccountCommands', () => {
     })
 
     it('puts the key into a folder that keeps one of its own, under its agent', async () => {
-      const { commands, machine } = setup()
+      const { commands, machine, replaced } = setup()
       await commands.key('laptop', { agent: 'codex', key: KEY, name: '', folder: 'key-1' })
       expect(machine.replaceApiKey).toHaveBeenCalledWith('key-1', KEY)
       expect(machine.addApiKey).not.toHaveBeenCalled()
+      expect(replaced).toHaveBeenCalledWith('laptop', 'key-1')
+    })
+
+    it('puts a new token or key in the place of a folder\'s own, and tells of it only once the machine took it (BTN-2600)', async () => {
+      const { commands, machine, replaced } = setup()
+      machine.replaceApiKey.mockRejectedValueOnce(new Error('refused'))
+      await expect(commands.replaceKey('laptop', 'work', KEY)).rejects.toThrow('refused')
+      expect(replaced).not.toHaveBeenCalled()
+      await commands.replaceKey('laptop', 'work', KEY)
+      expect(machine.replaceApiKey).toHaveBeenLastCalledWith('work', KEY)
+      expect(machine.addApiKey).not.toHaveBeenCalled()
+      expect(replaced).toHaveBeenCalledWith('laptop', 'work')
     })
 
     it("makes a folder that keeps no key a new key folder of its agent, named after it", async () => {

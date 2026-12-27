@@ -198,6 +198,15 @@ export const sessionRu = {
   signIn: {
     outTitle: (agent: string) => `Вход в ${agent} закончился`,
     outText: (agent: string) => `Сессия не начала ход: аккаунт вышел из ${agent}. Войдите снова — сессия продолжит сама.`,
+    outsideText: (agent: string) => `Сессия не начала ход: ${agent} не принял вход этого аккаунта. Его ключ хранится вне Even Keel: исправьте его там или возьмите другой аккаунт.`,
+    secret: {
+      longToken: { title: (agent: string) => `Длинный токен для ${agent} больше не работает`, text: 'Сессия не начала ход. Выпустите новый токен — сессия продолжит сама.', waitingTitle: 'Ждём новый токен…' },
+      token: { title: (agent: string) => `Токен для ${agent} больше не работает`, text: 'Сессия не начала ход. Замените токен — сессия продолжит сама.', waitingTitle: 'Ждём новый токен…' },
+      key: { title: (agent: string) => `${agent} не принял API-ключ`, text: 'Сессия не начала ход. Замените ключ — сессия продолжит сама.', waitingTitle: 'Ждём новый ключ…' },
+    },
+    secretWaitingText: (account: string, machine: string | null) =>
+      `Как только он появится в ${account}${machine === null ? '' : ` на ${machine}`}, сессия продолжит сама.`,
+    folderOn: (account: string, machine: string) => `${account} на ${machine}`,
     waitingTitle: (agent: string) => `Ждём, пока ${agent} подтвердит вход…`,
     waitingText: (account: string, machine: string | null) =>
       `Как только ${account}${machine === null ? '' : ` на ${machine}`} покажет вход, сессия продолжит сама. Ничего нажимать не нужно.`,

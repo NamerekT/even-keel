@@ -28,6 +28,8 @@ export interface MachineAccountDeps {
   identity(machine: string, folder: string): string | undefined
   /** A link of the machine changed: its brief goes now, and the page reads the machines anew. */
   linked(machine: string): void
+  /** A new token or key went into the machine's folder: the sign-in cards waiting for it go on (BTN-2600). */
+  replaced(machine: string, account: string): void
   log(line: string): void
 }
 
@@ -54,6 +56,8 @@ export interface MachineAccountCommands {
    * `account.readApiKey`, and it is never logged.
    */
   sharedKey(machine: string, given: SharedKey): Promise<void>
+  /** A new long token or key in the place of the folder's own, as the hub's `account/key` (BTN-2600). */
+  replaceKey(machine: string, account: string, key: string): Promise<void>
   /**
    * Links the machine's folder to the hub's folder `hub` by hand (EKR-170, `docs/machines/pool.md`, "A link by hand"):
    * the machine runs the hub folder's account on it, over what the matching finds. Refused for another agent, or when
@@ -99,6 +103,7 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
     if (entry !== undefined && machineAccountOf(entry).keyReplaceable === true) {
       deps.log(`machines: a new API key goes into the account folder ${entry.key} on machine ${machine}`)
       await there.replaceApiKey(entry.key, key)
+      deps.replaced(machine, entry.key)
       return
     }
     const of = entry?.agent ?? agent
@@ -164,6 +169,12 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
       deps.log(`machines: the API key of the account folder ${from.account} on ${place} goes to machine ${machine}`)
       const name = given.name.trim() === '' && given.folder === undefined ? from.account : given.name
       await deliver(there, machine, { ...given, key, name })
+    },
+    async replaceKey(machine, account, key) {
+      const there = await control(machine)
+      deps.log(`machines: a new token or key goes into the account folder ${account} on machine ${machine}`)
+      await there.replaceApiKey(account, key)
+      deps.replaced(machine, account)
     },
     async link(machine, account, hub) {
       const { email, entry } = folder(machine, account)

@@ -18,15 +18,20 @@ export function keyWord(entry: AccountEntry): 'key' | 'token' | 'longToken' {
 
 /**
  * A new key for an API account (BTN-418): the server checks it with the provider and writes it into the same folder,
- * or says why not, and the old key stays.
+ * or says why not, and the old key stays. `machine` — the folder is that machine's (BTN-2600).
  */
-export function ReplaceKeyDialog({ entry, title, onClose }: { entry: AccountEntry; title: string; onClose: () => void }) {
+export function ReplaceKeyDialog({ account, word, machine, title, onClose }: {
+  account: string
+  word: ReturnType<typeof keyWord>
+  machine?: string
+  title: string
+  onClose: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const backdrop = useBackdropClose(dialog, onClose)
   const heading = useId()
   const { send, sending, failure } = useCommand()
   const [key, setKey] = useState('')
-  const word = keyWord(entry)
 
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal()
@@ -35,7 +40,8 @@ export function ReplaceKeyDialog({ entry, title, onClose }: { entry: AccountEntr
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (key.trim() === '' || sending) return
-    if (await send('account/key', { account: entry.key, key })) onClose()
+    const sent = machine === undefined ? send('account/key', { account, key }) : send('machines/account/key', { machine, account, key })
+    if (await sent) onClose()
   }
 
   return (
@@ -45,6 +51,8 @@ export function ReplaceKeyDialog({ entry, title, onClose }: { entry: AccountEntr
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault()
+        // Opened over a chat's window too: its Escape closes this one only.
+        event.stopPropagation()
         onClose()
       }}
       {...backdrop}

@@ -1,3 +1,4 @@
+import type { SignInWay } from '../account/sign-in-way.js'
 import { fail } from '../notice/notice.js'
 import type { ApiErrorKind } from './transcript.js'
 
@@ -10,8 +11,9 @@ export const SIGN_IN_CONTINUE = 'The sign-in is back: my last message was refuse
 
 /**
  * A session's sign-in card in the chat: `out` — the session's last request was refused for its sign-in; `waiting` — a
- * sign-in from the card is under way or awaited; `continued` — the folder signed in and the session got
- * `SIGN_IN_CONTINUE`; `restarted` — it was refused again and went on in a new process; `failed` — that did not help.
+ * sign-in from the card, or a new token or key for its folder, is under way or awaited; `continued` — the folder got it
+ * and the session got `SIGN_IN_CONTINUE`; `restarted` — it was refused again and went on in a new process; `failed` —
+ * that did not help.
  */
 export type SignInPhase = 'out' | 'waiting' | 'continued' | 'restarted' | 'failed'
 
@@ -27,6 +29,8 @@ export interface SignInCard {
   machine?: string
   /** A sign-in into the folder runs now. */
   signingIn?: true
+  /** Absent — a subscription's browser sign-in. */
+  way?: SignInWay
 }
 
 /** What the waits read of a session (`SessionView`). */
@@ -43,6 +47,7 @@ export interface SignInSession {
 export interface FolderSignIn {
   signedIn: boolean
   signingIn: boolean
+  way?: SignInWay
 }
 
 export interface SignInDeps {
@@ -80,7 +85,8 @@ interface Wait {
  * The chat's sign-in waits (BTN-2024, invariant 1, exception 16): the hub's memory only, a restart forgets them and the
  * card offers the sign-in again. Armed by the card's "Sign in", which starts a sign-in into the session's folder on
  * its machine; once that sign-in ran and the folder reads signed in, the session gets `SIGN_IN_CONTINUE` once, and a
- * refusal of that one more time in a new process (`restart`). Nothing goes round again.
+ * refusal of that one more time in a new process (`restart`). Nothing goes round again. A folder on a token or a key
+ * gets no browser sign-in (BTN-2600): the wait ends when a new one is put into it (`replaced`).
  */
 export class SignIns {
   private readonly waits = new Map<string, Wait>()
@@ -93,13 +99,26 @@ export class SignIns {
     if (session === undefined || session.apiErrorKind !== 'auth' || session.folder === undefined) throw fail('signIn.notOut', {})
     const known = this.waits.get(sessionId)
     const machine = this.deps.machineOf(sessionId)
+    const way = this.deps.folder(machine, session.folder)?.way
+    if (way === 'outside') throw fail('account.keyNotHeld', { agent: session.agent })
     if (known?.phase !== 'waiting') {
       this.waits.set(sessionId, { at: session.apiErrorAt ?? '', account: session.folder, agent: session.agent, machine, phase: 'waiting', seen: false, sentAt: 0, settled: false })
-      this.deps.log(`sessions: ${session.task}: session ${sessionId} waits for a sign-in into ${session.folder}${machine === undefined ? '' : ` on ${machine}`}`)
+      this.deps.log(`sessions: ${session.task}: session ${sessionId} waits for ${way === undefined ? 'a sign-in' : `a new ${way}`} into ${session.folder}${machine === undefined ? '' : ` on ${machine}`}`)
     }
     this.deps.changed()
+    if (way !== undefined) return
     await this.deps.login(machine, session.agent, session.folder)
     this.check()
+  }
+
+  /** A new token or key went into the folder: the sessions whose cards were pressed for it go on. */
+  replaced(machine: string | undefined, account: string): void {
+    const sessions = this.deps.sessions()
+    for (const [sessionId, wait] of this.waits) {
+      if (wait.phase !== 'waiting' || wait.machine !== machine || wait.account !== account) continue
+      const session = sessions.find((each) => each.sessionId === sessionId)
+      if (session !== undefined) this.send(wait, session, false)
+    }
   }
 
   /** The card's "Don't continue": the wait goes, the session is left as it is. */
@@ -130,13 +149,15 @@ export class SignIns {
     return this.deps.sessions().flatMap((session): SignInCard[] => {
       const wait = this.waits.get(session.sessionId)
       if (wait !== undefined) {
-        const signingIn = wait.phase === 'waiting' && this.deps.folder(wait.machine, wait.account)?.signingIn === true
-        return [{ sessionId: session.sessionId, phase: wait.phase, at: wait.at, account: wait.account, agent: wait.agent, ...(wait.machine !== undefined && { machine: wait.machine }), ...(signingIn && { signingIn }) }]
+        const folder = this.deps.folder(wait.machine, wait.account)
+        const signingIn = wait.phase === 'waiting' && folder?.signingIn === true
+        return [{ sessionId: session.sessionId, phase: wait.phase, at: wait.at, account: wait.account, agent: wait.agent, ...(wait.machine !== undefined && { machine: wait.machine }), ...(signingIn && { signingIn }), ...(folder?.way !== undefined && { way: folder.way }) }]
       }
       if (session.apiErrorKind !== 'auth' || session.folder === undefined) return []
       const machine = this.deps.machineOf(session.sessionId)
-      const signingIn = this.deps.folder(machine, session.folder)?.signingIn === true
-      return [{ sessionId: session.sessionId, phase: 'out', at: session.apiErrorAt ?? '', account: session.folder, agent: session.agent, ...(machine !== undefined && { machine }), ...(signingIn && { signingIn }) }]
+      const folder = this.deps.folder(machine, session.folder)
+      const signingIn = folder?.signingIn === true
+      return [{ sessionId: session.sessionId, phase: 'out', at: session.apiErrorAt ?? '', account: session.folder, agent: session.agent, ...(machine !== undefined && { machine }), ...(signingIn && { signingIn }), ...(folder?.way !== undefined && { way: folder.way }) }]
     })
   }
 

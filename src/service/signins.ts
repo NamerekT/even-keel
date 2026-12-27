@@ -1,3 +1,4 @@
+import { hubFolderWay, machineFolderWay } from '../account/sign-in-way.js'
 import { isChatName } from '../chats/model.js'
 import { fail } from '../notice/notice.js'
 import type { ServiceContext } from '../service.js'
@@ -24,12 +25,14 @@ export function wireSignIns(ctx: SignInsContext): SignIns {
       const panel = link.page.panel()
       const entry = panel?.accounts.find((each) => each.key === account)
       if (entry === undefined) return undefined
-      return { signedIn: !entry.needsLogin && entry.status?.loggedIn === true, signingIn: panel?.login?.target === account && panel.login.error === null }
+      const way = hubFolderWay(entry)
+      return { signedIn: !entry.needsLogin && entry.status?.loggedIn === true, signingIn: panel?.login?.target === account && panel.login.error === null, ...(way !== undefined && { way }) }
     }
     const there = link.network.signIns().find((each) => each.machine === machine)
     const entry = there?.accounts.find((each) => each.key === account)
     if (entry === undefined) return undefined
-    return { signedIn: entry.signedIn, signingIn: there?.login?.target === account && there.login.error === null }
+    const way = machineFolderWay(entry, link.page.panel()?.accounts ?? [])
+    return { signedIn: entry.signedIn, signingIn: there?.login?.target === account && there.login.error === null, ...(way !== undefined && { way }) }
   }
   const signIns = new SignIns({
     sessions: () => link.sessions.sessions(),

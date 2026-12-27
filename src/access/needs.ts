@@ -247,6 +247,7 @@ const POSTS: Record<string, Declared> = {
   'machines/account/app': ['hub.accounts'],
   'machines/account/name': ['hub.accounts'],
   'machines/account/switch': ['hub.accounts'],
+  'machines/account/key': ['hub.accounts'],
   'machines/account/link': ['hub.accounts'],
   'machines/account/unlink': ['hub.accounts'],
   'machines/key': ['hub.accounts'],

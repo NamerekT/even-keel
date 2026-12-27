@@ -210,6 +210,8 @@ export interface SessionControl {
   signIn(sessionId: string): Promise<void>
   /** The sign-in card's "Don't continue": the session is left as it is. */
   cancelSignIn(sessionId: string): void
+  /** A new token or key went into the hub's account folder: the cards waiting for it go on (BTN-2600). */
+  secretReplaced(account: string): void
 }
 
 export interface SettingsControl {

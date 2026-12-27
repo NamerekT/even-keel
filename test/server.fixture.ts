@@ -57,6 +57,10 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       record('api')(...args)
     },
     renew: record('renew'),
+    replaceApiKey: async (key) => {
+      if (key === 'refused') throw new Error('claude: the provider refused the key')
+      calls.push(['replaceApiKey', key])
+    },
     switchTo: record('switch'),
     remove: async (key) => {
       await Promise.resolve()
@@ -84,6 +88,7 @@ export async function serverFixture(overrides: Partial<ServerDeps> = {}) {
       },
       signIn: record('signIn'),
       cancelSignIn: record('cancelSignIn'),
+      secretReplaced: record('secretReplaced'),
     },
     settings: {
       save: record('settings'),
