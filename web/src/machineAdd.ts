@@ -74,10 +74,20 @@ export function osLabel(os: string): string {
 
 export type MachineCheck =
   | { id: 'node'; ok: boolean; version: string }
-  | { id: 'git'; ok: boolean; version: string | null; user: boolean }
+  | { id: 'git'; ok: boolean; version: string | null; lacks: GitLacks | null }
   | { id: `agent:${string}`; ok: boolean; agent: string; version: string | null }
 
+/** What git's user misses there. */
+export type GitLacks = 'name' | 'email' | 'both'
+
 const NODE_MAJOR = 24
+
+/** A report that carries neither value says `both`: no git, or a machine older than them in its report (BTN-1307). */
+function gitLacks(about: MachineAbout): GitLacks | null {
+  if (about.git === null || about.gitUser) return null
+  if (about.gitName !== undefined) return 'email'
+  return about.gitEmail !== undefined ? 'name' : 'both'
+}
 
 /**
  * What the machine reported, as checks: Node, git with its user, and the CLI of each agent the hub has accounts of or
@@ -90,7 +100,7 @@ export function machineChecks(about: MachineAbout, hubAgents: string[]): Machine
   const agents = [...new Set([...hubAgents, ...found])]
   return [
     { id: 'node', ok: major >= NODE_MAJOR, version: about.node },
-    { id: 'git', ok: about.git !== null && about.gitUser, version: about.git, user: about.gitUser },
+    { id: 'git', ok: about.git !== null && about.gitUser, version: about.git, lacks: gitLacks(about) },
     ...agents.map((agent): MachineCheck => {
       const version = about.agents[agent] ?? null
       return { id: `agent:${agent}`, ok: version !== null, agent, version }

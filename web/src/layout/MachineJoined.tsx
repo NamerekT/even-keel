@@ -21,8 +21,8 @@ import { GapSignIn } from './MachineAccounts.js'
 const agentName = (agent: string): string => t.account.agents[agent as keyof typeof t.account.agents] ?? agent
 
 /**
- * A check as its row reads: what was found, a detail of it for its tip (git's name and e-mail, BTN-1381), and what
- * follows when it is missing; the machine's page reads it too.
+ * A check as its row reads: what was found, with what is missing of it named there; a detail of a passed check for its
+ * tip (git's name and e-mail, BTN-1381); and what follows when it is missing. The machine's page reads it too.
  */
 export function checkText(check: MachineCheck): { text: string; tip?: string; effect?: string } {
   const text = t.machines
@@ -31,9 +31,11 @@ export function checkText(check: MachineCheck): { text: string; tip?: string; ef
     return check.ok ? { text: text.node(version) } : { text: text.nodeOld(version), effect: text.nodeOldEffect }
   }
   if (check.id === 'git') {
-    const { version, user } = check as Extract<MachineCheck, { id: 'git' }>
+    const { version, lacks } = check as Extract<MachineCheck, { id: 'git' }>
     if (version === null) return { text: text.gitMissing, effect: text.gitMissingEffect }
-    return user ? { text: text.git(version), tip: text.gitUser } : { text: text.git(version), tip: text.gitNoUser, effect: text.gitNoUserEffect }
+    if (lacks === null) return { text: text.git(version), tip: text.gitUser }
+    const missing = { name: text.gitNoName, email: text.gitNoEmail, both: text.gitNoUser }[lacks]
+    return { text: `${text.git(version)}: ${missing}`, effect: text.gitNoUserEffect }
   }
   const { agent, version } = check as Extract<MachineCheck, { agent: string }>
   return check.ok ? { text: text.agent(agentName(agent), version) } : { text: text.agentMissing(agentName(agent)), effect: text.agentMissingEffect(agentName(agent)) }
@@ -135,7 +137,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
                       {text}
                       {tip !== undefined && <HelpTip text={tip} align="start" />}
                     </span>
-                    {effect !== undefined && <span className="add-machine__effect">— {effect}</span>}
+                    {effect !== undefined && <span className="add-machine__effect">{effect}</span>}
                   </li>
                 )
               })}

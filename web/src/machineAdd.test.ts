@@ -65,18 +65,24 @@ describe('what the window that adds a machine shows', () => {
   it("checks Node, git with its user and the CLIs of the hub's agents, a missing one with what follows", () => {
     expect(machineChecks(ABOUT, ['claude', 'codex'])).toEqual([
       { id: 'node', ok: true, version: '24.11.0' },
-      { id: 'git', ok: true, version: '2.47.0', user: true },
+      { id: 'git', ok: true, version: '2.47.0', lacks: null },
       { id: 'agent:claude', ok: true, agent: 'claude', version: '2.1.322' },
       { id: 'agent:codex', ok: false, agent: 'codex', version: null },
     ])
     // A report names every agent it asked: `null` is a CLI not there, listed only when the hub has its accounts.
     expect(machineChecks({ ...ABOUT, node: '22.3.0', git: '2.47.0', gitUser: false, agents: { opencode: null, copilot: '1.0.0' } }, ['codex'])).toEqual([
       { id: 'node', ok: false, version: '22.3.0' },
-      { id: 'git', ok: false, version: '2.47.0', user: false },
+      { id: 'git', ok: false, version: '2.47.0', lacks: 'both' },
       { id: 'agent:codex', ok: false, agent: 'codex', version: null },
       { id: 'agent:copilot', ok: true, agent: 'copilot', version: '1.0.0' },
     ])
-    expect(machineChecks({ ...ABOUT, git: null }, [])[1]).toEqual({ id: 'git', ok: false, version: null, user: true })
+    expect(machineChecks({ ...ABOUT, git: null }, [])[1]).toEqual({ id: 'git', ok: false, version: null, lacks: null })
+  })
+
+  it("names what git lacks of its user by what the report has", () => {
+    const git = (about: Partial<typeof ABOUT> & { gitName?: string; gitEmail?: string }) => machineChecks({ ...ABOUT, gitUser: false, ...about }, [])[1]
+    expect(git({ gitEmail: 'john.doe@example.com' })).toMatchObject({ ok: false, lacks: 'name' })
+    expect(git({ gitName: 'John Doe' })).toMatchObject({ ok: false, lacks: 'email' })
   })
 
   it("tags only the CLIs the machine has, and warns of the hub's agents it lacks", () => {

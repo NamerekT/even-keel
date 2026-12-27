@@ -52,6 +52,8 @@ export const machinesEn: Messages['machines'] = {
   git: (version) => `git ${version}`,
   gitUser: 'name and e-mail set',
   gitNoUser: 'no name and e-mail',
+  gitNoName: 'no name',
+  gitNoEmail: 'no e-mail',
   gitNoUserEffect: "sessions' commits will fail there",
   gitMissing: 'git not found',
   gitMissingEffect: 'no tasks will go to it',
