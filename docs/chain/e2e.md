@@ -4,7 +4,7 @@
 
 ## Which files to run
 
-A session runs before its merge only the files of the area it touched; the whole of `src/e2e/` runs on CI as a job of its own (`docs/ci/workflows.md`, "This repository's workflows"), and a scenario of another area broken by a merge shows up there as a red `main`. One file is `npx vitest run src/e2e/ci-fix`.
+A session runs before its merge only the files of the area it touched; the whole of `src/e2e/` runs on CI as a job of its own (`docs/ci/workflows.md`, "This repository's workflows"), and a scenario of another area broken by a merge shows up there as a red `main`. One file is `npx vitest run src/e2e/ci-fix`. `npm run test:changed` ends with the command for them (`scripts/changed-e2e.ts`, whose `AREAS` follows this table by code folder; [tests.md](../tests.md#the-tests-of-a-change)).
 
 | Area | Files |
 | --- | --- |

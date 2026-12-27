@@ -1,11 +1,12 @@
 /**
  * `npm run test:changed`: the unit tests a branch's changes can reach (docs/tests.md, "The tests of a change"), with
- * the uncommitted ones. `-- --base <ref>` — against another base than the main checkout's branch; other arguments go to vitest.
+ * the uncommitted ones, then the command for the end-to-end scenarios of the area. `-- --base <ref>` — against another base than the main checkout's branch; other arguments go to vitest.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { changedE2e, e2eLine } from './changed-e2e.js'
 import { mainCheckoutBranch, relatedArgs, vitestEntry } from './changed-tests.js'
 
 /** Windows takes a command line of 32,767 characters. */
@@ -26,14 +27,20 @@ function defaultBase(): string {
 }
 
 const base = typeof values.base === 'string' ? values.base : defaultBase()
-const changed = [
-  ...paths('diff', '--name-only', '--no-renames', '-z', git('merge-base', 'HEAD', base).trim()),
-  ...paths('ls-files', '--others', '--exclude-standard', '-z'),
-]
+const from = git('merge-base', 'HEAD', base).trim()
+const touched = [['diff', '--name-only', '--no-renames', '-z', from], ['ls-files', '--others', '--exclude-standard', '-z']]
+  .flatMap((args) => git(...args).split('\0').filter((path) => path !== ''))
+const changed = touched.filter((path) => existsSync(join(root, path)))
+const scenarios = paths('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src/e2e/*.test.ts')
+const e2e = e2eLine(
+  changedE2e(touched, git('diff', '-U0', '--no-renames', from, '--', 'src', ':(exclude)src/e2e*', ':(exclude)*.test.ts', ':(exclude)*.fixture.ts'), new Map(scenarios.map((path) => [path, readFileSync(join(root, path), 'utf8')]))),
+  scenarios.length,
+)
 const tests = paths('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '*.test.ts', '*.test.mjs')
 const related = relatedArgs(changed, new Map(tests.map((path) => [path, readFileSync(join(root, path), 'utf8')])))
 const whole = related.join(' ').length > MAX_ARGS_LENGTH
 
 console.log(`${changed.length} changed files against ${base}${whole ? ': too many to name, the whole suite runs' : ''}`)
 const { status } = spawnSync(process.execPath, [vitestEntry(root), ...(whole ? ['run'] : ['related', '--run', ...related]), ...passed], { cwd: root, stdio: 'inherit' })
+console.log(e2e)
 process.exit(status ?? 1)
