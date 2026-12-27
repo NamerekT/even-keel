@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { AccountEntry, AccountLogin, AccountView } from '../../../src/account/model.js'
-import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, onToken, placeOf, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
+import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, intoFolder, onToken, placeOf, sameChoices,signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
 import { defaultPlace, type MachineAddChoice } from '../machineAdd.js'
 import { machineLogin } from '../machineSignIn.js'
 import { MachineAgents, PlacePick, type Place } from './AddAccountPlace.js'
@@ -422,6 +422,8 @@ function Ways({ provider, way, draft, onDraft, onPick, back, sending, failure, a
   const cloud = way.kind === 'cloud'
   const token = onToken(provider, way, draft)
   const signs = signsOf(provider, way)
+  // A token that goes into an account's own folder takes its name too.
+  const into = token && intoFolder(draft, sameChoices(accounts)) !== undefined
   // What the way needs and its rule live in the "?" of the heading they belong to: the key, the sign-in, or the way's own.
   const help = [token ? '' : text.next, text.rule].filter((line) => line !== '').join(' ')
   const ready = !sending && (token ? (draft.token ?? '').trim() !== '' : key ? draft.key.trim() !== '' : cloud ? cloudReady(draft.cloud ?? EMPTY_CLOUD) : true)
@@ -440,7 +442,7 @@ function Ways({ provider, way, draft, onDraft, onPick, back, sending, failure, a
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">
         <WayCards provider={provider} ways={WAYS[provider]} picked={way} onPick={onPick} help={key || signs ? '' : help} />
-        {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} hint={help} />}
+        {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} hint={help} checking={sending} />}
         {key && (
           <>
             <label className="add-package__field">
@@ -462,7 +464,7 @@ function Ways({ provider, way, draft, onDraft, onPick, back, sending, failure, a
           </>
         )}
         {cloud && <CloudFields draft={draft.cloud ?? EMPTY_CLOUD} onDraft={(next) => onDraft({ ...draft, cloud: next })} aws={aws} readAws={readAws} gcloud={gcloud} readGcloud={readGcloud} azure={azure} readAzure={readAzure} />}
-        {(key || cloud || token) && (
+        {(key || cloud || token) && !into && (
           <label className="add-package__field">
             <span className="add-package__label">{t.addAccount.name}</span>
             {/* The check's wait is the state of the last field: it is what the button below is waiting on. */}

@@ -138,7 +138,7 @@ export class SignInRun {
         const status = await agent.authStatus(running.home)
         const own = await this.folderOfAccount(running.home, status)
         const others = this.host.accounts().filter((entry) => entry.key !== own?.home.key)
-        const refused = own?.signedOut === false ? notice('account.alreadyAdded', { account: own.name }) : secondFreeProblem(others, running.home.agent, status)
+        const refused = own?.working === true ? notice('account.alreadyAdded', { account: own.name }) : secondFreeProblem(others, running.home.agent, status)
         if (refused !== undefined) {
           await agent.logout(running.home).catch((error: unknown) => this.options.onError(error))
           this.fail(running, refused)
@@ -146,6 +146,7 @@ export class SignInRun {
         }
         if (own !== undefined) {
           this.revive(running.home, own.home)
+          await this.leaveToken(own.home)
         } else {
           const home = this.options.homes.place(running.home, status.email ?? running.home.agent)
           if (fullSignIn(home, status)) this.options.homes.enableRemote(home)
@@ -154,7 +155,10 @@ export class SignInRun {
         }
       } else {
         if (running.own !== undefined && (await this.refusedOther(running, running.own))) return
-        if (running.renewal !== undefined) this.options.homes.takeSignIn(running.renewal, running.home)
+        if (running.renewal !== undefined) {
+          this.options.homes.takeSignIn(running.renewal, running.home)
+          await this.leaveToken(running.home)
+        }
       }
     } catch (error) {
       running.adding = false
@@ -180,26 +184,32 @@ export class SignInRun {
   }
 
   /**
-   * The folder that is already the account just signed in to (BTN-2567), Claude's and Codex's full sign-ins only: a
-   * signed-out one first, to take the sign-in; else one that works. A signed-out global folder is neither, as the
-   * apps share it and no sign-in is written there.
+   * The folder that is already the account just signed in to (BTN-2567), of Claude's and Codex's full sign-ins and
+   * Claude's long tokens: a signed-out one first, to take the sign-in; else a `working` full one, which refuses it;
+   * else one on a token, which takes it (BTN-2564). A signed-out or token global folder is neither, as the apps share
+   * it and no sign-in is written there.
    */
-  private async folderOfAccount(pending: AccountHome, status: AccountStatus): Promise<{ home: AccountHome; signedOut: boolean; name: string } | undefined> {
+  private async folderOfAccount(pending: AccountHome, status: AccountStatus): Promise<{ home: AccountHome; working: boolean; name: string } | undefined> {
     if (pending.agent !== CLAUDE && pending.agent !== CODEX) return undefined
     const signed = { email: status.email, ...this.options.homes.accountMark(pending) }
-    const found: { home: AccountHome; signedOut: boolean; name: string }[] = []
+    const found: { home: AccountHome; signedOut: boolean; working: boolean; name: string }[] = []
     for (const known of this.host.known()) {
-      const { home } = known
-      if (home.agent !== pending.agent || !fullFolder(known)) continue
+      const { home, longToken } = known
+      if (home.agent !== pending.agent || known.keyHeld || known.cloud !== null) continue
       const mark = this.host.markOf(known)
       const { email } = mark
       if (!sameAccountMark(mark, signed)) continue
-      const now = (await this.host.check(home)).status
-      const signedOut = needsLogin(now, this.options.homes.times(home), this.options.now())
-      if (signedOut && home.global) continue
-      found.push({ home, signedOut, name: this.options.nameOf(home.key) ?? email ?? home.key })
+      const onToken = longToken !== null
+      const signedOut = !onToken && needsLogin((await this.host.check(home)).status, this.options.homes.times(home), this.options.now())
+      if ((signedOut || onToken) && home.global) continue
+      found.push({ home, signedOut, working: !signedOut && !onToken, name: this.options.nameOf(home.key) ?? email ?? home.key })
     }
-    return found.find((each) => each.signedOut) ?? found[0]
+    return found.find((each) => each.signedOut) ?? found.find((each) => each.working) ?? found[0]
+  }
+
+  /** A full sign-in is in a folder that was on a long token: the token goes, or the CLI would go on taking it. */
+  private async leaveToken(home: AccountHome): Promise<void> {
+    if (this.options.homes.dropLongToken(home)) await this.options.expire(home)
   }
 
   /** The new sign-in moves into the account's signed-out folder; its name, roles, projects and history stay. */

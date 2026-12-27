@@ -636,7 +636,7 @@ To check, on the benches: a chain paused on a machine's signed-out folder — pr
 
 "Add account" on a machine takes a pasted long token with no hub sign-in, and a machine's token folder takes a new one in place ([`../machines/machine-side.md`](../machines/machine-side.md), "A long token"). Covered by unit tests (`machine-network.test.ts`, `machineAdd.test.ts`, `machineAccountView.test.ts`, `MachineClaudeSign.test.ts`, `MachineFolderSignIn.test.ts`) and the fake page's screenshots, with no real machine or token.
 
-Assumed: a machine's signed-out folder still tells the e-mail of its `oauthAccount`, so the token is tied to it; a token tied to no account runs a project's tasks by the folder's name; a refused new token puts the old one back over the link. If not: the page asks for a name where it could have known the account, the project pauses as if the account were absent, or the folder is left with no token.
+Assumed: a machine's signed-out folder still tells the e-mail of its `oauthAccount`, so the token is tied to it; a token tied to no account runs a project's tasks by the folder's name; a refused new token leaves the old one in place over the link. If not: the page asks for a name where it could have known the account, the project pauses as if the account were absent, or the folder is left with no token.
 
 To check, on the benches: add a token on a machine whose hub has no Claude sign-in, run a task on it; on a signed-out long-token folder press **Issue a new token**, once with a wrong token and once with a good one. A row in `docs/verified/machines.md`.
 

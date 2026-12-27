@@ -152,9 +152,15 @@ export function onToken(provider: Provider, way: Way, draft: Draft): boolean {
   return signsOf(provider, way) && draft.sign === 'token'
 }
 
-/** The folders a long token can be said to be of: Claude subscriptions with a full sign-in, signed in now. */
+/** The folders a long token can be said to be of: Claude subscriptions with a full sign-in, run out or not. */
 export function sameChoices(accounts: AccountEntry[]): AccountEntry[] {
-  return accounts.filter((entry) => entry.agent === 'claude' && !entry.apiKey && entry.cloud === undefined && entry.longToken === undefined && !entry.needsLogin)
+  return accounts.filter((entry) => entry.agent === 'claude' && !entry.apiKey && entry.cloud === undefined && entry.longToken === undefined)
+}
+
+/** The picked folder the token goes into (BTN-2564); the shared `~/.claude` takes none, the apps share it. */
+export function intoFolder(draft: Draft, choices: AccountEntry[]): AccountEntry | undefined {
+  const same = choices.find((entry) => entry.key === draft.sameAs)
+  return same?.global === true ? undefined : same
 }
 
 /** The body of `account/token`; a folder picked earlier and gone since is left out. */

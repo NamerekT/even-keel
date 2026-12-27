@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { assertLongToken, heldLongToken, LONG_TOKEN_FILE, noteTokenRefused, readLongToken, restoreLongToken, takeLongToken, tokenOver, writeLongToken } from './longToken.js'
+import { assertLongToken, dropLongToken, heldLongToken, LONG_TOKEN_FILE, noteTokenRefused, readLongToken, tokenOver, writeLongToken } from './longToken.js'
 
 const TOKEN = 'sk-ant-oat01-fake-fake-fake-fake-fake'
 const NOW = new Date('2026-11-15T10:00:00.000Z')
@@ -65,18 +65,20 @@ describe('a long token of an account folder', () => {
     expect(readLongToken(dir)).toEqual({ until: '2027-11-15T10:00:00.000Z' })
   })
 
-  it('puts the old token and its file back after a new one failed', () => {
-    writeLongToken(dir, TOKEN, NOW, { sameAs: 'full' })
-    const held = takeLongToken(dir)!
-    writeLongToken(dir, `${TOKEN}-new`, new Date('2026-12-01T00:00:00.000Z'))
-    restoreLongToken(dir, held)
-    expect(settings().env.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN)
-    expect(readLongToken(dir)).toEqual({ until: '2027-11-15T10:00:00.000Z', sameAs: 'full' })
-    expect(readFileSync(join(dir, LONG_TOKEN_FILE), 'utf8')).toBe(held.kept)
+  it('takes the token and its file out, the rest of the settings as they were (BTN-2564)', () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ model: 'opus', env: { OTHER: '1' } }))
+    writeLongToken(dir, TOKEN, NOW)
+    expect(dropLongToken(dir)).toBe(true)
+    expect(settings()).toEqual({ model: 'opus', env: { OTHER: '1' } })
+    expect(existsSync(join(dir, LONG_TOKEN_FILE))).toBe(false)
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN } }))
+    expect(dropLongToken(dir)).toBe(true)
+    expect(settings()).toEqual({})
   })
 
-  it('notes no refusal in a folder without a token', () => {
+  it('notes no refusal and takes nothing out of a folder without a token', () => {
     expect(noteTokenRefused(dir, NOW.toISOString())).toBe(false)
-    expect(takeLongToken(dir)).toBeNull()
+    expect(dropLongToken(dir)).toBe(false)
+    expect(existsSync(join(dir, 'settings.json'))).toBe(false)
   })
 })

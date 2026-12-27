@@ -8,7 +8,7 @@ import { MACHINE_PALETTE, machineColors } from '../../../src/link/colors.js'
 import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
-import type { EvenKeelState, JobStep, MachineAbout, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
+import type { EvenKeelState, JobStep, MachineAbout, MachineAccount, MachineCard,MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { localDay } from '../stats/period.js'
 import { fakePlaces } from './fakePlaces.js'
 import type { FakePlaceOf } from './fakeProjects.js'
@@ -611,6 +611,13 @@ function fakePins(state: EvenKeelState): void {
 
 const folderName = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? 'project'
 
+/** A long token goes into the account's folder on the machine when it has one (BTN-2564), else into a folder of its own. */
+function withToken(accounts: MachineAccount[], picked: MachineAccount | undefined, added: MachineAccount): MachineAccount[] {
+  const held = picked ?? accounts.find((entry) => entry.agent === added.agent && entry.paysPerToken !== true && added.email !== null && entry.email === added.email)
+  if (held === undefined) return [...accounts, added]
+  return accounts.map((entry) => (entry === held ? { ...entry, signedIn: true, longToken: true as const } : entry))
+}
+
 const CONNECT_CHECKS = ['repo', 'remote', 'branch', 'trust', 'packages', 'push'].map((step) => `machine-${step}`)
 
 /**
@@ -816,7 +823,7 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
     return change(machine, (each) => {
       const own = each.accounts.find((entry) => entry.key === body.folder)
       const email = hub?.status?.email ?? own?.email ?? null
-      return { ...each, accounts: [...each.accounts, { key: given || 'token', agent: 'claude', email, signedIn: true, longToken: true }] }
+      return { ...each, accounts: withToken(each.accounts, own, { key: given || 'token', agent: 'claude', email, signedIn: true, longToken: true }) }
     })
   }
   if (name === 'machines/key') {
@@ -847,7 +854,7 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
     const same = state.account.accounts.find((entry) => entry.key === from?.longToken?.sameAs)
     return change(machine, (each) => ({
       ...each,
-      accounts: [...each.accounts, { key: String(body.from), agent: 'claude', email: same?.status?.email ?? null, signedIn: true, longToken: true }],
+      accounts: withToken(each.accounts, undefined, { key: String(body.from), agent: 'claude', email: same?.status?.email ?? null, signedIn: true, longToken: true }),
     }))
   }
   if (name === 'machines/code') {

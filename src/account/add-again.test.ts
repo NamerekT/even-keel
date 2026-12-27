@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountHomes, type AccountHome } from './homes.js'
+import { heldLongToken, LONG_TOKEN_FILE, readLongToken } from './longToken.js'
 import { AccountWatcher } from './watcher.js'
 import type { AccountWatcherOptions } from './watcher-options.js'
 
@@ -43,8 +44,15 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
     const homes = new AccountHomes({ CLAUDE_CONFIG_DIR: global, CODEX_HOME: codexGlobal }, join(root, 'claude'), join(root, 'codex'), join(root, 'opencode'), join(root, 'copilot'))
     let next: Who = JOHN
     const loggedOut: string[] = []
+    const turns: string[] = []
+    const refused = new Set<string>()
+    const expired: string[] = []
     const fake = {
       authStatus: async (home: AccountHome) => {
+        // The CLI takes a long token over whatever sign-in the folder holds, and names no account for it.
+        if (home.agent === 'claude' && readLongToken(home.dir) !== null) {
+          return { loggedIn: true, authMethod: 'oauth_token', email: null, orgName: null, subscriptionType: null }
+        }
         const file = join(home.dir, home.agent === 'codex' ? 'auth.json' : '.claude.json')
         const signed = existsSync(join(home.dir, home.agent === 'codex' ? 'auth.json' : '.credentials.json'))
         const body = signed ? JSON.parse(readFileSync(file, 'utf8')) : undefined
@@ -93,6 +101,13 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       forget: (key: string) => void names.delete(key),
       managementKeys: { forget: () => {} },
       configPending: () => false,
+      checkCloud: async (home: AccountHome) => {
+        turns.push(home.key)
+        const token = heldLongToken(home.dir)!.token
+        if (refused.has(token)) throw new Error('401 authentication_failed')
+        return { model: null }
+      },
+      expire: async (home: AccountHome) => void expired.push(home.key),
       limits: () => null,
       usage: () => ({ state: 'ok' }),
       checkKey: async () => ({ state: 'ok' }),
@@ -141,7 +156,24 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       await accounts.refresh()
     }
 
-    return { accounts, homes, add, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held }
+    /** Signs the folder in again as `who` to its end, as `add` does. */
+    async function renew(key: string, who: Who): Promise<string | null> {
+      next = who
+      accounts.renew(key)
+      await vi.waitFor(() => expect(accounts.view.login === null || accounts.view.login.error !== null).toBe(true))
+      return accounts.view.login?.error?.code ?? null
+    }
+
+    /** A folder added and signed in, with the e-mail the ledger saw in it. */
+    async function signedIn(who: Who): Promise<AccountHome> {
+      const before = keys()
+      await add(who)
+      const home = homes.list().find((each) => !each.global && !before.includes(each.key))!
+      last.set(home.key, who.email)
+      return home
+    }
+
+    return { accounts, homes, add, renew, signedIn, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held, turns, refused, expired }
   }
 
   it.each(['claude', 'codex'])('signs %s in again in the folder of the account that stands signed out', async (agent) => {
@@ -264,5 +296,154 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
 
     expect(accounts.view.accounts).toHaveLength(2)
     expect(moved).toEqual([])
+  })
+
+  describe('and a long token (BTN-2564)', () => {
+    // Made up, and put together so that no line reads as a real key.
+    const TOKEN = `sk-ant-oat01-${'fake'.repeat(8)}`
+    const NEXT = `sk-ant-oat01-${'next'.repeat(8)}`
+    const tokenIn = (home: AccountHome) => heldLongToken(home.dir)?.token
+    const tie = (who: Who) => ({ account: who.uuid, email: who.email })
+
+    it('goes into the folder of the account picked, whose name and full sign-in stay', async () => {
+      const { accounts, signedIn, folders, names, turns } = await watcher()
+      const home = await signedIn(JOHN)
+      names.set(home.key, 'Work')
+
+      await accounts.addLongToken('Spare', TOKEN, home.key)
+
+      expect(folders()).toEqual([home.key])
+      expect(tokenIn(home)).toBe(TOKEN)
+      expect(existsSync(join(home.dir, '.credentials.json'))).toBe(true)
+      expect(names.get(home.key)).toBe('Work')
+      // Checked in a folder of its own, so a refusal would have touched nothing.
+      expect(turns).toEqual([expect.stringMatching(/^\.pending-/)])
+      expect(accounts.view.accounts).toMatchObject([{ key: home.key, needsLogin: false, longToken: {}, status: { email: EMAIL } }])
+    })
+
+    it('does not go by what the old full sign-in says of its expiry', async () => {
+      const { accounts, signedIn } = await watcher()
+      const home = await signedIn(JOHN)
+      await accounts.addLongToken('Spare', TOKEN, home.key)
+      writeFileSync(join(home.dir, '.credentials.json'), JSON.stringify({ claudeAiOauth: { expiresAt: 0, refreshTokenExpiresAt: 1 } }))
+
+      await accounts.refresh()
+
+      expect(accounts.view.accounts).toMatchObject([{ needsLogin: false, loginExpiresAt: null }])
+    })
+
+    it('leaves the folder as it was when the token is refused', async () => {
+      const { accounts, signedIn, folders, refused } = await watcher()
+      const home = await signedIn(JOHN)
+      const before = readFileSync(join(home.dir, 'settings.json'), 'utf8')
+      refused.add(TOKEN)
+
+      await expect(accounts.addLongToken('Spare', TOKEN, home.key)).rejects.toThrow(expect.objectContaining({ notice: expect.objectContaining({ code: 'account.tokenRejected' }) }))
+
+      expect(folders()).toEqual([home.key])
+      expect(readFileSync(join(home.dir, 'settings.json'), 'utf8')).toBe(before)
+      expect(existsSync(join(home.dir, LONG_TOKEN_FILE))).toBe(false)
+    })
+
+    it('finds the folder of the hub account a machine was told the token is of', async () => {
+      const { accounts, signedOut, folders } = await watcher()
+      const home = await signedOut(JOHN)
+
+      await accounts.addLongToken('', TOKEN, null, tie(JOHN))
+
+      expect(folders()).toEqual([home.key])
+      expect(accounts.view.accounts).toMatchObject([{ key: home.key, needsLogin: false, longToken: { account: tie(JOHN) } }])
+    })
+
+    it('makes a folder for an account that has none here', async () => {
+      const { accounts, signedIn, folders } = await watcher()
+      await signedIn(JOHN)
+
+      await accounts.addLongToken('Spare', TOKEN, null, { account: 'uuid-jane', email: 'jane@example.com' })
+
+      expect(folders()).toHaveLength(2)
+    })
+
+    it('does not guess between two organizations of one account', async () => {
+      const { accounts, signedIn, folders } = await watcher()
+      await signedIn(JOHN)
+      await signedIn({ ...JOHN, org: 'org-team' })
+
+      await accounts.addLongToken('Spare', TOKEN, null, tie(JOHN))
+
+      expect(folders()).toHaveLength(3)
+    })
+
+    it('keeps one folder beside the shared one, which never holds a token', async () => {
+      const { accounts, homes, keys, global } = await watcher()
+      signIn(homes.global, JOHN)
+      await homes.register(homes.global)
+      await accounts.refresh()
+
+      await accounts.addLongToken('Spare', TOKEN, 'global')
+      await accounts.addLongToken('Again', NEXT, 'global')
+
+      expect(keys()).toEqual(['global', 'spare'])
+      expect(tokenIn(homes.find('spare')!)).toBe(NEXT)
+      expect(existsSync(join(global, 'settings.json'))).toBe(false)
+    })
+
+    it('puts the same token into the folder that holds it already', async () => {
+      const { accounts, folders } = await watcher()
+
+      await accounts.addLongToken('Spare', TOKEN)
+      await accounts.addLongToken('Again', TOKEN)
+
+      expect(folders()).toEqual(['spare'])
+    })
+
+    it.each(['picked folder', 'hub account'])('takes a full sign-in into the token folder of a %s, the token gone', async (by) => {
+      const { accounts, homes, add, signedIn, folders, expired } = await watcher()
+      let home: AccountHome
+      if (by === 'picked folder') {
+        home = await signedIn(JOHN)
+        await accounts.addLongToken('Spare', TOKEN, home.key)
+      } else {
+        await accounts.addLongToken('Spare', TOKEN, null, tie(JOHN))
+        home = homes.find('spare')!
+      }
+
+      expect(await add(JOHN)).toBeNull()
+
+      expect(folders()).toEqual([home.key])
+      expect(tokenIn(home)).toBeUndefined()
+      expect(existsSync(join(home.dir, LONG_TOKEN_FILE))).toBe(false)
+      expect(expired).toEqual([home.key])
+      expect(accounts.view.accounts).toMatchObject([{ key: home.key, needsLogin: false, status: { authMethod: 'claude.ai' } }])
+      expect(accounts.view.accounts[0]!.longToken).toBeUndefined()
+    })
+
+    it('signs a token folder in again only as its own account, and touches it only then', async () => {
+      const { accounts, signedIn, renew, expired } = await watcher()
+      const home = await signedIn(JOHN)
+      await accounts.addLongToken('Spare', TOKEN, home.key)
+
+      expect(await renew(home.key, { ...JOHN, uuid: 'uuid-jane', email: 'jane@example.com' })).toBe('account.otherSignIn')
+      expect(tokenIn(home)).toBe(TOKEN)
+      expect(JSON.parse(readFileSync(join(home.dir, '.claude.json'), 'utf8')).oauthAccount.accountUuid).toBe(JOHN.uuid)
+      accounts.cancel()
+
+      expect(await renew(home.key, JOHN)).toBeNull()
+      expect(tokenIn(home)).toBeUndefined()
+      expect(expired).toEqual([home.key])
+    })
+
+    it('signs out the full sign-in left under the token when the folder is removed', async () => {
+      const { accounts, signedIn, loggedOut, folders } = await watcher()
+      const home = await signedIn(JOHN)
+      await accounts.addLongToken('Spare', TOKEN, home.key)
+      await signedIn({ ...JOHN, uuid: 'uuid-jane', email: 'jane@example.com' })
+      loggedOut.length = 0
+
+      await accounts.remove(home.key)
+
+      expect(loggedOut).toEqual([home.key])
+      expect(folders()).not.toContain(home.key)
+    })
   })
 })

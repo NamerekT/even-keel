@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, legacyAdd, loginRow, onToken, placeOf, accountRefused, retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
+import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, intoFolder, legacyAdd,loginRow, onToken, placeOf, accountRefused, retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
@@ -139,7 +139,7 @@ describe('the long token of a Claude subscription (BTN-1005)', () => {
     expect(onToken('claude', WAYS.claude[1]!, { ...draft, sign: 'token' })).toBe(false)
   })
 
-  it('can be said to be of a Claude folder with a full sign-in that is signed in', () => {
+  it('can be said to be of a Claude folder with a full sign-in, a signed-out one too', () => {
     const accounts = [
       folder('main'),
       folder('out', { needsLogin: true }),
@@ -148,7 +148,15 @@ describe('the long token of a Claude subscription (BTN-1005)', () => {
       folder('spare', { longToken: { until: null } }),
       folder('codex', { agent: 'codex' }),
     ]
-    expect(sameChoices(accounts).map((entry) => entry.key)).toEqual(['main'])
+    expect(sameChoices(accounts).map((entry) => entry.key)).toEqual(['main', 'out'])
+  })
+
+  it('goes into the folder picked, the shared one aside: that one takes no token', () => {
+    const choices = [folder('main'), folder('global', { global: true })]
+    expect(intoFolder({ ...draft, sameAs: 'main' }, choices)?.key).toBe('main')
+    expect(intoFolder({ ...draft, sameAs: 'global' }, choices)).toBeUndefined()
+    expect(intoFolder({ ...draft, sameAs: 'gone' }, choices)).toBeUndefined()
+    expect(intoFolder(draft, choices)).toBeUndefined()
   })
 
   it('sends the name, the token and the folder picked, while that folder is still there', () => {

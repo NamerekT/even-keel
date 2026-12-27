@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -28,6 +28,8 @@ describe('long-token accounts (BTN-1005)', () => {
     accounts = {
       homes,
       now: () => NOW,
+      lastEmail: () => null,
+      needsLogin: () => false,
       check: async (home) => {
         const token = tokenIn(home)
         checked.push(token)
@@ -37,15 +39,18 @@ describe('long-token accounts (BTN-1005)', () => {
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
+  const add = async (...args: Parameters<typeof addTokenAccount> extends [unknown, ...infer Rest] ? Rest : never) => (await addTokenAccount(accounts, ...args)).home
+
   it('adds a folder holding the token after one check turn, valid for a year', async () => {
-    const home = await addTokenAccount(accounts, 'Spare', `  ${TOKEN}\n`)
+    const home = await add('Spare', `  ${TOKEN}\n`)
     expect(home).toMatchObject({ key: 'spare', agent: 'claude', global: false })
     expect(checked).toEqual([TOKEN])
     expect(homes.longTokenOf(home)).toEqual({ until: '2027-11-15T12:00:00.000Z' })
+    expect(readdirSync(join(root, 'claude'))).toEqual(['spare'])
   })
 
   it('names the folder "token" without a name', async () => {
-    expect((await addTokenAccount(accounts, ' ', TOKEN)).key).toBe('token')
+    expect((await add(' ', TOKEN)).key).toBe('token')
   })
 
   it('removes the folder again when the check turn is refused', async () => {
@@ -61,41 +66,43 @@ describe('long-token accounts (BTN-1005)', () => {
     expect(existsSync(join(root, 'claude', 'spare'))).toBe(false)
   })
 
-  it('keeps the folder with a full sign-in the token is said to be of', async () => {
+  it('puts the token into the folder picked, which may hold one already', async () => {
     mkdirSync(join(root, 'claude', 'main'), { recursive: true })
-    const home = await addTokenAccount(accounts, 'Spare', TOKEN, 'main')
-    expect(homes.longTokenOf(home)).toEqual({ until: '2027-11-15T12:00:00.000Z', sameAs: 'main' })
+    expect((await add('Spare', TOKEN, 'main')).key).toBe('main')
+    expect((await add('Spare', NEXT, 'main')).key).toBe('main')
+    expect(tokenIn(homes.find('main')!)).toBe(NEXT)
+    expect(readdirSync(join(root, 'claude'))).toEqual(['main'])
   })
 
   it("keeps the hub's account a machine's token is of, through a new token too (BTN-1002)", async () => {
     const of = { account: 'uuid-1', email: 'john.doe@example.com' }
     // Through the link a left-out folder of the same account comes as null.
-    const home = await addTokenAccount(accounts, 'Spare', TOKEN, null, of)
+    const home = await add('Spare', TOKEN, null, of)
     expect(homes.longTokenOf(home)).toEqual({ until: '2027-11-15T12:00:00.000Z', account: of })
     await replaceToken(accounts, home, NEXT)
     expect(homes.longTokenOf(home)).toEqual({ until: '2027-11-15T12:00:00.000Z', account: of })
+    expect((await add('Again', TOKEN, null, of)).key).toBe('spare')
   })
 
-  it('refuses an unknown folder or a token folder as the same account', async () => {
-    await expect(addTokenAccount(accounts, 'Spare', TOKEN, 'nowhere')).rejects.toThrow(refusal('account.unknown'))
-    const first = await addTokenAccount(accounts, 'First', TOKEN)
-    await expect(addTokenAccount(accounts, 'Spare', NEXT, first.key)).rejects.toThrow(refusal('account.unknown'))
-    expect(checked).toEqual([TOKEN])
+  it('refuses an unknown folder or a key folder as the same account', async () => {
+    await expect(add('Spare', TOKEN, 'nowhere')).rejects.toThrow(refusal('account.unknown'))
+    const key = homes.addApiKey('api', 'sk-ant-api03-FAKE0000000000000000000000000000-example')
+    await expect(add('Spare', TOKEN, key.key)).rejects.toThrow(refusal('account.unknown'))
+    expect(checked).toEqual([])
     expect(existsSync(join(root, 'claude', 'spare'))).toBe(false)
   })
 
-  it('replaces the token, clearing the refusal and keeping the same account', async () => {
-    mkdirSync(join(root, 'claude', 'main'), { recursive: true })
-    const home = await addTokenAccount(accounts, 'Spare', TOKEN, 'main')
+  it('replaces the token, clearing the refusal', async () => {
+    const home = await add('Spare', TOKEN)
     noteTokenRefused(home.dir, '2026-12-01T00:00:00.000Z')
     accounts.now = () => new Date('2026-12-02T12:00:00.000Z')
     await replaceToken(accounts, home, NEXT)
     expect(tokenIn(home)).toBe(NEXT)
-    expect(homes.longTokenOf(home)).toEqual({ until: '2027-12-02T12:00:00.000Z', sameAs: 'main' })
+    expect(homes.longTokenOf(home)).toEqual({ until: '2027-12-02T12:00:00.000Z' })
   })
 
-  it('puts the old token and its file back when the new one is refused', async () => {
-    const home = await addTokenAccount(accounts, 'Spare', TOKEN)
+  it('leaves the old token and its file when the new one is refused', async () => {
+    const home = await add('Spare', TOKEN)
     noteTokenRefused(home.dir, '2026-12-01T00:00:00.000Z')
     const kept = readFileSync(join(home.dir, LONG_TOKEN_FILE), 'utf8')
     refused.add(NEXT)

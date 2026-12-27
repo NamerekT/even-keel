@@ -669,6 +669,13 @@ export function accountCommand(account: AccountView, name: string, body: Record<
     const given = String(body.name ?? '').trim()
     const folder = folderName(given || 'token', account.accounts.map((entry) => entry.key))
     const sameAs = typeof body.sameAs === 'string' ? body.sameAs : undefined
+    // The token goes into the picked account's own folder (BTN-2564), which keeps its name; the shared one takes none.
+    const into = account.accounts.find((entry) => entry.key === sameAs && !entry.global)
+    if (into !== undefined) {
+      const moved: AccountEntry = { ...into, needsLogin: false, loginExpiresAt: null, keyReplaceable: true, longToken: { until: inDays(365) },
+        lastEmail: into.status?.email ?? into.lastEmail ?? null, status: { loggedIn: true, authMethod: 'oauth_token', email: null, orgName: null, subscriptionType: null } }
+      return { ...account, accounts: account.accounts.map((entry) => (entry === into ? moved : entry)) }
+    }
     const entry = tokenEntry(folder, { until: inDays(365), ...(sameAs !== undefined && { sameAs }) }, { name: given || null })
     return { ...account, accounts: [...account.accounts, entry] }
   }

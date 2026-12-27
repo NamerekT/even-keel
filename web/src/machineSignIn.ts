@@ -220,7 +220,7 @@ function outMark(base: Pick<MachineMark, 'machine' | 'name' | 'online'>, folder:
  * it, so its limits come only from its sessions; the fix is a full sign-in on the hub.
  */
 export function hubSessionsOnly(entry: AccountEntry, accounts: AccountEntry[]): boolean {
-  return entry.longToken !== undefined && sameChoices(accounts).length === 0
+  return entry.longToken !== undefined && sameChoices(accounts).every((each) => each.needsLogin)
 }
 
 /**

@@ -14,6 +14,7 @@ import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
 import { identityOf, sameAccountMark, type AccountMark } from './sign-in-check.js'
+import { folderMark, type OwnFolders } from './own-folder.js'
 import { fullFolder, fullSignIn, SignInRun } from './sign-in-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
@@ -71,8 +72,12 @@ export class AccountWatcher {
   private batching = false
   private batched: AccountView | undefined
 
+  private get folders(): OwnFolders {
+    return { homes: this.options.homes, lastEmail: (key) => this.options.signedInAs?.(key)?.last ?? null, needsLogin: (key) => this.needsLogin(key) }
+  }
+
   private get tokens(): TokenAccounts {
-    return { homes: this.options.homes, check: this.options.checkCloud, now: this.options.now }
+    return { ...this.folders, check: this.options.checkCloud, now: this.options.now }
   }
 
   constructor(private readonly options: AccountWatcherOptions) {
@@ -328,7 +333,8 @@ export class AccountWatcher {
   }
 
   private markOf({ home, status }: Known): AccountMark {
-    return { email: status?.email ?? this.options.signedInAs?.(home.key)?.last ?? null, ...this.options.homes.accountMark(home) }
+    const mark = folderMark(this.folders, home)
+    return { ...mark, email: status?.email ?? mark.email }
   }
 
   /**
@@ -503,11 +509,13 @@ export class AccountWatcher {
     await this.refresh()
   }
 
-  /** A subscription account on a long token of `claude setup-token`, checked by one short turn (`addTokenAccount`). */
+  /** A long token of `claude setup-token`, into the account's own folder or a new one (`addTokenAccount`). */
   async addLongToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null): Promise<void> {
-    const home = await addTokenAccount(this.tokens, name, token, sameAs, account)
-    this.options.name(home.key, name)
-    this.claimShared(home)
+    const { home, made } = await addTokenAccount(this.tokens, name, token, sameAs, account)
+    if (made) {
+      this.options.name(home.key, name)
+      this.claimShared(home)
+    } else if (this.options.removing(home.key)) this.options.markRemoving(home.key, false)
     await this.refresh()
   }
 
@@ -561,7 +569,7 @@ export class AccountWatcher {
     const target = { key, needsLogin: this.needsLogin(key), status }
     const blocked = key === this.options.active() ? renewBlock({ active: key, accounts: [target], loginBlock: this.options.loginBlock() }, key) : null
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
-    const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
+    const identity = identityOf(status, this.markOf({ home, status } as Known).email)
     const own = identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) }
     this.signIn.begin(home, false, way, own, this.options.homes.renewal(home, this.options.now()))
   }
@@ -661,7 +669,9 @@ export class AccountWatcher {
   private async drop(key: string): Promise<void> {
     const home = this.options.homes.find(key)!
     const status = this.known.find((known) => known.home.key === key)?.status
-    if (!home.global && status?.loggedIn === true && !paysPerToken(status) && this.longToken(home.key) === undefined) await this.options.agentOf(home).logout(home)
+    // A token folder may hold a full sign-in under the token: that one is signed out, the token is only forgotten.
+    const signsOut = this.longToken(home.key) === undefined || this.options.homes.holdsSignIn(home)
+    if (!home.global && status?.loggedIn === true && !paysPerToken(status) && signsOut) await this.options.agentOf(home).logout(home)
     await this.options.homes.remove(home)
     this.options.forget(key)
     this.checkedModels.delete(key)
@@ -691,7 +701,10 @@ export class AccountWatcher {
     const facts = { home, keyHeld, heldKey, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote, ...(signInMethod !== undefined && { signInMethod }) }
     if (!(await this.options.online(home))) return { ...facts, status: before?.status ?? null, error: before?.error ?? null }
     try {
-      const status = withIdentity(await this.options.agentOf(home).authStatus(home), home.key)
+      const told = withIdentity(await this.options.agentOf(home).authStatus(home), home.key)
+      // The CLI names no account for a long token: the folder stays the one it was signed in as, so its sessions resume.
+      const last = facts.longToken !== null && told.loggedIn && told.email === null ? this.options.signedInAs?.(home.key)?.last : undefined
+      const status = last?.includes('@') === true ? { ...told, email: last } : told
       this.cliGone.delete(home.key)
       return { ...facts, status, error: null }
     } catch (reason) {

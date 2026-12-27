@@ -515,6 +515,7 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
       point: (_app, home) => ctx.vscode.point(home),
     },
     prepare: (home) => ctx.daemons.prepare(home),
+    expire: (home) => ctx.daemons.expire(home),
     active: () => ctx.activeAccount(),
     activate: (key) => {
       ctx.configStore.saveActive(ctx.homes.find(key)?.agent ?? CLAUDE, key)
