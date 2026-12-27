@@ -29,6 +29,7 @@ import {
   type EntryOrigin,
   type Usage,
 } from './entry.js'
+import { ProjectChanges } from './project-changes.js'
 import { editOfCall } from './shell-edit.js'
 import { pageCallOf } from './page-call.js'
 import { plainNotes, plainWords } from './page-note.js'
@@ -154,6 +155,7 @@ export class TranscriptFold {
   private readonly callLines = new Map<string, FeedLine>()
   /** The lines of shell calls waiting for their result, by call id, in any transcript: it may say they changed files. */
   private readonly shellLines = new Map<string, { line: FeedLine; command: string }>()
+  private readonly changes = new ProjectChanges()
   /** The shell commands of a whole transcript that run, by call id (`Feed.commands`). */
   private readonly commands: RunningCommands
 
@@ -184,6 +186,7 @@ export class TranscriptFold {
     if (typeof entry.uuid === 'string') this.entries++
     if (typeof entry.gitBranch === 'string' && entry.gitBranch !== '') this.gitBranch = entry.gitBranch
     if (typeof entry.cwd === 'string' && entry.cwd !== '') this.workdir = entry.cwd
+    this.changes.at(entry.cwd)
 
     if (entry.type === 'bridge-session' && typeof entry.bridgeSessionId === 'string') {
       this.remoteUrl = remoteUrlOf(entry.bridgeSessionId)
@@ -300,6 +303,7 @@ export class TranscriptFold {
       lastReplyAt: this.lastReplyAt,
       gitBranch: this.gitBranch,
       workdir: this.workdir,
+      ...(this.changes.edited && { edited: true as const }),
       model: this.model,
       effort: this.effort,
       badgeStatus: this.badgeStatus,
@@ -403,6 +407,7 @@ export class TranscriptFold {
           this.alarms.called(block.id, block.name, input)
           this.runningTools.set(block.id, line.text)
           this.callTools.set(block.id, block.name)
+          this.changes.called(block.id, block.name, input, entry.cwd)
         }
         this.addAction(line)
         this.advanceStage(stageOf(block.name, input))
@@ -432,6 +437,7 @@ export class TranscriptFold {
         if (hits !== undefined) call.hits = hits
       }
       this.shellAnswered(block.tool_use_id, entry, block.is_error === true)
+      this.changes.answered(block.tool_use_id, block.is_error === true)
       this.runningTools.delete(block.tool_use_id)
       this.alarms.answered(block.tool_use_id, entry.toolUseResult, block.is_error === true, entry.timestamp)
       const name = this.callTools.get(block.tool_use_id)
@@ -500,6 +506,7 @@ export class TranscriptFold {
     this.shellLines.delete(id)
     const edit = editOfCall(command, entry.toolUseResult, failed, entry.cwd)
     if (edit === undefined) return
+    this.changes.wrote(edit.files)
     if (this.whole) line.edit = edit
     if (stageOfCommand(command) !== undefined || trackedEdits(edit.files, entry.cwd).length === 0) return
     this.advanceStage('edit')

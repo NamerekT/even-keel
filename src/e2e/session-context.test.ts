@@ -16,9 +16,12 @@ describe('a finished session context window', { timeout: scaled(60_000) }, () =>
     run = new Harness()
     run.project.autoCompactWindow = 250_000
     const gate = new Gate()
+    const change = new Gate()
     run.board.add('ABC-1')
     run.agent.script('ABC-1', async (turn) => {
       turn.show({ text: 'Working', context: 212_000 })
+      await turn.park(change)
+      turn.show({ text: 'Edit src/a.ts', tool: 'Edit', edited: true })
       await turn.park(gate)
       return commitAndMerge()(turn)
     })
@@ -43,7 +46,11 @@ describe('a finished session context window', { timeout: scaled(60_000) }, () =>
     const { host, port } = run.service.listen
     const checkpoint = () => fetch(`http://${host}:${port}/api/sessions/${sessionId}/checkpoint`).then((response) => response.json())
     try {
-      expect(await checkpoint()).toMatchObject({ first: 300_000, source: 'spent', late: null, hard: null, spentLimit: 8_000_000 })
+      // No project file changed yet: the tokens spent ask for nothing, the ceiling stands (BTN-2551).
+      expect(await checkpoint()).toMatchObject({ first: 300_000, source: 'spent', late: null, hard: null, spentLimit: null })
+      change.open()
+      await run.agent.settled()
+      expect(await checkpoint()).toMatchObject({ spentLimit: 8_000_000 })
     } finally {
       windowReady.open()
     }

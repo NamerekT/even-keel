@@ -61,6 +61,8 @@ export interface TurnStep {
   stage?: Stage
   /** The context's tokens after the step. */
   context?: number
+  /** The step changed a file of the project (`TranscriptSummary.edited`). */
+  edited?: true
 }
 
 /** How a turn ends, as a session's transcript would show it. */
@@ -477,6 +479,7 @@ export class ScriptedAgent implements Agent {
       action: line,
       stage: step.stage ?? session.summary.stage,
       contextTokens: step.context ?? session.summary.contextTokens,
+      ...(step.edited && { edited: true as const }),
       lastActivityAt: line.at,
       turn: session.summary.turn === null ? null : { ...session.summary.turn, tool: tool === null ? null : tool.text },
     }

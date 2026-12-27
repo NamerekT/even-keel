@@ -187,7 +187,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       context: async (sessionId) => {
         const context = (await ctx.monitor.contextOf(sessionId)) ?? null
         const tokens = ctx.monitor.tokensOf(sessionId)
-        return { context, compactAt: ctx.monitor.compactAtOf(sessionId), spent: tokens === undefined ? null : spentOf(tokens) }
+        return { context, compactAt: ctx.monitor.compactAtOf(sessionId), spent: tokens === undefined ? null : spentOf(tokens), edited: ctx.monitor.editedOf(sessionId) ?? null }
       },
     },
     chat: {

@@ -1,4 +1,5 @@
 import { describeTool, diffSize, flatten, lineCount, type EditSize } from '../sessions/entry.js'
+import { ProjectChanges } from '../sessions/project-changes.js'
 import { AskCalls } from '../sessions/ask-call.js'
 import { mailIn } from '../sessions/mail.js'
 import { CUT_MARK } from '../sessions/check-runners.js'
@@ -139,6 +140,7 @@ class SessionFold {
   private unansweredMail: UnansweredMail | null = null
   private readonly mailSeen = new Set<number>()
   private readonly asks = new AskCalls()
+  private readonly changes = new ProjectChanges()
 
   constructor(
     private readonly feedSize: number,
@@ -194,6 +196,7 @@ class SessionFold {
       lastReplyAt: this.lastReplyAt,
       gitBranch: null,
       workdir: this.workdir,
+      ...(this.changes.edited && { edited: true as const }),
       model: this.model,
       unansweredMail: this.unansweredMail,
     }
@@ -232,6 +235,7 @@ class SessionFold {
   private pushStep(at: string, message: Json): void {
     const path = record(message.path)
     if (typeof path?.cwd === 'string') this.workdir = path.cwd
+    this.changes.at(path?.cwd)
     if (typeof message.modelID === 'string' && message.modelID !== '') {
       this.model = typeof message.providerID === 'string' && message.providerID !== '' ? `${message.providerID}/${message.modelID}` : message.modelID
     }
@@ -290,6 +294,10 @@ class SessionFold {
     this.noChanges = null
     this.changeMachine = null
     const state = record(part.state) ?? {}
+    const changed = typeof part.callID === 'string' ? part.callID : row.id
+    const code = state.exitCode ?? record(state.metadata)?.exit
+    this.changes.called(changed, part.tool, state.input, this.workdir ?? undefined)
+    if (state.status === 'completed') this.changes.answered(changed, typeof code === 'number' && code !== 0)
     const { name, input } = claudeCall(part.tool, record(state.input) ?? {})
     const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }
     if (name === SHELL && typeof input.command === 'string') {
