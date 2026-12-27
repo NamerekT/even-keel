@@ -1,4 +1,4 @@
-/* The boat and the lines under it (Voyage.tsx): the project page's side column and the screen with no project. */
+/* The boat and the lines under it (Voyage.tsx): the project page's side column. */
 .idle__voyage {
   margin: 0;
   color: var(--fg-muted);
@@ -42,32 +42,4 @@
 
 .idle__said--selected > [aria-hidden] {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
-/* The line as a button: every story is laid out in its one cell, unseen, so nothing around it moves as they change. */
-.idle__press {
-  display: grid;
-  align-items: start;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.idle__press > * {
-  grid-area: 1 / 1;
-}
-
-.idle__press:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
-.idle__room {
-  visibility: hidden;
 }

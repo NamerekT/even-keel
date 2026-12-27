@@ -36,7 +36,7 @@ export const hotkeysRu = {
     project7: PROJECT_TIP,
     project8: PROJECT_TIP,
     project9: PROJECT_TIP,
-    noProject: 'Открывает экран с графиком запусков всех проектов; работает и в поле ввода.',
+    noProject: 'Открывает экран без проекта, где плывёт лодка; работает и в поле ввода.',
   },
   draft: {
     save: 'Сохранить',

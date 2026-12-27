@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boatSketch, crestAt, mastAt, poseAt, seaAt, SKY_ROWS, VOYAGE_WIDTH, voyageFrame } from './voyage.js'
+import { boatSketch, crestAt, mastAt, poseAt, seaAt, SKY_ROWS, VOYAGE_WIDTH, voyageFrame, voyageLayers } from './voyage.js'
 
 const rows = (frame: string) => frame.split('\n')
 const mastTop = (frame: string) => rows(frame).findIndex((row) => row.includes('|'))
@@ -94,6 +94,34 @@ describe('seaAt', () => {
     expect(crest).toBeGreaterThan(0.5)
     expect(trough).toBeLessThan(-0.5)
     expect(crest).toBeGreaterThan(-trough)
+  })
+})
+
+describe('voyageLayers', () => {
+  const merged = (layers: Record<string, string>) => {
+    const grids = Object.values(layers).map(rows)
+    return grids[0]!.map((row, line) => [...row].map((_, column) => grids.map((grid) => grid[line]![column]!).find((char) => char !== ' ') ?? ' ').join(''))
+  }
+
+  it('paints the same picture in layers, the boat and the deep apart from the sky and the water', () => {
+    const layers = voyageLayers(0)
+    expect(merged(layers)).toEqual(rows(voyageFrame(0)))
+    expect(layers.boat).toContain('_____________|_____________')
+    expect(layers.water).not.toContain('=======================')
+    // The small cloud: the big one is still off the edge at tick 0.
+    expect(layers.sky).toContain('(___)')
+    expect(layers.deep).toMatch(/[~.]/)
+  })
+
+  it('puts the mast in the column asked for', () => {
+    const boat = rows(voyageLayers(0, false, 0, 101, { mast: 50 }).boat)
+    expect(boat.find((row) => row.includes('_____________|_____________'))!.indexOf('|')).toBe(50)
+  })
+
+  it('runs the deep further down in a picture asked to be taller', () => {
+    const taller = voyageLayers(0, false, 0, 101, { rows: 34 })
+    expect(rows(taller.boat)).toHaveLength(34)
+    expect(rows(taller.deep).slice(28).join('')).toMatch(/[~.]/)
   })
 })
 

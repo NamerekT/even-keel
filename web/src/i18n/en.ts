@@ -502,14 +502,6 @@ export const en: Messages = {
     stats: ['What are you doing down here?', "We're still working on this page, don't get in the way!"],
     tools: ['No tools issued past this point.', 'The storekeeper is at lunch — come back after the limit resets.'],
   },
-  launches: {
-    count: launches,
-    title: (days: number) => `Launches over ${days} days`,
-    more: (count: number) => `${count} more`,
-    noneOnDay: 'No launches',
-    table: 'As a table',
-    day: 'Day',
-  },
   tools: toolsEN,
   packages: packagesEN,
   strip: {

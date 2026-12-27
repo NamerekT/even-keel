@@ -21,7 +21,7 @@ A person who has just installed Even Keel can watch the chain work before connec
 - **With git** the folder is a repository made fresh on the project's main branch (`DEFAULT_BRANCH`) with a README, a `.gitignore` of `.claude/worktrees/` and `.temp/`, and one commit, under a local name and `demo@example.com`. git that starts but fails in `init`, `config`, `add` or `commit` is `git.initFailed`.
 - **Without git** the folder has only the README, and the project has `git: false`: its sessions work in the folder itself, one at a time, and a task closes by the `TASK DONE` mark (`docs/guide/chain.md#a-project-without-git`).
 - Any failure while preparing the folder removes the whole `<state>/demo/` folder before returning the error; no project is made, and a later start can try again.
-- **The project** `DEMO` (name Demo / Демо) on the built-in tracker, with `testProject` on (BTN-206): out of the launch chart, `/stats` and Tally. The run settings are the demo's whatever the config says (`runOf`): agent `demo`, account `even-keel-demo`; a task's run cannot take it off the demo agent, whose pool has no other account.
+- **The project** `DEMO` (name Demo / Демо) on the built-in tracker, with `testProject` on (BTN-206): out of `/stats` and Tally. The run settings are the demo's whatever the config says (`runOf`): agent `demo`, account `even-keel-demo`; a task's run cannot take it off the demo agent, whose pool has no other account.
 - **The account** `even-keel-demo` is listed by `AccountHomes` only while its folder exists (`setDemo`) and is never shown on the page: the accounts view filters it out, and the update check counts no demo project as the person's.
 - **The tasks**, in the page's language at the start: DEMO-1 (a welcome line in the README), DEMO-2 (a changelog) blocked by DEMO-1, DEMO-3 (the tone of a greeting) which asks a question with two options. A task the person adds on the page (BTN-770) gets a short generic turn: a note under `notes/`.
 
@@ -35,7 +35,7 @@ Each turn reads, thinks and checks with pauses of 2–4 s (`PACE`), commits `[DE
 
 ## The page
 
-- **No project at all**: the start screen ([`home.md`](../web/home.md)) has two buttons under the boat's line. "Add a project" is a link: to the step the first run's setup stopped at, with no question, while it is not walked, and to the project wizard after it. "Look at the demo" sends `demo/start` and opens the demo's project page.
+- **No project at all**: the start screen ([`home.md`](../web/home.md)) has two buttons under the boat, in the water. "Add a project" is a link: to the step the first run's setup stopped at, with no question, while it is not walked, and to the project wizard after it. "Look at the demo" sends `demo/start` and opens the demo's project page.
 - **The demo's project page**: a band "This is the demo: the agent is a script, nothing is spent" with "Connect your own" and "Remove" in its ⋯ (a confirmation: the demo is still running); once over, the end card "The demo is over" with "Remove", "Run again" (`demo/again`) and "Connect your own".
 - **The demo is none of the person's projects** (`ownProjects`): it does not end the first run, the project wizard shows the first run's line while only the demo is there, and the stats are asked about only once an own project exists.
 - **The project wizard** shows "Remove the demo", on by default, while a demo exists; after the project is added the page sends `demo/remove`.

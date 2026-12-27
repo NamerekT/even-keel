@@ -38,7 +38,7 @@ export const hotkeysEn: typeof hotkeysRu = {
     project7: PROJECT_TIP,
     project8: PROJECT_TIP,
     project9: PROJECT_TIP,
-    noProject: 'Opens the screen with the launch chart of all the projects; works in a text field too.',
+    noProject: 'Opens the screen with no project picked, where the boat sails; works in a text field too.',
   },
   draft: {
     save: 'Save',

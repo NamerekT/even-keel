@@ -515,14 +515,6 @@ export const ru = {
     stats: ['Что ты тут забыл?', 'Мы ещё работаем над страницей, не мешай!'],
     tools: ['Инструменты дальше не выдаём.', 'Кладовщик на обеде — приходи после сброса лимита.'],
   },
-  launches: {
-    count: launches,
-    title: (days: number) => `Запуски за ${days} дней`,
-    more: (count: number) => `Ещё ${count}`,
-    noneOnDay: 'Запусков нет',
-    table: 'Таблицей',
-    day: 'День',
-  },
   strip: {
     label: (project: string, days: number) => `Расход ${project} за ${days} дней`,
     cost: 'Деньги',

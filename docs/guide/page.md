@@ -38,13 +38,11 @@ The button at the bottom folds the list to coloured tiles; point at a tile to se
 
 ## The start screen
 
-![The start screen: the list of projects, a sailing boat with a line under it and the chart of launches](images/start-screen.webp)
+![The start screen: the list of projects and a sailing boat on the sea with a line over it](images/start-screen.webp)
 
-Even Keel opens here, with no project picked; the logo and Alt+0 bring you back. A boat sails across the screen, and a line under it jokes about what your projects are up to. Press the line for another one.
+Even Keel opens here, with no project picked; the logo and Alt+0 bring you back. A boat sails on a sea that fills the screen, and over its mast run lines that joke about what your projects are up to. Press a line for the next one.
 
-The chart beside it counts the sessions started in the last 14 days: a colour for each of the eight busiest projects, the rest together in grey. Press a project in the legend to open it. [Test projects](stats.md#test-projects) are not counted. The chart comes with the first launch.
-
-With no project yet there are two buttons instead of the chart: [**Add a project** and **Look at the demo**](setup.md#the-demo).
+With no project yet there are two buttons in the water under the boat: [**Add a project** and **Look at the demo**](setup.md#the-demo).
 
 ## The project page
 
