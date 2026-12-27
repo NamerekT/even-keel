@@ -1,5 +1,6 @@
 import type { AccountView } from '../account/model.js'
 import type { AccountTie } from '../limits/polls.js'
+import { signInBroken } from '../limits/usage.js'
 import { MACHINE_PALETTE } from '../link/colors.js'
 import type { MachineRecord } from '../link/hub-store.js'
 import { API_VERSION } from '../link/protocol.js'
@@ -59,7 +60,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...(entry.keyReplaceable === true && entry.longToken === undefined && { keyReplaceable: true as const }),
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
     ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
-    ...(entry.usage?.reason?.code === 'usage.chatGptRevoked' && { usage: entry.usage }),
+    ...(signInBroken(entry.usage) && { usage: entry.usage }),
     ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
     ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),

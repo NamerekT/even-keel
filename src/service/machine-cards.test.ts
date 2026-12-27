@@ -64,12 +64,12 @@ describe('machineCards', () => {
     expect(cards[1]).toMatchObject({ online: false, offlineSince: NOW - 7_200_000 })
   })
 
-  it('tells of a revoked ChatGPT sign-in of a folder, which reads signed in, and only of that reason (BTN-2609)', async () => {
-    const revoked = { state: 'stale', reason: notice('usage.chatGptRevoked', {}), since: '2026-11-17T15:00:00.000Z' }
-    const work = { ...entry('work', 'opencode', null), usage: revoked } as AccountEntry
+  it.each(['usage.chatGptRevoked', 'usage.chatGptExpired', 'usage.copilotSignIn'] as const)('tells of %s of a folder, which reads signed in, and of no other trouble with its limits (BTN-2609, BTN-2625)', async (code) => {
+    const broken = { state: 'stale', reason: notice(code, {}), since: '2026-11-17T15:00:00.000Z' }
+    const work = { ...entry('work', 'opencode', null), usage: broken } as AccountEntry
     const spare = { ...entry('spare', 'codex', null), usage: { state: 'stale', reason: notice('usage.callFailed', {}), since: null } } as AccountEntry
     const cards = await machineCards(deps({ mirror: () => mirror([work, spare]) }))
-    expect(cards[1]!.accounts.map((each) => each.usage)).toEqual([revoked, undefined])
+    expect(cards[1]!.accounts.map((each) => each.usage)).toEqual([broken, undefined])
     expect(cardAccountFacts(mirror([work]).facts())).not.toEqual(cardAccountFacts(mirror([{ ...work, usage: spare.usage }]).facts()))
   })
 

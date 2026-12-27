@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
-import { t } from '../i18n/index.js'
+import { say, t } from '../i18n/index.js'
 import { fakeAccount, FAKE_LIMITS } from '../live/fakeAccounts.js'
 import { accountAnchor, accountOfAnchor, AccountProblem, AccountProblems, problemTone } from './accountProblems.js'
 import { MachineEndBand } from './MachineEndBand.js'
@@ -177,6 +177,37 @@ describe('AccountProblem', () => {
     expect(html).toContain('Renew it on claude.ai')
     expect(html).toContain('href="https://claude.ai/settings/billing"')
     expect(html).not.toContain('Sign in')
+  })
+
+  /** A signed-in folder of the demo whose limits read `code`. */
+  function runOut(code: 'usage.chatGptExpired' | 'usage.copilotSignIn', change: Partial<AccountEntry> = {}) {
+    const demo = view('copilot')
+    const usage = { state: 'off' as const, reason: { code, params: {} }, since: null }
+    const account = patch(demo, 'copilot', { usage, ...change })
+    return { account, entry: account.accounts.find((each) => each.key === 'copilot')! }
+  }
+  const hubRow = ({ account, entry }: ReturnType<typeof runOut>) =>
+    renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))
+  const machineRow = ({ account, entry }: ReturnType<typeof runOut>) => {
+    const machine = { card: { id: 'machine-1', name: 'Example laptop' }, folders: new Map([[entry.key, 'copilot']]), online: true, busy: false }
+    return renderToStaticMarkup(createElement(MachineEndBand, { entry, view: account, machine: machine as unknown as MachineRows, now: NOW }))
+  }
+
+  it.each([['the hub', hubRow], ['a machine', machineRow]])('says on %s\'s row why a sign-in that reads signed in does not work, with "Sign in" (BTN-2625)', (_, row) => {
+    for (const [code, tone] of [['usage.chatGptExpired', 'warn'], ['usage.copilotSignIn', 'error']] as const) {
+      const broken = runOut(code)
+      expect(problemTone(broken.entry, broken.account, NOW)).toBe(tone)
+      const html = row(broken)
+      expect(html).toContain(`ui-band--${tone}`)
+      expect(html).toContain(say({ code, params: {} }).replaceAll("'", '&#x27;'))
+      expect(html).toContain(`>${t.account.login}</button>`)
+    }
+  })
+
+  it.each([['the hub', hubRow], ['a machine', machineRow]])('takes a new token on %s\'s row where a token is what GitHub refused (BTN-2625)', (_, row) => {
+    const html = row(runOut('usage.copilotSignIn', { apiKey: true, keyReplaceable: true }))
+    expect(html).toContain(`>${t.account.replaceKey.token}</button>`)
+    expect(html).not.toContain(`>${t.account.login}</button>`)
   })
 
   it('is absent for an account that works', () => {

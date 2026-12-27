@@ -299,6 +299,12 @@ export function signInMixup(entry: AccountEntry, accounts: AccountEntry[]): { te
 /** Limits unread because the sign-in ran out while the folder still reads signed in: a new sign-in gets them back. */
 const signInRunOut = ({ usage }: AccountEntry): boolean => usage.reason?.code === 'usage.chatGptExpired' || usage.reason?.code === 'usage.copilotSignIn'
 
+/** Whether the hub's row says so: not where another line of the row already gives the way to a new sign-in. */
+export function runOutShown(entry: AccountEntry, accounts: AccountEntry[], now: Date): boolean {
+  return !entry.needsLogin && !loginLeft(entry.loginExpiresAt, now).renew && signInMixup(entry, accounts) === null &&
+    entry.longToken === undefined && entry.terminalLogin === undefined && signInRunOut(entry)
+}
+
 /** A sign-in's time left, the window it may end in on pointing. */
 export function SignInLeft({ expiresAt, now }: { expiresAt: string; now: Date }) {
   return <Tipped inline tip={loginWindowTip(expiresAt, now)} align="start" focusable>{t.account.expiry(loginLeft(expiresAt, now).text)}</Tipped>
@@ -319,7 +325,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
   const token = entry.longToken === undefined ? null : tokenProblem(entry.longToken, now)
   // A revoked ChatGPT sign-in reads signed in: its own line, unless the sign-in's line already gives the button.
   const revoked = signsIn && !entry.needsLogin && !left.renew && chatGptRevoked(entry)
-  const runOut = !entry.needsLogin && !left.renew && mixup === null && entry.longToken === undefined && entry.terminalLogin === undefined && signInRunOut(entry)
+  const runOut = runOutShown(entry, view.accounts, now)
 
   return (
     <>
