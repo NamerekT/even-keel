@@ -1,4 +1,4 @@
-import type { Box, PlaceAnchor, PlaceMark, PlaceSpot } from './place.js'
+import { SCROLL_HASH, type Box, type PlaceAnchor, type PlaceBlockAround, type PlaceMark, type PlaceSpot } from './place.js'
 import { PASSWORD } from './in-page.js'
 import { NAMED } from './person-page.js'
 import { WHERE } from './where-page.js'
@@ -86,7 +86,7 @@ export const FOUND = `
     const [own, whole] = [tidy(element.innerText), tidy(pressed.innerText)]
     return own === whole || (own === '' && !/^(img|video|canvas|picture)$/.test(element.localName)) ? pressed : element
   }
-  const addressOf = () => location.href.replace(/#(?![/!]).*$/, '')
+  const addressOf = () => location.href.replace(${SCROLL_HASH}, '')
   /** Not the text itself: it goes to other machines and is kept there. */
   const signOf = (element) => {
     const text = tidy(nameOf(element))
@@ -95,7 +95,30 @@ export const FOUND = `
     for (let at = 0; at < text.length; at++) hash = Math.imul(hash ^ text.charCodeAt(at), 0x01000193)
     return (hash >>> 0).toString(36)
   }
-  const kept = () => window[KEPT] || (window[KEPT] = new Map())`
+  const kept = () => window[KEPT] || (window[KEPT] = new Map())
+  /** Of a form too, whose field may take the name of its own \`getRootNode\`. */
+  const rootOf = (element) => Node.prototype.getRootNode.call(element)
+  const upIn = (element) => element.parentElement || rootOf(element).host || frameOf(element)
+  /** The blocks that hold all of the nodes, the nearest first: they stand when the nodes are drawn anew. */
+  const blocksAround = (nodes) => {
+    const chains = nodes.map((node) => {
+      const chain = []
+      for (let at = node; at; at = upIn(at)) chain.push(at)
+      return chain
+    })
+    return chains[0].filter((each) => (nodes.length > 1 || each !== nodes[0]) && !/^(inline|contents)$/.test(each.ownerDocument.defaultView.getComputedStyle(each).display) && chains.every((chain) => chain.includes(each)))
+  }
+  const atIn = (block, box) => {
+    const of = boxOf(block)
+    return [box.x - of.x, box.y - of.y, box.width, box.height]
+  }
+  /** What the page holds of a place: its nodes, the blocks around them with its box in each, and what of their kinds is there. */
+  const remember = (nodes, box) => {
+    const blocks = blocksAround(nodes).map((element) => ({ element, at: atIn(element, box) }))
+    const kinds = [...new Set(nodes.map((each) => CSS.escape(each.localName)))].join()
+    const trees = new Set(blocks.flatMap(({ element }) => [rootOf(element), element.shadowRoot].filter(Boolean)))
+    return { nodes, blocks, kinds, old: new WeakSet([...trees].flatMap((tree) => [...tree.querySelectorAll(kinds)])), redrawn: false }
+  }`
 
 const PICKED = `
   const only = (root, selector) => {
@@ -129,7 +152,7 @@ const PICKED = `
     return way
   }
   const shortWay = (element) => {
-    const root = element.getRootNode()
+    const root = rootOf(element)
     const own = [...waysOf(element), CSS.escape(element.localName)]
     const found = own.find((each) => only(root, each))
     if (found) return found
@@ -153,7 +176,7 @@ const PICKED = `
       const way = wayOf(at)
       path.unshift(way)
       on = way + on
-      const root = at.getRootNode()
+      const root = rootOf(at)
       const frame = root.host ? null : frameOf(at)
       if (root.host) on = ' >> ' + on
       else if (frame) on = ${JSON.stringify(INTO_FRAME)} + on
@@ -179,7 +202,23 @@ const PICKED = `
     const value = element.hasAttribute('${PASSWORD}') ?(held ? '\\u2022\\u2022\\u2022' : '') : tidy(held)
     return [nameOf(element) || '', value].filter((each) => each !== '').join(': ').slice(0, RAW)
   }
-  const nodeOf = (element) => ({ path: pathOf(element, shortWay).path, whole: pathOf(element, wholeWay).path, tag: element.localName, name: signOf(element) })
+  const stepsTo = (element) => ({ path: pathOf(element, shortWay).path, whole: pathOf(element, wholeWay).path, tag: element.localName })
+  const nodeOf = (element) => {
+    const steps = stepsTo(element)
+    const weak = /:nth-of-type\\(\\d+\\)$/.test(steps.path[steps.path.length - 1]) && [...tidy(nameOf(element))].length <= 2
+    return { ...steps, name: signOf(element), ...(weak && { weak }) }
+  }
+  const keep = (id, nodes, box) => {
+    const all = kept()
+    const held = remember(nodes, box)
+    all.set(id, held)
+    for (const old of all.keys()) {
+      if (all.size <= ${MAX_KEPT}) break
+      all.delete(old)
+    }
+    const [block] = held.blocks
+    return block && { ...stepsTo(block.element), box: block.at }
+  }
   const half = (part, box) => part.width * part.height > 0 && part.width * part.height >= (box.width * box.height) / 2
   /** The things a person sees in the area: what can be pressed or filled, headings, pictures and texts, none on top of them. */
   const inside = (area) => {
@@ -221,6 +260,7 @@ export interface PickAsk {
 
 /** A node as the page tells it; `whole` — its path by order alone, which names nothing. */
 type RawNode = PlaceAnchor['nodes'][number] & { whole: string[] }
+type RawAround = PlaceBlockAround & { whole: string[] }
 
 /** What the page itself says of a place, not scrubbed yet. */
 export interface RawPlace {
@@ -237,7 +277,7 @@ export interface RawPlace {
   text: string
   items: Array<{ role: string; text: string; on: string }>
   more: number
-  anchor: Omit<PlaceAnchor, 'nodes'> & { nodes: RawNode[] }
+  anchor: Omit<PlaceAnchor, 'nodes' | 'around'> & { nodes: RawNode[]; around?: RawAround }
 }
 
 /** Finds the place, holds its nodes under the id and tells of it; `null` — there is nothing to point at. */
@@ -248,20 +288,12 @@ export const pick = (ask: PickAsk, maxItems: number) => `(() => {
   const { id, x, y, area } = ${JSON.stringify(ask)}
   const page = { width: innerWidth, height: innerHeight }
   const common = { url: location.href, title: document.title, scroll: { x: Math.round(scrollX), y: Math.round(scrollY) }, page }
-  const keep = (nodes) => {
-    const all = kept()
-    all.set(id, nodes)
-    for (const old of all.keys()) {
-      if (all.size <= ${MAX_KEPT}) break
-      all.delete(old)
-    }
-  }
   if (!area) {
     const element = meant(x, y)
     if (!element) return null
-    keep([element])
+    const around = keep(id, [element], boxOf(element))
     const box = cross(boxOf(element), windowOf(element))
-    const anchor = { url: addressOf(), tight: false, nodes: [nodeOf(element)], left: [0, 0], top: [0, 0], right: [0, 0], bottom: [0, 0] }
+    const anchor = { url: addressOf(), tight: false, nodes: [nodeOf(element)], left: [0, 0], top: [0, 0], right: [0, 0], bottom: [0, 0], around }
     return { ...common, box, where: whereOf([element]), on: [pathOf(element, shortWay).on, pathOf(element, wholeWay).on], role: roleOf(element), text: wordsOf(element), items: [], more: 0, anchor }
   }
   const box = cross({ x, y, ...area }, { x: 0, y: 0, ...page })
@@ -280,14 +312,14 @@ export const pick = (ask: PickAsk, maxItems: number) => `(() => {
     if (!nodes.includes(last.element)) nodes.push(last.element)
     edges[name] = [nodes.indexOf(last.element), of(box) - of(last.box)]
   }
-  keep(nodes)
+  const around = keep(id, nodes, box)
   const items = found.filter((each) => !each.empty)
   const said = items.slice(0, ${maxItems}).map(({ element }) => {
     const role = roleOf(element)
     return { role: ROLES[element.localName] || role !== element.localName ? role : 'text', text: wordsOf(element), on: pathOf(element, shortWay).on }
   })
   const where = items.length > 0 ? whereOf(items.map(({ element }) => element)) : whereAt(found[0].element, box.y + box.height / 2)
-  return { ...common, box, where, on: [], role: '', text: '', items: said, more: items.length - said.length, anchor: { url: addressOf(), tight: items.length > 0, nodes: nodes.map(nodeOf), ...edges } }
+  return { ...common, box, where, on: [], role: '', text: '', items: said, more: items.length - said.length, anchor: { url: addressOf(), tight: items.length > 0, nodes: nodes.map(nodeOf), ...edges, around } }
 })()`
 
 /**
@@ -311,11 +343,11 @@ export const reachesCode = (selector: string, id: string) => `(() => {
     if (index < frames.length - 1) roots = found.flatMap((each) => each.contentDocument || [])
   }
   const kept = window[Symbol.for('even-keel.places')]
-  return found.length === 1 && kept !== undefined && kept.has(${JSON.stringify(id)}) && kept.get(${JSON.stringify(id)})[0] === found[0]
+  return found.length === 1 && kept !== undefined && kept.has(${JSON.stringify(id)}) && kept.get(${JSON.stringify(id)}).nodes[0] === found[0]
 })()`
 
 export const PLACED = `
-  const again = ({ path, tag, name }) => {
+  const reach = ({ path, tag }) => {
     let root = document
     for (const [index, selector] of path.entries()) {
       let element = null
@@ -323,32 +355,77 @@ export const PLACED = `
         element = root ? root.querySelector(selector) : null
       } catch {}
       if (!element) return null
-      if (index === path.length - 1) return element.localName === tag && signOf(element) === name ? element : null
+      if (index === path.length - 1) return element.localName === tag ? element : null
       root = element.shadowRoot || element.contentDocument
     }
     return null
   }
-  const nodesOf = ({ id, anchor }) => {
-    const here = addressOf() === anchor.url
-    const held = kept().get(id) || []
-    const found = anchor.nodes.map((node, index) => {
-      const own = held[index]
-      if (own && own.isConnected && own.ownerDocument.defaultView && (here || signOf(own) === node.name)) return own
-      return here ? again(node) : null
-    })
-    if (found.includes(null)) return null
-    kept().set(id, found)
-    return found
+  const again = (node) => {
+    const element = reach(node)
+    return element && signOf(element) === node.name ? element : null
   }
-  const placed = (mark) => {
-    const nodes = nodesOf(mark)
-    if (!nodes || nodes.some((each) => !each.checkVisibility({ visibilityProperty: true }))) return null
-    const boxes = nodes.map((each) => (mark.anchor.tight ? tightOf(each) : boxOf(each)))
+  const boxIn = (block, [x, y, width, height]) => {
+    const of = boxOf(block)
+    return { x: of.x + x, y: of.y + y, width, height }
+  }
+  /** Something of the nodes' kinds stands at the place that was not there when they were held: drawn anew, not taken away. */
+  const anew = (block, { kinds, old }, box) =>
+    [block, block.shadowRoot].some((tree) => tree && [...tree.querySelectorAll(kinds)].some((each) => {
+      if (old.has(each)) return false
+      const over = cross(boxOf(each), box)
+      return over.width > 0 && over.height > 0
+    }))
+  /** The block that stands for the nodes that are gone, with the place's box in it. */
+  const standIn = ({ id, anchor }, held, found) => {
+    if (held) {
+      const block = held.blocks.find(({ element }) => element.isConnected && element.ownerDocument.defaultView)
+      if (!block) return null
+      const box = boxIn(block.element, block.at)
+      held.redrawn = held.redrawn || anew(block.element, held, box)
+      return held.redrawn ? { element: block.element, box } : null
+    }
+    // A new document: only nodes that nothing else could prove are taken on the word of their block.
+    if (!anchor.around || anchor.nodes.some((node, index) => !found[index] && !node.weak)) return null
+    const element = reach(anchor.around)
+    if (!element) return null
+    const box = boxIn(element, anchor.around.box)
+    const blocks = [element, ...blocksAround([element])].map((each) => ({ element: each, at: atIn(each, box) }))
+    kept().set(id, { nodes: [], blocks, redrawn: true })
+    return { element, box }
+  }
+  const spanOf = (anchor, nodes) => {
+    const boxes = nodes.map((each) => (anchor.tight ? tightOf(each) : boxOf(each)))
     const at = ([node, shift], side) => shift + (side === 'x' || side === 'y' ? boxes[node][side] : side === 'right' ? boxes[node].x + boxes[node].width : boxes[node].y + boxes[node].height)
-    const { left, top, right, bottom } = mark.anchor
-    const [x, y] = [at(left, 'x'), at(top, 'y')]
-    const box = { x, y, width: at(right, 'right') - x, height: at(bottom, 'bottom') - y }
-    return box.width > 0 && box.height > 0 ? { box, seen: cross(box, windowOf(nodes[0])), node: nodes[0] } : null
+    const [x, y] = [at(anchor.left, 'x'), at(anchor.top, 'y')]
+    return { x, y, width: at(anchor.right, 'right') - x, height: at(anchor.bottom, 'bottom') - y }
+  }
+  const shown = (element) => element.checkVisibility({ visibilityProperty: true })
+  const placed = (mark) => {
+    const { id, anchor } = mark
+    const here = addressOf() === anchor.url
+    const held = kept().get(id)
+    const found = anchor.nodes.map((node, index) => {
+      const own = held && held.nodes[index]
+      if (own && own.isConnected && own.ownerDocument.defaultView && (here || signOf(own) === node.name)) return own
+      // What only its order tells apart is not looked for: a like one may stand there by chance.
+      return here && !node.weak && !(held && held.redrawn) ? again(node) : null
+    })
+    if (found.includes(null)) {
+      const block = here ? standIn(mark, held, found) : null
+      if (!block || !shown(block.element)) return null
+      // What a block cuts off its content it cuts off the place too.
+      const cuts = block.element !== block.element.ownerDocument.body && block.element !== block.element.ownerDocument.documentElement && getComputedStyle(block.element).overflow !== 'visible'
+      const window_ = windowOf(block.element)
+      return { box: block.box, seen: cross(block.box, cuts ? cross(window_, boxOf(block.element)) : window_), node: block.element, stands: true }
+    }
+    if (!found.every(shown)) return null
+    const box = spanOf(anchor, found)
+    if (box.width <= 0 || box.height <= 0) return null
+    // The box as it is now goes into the blocks, for when the nodes are drawn anew.
+    if (held && found.every((each, index) => each === held.nodes[index])) {
+      for (const block of held.blocks) if (block.element.isConnected) block.at = atIn(block.element, box)
+    } else kept().set(id, remember(found, box))
+    return { box, seen: cross(box, windowOf(found[0])), node: found[0] }
   }`
 
 export interface Placed {
@@ -390,4 +467,7 @@ export const showPlace = (mark: PlaceMark) => `(() => {
   const found = placed(${JSON.stringify(mark)})
   if (!found || (found.seen.width >= found.box.width - 1 && found.seen.height >= found.box.height - 1)) return
   found.node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+  // A block may be far taller than the place in it: the window goes on to the place.
+  const now = found.stands && placed(${JSON.stringify(mark)})
+  if (now) scrollBy({ top: now.box.y + now.box.height / 2 - innerHeight / 2, behavior: 'instant' })
 })()`

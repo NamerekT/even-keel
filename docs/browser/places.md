@@ -55,6 +55,8 @@ The anchor (`PlaceAnchor`) holds one element, or for an area up to four: those t
 
 - **`tight`** — an area's edges are counted from the words of a text and not from its block, which is as wide as the page.
 - **In the same document** the elements themselves are kept, by the pick's id. After a reload or a return they are found by their selectors, and only on the same address, with the same tag and the same name.
+- **Content drawn anew** (BTN-2611). When an element is gone, the mark stands on the nearest block around the place, with the size and the offset from the block's corner that it had last. The block is taken only as a sign of a redraw: an element of the same kind stands there that was not there before. So a thing that was taken off the page, with its neighbours only moved up, is gone as before.
+- **A weak node** — one that only its order among siblings and two characters of text at most tell (`i:nth-of-type(8)` with `-`) — is never looked for by its selector: a like one stands there by chance. In a new document the block (`anchor.around`) says where it was. An anchor from before has neither and is read as before.
 - **The name is a hash**, not the text: an anchor goes to other machines and is stored with the draft.
 - **An empty area** holds on to the element under its middle.
 

@@ -1,6 +1,6 @@
 import type { Hidden } from './hidden.js'
 import { pick, placed, showPlace, type PickAsk, type Placed, type RawPlace } from './pick-page.js'
-import type { Box, NoShot, PickedPlace, PlaceMark, PlaceSpot, TabPlace } from './place.js'
+import type { Box, NoShot, PickedPlace, PlaceAnchor, PlaceMark, PlaceSpot, TabPlace } from './place.js'
 import type { TabInput } from './tab-input.js'
 import { within } from './wait.js'
 
@@ -179,8 +179,14 @@ export class Places {
       text: this.cut(raw.text, TEXT_CHARS),
       items,
       more: raw.more + raw.items.length - items.length,
-      anchor: { ...raw.anchor, nodes: raw.anchor.nodes.map(({ path, whole, tag, name }) => ({ path: clean(path) ? path : whole, tag, name })) },
+      anchor: anchorTold(raw.anchor),
       noShot,
+    }
+
+    /** A selector that holds a password gives way to the path by order alone. */
+    function anchorTold({ nodes, around, ...anchor }: RawPlace['anchor']): PlaceAnchor {
+      const told = <T extends { path: string[]; whole: string[] }>({ path, whole, ...node }: T) => ({ ...node, path: clean(path) ? path : whole })
+      return { ...anchor, nodes: nodes.map(told), ...(around && { around: told(around) }) }
     }
   }
 
