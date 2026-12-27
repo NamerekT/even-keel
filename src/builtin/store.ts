@@ -507,12 +507,12 @@ export class BuiltinStore {
     return listComponents(this.db, project)
   }
 
-  /** Creates the component (`id` `null`) or changes its name and description; returns its id. */
   /** What a session's `newComponent` writes (`saveSessionComponent`). */
   saveSessionComponent(project: string, fields: Required<ComponentFields>): Promise<void> {
     return inTransaction(this.db, (tx) => saveSessionComponent(tx, this.stamped(), project, fields))
   }
 
+  /** Creates the component (`id` `null`) or changes its name and description; returns its id. */
   saveComponent(project: string, id: string | null, fields: ComponentFields): Promise<string> {
     return inTransaction(this.db, (tx) => saveComponent(tx, this.stamped(), project, id, fields))
   }

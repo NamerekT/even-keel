@@ -80,6 +80,6 @@ export function showSiteMenu(tab: SiteTab, params: ContextMenuParams, texts: Tex
     ])
   }
   if (answers.length > 0) items.push(accessOf(answers, change, texts))
-  items.push([{ label: texts.inspect,click: () => tab.inspect(params.x, params.y) }])
+  items.push([{ label: texts.inspect, click: () => tab.inspect(params.x, params.y) }])
   Menu.buildFromTemplate(separated(items)).popup(window === null ? {} : { window })
 }

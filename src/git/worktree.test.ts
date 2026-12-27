@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { catchUp, dropRemoteBranch, ensureIgnored,finishWorktree, leftBehind, parseWorktrees, prepareWorktree, requireBranch, requireCheckedOut, taskPlace, type GitResult } from './worktree.js'
+import { catchUp, dropRemoteBranch, ensureIgnored, finishWorktree, leftBehind, parseWorktrees, prepareWorktree, requireBranch, requireCheckedOut, taskPlace, type GitResult } from './worktree.js'
 import { englishOf, notice } from '../notice/notice.js'
 
 // The folders this file makes on disk sit under its own folder: other test files name paths under `tmpdir()/abc`, and

@@ -4,7 +4,7 @@ import { deviceNameOf } from './access/device-name.js'
 import { NOBODY, ownerRights, type Rights } from './access/rights.js'
 import { keyMarkOf, type AccessToken } from './access/store.js'
 import { refuseTunnel } from './browser/tunnel.js'
-import { addressOf, deviceCookie, forwardedOf, guard, hostnameOf, hostRefusalPage, isOAuthCallback,oauthCallbackCookie, requestOverHttps, tokenForm, type GuardSettings, type GuardVerdict, type Visitor } from './guard.js'
+import { addressOf, deviceCookie, forwardedOf, guard, hostnameOf, hostRefusalPage, isOAuthCallback, oauthCallbackCookie, requestOverHttps, tokenForm, type GuardSettings, type GuardVerdict, type Visitor } from './guard.js'
 import { oauthCallbackPage } from './profiles/oauth-response.js'
 import { securePage } from './server-security.js'
 
@@ -66,7 +66,7 @@ export function guardedServer(settings: () => GuardSettings, handle: GuardedHand
       const book = current.book!
       const key = current.token!
       book.signIn({ device: deviceNameOf(request.headers['user-agent']), address, keyMark: keyMarkOf(key) }).then(
-        ({ secret }) => response.writeHead(303, { location: verdict.location, 'set-cookie': deviceCookie(secret, requestOverHttps(request)),'cache-control': 'no-store' }).end(),
+        ({ secret }) => response.writeHead(303, { location: verdict.location, 'set-cookie': deviceCookie(secret, requestOverHttps(request)), 'cache-control': 'no-store' }).end(),
         (error: unknown) => response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end(String(error)),
       )
       return

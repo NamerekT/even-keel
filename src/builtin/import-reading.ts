@@ -113,7 +113,7 @@ export class PlanReads {
   }
 
   /** Reads the history from `given`, left open, else from the project's tracker opened and closed for it. */
-  private async read(project: string, given: OpenedReturn | null,progress: Entry['progress'], signal?: AbortSignal): Promise<PlanRead> {
+  private async read(project: string, given: OpenedReturn | null, progress: Entry['progress'], signal?: AbortSignal): Promise<PlanRead> {
     const opened = given ?? (await this.deps.open(project, signal))
     try {
       signal?.throwIfAborted()

@@ -67,7 +67,7 @@ export interface TallyOptions {
   huly: () => HulyProfiles
   /** Read at each pass, like `huly`. */
   trackers: () => TimeTracker[]
-  log:(message: string) => void
+  log: (message: string) => void
   /** Each run's end and a failed open of the embedded database: `health()` changed. */
   changed?: () => void
   /** A run ended without halting: what the hub computes over the rows (the stored attribution) is refreshed. */

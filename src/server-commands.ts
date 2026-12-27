@@ -119,11 +119,11 @@ export const COMMANDS: Record<string, Command> = {
   'task/answer': ({ tasks }, body) => tasks.answer(taskOf(body), textOf(body.text, 'text')),
   'task/labels': ({ tasks }, body) => tasks.relabel(taskOf(body), { add: labelList(body.add, 'add'), remove: labelList(body.remove, 'remove') }),
   'task/run': ({ tasks }, body) => tasks.setRun(taskOf(body), body),
-  'task/milestone':({ tasks }, body) => tasks.moveMilestone(taskOf(body), body.milestone === null ? null : textOf(body.milestone, 'milestone')),
+  'task/milestone': ({ tasks }, body) => tasks.moveMilestone(taskOf(body), body.milestone === null ? null : textOf(body.milestone, 'milestone')),
   'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
   'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
   'session/command/stop': ({ sessions }, body) => sessions.stopCommand(textOf(body.sessionId, 'sessionId'), textOf(body.tool, 'tool'), textOf(body.title, 'title')),
-  'session/signin':({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
+  'session/signin': ({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
   'session/signin/cancel': ({ sessions }, body) => sessions.cancelSignIn(textOf(body.sessionId, 'sessionId')),
   'project/settings': ({ settings }, body) => settings.save(projectOf(body), projectFormOf(body), projectFormOf(baseOf(body))),
   'project/add': ({ settings }, body) => settings.add(draftOf(body)),
@@ -154,7 +154,7 @@ export const COMMANDS: Record<string, Command> = {
     const [item] = leakItemsOf([{ kind: body.kind, name: body.name, action: 'keep' }])
     return settings.returnLeak(projectOf(body), item!.kind, item!.name)
   },
-  settings:({ settings }, body) => settings.saveShared(sharedFormOf(body), sharedFormOf(baseOf(body))),
+  settings: ({ settings }, body) => settings.saveShared(sharedFormOf(body), sharedFormOf(baseOf(body))),
   'updates/dismiss': ({ settings }, body) => settings.dismissUpdate(textOf(body.version, 'version')),
   'updates/mute': ({ settings }) => settings.muteUpdates(),
   'view/tests': ({ settings }, body) => {

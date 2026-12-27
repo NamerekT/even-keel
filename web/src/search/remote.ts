@@ -38,7 +38,7 @@ export function describable(state: Pick<EvenKeelState, 'trackers' | 'config'>, p
   return state.trackers.some((tracker) => tracker.searches === true && (readers === null || tracker.projects.some((each) => readers.includes(each))))
 }
 
-export type Ask =(text: string, project: string | null, descriptions: boolean, signal: AbortSignal) => Promise<TaskSearch>
+export type Ask = (text: string, project: string | null, descriptions: boolean, signal: AbortSignal) => Promise<TaskSearch>
 
 /**
  * The bar's requests to the trackers: a query goes after a pause in typing, a newer one cancels the one in flight, and

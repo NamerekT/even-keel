@@ -28,7 +28,7 @@ const TARGET = 203
 const zoomed = (zoom: number) => `<title>Zoom ${zoom}</title><style>html{zoom:${zoom}}body{margin:0;height:600px}i{position:absolute;left:200px;top:200px;width:6px;height:6px;background:red}</style><i></i><script>
 addEventListener('click', (e) => fetch('/seen', { method: 'POST', body: (e.target.localName === 'i' ? 'hit' : 'miss') + ' ${zoom}' }))
 </script>`
-const MOVING ='<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
+const MOVING = '<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
 
 // Opening `/moving` alone takes 3 s: it never comes to rest.
 describe.skipIf(engine === undefined)('a watched tab', { timeout: 20_000 }, () => {

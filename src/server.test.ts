@@ -445,7 +445,7 @@ describe('Even Keel HTTP server', () => {
     await close()
     rmSync(publicDir, { recursive: true, force: true })
     const wrote = vi.fn()
-    const chats = { projectOfChat: async () => 'ABC',send: async () => ({}), renew: async () => ({ project: 'ABC', id: 'c2' }) }
+    const chats = { projectOfChat: async () => 'ABC', send: async () => ({}), renew: async () => ({ project: 'ABC', id: 'c2' }) }
     ;({ hub, publicDir, calls, base, close } = await serverFixture({ apps: { wrote } as never, chats: chats as never }))
     const post = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const answer = { project: 'ABC', task: 'ABC-1', sessionId: '0a1b2c3d', ask: null, answers: {}, text: 'Show it' }

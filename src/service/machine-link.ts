@@ -469,7 +469,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   // The apps and the book of the downloads ask each other.
   let downloadBook: DownloadBook | undefined
   const apps = wireApps(ctx, secretUsed(ctx, log), (machine, project) => hubMcp.inPool(machine, project), log, (device, files) => downloadBook?.appTold(device, files))
-  const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects:() => Object.keys(ctx.configStore.current.projects), apps, log })
+  const hubMcp = new HubMcp({ db: ctx.db, origin: () => ctx.packageHub.hubOrigin, own: () => own, projects: () => Object.keys(ctx.configStore.current.projects), apps, log })
   const machineTally = new MachineTally({ writer: () => ctx.tally.writer(), log, written: () => {
     ctx.stats.attributeSoon()
     ctx.stats.sharesSoon()

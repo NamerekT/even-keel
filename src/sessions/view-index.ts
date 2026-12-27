@@ -69,7 +69,7 @@ export function holdsPins(view: SessionView | undefined, agents: readonly AgentE
   return agent === undefined ? view.lamp === 'working' : agent.pid !== undefined
 }
 
-export const viewOf =(list: readonly SessionView[], task: string, sessionId: string): SessionView | undefined => viewIndex(list).pair.get(pairKey(task, sessionId))
+export const viewOf = (list: readonly SessionView[], task: string, sessionId: string): SessionView | undefined => viewIndex(list).pair.get(pairKey(task, sessionId))
 
 export const agentOfSession = (list: readonly AgentEntry[], sessionId: string): AgentEntry | undefined => agentIndex(list).first.get(sessionId)
 

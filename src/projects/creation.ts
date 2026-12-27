@@ -153,7 +153,7 @@ export async function creationPlan(deps: CreationDeps, draft: ProjectDraft): Pro
       while (deps.packages.installingOf(project!).length > 0 && Date.now() < until && !signal.aborted) await wait(PACKAGES_POLL_MS)
       // After the installs: the hub names its servers by install, and a new one is not in an earlier brief (BTN-2465).
       await deps.packages.briefed()
-      const unready =deps.packages.unready(project!)
+      const unready = deps.packages.unready(project!)
       if (unready.length > 0 && !signal.aborted) throw fail('job.packagesUnready', { packages: unready })
     },
   }

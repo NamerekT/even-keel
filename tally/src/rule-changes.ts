@@ -54,7 +54,7 @@ export function goneKeys(last: Map<string, string | null>, present: Set<string>,
   return [...last].filter(([key, hash]) => hash !== null && !present.has(key) && looked(key)).map(([key]) => key)
 }
 
-const isGlobal =(path: string) => /[\\/]\.claude[\\/]/i.test(path) && !/[\\/]\.claude-accounts[\\/]/i.test(path)
+const isGlobal = (path: string) => /[\\/]\.claude[\\/]/i.test(path) && !/[\\/]\.claude-accounts[\\/]/i.test(path)
 
 export function pickPath(paths: string[]): string {
   return [...paths].sort((a, b) => Number(isGlobal(b)) - Number(isGlobal(a)) || a.localeCompare(b))[0]!

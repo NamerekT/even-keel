@@ -59,7 +59,7 @@ const protectionParts = () => {
 }
 /** The switches of each rules file, the same on both pages. */
 const ruleFileParts = () => [t.settings.ruleFiles.on, t.settings.ruleFiles.strict, t.settings.standards.shots, t.settings.ruleFiles.except]
-const shareParts =() => SHARE_KEYS.map((key) => t.shared[key])
+const shareParts = () => SHARE_KEYS.map((key) => t.shared[key])
 /** What the window of a source holds; the switches of the labels and the components are only in the built-in tracker's (BTN-2279). */
 const feedParts = (state: EvenKeelState) => [
   t.settings.ruleStatuses,

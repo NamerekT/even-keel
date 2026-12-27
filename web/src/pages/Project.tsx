@@ -564,7 +564,7 @@ function ChainControls({
   const after = queuedAfter(state.chain, project)
   // Why a queued project waits while a place is free (BTN-1975): its tasks stay with a machine off the link.
   const queueWait = status.kind === 'queued' ? state.queueWaits?.[project] : undefined
-  const off =controls.off === null ? undefined : t.project.off[controls.off]
+  const off = controls.off === null ? undefined : t.project.off[controls.off]
   useHotkey('chainRun', () => {
     const control = chainRunControl(controls)
     if (control !== null && !sending) void send(`chain/${control}`, { project })

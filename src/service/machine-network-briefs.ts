@@ -174,7 +174,7 @@ function peerOf(host: NetworkHost, machine: string, peers: NetworkPeers): Peer {
     },
     briefNow: () => host.brief(machine),
   })
-  const made: Peer = { remote, port: remote.port(), capacity: 1, folders: {}, settings: {}, name: machine, briefs: new BriefSender(() => peers.brief(made.folders, made.settings, machine),(brief) => remote.tellBrief(brief)) }
+  const made: Peer = { remote, port: remote.port(), capacity: 1, folders: {}, settings: {}, name: machine, briefs: new BriefSender(() => peers.brief(made.folders, made.settings, machine), (brief) => remote.tellBrief(brief)) }
   peer = made
   host.peers.set(machine, peer)
   return peer

@@ -31,7 +31,7 @@ export interface HeldChanges {
   rehomed: Array<AssignedTask & { to: string }>
 }
 
-const keyOf =(project: string, task: string): string => `${project}\n${task}`
+const keyOf = (project: string, task: string): string => `${project}\n${task}`
 
 /**
  * Which machine runs which task (`machine_tasks`, `docs/machines/pool.md`, "Tasks to machines"): a task goes to a machine

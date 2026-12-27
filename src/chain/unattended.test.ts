@@ -47,7 +47,7 @@ describe('Dispatcher in the unattended mode', () => {
   })
 
   it('skips a session that waits for an answer, too', async () => {
-    const { dispatcher } = await running({ waiting: new Set(['ABC-1']) },session('2026-09-26T11:50:00.000Z'))
+    const { dispatcher } = await running({ waiting: new Set(['ABC-1']) }, session('2026-09-26T11:50:00.000Z'))
     expect(dispatcher.state.skipped).toEqual({ ABC: ['ABC-1'] })
   })
 

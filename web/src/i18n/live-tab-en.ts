@@ -1,7 +1,7 @@
 import { megabytes } from '../../../src/notice/en.js'
 import { plural } from './plural.js'
 
-const named =(verb: string) => (name: string | null) => (name === null ? verb : `${verb} “${name}”`)
+const named = (verb: string) => (name: string | null) => (name === null ? verb : `${verb} “${name}”`)
 
 /** The live tab of the browser beside the chat (BTN-2221). */
 export const liveTabEn = {

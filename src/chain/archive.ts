@@ -43,7 +43,7 @@ export function withClosedAt(tasks: readonly Task[], project: string, archive: r
   })
 }
 
-export type ClosedFields =Pick<ClosedTask, 'title' | 'status' | 'milestone' | 'priority' | 'labels'>
+export type ClosedFields = Pick<ClosedTask, 'title' | 'status' | 'milestone' | 'priority' | 'labels'>
 
 /**
  * What the archive keeps of a task the chain closed: the first of `reads` that gives it — the chain's tasks, then the

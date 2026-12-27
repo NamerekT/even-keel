@@ -129,7 +129,7 @@ const WORKFLOW_STATES = `query($after: String) {
   workflowStates(first: ${PAGE}, after: $after) { pageInfo { hasNextPage endCursor } nodes { name type } }
 }`
 
-const MOVE_ISSUE =`mutation($id: String!, $state: String!) {
+const MOVE_ISSUE = `mutation($id: String!, $state: String!) {
   issueUpdate(id: $id, input: { stateId: $state }) { success }
 }`
 
@@ -288,7 +288,7 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
     return labels
   }
 
-  const { organization }= await graphql<{ organization: { urlKey: string } }>('query { organization { urlKey } }')
+  const { organization } = await graphql<{ organization: { urlKey: string } }>('query { organization { urlKey } }')
 
   const source: LinearSource = {
     urlKey: organization.urlKey,

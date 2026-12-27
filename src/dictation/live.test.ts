@@ -54,7 +54,7 @@ function bench(options: { text?: () => DictationText; env?: NodeJS.ProcessEnv;tr
   const live = new LiveDictations(options.db ?? (() => Promise.reject(new Error('no database here'))), { available: () => options.litellm ?? false, transcribe: options.transcribe ?? (async () => '') }, {
     env: () => env,
     text: options.text,
-    log:(line) => lines.push(line),
+    log: (line) => lines.push(line),
     connect: (key, on) => {
       const upstream = new FakeUpstream(key, on)
       upstreams.push(upstream)

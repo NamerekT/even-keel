@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkOf } from '../../../src/sessions/checks.js'
-import type { FeedLine,RunningCommand } from '../../../src/sessions/feed.js'
+import type { FeedLine, RunningCommand } from '../../../src/sessions/feed.js'
 import { checkBlocks, checkRuns, withEnded, type FeedChecks, type RunsNow } from './checkRuns.js'
 
 const now = (call: string): RunsNow => ({ live: true, turning: true, call })

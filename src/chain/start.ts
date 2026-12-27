@@ -83,7 +83,7 @@ export async function startTask(
 }
 
 /** The task never started, so it is not released: the chain picks it again once a slot frees up. */
-function waitForSlot(state: ChainState, deps: StartDeps,chain: ActiveChain, waiting: Notice): void {
+function waitForSlot(state: ChainState, deps: StartDeps, chain: ActiveChain, waiting: Notice): void {
   chain.current = null
   if (!sameNotice(chain.slotWait?.notice ?? null, waiting)) deps.log(`chain: ${chain.project}: ${englishOf(waiting)}`)
   chain.slotWait = { notice: waiting, at: deps.now().toISOString() }

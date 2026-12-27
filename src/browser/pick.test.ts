@@ -68,7 +68,7 @@ describe.skipIf(engine === undefined)('a place of a tab', () => {
   const act = async (...steps: unknown[]) => (await browsers.act(ONE, 'main', stepsOf(steps))).text
 
   beforeAll(async () => {
-    local = await site({ '/own-globals': `<button id="add" ${at(20)}>Add</button><script>const CSS = ''; class Map {}</script>`, '/': PAGE,'/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>', '/settings': SETTINGS, '/tabs': TABS, '/issue': `<h1>Issue</h1><form><input name="getRootNode"><h2>New</h2><button ${at(20)}>Send</button></form>` })
+    local = await site({ '/own-globals': `<button id="add" ${at(20)}>Add</button><script>const CSS = ''; class Map {}</script>`, '/': PAGE, '/next': '<title>Next</title><h1>Next</h1>', '/empty': '<title>Empty</title>', '/settings': SETTINGS, '/tabs': TABS, '/issue': `<h1>Issue</h1><form><input name="getRootNode"><h2>New</h2><button ${at(20)}>Send</button></form>` })
   })
   afterAll(() => local.close())
   beforeEach(async () => {

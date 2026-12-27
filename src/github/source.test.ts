@@ -31,7 +31,7 @@ const page = (nodes: unknown[], endCursor: string | null = null) => ({
   nodes,
 })
 const by = (login: string | null, authorAssociation: string) => ({ author: login === null ? null : { login }, authorAssociation })
-const notFound =(path: string[]) => ({ type: 'NOT_FOUND', path, message: 'Could not resolve to an Issue with the number of 99.' })
+const notFound = (path: string[]) => ({ type: 'NOT_FOUND', path, message: 'Could not resolve to an Issue with the number of 99.' })
 
 /** The project's id is its key here: the cases are about the repository, not about telling projects apart. */
 const PROJECTS = { ABC: { key: 'ABC', value: 'octo-org/abc' } }

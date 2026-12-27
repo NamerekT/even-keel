@@ -42,7 +42,7 @@ function fakeRemoteHeads(remote: string): { head: string; branches: string[] } {
   return { head: 'main', branches: [...few, ...many] }
 }
 
-const SSH_TAIL ='\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n'
+const SSH_TAIL = '\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n'
 
 /** What git prints for a remote whose name has the word, as the service reads it (BTN-1091). */
 const GIT_OUT: readonly (readonly [string, (remote: string) => string])[] = [

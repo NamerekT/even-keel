@@ -24,7 +24,7 @@ import { DEFAULT_SLOT_CLEANUP } from '../settings/defaults.js'
 import { samePath, shownUnder } from '../paths.js'
 import { fastForwardMain, fastForwardTo, syncMain, type MergeCheck } from '../git/sync.js'
 import { FolderCache, TaskWorks, worksOf } from '../git/work.js'
-import { dropRemoteBranch, ensureIgnored, finishWorktree,prepareWorktree, requireBranch, requireCheckedOut } from '../git/worktree.js'
+import { dropRemoteBranch, ensureIgnored, finishWorktree, prepareWorktree, requireBranch, requireCheckedOut } from '../git/worktree.js'
 import { exhaustedReset, limitReopenedAt, spentModelWeek } from '../limits/model.js'
 import { overageSession } from '../limits/overage-session.js'
 import { mainMachineDeps } from '../machine/main.js'
@@ -68,7 +68,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const started = ctx.withProject(await withBriefCopies(briefed, task, ctx.briefed.kept(task), place.path), project)
       const { prompt, model } = ctx.planFor(task, extra === undefined ? started : `${started}\n${extra}\n`, project)
       const extras = ctx.agentExtras(home, project, task)
-      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: place.path, prompt, model, settings: await ctx.settingsFor(task, place.path, project),...extras }, project))
+      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: place.path, prompt, model, settings: await ctx.settingsFor(task, place.path, project), ...extras }, project))
       return { sessionId }
     },
     liveSession: (task) => liveViewOf(ctx.sessions, task)?.sessionId,
@@ -167,7 +167,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const note = session.note ?? await readNote(notePath)
       const at = new Date().toISOString()
       const extras = ctx.agentExtras(home, project, task)
-      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: session.workdir, prompt, model, settings: await ctx.settingsFor(task, session.workdir, project),...extras }, project))
+      const sessionId = startedWith(ctx, project, task, await ctx.launchIn(home, { name: task, cwd: session.workdir, prompt, model, settings: await ctx.settingsFor(task, session.workdir, project), ...extras }, project))
       const snapshot = { at, task, sessionId, previous: session.sessionId, reason: snapshotReason(reason), prompt, notePath, note }
       ctx.writes.add(`the handoff snapshot of ${task}`, handedOver(snapshot))
       return sessionId

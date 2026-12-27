@@ -4,7 +4,7 @@ import type { UpdateBlock } from '../updates/model.js'
 
 /** A path as the page shows it, written from the project's folder where it lies there; `full` is then the whole one, for a tip and the log (`shownUnder`). */
 export type ShownPath = { path: string; full?: string }
-export type ClaudeRecovery ={ binary: string; configDir: string | null }
+export type ClaudeRecovery = { binary: string; configDir: string | null }
 
 export const FORGES: Record<CiKind, string> = { github: 'GitHub', forgejo: 'Forgejo', gitlab: 'GitLab' }
 /** Whose key an API account holds, by `keyProvider`. */
@@ -14,7 +14,7 @@ export const AGENT_NAMES: Record<string, string> = { claude: 'Claude Code', code
 /** The limit windows of an account as a message names them. */
 export const SPENT_WINDOWS: Record<SpentWindow, string> = { fiveHour: '5-hour', sevenDay: 'weekly', month: 'monthly' }
 
-export type GitStep ='excludeFile' | 'addWorktree' | 'listRemotes' | 'listWorktrees' | 'listBranches' | 'readStatus' | 'countCommits' | 'addSlot' | 'clean' | 'switch' | 'commit'
+export type GitStep = 'excludeFile' | 'addWorktree' | 'listRemotes' | 'listWorktrees' | 'listBranches' | 'readStatus' | 'countCommits' | 'addSlot' | 'clean' | 'switch' | 'commit'
 
 /** What a session's browser asks a person's yes for (`ConsentCard.kind`). */
 export type ConsentKind = 'open' | 'press' | 'send' | 'secret' | 'file'

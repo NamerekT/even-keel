@@ -342,7 +342,7 @@ function CardBody({ card, project, editor, inWork, refused, work, live, launch, 
   return (
     <>
       {editable !== null && <AncestorPath ancestors={editable.card.edit.ancestors} onOpen={onOpen} />}
-      {editable !== null ? <TitleEdit key={`title:${card.id}`} card={card} editor={editable.editor} /> :<h2 className="task-card__title">{card.title}</h2>}
+      {editable !== null ? <TitleEdit key={`title:${card.id}`} card={card} editor={editable.editor} /> : <h2 className="task-card__title">{card.title}</h2>}
       {stacked && (
         <>
           <CardStrip card={card} still={describing} onOpen={fields.show} />
