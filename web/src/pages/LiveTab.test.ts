@@ -12,7 +12,7 @@ import type { TabWatchOptions } from '../live/tab.js'
 import { tabId, type ChatTab } from './chatTabs.js'
 import { LiveTab } from './LiveTab.js'
 import { ChatPanelOpen } from './useChatPanel.js'
-import { newTab, TabHost, tabWays, type TabHostState } from './liveTabs.js'
+import { askHere, newTab, TabHost,tabWays, type TabHostState } from './liveTabs.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -262,6 +262,44 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
       await does(() => vi.advanceTimersByTime(2_000))
       expect(opened).toHaveBeenCalledWith({ kind: 'page', ref: 'tab-3', app: true, title: 'Inbox', url: 'https://mail.example.com/' })
       expect(onClose).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('a press of the person in the app, whoever opened the tab (BTN-2572)', () => {
+    const AT: TabHostState = { ...HOST, project: 'p-1' }
+    const IN_APP = [['s-1', { tab: 'main', url: TAB.url, app: 'app-1' }]]
+    const settled = async () => {
+      for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    }
+
+    it('opens a closed tab again in the app', async () => {
+      await show(TAB, AT)
+      await over(notice('browser.tabClosed', { name: 'main' }))
+      await press('Open again')
+      await settled()
+      expect(open.mock.calls).toEqual([['s-1', { tab: 'main', url: PAGE.url, app: 'app-1' }]])
+    })
+
+    it('brings the tab of its card to the app, and leaves it there', async () => {
+      await show(TAB, AT)
+      await live()
+      expect(open).not.toHaveBeenCalled()
+      await does(() => askHere('s-1', 'main'))
+      expect(open.mock.calls).toEqual(IN_APP)
+      await does(() => tell.list([ID]))
+      await settled()
+      expect(find('.native-picture')).not.toBeNull()
+      expect(open).toHaveBeenCalledOnce()
+    })
+
+    it('goes on watching a tab that stands in the app on another computer', async () => {
+      open.mockRejectedValue(fail('browser.inApp', { name: 'main' }))
+      await show(TAB, AT)
+      await live()
+      await does(() => askHere('s-1', 'main'))
+      await settled()
+      expect(watches.length).toBeGreaterThan(1)
+      expect(find('[role=alert]')).toBeNull()
     })
   })
 })

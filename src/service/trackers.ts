@@ -200,7 +200,10 @@ export function wireQuestions(ctx: TrackersContext): TrackerQuestions {
     language: () => ctx.configStore.current.language ?? ctx.promptLanguage(),
     load: () => ctx.postedQuestions,
     save: (posted) => ctx.writes.add('the posted questions', saveQuestions(ctx.db, posted)),
-    answer: (project, task, sessionId, ask, reply) => ctx.answerSession(project, task, sessionId, ask, { from: 'tracker', ...reply }),
+    answer: (project, task, sessionId, ask, reply) => {
+      ctx.machineLink.apps.wrote(project, task)
+      return ctx.answerSession(project, task, sessionId, ask, { from: 'tracker', ...reply })
+    },
     log: (message) => console.log(message),
   })
 }

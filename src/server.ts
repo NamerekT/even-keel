@@ -18,10 +18,10 @@ import { oauthCallback, PROFILE_QUERIES } from './profiles/routes.js'
 import { catchUpOf, COMMANDS } from './server-commands.js'
 import { asksTunnel } from './browser/tunnel.js'
 import { isReportKind } from './reports/model.js'
-import { APP_BODY_LIMITS, appRoute, appTunnel } from './server-app.js'
+import { APP_BODY_LIMITS, appRoute, appTunnel, writerOf } from './server-app.js'
 import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
-import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, textOf } from './server-request.js'
+import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, taskOf, textOf } from './server-request.js'
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
 import { DICTATION_SETUP_QUERIES, LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
 import { tabRoute } from './server-tab.js'
@@ -51,7 +51,7 @@ export { answerOf } from './server-request.js'
 import type { ServerDeps } from './server-control.js'
 
 /** POST calls that answer with their own result rather than the state; each needs its action in `src/access/needs.ts`. */
-export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage, visitor: Pick<Visitor, 'rights'>) => Promise<unknown>> = {
+export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage, visitor: Pick<Visitor, 'rights' | 'device'>) => Promise<unknown>> = {
   ...PROFILE_QUERIES,
   ...LAUNCH_QUERIES,
   ...BUILTIN_QUERIES,
@@ -737,6 +737,8 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
     try {
       const body = await readJsonBody(request, BODY_LIMITS[path] ?? MAX_BODY_BYTES)
       if (catchUpOf(name) === 'whole') await deps.catchUp?.(true)
+      // Before the command: the session may ask for a tab as soon as it has the answer.
+      if (name === 'session/answer') deps.apps?.wrote(projectOf(body), taskOf(body), writerOf(body), visitor.device?.id)
       await command(deps, body)
       if (path.startsWith('/api/chain/') || path === '/api/session/answer') {
         console.log(`page: ${path.slice('/api/'.length)} ${commandTarget(body)}`.trimEnd())

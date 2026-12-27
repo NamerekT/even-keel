@@ -1,7 +1,7 @@
 import type { PageCall } from '../../../src/sessions/page-call.js'
 import { t } from '../i18n/index.js'
 import { SidePanelIcon, WebPageIcon } from '../ui/icons.js'
-import { tabTitle, useTabHost } from './liveTabs.js'
+import { askHere, tabTitle, useTabHost } from './liveTabs.js'
 import { openedTabs, type Call } from './toolGroups.js'
 import { useOpenTab } from './useChatPanel.js'
 import './pageCards.css'
@@ -39,7 +39,15 @@ export function PageCards({ calls }: { calls: readonly Call[] }) {
         const title = tabTitle(tab, { label: null, title: '', url: url ?? '' }) ?? tab
         const address = url === undefined ? null : shortAddress(url)
         return (
-          <button key={tab} type="button" className="page-card" onClick={() => open({ kind: 'page', ref: tab, title, ...(url !== undefined && { url }) })}>
+          <button
+            key={tab}
+            type="button"
+            className="page-card"
+            onClick={() => {
+              askHere(host!.session, tab)
+              open({ kind: 'page', ref: tab, title, ...(url !== undefined && { url }) })
+            }}
+          >
             <WebPageIcon />
             <span className="page-card__name">{address ?? title}</span>
             <span className="page-card__open">

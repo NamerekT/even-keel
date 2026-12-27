@@ -8,6 +8,7 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
 import { inTurn, type ChainBlock } from '../state.js'
 import { say, t } from '../i18n/index.js'
+import { fromApp } from '../desktop/agentTabs.js'
 import { useCommand, useHold } from '../live/useCommand.js'
 import { useLive } from '../live/context.js'
 import { FoldPresence } from '../ui/Fold.js'
@@ -194,7 +195,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
     }
     const ok = await sendAhead(show, () => draft.send(async (message) => post('session/answer', {
       project, task, sessionId: session.sessionId, ask: (kept === null ? ask : session.ask)?.id ?? null, answers, renew,
-      text: fixed ?? message.text, files: fixed === undefined ? await Promise.all(message.files.map(encoded)) : [],
+      text: fixed ?? message.text, files: fixed === undefined ? await Promise.all(message.files.map(encoded)) : [], ...fromApp(),
     }), mailing, keep, note.line), draft.landing)
     if (!ok) return
     note.told()

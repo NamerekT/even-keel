@@ -147,12 +147,12 @@ export const scopeOf = ({ project, task, chat }: Caller): TasksScope => ({ proje
 
 export const callerOfScope = ({ project, task, chat }: TasksScope): Caller => ({ project: project ?? '', ...(task !== null && { task }), ...(chat !== undefined && { chat }) })
 
-/** Where a new tab opens (`docs/browser/app.md`, "Where a tab opens"); `undefined` — in the app. */
-export function notInApp(want: AppWant, caller: Caller, app: AppPresence | undefined): NotInApp | undefined {
+/** Where a new tab opens (`docs/browser/app.md`, "Where a tab opens"); `undefined` — in the app. `wrote` — the person's last message in the chat came from this app. */
+export function notInApp(want: AppWant, caller: Caller, app: AppPresence | undefined, wrote = false): NotInApp | undefined {
   if (app === undefined) return 'away'
   if (want === 'known') return undefined
   if (app.locked) return 'locked'
-  if (want === 'app') return undefined
+  if (want === 'app' || wrote) return undefined
   return app.front && app.idleMs < HERE_MS && app.chats.includes(callerKey(caller)) ? undefined : 'elsewhere'
 }
 

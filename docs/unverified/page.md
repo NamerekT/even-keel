@@ -528,3 +528,9 @@ The app captures its own tabs ([`app.md`](../browser/app.md#seen-elsewhere)). Se
 The chat opens at its last compaction and reads the segments above as the reader goes up. Seen on `dev:fake` in headless Chromium and WebKit ([verified](../verified/page.md)). Not seen: a real iPhone, where putting lines above sets `scrollTop` and Safari may stop a finger's momentum; a real transcript of a session with several compactions, on the hub and over the link to a machine; a machine of the build before this one, which answers the whole feed.
 
 **What to check:** open an old chat with several compactions on an iPhone, flick up through two of them; open the same from a session on another machine. It opens at its end at once, the line under the eye does not move as earlier messages come, the momentum goes on, "To the call" from Checks finds a call in an old part. **If it is wrong:** a reload of the page reads it again; report what moved.
+
+## A tab that follows where the person wrote from (BTN-2572)
+
+Unit tests cover the hub's choice of the place, the memory of where a message came from, the texts of the answer, the move of a machine's tab and the page's two presses. Not seen with a real desktop app.
+
+**What to check:** in the desktop app ask a session for a page and switch to another window for 3 minutes: the tab stands in the app. Write to the same chat from a phone and ask for another: it opens on the machine, and the answer says why. In the app press the **Show the tab** card of that one, and **Open again** on a closed tab: both stand in the app. **If it is wrong:** the tab still opens on the machine; **Open here** moves it, and the hub's log names why.

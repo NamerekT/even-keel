@@ -27,7 +27,7 @@ import { takesLoader } from './fileOpening.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
-import { forgetRefusal, isFileSite, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
+import { answerAsk, forgetRefusal, useAsked, isFileSite, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { isOldAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 import { useFilePlaces } from './useFilePlaces.js'
@@ -50,20 +50,38 @@ export function LiveTab(props: TabViewProps) {
   const inApp = useAgentTab(host, props.tab.ref)
   /** It has stood in the app since it was shown, or was opened there again: one that goes after that was closed. */
   const [here, setHere] = useState(false)
+  const session = host?.session ?? ''
+  const asked = useAsked(session, props.tab.ref)
   useEffect(() => {
-    if (inApp !== null) setHere(true)
-  }, [inApp])
-  if (host === null || host.session === '') return <TabFrame status={{ is: 'gone', text: t.session.chat.live.closed }} onClose={props.onClose} />
+    if (inApp === null) return
+    setHere(true)
+    answerAsk(session, props.tab.ref)
+  }, [inApp, asked])
+  if (host === null || session === '') return <TabFrame status={{ is: 'gone', text: t.session.chat.live.closed }} onClose={props.onClose} />
   const old = isOldAppTab(props.tab.ref)
-  if (old || (props.tab.app === true && inApp === null && !here && agentTabs() !== null)) return <Again {...props} host={host} old={old} onOpened={() => setHere(true)} />
-  return <Live key={`${host.session} ${inApp ?? ''}`} {...props} host={host} inApp={inApp} />
+  const comes = asked && inApp === null && host.project !== undefined && agentTabs() !== null
+  const back = props.tab.app === true && inApp === null && !here && agentTabs() !== null
+  if (old || comes || back)
+    return (
+      <Again
+        {...props}
+        host={host}
+        old={old}
+        asked={comes}
+        onOpened={() => {
+          setHere(true)
+          answerAsk(session, props.tab.ref)
+        }}
+      />
+    )
+  return <Live key={`${session} ${inApp ?? ''}`} {...props} host={host} inApp={inApp} />
 }
 
 /**
  * The person's tab of an earlier run of the app opens there again at its last address (`docs/desktop/tabs.md`); one that
  * did not open at all says why first. `old` — one from before BTN-2473: it gets a name of the session.
  */
-function Again({ tab, onClose, host, old, onOpened }: TabViewProps & { host: TabHostState; old: boolean; onOpened: () => void }) {
+function Again({ tab, onClose, host, old, asked, onOpened }: TabViewProps & { host: TabHostState; old: boolean; asked: boolean; onOpened: () => void }) {
   const openTab = useOpenTab()
   const [why, setWhy] = useState<Notice | null>(() => takeRefusal(host.session, tab.ref))
   const [attempt, setAttempt] = useState(0)
@@ -81,7 +99,13 @@ function Again({ tab, onClose, host, old, onOpened }: TabViewProps & { host: Tab
         openTab({ ...kept, ref, ...(app === true && { app }) })
         onClose()
       },
-      (error: unknown) => !left && setWhy(noticeOf(error)),
+      (error: unknown) => {
+        if (left) return
+        const why = noticeOf(error)
+        // It stands in the app on another computer: it is watched from there.
+        if (asked && why.code === 'browser.inApp') return answerAsk(host.session, tab.ref)
+        setWhy(why)
+      },
     )
     return () => void (left = true)
   }, [attempt])
@@ -234,7 +258,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       // The address of a session's file lives no longer than its tab.
       const byFile = tab.file !== undefined && (url === '' || isFileSite(url))
       const what = { tab: tab.ref, ...(url !== '' && { url }) }
-      const opened = byFile ? await tabWays.open(session, { file: tab.file!.path }) : tab.app === true ? (await openForPerson(host, what)).ref : await tabWays.open(session, what)
+      const opened = byFile ? await tabWays.open(session, { file: tab.file!.path }) : (await openForPerson(host, what)).ref
       if (byFile && opened !== tab.ref) {
         openTab({ ...tab, ref: opened })
         onClose()
