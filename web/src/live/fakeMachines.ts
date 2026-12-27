@@ -704,7 +704,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
     machine: 'machine-1', name: 'Example laptop', online: mode !== 'offline', login: null, missing: mode === 'nocli' || mode === 'nocliBox' ? ['claude'] : [],
     ...(mode === 'nocli' && { installs: { claude: installCommand('claude', 'linux') } }),
     ...(mode === 'global' && activeEmail !== null && { globals: [{ key: 'global', agent: active?.agent ?? 'claude', email: activeEmail }] }),
-    accounts: mode === 'folders' ? FOLDERS : [],
+    accounts: mode === 'folders' ? FOLDERS : mode === 'twin' ? twinFolders(active?.key ?? 'work', activeEmail) : [],
     ...(mode === 'folders' && { active: 'john.doe@example.com' }),
     ...(copy === 'downloading' && { copies: { claude: { checked: { status: 'downloading' as const, received: 113_000_000, total: 340_000_000 } } } }),
     ...(copy === 'failed' && { copies: { claude: { checked: { status: 'failed' as const, received: 0, total: 0 } } } }),
@@ -713,6 +713,15 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
   const machines = [laptop, desktop]
   return mode === 'login' ? machines.map((machine) => (machine === laptop ? { ...machine, login: loginOf('claude', null) } : machine)) : machines
 }
+
+/**
+ * `twin`: the laptop has two folders of the active account — the one its sessions run in, on a long token and named
+ * otherwise, and a signed-out one named as the hub's (BTN-2568).
+ */
+const twinFolders = (key: string, email: string | null): MachineSignIn['accounts'] => [
+  { key: 'token', agent: 'claude', email, signedIn: true, longToken: true },
+  { key, agent: 'claude', email, signedIn: false },
+]
 
 /** `folders`: the desktop's own key folders, which the laptop's key window offers to take (EKR-155). */
 const DESKTOP_KEYS: MachineSignIn['accounts'] = [

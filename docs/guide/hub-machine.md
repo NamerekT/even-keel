@@ -96,7 +96,7 @@ Creating the project connects each ticked machine in turn in the progress window
 
 - **Windows**, **Linux** or **macOS** — any machine with that system, one you add later too;
 - a tick at a machine — that computer, for a check that needs something only it has;
-- **any** — every machine.
+- **any** — every machine; picking all three systems is the same.
 
 With the [built-in tracker](tracker-builtin.md#components) you can set this once for a component: its tasks show "from" and the component's name, and a choice on a task's card is over it. **own** beside the label goes back to the component's.
 

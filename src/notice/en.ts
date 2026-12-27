@@ -244,6 +244,7 @@ export const en = {
   'machines.accountsOffline': (p: { name: string }) => `Machine ${p.name} is not connected to the hub now: change its accounts once it is back`,
   'machines.accountNotOnHub': (p: { name: string; account: string; project?: string }) =>
     `${p.account} is signed in only on machine ${p.name}: pick it under “Profile and account” in the project's settings. Even Keel's own account is the hub's: for that, add it on the hub first or link it to a hub account`,
+  'machines.accountHeld': () => 'Even Keel is on this account already: which folder of the machine runs it is picked with “Link to a hub account”',
   'machines.linkOtherAgent': (p: { name: string; account: string; hub: string }) =>
     `${p.account} on machine ${p.name} cannot be linked to ${p.hub}: a link joins accounts of one agent only`,
   'machines.linkOtherAccount': (p: { name: string; account: string; hub: string }) =>

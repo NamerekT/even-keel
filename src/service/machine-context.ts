@@ -61,7 +61,13 @@ export type LaterTell = MachineTell & { connect(tell: MachineTell): void }
 export interface MachineOwn {
   brief: BriefCopy
   configStore: MachineConfig
+  /** The folder the machine's panel marks as Even Keel's and guards; `''` — none here holds the hub's account. */
   activeAccount(): string
+  /**
+   * The folder the page and the guards of this machine take for the hub's folder `key`: on a machine elsewhere the one its
+   * sessions run in (`folderHere`, BTN-2568), `null` — none. The hub's page names its own folders by the config's keys.
+   */
+  folderForHub(key: string): string | null
   machineChanged(): void
   /** What the hub's trackers read (BTN-66), from the brief's config. */
   readers: () => ReturnType<typeof readersOf>
@@ -144,13 +150,18 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     (selection) => writes.add('the machine selection', tell.record(SELECTION_EVENT, selection)))
   const config = () => configStore.current
   const readers = (): ReturnType<typeof readersOf> => readersOf(config())
+  // One choice asks for the folder of each account key it meets: every folder's files are read once a run (BTN-2158).
+  const folders = keptFoldersHere(host, new AccountIdentities())
+  const folderOf = (key: string) => folderHere(brief.accountOf(key), key, folders(brief.keySalt()), brief.links()[key])
+  const folderForHub = (key: string) => (host.planFirst === true ? folderOf(key) : key)
   const own = {
     brief,
     configStore,
     activeAccount: () => {
       const { provider, accounts } = runSettings(config(), undefined, brief.levelsOf(undefined))
-      return accounts[provider]!
+      return folderForHub(accounts[provider]!) ?? ''
     },
+    folderForHub,
     machineChanged: () => tell.changed(),
     readers,
     tell,
@@ -191,8 +202,6 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     typedIn: (task, session, prompt) => chain.typedIn(ctx, task, session, prompt),
     goOnWith: (home: AccountHome, task: string, session: HandoffSession, prompt: string) => chain.goOnWith(ctx, home, task, session, prompt),
   } as MachineOwn
-  // One choice asks for the folder of each account key it meets: every folder's files are read once a run (BTN-2158).
-  const folders = keptFoldersHere(host, new AccountIdentities())
   const choosing = {
     get homes() { return host.homes },
     get hasAccount() { return host.hasAccount },
@@ -202,7 +211,7 @@ export function machineContext(host: MachineHost, brief: BriefCopy, tell: LaterT
     demo: { owns: (project: string | undefined) => brief.demoOwns(project) },
     levelsOf: (project: string | undefined) => brief.levelsOf(project),
     get modelNames() { return host.modelNames },
-    folderOf: (key: string) => folderHere(brief.accountOf(key), key, folders(brief.keySalt()), brief.links()[key]),
+    folderOf,
   }
   // Made at their first read: the host's homes and packages are opened after this context is.
   lazy(own, 'choiceFor', () => wireChoiceFor(choosing))

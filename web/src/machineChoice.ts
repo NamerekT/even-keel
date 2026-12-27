@@ -91,10 +91,13 @@ export function missingSystems(choice: MachineChoice, listed: readonly string[],
 
 export const systemWords = (systems: readonly System[]): string => systems.map((system) => SYSTEM_NAMES[system]).join(t.machines.choice.or)
 
+/** A choice of all the systems is "any", the machines named beside them too (BTN-2610). */
+export const anyForAll = (choice: MachineChoice): MachineChoice => (SYSTEMS.every((system) => choice.includes(systemEntry(system))) ? [] : choice)
+
 /** The choice after a system is pressed: it takes over its machines ticked by name. */
 export function withSystem(choice: MachineChoice, system: System, systems: MachineSystems): string[] {
   const entry = systemEntry(system)
-  return choice.includes(entry) ? choice.filter((each) => each !== entry) : [...choice.filter((each) => systems[each] !== system), entry]
+  return [...anyForAll(choice.includes(entry) ? choice.filter((each) => each !== entry) : [...choice.filter((each) => systems[each] !== system), entry])]
 }
 
 /** The choice after a machine is ticked or unticked: unticked under its system, the system gives way to its other machines by name. */
