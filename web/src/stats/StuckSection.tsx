@@ -35,7 +35,7 @@ export function StuckSection({
         <>
           <ul className="chart__legend">
             {reasons.map((reason) => (
-              <li key={reason ?? ''} className="sources__key" style={seriesStyle(slot(reason))}>
+              <li key={reason ?? ''} className="chart__key chart__key--words" style={seriesStyle(slot(reason))}>
                 <span className="chart__swatch" aria-hidden="true" />
                 {reasonLabel(reason)}
                 <span className="chart__key-count">{weeks.filter((each) => each.reason === reason).reduce((sum, each) => sum + each.spans, 0)}</span>

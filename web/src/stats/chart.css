@@ -1,0 +1,175 @@
+/* The column chart of /stats (SpendChart, StuckSection) and its tip: a chart is a card (`.ui-card`) */
+
+.chart__key-count,
+.chart__axis,
+.chart__day {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-13);
+}
+
+/* `overflow-wrap: normal` keeps a key whole: the body's `anywhere` would break it letter by letter. */
+.chart__key {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--mono);
+  overflow-wrap: normal;
+}
+
+/* A key that is a phrase, not a project's key. */
+.chart__key--words {
+  font-family: var(--font);
+}
+
+/* From the letters' line up to the middle of their capitals. */
+.chart__key .chart__swatch {
+  align-self: baseline;
+  translate: 0 calc((10px - 1cap) / 2);
+}
+
+.chart__plot {
+  display: flex;
+  gap: 8px;
+}
+
+.chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 140px;
+  font-size: var(--text-11);
+  line-height: 1;
+  text-align: right;
+}
+
+.chart__columns {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.chart__empty {
+  position: absolute;
+  inset: 0 0 20px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.chart__column {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+
+.chart__column:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-small);
+}
+
+.chart__track {
+  position: relative;
+  width: 100%;
+  height: 140px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  border-top: 1px solid var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.chart__column:hover .chart__track,
+.chart__column:focus-visible .chart__track {
+  background: var(--surface-muted);
+}
+
+.chart__stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(24px, 70%);
+  transition: height var(--motion-appear) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart__stack {
+    transition: none;
+  }
+}
+
+.chart__segment {
+  min-height: 2px;
+  flex-basis: 0;
+  background: var(--series);
+}
+
+.chart__segment:last-child {
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
+}
+
+.chart__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--text-11);
+  line-height: 1.3;
+}
+
+.chart__tip {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 132px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-13);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.chart__tip--right {
+  left: 50%;
+}
+
+.chart__tip--left {
+  right: 50%;
+}
+
+.chart__tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart__tip-count {
+  margin-left: auto;
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

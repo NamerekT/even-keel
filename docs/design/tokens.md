@@ -111,7 +111,7 @@ Folds and their carets have no transition with reduced motion. A new animation t
 
 `web/src/design.test.ts` holds the page to the rules of this document; each guard's rules are a module of `web/src/ui/` with its own unit test beside it (`cssRules.test.ts` tests `cssViolations` on samples, `design.test.ts` runs it over every stylesheet). The code read is `web/src` without tests and `live/fake*`.
 
-**The baseline.** The violations older than a rule are counted per file in a `web/src/*-baseline.json`, and a count may only go down: a file with more than its count fails with the lines, a file with fewer asks for `npm run design-baseline`, which rewrites every baseline. A new file starts at zero. A task that clears an area lowers its counts; a value off the scale is a new token, never a raise of the baseline.
+**The baseline.** The violations older than a rule are counted per file in a `web/src/*-baseline.json`, and a count may only go down: a file with more than its count fails with the lines, a file with fewer asks for `npm run design-baseline`, which rewrites every baseline. A new file starts at zero. A task that clears an area lowers its counts; a value off the scale is a new token, never a raise of the baseline (only an unstyled class meant as a mere name raises one).
 
 | Guard | What it counts | Rules | Baseline | Let through |
 | --- | --- | --- | --- | --- |
@@ -120,6 +120,7 @@ Folds and their carets have no transition with reduced motion. A new animation t
 | Glued facts | every `·` the page can show: in a string, a template or JSX text (the dictionaries `web/src/i18n/*` included) and in a stylesheet's `content`; comments and regular expressions are not read | `glueRules.ts` (`glueSpots`) | `glue-baseline.json` | `GLUE_EXCEPTIONS`: the dots that are marks, not separators, each with its reason — the basement's caution tape (`Basement.tsx`), the mark of an option not picked (`AskPanel.tsx`), the avatar of a nameless author (`CardJournal.tsx`) |
 | Settings rows | each `Row` whose `control` is not a `Switch` | `rowRules.ts` | `row-baseline.json` | — |
 | Beside text | in every `web/src/**/*.css`: a `vertical-align` of `middle`, or of px or em without `cap` in it; an `align-items: baseline` is not counted, since a stylesheet does not show what stands in the row | `alignRules.ts` (`alignSpots`) | `align-baseline.json` | — (a table cell's `middle` is right and simply stays in the baseline) |
+| Unstyled classes | every element class (`block__element`, `--modifiers` too) a string or template of the code names and no selector of `web/src/**/*.css` has, so a removed stylesheet block that markup still uses fails (BTN-2638); a class some rule names only beside another counts as styled, and a block's own class and a name built at run time are not read | `unstyledRules.ts` (`unstyledSpots`) | `unstyled-baseline.json` | — (the baseline holds the classes that only name an element; a new one of those takes `npm run design-baseline`) |
 
 The rules each guard holds are in [`blocks.md`](blocks.md) (Beside text) and [`fields.md`](fields.md) (Notes), in [`docs/design.md`](../design.md) (Glued facts: "Facts are never glued"; Settings rows: "Settings form") and above (Tokens).
 

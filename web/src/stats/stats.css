@@ -1,3 +1,5 @@
+/* chart.css first: overview.css adjusts the chart for /stats. */
+@import './chart.css';
 @import './overview.css';
 
 /* Sections: a card (`.ui-card`) that folds */

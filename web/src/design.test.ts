@@ -7,6 +7,7 @@ import baselineText from './design-baseline.json?raw'
 import glueBaselineText from './glue-baseline.json?raw'
 import noteBaselineText from './note-baseline.json?raw'
 import rowBaselineText from './row-baseline.json?raw'
+import unstyledBaselineText from './unstyled-baseline.json?raw'
 import { alignCounts, alignSpots } from './ui/alignRules.js'
 import { buttonOrderScanned, buttonOrderSpots } from './ui/buttonOrderRules.js'
 import { compareBaseline, cssViolations, violationCounts } from './ui/cssRules.js'
@@ -20,6 +21,7 @@ import { rowCounts, rowScanned, rowSpots } from './ui/rowRules.js'
 import { sharedSheetOverrides } from './ui/sheetOrderRules.js'
 import { importantFonts, TOUCH_FIELD_SHEET, TOUCH_FIELDS, touchFieldRuleOk } from './ui/touchFieldRules.js'
 import { TURN_SHEET, turnSpots, turnStripRuleOk } from './ui/turnRules.js'
+import { styledClasses, unstyledCounts, unstyledScanned, unstyledSpots } from './ui/unstyledRules.js'
 import { importantAnimations, missingWindowExits, WINDOW_EXIT_SHEET } from './ui/windowExitRules.js'
 
 // Read from the disk, not through `import.meta.glob`: vitest's module cache keeps a glob's file list from the transform
@@ -40,6 +42,8 @@ const pageFiles = read(glueScanned)
 const codeFiles = read(noteScanned)
 // The page code the row guard reads (`rowScanned`).
 const rowFiles = read(rowScanned)
+// The page code the guard of unstyled classes reads (`unstyledScanned`).
+const markupFiles = read(unstyledScanned)
 
 /** The lines of every `add-package__body` div of a source, matched to its closing tag by counting divs. */
 function dialogBodies(source: string): { line: number; text: string }[] {
@@ -215,5 +219,16 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', { ti
     })
     expect(added, 'A control at the right of its name: put it under the name with Field, only a switch keeps its line (docs/design.md, "Settings form")').toEqual([])
     expect(fewer, 'Fewer rows than the baseline: run `npm run design-baseline` and commit web/src/row-baseline.json').toEqual([])
+  })
+  it('no file names more element classes that no stylesheet has than the baseline, and the baseline is not above what is left', () => {
+    const baseline = JSON.parse(unstyledBaselineText) as Record<string, number>
+    const styled = styledClasses(sheets)
+    const { more, fewer } = compareBaseline(unstyledCounts(markupFiles, styled), baseline)
+    const added = more.map((file) => {
+      const lines = unstyledSpots(file, markupFiles[file] ?? '', styled).map((spot) => `  ${file}:${spot.line} ${spot.className}`)
+      return `${file}: ${lines.length} unstyled, the baseline allows ${baseline[file] ?? 0}\n${lines.join('\n')}`
+    })
+    expect(added, 'A class with no rule in any stylesheet: were its styles removed? Restore them or drop the class; a class that only names an element takes `npm run design-baseline` (docs/design/tokens.md, "Guards")').toEqual([])
+    expect(fewer, 'Fewer unstyled classes than the baseline: run `npm run design-baseline` and commit web/src/unstyled-baseline.json').toEqual([])
   })
 })

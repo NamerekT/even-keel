@@ -5,7 +5,9 @@
  * fields each file still has (`web/src/ui/noteRules.ts`), and `web/src/row-baseline.json`, how many settings each file
  * still lays out with the control at the right of the name (`web/src/ui/rowRules.ts`), and
  * `web/src/align-baseline.json`, how many `vertical-align` each stylesheet still sets off the middle of the capitals
- * (`web/src/ui/alignRules.ts`). The test fails when a file has more and asks to run this when it has fewer.
+ * (`web/src/ui/alignRules.ts`), and `web/src/unstyled-baseline.json`, how many element classes each file still names that
+ * no stylesheet has (`web/src/ui/unstyledRules.ts`). The test fails when a file has more and asks to run this when it
+ * has fewer.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -14,6 +16,7 @@ import { violationCounts } from '../web/src/ui/cssRules.js'
 import { glueCounts, glueScanned } from '../web/src/ui/glueRules.js'
 import { noteCounts, noteScanned } from '../web/src/ui/noteRules.js'
 import { rowCounts, rowScanned } from '../web/src/ui/rowRules.js'
+import { styledClasses, unstyledCounts, unstyledScanned } from '../web/src/ui/unstyledRules.js'
 
 const root = 'web/src'
 const walk = (dir: string): string[] =>
@@ -42,3 +45,7 @@ console.log(`${sum(rows)} settings with the control at the right of the name in 
 const aligned = alignCounts(read((path) => path.endsWith('.css')))
 writeFileSync(join(root, 'align-baseline.json'), `${JSON.stringify(aligned, null, 2)}\n`)
 console.log(`${sum(aligned)} vertical-align off the middle of the capitals in ${Object.keys(aligned).length} files`)
+
+const unstyled = unstyledCounts(read(unstyledScanned), styledClasses(read((path) => path.endsWith('.css'))))
+writeFileSync(join(root, 'unstyled-baseline.json'), `${JSON.stringify(unstyled, null, 2)}\n`)
+console.log(`${sum(unstyled)} element classes with no rule in ${Object.keys(unstyled).length} files`)
