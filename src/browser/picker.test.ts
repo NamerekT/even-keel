@@ -222,8 +222,9 @@ late.addEventListener('input',()=>setTimeout(()=>{found.innerHTML='<option value
     picker.look()
   }
   const values = () => picker.now?.options.map((option) => option.value) ?? null
-  const offers = (...wanted: string[]) => vi.waitFor(() => expect(values()).toEqual(wanted), 3_000)
-  const shut = () => vi.waitFor(() => expect(picker.now).toBeNull(), 3_000)
+  // Longer than every look the picker takes while a busy page does not answer.
+  const offers = (...wanted: string[]) => vi.waitFor(() => expect(values()).toEqual(wanted), 5_000)
+  const shut = () => vi.waitFor(() => expect(picker.now).toBeNull(), 5_000)
   /** Longer than every look after an input. */
   const never = async () => {
     await pause(600)
@@ -328,6 +329,8 @@ late.addEventListener('input',()=>setTimeout(()=>{found.innerHTML='<option value
 
   it("finds them in another site's frame, and leaves them with the focus", async () => {
     await page.goto(`${local.origin}/around`)
+    // A press on such a frame goes nowhere until it is drawn; a person presses on a picture of it.
+    await page.screenshot()
     await does(...press(150, 75))
     await offers('Berlin', 'Bern', 'Paris')
     expect(picker.now!.box).toMatchObject({ x: 70, y: 60 })
