@@ -3,6 +3,7 @@ import type { AccountLevel } from '../../src/account/header-levels.js'
 import { levelsOn } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
+import { folderName } from './accountName.js'
 import { hubGapsOn } from './machineAdd.js'
 import { folderWay, type FolderWay } from './machineSignIn.js'
 import { launchSettings } from './pages/launchChoice.js'
@@ -63,7 +64,7 @@ const BLANK = {
 } satisfies Partial<AccountEntry>
 
 /** A signed-out folder of the machine alone, no name or e-mail: its folder's name, never the view's `codex:…` key (EKR-155). */
-const rawName = (account: MachineCardAccount): string | null => (!account.signedIn && account.email === null ? account.key : null)
+const rawName = (account: MachineCardAccount): string | null => (!account.signedIn && account.email === null ? folderName(account.agent, account.key) : null)
 
 const keyOf = (account: Pick<MachineCardAccount, 'agent' | 'key'>): string => `${account.agent}:${account.key}`
 

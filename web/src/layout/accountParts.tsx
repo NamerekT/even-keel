@@ -18,6 +18,7 @@ import { tokenProblem, tokenTip } from '../longToken.js'
 import { loginLeft, loginWindowTip } from '../state.js'
 import { loadedData, useStatsAnswer, type Loaded } from '../stats/common.js'
 import { formatUsd } from '../stats/format.js'
+import { FolderIcon } from '../ui/fileIcons.js'
 import { ClaudeIcon, CodexIcon, CopilotIcon, OpenCodeIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { CommandBlock } from '../ui/blocks.js'
@@ -95,11 +96,10 @@ const COPIED_MS = 2000
 /**
  * Whose account it is, as the agent's icon before the name in the account's colour, so two folders of one e-mail
  * (Claude and Codex) or of look-alike names still read apart. Pointed at, it names the agent and how the account signs
- * in, and gives its quiet details: the sign-in left, the folder, a configuration still on its way. `dot` — the drawer's
+ * in, and gives its quiet details: the sign-in left, a configuration still on its way. `dot` — the drawer's
  * way: the colour as a dot before a plain agent icon.
  */
-/** `folder` — the folder its tip names where it is not the entry's key (a machine's view, BTN-1570); `null` — none. */
-export function AccountMark({ entry, now, dot = false, folder }: { entry: AccountEntry; now: Date; dot?: boolean; folder?: string | null }) {
+export function AccountMark({ entry, now, dot = false }: { entry: AccountEntry; now: Date; dot?: boolean }) {
   const connection = connectionOf(entry)
   const left = loginLeft(entry.loginExpiresAt, now)
   const accounts = useLive().state?.account?.accounts ?? []
@@ -117,7 +117,6 @@ export function AccountMark({ entry, now, dot = false, folder }: { entry: Accoun
       {entry.cloud?.cloud === 'bedrock' && <span>{t.account.cloudBedrockTip}</span>}
       {entry.cloud?.project !== undefined && <span>{t.account.cloudProject(entry.cloud.project)}</span>}
       {entry.cloud?.shortLived === true && <span>{t.account.cloudShortLived[entry.cloud.cloud]}</span>}
-      {folder !== null && <span>{t.account.folder(folder ?? (entry.global ? globalFolder(entry.agent) : entry.key))}</span>}
       {entry.configPending && <span className="tip__muted">{t.account.configPending}</span>}
     </>
   )
@@ -128,6 +127,16 @@ export function AccountMark({ entry, now, dot = false, folder }: { entry: Accoun
         <AgentIcon agent={entry.agent} />
       </span>
     </Tipped>
+  )
+}
+
+/** The account's folder under its name in a row: two accounts alike in everything else differ by it (BTN-2588). */
+export function AccountFolder({ folder }: { folder: string }) {
+  return (
+    <span className="account-folder" title={t.account.folder(folder)}>
+      <FolderIcon />
+      <span className="account-folder__name">{folder}</span>
+    </span>
   )
 }
 

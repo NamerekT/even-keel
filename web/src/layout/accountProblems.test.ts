@@ -91,6 +91,13 @@ describe('AccountProblems', () => {
     expect(summary(single)).not.toContain('›')
   })
 
+  it('writes each account\'s folder after its name, the shared one as the person knows it (BTN-2588)', () => {
+    const account = patch(patch(view('removing'), 'global', { name: 'Home', needsLogin: true }), 'jane.roe', { name: 'jane.roe', needsLogin: true })
+    const text = summary(account).replace(/<[^>]*>/g, '')
+    expect(text).toContain('Home (~/.claude)')
+    expect(text).toContain('jane.roe (jane.roe)')
+  })
+
   it('links each name to its row: an anchor on the page, a button in the drawer', () => {
     const account = view('expired')
     const key = account.accounts.find((entry) => entry.needsLogin)!.key

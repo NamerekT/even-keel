@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router'
 import { launchBlock, type AccountEntry, type AccountView } from '../../../src/account/model.js'
 import { loginEndsFrom } from '../account-state.js'
-import { accountName, agentLabel } from '../accountName.js'
+import { accountName, agentLabel, folderName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { tokenState } from '../longToken.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
@@ -61,11 +61,11 @@ export function goToAccount(key: string): void {
   row.querySelector<HTMLElement>('.account-problem .ui-band__action :is(button, a):not(:disabled)')?.focus({ preventScroll: true })
 }
 
-/** The account in the summary: with its agent where an account of another agent bears the same name. */
+/** The account in the summary: its folder, and its agent where an account of another agent bears the same name. */
 function summaryName(entry: AccountEntry, accounts: AccountEntry[]): string {
   const name = accountName(entry, accounts)
   const twin = accounts.some((each) => each.agent !== entry.agent && accountName(each, accounts) === name)
-  return twin ? `${agentLabel(entry.agent)} › ${name}` : name
+  return `${twin ? `${agentLabel(entry.agent)} › ${name}` : name} (${folderName(entry.agent, entry.key)})`
 }
 
 /**

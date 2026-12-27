@@ -23,7 +23,7 @@ export function globalFolder(agent: string): string {
  * The one name the page shows an account by, wherever it is seen or chosen: the name the user gave it, else its
  * e-mail — while signed out the one it was last signed in as, else its folder (BTN-528) — else its provider's, numbered
  * by the folder keys when `accounts` holds another that would read the same. Otherwise the folder key is the account's
- * identity, not its name: only the mark's tip shows it. `agentLabel` — the agent as the reader's texts name it.
+ * identity, not its name: an account's row writes it under the name. `agentLabel` — the agent as the reader's texts name it.
  */
 export function accountNameOf(entry: AccountEntry, accounts: AccountEntry[] = [entry], agentLabel: (agent: string) => string = agentName): string {
   if (entry.name !== null) return entry.name

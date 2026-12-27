@@ -1,9 +1,14 @@
-import { namedAfter, type AccountEntry, type AccountView } from '../../src/account/model.js'
-import { accountNameOf, emailOf } from '../../src/account/name.js'
+import { CODEX_ACCOUNT, GLOBAL_ACCOUNT, namedAfter, type AccountEntry, type AccountView } from '../../src/account/model.js'
+import { accountNameOf, emailOf, globalFolder } from '../../src/account/name.js'
 import type { EvenKeelState } from '../../src/state.js'
 import { t } from './i18n/index.js'
 
-export { globalFolder } from '../../src/account/name.js'
+export { globalFolder }
+
+/** An account folder as a person reads it: a shared one by its path, not by its key. */
+export function folderName(agent: string, key: string): string {
+  return key === GLOBAL_ACCOUNT || key === CODEX_ACCOUNT ? globalFolder(agent) : key
+}
 
 /** The agent of an account as the page names it; one the page does not know yet by its registry name. */
 export function agentLabel(agent: string): string {

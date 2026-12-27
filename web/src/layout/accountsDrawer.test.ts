@@ -99,6 +99,25 @@ describe('the header\'s "Accounts" (BTN-1669)', () => {
     for (const row of away) expect([...row.querySelectorAll('button')].map((button) => button.textContent)).toContain('Sign in')
     expect(await allAccounts(host, panel)).toBe('/accounts?machine=machine-1')
   })
+
+  it('names each row\'s folder under the account\'s name, the shared one as `~/.claude` (BTN-2588)', async () => {
+    const panel = await press(await header(null, true))
+    const rows = [...panel.querySelectorAll('.account-row')]
+    const folders = rows.map((row) => row.querySelector('.account-folder')?.textContent)
+    expect(folders).not.toContain(undefined)
+    expect(folders).toContain('~/.claude')
+    expect(folders).not.toContain('global')
+  })
+
+  it('names a machine\'s own folder in its view, and none for an account only the hub has (BTN-2588)', async () => {
+    const panel = await press(await header('machine-1'))
+    const rows = [...panel.querySelectorAll('.account-row')]
+    const hubOnly = (row: Element) => row.textContent!.includes('signed in on the hub, not here')
+    for (const row of rows) expect(row.querySelector('.account-folder') === null).toBe(hubOnly(row))
+    const folders = rows.map((row) => row.querySelector('.account-folder')?.textContent)
+    expect(folders).toContain('~/.claude')
+    expect(folders).not.toContain('global')
+  })
 })
 
 describe('the page /accounts (BTN-1669)', () => {

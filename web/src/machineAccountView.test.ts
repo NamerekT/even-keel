@@ -112,6 +112,12 @@ describe('machineAccountView', () => {
     expect([...view.hubFolders]).toEqual([['codex:copy', 'team']])
   })
 
+  it('names a nameless signed-out shared folder by its path, not its key (BTN-2588)', () => {
+    const accounts = [account('global', { email: null, signedIn: false })]
+    const view = machineAccountView(hub([]), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts.map((each) => each.name)).toEqual(['~/.claude'])
+  })
+
   it("carries a folder being removed there and the machine's VS Code by the view's keys (BTN-1584)", () => {
     const accounts = [account('folder', { removing: true }), account('other')]
     const apps = [{ app: 'vscode' as const, account: 'other', dir: '/home/example/.claude-other', error: null, sessions: [{ name: 'Chat', session: 's9', account: 'other', status: null }] }]

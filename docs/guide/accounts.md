@@ -146,7 +146,7 @@ Then the deployment names for Opus, Sonnet and Haiku, at least one, exactly as t
 
 ## The accounts page
 
-**Accounts** in the header opens a panel; the `/accounts` page shows the same in full. Accounts are grouped by provider, those at work first. Each row has the account's name, its roles, its limits and its live sessions, and problems appear above the list with their fix; tips tell where a limit is shared and how old a reading is.
+**Accounts** in the header opens a panel; the `/accounts` page shows the same in full. Accounts are grouped by provider, those at work first. Each row has the account's name with its folder under it, its roles, its limits and its live sessions, and problems appear above the list with their fix; tips tell where a limit is shared and how old a reading is.
 
 ![The Accounts panel: Add account and All accounts on top, a line naming the account with a problem, then a group per provider — Claude Code with two subscription accounts carrying the Even Keel and VS Code roles and an Anthropic key that is refused, and Codex with a ChatGPT account whose week is used up](images/accounts-panel.webp)
 

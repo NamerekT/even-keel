@@ -2,7 +2,7 @@ import type { PackagesView } from '../../../src/state.js'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { limitSpans, type LimitSpan, type LimitWindow, type ModelWeek } from '../../../src/limits/model.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
-import { accountName, agentLabel } from '../accountName.js'
+import { accountName, agentLabel, folderName } from '../accountName.js'
 import { ACCESS_OWNER, accessGroups, accountGroups, PROVIDERS, tightestWindow, type Access, type Provider } from '../accounts.js'
 import { formatAgo, formatSpan, formatTokens } from '../format.js'
 import { overageTexts, say, t } from '../i18n/index.js'
@@ -18,7 +18,7 @@ import { OwnSettings } from './accountSettings.js'
 import { AccountMarketplace } from './AccountMarketplace.js'
 import { AccountWork, rolesOf } from './AccountRoles.js'
 import { useOpenAdd } from './AddAccountDialog.js'
-import { AccountMark, AccountName, AgentIcon, KeepButton, limitsNote, planText, sharedLimitText, spendsByKey, staleText, TransportNote, type Send, type Spend, type Tokens } from './accountParts.js'
+import { AccountFolder, AccountMark, AccountName,AgentIcon, KeepButton, limitsNote, planText, sharedLimitText, spendsByKey, staleText, TransportNote, type Send, type Spend, type Tokens } from './accountParts.js'
 import { accountAnchor, AccountProblem } from './accountProblems.js'
 import { FULL_PERCENT, spanNames, WARM_PERCENT, windowFact, windowValue } from './Limits.js'
 import { HelpTip } from '../pages/settingsParts.js'
@@ -130,6 +130,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
   const token = machine.tokens.get(entry.key)
   const outgrown = linkOutgrown(machine, machine.card, machine.hub, entry.key)
   const plan = token === undefined ? planText(entry) : t.account.longToken
+  const folder = machine.folders.get(entry.key)
   const chips = <div className="account-role-chips">
     {away !== undefined && <span className="account-role account-role--away"><InfoIcon />{away.global !== undefined ? t.machinePanel.view.notAdded : away.why === 'hub' ? t.machinePanel.view.hubOnly : t.machinePanel.view.signedOut}</span>}
     {(away === undefined || !page) && <MachineUses uses={uses} none={away === undefined} />}
@@ -138,10 +139,13 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
   const className = `account-row--machine${away === undefined ? '' : ' account-row--away'}`
   const grid = <div className="account-grid">
       <div className="account-who">
-        <div className="account-who__name"><AccountMark entry={entry} now={now} dot folder={machine.folders.get(entry.key) ?? null} />
-          <AccountName entry={entry} accounts={machine.view.accounts} whole={!page} />
-          {away === undefined && <OverageChip entry={entry} now={now} />}
-          {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && <span className="tag account-plan">{plan}</span>}
+        <div className="account-who__text">
+          <div className="account-who__name"><AccountMark entry={entry} now={now} dot />
+            <AccountName entry={entry} accounts={machine.view.accounts} whole={!page} />
+            {away === undefined && <OverageChip entry={entry} now={now} />}
+            {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && <span className="tag account-plan">{plan}</span>}
+          </div>
+          {folder !== undefined && <AccountFolder folder={folderName(entry.agent, folder)} />}
         </div>
         {!page && chips}
         {away === undefined && resets.line}
@@ -215,11 +219,14 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
   return <AccountRowMenu entry={entry} view={view} send={send} sending={sending} fresh={fresh.includes(entry.key)} head={<NarrowMenuHead entry={entry} now={now} />} resets={resets.item}>
     <div className="account-grid">
       <div className="account-who">
-        <div className="account-who__name"><AccountMark entry={entry} now={now} dot /><AccountName entry={entry} accounts={view.accounts} whole={!page} />
-          <OverageChip entry={entry} now={now} />
-          {shared !== null && <Tipped className="account-shared" tip={shared} align="start" focusable inline>⇄</Tipped>}
-          {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && (entry.longToken === undefined ? <span className="tag account-plan">{plan}</span>
-            : <Tipped className="tag account-plan" tip={tokenTip(entry.longToken, sameName(entry, view.accounts))} align="start" focusable inline>{plan}</Tipped>)}
+        <div className="account-who__text">
+          <div className="account-who__name"><AccountMark entry={entry} now={now} dot /><AccountName entry={entry} accounts={view.accounts} whole={!page} />
+            <OverageChip entry={entry} now={now} />
+            {shared !== null && <Tipped className="account-shared" tip={shared} align="start" focusable inline>⇄</Tipped>}
+            {plan !== null && !entry.apiKey && entry.agent !== OPENCODE && (entry.longToken === undefined ? <span className="tag account-plan">{plan}</span>
+              : <Tipped className="tag account-plan" tip={tokenTip(entry.longToken, sameName(entry, view.accounts))} align="start" focusable inline>{plan}</Tipped>)}
+          </div>
+          <AccountFolder folder={folderName(entry.agent, entry.key)} />
         </div>
         {!page && roles}
         {entry.status?.loggedIn === null && <span className="account-row__error account-row__unknown">{t.account.authUnknown}</span>}
