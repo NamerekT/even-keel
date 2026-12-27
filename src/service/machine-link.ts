@@ -160,6 +160,8 @@ export interface LinkedMachine {
    * is the own machine's, or its machine has no port: the hub's checkout tells, as the pool falls back.
    */
   mergedElsewhere(project: string, task: string): Promise<string[]> | undefined
+  /** The task is on a machine elsewhere that is off the link now: what is asked of it waits until it is back. */
+  offLink(project: string, task: string): boolean
   /** What the page, the hooks and the chat ask of the machine besides the chain: commands over the link. */
   services: MachineServices
   /** The page's and the hooks' reads of a session's transcript, on the machine of the session (BTN-1574). */
@@ -693,11 +695,34 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     nameOf: async (machine) => (await network.record(machine))?.name ?? machine,
   })
   const browserOf = async (machine: string): Promise<MachineBrowser> => (machine === own ? services.browser : network.browserOf(machine))
+  /** The task's machine elsewhere and its port; `undefined` — the task is the own machine's, or its machine has no port. */
+  const elsewhereOf = (project: string, task: string) => {
+    const machine = assignments.machineOf(project, task)
+    const port = machine === undefined || machine === own ? undefined : network.port(machine)
+    return port === undefined ? undefined : { machine: machine!, port }
+  }
+  const offLink = (project: string, task: string): boolean => {
+    const there = elsewhereOf(project, task)
+    return there !== undefined && !network.connected(there.machine)
+  }
+  const mergedElsewhere = (project: string, task: string): Promise<string[]> | undefined => {
+    const there = elsewhereOf(project, task)
+    if (there === undefined) return undefined
+    if (!network.connected(there.machine)) return Promise.resolve([])
+    const remote = network.remote(there.machine)
+    return remote === undefined ? there.port.merged(project, task) : remote.orLost(there.port.merged(project, task), [])
+  }
+  /** `Dispatcher.closed` for a request of the page: a machine off the link is not waited for (BTN-2624). */
+  const closedNow = async (project: string, task: string): Promise<boolean> => {
+    const merged = mergedElsewhere(project, task)
+    if (merged === undefined) return ctx.dispatcher.closed(project, task)
+    return ctx.dispatcher.knownClosed(project, task) || (await merged.catch(() => [])).length > 0
+  }
   const tabs: TabPlaceDeps = {
     launches: ctx.launches,
     sessions: () => sessions.sessions(),
     chatProject: async (session) => (await chatOfSession(ctx.db, session))?.project,
-    closed: (project, task) => ctx.dispatcher.closed(project, task),
+    closed: closedNow,
     own: () => own,
     machineOf: async (session) => sessionMachine(session) ?? (await chatMachineOf(ctx.db, session)),
     watchOwn: (tab, sink, cast) => ctx.packages.watchTab(tab, sink, cast),
@@ -855,14 +880,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     mirror: (machine) => (machine === own ? remote : network.remote(machine)),
     own: () => own,
     inPool: (machine, project) => hubMcp.inPool(machine, project),
-    mergedElsewhere: (project, task) => {
-      const machine = assignments.machineOf(project, task)
-      const at = machine === undefined || machine === own ? undefined : network.port(machine)
-      if (at === undefined) return undefined
-      if (!network.connected(machine!)) return Promise.resolve([])
-      const remote = network.remote(machine!)
-      return remote === undefined ? at.merged(project, task) : remote.orLost(at.merged(project, task), [])
-    },
+    mergedElsewhere,
+    offLink,
     services,
     transcripts,
     tab: (sessionId, name, viewer) => tabPlace(tabs, sessionId, name, viewer),

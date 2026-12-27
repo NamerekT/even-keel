@@ -159,6 +159,13 @@ describe('TrackerQuestions', () => {
     expect(store.at(-1)).toEqual([posted()])
   })
 
+  it("tries again while the task's machine is off the link", async () => {
+    const { questions, store } = fixture([asking()], [comment('c2', '2')], 'answer.machineOffline')
+    await questions.tick()
+    await questions.tick()
+    expect(store.at(-1)).toEqual([posted()])
+  })
+
   it('tries again when the task stopped being current before the reply was passed on', async () => {
     const { questions, store } = fixture([asking()], [comment('c2', '2')], 'chain.notCurrent')
     await questions.tick()

@@ -433,8 +433,13 @@ export class Dispatcher {
    * which the tracker learns only at the next sweep (BTN-558). Never rejects.
    */
   async closed(project: string, task: string): Promise<boolean> {
-    if (this.lists.done.get(project)?.has(task) || this.cleanups.done.get(project)?.has(task)) return true
+    if (this.knownClosed(project, task)) return true
     return (await this.main?.merged(project, task)) ?? false
+  }
+
+  /** The part of `closed` the hub knows by itself, asking no machine. */
+  knownClosed(project: string, task: string): boolean {
+    return this.lists.done.get(project)?.has(task) === true || this.cleanups.done.get(project)?.has(task) === true
   }
 
   /** Invariant 1, exception 6: queues the user's answer and resolves to whether it reached the session; `words` — `Talks.answer`. */

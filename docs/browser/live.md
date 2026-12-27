@@ -124,7 +124,7 @@ BTN-2441. A site answers `prefers-color-scheme` with the theme of the Even Keel 
 
 ## Who may look
 
-`tabPlace` (`src/service/tab-place.ts`) answers before the first frame, by the rule of the session's chat: the session is one Even Keel started, of a task not closed or of a project chat; otherwise `answer.closed` or `browser.noSession`. The request itself passes the page's guard. The input is taken only from the device that opened the watch. A device signed out loses its stream with its events (`EventHub.alongside`).
+`tabPlace` (`src/service/tab-place.ts`) answers before the first frame, by the rule of the session's chat: the session is one Even Keel started, of a task not closed or of a project chat; otherwise `answer.closed` or `browser.noSession`. A task of a machine off the link is not asked there whether it is closed (`offLink`, `closedNow` in `machine-link.ts`): only what the hub knows counts, so the page gets `browser.machineOffline` at once. A reply from the chat or the tracker is refused with `answer.machineOffline`, since its delivery would hold the chain's queue until the machine is back; a tracker reply is tried again. The request itself passes the page's guard. The input is taken only from the device that opened the watch. A device signed out loses its stream with its events (`EventHub.alongside`).
 
 A machine of another API version never joins the link, so its tab is refused at once with `browser.machineOld`; one that is away, with `browser.machineOffline`; one that does not open the channel in 10 s, with `browser.noPicture`. A machine that cannot show the tab says why over the channel, before it closes it.
 

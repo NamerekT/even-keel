@@ -111,6 +111,7 @@ export const en = {
   'answer.busy': (p: { task: string }) => `answer: the session of ${p.task} is working; answer once it waits`,
   'answer.closed': (p: { task: string }) => `${p.task} is already closed, so the message was not sent. Put what it asks into a new task.`,
   'answer.empty': () => 'answer: the reply is empty',
+  'answer.machineOffline': (p: { task: string }) => `${p.task} is on a machine not connected to the hub now, so the message was not sent. Send it again once the machine is back.`,
   'answer.file': (p: { name: string }) => `answer: the file ${p.name} could not be saved`,
   'chats.unknown': () => 'This chat is gone. Open the project’s chats again.',
   'chats.archived': () => 'This chat is in the archive and only for reading. Start a new chat to go on.',

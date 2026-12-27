@@ -48,7 +48,7 @@ export interface QuestionsDeps {
 
 /** How long a question the session left is watched for the CLI's expiry: the transcript gets the call's result a moment later. */
 const LEFT_WATCH_MS = 60_000
-const RETRIED = new Set(['answer.busy', 'chain.launching', 'chain.limitSpent', 'chain.notCurrent'])
+const RETRIED = new Set(['answer.busy', 'answer.machineOffline', 'chain.launching', 'chain.limitSpent', 'chain.notCurrent'])
 
 const waitsOn = (session: AskingSession, question: PostedQuestion) =>
   session.task === question.task && session.sessionId === question.sessionId && session.ask?.id === question.ask
