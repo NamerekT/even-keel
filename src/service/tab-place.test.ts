@@ -3,7 +3,7 @@ import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
 import { API_VERSION } from '../link/protocol.js'
 import type { MachineAbout } from '../link/view.js'
-import { sessionPlace, tabPlace, type TabPlaceDeps } from './tab-place.js'
+import { sessionPlace, tabOfSession, tabPlace, type TabPlaceDeps } from './tab-place.js'
 
 const CHAT = 'chat-0123456789ab'
 const launch = (sessionId: string, task: string): LaunchEntry => ({ at: '2026-12-22T10:00:00.000Z', project: 'p1', task, sessionId })
@@ -94,6 +94,13 @@ describe('sessionPlace', () => {
     expect(await sessionPlace(deps, 's1', 'main')).toEqual({ machine: 'laptop', tab: { project: 'p1', task: 'ABC-1', name: 'main' } })
     expect(await sessionPlace(deps, 's3', '')).toEqual({ machine: 'hub', tab: { project: 'p2', chat: CHAT, name: '' } })
     expect(opened).toEqual([])
+  })
+
+  it('names the tab of a machine that is away, asking nothing that waits for it (BTN-2623)', async () => {
+    // Whether the task is closed is a question to its machine.
+    const { deps } = bench({ machineOf: async () => 'away', closed: () => new Promise(() => {}) })
+    expect(await tabOfSession(deps, 's1', 'main')).toEqual({ machine: 'away', tab: { project: 'p1', task: 'ABC-1', name: 'main' } })
+    await expect(tabOfSession(deps, 'nobody', 'main')).rejects.toMatchObject(refused('browser.noSession'))
   })
 
   it('refuses what a tab to watch is refused', async () => {

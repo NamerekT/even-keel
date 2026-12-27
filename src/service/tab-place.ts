@@ -47,10 +47,19 @@ export async function tabPlace(deps: TabPlaceDeps, sessionId: string, name: stri
   return { key, name, open: (sink, cast) => (machine === deps.own() ? deps.watchOwn(tab, sink, cast) : deps.elsewhere.watchTab(machine, tab, sink, cast)) }
 }
 
+/**
+ * The machine of the session's browser, reachable or not, and the tab as that machine names it, of a closed task too:
+ * for what waits for no answer of the machine (BTN-2623). Throws for a session Even Keel did not start.
+ */
+export async function tabOfSession(deps: TabPlaceDeps, sessionId: string, name: string): Promise<{ machine: string; tab: TabTarget }> {
+  const tab = await whoseTab(deps, sessionId, name)
+  return { machine: await machineFor(deps, sessionId), tab }
+}
+
 /** The machine of the session's browser, reachable now, and the tab as that machine names it. Throws why not, as `tabPlace`. */
 export async function sessionPlace(deps: TabPlaceDeps, sessionId: string, name: string): Promise<{ machine: string; tab: TabTarget }> {
   const tab = await targetOf(deps, sessionId, name)
-  const machine = (await deps.machineOf(sessionId)) ?? deps.own()
+  const machine = await machineFor(deps, sessionId)
   if (machine !== deps.own() && !deps.elsewhere.connected(machine)) {
     const record = await deps.elsewhere.record(machine)
     const api = record?.about?.api
@@ -61,11 +70,16 @@ export async function sessionPlace(deps: TabPlaceDeps, sessionId: string, name: 
 
 /** Whose tab of the session `name` is; throws when its chat takes no message. */
 export async function targetOf(deps: TabPlaceDeps, sessionId: string, name: string): Promise<TabTarget> {
+  const tab = await whoseTab(deps, sessionId, name)
+  if (tab.task !== undefined && (await deps.closed(tab.project, tab.task))) throw fail('answer.closed', { task: tab.task })
+  return tab
+}
+
+const machineFor = async (deps: TabPlaceDeps, sessionId: string): Promise<string> => (await deps.machineOf(sessionId)) ?? deps.own()
+
+async function whoseTab(deps: TabPlaceDeps, sessionId: string, name: string): Promise<TabTarget> {
   const run = handoffsOf(deps.launches, sessionId)
-  if (run !== undefined) {
-    if (await deps.closed(run.project, run.task)) throw fail('answer.closed', { task: run.task })
-    return { project: run.project, task: run.task, name }
-  }
+  if (run !== undefined) return { project: run.project, task: run.task, name }
   const views = deps.sessions()
   const chat = isChatSession(views, sessionId) ? views.find((view) => view.sessionId === sessionId)?.task : undefined
   const project = chat === undefined ? undefined : await deps.chatProject(sessionId)

@@ -172,6 +172,15 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     await run.until(() => closed === 1, 'the tab let go', { step: 100 })
     expect(typed[1]).toMatchObject({ kind: 'mouse', type: 'up', button: 'left' })
 
+    // A tab closed while the machine is off the link is closed there once it is back (BTN-2623).
+    elsewhere.offLink()
+    await run.until(() => !run.service.machineLink.network.connected(machine), 'the machine off the link', { step: 100 })
+    close.mockClear()
+    expect(await done(run.answer('tab/close', { session: sessionId, tab: 'popup-2' }), 'the close taken')).toEqual({})
+    await elsewhere.backOnLink()
+    await run.until(() => close.mock.calls.length > 0, 'the close on the machine', { step: 100 })
+    expect(close).toHaveBeenCalledWith({ project: PROJECT_ID, task: 'ABC-1', name: 'popup-2' })
+
     open.open()
     await run.until(() => run.board.status('ABC-1') === 'Done' && chain() === undefined, 'ABC-1 done, the chain over', { limitMs: 10 * 60_000 })
     expect(await refusedWatch(sessionId)).toMatchObject({ code: 'answer.closed' })
