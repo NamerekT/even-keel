@@ -54,6 +54,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json && tsc -p tally/tsconfig.json && tsc -p packages/badge/worker.tsconfig.json",
     "test": "vitest run",
     "test:changed": "tsx scripts/test-changed.ts",
+    "test:browser": "vitest run --mode browser",
     "test:e2e": "vitest run --mode e2e",
     "test:cli": "vitest run --mode e2e-cli",
     "test:trackers": "vitest run --mode e2e-trackers",
