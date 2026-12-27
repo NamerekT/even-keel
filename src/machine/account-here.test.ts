@@ -282,3 +282,13 @@ describe('a cloud folder (EKR-172)', () => {
     expect(folderHere(WANTED, 'work', folders)).toBeNull()
   })
 })
+
+it('passes over a signed-out shared folder another folder replaces, by its link and its name too (BTN-2587)', () => {
+  const folders = [
+    { key: 'global', agent: 'claude', email: 'john@example.com', signed: 'uuid', replaced: true as const },
+    { key: 'john', agent: 'claude', email: 'john@example.com', signed: 'uuid' },
+  ]
+  const wanted = { agent: 'claude', account: 'uuid', email: 'john@example.com' }
+  expect(folderHere(wanted, 'global', folders)).toBe('john')
+  expect(folderHere(wanted, 'main', folders, 'global')).toBe('john')
+})

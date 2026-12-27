@@ -167,6 +167,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
 
     {grid}
     <FoldPresence appear={false}>{token !== undefined && (token.sessionsOnly || token.limitsDiffer) && <MachineTokenNote token={token} machine={machine} />}</FoldPresence>
+    <FoldPresence appear={false}>{entry.worksIn !== undefined && <Band tone="warn" className="account-problem">{t.account.worksIn(agentLabel(entry.agent))}</Band>}</FoldPresence>
     <FoldPresence appear={false}>{outgrown !== undefined && <Band tone="warn" className="account-problem" action={
       <button type="button" className="button button--small" disabled={machine.busy} onClick={() => void machine.send('account/unlink', { account: entry.key })}>{t.common.hide}</button>
     }>{say(outgrown)}</Band>}</FoldPresence>

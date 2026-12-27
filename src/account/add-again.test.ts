@@ -38,7 +38,9 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
   async function watcher(agent = 'claude') {
     root = mkdtempSync(join(tmpdir(), 'even-keel-add-again-'))
     const global = join(root, 'global')
-    const homes = new AccountHomes({ CLAUDE_CONFIG_DIR: global, CODEX_HOME: join(root, 'no-codex') }, join(root, 'claude'), join(root, 'codex'), join(root, 'opencode'), join(root, 'copilot'))
+    const codexGlobal = join(root, 'global-codex')
+    mkdirSync(agent === 'codex' ? codexGlobal : global)
+    const homes = new AccountHomes({ CLAUDE_CONFIG_DIR: global, CODEX_HOME: codexGlobal }, join(root, 'claude'), join(root, 'codex'), join(root, 'opencode'), join(root, 'copilot'))
     let next: Who = JOHN
     const loggedOut: string[] = []
     const fake = {
@@ -65,15 +67,20 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
     }
     const removing = new Set<string>()
     const last = new Map<string, string>()
+    const names = new Map<string, string>()
+    const moved: string[][] = []
+    const held = { app: false, sessions: false }
     const options = {
       homes,
       agentOf: () => fake,
-      apps: { list: () => [] },
+      apps: { list: () => (held.app ? [{ app: 'vscode', account: 'global', dir: null, error: null, sessions: [] }] : []), refresh: async () => {} },
       active: () => 'work',
-      nameOf: () => null,
+      nameOf: (key: string) => names.get(key) ?? null,
+      name: (key: string, name: string) => void names.set(key, name),
+      succeeded: (...move: string[]) => void moved.push(move),
       transportOf: () => null,
       loginBlock: () => null,
-      sessionsIn: () => [],
+      sessionsIn: (key: string) => (held.sessions && key === 'global' ? ['chat'] : []),
       projectsOn: () => [],
       pool: () => [],
       missing: () => [],
@@ -83,7 +90,7 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       markRemoving: (key: string, on: boolean) => void (on ? removing.add(key) : removing.delete(key)),
       signedInAs: (key: string) => ({ last: last.get(key) }),
       makeShared: () => {},
-      forget: () => {},
+      forget: (key: string) => void names.delete(key),
       managementKeys: { forget: () => {} },
       configPending: () => false,
       limits: () => null,
@@ -123,7 +130,18 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
 
     const keys = () => homes.list().map((home) => home.key)
     const folders = () => (existsSync(join(root, agent)) ? readdirSync(join(root, agent)) : [])
-    return { accounts, homes, add, signedOut, keys, folders, loggedOut, removing, global }
+    /** `~/.claude` (or `~/.codex`) added as an account and signed out since. */
+    async function signedOutShared(): Promise<void> {
+      const home = agent === 'codex' ? homes.availableGlobals().find((each) => each.agent === 'codex')! : homes.global
+      signIn(home, JOHN)
+      await homes.register(home)
+      last.set(home.key, JOHN.email)
+      names.set(home.key, 'Work')
+      signOut(home)
+      await accounts.refresh()
+    }
+
+    return { accounts, homes, add, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held }
   }
 
   it.each(['claude', 'codex'])('signs %s in again in the folder of the account that stands signed out', async (agent) => {
@@ -200,17 +218,51 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
     expect(loggedOut[0]).toMatch(/^\.pending-/)
   })
 
-  it('leaves the shared global folder signed out and makes a folder beside it', async () => {
-    const { accounts, homes, add, global } = await watcher()
-    mkdirSync(global)
-    signIn(homes.global, JOHN)
-    await homes.register(homes.global)
-    signOut(homes.global)
-    await accounts.refresh()
+  it.each(['claude', 'codex'])('hands the signed-out shared folder of %s over to the new folder (BTN-2587)', async (agent) => {
+    const { accounts, homes, add, signedOutShared, names, moved, global } = await watcher(agent)
+    await signedOutShared()
+    const key = agent === 'codex' ? 'codex' : 'global'
 
     expect(await add(JOHN)).toBeNull()
 
+    const [added] = accounts.view.accounts
+    expect(accounts.view.accounts).toHaveLength(1)
+    expect(added).toMatchObject({ global: false, needsLogin: false })
+    expect(moved).toEqual([[agent, key, added!.key]])
+    expect(names.get(added!.key)).toBe('Work')
+    expect(homes.availableGlobals().map((home) => home.key)).toEqual([key])
+    if (agent === 'claude') expect(existsSync(join(global, '.claude.json'))).toBe(true)
+  })
+
+  it.each(['app', 'sessions'] as const)('keeps the shared folder while its %s holds it, naming the working one', async (by) => {
+    const { accounts, add, signedOutShared, held, moved, global } = await watcher()
+    await signedOutShared()
+    held[by] = true
+
+    expect(await add(JOHN)).toBeNull()
+
+    const shared = accounts.view.accounts.find((each) => each.global)!
+    const added = accounts.view.accounts.find((each) => !each.global)!
+    expect(shared.worksIn).toBe(added.key)
+    expect(added.worksIn).toBeUndefined()
+    expect(accounts.worksIn('global')).toBe(added.key)
     expect(existsSync(join(global, '.credentials.json'))).toBe(false)
+
+    await accounts.refresh()
+    expect(moved).toHaveLength(1)
+
+    held[by] = false
+    await accounts.refresh()
+    expect(accounts.view.accounts.map((each) => each.key)).toEqual([added.key])
+  })
+
+  it('keeps the signed-out shared folder that no other folder of its account replaces', async () => {
+    const { accounts, add, signedOutShared, moved } = await watcher()
+    await signedOutShared()
+
+    expect(await add({ ...JOHN, uuid: 'uuid-jane', email: 'jane@example.com' })).toBeNull()
+
     expect(accounts.view.accounts).toHaveLength(2)
+    expect(moved).toEqual([])
   })
 })

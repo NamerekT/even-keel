@@ -24,7 +24,7 @@ function setup(loggedIn = true) {
     homes, agentOf: () => ({ authStatus, logout }), active: () => 'other',
     apps: { list: () => [] }, transportOf: () => null, nameOf: () => null, loginBlock: () => null,
     sessionsIn: () => [], projectsOn: () => [], pool: () => [{ provider: 'codex', account: 'codex', project: null }],
-    makeShared, missing: () => [], online: async () => true, sessionsKnown: () => true,
+    makeShared, succeeded: () => {}, missing: () => [], online: async () => true, sessionsKnown: () => true,
     removing: () => false, configPending: () => false, limits: () => null, usage: () => ({ state: 'ok' }),
     now: () => new Date(), onChange: () => {}, onError: (error: unknown) => { throw error },
     forget: vi.fn(), organizations: { forget: vi.fn() }, managementKeys: { forget: vi.fn() },

@@ -103,6 +103,8 @@ export interface MachineNetworkOptions {
   servers?: (project: string) => PoolServer[]
   /** A machine elsewhere connected and was given its brief: what it missed off the link may run there now. */
   briefed?: (machine: string) => void
+  /** The machine's signed-out shared folder `from` is replaced by its folder `to` (BTN-2587). */
+  succeeded?: (machine: string, from: string, to: string) => Promise<void>
   peers?: NetworkPeers
   /** The own machine takes the project's folder over from `owner`'s mark. */
   takeOverOwn?: (project: string, owner: string) => Promise<void>

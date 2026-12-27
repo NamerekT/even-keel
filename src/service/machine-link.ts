@@ -498,7 +498,11 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
         } else if (event.type === SELECTION_EVENT) {
           const selection = event.payload as MachineSelection
           if (selection.kind === 'cli') ctx.configStore.saveCli(selection.provider, selection.value as CliSourceName)
-          else if (selection.kind === 'active') ctx.configStore.saveActive(selection.provider, selection.value)
+          else if (selection.kind === 'succeeded') {
+            // The hub's own folder: its pool entries and the machines' links name the one that replaced it (BTN-2587).
+            ctx.configStore.replaceAccount(selection.provider, selection.from, selection.value)
+            await accountLinks.moveHub(selection.from, selection.value)
+          } else if (selection.kind === 'active') ctx.configStore.saveActive(selection.provider, selection.value)
           else ctx.configStore.saveSharedAccount(selection.provider, selection.value)
           await ctx.writes.settled()
         } else if (event.type === KEPT_WRITE_EVENT) await hubMcp.write(machine, event.payload as KeptWrite)
@@ -574,6 +578,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     projectSettings: (project) => ctx.configStore.current.settings[project],
     servers: (project) => ctx.packages.localStdio(project),
     briefed: (machine) => afterGreen.back(machine),
+    succeeded: (machine, from, to) => accountLinks.moveFolder(machine, from, to),
     peers: {
       remote: (machine) => remoteOf(() => machine),
       brief: (folders, settings, machine) => briefOf(folders, settings, machine),

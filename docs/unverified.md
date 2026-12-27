@@ -526,6 +526,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 591 | [Own words, corrections and pause sounds by voice](unverified/page.md#own-words-corrections-and-pause-sounds-by-voice-btn-2565) | anyone dictating with a real model, in Russian, English or German | a pause sound stays, a real word or a comma goes, a word is lost or written twice; turn **Remove “um” and “uh”** off or remove the correction | — |
 | 592 | [A machine signed out of the project's account left out of the pool](unverified/machines.md#a-machine-signed-out-of-the-projects-account-left-out-of-the-pool-ekr-269) | projects on a pool of machines when a sign-in lapses on one | the project pauses on that machine as before, or a task waits where it could have run | — |
 | 593 | [A machine leaving a signed-out folder for a working one](unverified/machines.md#a-machine-leaving-a-signed-out-folder-for-a-working-one-ekr-267) | a machine with two folders of one account, one of them signed out | the machine stays on `machines.accountSignedOut`; sign the old folder in again, or link the working one by hand | — |
+| 594 | [A signed-out shared folder giving way](unverified/accounts.md#a-signed-out-shared-folder-giving-way-btn-2587) | anyone whose `~/.claude` or `~/.codex` sign-in is lost and who adds the account again | two rows stay or the machine's label stays yellow; remove the old row and pick the role on the new one | — |
 
 ### Waiting for the event / not checked by choice
 

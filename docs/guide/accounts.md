@@ -28,7 +28,7 @@ Accounts appear only after you add them: installing a CLI or signing in to it do
 2. If its CLI — Claude Code or Codex in its usual folder — already has a sign-in on this machine, pick **Use this sign-in**, or **Sign in with another account** to keep a separate folder.
 3. Follow the sign-in steps. The dialog closes on success and highlights the added row.
 
-A full sign-in of a Claude or Codex account that already has a row on that machine adds no second one. A signed-out row takes the new sign-in and keeps its name, roles, projects and history; a working one stays as it is, and the dialog says the account is already added. The CLI's own folder, such as `~/.claude`, is never written to this way.
+A full sign-in of a Claude or Codex account that already has a row on that machine adds no second one. A signed-out row takes the new sign-in and keeps its name, roles, projects and history; a working one stays as it is, and the dialog says the account is already added. The CLI's own folder, such as `~/.claude`, is never written to this way: if it is the signed-out one, a new folder is made and takes over its role, projects and name. The old row then leaves the list, its files kept; while VS Code or a running session still uses it, the row stays and names the folder that works instead.
 
 The first account you add for a provider is the one Even Keel runs that provider's sessions on, until you pick another. Removing an account that uses the CLI's own sign-in keeps that folder and its sign-in.
 

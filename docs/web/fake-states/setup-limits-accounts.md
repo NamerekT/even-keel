@@ -45,6 +45,7 @@ The URL parameters of the wizard, context and cache, limits, branches, the confi
 | `?hulyClient=installing\|failed` | `/status` with the Huly client's install running (its Retry off) or failed with npm's error (BTN-666) |
 | `?huly=down\|connecting\|off` | the Huly link in the header and the Huly profile's state on Trackers and CI |
 | `?account=out\|expired\|login\|failed\|unknown\|cliMissing` | states of the active Claude account; the `fail` code in the sign-in field is a failed sign-in; `cliMissing` renders the install command in a sign-in error |
+| `?account=shared` | `~/.claude` signed out and still held, its row naming the folder that runs the account (BTN-2587) |
 | `?account=planLapsed` | the active Claude account's plan refused by the CLI: "Plan ended" and its red band (BTN-2013) |
 | `?account=secondFree` | a Codex sign-in refused as a second free account after the CLI said `Successfully logged in` (BTN-389) |
 | `?account=alreadyAdded` | a sign-in of an account whose folder is signed in already, refused after the CLI succeeded (BTN-2567) |

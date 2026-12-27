@@ -21,7 +21,7 @@ function setup(status: (home: AccountHome) => AccountStatus = () => SIGNED_IN) {
   const options = {
     homes, agentOf: () => ({ authStatus: async (home: AccountHome) => status(home), login: () => child }), active: () => 'other',
     apps: { list: () => [] }, transportOf: () => null, nameOf: () => null, loginBlock: () => null,
-    sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), missing: () => [],
+    sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), succeeded: () => {}, missing: () => [],
     online: async () => true, sessionsKnown: () => true, removing: () => false, configPending: () => false,
     limits: () => null, usage: () => ({ state: 'ok' }), loginTimeoutMs: 60_000,
     checkKey: async () => ({ state: 'ok' }), keyCheckMs: 60 * 60_000, checkCredit: async () => ({ state: 'unknown', reason: 'none' }), creditCheckMs: 60 * 60_000,

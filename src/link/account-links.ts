@@ -37,6 +37,20 @@ export class AccountLinks {
     this.forget(machine, folder)
   }
 
+  /** The machine's folder `from` is replaced by `to` (BTN-2587): its link goes to `to`, unless `to` has one. */
+  async moveFolder(machine: string, from: string, to: string): Promise<void> {
+    const hub = this.hubOf(machine, from)
+    if (hub !== undefined && this.hubOf(machine, to) === undefined) await this.link(machine, hub, to)
+  }
+
+  /** The hub's folder `from` is replaced by `to`: every machine's link of it is `to`'s, unless it links `to`. */
+  async moveHub(from: string, to: string): Promise<void> {
+    for (const [machine, links] of Object.entries(this.links)) {
+      const { [from]: folder, ...kept } = links
+      if (folder !== undefined && links[to] === undefined) await this.save(machine, { ...kept, [to]: folder })
+    }
+  }
+
   /** Drops the folder's link, and the mark of a link it outgrew. */
   async unlink(machine: string, folder: string): Promise<void> {
     await this.save(machine, Object.fromEntries(Object.entries(this.links[machine] ?? {}).filter(([, there]) => there !== folder)))

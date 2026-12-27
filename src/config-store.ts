@@ -4,7 +4,7 @@ import { needsCheckedCli } from './agent/providers.js'
 import type { BadgeSettings } from './badge/model.js'
 import type { StatusMoves } from './chain/moves.js'
 import type { ChainRules } from './chain/rules.js'
-import { formsOf, trackerChoices, withAllowedSite, withOwnSite, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withReports, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
+import { formsOf, trackerChoices, withAllowedSite, withOwnSite, withSwitches, withExecution, withFeed, withFeedRules, withNewProject, withSourceMoves, withoutFeed, withoutProject, withProjectForm, withRunAccount, withSavedMilestoneOrder, withRenamedLabel, withRenamedMilestone, withBadge, withLeakNorms, withSharedAccount, withReplacedAccount, withSharedForm, withNotice, withNotifications, withNotifyProject, withReports, withRuleFile, withTally, withTrackerMove, withUpdates, type Switches, type TrackerMove } from './config-form.js'
 import type { RuleFilePatch, RuleRef } from './projects/ruleFiles.js'
 import type { NoticeKind } from './notice/kinds.js'
 import type { NotifySettings } from './notify/model.js'
@@ -191,6 +191,12 @@ export class ConfigStore {
   /** Writes the shared pool's account of the provider alone, by the same rule as `saveProject`. */
   saveSharedAccount(provider: string, key: string): void {
     this.write(withSharedAccount(this.raw(), provider, key))
+  }
+
+  /** Every pool entry of the provider naming `from` names `to` (`withReplacedAccount`). */
+  replaceAccount(provider: string, from: string, to: string): void {
+    const next = withReplacedAccount(this.raw(), provider, from, to)
+    if (next !== null) this.write(next)
   }
 
   /** Puts a launch profile in place of the one with its id, or adds it last, by the same rule as `saveProject`. */

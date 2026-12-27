@@ -23,6 +23,7 @@ const contextOf = (homes: AccountHomeMock[], keys: Record<string, string> = {}, 
     longToken: () => undefined,
     accountOf: (key) => accounts[key],
     signInBroken: (key) => key === 'dead',
+    worksIn: () => undefined,
   },
 })
 

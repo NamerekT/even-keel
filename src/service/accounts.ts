@@ -519,6 +519,11 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
       ctx.machineChanged()
     },
     forget: (key) => ctx.saveAccounts(forgetAccount(ctx.ledger, key)),
+    succeeded: (agent, from, to) => {
+      ctx.configStore.replaceAccount(agent, from, to)
+      console.log(`accounts: ${from} is signed out and ${to} holds its account, the pool entries naming it move there`)
+      ctx.machineChanged()
+    },
     nameOf: (key) => ctx.ledger.accounts[key]?.name ?? null,
     signedInAs: (key) => ({ last: ctx.ledger.accounts[key]?.email ?? null, former: formerOwner(ctx.ledger, key) }),
     keySalt: () => ctx.brief.keySalt(),

@@ -49,6 +49,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     agent: entry.agent,
     email: entry.status?.email ?? entry.longToken?.account?.email ?? entry.lastEmail ?? null,
     signedIn: entry.status?.loggedIn === true && !entry.needsLogin,
+    ...(entry.worksIn !== undefined && { worksIn: entry.worksIn }),
     ...(entry.longToken !== undefined && { longToken: true as const }),
     ...((entry.apiKey || entry.cloud !== undefined) && { paysPerToken: true as const }),
     ...(entry.keyReplaceable === true && entry.longToken === undefined && { keyReplaceable: true as const }),

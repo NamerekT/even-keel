@@ -18,7 +18,7 @@ import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
 import { loginLogLine, stopLogin } from './login-run.js'
-import { identityOf, otherSignIn, sameAccountMark } from './sign-in-check.js'
+import { identityOf, otherSignIn, sameAccountMark, type AccountMark } from './sign-in-check.js'
 import { CODEX } from '../codex/name.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
@@ -85,6 +85,8 @@ export class AccountWatcher {
   private globalsAt: number | undefined
   private globalsSeen = ''
   private globals: GlobalSignIn[] = []
+  /** The handovers of a signed-out shared folder already told (`succeeded`), while it stays listed. */
+  private readonly handedOver = new Set<string>()
   private running: Running | undefined
   private output = ''
   private screen = new TerminalScreen()
@@ -186,6 +188,7 @@ export class AccountWatcher {
       const transport = this.options.transportOf(home, paysPerToken(status))
       const seen = this.options.signedInAs?.(home.key)
       const signedOut = this.needsLogin(home.key)
+      const worksIn = this.worksIn(home.key)
       const terminalLogin = signedOut && !paysPerToken(status) ? this.options.agentOf(home).terminalLogin?.(home) : undefined
       const plan = this.plans.of(home.key, now, times.loginExpiresAt)
       return {
@@ -199,6 +202,7 @@ export class AccountWatcher {
         error,
         loginExpiresAt: times.loginExpiresAt === null || times.erased ? null : new Date(times.loginExpiresAt).toISOString(),
         needsLogin: signedOut,
+        ...(worksIn !== undefined && { worksIn }),
         ...(terminalLogin !== undefined && { terminalLogin }),
         sessions: this.options.sessionsIn(home.key),
         working: this.options.workingIn?.(home.key) ?? false,
@@ -381,11 +385,63 @@ export class AccountWatcher {
     const clis = JSON.stringify(this.options.clis?.() ?? null)
     const first = !this.read
     this.read = true
-    if (!first && !keysChanged && !globalsChanged && JSON.stringify(known) === JSON.stringify(this.known) && absent.join() === this.absent.join() && clis === this.clis) return false
-    this.known = known
-    this.absent = absent
-    this.clis = clis
-    return true
+    const same = !first && !keysChanged && !globalsChanged && JSON.stringify(known) === JSON.stringify(this.known) && absent.join() === this.absent.join() && clis === this.clis
+    if (!same) {
+      this.known = known
+      this.absent = absent
+      this.clis = clis
+    }
+    const retired = await this.retireShared()
+    return !same || retired
+  }
+
+  /**
+   * The folder that runs the account of the signed-out shared folder `key` (`~/.claude`, `~/.codex`) in its place
+   * (BTN-2587): a full sign-in of the same account; `undefined` — the folder is not such, or nothing replaces it.
+   */
+  worksIn(key: string): string | undefined {
+    const shared = this.known.find((each) => each.home.key === key)
+    if (shared === undefined || !shared.home.global || !this.needsLogin(key)) return undefined
+    const mark = this.markOf(shared)
+    return this.known.find((each) =>
+      !each.home.global && each.home.agent === shared.home.agent && fullFolder(each) && !this.needsLogin(each.home.key) &&
+      !this.options.removing(each.home.key) && sameAccountMark(mark, this.markOf(each)))?.home.key
+  }
+
+  private markOf({ home, status }: Known): AccountMark {
+    return { email: status?.email ?? this.options.signedInAs?.(home.key)?.last ?? null, ...this.options.homes.accountMark(home) }
+  }
+
+  /**
+   * What the signed-out shared folder held goes to the one that works in its place (BTN-2587): its roles, projects, name
+   * and link with the hub's account. Then its registration goes, the folder and its files staying, once no app and no
+   * live session holds it. True — a folder left the list.
+   */
+  private async retireShared(): Promise<boolean> {
+    let retired = false
+    for (const { home } of [...this.known]) {
+      const to = this.worksIn(home.key)
+      if (to === undefined || (this.running?.home.key === home.key)) continue
+      try {
+        const move = `${home.key}\n${to}`
+        if (!this.handedOver.has(move)) {
+          const name = this.options.nameOf(home.key)
+          if (name !== null && this.options.nameOf(to) === null) this.options.name(to, name)
+          this.options.succeeded(home.agent, home.key, to)
+          this.handedOver.add(move)
+        }
+        if (!this.options.sessionsKnown() || this.options.sessionsIn(home.key).length > 0) continue
+        await this.options.apps.refresh()
+        if (this.options.apps.list().some((app) => app.account === home.key || app.error !== null && home.agent === CLAUDE)) continue
+        await this.drop(home.key)
+        this.known = this.known.filter((each) => each.home.key !== home.key)
+        this.handedOver.delete(move)
+        retired = true
+      } catch (error) {
+        this.options.onError(error)
+      }
+    }
+    return retired
   }
 
   /**
@@ -926,10 +982,10 @@ export class AccountWatcher {
     const found: { home: AccountHome; signedOut: boolean; name: string }[] = []
     for (const known of this.known) {
       const { home } = known
-      if (home.agent !== pending.agent || known.keyHeld || known.cloud !== null || known.longToken !== null) continue
-      const last = this.options.signedInAs?.(home.key)?.last ?? null
-      const email = known.status?.email ?? last
-      if (!sameAccountMark({ email, ...this.options.homes.accountMark(home) }, signed)) continue
+      if (home.agent !== pending.agent || !fullFolder(known)) continue
+      const mark = this.markOf(known)
+      const { email } = mark
+      if (!sameAccountMark(mark, signed)) continue
       const now = (await this.check(home)).status
       const signedOut = needsLogin(now, this.options.homes.times(home), this.options.now())
       if (signedOut && home.global) continue
@@ -1003,6 +1059,9 @@ export class AccountWatcher {
     }
   }
 }
+
+/** A folder signed in, or to be, with the account's own full sign-in: not a key, a cloud or a long token. */
+const fullFolder = ({ keyHeld, cloud, longToken }: Known): boolean => !keyHeld && cloud === null && longToken === null
 
 /** A claude.ai sign-in, the only one Remote Control runs on: no key, no cloud, no long-lived token (EKR-148). */
 function fullSignIn(home: AccountHome, status: AccountStatus | null): boolean {
