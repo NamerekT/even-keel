@@ -16,6 +16,7 @@ import type { StripLine } from '../ui/fieldStripFit.js'
 import { modelTitle, shortModel } from '../ui/modelLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { Select, type SelectOption } from '../ui/Select.js'
+import { launchAccounts } from './launchAccounts.js'
 import { accountWith, ownChoice, pickGroups, pickOf, pickValue, type LaunchChoice, type LaunchWait, type PickGroup } from './launchChoice.js'
 import { ProfileEditor, type ProfileTarget } from './ProfileEditor.js'
 import { providerName } from './settingsRun.js'
@@ -49,6 +50,8 @@ interface Props {
   above: RunSettings | null
   /** The row that takes the choice back to the level above: "As the project". */
   inheritLabel?: string
+  /** The machines the level's sessions may run on: the accounts only they have are offered too (BTN-2617). */
+  machines?: readonly string[]
   /** The profile and the account of this level; both `null` — as the level above. */
   onPick: (choice: LaunchChoice) => void
   /** Fields of its own in place of a profile: only where a level may have them. */
@@ -62,13 +65,19 @@ interface Props {
  * project's panel and a task's card: the profiles, each with the accounts that run its model under it. A spent or signed-out
  * account stays pickable and says what the sessions will wait for.
  */
-export function LaunchPick({ id, className, choice, fields, above, inheritLabel, onPick, onOwn, line = null, disabled = false }: Props) {
+export function LaunchPick({ id, className, choice, fields, above, inheritLabel, machines = [], onPick, onOwn, line = null, disabled = false }: Props) {
   const { state } = useLive()
   const [target, setTarget] = useState<ProfileTarget | null>(null)
   // A profile just saved, until the state brings it: the field must not show it as a deleted one meanwhile.
   const [fresh, setFresh] = useState<RunProfile | null>(null)
   const now = new Date()
-  const view = state?.account
+  const { view, only } = state === null ? { view: undefined, only: new Map<string, string[]>() } : launchAccounts(state, machines)
+  /** The machines of an account no folder of the hub is of, beside its row; `undefined` — the hub's. */
+  const onlyOn = ({ provider, key }: RunAccount) => only.get(`${provider}:${key}`)
+  const machineNames = (account: RunAccount) => {
+    const names = onlyOn(account)
+    return names === undefined ? undefined : <span className="select__aside launch-pick__machines" title={names.join(', ')}>{names.join(', ')}</span>
+  }
   const kept = state?.config.profiles ?? []
   const profiles = fresh === null || profileOf(kept, fresh.id) !== undefined ? kept : [...kept, fresh]
 
@@ -109,7 +118,8 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
         value: pickValue(profile, row.account),
         label: accountName(row.entry, view!.accounts),
         icon: <AgentIcon agent={row.account.provider} />,
-        keywords: words,
+        aside: machineNames(row.account),
+        keywords: [words, ...(onlyOn(row.account) ?? [])].join(' '),
         group: head,
         ...(row.free ? { unavailable: say(copilotFreeNote()) } : row.out ? { note: t.launch.signedOut } : row.lacks ? { note: t.launch.editor.routes.none } : row.limit !== null ? { note: t.launch.limitUntil(formatMoment(row.limit, now)) } : {}),
       }))
@@ -129,6 +139,8 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
 
   /** The account a profile goes with when none is named: the one there is while it runs the model, by `routes` where they are known. */
   const accountFor = ({ provider, model }: ProfileFields, routes: readonly ModelRoute[]): RunAccount | null => {
+    // A machine's own account has no route of the hub's to judge it by: it stays while the agent does.
+    if (account !== null && onlyOn(account) !== undefined && (provider === null || provider === account.provider)) return account
     if (provider !== null && routes.length > 0) return accountWith(routes, account, view, above?.accounts, provider)
     if (provider === null || account?.provider === provider) return account
     if (account !== null && model !== null && names.nameOn({ provider, model }, account) !== null) return account

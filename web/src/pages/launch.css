@@ -20,6 +20,14 @@
   text-overflow: ellipsis;
 }
 
+/* The machines of an account only they have, beside its row: cut before the account's name is. */
+.select__aside.launch-pick__machines {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Where both do not fit (a machine's row on a phone, BTN-2106), the account is cut first: the profile is the choice. */
 .select:has(> .launch-pick__account) > .select__value {
   flex: 1 1 auto;

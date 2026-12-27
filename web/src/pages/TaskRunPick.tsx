@@ -8,6 +8,7 @@ import { taskProject } from '../state.js'
 import { FoldSlot } from '../ui/Fold.js'
 import { CheckIcon } from '../ui/icons.js'
 import { CardError } from './CardError.js'
+import { launchAccounts, projectMachinesOf } from './launchAccounts.js'
 import { LaunchPick } from './LaunchPick.js'
 import { MachinePicker } from './MachinePicker.js'
 import { machinesPick, ownLaunch } from './runPick.js'
@@ -47,7 +48,9 @@ export function TaskRunPick({ task, launch }: Props) {
   const { profiles } = state.config
   const above = runAbove(state, project)
   const own = ownLaunch(draft)
-  const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(state.account, above.accounts[above.provider] ?? '')}`
+  // The task may run on a machine of the project's list, on an account only that one has (BTN-2617).
+  const there = projectMachinesOf(state, project)
+  const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(launchAccounts(state, there).view, above.accounts[above.provider] ?? '')}`
   const under = runUnderWay(state, project, task, draft)
 
   return (
@@ -66,12 +69,13 @@ export function TaskRunPick({ task, launch }: Props) {
         <LaunchPick
           className="task-card__field"
           above={above}
+          machines={there}
           inheritLabel={t.launch.asProject}
           choice={draft}
           fields={draft}
           onPick={(choice) => launch.pick({ launch: choice })}
           onOwn={(fields, account) => launch.pick({ launch: { profile: null, account, fields } })}
-          line={runWait(state, draft, above)}
+          line={runWait(state, project, draft, above)}
         />
         {(machines > 1 || place.own || before.length > 0) && (
           <div className="task-card__run-part" role="group" aria-labelledby={machinesId}>

@@ -252,6 +252,16 @@ describe('machineLevels', () => {
     ])
   })
 
+  it('takes a level naming a folder only the machine has, by the name alone (BTN-2617)', () => {
+    const solo = [account('solo'), account('jane', { email: 'other@example.com' })]
+    const own = machineAccountView(hub([entry('john'), entry('jane')]), card({ accounts: solo }), signIn(solo))
+    expect(machineLevels([{ account: 'solo', source: 'project' }, { account: 'jane', source: 'shared' }], own)).toEqual([
+      { account: 'claude:solo', source: 'project' },
+      // The hub has a folder of this name: it means the hub's one, not the machine's.
+      { account: 'hub:jane', source: 'shared' },
+    ])
+  })
+
   it('drops a level the machine has nothing of', () => {
     const none = machineAccountView(hub([entry('key', { apiKey: true })], 'key'), card(), signIn([]))
     expect(machineLevels([{ account: 'key', source: 'shared' }], none)).toEqual([])

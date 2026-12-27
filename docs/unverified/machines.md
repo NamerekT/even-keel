@@ -656,3 +656,11 @@ Assumed: a machine's folder on a long token linked to a hub account gets that ac
 
 To check, on the benches: a chat on a machine in a long-token folder linked by hand to a hub account with a full sign-in — the ring popover and, on a phone in the machine's view, the header show that account and its limits; unlink — the folder's limits go within a minute; the other way round, a hub long-token folder and the machine's full sign-in: the hub's row shows the limits. A row in `docs/verified/machines.md`.
 
+## A project's account that only a machine has (BTN-2617)
+
+"Profile and account" offers the folders only the project's machines have ([settings forms](../web/settings-forms.md), "The launch choice"), and a run names such a folder by its name. Covered by unit tests (`launchAccounts.test.ts`, `machineAccountView.test.ts`, `run-levels.test.ts`) and the fake page's screenshots, with no real machine.
+
+Assumed: the machine takes the named folder, since the hub has none of that name (`folderHere`), and the pool gives the task to a machine that has it. If not: the project pauses as if the account were absent, or its header says so while the chain runs.
+
+To check, on the benches: a machine with an account the hub lacks — pick it in the project's settings, run a task, watch the session's account, the project's header and the pauses; pick it on one task's card too. A row in `docs/verified/machines.md`.
+
