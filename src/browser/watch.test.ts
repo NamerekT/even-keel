@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, IDLE_MS, type Caller } from './host.js'
 import { pagePoint, type TabFrame, type TabInput, type TabSink } from './live.js'
+import { watchPage } from './watch.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -217,6 +219,23 @@ describe.skipIf(engine === undefined)('a watched tab', { timeout: 20_000 }, () =
     await browsers.open(ONE, 'main', `${local.origin.replace('127.0.0.1', 'localhost')}/moving`)
     const before = frames.length
     await vi.waitFor(() => expect(frames.length).toBeGreaterThan(before + 5), 5_000)
+    channel.close()
+  })
+})
+
+describe('the stream of a watched tab', () => {
+  it('drops a frame taken before the stream began and sent only after', async () => {
+    let cast: (event: unknown) => void = () => {}
+    const cdp = { on: (_event: string, listener: typeof cast) => void (cast = listener), send: async () => ({}), detach: async () => {} }
+    const page = { context: () => ({ newCDPSession: async () => cdp }), on: () => {}, off: () => {}, viewportSize: () => ({ width: 1280, height: 800 }) }
+    const taken: string[] = []
+    const before = Date.now()
+    const channel = await watchPage(page as unknown as Page, 'main', { frame: async ({ jpeg }) => void taken.push(jpeg.toString()), ended: () => {} }, () => {})
+    const frame = (text: string, at: number) => cast({ data: Buffer.from(text).toString('base64'), sessionId: 1, metadata: { deviceWidth: 1280, deviceHeight: 800, pageScaleFactor: 1, timestamp: at / 1000 } })
+    frame('old', before - 5)
+    frame('new', Date.now() + 1)
+    await vi.waitFor(() => expect(taken).toContain('new'))
+    expect(taken).toEqual(['new'])
     channel.close()
   })
 })

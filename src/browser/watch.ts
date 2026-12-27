@@ -110,6 +110,8 @@ class WatchedPage implements PageChannel {
   private casting: Promise<void> = Promise.resolve()
   /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
   private shot = false
+  /** When the stream that goes now was asked for: Chromium encodes a frame aside, and one of the stream before may come after. */
+  private since = 0
   private readonly noShots: () => void
   /** How far the page moved what is pressed from where the mirror shows it; `null` — the press went to nothing. */
   private aside: { x: number; y: number } | null = { x: 0, y: 0 }
@@ -145,7 +147,8 @@ class WatchedPage implements PageChannel {
     this.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-      if (this.closed) return
+      // `timestamp` is when the frame was taken, by the clock of this computer, where the browser runs.
+      if (this.closed || (metadata.timestamp !== undefined && metadata.timestamp * 1000 < this.since)) return
       if (this.film === 'resting' || this.film === 'asleep') this.watch()
       if (this.shot || this.each === 'watchman') return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
@@ -328,6 +331,7 @@ class WatchedPage implements PageChannel {
     // The browser draws at twice the density for the video: a picture is the page's own size.
     const size = this.viewed
     const asked = each === 'watchman' ? { ...WATCHMAN, everyNthFrame: 1 } : { quality: QUALITY, everyNthFrame: each, ...(size !== undefined && { maxWidth: size.width, maxHeight: size.height }) }
+    this.since = Date.now()
     await this.cdp.send('Page.startScreencast', { format: 'jpeg', ...asked })
   }
 
