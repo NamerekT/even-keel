@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../src/account/model.js'
 import type { MachineSignIn } from '../../src/state.js'
-import { folderWay, fullSignIn, gapCommand, hubSessionsOnly, loginAccess, machineGaps, machineLogin, machineLoginFacts, machineMarks, machineSend, machineTokens, type LoginState } from './machineSignIn.js'
+import { askedWays, folderWay, fullSignIn, gapCommand, hubSessionsOnly, loginAccess, machineGaps, machineLogin, machineLoginFacts, machineMarks, machineSend, machineTokens, renewWay, type LoginState } from './machineSignIn.js'
 
 const hub = (patch: Partial<AccountEntry> = {}): AccountEntry => ({
   key: 'john.doe@example.com', name: null, global: false, agent: 'claude',
@@ -160,6 +160,35 @@ describe('signing in on the hub and on a machine', () => {
       ['machines/login', { machine: 'machine-2', account: 'work' }],
       ['machines/login', { machine: 'machine-2', agent: 'codex', method: 'device' }],
     ])
+  })
+})
+
+describe('the way of a sign-in again (BTN-2601)', () => {
+  it('asks only for an agent with several ways whose folder names none', () => {
+    expect(askedWays('opencode', undefined)).toEqual(['chatgpt', 'copilot'])
+    expect(askedWays('opencode', 'copilot')).toBeNull()
+    expect(askedWays('claude', undefined)).toBeNull()
+    expect(askedWays('copilot', undefined)).toBeNull()
+  })
+
+  it("goes by ChatGPT for a revoked ChatGPT sign-in of OpenCode, else by the folder's own way", () => {
+    const revoked = { state: 'ok', reason: { code: 'usage.chatGptRevoked', params: {} }, since: null } as const
+    expect(renewWay(hub({ agent: 'opencode', usage: revoked }))).toBe('chatgpt')
+    expect(renewWay(hub({ agent: 'opencode', signInMethod: 'copilot' }))).toBe('copilot')
+    expect(renewWay(hub({ agent: 'codex', usage: revoked }))).toBeUndefined()
+  })
+
+  it("carries the way to a machine: in the folder's own, or the hub account's for a new one", async () => {
+    const account = hub({ agent: 'opencode', signInMethod: 'chatgpt' })
+    const folder = { key: 'work', agent: 'opencode', email: 'john.doe@example.com', signedIn: false, signInMethod: 'copilot' }
+    const [own, anew] = machineGaps(account, [machine({ accounts: [folder] }), machine({ machine: 'machine-2' })])
+    expect(gapCommand('opencode', own!)).toEqual(['machines/login', { machine: 'machine-1', agent: 'opencode', account: 'work', method: 'copilot' }])
+    expect(gapCommand('opencode', anew!)).toEqual(['machines/login', { machine: 'machine-2', agent: 'opencode', method: 'chatgpt' }])
+    expect(machineMarks(account, [account], [machine({ accounts: [folder] })])).toMatchObject([{ kind: 'out', account: 'work', method: 'copilot' }])
+
+    const sent: unknown[] = []
+    await machineSend('machine-2', async (name, body) => sent.push([name, body]) > 0)('account/renew', { account: 'work', method: 'chatgpt' })
+    expect(sent).toEqual([['machines/login', { machine: 'machine-2', account: 'work', method: 'chatgpt' }]])
   })
 })
 

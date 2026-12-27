@@ -699,6 +699,9 @@ describe('Even Keel HTTP server', () => {
     expect((await post('/api/account/code', { code: '  ' })).status).toBe(400)
     expect((await post('/api/account/renew', {})).status).toBe(400)
     expect((await post('/api/account/nope')).status).toBe(404)
+
+    await post('/api/account/renew', { account: 'work', method: 'copilot' })
+    expect(calls.at(-1)).toEqual(['renew', 'work', 'copilot'])
   })
 
   it('drives the packages through POST commands, a project optional where the change may be for every project', async () => {

@@ -17,7 +17,7 @@ import type { Transport } from './transport.js'
 import type { AccountStatus, HeldKey, LoginBlock, PoolEntry } from './model.js'
 import type { SignInCopy, SignInIdentity } from './sign-in-check.js'
 
-export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'logout' | 'terminalLogin' | 'undoLogin' | 'replaceKey'>
+export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'signInMethod' | 'logout' | 'terminalLogin' | 'undoLogin' | 'replaceKey'>
 
 export interface AppControl {
   list: () => AppAccount[]
@@ -133,6 +133,8 @@ export interface Known {
   longToken: LongToken | null
   /** Whether a Claude folder's `settings.json` starts Remote Control; null for another agent's. */
   remote: boolean | null
+  /** The way the folder signed in by (`Agent.signInMethod`); absent — the agent has one, or the folder tells none. */
+  signInMethod?: string
 }
 
 export interface Running {

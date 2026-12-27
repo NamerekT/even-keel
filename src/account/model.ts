@@ -130,6 +130,8 @@ export interface AccountEntry {
   apiKey: boolean
   /** An API account whose folder keeps the key itself, so the page can put a new one in its place (BTN-418). */
   keyReplaceable?: boolean
+  /** The way of `SIGN_INS` the folder signed in by (BTN-2601); absent for an agent with one way, or a folder telling none. */
+  signInMethod?: string
   /** The key the folder keeps itself, by kind, tail and print (EKR-155): what a key window elsewhere offers to take. */
   heldKey?: HeldKey
   /** The long token of `claude setup-token` a subscription folder runs on instead of a full sign-in (BTN-1005). */

@@ -315,6 +315,11 @@ export interface Agent {
    */
   login(home: AccountHome, method?: string, onLocalLink?: (url: string) => void): ChildProcessWithoutNullStreams
   /**
+   * Optional. The way the folder's own sign-in was made, for an agent with several (`SIGN_INS`): a sign-in again goes
+   * the same one. `undefined` — none or several, so the caller has to say which.
+   */
+  signInMethod?(home: AccountHome): string | undefined
+  /**
    * Optional. The command that signs the folder in from a terminal of this machine, for a sign-in `login` cannot finish
    * without one (Copilot's plaintext fallback, EKR-73); the page shows it instead of its sign-in button.
    */

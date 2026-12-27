@@ -8,6 +8,7 @@ import { CloseIcon, KeyIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AgentIcon, type Send } from './accountParts.js'
 import { SignIn } from './MachineAccounts.js'
+import { useSignInWay } from './SignInWay.js'
 import { MachineKeyDialog } from './MachineKey.js'
 import '../tools/addPackage.css'
 import './machineAccounts.css'
@@ -18,6 +19,8 @@ export interface FolderSignInProps {
   /** The machine's signed-out folder. */
   folder: string
   way: FolderWay
+  /** The way the folder signed in by there (BTN-2601); absent — none told. */
+  method?: string
   busy: boolean
   /** The agent's name when the machine has no CLI of it. */
   noCli: string | null
@@ -30,10 +33,11 @@ export interface FolderSignInProps {
  * long token's folder says so in place of a browser sign-in, which would put some subscription into it, a key's with
  * "Enter key" beside (BTN-1684); one whose way neither the machine nor the hub knows asks it first.
  */
-export function FolderSignIn({ machine, agent, folder, way, busy, noCli, send }: FolderSignInProps) {
+export function FolderSignIn({ machine, agent, folder, way, method, busy, noCli, send }: FolderSignInProps) {
   const view = t.machinePanel.view
   const [asking, setAsking] = useState<'way' | 'key' | 'remove' | null>(null)
-  const login = () => void send('machines/login', { machine: machine.id, agent, account: folder })
+  const { signIn, asking: askingWay } = useSignInWay()
+  const login = () => signIn(agent, method, (picked) => void send('machines/login', { machine: machine.id, agent, account: folder, ...(picked !== undefined && { method: picked }) }))
   const removal = asking === 'remove' && <RemoveFolder machine={machine.id} folder={folder} way={way} busy={busy} onClose={() => setAsking(null)} />
   // A folder of unknown way may still go instead, from the key's own window.
   const keying = asking === 'key' && (
@@ -41,7 +45,7 @@ export function FolderSignIn({ machine, agent, folder, way, busy, noCli, send }:
       extra={way === 'unknown' && <button type="button" className="button button--danger" disabled={busy} onClick={() => setAsking('remove')}>{view.keyRemove}</button>} />
   )
   const enter = <button type="button" className="button button--small" disabled={busy || !machine.online} onClick={() => setAsking('key')}>{view.keyEnter}</button>
-  if (way === 'subscription') return <SignIn name={machine.name} online={machine.online} busy={busy} noCli={noCli} onClick={login} />
+  if (way === 'subscription') return <><SignIn name={machine.name} online={machine.online} busy={busy} noCli={noCli} onClick={login} />{askingWay}</>
   if (way === 'unknown') {
     return <>
       <SignIn name={machine.name} online={machine.online} busy={busy} noCli={noCli} onClick={() => setAsking('way')} />
@@ -49,6 +53,7 @@ export function FolderSignIn({ machine, agent, folder, way, busy, noCli, send }:
         onSubscription={() => { setAsking(null); login() }} onKey={() => setAsking('key')} />}
       {keying}
       {removal}
+      {askingWay}
     </>
   }
   return <span className="machine-accounts__end machine-accounts__way">

@@ -5,6 +5,7 @@ import { accountName } from '../accountName.js'
 import { useOpenAdd } from '../layout/AddAccountDialog.js'
 import { CliOffer } from '../layout/CliOffer.js'
 import { useCommand } from '../live/useCommand.js'
+import { useSignInWay } from '../layout/SignInWay.js'
 import { providerName } from './settingsRun.js'
 import { Status } from './TrackerFields.js'
 import { CommandBlock } from '../ui/blocks.js'
@@ -37,6 +38,7 @@ export function AgentReady({ state, provider }: { state: EvenKeelState; provider
 function Ready({ state, provider }: { state: EvenKeelState; provider: string }) {
   const { send, sending, failure } = useCommand()
   const openAdd = useOpenAdd()
+  const { signIn, asking } = useSignInWay()
   const known = PROVIDERS.find((each) => each === provider)
   const ready = readinessOf(state.account, provider, state.config.shared.accounts[provider] ?? '')
   if (ready.state === 'cliMissing') return <Status>{t.account.cliNotFound}{known !== undefined && <CommandBlock command={installCommand(known, state.platform)} />}</Status>
@@ -64,12 +66,13 @@ function Ready({ state, provider }: { state: EvenKeelState; provider: string }) 
             type="button"
             className="button button--small"
             disabled={sending || state.account.login !== null}
-            onClick={() => void send('account/renew', { account: ready.entry.key })}
+            onClick={() => signIn(ready.entry.agent, ready.entry.signInMethod, (method) => void send('account/renew', { account: ready.entry.key, ...(method !== undefined && { method }) }))}
           >
             {t.setup.login}
           </button>
         </Status>
         {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
+        {asking}
       </>
     )
   if (ready.entry.status === null) return <Status plain>{t.setup.checking(name)}</Status>

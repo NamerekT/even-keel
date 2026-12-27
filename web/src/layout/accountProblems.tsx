@@ -5,6 +5,7 @@ import { loginEndsFrom } from '../account-state.js'
 import { accountName, agentLabel, folderName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { tokenState } from '../longToken.js'
+import { chatGptRevoked } from '../machineSignIn.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence, FoldSlot } from '../ui/Fold.js'
@@ -24,7 +25,7 @@ const CLAUDE_BILLING = 'https://claude.ai/settings/billing'
  */
 export function problemTone(entry: AccountEntry, view: AccountView, now: Date): ProblemTone | null {
   const token = entry.longToken === undefined ? 'fine' : tokenState(entry.longToken, now)
-  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || entry.usage.reason?.code === 'usage.goKeyExpired' || signInMixup(entry, view.accounts) !== null ||
+  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || entry.usage.reason?.code === 'usage.goKeyExpired' || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
     token === 'refused' || token === 'over') return 'error'
   // A day before the early end of the sign-in's window: it may end any moment of the window (BTN-1443).
   const ending = entry.loginExpiresAt !== null && Date.parse(loginEndsFrom(entry.loginExpiresAt)) - now.getTime() < DAY_MS

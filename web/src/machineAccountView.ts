@@ -16,6 +16,8 @@ export interface MachineAway {
   why: 'hub' | 'out'
   /** How its sign-in goes (BTN-1585): a hub subscription not there is always a subscription's. */
   way: FolderWay
+  /** The way of `SIGN_INS` the sign-in goes (BTN-2601): the folder's own, or the hub account's for a new one. */
+  method?: string
   /** The machine's CLI folder signed in as the account, not added: "Use it" adds it instead of a sign-in (BTN-1568). */
   global?: string
   /** The machine has no CLI of the agent: nothing to sign in with. */
@@ -102,7 +104,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     }
     if (match !== undefined) hubFolders.set(key, match.key)
     if (match !== undefined && !here.has(match.key)) here.set(match.key, key)
-    if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), noCli: signIn?.missing.includes(account.agent) === true })
+    if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), ...(account.signInMethod !== undefined && { method: account.signInMethod }), noCli: signIn?.missing.includes(account.agent) === true })
     return {
       ...BLANK,
       key,
@@ -129,7 +131,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
   const gaps = signIn === undefined ? [] : hubGapsOn(hub.accounts, signIn).map(({ entry, gap }): AccountEntry => {
     const key = `hub:${entry.key}`
     if (!here.has(entry.key)) here.set(entry.key, key)
-    away.set(key, { agent: entry.agent, ...(gap.account !== undefined && { account: gap.account }), ...(gap.global !== undefined && { global: gap.global }), why: 'hub', way: 'subscription', noCli: gap.noCli })
+    away.set(key, { agent: entry.agent, ...(gap.account !== undefined && { account: gap.account }), ...(gap.method !== undefined && { method: gap.method }), ...(gap.global !== undefined && { global: gap.global }), why: 'hub', way: 'subscription', noCli: gap.noCli })
     return { ...BLANK, key, name: entry.name, agent: entry.agent, status: entry.status }
   })
   const active = card.accounts.find((each) => each.key === card.active)
