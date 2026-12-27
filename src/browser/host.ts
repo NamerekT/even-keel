@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
-import { basename, extname, join, relative, sep } from 'node:path'
-import type { BrowserContext, Page } from 'playwright-core'
+import { join, relative, sep } from 'node:path'
+import type { Page } from 'playwright-core'
 import { fail, NoticeError, type Notice } from '../notice/notice.js'
 import { SHARE_LIMIT } from '../sessions/share.js'
-import type { Places } from './addresses.js'
-import type { Asks } from './asks.js'
-import { Capture, captureRoom, type CaptureRoom } from './capture.js'
+import { Capture, captureRoom } from './capture.js'
 import { captureFlags } from './capture-page.js'
 import { Consents } from './consents.js'
 import type { DownloadAct, TabDownload } from './download-list.js'
@@ -15,9 +13,11 @@ import { DownloadRecords, type DownloadRecord } from './download-records.js'
 import { watchDownloads, type DownloadWatch } from './downloads.js'
 import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
 import { fileInside, NO_FOLDER, withFiles } from './folder.js'
-import { Gate, type GateTab, type TabOwner } from './gate.js'
+import { Gate, type GateTab } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { Hidden } from './hidden.js'
+import { callerOfOwner, freeName, gateOwner, missing, nameFor, ownerOf, PROJECT, readCookies, readTheme, shutKey, tabShowing, tabsOf } from './host-helpers.js'
+import { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller, type Engine, type Running } from './host-types.js'
 import { Launcher, pidOf, StartClock } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
@@ -25,24 +25,20 @@ import { settleOsPassword } from './local-state.js'
 import type { Cast, MirrorBatch } from './mirror-shape.js'
 import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
 import type { Motion, MotionAsk } from './motion.js'
-import { OwnerTabs } from './owner-tabs.js'
 import { watchState } from './page-state.js'
 import { Patience } from './patience.js'
 import { KEEP_PROPERTIES } from './mirror-states.js'
 import { guardPipe, LIMITS } from './pipe.js'
-import type { SecretAnswer } from './secret-answer.js'
 import { refusalOf, shownAddress, tabLine } from './tab-log.js'
 import { isPageFile, SessionFiles } from './session-files.js'
-import type { SiteRules } from './sites.js'
 import { reasonOf, type Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
 import type { UnshownPage } from './unshown.js'
 import { within } from './wait.js'
 import { watchPage } from './watch.js'
 
-export const TABS_EACH = 8
-/** A tab with no call for this long is closed, and a browser with no tab for this long. */
-export const IDLE_MS = 15 * 60_000
+export { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller }
+
 const SWEEP_MS = 30_000
 /** A session missing from two looks in a row has ended: one look may fall into its restart. */
 const MISSED_LOOKS = 2
@@ -52,96 +48,11 @@ const ENGINE_WAIT_MS = 40_000
 const COOKIES_FILE = 'session-cookies.json'
 /** `dark` or `light`, in the project's profile. */
 const THEME_FILE = 'theme'
-const PROJECT = /^[\w-]+$/
 /** The turn of a caller's grids; no tab can have this name. */
 const GRID = '(grid)'
 /** The turn of the files a person opens. */
 const SHOWN = '(shown)'
 const NAME = /^[\p{L}\p{N}._-]{1,40}$/u
-
-/** Whose tabs a call sees: a task's sessions, or a project chat's. */
-export interface Caller {
-  project: string
-  task?: string
-  chat?: string
-}
-
-export interface BrowsersDeps {
-  /** `state/browser`: the engine, a profile a project, the files of running browsers. */
-  dir: string
-  /** The environment of the browser and of the engine's download: the service's, without the credentials. */
-  env: () => NodeJS.ProcessEnv
-  /** The tasks and chats whose sessions live; `undefined` — not read yet. */
-  live: () => ReadonlySet<string> | undefined
-  log: (line: string) => void
-  /** `problem()` or the consents changed. */
-  onChange: () => void
-  /** What a page may open and send without a person (`docs/browser/consent.md`); read at every request. */
-  addresses: Places
-  rules: (project: string) => SiteRules
-  /** What waits for a yes at all, by its kind. */
-  asks: () => Asks
-  /** The words on a button that wait for a yes. */
-  risky: () => readonly string[]
-  /** The chain runs without a person: a task's session is refused at once. */
-  unattended: () => boolean
-  /** A kept secret for a tab to type on an origin (`docs/browser/secrets.md`): the hub's answer. */
-  secret: (owner: TabOwner, name: string, origin: string) => Promise<SecretAnswer>
-  /** The folder of the caller's session: its files go to the pages, and theirs come there (`docs/browser/files.md`). */
-  folder: (caller: Caller) => string | undefined
-  /** The largest file either way (tests). */
-  fileLimit?: number
-  /** The largest file a page gives, where it is not `fileLimit`. */
-  downloadLimit?: number
-  /** The files the tabs have taken; none — kept in `dir`. Several `Browsers` of one computer share it. */
-  records?: DownloadRecords
-  /** The longest message of the browser that is read (tests). */
-  messageLimit?: number
-  /** How long a call waits for a person (tests). */
-  consentWaitMs?: number
-  now?: () => number
-  engine?: Engine
-  /** The project's browser in place of a launched one: the pages of the desktop app (`docs/browser/app.md`), whose profile is not ours. */
-  context?: (project: string, downloadsPath: string) => Promise<BrowserContext>
-  /** The page that captures the pages of `context`; none — they are watched as pictures. */
-  captures?: () => Promise<CaptureRoom>
-  /** The callers whose tabs in the desktop app show page files of this machine, as `callerKey`. */
-  shownElsewhere?: () => ReadonlySet<string>
-  /** Gives a page of `context` the size of who watches it; `false` — it keeps its own. None — the size is the browser's to set. */
-  resize?: (tab: Tab, size: { width: number; height: number }) => boolean
-  /** The size a page of `context` stands at; `undefined` — not known. */
-  sizeOf?: (tab: Tab) => { width: number; height: number } | undefined
-  /** A tab of `context` takes the theme of who watches it; `false` — it has one of its own. None — no tab of `context` does. */
-  paints?: (tab: Tab) => boolean
-  /** A tab came, one a page opened too: the desktop app shows it itself. */
-  onTab?: (caller: Caller, tab: Tab, tabs: OwnerTabs) => void
-  /** Where the `tab:` lines go instead of `log`: the desktop app sends them on to the hub. */
-  tabLog?: (line: string) => void
-}
-
-type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'installed' | 'close'>
-
-type Cookies = Awaited<ReturnType<BrowserContext['cookies']>>
-
-interface Running {
-  context: BrowserContext
-  /** A blank page nobody sees: the browser stays while its tabs come and go. */
-  anchor: Page | undefined
-  hidden: Hidden
-  capture: Capture | undefined
-  /** The page its captures live in: no session's, and none sees it. */
-  behind: Page | undefined
-  gate: Gate
-  downloads: DownloadWatch
-  /** By owner, then by the tab's name. */
-  tabs: Map<string, OwnerTabs>
-  pid: number | undefined
-  /** Its file is written, or cannot be. */
-  recorded: Promise<void>
-  cookies: string
-  /** Its tabs close with it, and that is told already. */
-  closing?: boolean
-}
 
 /**
  * The browsers of this machine (BTN-2207, `docs/browser.md`): one headless Chromium a project, started by the first call
@@ -893,67 +804,5 @@ export class Browsers {
     this.deps.log(`browser: ${project}: it stopped by itself`)
     await browser.recorded
     if (!this.running.has(project)) this.left.drop(project)
-  }
-}
-
-function ownerOf(caller: Caller): string {
-  if (!PROJECT.test(caller.project)) throw new BrowserRefused('the address of the browser names no project')
-  if (caller.task !== undefined && caller.task !== '') return `task:${caller.task}`
-  if (caller.chat !== undefined && caller.chat !== '') return `chat:${caller.chat}`
-  throw new BrowserRefused('the browser serves the sessions of a task or a chat that Even Keel started: this address names neither')
-}
-
-/** The caller of `ownerOf`, for a line of the log. */
-const callerOfOwner = (project: string, owner: string): Caller => ({ project, task: owner.slice(owner.indexOf(':') + 1) })
-
-function gateOwner(caller: Caller, owner: string, name: string): TabOwner {
-  return { project: caller.project, ...(owner.startsWith('task:') ? { task: caller.task!, chat: null } : { task: null, chat: caller.chat! }), name }
-}
-
-function tabsOf(browser: Running, owner: string): OwnerTabs {
-  let tabs = browser.tabs.get(owner)
-  if (tabs === undefined) browser.tabs.set(owner, (tabs = new OwnerTabs()))
-  return tabs
-}
-
-/** The name of the open tab that shows the page file served at `address`. */
-function tabShowing(tabs: OwnerTabs, address: string): string | undefined {
-  return [...tabs].find(([, tab]) => !tab.closed && tab.page.url().replace(/[?#].*$/s, '') === address)?.[0]
-}
-
-/** A free name of a tab for a file: its own without the extension. */
-function nameFor(path: string, tabs: Map<string, Tab>): string {
-  return freeName(basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page', tabs)
-}
-
-function freeName(name: string, tabs: Map<string, Tab>): string {
-  let free = name
-  for (let number = 2; tabs.has(free); number++) free = `${name}-${number}`
-  return free
-}
-
-const shutKey = (project: string, owner: string, name: string): string => `${project}/${owner}/${name}`
-
-function missing(name: string, tabs: OwnerTabs | undefined, shut: boolean): BrowserRefused {
-  const others = tabs === undefined || tabs.size === 0 ? 'none is open' : `open: ${[...tabs.keys()].join(', ')}`
-  if (shut) return new BrowserRefused(`the person closed tab ${name} (${others}): go on without it, or open its address again with tab_open if the work needs it`)
-  return new BrowserRefused(`there is no tab ${name} (${others}): open an address in it with tab_open. A tab closes after ${IDLE_MS / 60_000} minutes without a call; sign-ins are kept`)
-}
-
-function readTheme(file: string): boolean | undefined {
-  try {
-    const found = readFileSync(file, 'utf8')
-    return found === 'dark' || found === 'light' ? found === 'dark' : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function readCookies(file: string): Cookies {
-  try {
-    const found = JSON.parse(readFileSync(file, 'utf8')) as unknown
-    return Array.isArray(found) ? (found as Cookies) : []
-  } catch {
-    return []
   }
 }
