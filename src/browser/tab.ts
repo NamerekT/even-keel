@@ -177,7 +177,7 @@ export class Tab {
     this.drive = new Drive(guard)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
     this.world = ownWorld(page)
-    this.places = new Places({ page: placePage(page, this.world), hidden,collect: () => this.collect(), shot: (clip) => this.part(clip) })
+    this.places = new Places({ page: placePage(page, this.world), hidden, collect: () =>this.collect(), shot: (clip) => this.part(clip) })
     page.on('close', () => this.drive.close())
     page.on('crash', () => {
       this.broken = true
