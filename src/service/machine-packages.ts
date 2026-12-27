@@ -77,6 +77,8 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     fileAddress: (caller, file) => browsers.fileAddress(caller, file),
     personFile: (caller, file) => browsers.personAddress(caller, file),
     has: (caller, name) => browsers.has(caller, name),
+    lost: (caller, name) => browsers.lost(caller, name),
+    inApp: (caller, names) => browsers.forget(caller, names),
     unshown: (caller, files) => browsers.unshown(caller, files),
     log: (line) => console.log(line),
   })

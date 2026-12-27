@@ -21,6 +21,9 @@ describe('BrowserRoad', () => {
   let answers: Array<AppAnswer | undefined>
   let busy: Promise<void>
   let logged: string[]
+  /** The tabs a restart closed, and the names told to stand in the app. */
+  let closed: Set<string>
+  let moved: string[]
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'even-keel-road-'))
@@ -31,6 +34,8 @@ describe('BrowserRoad', () => {
     answers = []
     busy = Promise.resolve()
     logged = []
+    closed = new Set()
+    moved = []
     road = new BrowserRoad({
       local: {
         handle: async (message) => {
@@ -60,6 +65,8 @@ describe('BrowserRoad', () => {
       fileAddress: async (_, file) => `http://127.0.0.1:4000/x/${file}`,
       personFile: async (_, file) => `http://a.localhost:4000/${file}`,
       has: async (_, name) => here.has(name),
+      lost: async (_, name) => closed.has(name),
+      inApp: (_, names) => void moved.push(...names),
       unshown: async (_, files) => files.filter((file) => !here.has(file)).map((file) => ({ path: `/work/${file}`, file, address: `http://token.localhost:4000/${file}` })),
       log: (line) => logged.push(line),
     })
@@ -73,6 +80,17 @@ describe('BrowserRoad', () => {
     await road.handle(call('tab_open', { url: 'http://a.test', tab }), SCOPE)
     asked.length = 0
   }
+
+  it('keeps to this machine with a tab a restart closed, and lets go of one that stands in the app (BTN-2592)', async () => {
+    closed.add('main')
+    expect(await said(call('tab_look', {}))).toBe('here: tab_look main')
+    expect(await said(call('tab_open', { url: 'http://a.test' }))).toBe('here: tab_open main')
+    expect(asked).toEqual([])
+
+    answers.push(inApp('the page', ['two']))
+    await road.handle(call('tab_open', { url: 'http://a.test', tab: 'two', where: 'app' }), SCOPE)
+    expect(moved).toEqual(['two'])
+  })
 
   it('opens a new tab where the hub says and names the place', async () => {
     answers.push(inApp('the page'))

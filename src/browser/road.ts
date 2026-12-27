@@ -59,6 +59,10 @@ export interface BrowserRoadDeps {
   personFile(caller: Caller, file: string): Promise<string>
   /** Whether this machine's browser has the tab. */
   has(caller: Caller, name: string): Promise<boolean>
+  /** Whether a restart or a crash closed the tab in this machine's browser, and nobody has opened it again (BTN-2592). */
+  lost(caller: Caller, name: string): Promise<boolean>
+  /** The names stand in the app: this machine keeps nothing of them to open again. */
+  inApp(caller: Caller, names: readonly string[]): void
   /** Of `files`, the page files of the session's folder that no tab of this machine's browser shows. */
   unshown(caller: Caller, files: readonly string[]): Promise<Array<UnshownPage & { address: string }>>
   log(line: string): void
@@ -119,7 +123,7 @@ export class BrowserRoad {
     const { app, taken } = into
     const names = [...(this.there.get(callerKey(caller)) ?? []), ...taken]
     let free = name === '' ? NEW : name
-    for (let number = 2; name === '' && (names.includes(free) || (await this.deps.has(caller, free))); number++) free = `${NEW}-${number}`
+    for (let number = 2; name === '' && (names.includes(free) || (await this.here(caller, free))); number++) free = `${NEW}-${number}`
     const answer = await this.deps.app({ app, scope: scopeOf(caller), name: free, left: { url: address ?? '', cookies: [], storage: {} }, lasts: true })
     if (answer === undefined) this.deps.log(tabLine(caller, free, 'not in the app: the hub does not answer'))
     if (answer?.at !== 'app') {
@@ -176,7 +180,7 @@ export class BrowserRoad {
       }
       if (there?.has(tab) !== true) {
         // The person may have opened it in the app, or a page there, with no word of it here yet.
-        const answer = (await this.deps.has(caller, tab)) ? undefined : await this.beyond(message, scope, caller, args)
+        const answer = (await this.here(caller, tab)) ? undefined : await this.beyond(message, scope, caller, args)
         if (answer !== undefined) return answer
         const reply = await this.deps.local.handle(message, scope)
         return this.untold.delete(tabKey(caller, tab)) && reply !== null ? prefixed(reply, MOVED) : reply
@@ -197,7 +201,7 @@ export class BrowserRoad {
     if (where !== undefined && where !== '' && where !== 'app' && where !== 'machine') throw new BrowserRefused('where is app or machine')
     const plain = withArguments(message, args)
     const there = this.there.get(callerKey(caller))?.has(tab) === true
-    const here = !there && (await this.deps.has(caller, tab))
+    const here = !there && (await this.here(caller, tab))
     if (where === 'machine') {
       if (there) {
         await this.known({ ...message, params: { name: 'tab_close', arguments: { tab } } }, scope, caller, { tab })
@@ -262,6 +266,12 @@ export class BrowserRoad {
   private keep(caller: Caller, tabs: readonly string[]): void {
     if (tabs.length === 0) this.there.delete(callerKey(caller))
     else this.there.set(callerKey(caller), new Set(tabs))
+    this.deps.inApp(caller, tabs)
+  }
+
+  /** The tab is this machine's: open in its browser, or waiting to be opened there again. */
+  private async here(caller: Caller, name: string): Promise<boolean> {
+    return (await this.deps.has(caller, name)) || this.deps.lost(caller, name)
   }
 
   private forget(caller: Caller, tab: string): void {

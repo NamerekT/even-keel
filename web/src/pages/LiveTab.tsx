@@ -194,7 +194,11 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       onFiles: setFiles,
       onPage: setPage,
       onPlace: (picked, jpeg) => placed.current(picked, jpeg),
-      onState: setAt,
+      onState: (next) => {
+        // The picture it had is of a browser that is gone: the next one is waited for anew.
+        if (next.at === 'restarting') setSeen(false)
+        setAt(next)
+      },
     }
     // A site that closes its window closes the tab, as in any browser.
     const onState = (state: TabWatchState) => (leaves && state.at === 'over' && state.notice.code === 'browser.tabClosed' ? shut.current() : setAt(state))
@@ -324,6 +328,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   let status: TabStatus = seen ? { is: 'ready' } : { is: 'loading', goesOn }
   if ((opening && !waitsForEngine) || moving) status = { is: 'loading' }
   else if (over !== null) status = statusOf(over)
+  else if (at.at === 'restarting') status = { is: 'loading', label: words.restarting }
 
   function statusOf(why: Notice): TabStatus {
     if (why.code === 'browser.noEngine') {

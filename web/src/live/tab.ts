@@ -16,12 +16,20 @@ const LIVE_POLL_MS = 100
 /** So many losses of the video in so short a time: this browser does not decode it, and gets pictures. */
 const MOST_LOSSES = 3
 const LOSSES_MS = 30_000
+/** A restart of Even Keel on the tab's machine is waited out this long, asked this often (BTN-2592). */
+const RESTART_MS = 180_000
+const RESTART_RETRY_MS = 3_000
+/** What is answered while the machine, or the hub, is on its way back. */
+const COMING_BACK = new Set(['browser.restarting', 'browser.channelLost', 'request.noAnswer', 'browser.machineOffline', 'browser.machineOld', 'browser.noSession'])
+/** After a stream that broke without a word (a killed service), these say the other end was restarted. */
+const RESTARTED = new Set(['browser.machineOffline', 'browser.noSession'])
 
 /**
- * `lost` — it broke off and connects again by itself; `hidden` — nobody looks, the stream is closed; `over` — only
- * `retry` goes on. `app` — the tab stands in the person's desktop app elsewhere (BTN-2435).
+ * `lost` — it broke off and connects again by itself; `restarting` — so does it while Even Keel on the tab's machine
+ * restarts; `hidden` — nobody looks, the stream is closed; `over` — only `retry` goes on. `app` — the tab stands in the
+ * person's desktop app elsewhere (BTN-2435).
  */
-export type TabWatchState = { at: 'opening' | 'lost' | 'hidden' } | { at: 'live'; app?: true } | { at: 'over'; notice: Notice }
+export type TabWatchState = { at: 'opening' | 'lost' | 'restarting' | 'hidden' } | { at: 'live'; app?: true } | { at: 'over'; notice: Notice }
 
 /** The next part of the page's mirror (BTN-2369, `docs/browser/mirror.md`). */
 export interface TabMirror {
@@ -101,6 +109,8 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
   let silence: ReturnType<typeof setTimeout> | undefined
   let closed = false
   let noVideo = false
+  /** Set while a restart is waited out, until the tab is live or given up. */
+  let restartUntil: number | undefined
 
   const tell = (next: TabWatchState) => {
     if (closed || (state?.at === next.at && next.at !== 'over')) return
@@ -114,16 +124,25 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
     line = undefined
     dropped?.stop.abort()
   }
+  const waitsOut = () => restartUntil !== undefined && Date.now() < restartUntil
+  const again = (at: 'lost' | 'restarting', ms: number) => {
+    drop()
+    tell({ at })
+    timer = setTimeout(open, ms)
+  }
   const lose = (from: Line) => {
     if (from !== line) return
-    drop()
-    tell({ at: 'lost' })
-    timer = setTimeout(open, retryMs)
+    if (waitsOut()) return again('restarting', RESTART_RETRY_MS)
+    restartUntil = undefined
+    again('lost', retryMs)
     retryMs = Math.min(retryMs * 2, MAX_RETRY_MS)
   }
   const fail = (from: Line, why: Notice) => {
     if (from !== line) return
+    if (why.code === 'browser.restarting' || (state?.at === 'lost' && RESTARTED.has(why.code))) restartUntil ??= Date.now() + RESTART_MS
+    if (waitsOut() && COMING_BACK.has(why.code)) return again('restarting', RESTART_RETRY_MS)
     if (why.code === 'browser.channelLost' || why.code === 'request.noAnswer') return lose(from)
+    restartUntil = undefined
     drop()
     tell({ at: 'over', notice: why })
   }
@@ -224,6 +243,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
       from.id = head.watch
       from.assets = head.assets ?? ''
       retryMs = FIRST_RETRY_MS
+      restartUntil = undefined
       if (size !== undefined) from.queue.push(size)
       if (marks !== undefined) from.queue.push(marks)
       tell({ at: 'live', ...(head.app === true && { app: true as const }) })
@@ -274,7 +294,8 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
     if (closed) return
     if (document.visibilityState === 'hidden') return tell({ at: 'hidden' })
     line = { stop: new AbortController(), id: undefined, assets: '', queue: [], posting: false, shown: 0, confirmed: 0, confirming: false, losses: [], dark: themed }
-    if (state?.at !== 'lost') tell({ at: 'opening' })
+    if (restartUntil !== undefined) tell({ at: 'restarting' })
+    else if (state?.at !== 'lost') tell({ at: 'opening' })
     heard(line)
     void run(line)
   }
@@ -315,6 +336,7 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
     retry: () => {
       if (closed || state?.at === 'live') return
       retryMs = FIRST_RETRY_MS
+      restartUntil = undefined
       open()
     },
     close: () => {

@@ -75,6 +75,8 @@ export const liveTabEn = {
   },
   closed: 'This tab is closed.',
   crashed: 'The page in this tab crashed.',
+  /** In place of the picture while the tab's machine comes back from a restart (BTN-2592). */
+  restarting: 'Even Keel on this computer is restarting…',
   openAgain: 'Open again',
   /** A closed tab with no address and no file left to open (BTN-2566). */
   askSession: 'Ask the session to open the page again.',

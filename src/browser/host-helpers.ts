@@ -34,13 +34,13 @@ export function tabShowing(tabs: OwnerTabs, address: string): string | undefined
 }
 
 /** A free name of a tab for a file: its own without the extension. */
-export function nameFor(path: string, tabs: Map<string, Tab>): string {
-  return freeName(basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page', tabs)
+export function nameFor(path: string, taken: { has(name: string): boolean }): string {
+  return freeName(basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page', taken)
 }
 
-export function freeName(name: string, tabs: Map<string, Tab>): string {
+export function freeName(name: string, taken: { has(name: string): boolean }): string {
   let free = name
-  for (let number = 2; tabs.has(free); number++) free = `${name}-${number}`
+  for (let number = 2; taken.has(free); number++) free = `${name}-${number}`
   return free
 }
 

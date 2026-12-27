@@ -741,6 +741,20 @@ describe('the live tab (BTN-2221)', () => {
     expect(host.textContent).toContain('the machine cannot reach cdn.playwright.dev')
   })
 
+  it('says Even Keel is restarting in place of the picture, until a new one comes (BTN-2592)', async () => {
+    const said = 'Even Keel on this computer is restarting…'
+    await show()
+    await live()
+    await does(() => last().options.onState({ at: 'restarting' }))
+    expect(host.textContent).toContain(said)
+    expect(button('Open again')).toBeUndefined()
+    await does(() => last().options.onState({ at: 'live' }))
+    expect(host.textContent).not.toContain('This tab is closed.')
+    await live()
+    expect(host.textContent).not.toContain(said)
+    expect(find('canvas')).not.toBeNull()
+  })
+
   it('tries again when its machine is away', async () => {
     await show()
     await over(notice('browser.machineOffline', { name: 'laptop' }))
