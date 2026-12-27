@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { AccountEntry, AccountLogin, AccountView } from '../../../src/account/model.js'
-import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, intoFolder, onToken, placeOf, sameChoices,signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
+import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, intoFolder, onToken, placeOf, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace, type AddAt, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
 import { defaultPlace, type MachineAddChoice } from '../machineAdd.js'
 import { machineLogin } from '../machineSignIn.js'
 import { MachineAgents, PlacePick, type Place } from './AddAccountPlace.js'
