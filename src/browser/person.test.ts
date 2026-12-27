@@ -23,7 +23,7 @@ const type = (text: string): TabInput[] =>
   [...text].flatMap((key): TabInput[] => [{ kind: 'key', type: 'down', key, code: '', keyCode: 0, text: key }, { kind: 'key', type: 'up', key, code: '', keyCode: 0 }])
 const [ADD, NAME, PASSWORD, TELL, WORDS] = [press(60, 35), press(160, 70), press(160, 110), press(60, 155), press(60, 235)]
 
-describe.skipIf(engine === undefined)('the person in a tab', () => {
+describe.skipIf(engine === undefined)('the person in a tab', { timeout: 30_000 }, () => {
   let local: Site
   let dir: string
   let browsers: Browsers

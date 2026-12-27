@@ -9,12 +9,24 @@ import { excludedEndToEnd, includedTests, isolatedFiles, needsBrowser, needsIsol
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
 
 describe('the test files', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const files = globSync(['{src,web/src,tally/src,plugins,scripts,deploy,test}/**/*.{test,fixture}.{ts,mjs}'], { cwd: root, exclude: ['**/node_modules/**'] })
+  const read = (path: string) => readFileSync(join(root, path), 'utf8')
+
   it("measure their own thread's CPU time, not that of the process, which counts the threads beside it", () => {
-    const root = fileURLToPath(new URL('..', import.meta.url))
-    const files = globSync(['{src,web/src,tally/src,plugins,scripts,deploy,test}/**/*.{test,fixture}.{ts,mjs}'], { cwd: root, exclude: ['**/node_modules/**'] })
     expect(files.length).toBeGreaterThan(1000)
-    const wrong = files.filter((path) => /\bprocess\.cpuUsage\(/.test(readFileSync(join(root, path), 'utf8')))
+    const wrong = files.filter((path) => /\bprocess\.cpuUsage\(/.test(read(path)))
     expect(wrong, 'Use process.threadCpuUsage() (docs/tests.md, "Time, processes, git and the database").').toEqual([])
+  })
+
+  it('give every block that drives a real browser a time limit of its own', () => {
+    const browser = files.filter((path) => path.includes('.test.') && needsBrowser(read(path)))
+    expect(browser.length).toBeGreaterThan(20)
+    const wrong = browser.filter((path) => {
+      const blocks = read(path).split('\n').filter((line) => line.includes('.skipIf(engine === undefined)'))
+      return blocks.length === 0 || !blocks.every((line) => line.includes('timeout:'))
+    })
+    expect(wrong, 'Set { timeout: 30_000 } on the describe.skipIf(engine === undefined) line (docs/tests.md, "Time, processes, git and the database").').toEqual([])
   })
 })
 

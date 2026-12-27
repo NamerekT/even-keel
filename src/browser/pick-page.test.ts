@@ -21,7 +21,7 @@ const LIST = `<style>body{margin:0}ul{position:absolute;margin:0;padding:0;list-
 <button id="add" ${at(200)}>Add to cart</button><p ${at(240)}>A line that stays</p>
 <div id="log" ${at(300)}><span>12:00:00 started</span></div>`
 
-describe.skipIf(engine === undefined)('a mark whose content is drawn anew', () => {
+describe.skipIf(engine === undefined)('a mark whose content is drawn anew', { timeout: 30_000 }, () => {
   let local: Site
   let browser: Browser
   let page: Page

@@ -118,7 +118,7 @@ describe("shots of a rule", () => {
   }, 20_000);
 });
 
-describe("the hook with rules", () => {
+describe("the hook with rules", { timeout: 30_000 }, () => {
   const answers = new Map();
   const sessions = [];
   let server;

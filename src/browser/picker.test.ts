@@ -28,7 +28,7 @@ const key = (name: string, code: string, keyCode: number, text?: string): TabInp
 ]
 const [COLOUR, DAY, TINT, ASIDE] = [press(100, 35), press(208, 75), press(100, 115), press(600, 500)]
 
-describe.skipIf(engine === undefined)('a list the browser opens outside the picture (BTN-2316)', () => {
+describe.skipIf(engine === undefined)('a list the browser opens outside the picture (BTN-2316)', { timeout: 30_000 }, () => {
   let local: Site
   let other: Site
   let dir: string
@@ -150,7 +150,7 @@ describe.skipIf(engine === undefined)('a list the browser opens outside the pict
 })
 
 /** On macOS the list is a menu of the system: a key sent to the tab goes to the page, and the list stays open. */
-describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', () => {
+describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', { timeout: 30_000 }, () => {
   // A page that forbids inline styles takes no style attribute back as text.
   const PAGE = `<meta http-equiv="Content-Security-Policy" content="style-src 'none'"><select id="colour" aria-label="Colour"><option>White<option>Black</select>
 <script>colour.style.margin='20px';window.said=[];for(const type of ['keydown','blur','focus','input','change'])colour.addEventListener(type,()=>said.push(type))</script>`
@@ -198,7 +198,7 @@ describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', () => 
 })
 
 /** The browser neither draws such a list in a headless page nor calls its field `:open`. */
-describe.skipIf(engine === undefined)('the suggestions of a field (BTN-2317)', () => {
+describe.skipIf(engine === undefined)('the suggestions of a field (BTN-2317)', { timeout: 30_000 }, () => {
   const CITIES = `<style>body{margin:0;height:3000px}body>*{margin:0;position:absolute;left:20px;width:200px;height:30px;box-sizing:border-box}</style>
 <input id="city" aria-label="City" list="cities" style="top:20px"><datalist id="cities"><option value="Berlin" label="Germany"><option value="Bern">Switzerland</option><option>Paris<option value="Bern"><option value=""><option value="Oslo" disabled></datalist>
 <input id="plain" aria-label="Plain" style="top:60px"><input id="late" aria-label="Late" list="found" style="top:100px"><datalist id="found"></datalist>

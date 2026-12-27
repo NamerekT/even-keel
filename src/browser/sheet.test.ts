@@ -40,7 +40,7 @@ describe('sheetsOf', () => {
 
 const engine = testEngine()
 
-describe.skipIf(engine === undefined)('drawSheets', () => {
+describe.skipIf(engine === undefined)('drawSheets', { timeout: 30_000 }, () => {
   let browser: Browser
   beforeAll(async () => void (browser = await launchEngine(engine!)))
   afterAll(() => browser?.close())

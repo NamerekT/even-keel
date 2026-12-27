@@ -52,7 +52,7 @@ describe('addressOf', () => {
   })
 })
 
-describe.skipIf(engine === undefined)('Tab', () => {
+describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
   let browser: Browser
   let context: BrowserContext
   let local: Site
