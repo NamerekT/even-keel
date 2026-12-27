@@ -399,7 +399,7 @@ export const PLACED = `
     const [x, y] = [at(anchor.left, 'x'), at(anchor.top, 'y')]
     return { x, y, width: at(anchor.right, 'right') - x, height: at(anchor.bottom, 'bottom') - y }
   }
-  const shown = (element) => element.checkVisibility({ visibilityProperty: true })
+  const visible = (element) => element.checkVisibility({ visibilityProperty: true })
   const placed = (mark) => {
     const { id, anchor } = mark
     const here = addressOf() === anchor.url
@@ -412,13 +412,13 @@ export const PLACED = `
     })
     if (found.includes(null)) {
       const block = here ? standIn(mark, held, found) : null
-      if (!block || !shown(block.element)) return null
+      if (!block || !visible(block.element)) return null
       // What a block cuts off its content it cuts off the place too.
       const cuts = block.element !== block.element.ownerDocument.body && block.element !== block.element.ownerDocument.documentElement && getComputedStyle(block.element).overflow !== 'visible'
       const window_ = windowOf(block.element)
       return { box: block.box, seen: cross(block.box, cuts ? cross(window_, boxOf(block.element)) : window_), node: block.element, stands: true }
     }
-    if (!found.every(shown)) return null
+    if (!found.every(visible)) return null
     const box = spanOf(anchor, found)
     if (box.width <= 0 || box.height <= 0) return null
     // The box as it is now goes into the blocks, for when the nodes are drawn anew.
