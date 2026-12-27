@@ -17,7 +17,8 @@ import { BangIcon, CheckIcon } from '../ui/icons.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { Tipped } from '../ui/Tipped.js'
 import { MachineTokenDialog, type MachineTokenTarget } from './MachineTokenDialog.js'
-import { SignIn } from './MachineAccounts.js'
+import { GapSignIn } from './MachineAccounts.js'
+import { useSignInWay } from './SignInWay.js'
 
 const agentName = (agent: string): string => t.account.agents[agent as keyof typeof t.account.agents] ?? agent
 
@@ -75,6 +76,7 @@ interface MachineJoinedProps {
  */
 export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
   const { send, sending, failure } = useCommand()
+  const { signIn: signInWay, asking } = useSignInWay()
   const [chosen, setChosen] = useState<Set<string>>(() => new Set())
   const [picks, setPicks] = useState<Record<string, FolderPick>>({})
   const hubAgents = [...new Set(state.account.accounts.map((entry) => entry.agent))]
@@ -218,7 +220,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
                   ) : gap.global !== undefined ? (
                     <span className="add-machine__actions">
                       <span className="add-machine__muted">{t.machinePanel.view.notAdded}</span>
-                      <SignIn name={machine.name} online={signIn.online} busy={busy} noCli={null} global onClick={() => void send(...gapCommand(entry.agent, gap))} />
+                      <GapSignIn agent={entry.agent} gap={gap} busy={busy} noCli={null} send={send} />
                     </span>
                   ) : signIn.online ? (
                     <span className="add-machine__actions">
@@ -238,7 +240,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
                         type="button"
                         className="button button--small"
                         disabled={busy}
-                        onClick={() => void send('machines/login', { machine: machine.id, agent: entry.agent, ...(gap.account !== undefined && { account: gap.account }) })}
+                        onClick={() => signInWay(entry.agent, gap.method, (method) => void send(...gapCommand(entry.agent, { ...gap, ...(method !== undefined && { method }) })))}
                       >
                         {t.machines.signIn}
                       </button>
@@ -274,6 +276,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
         </button>
       </footer>
       {token !== null && <MachineTokenDialog target={token} onClose={() => setToken(null)} />}
+      {asking}
       {job !== undefined && (
         <JobWindow
           job={job}

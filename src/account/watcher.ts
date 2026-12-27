@@ -180,7 +180,7 @@ export class AccountWatcher {
 
   private build(): AccountView {
     const now = this.options.now()
-    const accounts = this.known.map(({ home, status, error, keyHeld, heldKey, openRouter, cloud, longToken, remote }): AccountEntry => {
+    const accounts = this.known.map(({ home, status, error, keyHeld, heldKey, openRouter, cloud, longToken, remote, signInMethod }): AccountEntry => {
       const times = this.options.homes.times(home)
       const transport = this.options.transportOf(home, paysPerToken(status))
       const seen = this.options.signedInAs?.(home.key)
@@ -212,6 +212,7 @@ export class AccountWatcher {
         ...(heldKey !== null && { heldKey }),
         ...(longToken !== null && { longToken }),
         ...(cloud !== null && { cloud }),
+        ...(signInMethod !== undefined && { signInMethod }),
         ...(remote === false && longToken === null && fullSignIn(home, status) && { remoteOff: true }),
         ...(this.checkedModels.has(home.key) && { checkedModel: this.checkedModels.get(home.key) ?? null }),
         ...(transport !== null && { transport }),
@@ -649,17 +650,24 @@ export class AccountWatcher {
     return changed
   }
 
-  renew(key: string): void {
+  /**
+   * A sign-in again in the account's folder. `method` — the way to take, else the folder's own (BTN-2601); refused when
+   * the agent has several and neither names one. Through the link a left-out argument is null.
+   */
+  renew(key: string, method?: string | null): void {
     this.signIn.requireIdle()
     const home = this.options.homes.find(key)
     if (home === undefined) throw fail('account.unknown', { key })
+    const ways = (SIGN_INS[home.agent] ?? []).filter((each) => each !== NO_SIGN_IN)
+    const way = ways.length === 0 ? undefined : (method ?? this.options.agentOf(home).signInMethod?.(home))
+    if (ways.length > 0 && (way === undefined || !ways.includes(way))) throw fail('login.method', { method: way ?? '', known: ways })
     const status = this.known.find((entry) => entry.home.key === key)?.status ?? null
     const target = { key, needsLogin: this.needsLogin(key), status }
     const blocked = key === this.options.active() ? renewBlock({ active: key, accounts: [target], loginBlock: this.options.loginBlock() }, key) : null
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
     const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
     const own = identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) }
-    this.signIn.begin(home, false, undefined, own, this.options.homes.renewal(home, this.options.now()))
+    this.signIn.begin(home, false, way, own, this.options.homes.renewal(home, this.options.now()))
   }
 
   switchTo(key: string): void {
@@ -818,7 +826,8 @@ export class AccountWatcher {
     const consoleKind = home.agent === OPENCODE ? (consoleKey(readAuth(home.dir))?.provider ?? null) : null
     const heldKey = apiKey === null ? null : heldKeyOf(home.agent, apiKey, consoleKind, this.options.keySalt?.())
     const remote = home.agent === CLAUDE ? this.options.homes.remoteOn(home) : null
-    const facts = { home, keyHeld, heldKey, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote }
+    const signInMethod = this.options.agentOf(home)?.signInMethod?.(home)
+    const facts = { home, keyHeld, heldKey, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote, ...(signInMethod !== undefined && { signInMethod }) }
     if (!(await this.options.online(home))) return { ...facts, status: before?.status ?? null, error: before?.error ?? null }
     try {
       const status = withIdentity(await this.options.agentOf(home).authStatus(home), home.key)

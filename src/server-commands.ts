@@ -123,7 +123,7 @@ export const COMMANDS: Record<string, Command> = {
   'session/answer': ({ sessions }, body) => sessions.answer(answerOf(body)),
   'session/mail/dismiss': ({ sessions }, body) => sessions.dismissMail(textOf(body.sessionId, 'sessionId')),
   'session/command/stop': ({ sessions }, body) => sessions.stopCommand(textOf(body.sessionId, 'sessionId'), textOf(body.tool, 'tool'), textOf(body.title, 'title')),
-  'session/signin': ({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId')),
+  'session/signin': ({ sessions }, body) => sessions.signIn(textOf(body.sessionId, 'sessionId'), ...(body.method === undefined ? [] : [textOf(body.method, 'method')])),
   'session/signin/cancel': ({ sessions }, body) => sessions.cancelSignIn(textOf(body.sessionId, 'sessionId')),
   'project/settings': ({ settings }, body) => settings.save(projectOf(body), projectFormOf(body), projectFormOf(baseOf(body))),
   'project/add': ({ settings }, body) => settings.add(draftOf(body)),
@@ -305,7 +305,7 @@ export const COMMANDS: Record<string, Command> = {
     sessions.secretReplaced(key)
   },
   'account/management-key': ({ account }, body) => account.setManagementKey(accountOf(body), body.key === null ? null : textOf(body.key, 'key')),
-  'account/renew': ({ account }, body) => account.renew(accountOf(body)),
+  'account/renew': ({ account }, body) => account.renew(accountOf(body), ...(body.method === undefined ? [] : [textOf(body.method, 'method')])),
   'account/switch': ({ account }, body) => account.switchTo(accountOf(body)),
   'account/app': ({ account }, body) => account.switchApp(appOf(body), accountOf(body)),
   'account/remove': ({ account }, body) => account.remove(accountOf(body)),

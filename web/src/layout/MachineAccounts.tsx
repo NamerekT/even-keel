@@ -6,7 +6,9 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { machineAccountsEmpty } from '../machineAdd.js'
 import { launchLevelsOn, machineAccountView, machineLevels, machineUses } from '../machineAccountView.js'
-import { gapCommand, machineLogin } from '../machineSignIn.js'
+import { gapCommand, machineLogin, type MachineGap } from '../machineSignIn.js'
+import type { Send } from './accountParts.js'
+import { useSignInWay } from './SignInWay.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AccountBlock } from './AccountBlock.js'
 import { agentLabel } from '../accountName.js'
@@ -84,13 +86,27 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
     switchOff: machineSwitchOff(accounts, card),
     signIn: (away) => {
       if (away.global === undefined && away.why === 'out' && away.account !== undefined) {
-        return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} busy={busy}
+        return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} {...(away.method !== undefined && { method: away.method })} busy={busy}
           noCli={away.noCli ? agentLabel(away.agent) : null} send={send} />
       }
-      const [name, body] = gapCommand(away.agent, { machine: card.id, name: card.name, online, noCli: away.noCli, ...(away.account !== undefined && { account: away.account }), ...(away.global !== undefined && { global: away.global }) })
-      return <SignIn name={card.name} online={online} busy={busy} noCli={away.noCli ? agentLabel(away.agent) : null} global={away.global !== undefined} onClick={() => void send(name, body)} />
+      const gap = { machine: card.id, name: card.name, online, noCli: away.noCli, ...(away.account !== undefined && { account: away.account }), ...(away.method !== undefined && { method: away.method }), ...(away.global !== undefined && { global: away.global }) }
+      return <GapSignIn agent={away.agent} gap={gap} busy={busy} noCli={away.noCli ? agentLabel(away.agent) : null} send={send} />
     },
   }
+}
+
+/** A hub account's "Sign in" or "Use it" on a machine it is not on, asking the way first where nothing tells it (BTN-2601). */
+export function GapSignIn({ agent, gap, busy, noCli, send }: { agent: string; gap: MachineGap; busy: boolean; noCli: string | null; send: Send }) {
+  const { signIn, asking } = useSignInWay()
+  const press = () => {
+    const go = (method?: string) => void send(...gapCommand(agent, { ...gap, ...(method !== undefined && { method }) }))
+    if (gap.global !== undefined) go()
+    else signIn(agent, gap.method, go)
+  }
+  return <>
+    <SignIn name={gap.name} online={gap.online} busy={busy} noCli={noCli} global={gap.global !== undefined} onClick={press} />
+    {asking}
+  </>
 }
 
 /**

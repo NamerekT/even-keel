@@ -137,7 +137,8 @@ export interface AccountControl {
   readApiKey(account: string): Promise<string>
   /** An OpenRouter account's management key for its balance, checked first; null removes it (BTN-868). */
   setManagementKey(account: string, key: string | null): Promise<void>
-  renew(account: string): Done
+  /** A sign-in again in the folder; `method` — the way, else the folder's own (BTN-2601). */
+  renew(account: string, method?: string): Done
   switchTo(account: string): Done
   switchApp(app: string, account: string): Promise<void>
   remove(account: string): Promise<void>
@@ -207,7 +208,7 @@ export interface SessionControl {
   /** The chat's "Stop the command" (BTN-2129): the shell command of call `tool` ends, the session goes on. `title` — as the page shows it. */
   stopCommand(sessionId: string, tool: string, title: string): Promise<void>
   /** The sign-in card's "Sign in" (BTN-2024): a sign-in into the session's folder, then its continue. */
-  signIn(sessionId: string): Promise<void>
+  signIn(sessionId: string, method?: string): Promise<void>
   /** The sign-in card's "Don't continue": the session is left as it is. */
   cancelSignIn(sessionId: string): void
   /** A new token or key went into the hub's account folder: the cards waiting for it go on (BTN-2600). */

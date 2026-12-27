@@ -76,6 +76,8 @@ OpenCode accounts are folders of their own too: signed in with ChatGPT (a link a
 
 **GitHub Copilot through OpenCode** needs a paid Copilot plan. Choose **Add account** → **OpenCode** → **GitHub Copilot** and sign in with GitHub (a link and a one-time code). Copilot Free gives only the automatic model, while OpenCode asks for models by name, so an account on Free shows a note and the chain pauses with a link to the session settings: upgrade the plan, or choose another **Account** and change the run on the task's card, before resuming. OpenCode lists every Copilot model, also those your plan lacks: a session on such a model stops with GitHub's reason. The account shares its monthly allowance with the [Copilot](#github-copilot) accounts of the same GitHub user, and the page shows it as one.
 
+**Signing in again** on OpenCode goes the way the folder was signed in before, ChatGPT or GitHub Copilot; when the folder holds both or neither, the page asks which. When ChatGPT revokes the sign-in (after a change of plan, for example), the account's row says so and offers **Sign in**.
+
 An OpenRouter key, its balance and the Go windows have [not been checked live yet](../unverified/opencode.md).
 
 ### GitHub Copilot

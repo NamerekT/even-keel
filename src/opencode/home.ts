@@ -131,6 +131,16 @@ export function copilotTokenOf(auth: string | undefined): string | null {
 }
 
 /**
+ * The way of `SIGN_INS` the folder signed in by (BTN-2601): ChatGPT's or GitHub Copilot's; `undefined` — neither or
+ * both, so a sign-in again has to be told which.
+ */
+export function signInMethod(auth: string | undefined): string | undefined {
+  const held = credentials(auth)
+  const methods = [['openai', 'chatgpt'], ['github-copilot', 'copilot']].flatMap(([provider, method]) => (held[provider!]?.type === 'oauth' ? [method!] : []))
+  return methods.length === 1 ? methods[0] : undefined
+}
+
+/**
  * The account as `auth.json` has it. A folder with no credential still runs OpenCode's free models, so it counts as
  * signed in, with the method `none`. The providers stay in `subscriptionType`; ChatGPT's profile is read separately.
  */

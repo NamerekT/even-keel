@@ -211,7 +211,7 @@ export function cliShown(held: { agent: string; account: CliSignIn } | null, che
 
 /** The command that starts a failed sign-in again: the same way for a new account, the renewal for an existing one. */
 export function retryBody(login: AccountLogin): [string, Record<string, unknown>] {
-  if (login.target !== null) return ['account/renew', { account: login.target }]
+  if (login.target !== null) return ['account/renew', { account: login.target, ...(login.method !== undefined && { method: login.method }) }]
   return ['account/add', { agent: login.agent, ...(login.method !== undefined && { method: login.method }) }]
 }
 

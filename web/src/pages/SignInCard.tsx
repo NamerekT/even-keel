@@ -5,6 +5,7 @@ import type { SignInCard as Card } from '../../../src/sessions/signins.js'
 import { agentLabel, folderAccount } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
 import { ReplaceKeyDialog } from '../layout/ReplaceKeyDialog.js'
+import { useSignInWay } from '../layout/SignInWay.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { severalMachines } from '../machineView.js'
@@ -54,11 +55,20 @@ export function SignInCard({ card, onOther, otherTip }: Props) {
     : card.phase === 'restarted' ? [text.restartedTitle, text.restartedText]
     : [text.failedTitle, text.failedText]
   // A folder on a token or a key gets no browser sign-in: the press arms the wait, then asks the new one.
-  const signIn = async () => {
-    if ((await send('session/signin', { sessionId: card.sessionId })) && secret !== null) setReplacing(true)
+  const start = async (method?: string) => {
+    if ((await send('session/signin', { sessionId: card.sessionId, ...(method !== undefined && { method }) })) && secret !== null) setReplacing(true)
+  }
+  const { signIn, asking } = useSignInWay()
+  // The folder's own way, as its accounts panel tells it: the chain reads it itself unless there is none to read.
+  const told = card.machine === undefined
+    ? state?.account?.accounts.find((each) => each.key === card.account)?.signInMethod
+    : state?.machineSignIns?.find((each) => each.machine === card.machine)?.accounts.find((each) => each.key === card.account)?.signInMethod
+  const press = () => {
+    if (card.way !== undefined) void start()
+    else signIn(card.agent, told, (method) => void start(method))
   }
   const fix = card.way !== 'outside' && card.signingIn !== true && (
-    <button type="button" className="button button--primary" onClick={() => void signIn()}>
+    <button type="button" className="button button--primary" onClick={press}>
       {secret !== null ? t.account.replaceKey[word] : text.signIn}
     </button>
   )
@@ -108,6 +118,7 @@ export function SignInCard({ card, onOther, otherTip }: Props) {
         {card.phase === 'failed' && <span className="sign-in-card__actions">{other}</span>}
       </div>
     </section>
+    {asking}
     {replacing && (
       <ReplaceKeyDialog account={card.account} word={word} {...(card.machine !== undefined && { machine: card.machine })}
         title={machine === null ? account : text.folderOn(account, machine)} onClose={() => setReplacing(false)} />

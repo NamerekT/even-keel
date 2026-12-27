@@ -8,7 +8,7 @@ function bench(options: { machine?: string } = {}) {
   const session: SignInSession = { sessionId: 's1', task: 'ABC-1', agent: 'claude', folder: 'work', apiErrorKind: 'auth', apiErrorAt: REFUSED_AT }
   const folder: FolderSignIn = { signedIn: false, signingIn: false }
   const goOn = vi.fn(async (_session: SignInSession, _restart: boolean) => true)
-  const login = vi.fn(async (_machine: string | undefined, _agent: string, _account: string) => undefined)
+  const login = vi.fn(async (_machine: string | undefined, _agent: string, _account: string, _method?: string) => undefined)
   const waits = new SignIns({
     sessions: () => [session],
     machineOf: () => options.machine,
@@ -53,6 +53,12 @@ describe('SignIns', () => {
     expect(waits.cards()[0]).toMatchObject({ phase: 'continued' })
     waits.check()
     expect(goOn).toHaveBeenCalledTimes(1)
+  })
+
+  it('signs in the way the card named (BTN-2601)', async () => {
+    const { waits, login } = bench()
+    await waits.arm('s1', 'copilot')
+    expect(login).toHaveBeenCalledWith(undefined, 'claude', 'work', 'copilot')
   })
 
   it('does not continue on a folder that reads signed in before any sign-in ran', async () => {

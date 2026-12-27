@@ -13,7 +13,7 @@ import { goUsage } from './go.js'
 export function openCodeUsage(auth: string | undefined, at: string, timeoutMs: number, fetchImpl: typeof fetch = fetch): Promise<UsageAnswer> {
   const source = limitsSource(auth)
   if (source?.kind === 'chatgpt') return pollChatGpt(source.signIn, at, timeoutMs, fetchImpl)
-  if (source?.kind === 'rejected') return Promise.resolve({ kind: 'missing', reason: notice('usage.chatGptExpired', {}) })
+  if (source?.kind === 'rejected') return Promise.resolve({ kind: 'missing', reason: notice('usage.chatGptRevoked', {}) })
   if (source?.kind === 'copilot') return askCopilot(source.token, at, timeoutMs, fetchImpl)
   if (source?.kind === 'go') return goUsage(source.key, at, timeoutMs, fetchImpl)
   return Promise.resolve({ kind: 'missing', reason: notice('usage.openCodeNone', {}) })

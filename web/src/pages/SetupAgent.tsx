@@ -6,6 +6,7 @@ import { say, t } from '../i18n/index.js'
 import { AgentIcon, ProviderHint } from '../layout/accountParts.js'
 import { useOpenAdd } from '../layout/AddAccountDialog.js'
 import { CliSourceChoice } from '../layout/CliSource.js'
+import { useSignInWay } from '../layout/SignInWay.js'
 import { cliText } from '../layout/cliText.js'
 import { useCommand } from '../live/useCommand.js'
 import { CheckIcon } from '../ui/icons.js'
@@ -151,8 +152,9 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
   const entries = state.account.accounts.filter((each) => each.agent === provider)
   const busy = state.account.login !== null
   const text = cliText()
-  const signIn = state.account.cliSignIns?.find((each) => each.agent === provider)
-  if (entries.length === 0 && signIn !== undefined) return <CliOffer provider={provider} signIn={signIn} busy={busy} />
+  const found = state.account.cliSignIns?.find((each) => each.agent === provider)
+  const { signIn, asking } = useSignInWay()
+  if (entries.length === 0 && found !== undefined) return <CliOffer provider={provider} signIn={found} busy={busy} />
   if (entries.length === 0) return <p className="setup-agent__who setup-account__state">{t.setup.noAccount(t.account.agents[provider])}</p>
   return (
     <>
@@ -175,7 +177,7 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
                   {ready.state === 'unsupported' && say(copilotFreeNote())}
                   {ready.state === 'signIn' && <>
                     <span>{text.needsSignIn}</span>
-                    <button type="button" className="button button--small" disabled={sending || busy} onClick={() => void send('account/renew', { account: entry.key })}>{t.setup.login}</button>
+                    <button type="button" className="button button--small" disabled={sending || busy} onClick={() => signIn(entry.agent, entry.signInMethod, (method) => void send('account/renew', { account: entry.key, ...(method !== undefined && { method }) }))}>{t.setup.login}</button>
                   </>}
                   {ready.state === 'ready' && entry.status === null && text.checking}
                 </td>
@@ -185,6 +187,7 @@ function AccountTable({ state, provider, save }: { state: EvenKeelState; provide
         </tbody>
       </table>
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
+      {asking}
     </>
   )
 }

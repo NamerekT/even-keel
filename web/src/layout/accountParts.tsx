@@ -9,6 +9,8 @@ import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
 import { accountRefused, loginRow, providerHint, retryBody, type LoginRow } from '../accountAdd.js'
+import { chatGptRevoked, renewWay } from '../machineSignIn.js'
+import { useSignInWay } from './SignInWay.js'
 import { accountName, agentLabel, globalFolder, sameAccountAs } from '../accountName.js'
 import { CLI_MISSING, connectionOf, paysPerToken, type Provider } from '../accounts.js'
 import { formatMoment } from '../format.js'
@@ -305,6 +307,8 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
   // A folder on a long token has no sign-in to renew: its fix is a new token (BTN-1005).
   const signsIn = !paysPerToken(entry) && entry.longToken === undefined
   const token = entry.longToken === undefined ? null : tokenProblem(entry.longToken, now)
+  // A revoked ChatGPT sign-in reads signed in: its own line, unless the sign-in's line already gives the button.
+  const revoked = signsIn && !entry.needsLogin && !left.renew && chatGptRevoked(entry)
 
   return (
     <>
@@ -355,6 +359,12 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
           {actions(<RenewButton entry={entry} view={view} sending={sending} send={send} />)}
         </div>
       )}
+      {revoked && (
+        <div className="accounts__problem">
+          <span>{t.account.signInRevoked}</span>
+          {actions(<RenewButton entry={entry} view={view} sending={sending} send={send} />)}
+        </div>
+      )}
       {entry.removing && (
         <div className="accounts__problem">
           <span>
@@ -383,7 +393,7 @@ export function NoteActions({ entry, view, now, sending, send }: Omit<NotesProps
   const goExpired = entry.usage.reason?.code === 'usage.goKeyExpired'
   return (
     <>
-      {!goExpired && !paysPerToken(entry) && entry.longToken === undefined && entry.terminalLogin === undefined && (left.renew || entry.needsLogin || signInMixup(entry, view.accounts) !== null) &&
+      {!goExpired && !paysPerToken(entry) && entry.longToken === undefined && entry.terminalLogin === undefined && (left.renew || entry.needsLogin || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null) &&
         <RenewButton entry={entry} view={view} sending={sending} send={send} again={!left.renew} />}
       {((entry.apiKey && entry.needsLogin) || goExpired || (entry.longToken !== undefined && tokenProblem(entry.longToken, now) !== null)) && entry.keyReplaceable === true && <ReplaceKeyButton entry={entry} view={view} sending={sending} />}
       {entry.removing && <KeepButton entry={entry} sending={sending} send={send} />}
@@ -394,8 +404,9 @@ export function NoteActions({ entry, view, now, sending, send }: Omit<NotesProps
 /** Greyed while a chain holds the active account, with why on pointing or focus. */
 function RenewButton({ entry, view, sending, send, again: wrong = false }: Omit<NotesProps, 'now' | 'bare'> & { again?: boolean }) {
   const held = renewBlock(view, entry.key)
-  // A folder holding the wrong account signs in again, it renews nothing.
-  const again = entry.needsLogin || wrong
+  // A folder holding the wrong account signs in again, it renews nothing; neither does a revoked one.
+  const again = entry.needsLogin || wrong || chatGptRevoked(entry)
+  const { signIn, asking } = useSignInWay()
   const label = again ? t.account.login : t.account.renew
   // Short on the button, next to the "sign-in: 4d" it renews; the full name is for screen readers.
   const name = again ? undefined : t.account.renewFull
@@ -409,15 +420,18 @@ function RenewButton({ entry, view, sending, send, again: wrong = false }: Omit<
     )
   }
   return (
-    <button
-      type="button"
-      className="button button--small"
-      aria-label={name}
-      disabled={sending || view.login !== null}
-      onClick={() => void send('account/renew', { account: entry.key })}
-    >
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        className="button button--small"
+        aria-label={name}
+        disabled={sending || view.login !== null}
+        onClick={() => signIn(entry.agent, renewWay(entry), (method) => void send('account/renew', { account: entry.key, ...(method !== undefined && { method }) }))}
+      >
+        {label}
+      </button>
+      {asking}
+    </>
   )
 }
 

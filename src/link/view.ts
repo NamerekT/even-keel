@@ -314,6 +314,8 @@ export interface MachineAccount {
   paysPerToken?: true
   /** The folder keeps an API key of its own there: a key from the hub replaces it in place (BTN-1684). */
   keyReplaceable?: true
+  /** The way of `SIGN_INS` it signed in by there (BTN-2601); absent — one way, or the folder tells none. */
+  signInMethod?: string
   /** That key's kind, tail and print (EKR-155): never the key itself. */
   heldKey?: import('../account/model.js').HeldKey
   /** The name the person gave it on that machine; absent or null — none. */

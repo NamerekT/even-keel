@@ -38,9 +38,9 @@ export function wireSignIns(ctx: SignInsContext): SignIns {
     sessions: () => link.sessions.sessions(),
     machineOf: elsewhere,
     folder,
-    login: async (machine, agent, account) => {
-      if (machine === undefined) await link.services.account.renew(account)
-      else await link.network.login(machine, agent, account)
+    login: async (machine, agent, account, method) => {
+      if (machine === undefined) await link.services.account.renew(account, ...(method === undefined ? [] : [method]))
+      else await link.network.login(machine, agent, account, method)
     },
     goOn: async (session, restart) => {
       if (isChatName(session.task)) return ctx.projectChats.signedIn(session.task, session.sessionId, SIGN_IN_CONTINUE, restart)

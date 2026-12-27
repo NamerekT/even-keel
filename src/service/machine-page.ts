@@ -54,6 +54,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...((entry.apiKey || entry.cloud !== undefined) && { paysPerToken: true as const }),
     ...(entry.keyReplaceable === true && entry.longToken === undefined && { keyReplaceable: true as const }),
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
+    ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
     ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),
     ...(polls !== undefined && limitsDiffer(entry, polls) && { limitsDiffer: true as const }),

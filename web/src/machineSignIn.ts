@@ -1,6 +1,8 @@
 import type { AccountEntry } from '../../src/account/model.js'
+import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
+import { OPENCODE } from '../../src/opencode/name.js'
 import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../src/state.js'
 import { sameChoices } from './accountAdd.js'
 import { paysPerToken, type Access } from './accounts.js'
@@ -29,6 +31,20 @@ export function loginAccess(agent: string, method?: string): Access {
   if (agent === 'copilot' || (agent === 'opencode' && method === 'copilot')) return 'github'
   if (agent === 'opencode' && method !== 'chatgpt') return 'zen'
   return 'chatgpt'
+}
+
+/** The ways to ask before a sign-in again: an agent with several and nothing telling which (BTN-2601); null — none to ask. */
+export function askedWays(agent: string, told: string | undefined): readonly string[] | null {
+  const ways = (SIGN_INS[agent] ?? []).filter((way) => way !== NO_SIGN_IN)
+  return ways.length > 1 && told === undefined ? ways : null
+}
+
+/** An account whose ChatGPT sign-in the provider revoked: it reads signed in, so only its limits say so. */
+export const chatGptRevoked = (entry: Pick<AccountEntry, 'usage'>): boolean => entry.usage.reason?.code === 'usage.chatGptRevoked'
+
+/** The way a hub account's sign-in again goes: a revoked ChatGPT sign-in of OpenCode is ChatGPT's, else the folder's own. */
+export function renewWay(entry: Pick<AccountEntry, 'agent' | 'signInMethod' | 'usage'>): string | undefined {
+  return entry.agent === OPENCODE && chatGptRevoked(entry) ? 'chatgpt' : entry.signInMethod
 }
 
 /** What tells whether the chain's tasks take an account. */
@@ -87,6 +103,8 @@ export interface MachineGap {
   online: boolean
   /** The machine's own folder of the account, signed out: signed in again there; absent — a new account there. */
   account?: string
+  /** The way the sign-in goes (BTN-2601): the folder's own, or for a new folder the hub account's. */
+  method?: string
   /** The machine's CLI folder that is signed in as the account but not added (BTN-1568): "Use it" adds it, with no sign-in. */
   global?: string
   /** The machine has no CLI of the account's agent: nothing to sign in with. */
@@ -96,7 +114,7 @@ export interface MachineGap {
 /** What a gap's button sends: the CLI folder not added is added as it is, else a sign-in on the machine. */
 export function gapCommand(agent: string, gap: MachineGap): [string, Record<string, unknown>] {
   if (gap.global !== undefined) return ['machines/useGlobal', { machine: gap.machine, agent }]
-  return ['machines/login', { machine: gap.machine, agent, ...(gap.account !== undefined && { account: gap.account }) }]
+  return ['machines/login', { machine: gap.machine, agent, ...(gap.account !== undefined && { account: gap.account }), ...(gap.method !== undefined && { method: gap.method }) }]
 }
 
 export const sameEmail = (a: string | null, b: string | null): boolean => a !== null && b !== null && a.toLowerCase() === b.toLowerCase()
@@ -113,11 +131,13 @@ export function machineGaps(entry: AccountEntry, machines: MachineSignIn[] | und
     if (own.some((each) => each.signedIn)) return []
     const folder = own[0]?.key ?? machine.accounts.find((each) => each.agent === entry.agent && each.key === entry.key)?.key
     const global = machine.globals?.find((each) => each.agent === entry.agent && sameEmail(each.email, email))?.key
+    const method = folder === undefined ? entry.signInMethod : machine.accounts.find((each) => each.agent === entry.agent && each.key === folder)?.signInMethod
     return [{
       machine: machine.machine,
       name: machine.name,
       online: machine.online,
       ...(folder !== undefined && { account: folder }),
+      ...(method !== undefined && { method }),
       ...(global !== undefined && { global }),
       noCli: machine.missing.includes(entry.agent),
     }]
@@ -150,6 +170,8 @@ export interface MachineMark {
   kind: MachineMarkKind
   /** The machine's signed-out folder of the account: `machines/login` signs it in again there. */
   account?: string
+  /** The way that folder signed in by (BTN-2601). */
+  method?: string
   /** On a long token whose account no machine polls (BTN-1266). */
   sessionsOnly: boolean
 }
@@ -166,7 +188,7 @@ export function machineMarks(entry: AccountEntry, accounts: AccountEntry[], mach
     if (own.length === 0) return []
     const base = { machine: machine.machine, name: machine.name, online: machine.online }
     const signed = own.filter((each) => each.signedIn)
-    if (signed.length === 0) return [{ ...base, kind: 'out', account: own[0]!.key, sessionsOnly: false }]
+    if (signed.length === 0) return [outMark(base, own[0]!)]
     const token = signed.every((each) => each.longToken === true)
     return [{ ...base, kind: token ? 'token' : 'in', sessionsOnly: token && signed.every((each) => each.sessionsOnly === true) }]
   }
@@ -182,10 +204,15 @@ export function machineMarks(entry: AccountEntry, accounts: AccountEntry[], mach
     if (own.length === 0) return []
     const base = { machine: machine.machine, name: machine.name, online: machine.online }
     const signed = own.filter((each) => each.signedIn)
-    if (signed.length === 0) return [{ ...base, kind: 'out', account: own[0]!.key, sessionsOnly: false }]
+    if (signed.length === 0) return [outMark(base, own[0]!)]
     const token = signed.every((each) => each.longToken === true)
     return [{ ...base, kind: token ? 'token' : 'in', sessionsOnly: token && signed.every((each) => each.sessionsOnly === true) }]
   })
+}
+
+/** The mark of a machine whose folder of the account is signed out. */
+function outMark(base: Pick<MachineMark, 'machine' | 'name' | 'online'>, folder: MachineAccount): MachineMark {
+  return { ...base, kind: 'out', account: folder.key, ...(folder.signInMethod !== undefined && { method: folder.signInMethod }), sessionsOnly: false }
 }
 
 /**
@@ -219,7 +246,7 @@ export function machineSend(machine: string, send: Send): Send {
   return (name, body = {}) => {
     if (name === 'account/code') return send('machines/code', { machine, code: body.code })
     if (name === 'account/cancel') return send('machines/cancel', { machine })
-    if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }) })
+    if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }), ...(body.method !== undefined && { method: body.method }) })
     if (name === 'account/add') return send('machines/login', { machine, ...body })
     return send(name, body)
   }

@@ -214,6 +214,7 @@ describe('retryBody', () => {
     expect(retryBody(login())).toEqual(['account/add', { agent: 'claude' }])
     expect(retryBody(login({ agent: 'opencode', method: 'copilot' }))).toEqual(['account/add', { agent: 'opencode', method: 'copilot' }])
     expect(retryBody(login({ target: 'work' }))).toEqual(['account/renew', { account: 'work' }])
+    expect(retryBody(login({ agent: 'opencode', target: 'work', method: 'copilot' }))).toEqual(['account/renew', { account: 'work', method: 'copilot' }])
   })
 })
 
