@@ -222,7 +222,7 @@ function outMark(base: Pick<MachineMark, 'machine' | 'name' | 'online'>, folder:
 export function hubSessionsOnly(entry: AccountEntry, accounts: AccountEntry[], machines: readonly MachineSignIn[] = []): boolean {
   const polledThere = machines.some((machine) => machine.accounts.some((folder) =>
     folder.signedIn && folder.longToken !== true && folder.paysPerToken !== true && (folder.linked === entry.key || folder.hubKeys?.includes(entry.key) === true)))
-  return entry.longToken !== undefined && sameChoices(accounts).length === 0 && !polledThere
+  return entry.longToken !== undefined && sameChoices(accounts).every((each) => each.needsLogin) && !polledThere
 }
 
 /**

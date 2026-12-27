@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
-import { SIGNS, type Draft, type Sign } from '../accountAdd.js'
+import { intoFolder, SIGNS, type Draft, type Sign } from '../accountAdd.js'
 import { accountName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { HelpTip } from '../pages/settingsParts.js'
@@ -74,22 +74,27 @@ interface Props {
   failure: string | null
   /** What the sign-in needs next, in the "?" of its heading. */
   hint?: string
+  /** The token is being checked while its own folder is picked: there is no name field to say so under. */
+  checking?: boolean
 }
 
 /**
  * How a Claude subscription signs in (BTN-1005): the CLI's full sign-in with what it gives, or a long token with only
  * what it lacks; for the token — the command that issues it, the field to paste it and the account it is of.
  */
-export function SignFields({ draft, onDraft, choices, accounts, failure, hint }: Props) {
+export function SignFields({ draft, onDraft, choices, accounts, failure, hint, checking = false }: Props) {
   const words = t.addAccount.sign
   const sign: Sign = draft.sign ?? 'full'
   const same = choices.find((entry) => entry.key === draft.sameAs)
+  const into = intoFolder(draft, choices)
+  // Only a folder left on its full sign-in hands the token its limits.
+  const tied = same !== undefined && into === undefined
   return (
     <>
-      <SignWays sign={sign} tied={same !== undefined} onSign={(each) => onDraft({ ...draft, sign: each })} hint={hint} />
+      <SignWays sign={sign} tied={tied} onSign={(each) => onDraft({ ...draft, sign: each })} hint={hint} />
       {sign === 'token' && (
         <>
-          {same === undefined && <p className="notice notice--warn">{words.resets}</p>}
+          {!tied && <p className="notice notice--warn">{words.resets}</p>}
           <div className="add-package__field">
             <span className="add-package__label-row">
               <span className="add-package__label">{words.command}</span>
@@ -115,13 +120,15 @@ export function SignFields({ draft, onDraft, choices, accounts, failure, hint }:
                 <span className="add-package__label">{words.sameAs}</span>
                 <HelpTip text={words.sameNote} align="start" />
               </span>
-              <Select
-                className="add-package__input"
-                label={words.sameAs}
-                value={same?.key ?? ''}
-                options={[{ value: '', label: words.sameNone }, ...choices.map((entry) => ({ value: entry.key, label: accountName(entry, accounts) }))]}
-                onChange={(key) => onDraft({ ...draft, sameAs: key === '' ? undefined : key })}
-              />
+              <FieldStrip line={into === undefined ? null : { tone: 'plain', text: checking ? words.checking : words.sameInto }} fold wide>
+                <Select
+                  className="add-package__input"
+                  label={words.sameAs}
+                  value={same?.key ?? ''}
+                  options={[{ value: '', label: words.sameNone }, ...choices.map((entry) => ({ value: entry.key, label: accountName(entry, accounts) }))]}
+                  onChange={(key) => onDraft({ ...draft, sameAs: key === '' ? undefined : key })}
+                />
+              </FieldStrip>
             </div>
           )}
         </>

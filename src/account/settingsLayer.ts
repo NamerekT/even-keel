@@ -5,7 +5,7 @@ import type { Queryable } from '../storage/database.js'
 import { isCloudVariable } from './cloud.js'
 import type { AccountHome } from './homes.js'
 import type { SettingsEdit } from './model.js'
-import { API_KEY_VARIABLE, mergeSettings, type SettingsPlanner } from './share.js'
+import { API_KEY_VARIABLE, mergeSettings, OAUTH_TOKEN_VARIABLE, type SettingsPlanner } from './share.js'
 import { stripSettingsGuard } from './settingsGuard.js'
 
 type Json = Record<string, unknown>
@@ -36,7 +36,7 @@ const SILENT_KEYS = new Set(['autoUpdatesChannel', 'minimumVersion'])
 const FOLDER_KEYS = new Set(['apiKeyHelper'])
 
 function isOwnVariable(name: string): boolean {
-  return name === API_KEY_VARIABLE || isCloudVariable(name)
+  return name === API_KEY_VARIABLE || name === OAUTH_TOKEN_VARIABLE || isCloudVariable(name)
 }
 
 function sharedEnv(value: unknown): Json {
@@ -53,7 +53,9 @@ function comparable(key: string, value: unknown): string | undefined {
     const hooks = Object.fromEntries(Object.entries(objectOf(value)).filter(([, groups]) => !Array.isArray(groups) || groups.length > 0))
     return Object.keys(hooks).length === 0 ? undefined : JSON.stringify(hooks)
   }
-  return JSON.stringify(key === 'env' ? sharedEnv(value) : value)
+  if (key !== 'env') return JSON.stringify(value)
+  const env = sharedEnv(value)
+  return Object.keys(env).length === 0 ? undefined : JSON.stringify(env)
 }
 
 /** The top-level keys of the folder's file whose value moved away from what the last transfer wrote there. */

@@ -6,16 +6,15 @@ import { assertApiKey, keyProvider, type AccountHome } from './homes.js'
 import { consoleKey, readAuth } from '../opencode/home.js'
 import { OPENCODE } from '../opencode/name.js'
 import { heldKeyOf } from './key-print.js'
-import { checkGoKey } from '../opencode/go.js'
-import { CreditChecks } from './credit.js'
 import { PlanHolds } from './planHolds.js'
-import { KeyChecks, type KeyLimit, type KeyVerdict } from './keycheck.js'
-import type { BalanceVerdict } from './management.js'
+import type { KeyLimit } from './keycheck.js'
+import { KeyWatch } from './key-watch.js'
 import type { EditChoice } from './settingsLayer.js'
 import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
 import { identityOf, sameAccountMark, type AccountMark } from './sign-in-check.js'
+import { folderMark, type OwnFolders } from './own-folder.js'
 import { fullFolder, fullSignIn, SignInRun } from './sign-in-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
@@ -34,23 +33,8 @@ import {
   type AccountEntry,
   type AccountView,
   type GlobalSignIn,
-  type ReadBalance,
   type TokenAccountOf,
 } from './model.js'
-
-/** What a key refused or not checked says, by whose key it is (`keyProvider`). */
-const REJECTED = {
-  anthropic: 'account.apiKeyRejected',
-  openai: 'account.codexKeyRejected',
-  openrouter: 'account.openRouterKeyRejected',
-  github: 'account.copilotTokenRejected',
-} as const
-const UNCHECKED = {
-  anthropic: 'account.apiKeyUnchecked',
-  openai: 'account.codexKeyUnchecked',
-  openrouter: 'account.openRouterKeyUnchecked',
-  github: 'account.copilotTokenUnchecked',
-} as const
 
 /**
  * A CLI that answered a check and then failed to spawn (ENOENT) is likely mid self-update, its link recreated seconds
@@ -79,27 +63,25 @@ export class AccountWatcher {
   /** The handovers of a signed-out shared folder already told (`succeeded`), while it stays listed. */
   private readonly handedOver = new Set<string>()
   private timer: NodeJS.Timeout | undefined
-  private readonly keys: KeyChecks
+  private readonly money: KeyWatch
   private aws: AwsProfiles | undefined
   private gcloud: GcloudCredentials | undefined
   private azure: AzureCredentials | undefined
   /** The model each cloud account's check turn answered with, by folder key (BTN-822). */
   private readonly checkedModels = new Map<string, string | null>()
-  private readonly credit: CreditChecks
-  /** Each OpenRouter account's balance as last read, by folder key (BTN-868, BTN-1206). */
-  private readonly balances = new Map<string, ReadBalance>()
-  /** The account's own key `/credits` refused, by folder key: the balance is asked of the management key until it changes. */
-  private readonly ownKeyRefused = new Map<string, string>()
   private batching = false
   private batched: AccountView | undefined
 
+  private get folders(): OwnFolders {
+    return { homes: this.options.homes, lastEmail: (key) => this.options.signedInAs?.(key)?.last ?? null, needsLogin: (key) => this.needsLogin(key) }
+  }
+
   private get tokens(): TokenAccounts {
-    return { homes: this.options.homes, check: this.options.checkCloud, now: this.options.now }
+    return { ...this.folders, check: this.options.checkCloud, now: this.options.now }
   }
 
   constructor(private readonly options: AccountWatcherOptions) {
-    this.keys = new KeyChecks(options.keyCheckMs)
-    this.credit = new CreditChecks(options.creditCheckMs)
+    this.money = new KeyWatch(options, (key) => this.known.find((known) => known.home.key === key)?.openRouter === true)
     this.signIn = new SignInRun(options, {
       known: () => this.known,
       accounts: () => this.view.accounts,
@@ -118,7 +100,7 @@ export class AccountWatcher {
     const known = this.known.find((entry) => entry.home.key === key)
     if (known === undefined) return true
     if (known.longToken !== null && tokenOver(known.longToken, this.options.now())) return true
-    return needsLogin(known.status, this.options.homes.times(known.home), this.options.now()) || (isApiKey(known.status) && this.keys.rejected(key))
+    return needsLogin(known.status, this.options.homes.times(known.home), this.options.now()) || (isApiKey(known.status) && this.money.rejected(key))
   }
 
   /** As `needsLogin`, but a folder not read yet is not broken: the choice of a folder must not jump at the start. */
@@ -220,11 +202,11 @@ export class AccountWatcher {
         usage: this.options.usage(home.key),
         ...(this.options.limitsOutdated?.(home.key) === true && { limitsOutdated: true }),
         lastLimitAt: this.options.lastLimit?.(home.key) ?? null,
-        spendingLimit: this.credit.spendingLimit(home.key, now),
+        spendingLimit: this.money.spendingLimit(home.key, now),
         ...(plan !== undefined && { planLapsed: plan }),
-        ...(this.keys.limit(home.key) !== null && { keyLimit: this.keys.limit(home.key)! }),
+        ...(this.money.limit(home.key) !== null && { keyLimit: this.money.limit(home.key)! }),
         ...(openRouter && { managementKey: this.options.managementKeys.of(home.key) !== undefined }),
-        ...(openRouter && this.balances.has(home.key) && { balance: this.balances.get(home.key)! }),
+        ...(openRouter && this.money.balance(home.key) !== undefined && { balance: this.money.balance(home.key)! }),
       }
     })
     return {
@@ -280,76 +262,20 @@ export class AccountWatcher {
     return paysPerToken(this.known.find((known) => known.home.key === key)?.status ?? null)
   }
 
-  /**
-   * The key's own limit, read between the hourly checks by a read of its spend (`readOpenRouterKey`, BTN-847); null — the
-   * key has none. The page hears of a change at once.
-   */
   noteKeyLimit(key: string, limit: KeyLimit | null): void {
-    if (this.keys.noteLimit(key, limit, this.options.now())) this.options.onChange()
+    this.money.noteKeyLimit(key, limit)
   }
 
-  /**
-   * Keeps an OpenRouter account's management key once it reads the balance (BTN-868), or removes it on an empty value;
-   * a refused key or no answer is thrown and nothing is written. The page hears only that the account has one.
-   */
-  async setManagementKey(key: string, value: string | null): Promise<void> {
-    if (this.options.homes.find(key) === undefined) throw fail('account.unknown', { key })
-    if (this.known.find((known) => known.home.key === key)?.openRouter !== true) throw fail('account.managementKeyNotOpenRouter', {})
-    const next = value?.trim() ?? ''
-    if (next === '') {
-      this.options.managementKeys.forget(key)
-      if (this.ownKeyRefused.has(key)) this.balances.delete(key)
-      this.options.onChange()
-      return
-    }
-    const verdict = await this.options.readBalance(next)
-    if (verdict.state === 'rejected') throw fail('account.managementKeyRejected', {})
-    if (verdict.state === 'unknown') throw fail('account.managementKeyUnchecked', { reason: verdict.reason })
-    this.options.managementKeys.save(key, next)
-    this.balances.set(key, { usd: verdict.usd, at: this.options.now().toISOString() })
-    this.options.onChange()
+  setManagementKey(key: string, value: string | null): Promise<void> {
+    return this.money.setManagementKey(key, value)
   }
 
-  /** Reads the balance of an account on an OpenRouter key, between the hourly checks; the page hears of a change. */
-  async readBalance(key: string): Promise<void> {
-    if (this.known.find((known) => known.home.key === key)?.openRouter !== true) return
-    if (await this.noteBalance(key)) this.options.onChange()
+  readBalance(key: string): Promise<void> {
+    return this.money.readBalance(key)
   }
 
-  /** True when the balance changed; an answer that tells nothing, or a key replaced meanwhile, keeps the last one. */
-  private async noteBalance(key: string): Promise<boolean> {
-    const verdict = await this.balanceOf(key)
-    if (verdict === null) return false
-    if (verdict === 'none') return this.balances.delete(key)
-    const at = this.options.now().toISOString()
-    const before = this.balances.get(key)
-    const next: ReadBalance = verdict.state === 'ok' ? { usd: verdict.usd, at } : { rejected: true, at }
-    this.balances.set(key, next)
-    return before === undefined || ('usd' in before ? !('usd' in next) || before.usd !== next.usd : 'usd' in next)
-  }
-
-  /**
-   * The balance as the account's own key reads it, OpenRouter answering `/credits` to it too (BTN-1206), else as its
-   * management key does: null — nothing learned, `none` — the own key is refused and there is no management key.
-   */
-  private async balanceOf(key: string): Promise<Exclude<BalanceVerdict, { state: 'unknown' }> | 'none' | null> {
-    const home = this.options.homes.find(key)
-    const own = home === undefined ? null : this.options.homes.apiKeyOf(home)
-    if (own !== null && this.ownKeyRefused.get(key) !== own) {
-      const verdict = await this.options.readBalance(own)
-      if (verdict.state === 'ok') return this.options.homes.apiKeyOf(home!) === own ? verdict : null
-      if (verdict.state === 'rejected') this.ownKeyRefused.set(key, own)
-    }
-    const managementKey = this.options.managementKeys.of(key)
-    if (managementKey === undefined) return own !== null && this.ownKeyRefused.get(key) === own ? 'none' : null
-    const verdict = await this.options.readBalance(managementKey)
-    if (verdict.state === 'unknown' || this.options.managementKeys.of(key) !== managementKey) return null
-    return verdict
-  }
-
-  /** When an API key can pay again after a credit or spending refusal at `at`; asking keeps it checked. */
   creditBackAfter(key: string, at: string, text?: string): string | null {
-    return this.credit.restoredAfter(key, at, this.options.now(), text)
+    return this.money.creditBackAfter(key, at, text)
   }
 
   /** The folders have been read once since the start; before that `view` lists none of them. */
@@ -376,8 +302,8 @@ export class AccountWatcher {
     await this.removeFinished()
     const homes = this.options.homes.list()
     const known = await Promise.all(homes.map((home) => this.check(home)))
-    const keysChanged = await this.checkKeys(known)
-    await this.checkCredit(homes)
+    const keysChanged = await this.money.checkKeys(known)
+    await this.money.checkCredit(homes)
     const globalsChanged = await this.checkGlobals()
     const absent = this.options.missing()
     const clis = JSON.stringify(this.options.clis?.() ?? null)
@@ -407,7 +333,8 @@ export class AccountWatcher {
   }
 
   private markOf({ home, status }: Known): AccountMark {
-    return { email: status?.email ?? this.options.signedInAs?.(home.key)?.last ?? null, ...this.options.homes.accountMark(home) }
+    const mark = folderMark(this.folders, home)
+    return { ...mark, email: status?.email ?? mark.email }
   }
 
   /**
@@ -535,9 +462,9 @@ export class AccountWatcher {
   async addApiKey(name: string, key: string, agent: string, provider?: string): Promise<void> {
     if (provider !== undefined && (agent !== 'opencode' || provider !== 'opencode-go')) throw fail('request.required', { field: 'provider' })
     const value = assertApiKey(key, agent)
-    const verdict = await this.accepted(agent, value, provider === 'opencode-go')
+    const verdict = await this.money.accepted(agent, value, provider === 'opencode-go')
     const home = this.options.homes.addApiKey(name, value, agent, provider)
-    this.noteKey(home.key, verdict)
+    this.money.noteKey(home.key, verdict)
     this.options.name(home.key, name)
     this.claimShared(home)
     await this.refresh()
@@ -582,11 +509,13 @@ export class AccountWatcher {
     await this.refresh()
   }
 
-  /** A subscription account on a long token of `claude setup-token`, checked by one short turn (`addTokenAccount`). */
+  /** A long token of `claude setup-token`, into the account's own folder or a new one (`addTokenAccount`). */
   async addLongToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null): Promise<void> {
-    const home = await addTokenAccount(this.tokens, name, token, sameAs, account)
-    this.options.name(home.key, name)
-    this.claimShared(home)
+    const { home, made } = await addTokenAccount(this.tokens, name, token, sameAs, account)
+    if (made) {
+      this.options.name(home.key, name)
+      this.claimShared(home)
+    } else if (this.options.removing(home.key)) this.options.markRemoving(home.key, false)
     await this.refresh()
   }
 
@@ -615,39 +544,14 @@ export class AccountWatcher {
       return this.refresh()
     }
     const next = this.options.homes.replacement(home, value)
-    const verdict = await this.accepted(home.agent, next, home.agent === 'opencode' && consoleKey(readAuth(home.dir)) !== null)
+    const verdict = await this.money.accepted(home.agent, next, home.agent === 'opencode' && consoleKey(readAuth(home.dir)) !== null)
     const known = this.options.organizations.of(key)
     if (known !== undefined && verdict.organization !== undefined && verdict.organization !== known) {
       throw fail('account.keyOtherOrganization', { agent: home.agent })
     }
     if ((await this.options.agentOf(home).replaceKey?.(home, next)) !== true) this.options.homes.replaceApiKey(home, next)
-    this.noteKey(key, verdict)
+    this.money.noteKey(key, verdict)
     await this.refresh()
-  }
-
-  /** The provider's verdict on a key it takes; a refusal or no answer is thrown. */
-  private async accepted(agent: string, key: string, go = false): Promise<KeyVerdict & { state: 'ok' }> {
-    if (go) {
-      const verdict = await checkGoKey(key, 15_000)
-      if (verdict.state === 'rejected') throw fail('account.goKeyRejected', {})
-      if (verdict.state === 'unknown') throw fail('account.goKeyUnchecked', { reason: verdict.reason })
-      return verdict
-    }
-    const verdict = await this.options.checkKey(agent, key)
-    const provider = keyProvider(agent, key)
-    if (verdict.state === 'rejected') throw fail(REJECTED[provider], {})
-    if (verdict.state === 'unknown') throw fail(UNCHECKED[provider], { reason: verdict.reason })
-    if (verdict.management === true) throw fail('account.openRouterManagementKey', {})
-    return verdict
-  }
-
-  /** True when the verdict or the key's limit changed. */
-  private noteKey(key: string, verdict: KeyVerdict): boolean {
-    const changed = this.keys.note(key, verdict, this.options.now())
-    if (verdict.state === 'ok' && verdict.organization !== undefined && verdict.organization !== this.options.organizations.of(key)) {
-      this.options.organizations.note(key, verdict.organization)
-    }
-    return changed
   }
 
   /**
@@ -665,7 +569,7 @@ export class AccountWatcher {
     const target = { key, needsLogin: this.needsLogin(key), status }
     const blocked = key === this.options.active() ? renewBlock({ active: key, accounts: [target], loginBlock: this.options.loginBlock() }, key) : null
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
-    const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
+    const identity = identityOf(status, this.markOf({ home, status } as Known).email)
     const own = identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) }
     this.signIn.begin(home, false, way, own, this.options.homes.renewal(home, this.options.now()))
   }
@@ -762,49 +666,16 @@ export class AccountWatcher {
     }
   }
 
-  /** Asks each API account's provider about its key once per `keyCheckMs`; true when a verdict or a key's limit changed. */
-  private async checkKeys(known: Known[]): Promise<boolean> {
-    const now = this.options.now()
-    const due = known.filter(({ home, status }) => isApiKey(status) && this.keys.due(home.key, now))
-    const changes = await Promise.all(
-      due.map(async ({ home, openRouter }) => {
-        const key = this.options.homes.apiKeyOf(home)
-        if (key === null) return false
-        const checked = this.options.checkKey(home.agent, key).then((verdict) => this.noteKey(home.key, verdict))
-        const [noted, balance] = await Promise.all([checked, openRouter ? this.noteBalance(home.key) : false])
-        return noted || balance
-      }),
-    )
-    return changes.includes(true)
-  }
-
-  private async checkCredit(homes: AccountHome[]): Promise<void> {
-    const now = this.options.now()
-    await Promise.all(
-      this.credit.due(now).map(async (account) => {
-        const home = homes.find((each) => each.key === account)
-        const key = home === undefined ? null : this.options.homes.apiKeyOf(home)
-        if (home === undefined || key === null) return
-        const verdict = await this.options.checkCredit(home.agent, key)
-        if (verdict.state === 'unknown') this.options.onError(new Error(`credit check of ${account}: ${verdict.reason}`))
-        this.credit.note(account, verdict, now)
-      }),
-    )
-  }
-
   private async drop(key: string): Promise<void> {
     const home = this.options.homes.find(key)!
     const status = this.known.find((known) => known.home.key === key)?.status
-    if (!home.global && status?.loggedIn === true && !paysPerToken(status) && this.longToken(home.key) === undefined) await this.options.agentOf(home).logout(home)
+    // A token folder may hold a full sign-in under the token: that one is signed out, the token is only forgotten.
+    const signsOut = this.longToken(home.key) === undefined || this.options.homes.holdsSignIn(home)
+    if (!home.global && status?.loggedIn === true && !paysPerToken(status) && signsOut) await this.options.agentOf(home).logout(home)
     await this.options.homes.remove(home)
     this.options.forget(key)
-    this.keys.forget(key)
-    this.credit.forget(key)
     this.checkedModels.delete(key)
-    this.options.organizations.forget(key)
-    this.options.managementKeys.forget(key)
-    this.balances.delete(key)
-    this.ownKeyRefused.delete(key)
+    this.money.forget(key)
   }
 
   code(code: string): void {
@@ -830,7 +701,10 @@ export class AccountWatcher {
     const facts = { home, keyHeld, heldKey, openRouter, cloud: this.options.homes.cloudOf(home), longToken: this.options.homes.longTokenOf(home), remote, ...(signInMethod !== undefined && { signInMethod }) }
     if (!(await this.options.online(home))) return { ...facts, status: before?.status ?? null, error: before?.error ?? null }
     try {
-      const status = withIdentity(await this.options.agentOf(home).authStatus(home), home.key)
+      const told = withIdentity(await this.options.agentOf(home).authStatus(home), home.key)
+      // The CLI names no account for a long token: the folder stays the one it was signed in as, so its sessions resume.
+      const last = facts.longToken !== null && told.loggedIn && told.email === null ? this.options.signedInAs?.(home.key)?.last : undefined
+      const status = last?.includes('@') === true ? { ...told, email: last } : told
       this.cliGone.delete(home.key)
       return { ...facts, status, error: null }
     } catch (reason) {

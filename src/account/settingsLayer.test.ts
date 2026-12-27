@@ -19,6 +19,13 @@ describe('editedKeys', () => {
     expect(editedKeys({ env: { ANTHROPIC_API_KEY: 'sk-ant-new', TOKEN: 'a' }, apiKeyHelper: 'new', autoUpdatesChannel: 'stable', minimumVersion: '2.1.0' }, written)).toEqual([])
     expect(editedKeys({ env: { ANTHROPIC_API_KEY: 'sk-ant-old', TOKEN: 'b' } }, written)).toEqual(['env'])
   })
+
+  it("takes the folder's long token for its own, put in, replaced or taken out, an env empty without it included (BTN-2564)", () => {
+    const token = (value: string) => ({ env: { CLAUDE_CODE_OAUTH_TOKEN: value } })
+    expect(editedKeys(token('sk-ant-oat01-fake-new'), token('sk-ant-oat01-fake-old'))).toEqual([])
+    expect(editedKeys(token('sk-ant-oat01-fake'), {})).toEqual([])
+    expect(editedKeys({}, token('sk-ant-oat01-fake'))).toEqual([])
+  })
 })
 
 describe('settingsEdit', () => {

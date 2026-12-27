@@ -31,6 +31,8 @@ export interface AccountWatcherOptions {
   agentOf: (home: AccountHome) => AccountAgent
   apps: AppControl
   prepare: (home: AccountHome) => Promise<void>
+  /** A key left the folder's `settings.json`: its daemon still has it and restarts once free (`DaemonRefresh.expire`). */
+  expire: (home: AccountHome) => Promise<void>
   active: () => string
   activate: (key: string) => void
   forget: (key: string) => void

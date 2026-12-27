@@ -17,7 +17,7 @@ import { userCredentials } from './gcloud.js'
 import { cloudEnv, cloudOf, type CloudConnection, type CloudSummary } from './cloud.js'
 import { BedrockAccounts, cloudMarkOf, type CloudMark } from './cloud-account.js'
 import { KeychainCredentials, keychainService } from './keychain.js'
-import { readLongToken, writeLongToken, type LongToken, type TokenTie } from './longToken.js'
+import { dropLongToken, readLongToken, writeLongToken, type LongToken, type TokenTie } from './longToken.js'
 import { CODEX_ACCOUNT, folderName, GLOBAL_ACCOUNT, parseCredentialTimes, type CredentialTimes } from './model.js'
 import type { AccountSettings } from './settingsLayer.js'
 import { API_KEY_VARIABLE, shareConfig } from './share.js'
@@ -162,15 +162,40 @@ export class AccountHomes {
     const { times } = this.remembered()
     const known = times.get(home.dir)
     if (known !== undefined) return known
-    let text: string | undefined
-    try {
-      text = readFileSync(join(home.dir, '.credentials.json'), 'utf8')
-    } catch {
-      text = this.keychainText(home)
-    }
-    const parsed = parseCredentialTimes(text)
+    // The CLI takes a long token over the folder's full sign-in, so what that one says of its expiry no longer counts.
+    const parsed = parseCredentialTimes(this.longTokenOf(home) === null ? this.signInText(home) : undefined)
     times.set(home.dir, parsed)
     return parsed
+  }
+
+  private signInText(home: AccountHome): string | undefined {
+    try {
+      return readFileSync(join(home.dir, '.credentials.json'), 'utf8')
+    } catch {
+      return this.keychainText(home)
+    }
+  }
+
+  /** A full claude.ai sign-in on the folder's disk, used or not: one under a long token is still there to sign out. */
+  holdsSignIn(home: AccountHome): boolean {
+    if (home.agent !== CLAUDE) return false
+    try {
+      const { refreshToken } = objectOf(objectOf(JSON.parse(this.signInText(home) ?? '{}')).claudeAiOauth)
+      return typeof refreshToken === 'string' && refreshToken !== ''
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * The long token out of the folder, a full sign-in having come in (BTN-2564); false — it held none. A folder that was
+   * born on a token gets Remote Control, as any new claude.ai sign-in does (EKR-148); one that says otherwise keeps that.
+   */
+  dropLongToken(home: AccountHome): boolean {
+    if (home.agent !== CLAUDE || !dropLongToken(home.dir)) return false
+    this.forget()
+    if (readObject(join(home.dir, 'settings.json'))[REMOTE_AT_STARTUP] === undefined) this.enableRemote(home)
+    return true
   }
 
   /** The CLI names the item after the `CLAUDE_CONFIG_DIR` it ran with, the one `claudeEnv` gives the folder. */
@@ -406,13 +431,14 @@ export class AccountHomes {
   /**
    * Where the folder signs in again, when not in itself (EKR-191): `codex login` signs its folder out first, revoking
    * its tokens, so Codex signs in in a `.pending-*` folder with the folder's `config.toml`, and `takeSignIn` carries
-   * the sign-in over once it is the folder's own account.
+   * the sign-in over once it is the folder's own account. A Claude folder on a long token does too (BTN-2564).
    */
   renewal(home: AccountHome, now: Date): AccountHome | undefined {
-    if (home.agent !== CODEX) return undefined
-    const scratch = this.pending(now, CODEX)
+    // A folder on a long token too: there the CLI names the token, not who signed in, and a refusal must touch nothing.
+    if (home.agent !== CODEX && this.longTokenOf(home) === null) return undefined
+    const scratch = this.pending(now, home.agent)
     const config = join(home.dir, CODEX_CONFIG)
-    if (existsSync(config)) copyFileSync(config, join(scratch.dir, CODEX_CONFIG))
+    if (home.agent === CODEX && existsSync(config)) copyFileSync(config, join(scratch.dir, CODEX_CONFIG))
     return scratch
   }
 

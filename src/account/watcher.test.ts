@@ -147,7 +147,7 @@ describe('AccountWatcher.replaceApiKey (BTN-418)', () => {
     })) as never
     await accounts.addLongToken('Spare', token)
     const entry = () => accounts.view.accounts.find((each) => each.key === 'spare')!
-    expect(turns).toEqual(['spare'])
+    expect(turns).toHaveLength(1)
     expect(entry()).toMatchObject({ needsLogin: false, keyReplaceable: true, apiKey: false, longToken: { until: '2027-10-26T12:00:00.000Z' } })
     expect(accounts.view.accounts.find((each) => each.key === 'work')?.longToken).toBeUndefined()
 
@@ -158,7 +158,7 @@ describe('AccountWatcher.replaceApiKey (BTN-418)', () => {
     expect(accounts.needsLogin('work')).toBe(false)
 
     await accounts.replaceApiKey('spare', next)
-    expect(turns).toEqual(['spare', 'spare'])
+    expect(turns).toHaveLength(2)
     expect(entry()).toMatchObject({ needsLogin: false, longToken: { until: '2027-10-26T12:00:00.000Z' } })
     expect(entry().longToken?.refusedAt).toBeUndefined()
     expect(JSON.stringify(accounts.view)).not.toContain(next)

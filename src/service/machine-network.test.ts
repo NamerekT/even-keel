@@ -813,10 +813,11 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     await network.token(joined.machine, pasted, { folder: 'codex' })
     expect(sent('account.addLongToken')).toEqual([
       { args: ['Laptop', pasted, null, { account: 'uuid-1', email: 'john.doe@example.com' }] },
-      { args: ['', pasted, null, { account: 'uuid-9', email: 'john.doe@example.com' }] },
+      // The folder picked goes with it, so the machine puts the token into that one (BTN-2564).
+      { args: ['', pasted, 'john.doe@example.com', { account: 'uuid-9', email: 'john.doe@example.com' }] },
       { args: ['Spare', pasted, null, null] },
       { args: ['nowhere', pasted, null, null] },
-      { args: ['codex', pasted, null, null] },
+      { args: ['codex', pasted, 'codex', null] },
     ])
     // The hub's own long token (BTN-1501): the page names only the folder, the hub reads the token and ties it.
     await network.sharedToken(joined.machine, 'hub-token')

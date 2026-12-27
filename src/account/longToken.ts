@@ -82,30 +82,15 @@ export function writeLongToken(dir: string, token: string, now: Date, tie: Token
   writeFileSync(join(dir, LONG_TOKEN_FILE), JSON.stringify(kept, null, 2))
 }
 
-/** Puts back what `takeLongToken` returned, after a new token failed its check. */
-export function restoreLongToken(dir: string, held: HeldToken): void {
+/** The token and its file out of the folder, the rest of `settings.json` as it was; false — it held none. */
+export function dropLongToken(dir: string): boolean {
+  if (tokenIn(dir) === null) return false
   const file = join(dir, 'settings.json')
-  const settings = readObject(file)
-  const env = typeof settings.env === 'object' && settings.env !== null ? (settings.env as Record<string, unknown>) : {}
-  writeFileSync(file, JSON.stringify({ ...settings, env: { ...env, [OAUTH_TOKEN_VARIABLE]: held.token } }, null, 2))
-  if (held.kept === null) rmSync(join(dir, LONG_TOKEN_FILE), { force: true })
-  else writeFileSync(join(dir, LONG_TOKEN_FILE), held.kept)
-}
-
-export interface HeldToken {
-  token: string
-  kept: string | null
-}
-
-/** The folder's token and its file as they are, to put back; null — the folder holds no token. */
-export function takeLongToken(dir: string): HeldToken | null {
-  const token = tokenIn(dir)
-  if (token === null) return null
-  try {
-    return { token, kept: readFileSync(join(dir, LONG_TOKEN_FILE), 'utf8') }
-  } catch {
-    return { token, kept: null }
-  }
+  const { env, ...settings } = readObject(file)
+  const { [OAUTH_TOKEN_VARIABLE]: _token, ...rest } = env as Record<string, unknown>
+  writeFileSync(file, JSON.stringify({ ...settings, ...(Object.keys(rest).length > 0 && { env: rest }) }, null, 2))
+  rmSync(join(dir, LONG_TOKEN_FILE), { force: true })
+  return true
 }
 
 /** Notes that the provider refused the folder's token; false — already noted or no token there. */
