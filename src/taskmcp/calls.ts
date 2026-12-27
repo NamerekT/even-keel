@@ -46,6 +46,8 @@ export interface TasksDeps extends RunChangeDeps, AddressDeps {
   sessionLabels?(reader: string | null): boolean
   /** The same of components (BTN-2514). */
   sessionComponents?(reader: string | null): boolean
+  /** The projects with "Sessions must choose a component" on: `project` or none, all of them for `null`. Absent — none. */
+  componentRequiredIn?(project: string | null): string[]
   /** `<Provider> | <model>` of the live session of the project's task; `null` — not known. */
   modelOf(project: string, task: string): string | null
   /** Keeps a session's handoff note (`writeHandoffNote`); absent — the hub keeps none (tests). */
@@ -176,7 +178,8 @@ export class TasksTools {
    * gets both, and new labels when any project lets it.
    */
   async fields(scope: TasksScope): Promise<ToolFields> {
-    if (scope.project === null) return { components: true, attachments: true, newLabels: this.deps.sessionLabels?.(null) === true, newComponents: this.deps.sessionComponents?.(null) === true }
+    const componentRequired = await this.componentRequired(scope.project)
+    if (scope.project === null) return { components: true, attachments: true, newLabels: this.deps.sessionLabels?.(null) === true, newComponents: this.deps.sessionComponents?.(null) === true, componentRequired }
     const kept = await Promise.all(
       this.deps.readers(scope.project).map((reader) =>
         this.deps.run(reader.id, async ({ editor }) => ({
@@ -187,8 +190,22 @@ export class TasksTools {
         })).catch(() => null),
       ),
     )
-    const some = (field: keyof ToolFields) => kept.some((each) => each?.[field] === true)
-    return { components: some('components'), attachments: some('attachments'), newLabels: some('newLabels'), newComponents: some('newComponents') }
+    const some = (field: Exclude<keyof ToolFields, 'componentRequired'>) => kept.some((each) => each?.[field] === true)
+    return { components: some('components'), attachments: some('attachments'), newLabels: some('newLabels'), newComponents: some('newComponents'), componentRequired }
+  }
+
+  /**
+   * Whether a tracker of a project that asks for the choice names a component (BTN-2615); one that did not read names
+   * none. Read apart from the other fields, so that a slow vocabulary takes no field out of the tools.
+   */
+  private async componentRequired(project: string | null): Promise<boolean> {
+    const readers = (this.deps.componentRequiredIn?.(project) ?? []).flatMap((each) => this.deps.readers(each))
+    const named = await Promise.all(
+      readers.map((reader) =>
+        this.deps.run(reader.id, async (tracker) => tracker.editor?.components === true && ((await tracker.vocabulary?.(reader.id))?.components?.length ?? 0) > 0).catch(() => false),
+      ),
+    )
+    return named.includes(true)
   }
 
   private async list(args: Args, scope: TasksScope): Promise<string> {
@@ -292,7 +309,7 @@ export class TasksTools {
       const editor = editorOf(tracker)
       const terms = await this.termsOf(tracker, project, reader.project)
       const fresh = offered.length === 0 ? [] : labelsToMake(offered, items.flatMap((item) => item.texts('labels')), vocabularyFor(terms), terms.newLabels)
-      const used = items.flatMap((item) => item.text('component') ?? [])
+      const used = items.flatMap((item) => item.nullable('component') ?? [])
       const pool = this.deps.poolMachines?.(reader.project) ?? []
       const newOne = componentToMake(component, used, terms, pool)
       const planned = items.map((item, index) => plannedTask(item, index, items.length, terms, reader.prefix, fresh, newOne))
@@ -394,7 +411,8 @@ export class TasksTools {
           await this.refreshed(reader.project)
         }
         if (terms.components !== null && (terms.components.length > 0 || newOne !== null)) {
-          bare = planned.flatMap((each, index) => (each.draft.component == null ? [retry.ids[index]!] : []))
+          // `null` is the session's choice that none fits (BTN-2615).
+          bare = planned.flatMap((each, index) => (each.draft.component == null && items[index]!.nullable('component') !== null ? [retry.ids[index]!] : []))
         }
         anywhere = anywhereLine(planned.flatMap((each, index) => (places[index]!.free ? [{ id: retry.ids[index]!, title: each.draft.title }] : [])), pool)
         return created()
@@ -409,7 +427,7 @@ export class TasksTools {
         throw error
       }), 'create')
       const lines = await this.createdLines(project, created)
-      const unset = bare.length === 0 ? [] : [`no component: ${bare.join(', ')} — set the one that fits with task_update, or leave it`]
+      const unset = bare.length === 0 ? [] : [`no component: ${bare.join(', ')} — set the one that fits with task_update; if none fits, say so explicitly`]
       return [lines, ...unset, ...(anywhere === null ? [] : [anywhere])].join('\n')
     } catch (error) {
       if (error === failed || error instanceof EditRefused) throw error

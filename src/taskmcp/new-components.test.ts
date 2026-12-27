@@ -122,7 +122,7 @@ describe('a component a session makes (BTN-2514)', () => {
 
   it('says which tasks of a call got no component', async () => {
     const answer = await call('tasks_create', { tasks: [{ title: 'A' }, { title: 'B', component: 'Server' }, { title: 'C' }] })
-    expect(answer.split('\n').at(-1)).toBe('no component: ABC-2, ABC-4 — set the one that fits with task_update, or leave it')
+    expect(answer.split('\n').at(-1)).toBe('no component: ABC-2, ABC-4 — set the one that fits with task_update; if none fits, say so explicitly')
   })
 
   it('says nothing of a missing component in a project without components', async () => {

@@ -111,6 +111,7 @@ const PROJECT: Omit<ProjectForm, 'ownRules'> = {
   git: false,
   width: 3,
   componentLanes: true,
+  componentRequired: true,
   sessionLabels: false,
   sessionComponents: false,
   continueCutOff: true,

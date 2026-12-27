@@ -50,7 +50,7 @@ export function plannedTask(item: Args, index: number, count: number, terms: Tra
   const estimate = estimateArg(item)
   if (estimate !== null && !terms.estimate) throw new EditRefused(`task ${index + 1}: ${NO_ESTIMATE}`)
   if (!terms.blocking && BLOCKING.some((link) => item.texts(link).length > 0)) throw new EditRefused(`task ${index + 1}: ${NO_BLOCKING}`)
-  const component = item.text('component')?.trim()
+  const component = item.nullable('component')?.trim()
   const attach = item.texts('attach')
   const task = (refuse: () => unknown) => {
     try {
