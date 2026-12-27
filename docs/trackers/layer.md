@@ -29,7 +29,7 @@ Every adapter has most capabilities below. Each section lists how Huly, GitHub a
 
 ## The brief
 
-`brief` gives the task's title and description for the launch and handoff prompts; `trackerOf` adds the task's parents, root first, the same way for every adapter (BTN-1398, `docs/sessions/models.md`, "Prompts"). Every adapter has it; in Huly (`src/huly/source.ts`) the description is Markdown.
+`brief` gives the task's title and description for the launch and handoff prompts; `trackerOf` adds the task's parents, root first, the same way for every adapter (BTN-1398, `docs/sessions/prompts.md`). Every adapter has it; in Huly (`src/huly/source.ts`) the description is Markdown.
 
 Whether the prompt carries it is the `brief` key (global and per project, applied live):
 

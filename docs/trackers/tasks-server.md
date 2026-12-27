@@ -88,7 +88,7 @@ A tracker's `chain:` line names, in its own spelling:
 `chain: into it — Todo; skip — Manual; question — Question; bug — Bug; milestones v0.3; priority: yes; estimate: no`. A role the tracker has no label for is `none`.
 
 - It is built from the chain rules the tracker's tasks are judged by (`TasksDeps.rulesOf`: the project's, or a feed's `feedRules`), so the skills carry no literal status or label.
-- `task_read` puts it as the card head's second line (a vocabulary that fails to read leaves only the line out), and a refused status, label or milestone ends with it. A chain session gets it in the launch and handoff prompts (`docs/sessions/models.md`).
+- `task_read` puts it as the card head's second line (a vocabulary that fails to read leaves only the line out), and a refused status, label or milestone ends with it. A chain session gets it in the launch and handoff prompts (`docs/sessions/prompts.md`).
 - A tracker that gives no `vocabulary` says so in the line, and a status, label or milestone sent to it is refused, never passed blind.
 - Priority is `no` where the editor's `priorities(labels)` finds none: GitHub, GitLab and Forgejo keep it only as `priority: <level>` labels, so a repository without them has none.
 - `blocking links: no` follows where the editor's `blockingLinks()` says the tracker keeps none (GitLab Free, BTN-927): `blocks` and `blockedBy` are then refused before anything is written, in `tasks_create` and `task_update` alike, and never swapped for a `relates`, which the chain does not read as an order; removing one stays allowed.
