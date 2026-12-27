@@ -470,6 +470,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       stopCommand: (sessionId, tool, title) => ctx.stopCommand(sessionId, tool, title),
       signIn: (sessionId) => ctx.signIns.arm(sessionId),
       cancelSignIn: (sessionId) => ctx.signIns.cancel(sessionId),
+      secretReplaced: (account) => ctx.signIns.replaced(undefined, account),
     },
     settings: {
       save: async (project, form, base) => {
@@ -898,6 +899,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         void network.catchUp()
         ctx.hub.broadcast('machines', { changedAt: Date.now() })
       },
+      replaced: (machine, account) => ctx.signIns.replaced(machine, account),
       log: (line) => console.log(line),
     }),
     machineRequests: ctx.machineLink.requests,

@@ -137,7 +137,7 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
         </>}
       </ul>
       {renaming && <RenameAccount entry={entry} name={name} route={route ?? asIs} sending={sending} onClose={() => { setRenaming(false); button.current?.focus() }} />}
-      {replacing && <ReplaceKeyDialog entry={entry} title={name} onClose={() => { setReplacing(false); button.current?.focus() }} />}
+      {replacing && <ReplaceKeyDialog account={entry.key} word={keyWord(entry)} title={name} onClose={() => { setReplacing(false); button.current?.focus() }} />}
       {linking && link !== undefined && <HubLinkDialog entry={entry} title={t.account.hubLink.action} link={link} route={route ?? asIs} sending={sending}
         onClose={() => { setLinking(false); button.current?.focus() }} />}
       {managing && <ManagementKeyDialog entry={entry} title={name} onClose={() => { setManaging(false); button.current?.focus() }} />}

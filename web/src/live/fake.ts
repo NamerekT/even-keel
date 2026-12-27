@@ -347,7 +347,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (current.state !== null && params.has('protection')) current.state = withProtection(current.state, params.get('protection')!)
   if (current.state !== null) current.state = withCliCopies(current.state, params)
-  if (current.state !== null) current.state = withSignIn(current.state, params.get('signin'))
+  if (current.state !== null) current.state = withSignIn(current.state, params.get('signin'), params.get('way'))
   const active = current.state?.chain.active[0]
   if (['apiError', 'apiRetry', 'transient', 'streamError', 'modelError'].includes(params.get('chain') ?? '') && current.state !== null && active) {
     const agent = params.get('agent') ?? 'codex'

@@ -207,8 +207,11 @@ export function taskControl(deps: TaskControlDeps): TaskControl {
       const project = configuredProject(task)
       if (project === undefined) throw fail('task.noTracker', { task })
       const settings = deps.runSettings(project)
-      const run = keptRun(taskRunOf(raw, settings.profiles), settings, raw.account != null, deps.modelNames)
       const before = deps.runOf?.(project, task) ?? null
+      const asked = taskRunOf(raw, settings.profiles)
+      // The page sends the run whole: an agent the task has already is not named by this change.
+      const agentNamed = asked?.provider !== null && asked?.provider !== before?.provider
+      const run = keptRun(asked, settings, raw.account != null, deps.modelNames, agentNamed)
       if (run !== null && run.profile === null) await deps.checkRun?.(run, runProfile(before ?? undefined, settings.profiles))
       deps.setRun(project, task, run)
       // A tracker keeping its own history records the change as the person's (BTN-1112); the run is kept either way.

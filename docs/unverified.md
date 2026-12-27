@@ -530,6 +530,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | BTN-2560 | [Signing in from the pause's button](unverified/machines.md#signing-in-from-the-pauses-button-btn-2560) | anyone whose chain pauses on a lost or missing sign-in | the window stays or closes early, a second folder appears, or the chain stays paused; sign in from the accounts page and press **Resume** | — |
 | BTN-2572 | [A tab that follows where the person wrote from](unverified/page.md#a-tab-that-follows-where-the-person-wrote-from-btn-2572) | anyone who asks a session for a page from the desktop app | the tab still opens on the machine; **Open here** moves it, and the hub's log names why | — |
 | BTN-2593 | [Files changed by a shell command, on a live service](unverified/sessions.md#files-changed-by-a-shell-command-on-a-live-service-btn-2593) | anyone whose agent edits files by a command | the command shows as a plain command, or an account guard or standards guard refuses a command that only reads | — |
+| BTN-2600 | [A new token or key from the chat's card](unverified/sessions.md#a-new-token-or-key-from-the-chats-card-btn-2600) | anyone whose session on a long token or an API key was refused for its sign-in | the session gets no card or does not go on after the new one; send the message again or pick another account | — |
 
 ### Waiting for the event / not checked by choice
 

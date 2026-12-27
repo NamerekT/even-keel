@@ -429,7 +429,7 @@ function ReplaceKeyButton({ entry, view, sending }: Pick<NotesProps, 'entry' | '
       <button type="button" className="button button--small" disabled={sending} onClick={() => setReplacing(true)}>
         {t.account.replaceKey[keyWord(entry)]}
       </button>
-      {replacing && <ReplaceKeyDialog entry={entry} title={accountName(entry, view.accounts)} onClose={() => setReplacing(false)} />}
+      {replacing && <ReplaceKeyDialog account={entry.key} word={keyWord(entry)} title={accountName(entry, view.accounts)} onClose={() => setReplacing(false)} />}
     </>
   )
 }

@@ -353,16 +353,17 @@ export class TranscriptFold {
     }
 
     for (const block of blocks) {
-      if (block.type === 'text') {
-        const text = feedText(this.withoutStatus(at, block.text ?? ''), this.whole)
+      const said = saidIn(block, entry)
+      if (said !== undefined) {
+        const text = feedText(this.withoutStatus(at, said), this.whole)
         if (text === '') continue
         this.addAction({ at, kind: 'text', text })
-        this.lastMessage = (block.text ?? '').trim().slice(0, MESSAGE_LIMIT)
-        this.checkpoint = checkpointOf(block.text ?? '')
-        this.note = messageNoteOf(block.text ?? '') ?? this.note
-        this.pullRequest = pullRequestOf(block.text ?? '')
-        this.noChanges = noChangesOf(block.text ?? '')
-        this.changeMachine = changeMachineOf(block.text ?? '')
+        this.lastMessage = said.trim().slice(0, MESSAGE_LIMIT)
+        this.checkpoint = checkpointOf(said)
+        this.note = messageNoteOf(said) ?? this.note
+        this.pullRequest = pullRequestOf(said)
+        this.noChanges = noChangesOf(said)
+        this.changeMachine = changeMachineOf(said)
       } else if (block.type === 'tool_use' && typeof block.name === 'string') {
         this.checkpoint = null
         this.note = null
@@ -653,6 +654,15 @@ export class TranscriptFold {
       this.stage = next
     }
   }
+}
+
+/**
+ * What the model says to the user in a block of its answer: a `text` block, or a `thinking` one that is narration
+ * (`Entry.thinkingDisplay`). Any other thinking is the model's own and is never read out of a transcript.
+ */
+function saidIn(block: ContentBlock, entry: Entry): string | undefined {
+  if (block.type === 'text') return block.text ?? ''
+  return block.type === 'thinking' && entry.thinkingDisplay === 'updates' ? (block.thinking ?? '') : undefined
 }
 
 /** A text of the feed: uncut in a `whole` transcript, else one line of at most `TEXT_LIMIT`. */

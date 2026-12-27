@@ -99,6 +99,11 @@ describe('keptRun', () => {
     expect(keptRun(taskRun({ provider: 'copilot' }), settings, false)).toEqual(taskRun({ provider: 'copilot' }))
   })
 
+  it('names no agent where the run has no fields: the account that runs the model by its own name stays (BTN-2597)', () => {
+    const copilot = { ...settings, provider: 'copilot', accounts: { ...settings.accounts, copilot: 'copilot' }, profile: { ...NO_PROFILE, provider: 'codex', model: 'gpt-6.1-sol' } }
+    expect(keptRun(taskRun({ machines: ['m'] }), copilot, false, names)).toEqual(taskRun({ machines: ['m'] }))
+  })
+
   it('drops the account of the agent a run leaves', () => {
     expect(keptRun(taskRun({ profile: 'sonnet', account: { provider: 'codex', key: 'codex' } }), settings, false)).toEqual(taskRun({ profile: 'sonnet' }))
   })

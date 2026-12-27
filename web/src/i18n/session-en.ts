@@ -198,6 +198,15 @@ export const sessionEn = {
   signIn: {
     outTitle: (agent: string) => `The sign-in to ${agent} has ended`,
     outText: (agent: string) => `The session did not start its turn: the account is signed out of ${agent}. Sign in again and the session goes on by itself.`,
+    outsideText: (agent: string) => `The session did not start its turn: ${agent} refused this account's sign-in. Its key is kept outside Even Keel: fix it there, or take another account.`,
+    secret: {
+      longToken: { title: (agent: string) => `The long token for ${agent} no longer works`, text: 'The session did not start its turn. Issue a new token and the session goes on by itself.', waitingTitle: 'Waiting for the new token…' },
+      token: { title: (agent: string) => `The token for ${agent} no longer works`, text: 'The session did not start its turn. Replace the token and the session goes on by itself.', waitingTitle: 'Waiting for the new token…' },
+      key: { title: (agent: string) => `${agent} refused the API key`, text: 'The session did not start its turn. Replace the key and the session goes on by itself.', waitingTitle: 'Waiting for the new key…' },
+    },
+    secretWaitingText: (account: string, machine: string | null) =>
+      `Once ${account}${machine === null ? '' : ` on ${machine}`} has it, the session goes on by itself.`,
+    folderOn: (account: string, machine: string) => `${account} on ${machine}`,
     waitingTitle: (agent: string) => `Waiting for ${agent} to confirm the sign-in…`,
     waitingText: (account: string, machine: string | null) =>
       `Once ${account}${machine === null ? '' : ` on ${machine}`} shows the sign-in, the session goes on by itself. Nothing else to press.`,

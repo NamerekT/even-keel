@@ -13,9 +13,9 @@ const REFUSAL = 'Login expired · Please run /login'
 /**
  * `?signin=out|waiting|continued|restarted|failed` (BTN-2024): ABC-5's session was refused its sign-in, its chat's card
  * in that phase. `restarted` and `failed` hold a second refusal, the one after the continue; `continued` and `restarted`
- * the session's answer after it.
+ * the session's answer after it. `&way=token|key|outside` — the folder is no subscription's (BTN-2600).
  */
-export function withSignIn(state: EvenKeelState, mode: string | null): EvenKeelState {
+export function withSignIn(state: EvenKeelState, mode: string | null, way: string | null = null): EvenKeelState {
   if (mode === null || !PHASES.includes(mode)) return state
   const phase = mode as SignInPhase
   const view = state.sessions.find((each) => each.task === TASK)
@@ -41,7 +41,7 @@ export function withSignIn(state: EvenKeelState, mode: string | null): EvenKeelS
     waitingFor: null,
     feed,
   }
-  const card: SignInCard = { sessionId: shown.sessionId, phase, at, account: FOLDER, agent: shown.agent }
+  const card: SignInCard = { sessionId: shown.sessionId, phase, at, account: FOLDER, agent: shown.agent, ...((way === 'token' || way === 'key' || way === 'outside') && { way }) }
   return { ...state, sessions: state.sessions.map((each) => (each.task === TASK ? shown : each)), signIns: [card] }
 }
 
@@ -58,11 +58,11 @@ export function fakeSignInCommand(state: EvenKeelState, name: string, body: Reco
   if (name !== 'session/signin' && name !== 'session/signin/cancel') return null
   const signIns = state.signIns?.map((card) => {
     if (card.sessionId !== body.sessionId) return card
-    if (name === 'session/signin/cancel') return { sessionId: card.sessionId, phase: 'out' as const, at: card.at, account: card.account, agent: card.agent }
-    return { ...card, phase: 'waiting' as const, signingIn: true as const }
+    if (name === 'session/signin/cancel') return { sessionId: card.sessionId, phase: 'out' as const, at: card.at, account: card.account, agent: card.agent, ...(card.way !== undefined && { way: card.way }) }
+    return { ...card, phase: 'waiting' as const, ...(card.way === undefined && { signingIn: true as const }) }
   })
   const next = { ...state, signIns }
   const card = signIns?.find((each) => each.sessionId === body.sessionId)
-  if (name === 'session/signin/cancel' || card === undefined) return next
+  if (name === 'session/signin/cancel' || card === undefined || card.way !== undefined) return next
   return withAccount(next, accountCommand(next.account, 'account/renew', { account: card.account }))
 }

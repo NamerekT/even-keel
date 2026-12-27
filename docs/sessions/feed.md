@@ -9,7 +9,18 @@ The progress feed on the page is the last 30 lines of the fold (`TranscriptFold`
 - **A prompt line is shown for** a `user` record that has no `isMeta`, is no tool result and whose `origin.kind` is `human` or absent; client context blocks in it (`<ide_selection>`, `<pasted_content>`) stay in the text.
 - **A slash command** typed into the CLI is a `user` line of `<command-message>`, `<command-name>` and `<command-args>` tags; the skill it runs follows as an `isMeta` line. The feed shows it as typed, `/<name> <args>` (`src/sessions/cliCommand.ts`), so the page's echo of the send lands on it. A built-in command's `<local-command-stdout>` (a `user` line or a `system` line of subtype `local_command`) and its `isMeta` `<local-command-caveat>` are not shown; the output ends the turn the command's line started, unless the model answered in it (BTN-2005). The same tags pasted into the page's field stay text ([messages.md](messages.md#the-reply-replyprompt-btn-182), BTN-2384). Tally's first prompt still skips command lines by their raw tags.
 - **A message that came mid-turn** from Remote Control or the terminal has no `user` line: the CLI writes it as an `attachment` of type `queued_command` (the prompt in `prompt`, `origin.kind: "human"`) next to a `queue-operation` `remove` with `absorbed_mid_turn`. The feed shows it as a prompt without starting a turn.
-- **Not shown** (BTN-1504): the session's own task notifications (another `origin.kind`) and the notice the CLI queues after a resume about the last process's background command (no `origin`, only `commandMode: "task-notification"`); their `enqueue` is no waiting message. `thinking` blocks never reach the feed, even with text (`thinking.display: "updates"`): the model's thinking is not read out of transcripts.
+- **Not shown** (BTN-1504): the session's own task notifications (another `origin.kind`) and the notice the CLI queues after a resume about the last process's background command (no `origin`, only `commandMode: "task-notification"`); their `enqueue` is no waiting message.
+
+## Narration and thinking (BTN-2596)
+
+What the model says between tool calls is often not a `text` block in the transcript but a `thinking` one, and the feed shows it as the agent's text: in the chat, as the card's last word and as the session's last message. **The model's thinking itself is never read out of transcripts.**
+
+The sign is the line's `thinkingDisplay`, how the CLI asked the API to show the thinking:
+
+- **`updates`:** the thinking is written as a `thinking` block with an empty text and a signature; a `thinking` block with text is narration. It may follow the empty one in the same message, or stand alone when the response did no thinking.
+- **Any other value, or none:** no `thinking` block is shown. There a block with text may be the model's summarized thinking, which the line does not tell apart from narration.
+
+Seen on 611 transcripts of CLI 2.1.219–2.1.358 (2026-12-27): under `updates` not one block with text was long, while records without the field (the desktop app up to 2.1.295) hold summaries of up to 16,000 characters. Narration written without the field stays hidden.
 
 ## What counts as an edit (BTN-2593)
 

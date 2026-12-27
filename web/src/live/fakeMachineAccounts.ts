@@ -81,6 +81,8 @@ export class FakeMachineAccounts {
       case 'machines/account/unlink':
         this.links.delete(key)
         return done()
+      case 'machines/account/key':
+        return done()
       default:
         return undefined
     }

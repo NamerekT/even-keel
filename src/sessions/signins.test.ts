@@ -126,6 +126,41 @@ describe('SignIns', () => {
     expect(login).not.toHaveBeenCalled()
   })
 
+  it.each(['token', 'key'] as const)('starts no browser sign-in into a folder on a %s, and continues once that is replaced there', async (way) => {
+    const { waits, folder, login, goOn, session } = bench({ machine: 'pc' })
+    folder.way = way
+    folder.signedIn = true
+    expect(waits.cards()[0]).toMatchObject({ phase: 'out', way })
+    await waits.arm('s1')
+    waits.check()
+    expect(login).not.toHaveBeenCalled()
+    expect(goOn).not.toHaveBeenCalled()
+    expect(waits.cards()[0]).toMatchObject({ phase: 'waiting', way })
+    waits.replaced(undefined, 'work')
+    waits.replaced('pc', 'spare')
+    expect(goOn).not.toHaveBeenCalled()
+    waits.replaced('pc', 'work')
+    waits.replaced('pc', 'work')
+    expect(goOn).toHaveBeenCalledTimes(1)
+    expect(goOn).toHaveBeenCalledWith(session, false)
+    expect(waits.cards()[0]).toMatchObject({ phase: 'continued' })
+  })
+
+  it('sends nothing on a replacement no card was pressed for', () => {
+    const { waits, folder, goOn } = bench()
+    folder.way = 'key'
+    waits.replaced(undefined, 'work')
+    expect(goOn).not.toHaveBeenCalled()
+  })
+
+  it('refuses to arm a folder whose key is not replaced from Even Keel', async () => {
+    const { waits, folder, login } = bench()
+    folder.way = 'outside'
+    await expect(waits.arm('s1')).rejects.toMatchObject({ notice: { code: 'account.keyNotHeld' } })
+    expect(login).not.toHaveBeenCalled()
+    expect(waits.cards()[0]).toMatchObject({ phase: 'out', way: 'outside' })
+  })
+
   it('forgets the wait of a session no longer shown', async () => {
     const sessions: SignInSession[] = [{ sessionId: 's1', task: 'chat-1', agent: 'claude', folder: 'work', apiErrorKind: 'auth', apiErrorAt: REFUSED_AT }]
     const waits = new SignIns({

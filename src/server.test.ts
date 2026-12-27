@@ -388,6 +388,14 @@ describe('Even Keel HTTP server', () => {
     expect(calls).toContainEqual(['cancelSignIn', '0a1b2c3d'])
   })
 
+  it('tells the sign-in cards of a token or a key replaced in a folder of the hub (BTN-2600)', async () => {
+    const post = (body: unknown) => fetch(base + '/api/account/key', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await post({ account: 'work', key: 'sk-fake' })).status).toBe(200)
+    expect(calls).toContainEqual(['secretReplaced', 'work'])
+    expect((await post({ account: 'refused', key: 'sk-fake' })).status).not.toBe(200)
+    expect(calls).not.toContainEqual(['secretReplaced', 'refused'])
+  })
+
   it('serves the state as JSON', async () => {
     const response = await fetch(base + '/api/state')
     expect(response.status).toBe(200)

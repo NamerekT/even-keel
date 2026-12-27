@@ -3,7 +3,7 @@ import { DEFAULT_RULES, type ChainRules } from '../chain/rules.js'
 import { fail, notice } from '../notice/notice.js'
 import { plainRun } from '../sessions/launch.js'
 import { NO_PROFILE } from '../sessions/profiles.js'
-import { taskRun } from '../sessions/runs.js'
+import { taskRun, type TaskRun } from '../sessions/runs.js'
 import { taskControl, type TaskControlDeps } from './control.js'
 import { TrackerLink } from './link.js'
 import { toTask, type TaskStatus, type TrackerTask } from './model.js'
@@ -93,6 +93,26 @@ describe('task label controls', () => {
     ])
     expect(relabel).not.toHaveBeenCalled()
     await expect(control.setRun('ZZZ-1', run)).rejects.toMatchObject({ notice: { code: 'task.noTracker' } })
+  })
+
+  it('moves no account on a pick of machines, though the card sends the run whole (BTN-2597)', async () => {
+    // The project's account is Claude's and its profile Codex's, a model Claude runs by a name of its own.
+    const runSettings = () => ({ ...plainRun('claude', 'main', { provider: 'codex', model: 'gpt-example' }), accounts: { claude: 'main', codex: 'codex-1' } })
+    const modelNames = { nameOn: () => 'example', takes: () => true }
+    const fields = taskRun({ provider: 'codex', model: 'gpt-other' })
+    let saved: TaskRun | undefined
+    const { control, setRun } = fixture(undefined, undefined, undefined, { runSettings, modelNames, runOf: () => saved })
+    const kept = async (raw: Record<string, unknown>) => {
+      await control.setRun('APP-1', raw)
+      return setRun.mock.lastCall?.[2]
+    }
+    expect(await kept({ machines: ['pc'] })).toEqual(taskRun({ machines: ['pc'] }))
+    saved = taskRun({ account: { provider: 'codex', key: 'codex-1' }, machines: ['pc'] })
+    expect(await kept({ account: null, machines: ['pc'] })).toEqual(taskRun({ machines: ['pc'] }))
+    saved = fields
+    expect(await kept({ ...fields, machines: ['pc'] })).toEqual({ ...fields, machines: ['pc'] })
+    saved = undefined
+    expect(await kept({ ...fields })).toEqual({ ...fields, account: { provider: 'codex', key: 'codex-1' } })
   })
 
   it.each([

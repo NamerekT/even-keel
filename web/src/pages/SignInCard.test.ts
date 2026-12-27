@@ -86,6 +86,42 @@ it('waits with "Don\'t continue" alone while a sign-in window runs', async () =>
   expect(command).toHaveBeenCalledWith('session/signin/cancel', { sessionId: 'session-1' })
 })
 
+async function typeKey(value: string) {
+  const input = host.querySelector('dialog input') as HTMLInputElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => host.querySelector('dialog form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+}
+
+it.each([
+  { way: 'token' as const, agent: 'claude', word: 'longToken' as const },
+  { way: 'key' as const, agent: 'claude', word: 'key' as const },
+  { way: 'key' as const, agent: 'copilot', word: 'token' as const },
+])('arms the wait and asks the new $word of a folder on the hub, with no browser sign-in', async ({ way, agent, word }) => {
+  await draw([card({ way, agent })], { entries: feed })
+  expect(buttons()).toEqual([t.session.signIn.other, t.account.replaceKey[word]])
+  await press(t.account.replaceKey[word])
+  expect(command).toHaveBeenCalledWith('session/signin', { sessionId: 'session-1' })
+  await typeKey('sk-fake-new')
+  expect(command).toHaveBeenLastCalledWith('account/key', { account: 'folder-1', key: 'sk-fake-new' })
+  expect(host.querySelector('dialog')).toBeNull()
+})
+
+it('puts the new token into the folder of the machine the session runs on, while the card waits', async () => {
+  await draw([card({ way: 'token', machine: 'machine-1', phase: 'waiting' })], { entries: feed })
+  expect(buttons()).toEqual([t.session.signIn.stop, t.account.replaceKey.longToken])
+  await press(t.account.replaceKey.longToken)
+  await typeKey('sk-fake-new')
+  expect(command).toHaveBeenLastCalledWith('machines/account/key', { machine: 'machine-1', account: 'folder-1', key: 'sk-fake-new' })
+})
+
+it('offers only another account where the key is kept outside Even Keel', async () => {
+  await draw([card({ way: 'outside' })], { entries: feed })
+  expect(buttons()).toEqual([t.session.signIn.other])
+})
+
 it('"Another account…" of a task\'s chat closes the window and opens the accounts page', async () => {
   const leave = vi.fn()
   await draw([card({ phase: 'failed' })], { entries: feed, leave })

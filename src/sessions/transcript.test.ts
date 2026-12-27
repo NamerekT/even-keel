@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { statusRequest } from '../badge/status.js'
+import { lastMessageOf } from '../chats/model.js'
 import { mailMessage } from './mail.js'
 import { shareOf } from './share.js'
 import { SIGN_IN_CONTINUE } from './signins.js'
@@ -1451,9 +1452,70 @@ describe('TranscriptFold', () => {
       started.push(queued(commandLine('/review', 'the parser'), { kind: 'human' }))
       expect(started.summary().feed.at(-1)).toMatchObject({ kind: 'prompt', text: '/review the parser', midTurn: true })
     })
+  })
 
-    it('leaves thinking blocks out of the feed, even those with text', () => {
-      const summary = fold([assistant('m1', [thinking(''), thinking('Some thinking.'), tool('Read', { file_path: 'a.ts' })])]).summary()
+  describe('narration the CLI records as thinking (BTN-2596)', () => {
+    const thinking = (value: string) => ({ type: 'thinking', thinking: value, signature: 'c2ln' })
+    const read = tool('Read', { file_path: 'a.ts' })
+
+    // The lines of one message as the CLI 2.1.358 writes them: a block a line, the message's id and fields on each.
+    function message(blocks: unknown[], display: string | undefined = 'updates', thinkingTokens = 831): string[] {
+      return blocks.map((block) =>
+        JSON.stringify({
+          type: 'assistant',
+          isSidechain: false,
+          timestamp: at(),
+          cwd: CWD,
+          ...(display !== undefined && { thinkingDisplay: display }),
+          message: {
+            id: 'msg_01',
+            model: 'claude-opus-5-6',
+            role: 'assistant',
+            content: [block],
+            stop_reason: 'tool_use',
+            usage: { input_tokens: 2, output_tokens: 1938, output_tokens_details: { thinking_tokens: thinkingTokens } },
+          },
+        }),
+      )
+    }
+    const shown = (lines: string[]) => fold(lines).summary().feed.map((line) => [line.kind, line.text])
+
+    it('shows the narration after the hidden thinking as the agent text, and as the last word of the chat', () => {
+      const summary = fold(message([thinking(''), thinking('The tests pass; now the docs.'), read])).summary()
+      expect(summary.feed.map((line) => [line.kind, line.text])).toEqual([
+        ['text', 'The tests pass; now the docs.'],
+        ['tool', expect.any(String)],
+      ])
+      expect(summary.lastMessage).toBe('The tests pass; now the docs.')
+      expect(lastMessageOf({ ...summary, feed: summary.feed.slice(0, 1) })).toMatchObject({ from: 'agent', text: 'The tests pass; now the docs.' })
+    })
+
+    it('shows the narration of a response that did no hidden thinking', () => {
+      expect(shown(message([thinking('Building the bench while it loads.'), read], 'updates', 0))[0]).toEqual(['text', 'Building the bench while it loads.'])
+    })
+
+    it('leaves out a thinking block with no text', () => {
+      expect(shown(message([thinking(''), read]))).toEqual([['tool', expect.any(String)]])
+    })
+
+    it('shows a plain text block beside the hidden thinking', () => {
+      expect(shown(message([thinking(''), text('Plain words.'), read]))).toEqual([
+        ['text', 'Plain words.'],
+        ['tool', expect.any(String)],
+      ])
+    })
+
+    // Before the `updates` display a thinking block with text is the model's own thinking, summarized.
+    it.each([undefined, 'summarized'])('never shows the thinking of a record with the display %s', (display) => {
+      const summarized = message([thinking('I should look at the config before anything else.'), read], 'updates', 80)
+        .map((line) => JSON.stringify({ ...(JSON.parse(line) as object), thinkingDisplay: display }))
+      expect(shown(summarized)).toEqual([['tool', expect.any(String)]])
+    })
+
+    it('takes a status line asked by a hook out of the narration', () => {
+      const hook = JSON.stringify({ type: 'attachment', timestamp: at(), attachment: { type: 'hook_additional_context', content: [statusRequest()] } })
+      const summary = fold([hook, ...message([thinking(''), thinking('status: Reading the parser'), read])]).summary()
+      expect(summary.badgeStatus?.text).toBe('Reading the parser')
       expect(summary.feed.map((line) => line.kind)).toEqual(['tool'])
     })
   })

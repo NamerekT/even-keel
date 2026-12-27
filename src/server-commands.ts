@@ -251,6 +251,7 @@ export const COMMANDS: Record<string, Command> = {
   'machines/account/name': ({ machineAccounts }, body) =>
     machineAccounts?.rename(textOf(body.machine, 'machine'), accountOf(body), typeof body.name === 'string' ? body.name : ''),
   'machines/account/switch': ({ machineAccounts }, body) => machineAccounts?.switchTo(textOf(body.machine, 'machine'), accountOf(body)),
+  'machines/account/key': ({ machineAccounts }, body) => machineAccounts?.replaceKey(textOf(body.machine, 'machine'), accountOf(body), textOf(body.key, 'key')),
   'machines/account/link': ({ machineAccounts }, body) => machineAccounts?.link(textOf(body.machine, 'machine'), accountOf(body), textOf(body.hub, 'hub')),
   'machines/account/unlink': ({ machineAccounts }, body) => machineAccounts?.unlink(textOf(body.machine, 'machine'), accountOf(body)),
   'machines/key': ({ machineAccounts }, body) => machineAccounts?.key(textOf(body.machine, 'machine'), {
@@ -298,7 +299,11 @@ export const COMMANDS: Record<string, Command> = {
   'account/aws': ({ account }) => account.readAws(),
   'account/gcloud': ({ account }) => account.readGcloud(),
   'account/azure': ({ account }) => account.readAzure(),
-  'account/key': ({ account }, body) => account.replaceApiKey(accountOf(body), textOf(body.key, 'key')),
+  'account/key': async ({ account, sessions }, body) => {
+    const key = accountOf(body)
+    await account.replaceApiKey(key, textOf(body.key, 'key'))
+    sessions.secretReplaced(key)
+  },
   'account/management-key': ({ account }, body) => account.setManagementKey(accountOf(body), body.key === null ? null : textOf(body.key, 'key')),
   'account/renew': ({ account }, body) => account.renew(accountOf(body), body.method === undefined ? undefined : textOf(body.method, 'method')),
   'account/switch': ({ account }, body) => account.switchTo(accountOf(body)),

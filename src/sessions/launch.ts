@@ -131,7 +131,7 @@ const nameOf = ({ provider, model }: ProfileFields, on: { provider: string; key:
  * or no agent (`agentNamed`) and the account runs its model by another name (BTN-2105). What is the same as the project says is
  * not kept, so a change of the project reaches the task — unless a machine has a level of its own (`varies`).
  */
-export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed: boolean, names: ModelNames = NO_NAMES, agentNamed = run?.profile === null): TaskRun | null {
+export function keptRun(run: TaskRun | null, settings: RunSettings, accountNamed: boolean, names: ModelNames = NO_NAMES, agentNamed = run?.provider !== null): TaskRun | null {
   if (run === null) return null
   const profile = overProfile(runProfile(run, settings.profiles), settings.profile)
   const { provider } = profile

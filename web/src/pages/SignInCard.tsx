@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { COPILOT } from '../../../src/copilot/name.js'
 import type { SignInCard as Card } from '../../../src/sessions/signins.js'
 import { agentLabel, folderAccount } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
+import { ReplaceKeyDialog } from '../layout/ReplaceKeyDialog.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { severalMachines } from '../machineView.js'
@@ -27,7 +29,7 @@ interface Props {
 /**
  * The chat's sign-in card on the feed's refusal of a sign-in (BTN-2024): "Sign in" starts a sign-in into the session's
  * folder on its machine — its window is the accounts page's, opened by the state — and the session goes on by itself once
- * the folder reads signed in.
+ * the folder reads signed in. A folder on a long token or a key takes a new one in place of it instead (BTN-2600).
  */
 export function SignInCard({ card, onOther, otherTip }: Props) {
   const { state } = useLive()
@@ -38,19 +40,35 @@ export function SignInCard({ card, onOther, otherTip }: Props) {
   const account = folderAccount(state, card).name
   const machine = severalMachines(state) ? (state?.machineNames?.[card.machine ?? state.ownMachine ?? ''] ?? null) : null
   const Icon = ICONS[card.phase]
+  const [replacing, setReplacing] = useState(false)
+  const word = card.way === 'token' ? 'longToken' : card.agent === COPILOT ? 'token' : 'key'
+  const secret = card.way === 'token' || card.way === 'key' ? text.secret[word] : null
   const [title, line] =
-    card.phase === 'out' ? [text.outTitle(agent), text.outText(agent)]
-    : card.phase === 'waiting' ? [text.waitingTitle(agent), text.waitingText(account, machine)]
+    card.phase === 'out' ?
+      secret !== null ? [secret.title(agent), secret.text]
+      : [text.outTitle(agent), card.way === 'outside' ? text.outsideText(agent) : text.outText(agent)]
+    : card.phase === 'waiting' ?
+      secret !== null ? [secret.waitingTitle, text.secretWaitingText(account, machine)]
+      : [text.waitingTitle(agent), text.waitingText(account, machine)]
     : card.phase === 'continued' ? [text.continuedTitle, text.continuedText]
     : card.phase === 'restarted' ? [text.restartedTitle, text.restartedText]
     : [text.failedTitle, text.failedText]
-  const signIn = () => void send('session/signin', { sessionId: card.sessionId })
+  // A folder on a token or a key gets no browser sign-in: the press arms the wait, then asks the new one.
+  const signIn = async () => {
+    if ((await send('session/signin', { sessionId: card.sessionId })) && secret !== null) setReplacing(true)
+  }
+  const fix = card.way !== 'outside' && card.signingIn !== true && (
+    <button type="button" className="button button--primary" onClick={() => void signIn()}>
+      {secret !== null ? t.account.replaceKey[word] : text.signIn}
+    </button>
+  )
   const other = (
     <button type="button" className="button" title={otherTip} onClick={() => onOther((to) => void navigate(to))}>
       {text.other}
     </button>
   )
   return (
+    <>
     <section className={`sign-in-card sign-in-card--${TONES[card.phase]}`} aria-live="polite">
       <span className="sign-in-card__icon" aria-hidden="true">
         <Icon />
@@ -76,9 +94,7 @@ export function SignInCard({ card, onOther, otherTip }: Props) {
         {card.phase === 'out' && (
           <span className="sign-in-card__actions">
             {other}
-            <button type="button" className="button button--primary" onClick={signIn}>
-              {text.signIn}
-            </button>
+            {fix}
           </span>
         )}
         {card.phase === 'waiting' && (
@@ -86,16 +102,17 @@ export function SignInCard({ card, onOther, otherTip }: Props) {
             <button type="button" className="button" onClick={() => void send('session/signin/cancel', { sessionId: card.sessionId })}>
               {text.stop}
             </button>
-            {card.signingIn !== true && (
-              <button type="button" className="button button--primary" onClick={signIn}>
-                {text.signIn}
-              </button>
-            )}
+            {fix}
           </span>
         )}
         {card.phase === 'failed' && <span className="sign-in-card__actions">{other}</span>}
       </div>
     </section>
+    {replacing && (
+      <ReplaceKeyDialog account={card.account} word={word} {...(card.machine !== undefined && { machine: card.machine })}
+        title={machine === null ? account : text.folderOn(account, machine)} onClose={() => setReplacing(false)} />
+    )}
+    </>
   )
 }
 

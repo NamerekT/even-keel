@@ -10,6 +10,8 @@ export interface Usage {
 export interface ContentBlock {
   type?: string
   text?: string
+  /** The text of a `thinking` block; see `Entry.thinkingDisplay`. */
+  thinking?: string
   id?: string
   name?: string
   input?: Record<string, unknown>
@@ -62,6 +64,11 @@ export interface Entry {
   /** Of the CLI's synthetic API error: why the stream was cut mid-response, such as `stale_connection`. */
   streamCutCause?: string
   usageLimitNote?: string
+  /**
+   * Of an assistant line, how the API was asked to show the thinking. Under `updates` the thinking itself is written
+   * empty, and a `thinking` block with text is what the model tells the user between tool calls.
+   */
+  thinkingDisplay?: string
   timestamp?: string
   cwd?: string
   gitBranch?: string
