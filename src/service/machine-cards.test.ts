@@ -7,7 +7,7 @@ import type { MachineFacts } from '../machine/facts.js'
 import { pageReads } from '../machine/page.js'
 import type { RateLimits } from '../limits/model.js'
 import { notice } from '../notice/notice.js'
-import { machineCards, type MachineCardsDeps } from './machine-cards.js'
+import { cardAccountFacts, machineCards, type MachineCardsDeps } from './machine-cards.js'
 
 const NOW = Date.parse('2026-11-17T16:00:00.000Z')
 const ABOUT: MachineAbout = { host: 'example-host', os: 'linux 6.8.0', evenKeel: '0.4.0', node: '24.11.0', git: '2.47.0', agents: { claude: '2.1.0' }, gitUser: true, root: '/home/example/projects' }
@@ -62,6 +62,15 @@ describe('machineCards', () => {
   it('says since when a machine is off the link', async () => {
     const cards = await machineCards(deps({ online: () => false, offlineSince: (machine) => (machine === 'laptop' ? NOW - 7_200_000 : undefined) }))
     expect(cards[1]).toMatchObject({ online: false, offlineSince: NOW - 7_200_000 })
+  })
+
+  it('tells of a revoked ChatGPT sign-in of a folder, which reads signed in, and only of that reason (BTN-2609)', async () => {
+    const revoked = { state: 'stale', reason: notice('usage.chatGptRevoked', {}), since: '2026-11-17T15:00:00.000Z' }
+    const work = { ...entry('work', 'opencode', null), usage: revoked } as AccountEntry
+    const spare = { ...entry('spare', 'codex', null), usage: { state: 'stale', reason: notice('usage.callFailed', {}), since: null } } as AccountEntry
+    const cards = await machineCards(deps({ mirror: () => mirror([work, spare]) }))
+    expect(cards[1]!.accounts.map((each) => each.usage)).toEqual([revoked, undefined])
+    expect(cardAccountFacts(mirror([work]).facts())).not.toEqual(cardAccountFacts(mirror([{ ...work, usage: spare.usage }]).facts()))
   })
 
   it('takes git without a user from the report, and nothing before the first one', async () => {

@@ -15,13 +15,13 @@ import { placedOn } from './machineChoice.js'
  */
 export type FolderWay = 'subscription' | 'key' | 'token' | 'unknown'
 
-export function folderWay(account: Pick<MachineAccount, 'key' | 'agent' | 'email' | 'longToken' | 'paysPerToken'>, hub: readonly AccountEntry[]): FolderWay {
+export function folderWay(account: Pick<MachineAccount, 'key' | 'agent' | 'email' | 'longToken' | 'paysPerToken' | 'usage'>, hub: readonly AccountEntry[]): FolderWay {
   if (account.paysPerToken === true) return 'key'
   if (account.longToken === true) return 'token'
   const same = hub.find((entry) => entry.agent === account.agent && entry.key === account.key)
   if (same !== undefined && paysPerToken(same)) return 'key'
   if (same?.longToken !== undefined) return 'token'
-  return account.email === null ? 'unknown' : 'subscription'
+  return account.email === null && !chatGptRevoked(account) ? 'unknown' : 'subscription'
 }
 
 /** Whose sign-in a browser one of the agent is: Claude's subscription, ChatGPT, GitHub, OpenCode's own. */
@@ -39,10 +39,10 @@ export function askedWays(agent: string, told: string | undefined): readonly str
 }
 
 /** An account whose ChatGPT sign-in the provider revoked: it reads signed in, so only its limits say so. */
-export const chatGptRevoked = (entry: Pick<AccountEntry, 'usage'>): boolean => entry.usage.reason?.code === 'usage.chatGptRevoked'
+export const chatGptRevoked = (entry: Pick<MachineAccount, 'usage'>): boolean => entry.usage?.reason?.code === 'usage.chatGptRevoked'
 
-/** The way a hub account's sign-in again goes: a revoked ChatGPT sign-in of OpenCode is ChatGPT's, else the folder's own. */
-export function renewWay(entry: Pick<AccountEntry, 'agent' | 'signInMethod' | 'usage'>): string | undefined {
+/** The way an account's sign-in again goes: a revoked ChatGPT sign-in of OpenCode is ChatGPT's, else the folder's own. */
+export function renewWay(entry: Pick<MachineAccount, 'agent' | 'signInMethod' | 'usage'>): string | undefined {
   return entry.agent === OPENCODE && chatGptRevoked(entry) ? 'chatgpt' : entry.signInMethod
 }
 

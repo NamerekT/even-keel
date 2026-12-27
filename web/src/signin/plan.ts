@@ -109,7 +109,7 @@ function machineStep(hub: AccountEntry[], machine: MachineSignIn, agent: Provide
     case 'unknown': return { do: 'choose', folder: own, ways: machineWays(agent) }
     case 'subscription':
       if (agent === CLAUDE) return claudeStep(target, 'full', entry, own)
-      return askedWays(agent, folder.signInMethod) === null ? signStep(own, folder.signInMethod) : { do: 'choose', folder: own, ways: machineWays(agent) }
+      return askedWays(agent, renewWay(folder)) === null ? signStep(own, renewWay(folder)) : { do: 'choose', folder: own, ways: machineWays(agent) }
   }
 }
 

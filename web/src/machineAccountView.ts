@@ -106,6 +106,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     return {
       ...machineEntry(account, match),
       ...(account.signedIn && account.loginExpiresAt !== undefined && { loginExpiresAt: account.loginExpiresAt }),
+      ...(account.signedIn && account.usage !== undefined && { usage: account.usage }),
       ...(account.longToken === true && { longToken: { until: account.tokenUntil ?? null } }),
       ...(replaceable && { keyReplaceable: true }),
       ...(account.worksIn !== undefined && { worksIn: account.worksIn }),

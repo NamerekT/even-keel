@@ -9,6 +9,7 @@ import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineAccount, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
+import { chatGptRevoked } from '../machineSignIn.js'
 import { localDay } from '../stats/period.js'
 import { fakePlaces } from './fakePlaces.js'
 import type { FakePlaceOf } from './fakeProjects.js'
@@ -301,7 +302,7 @@ export class FakeNetwork {
   private cardAccounts(state: EvenKeelState, id: string, own: boolean, until: Date): Pick<MachineCard, 'accounts' | 'active'> {
     const posted = own ? undefined : state.machineSignIns?.find((each) => each.machine === id)
     if (posted !== undefined) {
-      const accounts = posted.accounts.map((each) => ({ ...each, name: null, limits: each.signedIn ? state.limits : null }))
+      const accounts = posted.accounts.map((each) => ({ ...each, name: null, limits: each.signedIn && !chatGptRevoked(each) ? state.limits : null }))
       return { accounts, active: accounts.find((each) => each.signedIn)?.key ?? null }
     }
     const spent = { fiveHour: { usedPercentage: 100, resetsAt: until.toISOString() }, sevenDay: null, updatedAt: new Date().toISOString(), source: 'usage' } as unknown as NonNullable<EvenKeelState['limits']>
@@ -701,6 +702,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
         key: entry.key, agent: entry.agent, email: entry.status?.email ?? entry.lastEmail ?? null, signedIn: true,
         ...((mode === 'token' || alone || differ) && { longToken: true as const }),
         ...(entry.loginExpiresAt !== null && { loginExpiresAt: entry.loginExpiresAt }),
+        ...(chatGptRevoked(entry) && { usage: entry.usage }),
         ...(alone && { sessionsOnly: true as const }),
         ...(differ && { limitsDiffer: true as const }),
       })),
@@ -764,8 +766,8 @@ function manyMachines(state: EvenKeelState, laptop: MachineSignIn): MachineSignI
   ]
 }
 
-const loginOf = (agent: string, target: string | null): MachineSignIn['login'] => ({
-  agent, target, startedAt: new Date().toISOString(), urls: ['https://claude.ai/oauth/authorize?code=true&client_id=example'],
+const loginOf = (agent: string, target: string | null, method?: unknown): MachineSignIn['login'] => ({
+  agent, target, ...(typeof method === 'string' && { method }), startedAt: new Date().toISOString(), urls: ['https://claude.ai/oauth/authorize?code=true&client_id=example'],
   deviceCode: null, output: 'Opening browser to sign in…\nPaste code here if prompted >', error: null, codeSent: false,
 })
 
@@ -794,7 +796,7 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
     ...state, machineSignIns: machines.map((each) => (each.machine === machine ? patch(each) : each)),
   })
   const machine = String(body.machine)
-  if (name === 'machines/login') return change(machine, (each) => ({ ...each, login: loginOf(String(body.agent ?? 'claude'), typeof body.account === 'string' ? body.account : null) }))
+  if (name === 'machines/login') return change(machine, (each) => ({ ...each, login: loginOf(String(body.agent ?? 'claude'), typeof body.account === 'string' ? body.account : null, body.method) }))
   if (name === 'machines/cancel') return change(machine, (each) => ({ ...each, login: null }))
   if (name === 'machines/useGlobal') {
     return change(machine, (each) => {

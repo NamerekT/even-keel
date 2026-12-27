@@ -46,6 +46,14 @@ describe('machineAccountView', () => {
     expect([...view.here]).toEqual([['john', 'claude:folder'], ['mary', 'claude:mary'], ['jane', 'hub:jane']])
   })
 
+  it("says a folder's ChatGPT sign-in was revoked there, the folder still signed in (BTN-2609)", () => {
+    const usage = { state: 'stale', reason: notice('usage.chatGptRevoked', {}), since: null } as const
+    const accounts = [account('work', { agent: 'opencode', usage })]
+    const view = machineAccountView(hub([]), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts[0]!.usage).toEqual(usage)
+    expect(view.away.size).toBe(0)
+  })
+
   it('keeps an account only the machine has, and names an agent whose CLI the machine lacks', () => {
     const accounts = [account('other', { agent: 'codex', email: null, name: 'Spare' })]
     const view = machineAccountView(hub([entry('john')]), card({ accounts }), signIn(accounts, { missing: ['claude'] }))
