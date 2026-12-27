@@ -69,6 +69,7 @@ const PAGES: Record<string, Partial<PageState>> = {
   person: { driver: 'person' },
   waits: { driver: 'person', waits: true },
   lost: {},
+  restarting: {},
   ask: {},
   saved: {},
   savedMany: {},
@@ -285,7 +286,7 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
     onFiles(files)
     tell(own === 'live' ? { cursor: cursor() } : {})
     draw()
-    if (own === 'lost') setTimeout(() => !closed && onState({ at: 'lost' }), OPEN_MS)
+    if (own === 'lost' || own === 'restarting') setTimeout(() => !closed && onState({ at: own }), OPEN_MS)
   }, OPEN_MS)
   const steps = setInterval(() => {
     if (own !== 'live' || page.driver !== 'agent') return

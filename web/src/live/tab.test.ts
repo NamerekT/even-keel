@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodeRecord, MAX_TEXT, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput } from '../../../src/browser/live.js'
 import type { PlaceAnchor } from '../../../src/browser/place.js'
-import { notice } from '../../../src/notice/notice.js'
+import { notice, type Notice } from '../../../src/notice/notice.js'
 import { watchTab, type TabWatch, type TabWatchOptions, type TabWatchState } from './tab.js'
 
 const down: TabInput = { kind: 'mouse', type: 'down', x: 1, y: 2, button: 'left' }
@@ -316,6 +316,82 @@ describe('watchTab', () => {
     at.rules.watch = undefined
     await vi.advanceTimersByTimeAsync(500)
     expect(at.streams).toHaveLength(1)
+  })
+
+  describe('over a restart of the machine (BTN-2592)', () => {
+    const restarting = notice('browser.restarting', { name: 'main' })
+    const offline = notice('browser.machineOffline', { name: 'laptop' })
+    const refuse = (at: ReturnType<typeof hub>, why: Notice) => (at.rules.watch = () => Response.json({ error: 'x', notice: why }, { status: 400 }))
+
+    it('waits while the machine says it is restarting, and is live once it is back', async () => {
+      const at = hub()
+      await open(at)
+      at.streams[0]!.record({ end: restarting })
+      await settle()
+      expect(names()).toEqual(['opening', 'live', 'restarting'])
+      for (const code of ['browser.restarting', 'browser.channelLost', 'browser.machineOffline', 'browser.machineOld', 'browser.noSession'] as const) {
+        refuse(at, notice(code, { name: 'laptop' }))
+        await vi.advanceTimersByTimeAsync(3_000)
+      }
+      at.rules.watch = undefined
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(at.streams).toHaveLength(2)
+      at.streams[1]!.record({ watch: 'w2' })
+      await settle()
+      expect(names()).toEqual(['opening', 'live', 'restarting', 'live'])
+    })
+
+    it.each(['browser.machineOffline', 'browser.noSession'] as const)('takes %s after a broken stream for a restart, where the stop told nothing', async (code) => {
+      const at = hub()
+      await open(at)
+      refuse(at, notice(code, { name: 'laptop' }))
+      at.streams[0]!.end()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(names()).toEqual(['opening', 'live', 'lost', 'restarting'])
+    })
+
+    it('gives up after three minutes with the last reason, and counts them anew once it was live', async () => {
+      const at = hub()
+      await open(at)
+      at.streams[0]!.record({ end: restarting })
+      refuse(at, offline)
+      await vi.advanceTimersByTimeAsync(170_000)
+      expect(names().at(-1)).toBe('restarting')
+      at.rules.watch = undefined
+      await vi.advanceTimersByTimeAsync(3_000)
+      at.streams[1]!.record({ watch: 'w2' })
+      await settle()
+      at.streams[1]!.record({ end: restarting })
+      refuse(at, offline)
+      await vi.advanceTimersByTimeAsync(170_000)
+      expect(names().at(-1)).toBe('restarting')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(states.at(-1)).toEqual({ at: 'over', notice: offline })
+    })
+
+    it('still says it is restarting when the page is looked at again', async () => {
+      const at = hub()
+      await open(at)
+      at.streams[0]!.record({ end: restarting })
+      await settle()
+      look(false)
+      refuse(at, offline)
+      look(true)
+      await settle()
+      expect(names()).toEqual(['opening', 'live', 'restarting', 'hidden', 'restarting'])
+    })
+
+    it('ends on a reason a restart does not explain', async () => {
+      const at = hub()
+      await open(at)
+      at.streams[0]!.record({ end: restarting })
+      const gone = notice('browser.noTab', { name: 'main' })
+      refuse(at, gone)
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(states.at(-1)).toEqual({ at: 'over', notice: gone })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(names().at(-1)).toBe('over')
+    })
   })
 
   it('has no stream while the page is hidden, from the start too', async () => {
