@@ -3,13 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
 import { expect, it } from 'vitest'
-import { noDiff, oneFile, severalFiles } from '../../test/fixtures/bash-edit-diff.js'
+import { noDiff, oneFile, root as cwd, severalFiles } from '../../test/fixtures/bash-edit-diff.js'
 import { TallyDb } from './db.js'
 import { openLocalTally } from './local.js'
 import { rowsOf } from './machine-rows.js'
 import { BatchBuilder, emptyBatch, type ParseContext } from './parse.js'
 
-const cwd = '/home/john/projects/demo'
 const row = { sessionId: 's1', cwd, timestamp: '2026-12-27T10:00:00.000Z' }
 
 const call = (id: string, command: string, name = 'Bash') => JSON.stringify({
