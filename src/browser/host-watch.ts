@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { fail } from '../notice/notice.js'
 import { ownerOf } from './host-helpers.js'
 import type { BrowsersDeps, Caller, Running } from './host-types.js'
-import type { TabChannel, TabFrame, TabInput, TabSink } from './live.js'
+import type { PageState, TabChannel, TabFrame, TabInput, TabSink } from './live.js'
 import type { Cast, MirrorBatch } from './mirror-shape.js'
 import { watchState } from './page-state.js'
 import type { Tab } from './tab.js'
@@ -47,6 +47,13 @@ export async function watchTabOf(host: WatchHost, caller: Caller, name: string, 
     return sink.mirror?.(batch) ?? Promise.resolve()
   }
   const { resize, sizeOf } = host.deps
+  /** Told with what the tab is: it makes sound (BTN-2481). */
+  let audible = false
+  let state: PageState | undefined
+  const page = (next: PageState) => {
+    state = next
+    sink.page(audible ? { ...next, audible } : next)
+  }
   const before = async (input: TabInput) => {
     tab.places.take(input, viewer)
     if (input.kind === 'size' && resize?.(tab, input) === false) return true
@@ -55,7 +62,8 @@ export async function watchTabOf(host: WatchHost, caller: Caller, name: string, 
   try {
     const paint = (dark: boolean) => host.paint(caller.project, browser, tab, dark)
     const verify = { log: (line: string) => shown(browser.hidden.scrub(line)), exact: (address: string, exact: boolean) => tab.person.mirrored(address, exact) }
-    const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { verify, hidden: browser.hidden, shown, sized: resize !== undefined, sizeOf: () => sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
+    const sound = sink.sound && ((packets: Uint8Array) => sink.sound!(packets))
+    const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ...(sound && { sound }), ended: (why) => sink.ended(why) }, leave, before, { verify, hidden: browser.hidden, shown, sized: resize !== undefined, sizeOf: () => sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
     if (!left) {
       ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
       ends.push(tab.onResized(() => channel.resized()))
@@ -66,9 +74,19 @@ export async function watchTabOf(host: WatchHost, caller: Caller, name: string, 
         }),
       )
       sink.files(tab.files.state())
-      const end = await watchState(tab.page, tab, tabs, (state) => sink.page(state))
+      const end = await watchState(tab.page, tab, tabs, page)
       if (left) end()
       else ends.push(end)
+      // A tab of the desktop app is not heard from here: its view has no such tell.
+      if (!left && sink.sound !== undefined && browser.capture !== undefined && host.deps.context === undefined) {
+        ends.push(
+          browser.capture.listen(tab.page, (now) => {
+            if (now === audible) return
+            audible = now
+            if (state !== undefined) page(state)
+          }),
+        )
+      }
     }
     return {
       input: (batch) => {

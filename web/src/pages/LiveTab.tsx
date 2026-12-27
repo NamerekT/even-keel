@@ -8,11 +8,12 @@ import { appTabs, watchAppTab } from '../desktop/tabs.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
 import { chooseView, siteOf, useChosenView } from '../live/tabViews.js'
+import { playsSound, SoundPlayer } from '../live/soundPlayer.js'
 import type { TabMirror, TabWatch, TabWatchOptions, TabWatchState } from '../live/tab.js'
 import { useTheme } from '../theme.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon, VideoIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon, SoundIcon, VideoIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { useConsentShown, useTabAsks } from './consentPlace.js'
@@ -137,6 +138,10 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [notMoved, setNotMoved] = useState<Notice | null>(null)
   const [attempt, setAttempt] = useState(0)
   const watch = useRef<TabWatch | null>(null)
+  /** Plays the tab's sound (BTN-2481), only while the person has it on. */
+  const player = useRef<SoundPlayer | null>(null)
+  const [sound, setSound] = useState(false)
+  useEffect(() => () => player.current?.close(), [])
   const picture = useRef<PictureHandle | null>(null)
   /** The first frame comes before there is a picture to draw it on. */
   const first = useRef<Frame | null>(null)
@@ -191,6 +196,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         if (picture.current !== null) return picture.current.draw(frame)
         first.current = frame
       },
+      onSound: (piece) => player.current?.play(piece),
       onFiles: setFiles,
       onPage: setPage,
       onPlace: (picked, jpeg) => placed.current(picked, jpeg),
@@ -204,6 +210,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     const onState = (state: TabWatchState) => (leaves && state.at === 'over' && state.notice.code === 'browser.tabClosed' ? shut.current() : setAt(state))
     const opened = app === null ? tabWays.watch(options) : watchAppTab(app, { ...options, tab: inApp!, onState, project: project ?? '' })
     watch.current = opened
+    if (player.current !== null) opened.sound?.(true)
     if (sized.current !== null) opened.input({ kind: 'size', ...sized.current })
     return () => {
       watch.current = null
@@ -228,6 +235,12 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
     first.current = firstMirror.current = null
   }, [])
 
+  const onSound = (on: boolean) => {
+    player.current?.close()
+    player.current = on ? new SoundPlayer() : null
+    watch.current?.sound?.(on)
+    setSound(on)
+  }
   const onAsVideo = (on: boolean) => {
     setFailed(null)
     chooseView(site, on ? 'video' : 'mirror')
@@ -413,6 +426,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
             picture.current?.focus()
           }}
           {...(canMirror && { asVideo: !mirrored, onAsVideo })}
+          // A button only for a page that sounds, and for turning off what was turned on.
+          {...(app === null && playsSound() && (sound || page?.audible === true) && { sound, onSound })}
           takes={places.takes}
           mode={places.mode}
           onMode={places.setMode}
@@ -529,6 +544,9 @@ interface ToolsProps {
   /** Absent — the page has one way to be shown. */
   asVideo?: boolean
   onAsVideo?: (on: boolean) => void
+  /** Whether the person hears the tab; absent — there is nothing to hear. */
+  sound?: boolean
+  onSound?: (on: boolean) => void
   /** The chat has a field for a remark to a place of the page. */
   takes: boolean
   mode: PointMode | null
@@ -540,7 +558,7 @@ const MODES = [
   { mode: 'area', Icon: FrameIcon },
 ] as const
 
-function Tools({ session, chat, page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, takes, mode, onMode }: ToolsProps) {
+function Tools({ session, chat, page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, sound, onSound, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
@@ -576,6 +594,13 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
       </div>
       <div className="live-tools__ways">
         <ChatDownloads session={session} chat={chat} />
+        {sound !== undefined && (
+          <Tipped inline acts={live} tip={sound ? words.soundOnTip : words.soundTip}>
+            <button type="button" className="icon-button live-tools__button live-tools__mode live-tools__sound" aria-label={words.sound} aria-pressed={sound} aria-disabled={!live || undefined} onClick={live ? () => onSound?.(!sound) : undefined}>
+              <SoundIcon off={!sound} />
+            </button>
+          </Tipped>
+        )}
         {asVideo !== false && page !== null && page.selection !== '' && canCopy() && (
           <ToolButton tip={copied ? words.copied : words.copy} onPress={() => press(page.selection)}>
             {copied ? <CheckIcon /> : <CopyIcon />}

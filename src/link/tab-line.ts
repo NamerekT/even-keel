@@ -9,6 +9,8 @@ export const TAB_TIMEOUT_MS = 15_000
 const ASSETS_AT_ONCE = 3
 /** A piece of the video is answered once a viewer has it: over one connection the next would wait for that. */
 const VIDEO_AT_ONCE = 6
+/** Pieces of sound waiting for their way, of 60 ms each: past them new ones are dropped, for late sound is noise. */
+const SOUND_WAITING = 10
 
 /** Carries a tab of this machine to its hub over a channel the hub named; resolves once the tab is shown there, throws why not. */
 export type CarryTab = (channel: string, watch: (sink: TabSink) => Promise<TabChannel>) => Promise<void>
@@ -48,6 +50,10 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
     const assets = way.agent(ASSETS_AT_ONCE)
     // The pieces come over them in any order: the hub puts them back by their numbers.
     const film = way.agent(VIDEO_AT_ONCE)
+    // One connection keeps the sound in its order, and no frame holds it up.
+    const voice = way.agent(1)
+    let spoken = Promise.resolve()
+    let unsaid = 0
     let pieces = 0
     let shown: TabChannel | undefined
     let over = false
@@ -61,6 +67,7 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
       files.destroy()
       assets.destroy()
       film.destroy()
+      voice.destroy()
       shown?.close()
     }
     const heard = () => {
@@ -181,6 +188,11 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
             close()
             throw error
           }
+        },
+        sound: (packets) => {
+          if (over || unsaid >= SOUND_WAITING) return
+          unsaid++
+          spoken = spoken.then(() => (over ? undefined : record(encodeRecord({ sound: true }, packets), voice))).catch(close).finally(() => void unsaid--)
         },
         files: (files) => void tell('files', { files }),
         page: (page) => void tell('page', { page }),

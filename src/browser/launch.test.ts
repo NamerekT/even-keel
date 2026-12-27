@@ -45,6 +45,15 @@ it('makes no second try once the time is out, and keeps the sandbox for the next
   expect(log[0]).not.toMatch(/--no-first-run|\n|\u001b/)
 })
 
+it('lets a tab be heard by a capture and never by the speakers of the machine', async () => {
+  const open = vi.fn(async (_profile: string, _options: { args?: string[]; ignoreDefaultArgs?: string[] }) => CONTEXT)
+  const made = new Launcher({ env: () => ({}), log: () => {}, open })
+  const clock = new StartClock()
+  await made.launch('p1', { profile: '/p1', executable: '/opt/chromium', downloadsPath: '/d', flags: ['--one'] }, clock)
+  clock.stop()
+  expect(open.mock.calls[0]![1]).toMatchObject({ args: ['--one', '--disable-audio-output'], ignoreDefaultArgs: ['--mute-audio'] })
+})
+
 it('writes the failure of each try', async () => {
   const { launch, log } = launcher(new Error('no sandbox'), new Error('no library'))
   await expect(launch()).rejects.toThrow('the browser did not start')

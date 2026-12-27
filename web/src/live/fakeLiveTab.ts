@@ -63,6 +63,7 @@ function suggestionsOf(typed: string): PagePicker | null {
 /** The states of a live tab (BTN-2221) for `?panel=`: what the page tells once it is watched. */
 const PAGES: Record<string, Partial<PageState>> = {
   live: { driver: 'agent' },
+  sound: { driver: 'agent', audible: true },
   fromApp: {},
   start: {},
   idle: {},

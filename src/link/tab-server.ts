@@ -71,6 +71,7 @@ export async function tabFrame(tabs: TabDoor, channel: string, body: Buffer): Pr
   if (head.files !== undefined) return tabs.files(channel, head.files)
   if (head.page !== undefined) return tabs.page(channel, head.page)
   if (head.place !== undefined) return tabs.place(channel, head.place, jpeg)
+  if (head.sound === true) return tabs.sound(channel, jpeg)
   if (head.mirror !== undefined) return tabs.mirror(channel, head.mirror === null ? null : { ...head.mirror, body: jpeg })
   if (head.video === null) return head.n === undefined ? undefined : tabs.video(channel, head.n, null)
   if (head.video !== undefined) return head.n === undefined || head.info === undefined ? undefined : tabs.video(channel, head.n, { ...head.video, info: head.info, body: jpeg })

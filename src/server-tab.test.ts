@@ -162,6 +162,16 @@ describe("the page's end of a watched tab", () => {
     await vi.waitFor(() => expect(tab.keys).toBe(1))
   })
 
+  it('sends the sound of the tab to a page that turned it on (BTN-2481)', async () => {
+    const page = await watch()
+    expect((await send({ watch: page.id(), sound: 'yes' })).status).toBe(400)
+    expect((await send({ watch: page.id(), sound: true })).status).toBe(200)
+    await vi.waitFor(() => expect(tab.casts.at(-1)).toMatchObject({ sound: true }))
+    tab.sink!.sound!(Buffer.from('noise'))
+    await vi.waitFor(() => expect(page.records).toHaveLength(2))
+    expect(page.records[1]).toEqual({ sound: true, jpeg: 'noise' })
+  })
+
   it('gives the frame of the mirror a picture and a style of the page by the key, harmless when opened by itself', async () => {
     const page = await watch('s1', '&as=mirror')
     const key = page.records[0]!.assets!

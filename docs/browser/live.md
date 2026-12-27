@@ -12,14 +12,14 @@ The link's events and commands are numbered and kept until they are confirmed, i
 | --- | --- | --- |
 | browser → machine, `watchPage` (`src/browser/watch.ts`) | `Page.startScreencast` in a CDP session of its own, JPEG at quality 60 | `Input.*` one after another |
 | machine → hub, `carryTabs` (`src/link/tab-line.ts`) over `httpsTabs` (`pinned-tabs.ts`), `TabDoor` (`tab-door.ts`, `tab-server.ts`) | one post a frame to `/link/tab/frame`, over one connection kept open; the answer asks for the next | events of the answer to the machine's `/link/tab` |
-| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…`, `&as=mirror` for the mirror, `&as=video&density=…` for the video | `POST /api/tab/input` with `{watch, ack?, drawn?, shown?, key?, input?}` |
+| hub → page, `TabWatches` (`src/service/tab-watches.ts`), `src/server-tab.ts`, `watchTab` | the body of `GET /api/tab/watch?session=…&tab=…`, `&as=mirror` for the mirror, `&as=video&density=…` for the video | `POST /api/tab/input` with `{watch, ack?, drawn?, shown?, key?, sound?, input?}` |
 
 The video has a way of its own on the first two legs: [below](#the-video).
 
 
 - **The hub's own machine** has no middle leg: the hub watches the tab itself.
 - **A machine elsewhere** gets the service command `browser.watch(tab, channel)` over the link and opens the channel from its side, as everything on the link: with the pinned certificate, or through a proxy with TLS. The hub answers a channel only to the machine it asked, and a frame only under the `Authorization` that opened it, checked before the body is read.
-- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the bytes, 4 bytes each, then both. The head is `{watch, assets}` first on the page's leg (`assets` is the key of [the mirror's pictures and styles](mirror.md#pictures-styles-and-fonts)), `{n, info}` with a picture, `{n, info, video}` with a piece of the video and `{video: null}` when there is none any more, `{n, mirror}` with a batch of the mirror and `{mirror: null}` when the page cannot be mirrored, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice, and `{asset}` with a picture, a style or a font the hub asked for.
+- **A record** of the frames is the same on every leg (`encodeRecord`, `recordReader` in `src/browser/live.ts`): the lengths of a JSON head and of the bytes, 4 bytes each, then both. The head is `{watch, assets}` first on the page's leg (`assets` is the key of [the mirror's pictures and styles](mirror.md#pictures-styles-and-fonts)), `{n, info}` with a picture, `{n, info, video}` with a piece of the video and `{video: null}` when there is none any more, `{sound: true}` with a piece of [the sound](#the-sound), `{n, mirror}` with a batch of the mirror and `{mirror: null}` when the page cannot be mirrored, `{files}` with what the tab asks for and gave, `{page}` with what the tab is and who drives it (`PageState`), whole at every change, `{place}` with a place the person pointed at and its picture ([places.md](places.md)), `{end}` with the reason as a notice, `{}` as a pulse; from a machine to its hub also `{done}`, the end of an upload or a choice, and `{asset}` with a picture, a style or a font the hub asked for.
 - **The input and its check** are in `src/browser/tab-input.ts`, the shape of the page's state in `page-shape.ts`, apart from the records: the desktop app takes them for [its own tabs](../desktop/tabs.md) and must not bring in the notices. The rest of the code imports both through `live.ts`.
 - **What the viewers want** goes the other way: `cast` tells the machine whether pictures, the video, the mirror or several of them are looked at, `key` asks for a key piece of the video, and `asset` asks for one of the page's files, which comes over connections of its own, so that a large picture holds up no press.
 - **A person's files** go beside the frames: `POST /api/tab/file` and `/api/tab/files` to the hub, `/link/tab/file` to a machine elsewhere, which fetches the bytes over a connection of its own once the channel told it of the file ([files.md](files.md)). They are lost with the channel, never sent again.
@@ -81,6 +81,17 @@ The JPEG stream goes on where the video cannot:
 
 Until the first piece comes a viewer sees pictures as well, so the tab is never empty.
 
+## The sound
+
+BTN-2481. Off until a person turns it on, and only for a viewer who did; it goes beside the mirror, the video and the pictures alike. The page's button is there only while the tab makes sound ([`live-tab.md`](../web/session-panel/live-tab.md#the-sound)).
+
+- **The browser** is started without Playwright's `--mute-audio`, under which a capture hears silence and no tab counts as sounding, and with `--disable-audio-output`, so the machine plays nothing. It needs no sound card (Linux, 2026-12-27).
+- **Whether the tab sounds** is `PageState.audible`: the hidden page reads `audible` of `chrome.tabs` and its changes (`Capture.listen`), from the moment the tab is watched. A tab of the desktop app is not told of: its view has no such thing.
+- **One stream a tab**: Chromium refuses a second capture of a tab, so the sound is taken by the capture of the picture, or by one of its own where nobody wants a picture (`Video`, `Cast.sound`). While the sound is on, a still page does not put the capture to sleep: a wake with no new frame begins it anew, which would break the sound off.
+- **The pieces** are Opus at 64 kbit/s, 3 packets of 20 ms each, every packet after its length of 2 bytes (`soundPackets`). Silence longer than 0.5 s is not sent: a sounding tone cost 5.9 KB/s.
+- **The way** has no confirmations, for late sound is noise. A machine sends the pieces over a connection of their own, so that no frame holds them up, and drops new ones once 10 wait; the hub drops them for a page with more than 256 KB not yet taken.
+- **The page** plays them by `SoundPlayer` (`web/src/live/soundPlayer.ts`): `AudioDecoder` into an `AudioContext`, made by the press, 80 ms ahead; sound more than 0.6 s behind begins anew. No `AudioDecoder` (a page over plain `http://` from another machine) — no button.
+
 ## No viewer, no stream
 
 - A tab is watched once however many pages look at it (`WatchedTab.key`): two viewers are one stream from the machine. The last one to leave ends the screencast.
@@ -141,7 +152,7 @@ BTN-2316: `Picker` (`src/browser/picker.ts`), `openField`, `OFFERS` and `PICK` (
 
 ## The page's module
 
-`watchTab({session, tab, onFrame, onMirror, onFiles, onPage, onPlace, onState, dark})` gives `{input, give, theme, retry, close}`; with `onMirror` it asks for the mirror, and `onFrame` then gets only the frames with a part that no markup shows; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
+`watchTab({session, tab, onFrame, onMirror, onSound, onFiles, onPage, onPlace, onState, dark})` gives `{input, give, theme, sound, retry, close}`; `sound(on)` stays on through a new connection; with `onMirror` it asks for the mirror, and `onFrame` then gets only the frames with a part that no markup shows; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 
