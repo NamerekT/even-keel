@@ -22,10 +22,10 @@ import { Launcher, pidOf, StartClock } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
 import { killBrowser, RunningBrowsers } from './left.js'
 import { settleOsPassword } from './local-state.js'
-import type { Cast, MirrorBatch } from './mirror-shape.js'
-import type { TabChannel, TabFrame, TabInput, TabSink, TabTarget } from './live.js'
+import type { Cast } from './mirror-shape.js'
+import type { TabChannel, TabSink, TabTarget } from './live.js'
+import { paintTabs, watchTabOf, type WatchHost } from './host-watch.js'
 import type { Motion, MotionAsk } from './motion.js'
-import { watchState } from './page-state.js'
 import { Patience } from './patience.js'
 import { KEEP_PROPERTIES } from './mirror-states.js'
 import { guardPipe, LIMITS } from './pipe.js'
@@ -35,7 +35,6 @@ import { reasonOf, type Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
 import type { UnshownPage } from './unshown.js'
 import { within } from './wait.js'
-import { watchPage } from './watch.js'
 
 export { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller }
 
@@ -390,95 +389,14 @@ export class Browsers {
    * A watched tab is not idle. Throws a notice for the person, not a word for the agent.
    */
   async watch(caller: Caller, name: string, sink: TabSink, cast?: Cast): Promise<TabChannel> {
-    const browser = await this.known(caller.project)
-    const tabs = browser?.tabs.get(ownerOf(caller))
-    const tab = tabs?.get(name)
-    if (browser === undefined || tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
-    tab.watchers++
-    const viewer = Symbol()
-    let left = false
-    const ends: Array<() => void> = []
-    const leave = () => {
-      if (left) return
-      left = true
-      for (const end of ends) end()
-      tab.watchers--
-      // With another at the tab still: a button this one held would keep it from the agent for good.
-      tab.drive.left()
-      tab.places.left(viewer)
-      tab.usedAt = this.now()
+    const host: WatchHost = {
+      deps: this.deps,
+      known: (project) => this.known(project),
+      now: () => this.now(),
+      say: (whose, tab, event) => this.say(whose, tab, event),
+      paint: (project, browser, tab, dark) => paintTabs(this.deps, this.dark, join(this.profileOf(project), THEME_FILE), project, browser, tab, dark),
     }
-    const shown = (event: string) => this.say(caller, name, event)
-    const frame = (next: TabFrame) => {
-      tab.places.moved()
-      return sink.frame(next)
-    }
-    const mirror = (batch: MirrorBatch | null) => {
-      tab.places.moved()
-      return sink.mirror?.(batch) ?? Promise.resolve()
-    }
-    const { resize } = this.deps
-    const before = async (input: TabInput) => {
-      tab.places.take(input, viewer)
-      if (input.kind === 'size' && resize?.(tab, input) === false) return true
-      return tab.person.does(input)
-    }
-    try {
-      const paint = (dark: boolean) => this.paint(caller.project, browser, tab, dark)
-      const verify = { log: (line: string) => shown(browser.hidden.scrub(line)), exact: (address: string, exact: boolean) => tab.person.mirrored(address, exact) }
-      const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { verify, hidden: browser.hidden, shown, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
-      if (!left) {
-        ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
-        ends.push(tab.onResized(() => channel.resized()))
-        ends.push(
-          tab.places.onPicked((picked, jpeg, why) => {
-            if (why !== undefined) shown(`a place was not picked: ${why}`)
-            sink.place(picked, jpeg)
-          }),
-        )
-        sink.files(tab.files.state())
-        const end = await watchState(tab.page, tab, tabs, (state) => sink.page(state))
-        if (left) end()
-        else ends.push(end)
-      }
-      return {
-        input: (batch) => {
-          tab.person.came(batch)
-          channel.input(batch)
-        },
-        upload: ({ ask, name: file, size }, body) => tab.files.upload(ask, file, size, body),
-        choose: (ask, ids) => {
-          tab.drive.took()
-          return tab.files.choose(ask, ids)
-        },
-        cast: (next) => channel.cast(next),
-        key: () => channel.key(),
-        asset: (url) => channel.asset(url),
-        close: () => channel.close(),
-      }
-    } catch (error) {
-      leave()
-      throw tab.closed ? fail('browser.noTab', { name }) : error
-    }
-  }
-
-  /** A person watches `tab` in this theme: the tabs of the project nobody watches take it too, and the ones to come. */
-  private async paint(project: string, browser: Running, tab: Tab, dark: boolean): Promise<void> {
-    // The app's own pages follow the app's theme: only a tab drawn aside takes another's.
-    if (this.deps.context !== undefined) {
-      if (this.deps.paints?.(tab) === true) await tab.paint(dark)
-      return
-    }
-    if (this.dark.get(project) !== dark) {
-      this.dark.set(project, dark)
-      try {
-        writeFileSync(join(this.profileOf(project), THEME_FILE), dark ? 'dark' : 'light', { mode: 0o600 })
-      } catch {
-        // The profile is gone: the theme stays for this run only.
-      }
-    }
-    const others = [...browser.tabs.values()].flatMap((tabs) => [...tabs.values()]).filter((each) => each !== tab && each.watchers === 0)
-    await Promise.all([tab, ...others].map((each) => each.paint(dark)))
+    return watchTabOf(host, caller, name, sink, cast)
   }
 
   /** Every sign-in of the project on this machine goes: its browser is closed and its profile deleted. */
