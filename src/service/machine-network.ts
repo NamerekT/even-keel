@@ -150,6 +150,15 @@ export class MachineNetwork {
     return this.tabs.open(machine, tab.name, sink, (channel) => browser.watch(tab, channel, cast))
   }
 
+  /**
+   * Closes a tab for the person on a machine elsewhere (BTN-2623). One that does not answer now is not waited for: the
+   * link keeps the command, over a restart of the hub too, and gives it at the machine's next connection.
+   */
+  async closeTab(machine: string, tab: TabTarget): Promise<void> {
+    if (this.peers.has(machine) && this.hub.connected(machine) && !this.tooLarge.has(machine)) return (await this.browserOf(machine)).closeTab(tab)
+    await this.hub.send(machine, { type: 'browser.closeTab', payload: { args: [tab] } })
+  }
+
   /** A tunnel to the `localhost` of a machine elsewhere (BTN-2365). */
   async tunnelTo(machine: string): Promise<Duplex> {
     const { browser } = await accounts.servicesOf(this.host, machine)

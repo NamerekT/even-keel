@@ -662,6 +662,29 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     expect((await network.pool(ABC)).others.map((machine) => machine.id)).toEqual([laptop])
   })
 
+  it('keeps the close of a tab for a machine off the link and gives it at the next connection (BTN-2623)', async () => {
+    const { network, settings } = await started()
+    settings.address = '127.0.0.1'
+    await network.apply()
+    const joined = await joinHub(parseToken((await network.invite('Example laptop')).line)!, ABOUT, 5_000)
+    if (isRefusal(joined)) throw new Error(`refused: ${joined.refused}`)
+    const tab = { project: ABC, task: 'ABC-1', name: 'main' }
+    await network.closeTab(joined.machine, tab)
+
+    const taken: NumberedCommand[] = []
+    const end: MachineEnd = new MachineEnd({
+      transport: httpsTransport(joined, { log: () => {}, timeoutMs: 5_000 }),
+      store: new MemoryMachineStore(),
+      snapshot: () => ({ boot: 'boot-1', rev: 1, facts: {} }),
+      command: (command) => void taken.push(command),
+      log: () => {},
+    })
+    closing.push(async () => end.stop())
+    await end.start()
+    await until(() => taken.length === 1, 'the close kept for it')
+    expect(taken[0]).toMatchObject({ type: 'browser.closeTab', payload: { args: [tab] } })
+  })
+
   it("marks a machine whose snapshot is over the link's limit, lets its waiting calls of the page go and clears the mark at the next snapshot (BTN-1560)", async () => {
     const snapshots: string[] = []
     const peers: NetworkPeers = {

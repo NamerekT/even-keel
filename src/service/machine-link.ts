@@ -43,7 +43,7 @@ import { asksOf } from '../browser/asks.js'
 import { join } from '../browser/local-door.js'
 import type { AppRoutes } from '../server-app.js'
 import { answerApp, appCards, wireApps } from './app-road.js'
-import { sessionPlace, targetOf, tabPlace, type TabPlaceDeps } from './tab-place.js'
+import { sessionPlace, tabOfSession, targetOf, tabPlace, type TabPlaceDeps } from './tab-place.js'
 import type { TabRoutes } from '../server-tab.js'
 import type { WatchedTab } from './tab-watches.js'
 import { historyReads } from './task-history.js'
@@ -908,8 +908,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       return file === undefined ? browser.openTab(tab, url) : browser.openTab(tab, url, null, file)
     },
     closeTab: async (sessionId, name) => {
-      const { machine, tab } = await sessionPlace(tabs, sessionId, name)
-      if (!apps.closeFor(machine, tab)) await (await browserOf(machine)).closeTab(tab)
+      const { machine, tab } = await tabOfSession(tabs, sessionId, name)
+      if (apps.closeFor(machine, tab)) return
+      if (machine === own) await services.browser.closeTab(tab)
+      else await network.closeTab(machine, tab)
     },
     apps: {
       join: (id, device, line, live) => apps.join(id, device, line, live),

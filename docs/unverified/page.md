@@ -552,3 +552,9 @@ Tests run the page's code in a real Chromium over a row redrawn as new elements,
 Tests cover the list of kept tabs, a browser closed and started anew in a real Chromium, a file's address after a restart and what the page does with the answers of a stand-in hub. Not seen: a real restart of a service, of the hub's own machine and of a linked one, Windows' killed process included; a tab of the desktop app over it; a session whose call was cut.
 
 **What to check:** open an HTML file in a tab of the machine and another one in the desktop app, plus a site in a second tab of the machine; close a third one. Restart Even Keel on that machine. The tab on view says it is restarting, then shows the file again; the other comes back when you show it; the closed one stays closed; the tab of the app reloads with the files beside it. **If it is wrong:** press **Retry** or **Open again**, or ask the session to open the page again.
+
+## A tab closed while its machine is away (BTN-2623)
+
+Tests cover the hub keeping the close for a machine off the link and giving it at its connection, and the machine closing a tab a restart had closed. Not seen: the two together over a real restart of a linked machine.
+
+**What to check:** open a tab on a linked machine, stop Even Keel there, close the tab on the page, start it again. Ask the session to look at the tab: it says the person closed it, and `tab_list` does not name it. **If it is wrong:** the session offers to open the tab again; tell it you closed it.
