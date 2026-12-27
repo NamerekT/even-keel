@@ -257,6 +257,17 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(async () => expect((await widths() as Record<string, number>).text).toBeGreaterThan(field! + 50), 5_000)
   })
 
+  it('follows a new width of the root scroll bar', async () => {
+    run(`location.href = '/rooms'`)
+    await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
+    const line = () => inner().evaluate(`document.querySelector('#line').getBoundingClientRect().width`)
+    await vi.waitFor(async () => expect(await line()).toBe(1265), 5_000)
+
+    // No sheet changes here: with one the browser would build the bar anew by itself.
+    run(`document.documentElement.style.scrollbarWidth = 'thin'`)
+    await vi.waitFor(async () => expect(await line()).toBe(1270), 5_000)
+  })
+
   it('never draws a box without its room for a scroll bar: in the whole document, replaced, moved or named by a late style', async () => {
     /** The widths of what keeps a room, after each batch the mirror has drawn. */
     const drawnWidths: Record<string, number>[] = []
