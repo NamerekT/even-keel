@@ -9,7 +9,7 @@ import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
 import { accountRefused, loginRow, providerHint, type LoginRow } from '../accountAdd.js'
-import { chatGptRevoked } from '../machineSignIn.js'
+import { chatGptRevoked, goKeyExpired } from '../machineSignIn.js'
 import { retryBody } from '../signin/commands.js'
 import { useOpenSignIn } from '../signin/open.js'
 import { HUB_PLACE } from '../signin/target.js'
@@ -313,7 +313,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
   const held = launchBlock(view, entry.key)
   const spendAt = entry.spendingLimit?.resetsAt == null ? null : formatMoment(entry.spendingLimit.resetsAt, now)
   const mixup = signInMixup(entry, view.accounts)
-  const goExpired = entry.usage.reason?.code === 'usage.goKeyExpired'
+  const goExpired = goKeyExpired(entry)
   // A folder on a long token has no sign-in to renew: its fix is a new token (BTN-1005).
   const signsIn = !paysPerToken(entry) && entry.longToken === undefined
   const token = entry.longToken === undefined ? null : tokenProblem(entry.longToken, now)
@@ -408,7 +408,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
 /** The buttons `AccountNotes` leaves out when `bare`: renew the sign-in, replace a refused key, keep a folder being removed. */
 export function NoteActions({ entry, view, now, sending, send }: Omit<NotesProps, 'bare' | 'quiet'>) {
   const left = loginLeft(entry.loginExpiresAt, now)
-  const goExpired = entry.usage.reason?.code === 'usage.goKeyExpired'
+  const goExpired = goKeyExpired(entry)
   const wanted = left.renew || entry.needsLogin || chatGptRevoked(entry) || signInRunOut(entry) || signInMixup(entry, view.accounts) !== null
   return (
     <>

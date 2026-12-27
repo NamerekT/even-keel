@@ -6,7 +6,7 @@ import { accountName, agentLabel, folderName } from '../accountName.js'
 import { paysPerToken } from '../accounts.js'
 import { t } from '../i18n/index.js'
 import { tokenState } from '../longToken.js'
-import { chatGptRevoked } from '../machineSignIn.js'
+import { chatGptRevoked, goKeyExpired } from '../machineSignIn.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence, FoldSlot } from '../ui/Fold.js'
@@ -26,7 +26,7 @@ const CLAUDE_BILLING = 'https://claude.ai/settings/billing'
  */
 export function problemTone(entry: AccountEntry, view: AccountView, now: Date): ProblemTone | null {
   const end = endTone(entry, now)
-  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || entry.usage.reason?.code === 'usage.goKeyExpired' || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
+  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || goKeyExpired(entry) || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
     end === 'error') return 'error'
   if (entry.removing || entry.spendingLimit != null || launchBlock(view, entry.key)?.code === 'account.extraFree' || end === 'warn') return 'warn'
   return null
