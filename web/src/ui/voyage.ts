@@ -14,6 +14,11 @@ const CHOP = '~-~~-~'
 /** Marks under the surface: how many cells in a hundred hold one just under the calm level, and how many fewer each row down. */
 const DEEP = { near: 16, fade: 2 }
 const HEIGHT = SEA + 6
+/** The row the calm sea runs through. */
+export const SEA_ROW = SEA
+/** Which part of the picture a mark belongs to, for a page that paints them apart. */
+const INKS = ['sky', 'water', 'deep', 'boat'] as const
+export type Ink = (typeof INKS)[number]
 /** Rows the clouds and the gulls keep to; below them the sky stays as the sea and the boat leave it. */
 export const SKY_ROWS = 7
 /** Wave trains summed into the sea: length in columns, crest height in rows, columns per tick. They run to the left. */
@@ -129,8 +134,7 @@ export function seaAt(column: number, tick: number): number {
 }
 
 /** How high the sea lifts the sailing boat, in rows, below the calm level negative, and how far it tilts it, in radians, bow up positive. */
-export function poseAt(tick: number, width = VOYAGE_WIDTH.start): { lift: number; tilt: number } {
-  const mast = mastAt(width)
+export function poseAt(tick: number, width = VOYAGE_WIDTH.start, mast = mastAt(width)): { lift: number; tilt: number } {
   const bow = seaAt(mast + REACH, tick)
   const stern = seaAt(mast - REACH, tick)
   const lift = (bow + 2 * seaAt(mast, tick) + stern) / 4
@@ -157,13 +161,31 @@ export function crestAt(tick: number, width = VOYAGE_WIDTH.start): number {
   return width + half - Math.min(step, crossing) * HILL_SPEED
 }
 
+/** Where a picture puts its boat and how far down it goes, where the one who draws it has its own say. */
+export interface Scene {
+  /** The column of the mast. */
+  mast?: number
+  /** Rows of the whole picture, the deep running on to the last. */
+  rows?: number
+}
+
 /** The frame at `tick`, with the sky at its own tick. Ticks before zero are fine, so the voyage can run backwards. */
 export function voyageFrame(tick: number, drive = false, sky = tick, width = VOYAGE_WIDTH.start): string {
-  const canvas = new Canvas(HEIGHT, Math.max(VOYAGE_WIDTH.min, width))
+  return paint(tick, drive, sky, width, {}).lines().join('\n')
+}
+
+/** The same frame as a picture per ink, to be stacked one over another. */
+export function voyageLayers(tick: number, drive = false, sky = tick, width = VOYAGE_WIDTH.start, scene: Scene = {}): Record<Ink, string> {
+  const canvas = paint(tick, drive, sky, width, scene)
+  return Object.fromEntries(INKS.map((ink) => [ink, canvas.lines(ink).join('\n')])) as Record<Ink, string>
+}
+
+function paint(tick: number, drive: boolean, sky: number, width: number, { mast, rows = HEIGHT }: Scene): Canvas {
+  const canvas = new Canvas(rows, Math.max(VOYAGE_WIDTH.min, width), mast)
   drawSky(canvas, sky)
   if (drive) driveFrame(canvas, tick)
   else sailFrame(canvas, tick)
-  return canvas.lines().join('\n')
+  return canvas
 }
 
 /** `value` modulo `size`, never negative. */
@@ -183,19 +205,29 @@ export function boatSketch(angle: number): string[] {
 
 class Canvas {
   private readonly grid: string[][]
+  private readonly inks: Ink[][]
   readonly width: number
+  readonly height: number
+  readonly mast: number
   /** Rows from this one down are not drawn on. */
   floor = Infinity
+  /** The ink of what is written now. */
+  pen: Ink = 'sky'
 
-  constructor(height: number, width: number) {
+  constructor(height: number, width: number, mast = mastAt(width)) {
+    this.height = height
     this.width = width
+    this.mast = mast
     this.grid = Array.from({ length: height }, () => Array<string>(width).fill(' '))
+    this.inks = Array.from({ length: height }, () => [])
   }
 
   /** Writes the character as is, a blank included. */
   set(row: number, column: number, char: string): void {
     const line = row < this.floor ? this.grid[row] : undefined
-    if (line !== undefined && column >= 0 && column < line.length) line[column] = char
+    if (line === undefined || column < 0 || column >= line.length) return
+    line[column] = char
+    this.inks[row]![column] = this.pen
   }
 
   /** Writes a sprite character: a blank is see-through, `#` is an opaque blank. */
@@ -208,8 +240,9 @@ class Canvas {
     ;[...line].forEach((char, index) => this.put(row, column + index, char))
   }
 
-  lines(): string[] {
-    return this.grid.map((row) => row.join(''))
+  /** The picture's rows; with `ink`, only its marks, the others blank. */
+  lines(ink?: Ink): string[] {
+    return this.grid.map((row, at) => (ink === undefined ? row : row.map((char, column) => (this.inks[at]![column] === ink ? char : ' '))).join(''))
   }
 }
 
@@ -246,8 +279,8 @@ function waterChar(share: number): string {
 
 function sailFrame(canvas: Canvas, tick: number): void {
   // The lift is whole rows, so the hull keeps its shape.
-  const left = boatLeft(canvas.width)
-  const pose = poseAt(tick, canvas.width)
+  const left = canvas.mast - MAST
+  const pose = poseAt(tick, canvas.width, canvas.mast)
   const angle = Math.max(-MAX_LEAN, Math.min(MAX_LEAN, pose.tilt + SWAY.angle * Math.sin((2 * Math.PI * tick) / SWAY.ticks)))
   const top = SEA - (BOAT_ROWS - 1) - Math.round(pose.lift)
   const keel = top + KEEL.row
@@ -263,12 +296,15 @@ function sailFrame(canvas: Canvas, tick: number): void {
   const rows = surface.map(Math.floor)
   surface.forEach((level, column) => {
     const water = rows[column]!
+    canvas.pen = 'water'
     canvas.set(water, column, waterChar(level - water))
-    for (let row = water + 1; row < HEIGHT; row++) canvas.set(row, column, deepChar(row, column, tick))
+    canvas.pen = 'deep'
+    for (let row = water + 1; row < canvas.height; row++) canvas.set(row, column, deepChar(row, column, tick))
   })
 
   drawBoat(canvas, top, left, angle, tick)
 
+  canvas.pen = 'water'
   for (let column = left + KEEL.from; column <= left + KEEL.to; column++) {
     if (surface[column]! < keel + 0.5) canvas.set(keel, column, CHOP[wrap(column + tick, CHOP.length)]!)
   }
@@ -287,6 +323,7 @@ function drawSpray(canvas: Canvas, top: number, left: number, tick: number): voi
 
 /** Draws the level hull with the rig's top row at `top` and the rig over it leaning by `angle`, bow up positive. */
 function drawBoat(canvas: Canvas, top: number, left: number, angle: number, tick: number): void {
+  canvas.pen = 'boat'
   HULL.forEach((line, row) => canvas.text(top + RIG_ROWS + row, left, line))
   // Sheared, not turned: the boom keeps its row, so it never breaks into steps or sinks into the deck.
   const shift = Math.tan(angle) * ASPECT
@@ -351,16 +388,18 @@ function driveFrame(canvas: Canvas, tick: number): void {
   const levels = Array.from({ length: canvas.width }, (_, column) => Math.round(rise(column - crest)))
   levels.forEach((level, column) => {
     const before = levels[column - 1] ?? 0
+    canvas.pen = 'water'
     for (let step = before + 1; step <= level; step++) canvas.put(SEA - step + 1, column, '/')
     for (let step = level + 1; step <= before; step++) canvas.put(SEA - step + 1, column, '\\')
     if (level === before) canvas.put(SEA - level, column, level === 0 ? CHOP[wrap(column + tick, CHOP.length)]! : '_')
-    for (let row = SEA + 1; row < HEIGHT; row++) canvas.put(row, column, deepChar(row, column, tick))
+    canvas.pen = 'deep'
+    for (let row = SEA + 1; row < canvas.height; row++) canvas.put(row, column, deepChar(row, column, tick))
   })
 
-  const left = boatLeft(canvas.width)
-  const lift = Math.round(rise(mastAt(canvas.width) - crest))
+  const left = canvas.mast - MAST
+  const lift = Math.round(rise(canvas.mast - crest))
   const top = SEA - BOAT_ROWS - lift
   drawBoat(canvas, top, left, 0, tick)
   canvas.text(top + BOAT_ROWS, left, WHEELS)
-  if (slope(mastAt(canvas.width) - crest) >= 0.2) drawSpray(canvas, top, left, tick)
+  if (slope(canvas.mast - crest) >= 0.2) drawSpray(canvas, top, left, tick)
 }

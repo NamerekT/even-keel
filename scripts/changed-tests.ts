@@ -1,5 +1,9 @@
 import { createRequire } from 'node:module'
 import { dirname, join, posix } from 'node:path'
+import { LAST_RUN_REPORT, type lastRunReport } from './vitest-last-run.js'
+
+/** More red files than this are counted, not named: the command would be no shortcut to read or to run. */
+const MAX_NAMED_RED_FILES = 20
 
 const END_TO_END = /^src\/e2e(?:-cli|-trackers)?\//
 /** A quoted relative path up to its first glob or template part: `'../docs/**'` is `../docs/`. */
@@ -13,6 +17,26 @@ export function vitestEntry(root: string): string {
 /** The branch of the main checkout, out of `git worktree list --porcelain`: the branch a task merges into. */
 export function mainCheckoutBranch(worktrees: string): string | undefined {
   return /^branch refs\/heads\/(.+)$/m.exec(worktrees.split(/\r?\n\r?\n/)[0]!)?.[1]
+}
+
+/**
+ * What to print instead of a run while files are left in conflict: the tests would run over conflict markers.
+ * A merge whose conflicts are resolved and not committed yet is none.
+ */
+export function unfinishedMerge(git: (...args: string[]) => string): string | undefined {
+  const files = git('diff', '--name-only', '--diff-filter=U', '-z').split('\0').filter((path) => path !== '')
+  if (files.length === 0) return undefined
+  const count = `${files.length} file${files.length === 1 ? '' : 's'}`
+  return [...files.map((file) => `  ${file}`), `test:changed: no tests ran, unresolved conflicts in ${count} above: resolve them, \`git add\` and start again`].join('\n')
+}
+
+/** The line after a failed run that repeats its red files alone, out of its report: one an earlier run left says nothing. */
+export function redFilesLine(report: ReturnType<typeof lastRunReport>, startedAt: number): string | undefined {
+  if (report.reason !== 'failed' || Date.parse(report.finishedAt) < startedAt) return undefined
+  const files = [...new Set(report.failed.map((failure) => failure.file))]
+  if (files.length === 0) return undefined
+  if (files.length > MAX_NAMED_RED_FILES) return `${files.length} test files are red: too many to name, they are in ${LAST_RUN_REPORT}`
+  return `Again, the red files only: npx vitest run ${files.join(' ')} (no need to repeat the whole run unless the fix touched other code)`
 }
 
 /**

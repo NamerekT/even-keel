@@ -1,0 +1,231 @@
+/* The screen with no project picked (Sea.tsx): the sea across all the room beside the rail, the boat in its middle. */
+.content:has(> .sea) {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Two classes, so it beats `.page` in whatever order the sheets are linked. */
+.page.sea {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 440px;
+  /* Not `hidden`: that is a box a focus or a hover scrolls, and the sea would slide inside its frame. */
+  overflow: clip;
+  --rise: var(--motion-appear) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.page.sea[data-first] {
+  min-height: 540px;
+}
+
+/* The water below the surface, faintly tinted. */
+.sea__tint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 9%, transparent) 90px, color-mix(in srgb, var(--accent) 3%, transparent));
+  pointer-events: none;
+}
+
+.sea__picture {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  translate: -50% 0;
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  line-height: 1.1;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.sea__picture > pre {
+  grid-area: 1 / 1;
+  margin: 0;
+  font: inherit;
+}
+
+.sea__boat {
+  color: var(--fg);
+}
+
+.sea__sky {
+  color: color-mix(in srgb, var(--fg-muted) 75%, transparent);
+}
+
+/* The deep fades out on its way to the bottom. */
+.sea__deep {
+  color: color-mix(in srgb, var(--fg-muted) 45%, transparent);
+  mask-image: linear-gradient(to bottom, black var(--line), transparent);
+}
+
+/* What the boat says: its place is held for the longest story, the row being typed nearest to the boat. */
+.sea__tale {
+  position: absolute;
+  top: var(--space-24);
+  display: grid;
+  align-items: end;
+  width: min(480px, calc(100% - 48px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sea__tale:focus-visible {
+  outline: none;
+}
+
+.sea__tale:focus-visible .sea__calm {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+/* The quiet place behind what is said by now: clouds go round it. It grows with the story. */
+.sea__calm {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--said, 24px);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 0 14px 10px var(--bg);
+  transition: height var(--rise);
+}
+
+.sea__voice,
+.sea__room {
+  display: grid;
+  gap: var(--space-6);
+  font-size: var(--text-16);
+  line-height: 24px;
+}
+
+.sea__room {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+/* The row being typed stands on the last row of the place; what is above it rises by whole rows. */
+.sea__voice {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  transform: translateY(var(--up, 0px));
+  transition: transform var(--rise), opacity var(--motion-appear);
+  pointer-events: none;
+}
+
+.sea__voice--fresh {
+  transition: none;
+}
+
+.sea__voice--over {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea__voice,
+  .sea__calm {
+    transition: none;
+  }
+}
+
+.sea__line {
+  margin: 0;
+}
+
+/* A wrapped line of a chat goes on under the text, not under the mark, which takes no room of its own. */
+.sea__voice--chat .sea__line {
+  padding-left: 0.95em;
+}
+
+.sea__mark {
+  display: inline-block;
+  width: 0.95em;
+  margin-left: -0.95em;
+}
+
+/* By the top: by the baseline, a sentence wrapped over rows would pull its mark down to the last of them. */
+.sea__sentence {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.sea__voice--chat .sea__line--human {
+  padding-left: 1.17em;
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: var(--text-13);
+}
+
+.sea__line--human .sea__mark {
+  width: 1.17em;
+  margin-left: -1.17em;
+}
+
+/* The acts of a play already told stay above the newest one, quieter. */
+.sea__line--past {
+  color: var(--fg-muted);
+  transition: color var(--motion-appear);
+}
+
+.sea__rest {
+  visibility: hidden;
+}
+
+/* The caret stands on the next letter and takes no room. */
+.sea__now {
+  position: relative;
+}
+
+.sea__now::before {
+  content: '';
+  position: absolute;
+  top: 0.1em;
+  left: 0;
+  visibility: visible;
+  height: 1.1em;
+  border-left: 2px solid var(--accent);
+  animation: caret 1s steps(1) infinite var(--endless);
+}
+
+/* With no project: the two ways to a first one, in the water, of one width. */
+.sea__first {
+  position: absolute;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-12);
+  width: min(372px, calc(100% - 48px));
+  translate: -50% 0;
+}
+
+.sea__first .tipped {
+  display: grid;
+}
+
+.sea__first .button {
+  --trim-pad: 10px;
+  justify-content: center;
+  padding-inline: var(--space-24);
+  font-size: var(--text-15);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sea__first > .notice {
+  grid-column: 1 / -1;
+}

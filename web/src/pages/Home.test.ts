@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
@@ -14,20 +14,12 @@ import { ProjectNotices } from './ProjectNotices.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
-const DAY = '2026-03-10'
 let root: Root
-let address: string
 let narrow: boolean
 let command: ReturnType<typeof vi.fn<LiveSource['command']>>
 
 const base = () => fakeState('live', false, 0, [], null, null, null)
-const launched = (state: EvenKeelState, counts: Record<string, number>): EvenKeelState => ({ ...state, launches: [{ day: DAY, counts }] })
 const empty = (state: EvenKeelState): EvenKeelState => ({ ...state, projects: [], projectKeys: {}, projectLabels: {}, tasks: [], demo: null, config: { ...state.config, projects: {} } })
-
-function Address() {
-  address = useLocation().pathname
-  return null
-}
 
 async function show(state: EvenKeelState, page: ReactElement = createElement(Home, { state })) {
   const never = () => new Promise(() => {})
@@ -37,15 +29,16 @@ async function show(state: EvenKeelState, page: ReactElement = createElement(Hom
   const snapshot = { state, link: 'live' }
   root = createRoot(document.body.appendChild(document.createElement('div')))
   const routes = createElement(Routes, null, createElement(Route, { path: '/', element: page }), createElement(Route, { path: '*', element: null }))
-  await act(async () => root.render(createElement(MemoryRouter, null, createElement(LiveProvider, { source, children: [createElement(Address, { key: 'address' }), createElement('div', { key: 'page' }, routes)] }))))
+  await act(async () => root.render(createElement(MemoryRouter, null, createElement(LiveProvider, { source, children: createElement('div', null, routes) }))))
 }
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)
-const tale = () => [...document.querySelectorAll('.idle__press > :not(.idle__room)')].map((each) => each.textContent).join()
+/** The line as a screen reader gets it, and as the letters turned on show it. */
+const tale = () => find('.sea__tale .typed__all')!.textContent!
+const printed = () => [...document.querySelectorAll('.sea__voice [data-letter]')].filter((each) => each.className === '').map((each) => each.textContent).join('')
 
 beforeEach(() => {
   narrow = false
-  address = '/'
   command = vi.fn<LiveSource['command']>(() => new Promise(() => {}))
   HTMLElement.prototype.showPopover = () => {}
   HTMLElement.prototype.hidePopover = () => {}
@@ -63,33 +56,27 @@ afterEach(async () => {
 })
 
 describe('with projects', () => {
-  it('has the boat, a line and the chart, and no button to add a project', async () => {
-    await show(launched(base(), { ABC: 3 }))
-    expect(find('.idle__voyage')).not.toBeNull()
+  it('has the boat and a line, and no button to add a project', async () => {
+    await show(base())
+    expect(find('.sea__boat')!.textContent).toContain('_____________|_____________')
     expect(tale()).not.toBe('')
-    expect(find('.chart')).not.toBeNull()
     expect(document.body.textContent).not.toContain(t.home.addFirst)
   })
 
-  it('opens a project from the chart', async () => {
-    await show(launched(base(), { ABC: 3 }))
-    await act(async () => find<HTMLAnchorElement>('.chart__key-link')!.click())
-    expect(address).toBe('/p/ABC')
-  })
-
-  it('has no chart while nothing was launched, or only a test project was', async () => {
-    const state = base()
-    const test = state.projects.find((id) => state.config.projects[id]?.testProject)!
-    await show(launched(state, { [test]: 5 }))
-    expect(find('.idle__voyage')).not.toBeNull()
-    expect(find('.chart')).toBeNull()
+  it('has the line printed whole where motion is reduced, a letter of the markup for each of its own', async () => {
+    await show(base())
+    const unspaced = (text: string) => text.replace(/\s/g, '')
+    for (let press = 0; press < 20; press++) {
+      expect(unspaced(printed())).toBe(unspaced(tale()))
+      await act(async () => find('.sea__tale')!.click())
+    }
   })
 
   it('draws another line at each press, never the same twice in a row', async () => {
     await show(base())
     for (let press = 0; press < 20; press++) {
       const before = tale()
-      await act(async () => find('.idle__press')!.click())
+      await act(async () => find('.sea__tale')!.click())
       expect(tale()).not.toBe(before)
     }
   })
@@ -98,34 +85,33 @@ describe('with projects', () => {
 describe('with no project', () => {
   it('offers to add one or to look at the demo', async () => {
     await show(empty(base()))
-    expect(find('.idle__voyage')).not.toBeNull()
-    expect(find('.harbor__actions a')?.textContent).toBe(t.home.addFirst)
-    await act(async () => find('.harbor__actions button')!.click())
+    expect(find('.sea__boat')).not.toBeNull()
+    expect(find('.sea__first a')?.textContent).toBe(t.home.addFirst)
+    await act(async () => find('.sea__first button')!.click())
     expect(command.mock.calls.map(([name]) => name)).toEqual(['demo/start'])
   })
 
   it('offers nothing while the config does not parse: its projects are unknown, not none', async () => {
     await show({ ...empty(base()), configError: { code: 'config.parse' } as unknown as EvenKeelState['configError'] })
-    expect(find('.idle__voyage')).not.toBeNull()
-    expect(find('.harbor__actions')).toBeNull()
+    expect(find('.sea__boat')).not.toBeNull()
+    expect(find('.sea__first')).toBeNull()
   })
 })
 
 describe('on a phone', () => {
-  it('is the list of projects instead of the boat and the chart', async () => {
+  it('is the list of projects instead of the boat', async () => {
     narrow = true
-    await show(launched(base(), { ABC: 3 }))
+    await show(base())
     expect(find('.rail--page')?.textContent).toContain('ABC')
     expect(find('.rail--page')?.textContent).toContain(t.rail.add)
-    expect(find('.idle__voyage')).toBeNull()
-    expect(find('.chart')).toBeNull()
+    expect(find('.sea__boat')).toBeNull()
   })
 
   it('has the boat when there is no project', async () => {
     narrow = true
     await show(empty(base()))
-    expect(find('.idle__voyage')).not.toBeNull()
-    expect(find('.harbor__actions')).not.toBeNull()
+    expect(find('.sea__boat')).not.toBeNull()
+    expect(find('.sea__first')).not.toBeNull()
   })
 })
 

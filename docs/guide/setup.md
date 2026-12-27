@@ -106,6 +106,6 @@ The demo takes about two minutes and needs nothing installed: Even Keel makes a 
 
 The folder follows the same rule as a new project ([the Git step](#the-git-step)): a git repository, where each task is committed and merged, unless you answered **No** or git does not start on the machine — then it is a [project without git](chain.md#a-project-without-git), whose tasks write their files in the folder and close by their answer. Each **Run again** picks the mode anew.
 
-The agent is a script, so no account is used and nothing is spent; the demo stays out of the chart of launches and the statistics.
+The agent is a script, so no account is used and nothing is spent; the demo stays out of the statistics.
 
 A band over the demo's project leads to your own project with **Connect your own**; when the demo is over, its card offers to run it again or remove it. It is never removed by itself: the project wizard's **Remove the demo** (on by default) removes it once your project is added, and **Remove** in the band's **⋯** stops it and deletes its project, tasks and folder at any moment.

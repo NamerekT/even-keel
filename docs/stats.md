@@ -138,8 +138,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   whole tasks; the base is the task's active time plus the time of runs outside turns) and p90 by week. At the top are
   the steps that grew over the week (the same rule as the `step_growth` view), at the bottom the collapsed commands
   without a rule, longest in total. An expanded task has a "Steps:" line with each step's share.
-- **Colours.** A project's colour is its `color` setting (BTN-207, `docs/settings.md`), the slot of `LaunchChart` and
-  the rail (`projectSlot`/`seriesStyle`); the chart shows the first six selected and "others". Model and
+- **Colours.** A project's colour is its `color` setting (BTN-207, `docs/settings.md`), the slot of the rail
+  (`projectSlot`/`seriesStyle`); the chart shows the first six selected and "others". Model and
   entrypoint shares take the slate ramp `--tone-1`…`--tone-6` (`toneStyle`).
 - **Entrypoints.** Codex sessions come as "Codex CLI" (`codex-exec`) and `codex-desktop`; OpenCode as "OpenCode",
   Copilot as "GitHub Copilot" (`copilot`), priced at API prices.
@@ -182,7 +182,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
 
 **Test project** in a project's Repository settings (`testProject`) applies live and retrospectively.
 
-- **What it hides.** The start screen's launch chart leaves out the flagged project GUIDs. Stats leave out their resolved
+- **What it hides.** The start screen's lines do not tell about a flagged project while the rail's Test line is folded
+  ([`home.md`](web/home.md#the-lines)). Stats leave out their resolved
   project keys after task/folder attribution, before aggregation; if projects share a key, one flagged project hides
   the whole key. History, totals, tasks, steps, comparisons, rule marks and checkpoint recommendations follow it.
 - **What it does not touch.** It changes only what the page reads: Tally still collects the projects, and the

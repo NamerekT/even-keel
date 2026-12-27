@@ -1,6 +1,6 @@
 # The project page: the side column, the boat and the meme
 
-What the project page's side column holds while no panel is open: `IdlePanel` — an ASCII sailboat (`web/src/ui/voyage.ts`) and a meme. Both are `Voyage` (`web/src/pages/Voyage.tsx`), which [the start screen](../home.md) shows too, with the same set of lines.
+What the project page's side column holds while no panel is open: `IdlePanel` — an ASCII sailboat (`web/src/ui/voyage.ts`) and a meme. Both are drawn by `Voyage` (`web/src/pages/Voyage.tsx`). The boat's clock and the draw of a line are `useVoyage` (`web/src/pages/useVoyage.ts`), which [the start screen](../home.md) uses too, with the same set of lines and its own drawing (`Sea.tsx`).
 
 ## The side column
 

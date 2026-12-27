@@ -1,8 +1,73 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mainCheckoutBranch, readsChanged, relatedArgs, vitestEntry } from './changed-tests.js'
+import { mainCheckoutBranch, readsChanged, redFilesLine, relatedArgs, unfinishedMerge, vitestEntry } from './changed-tests.js'
+import { lastRunReport, type RunFile } from './vitest-last-run.js'
+
+describe('unfinishedMerge', () => {
+  let repo: string
+  const git = (...args: string[]): string => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=John Doe', '-c', 'user.email=john@example.com', ...args], { cwd: repo, encoding: 'utf8', stdio: 'pipe' })
+  const commit = (content: string) => {
+    for (const file of ['a.txt', 'b c.txt']) writeFileSync(join(repo, file), content)
+    git('add', '-A')
+    git('commit', '-qm', content)
+  }
+
+  beforeEach(() => {
+    repo = mkdtempSync(join(tmpdir(), 'unfinished-merge-'))
+    git('init', '-q', '-b', 'main')
+    commit('base')
+    git('checkout', '-qb', 'task')
+    commit('theirs')
+    git('checkout', '-q', 'main')
+    commit('ours')
+    expect(() => git('merge', '--no-edit', 'task')).toThrow()
+  })
+  afterEach(() => rmSync(repo, { recursive: true, force: true }))
+
+  it('names the files left in conflict and says that no test ran', () => {
+    const lines = unfinishedMerge(git)!.split('\n')
+    expect(lines.slice(0, -1)).toEqual(['  a.txt', '  b c.txt'])
+    expect(lines.at(-1)).toMatch(/no tests ran.*unresolved conflicts in 2 files/)
+  })
+
+  it('lets a merge with its conflicts resolved run before the commit', () => {
+    git('add', '-A')
+    expect(unfinishedMerge(git)).toBeUndefined()
+  })
+})
+
+describe('redFilesLine', () => {
+  const STARTED = Date.parse('2026-12-27T10:00:00.000Z')
+  const failed = (file: string): RunFile => ({ file, errors: [], tests: [{ name: 'one', state: 'failed', errors: [] }, { name: 'two', state: 'failed', errors: [] }] })
+  const report = (files: RunFile[], reason: 'failed' | 'passed' | 'interrupted' = 'failed', finishedAt = '2026-12-27T10:05:00.000Z') =>
+    lastRunReport({ reason, files, unhandled: [] }, finishedAt)
+
+  it('is the command for the red files alone, each named once', () => {
+    const broken: RunFile = { file: 'web/src/b.test.ts', errors: [{ message: 'Cannot find module' }], tests: [] }
+    const green: RunFile = { file: 'src/c.test.ts', errors: [], tests: [{ name: 'one', state: 'passed', errors: [] }] }
+    expect(redFilesLine(report([failed('src/a.test.ts'), broken, green]), STARTED))
+      .toBe('Again, the red files only: npx vitest run src/a.test.ts web/src/b.test.ts (no need to repeat the whole run unless the fix touched other code)')
+  })
+
+  it('counts the files instead of naming too many', () => {
+    const files = Array.from({ length: 21 }, (_, n) => failed(`src/f${n}.test.ts`))
+    expect(redFilesLine(report(files.slice(1)), STARTED)).toContain('npx vitest run src/f1.test.ts ')
+    expect(redFilesLine(report(files), STARTED)).toBe('21 test files are red: too many to name, they are in .temp/vitest-last.json')
+  })
+
+  it('is nothing for a report an earlier run left', () => {
+    expect(redFilesLine(report([failed('src/a.test.ts')], 'failed', '2026-12-27T09:59:59.000Z'), STARTED)).toBeUndefined()
+  })
+
+  it('is nothing for a run that did not fail, was cut short or failed outside any file', () => {
+    expect(redFilesLine(report([], 'passed'), STARTED)).toBeUndefined()
+    expect(redFilesLine(report([failed('src/a.test.ts')], 'interrupted'), STARTED)).toBeUndefined()
+    expect(redFilesLine(report([]), STARTED)).toBeUndefined()
+  })
+})
 
 describe('mainCheckoutBranch', () => {
   it("is the branch of the first folder of `git worktree list`, whatever the worktree's own is", () => {

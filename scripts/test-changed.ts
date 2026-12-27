@@ -1,13 +1,16 @@
 /**
  * `npm run test:changed`: the unit tests a branch's changes can reach (docs/tests.md, "The tests of a change"), with
- * the uncommitted ones, then the command for the end-to-end scenarios of the area. `-- --base <ref>` — against another base than the main checkout's branch; other arguments go to vitest.
+ * the uncommitted ones, then after a failure the command for the red files, then the command for the end-to-end scenarios
+ * of the area. Over unresolved conflicts nothing runs. `-- --base <ref>` — against another base than the main checkout's
+ * branch; other arguments go to vitest.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { changedE2e, e2eLine } from './changed-e2e.js'
-import { mainCheckoutBranch, relatedArgs, vitestEntry } from './changed-tests.js'
+import { mainCheckoutBranch, redFilesLine, relatedArgs, unfinishedMerge, vitestEntry } from './changed-tests.js'
+import { LAST_RUN_REPORT } from './vitest-last-run.js'
 
 /** Windows takes a command line of 32,767 characters. */
 const MAX_ARGS_LENGTH = 25_000
@@ -15,6 +18,13 @@ const MAX_ARGS_LENGTH = 25_000
 const root = join(import.meta.dirname, '..')
 const git = (...args: string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
 const paths = (...args: string[]): string[] => git(...args).split('\0').filter((path) => path !== '' && existsSync(join(root, path)))
+
+// On stdout, not stderr: a run piped into `tail` still shows why nothing ran.
+const unfinished = unfinishedMerge(git)
+if (unfinished !== undefined) {
+  console.log(unfinished)
+  process.exit(1)
+}
 
 const { values, tokens } = parseArgs({ options: { base: { type: 'string' } }, strict: false, tokens: true })
 const passed = tokens.flatMap((token) => token.kind === 'option' && token.name !== 'base' ? [token.value === undefined ? token.rawName : `${token.rawName}=${token.value}`] : [])
@@ -41,6 +51,10 @@ const related = relatedArgs(changed, new Map(tests.map((path) => [path, readFile
 const whole = related.join(' ').length > MAX_ARGS_LENGTH
 
 console.log(`${changed.length} changed files against ${base}${whole ? ': too many to name, the whole suite runs' : ''}`)
+const startedAt = Date.now()
 const { status } = spawnSync(process.execPath, [vitestEntry(root), ...(whole ? ['run'] : ['related', '--run', ...related]), ...passed], { cwd: root, stdio: 'inherit' })
+const report = join(root, LAST_RUN_REPORT)
+const red = status !== 0 && existsSync(report) ? redFilesLine(JSON.parse(readFileSync(report, 'utf8')), startedAt) : undefined
+if (red !== undefined) console.log(red)
 console.log(e2e)
 process.exit(status ?? 1)

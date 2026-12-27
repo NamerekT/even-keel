@@ -2,15 +2,18 @@
 
 ## The start screen
 
-`/`, the page with no project picked (BTN-2530): `web/src/pages/Home.tsx`. The logo, `Alt+0` and the first opening of Even Keel lead here. The projects themselves are in [the rail](rail.md); this screen has none of their cards.
+`/`, the page with no project picked: `web/src/pages/Home.tsx`. The logo, `Alt+0` and the first opening of Even Keel lead here. The projects themselves are in [the rail](rail.md); this screen has none of their cards.
 
-- **The boat** across the whole width, **a line** under it at the left, **the launch chart** at the right. The boat and the lines are `Voyage` (`web/src/pages/Voyage.tsx`), shared with the project page's side column; how it draws, types and rides is in [`project-page/side-column.md`](project-page/side-column.md). Here the line is also a button: a press draws the next one.
-- **Nothing jumps.** The line's place is held for the longest story: `LongestTale` lays every play and chat out unseen in the same grid cell. The screen is held from the top, not by its middle, so a table opened under the chart moves nothing above it.
-- **The launch chart** (`LaunchChart.tsx`, `launchSeries.ts`): 14 days, the eight busiest projects in their colours, the others and the removed ones in one grey column. A project in the legend opens it. Test projects are always left out. No launches at all — no chart, and the boat stays (`harbor--alone`).
-- **Buttons** only with no project at all: "Add a project" and "Look at the demo" (`FirstProject`; [the demo](../chain/demo.md)). While the first run's setup is not finished the first leads to the step it stopped at. A config that does not parse has its projects unknown, not none: the banner speaks and nothing is offered.
+- **The sea** fills all the room beside the rail, **the boat** stands in its middle, **its lines** are told over the mast (BTN-2612; `Sea.tsx`, `sea.css`). Nothing else is on it: the chart of launches was removed. The boat's clock and the draw of the next line are `useVoyage`, shared with the project page's side column, whose picture and lines are described in [`project-page/side-column.md`](project-page/side-column.md).
+- **Where things stand** is `seaLayout` (`web/src/ui/seaLayout.ts`): the picture's font grows with the window (8–24 px), the water keeps to about 64 % of the height and moves only when the longest story or the buttons would not fit. The picture is painted a `pre` per ink (`voyageLayers`: sky, water, deep, boat), so the deep can fade and the water has its own tint.
+- **The page scrolls** only when the room is lower than 440 px, 540 px with no project. On a small phone with no project the oldest rows of the longest story go out at the top rather than push the buttons off the screen.
+- **A line** is a button: a press draws the next one. Its column is one width for every story (`min(480px, 100% − 48px)`), and every one starts in the same place, the row nearest to the boat.
+- **The typing** (`RisingTale.tsx`, `web/src/ui/tale.ts`): the whole story is in the markup at once and only turns letters on, so a screen reader gets it whole and nothing is re-wrapped. A new row is typed once those above have risen by it (`--motion-appear`); a finished story fades out instead of being erased. A row is cut between sentences, inside one only when it is longer than the row. `LongestTale` lays every play and chat out unseen and so holds the place's height.
+- **Clouds** keep off the text: a block of the page's background behind it grows with what is said, and the focus ring goes round that block.
+- **Buttons** only with no project at all, in the water: "Add a project" and "Look at the demo" (`FirstProject`; [the demo](../chain/demo.md)). While the first run's setup is not finished the first leads to the step it stopped at. A config that does not parse has its projects unknown, not none: the banner speaks and nothing is offered.
 - **The first run**: `/` goes to the setup's stats step while the stats are not asked about and the person has a project of their own.
 - **A phone** (≤ 760 px, `useNarrow`) has no rail, so this screen is the list itself (`RailPage` in `web/src/rail/Rail.tsx`) with "+ Add project". The boat is there only with no project.
-- **A machine's view** takes the chart and the lines from the projects of its pool (`machineProjects`).
+- **A machine's view** takes the lines from the projects of its pool (`machineProjects`).
 - **It does not tick unseen**: the boat's interval stops in a hidden tab (`useVisible`), the boat and the line both stand under a modal window (`underWindow`), and an open project has unmounted the screen. With reduced motion the boat stands and the lines come whole.
 
 ## The lines
@@ -37,4 +40,4 @@ A project with no task to show says at the top of its page, in place of "No task
 
 ## dev:fake
 
-`/?projects=many` is the screen as most see it, `none` the first opening, `one` a project without launches (no chart), `crowd` a long list on a phone; `&launches=favorite` gives ABC most of the launches so the favourite line can come up, `&limits=full` lets the limits chat be drawn, `&showTests=home` lets the lines name the test project. XYZ is the empty project, each project's page a made-up Huly address, ABC's feeds a GitHub and a Linear one.
+`/?projects=many` is the screen as most see it, `none` the first opening, `one` a project without launches, `crowd` a long list on a phone; `&launches=favorite` gives ABC most of the launches so the favourite line can come up, `&limits=full` lets the limits chat be drawn, `&showTests=home` lets the lines name the test project. XYZ is the empty project, each project's page a made-up Huly address, ABC's feeds a GitHub and a Linear one.

@@ -12,7 +12,7 @@
 
 - **Edited in place.** The name is the config's `projects[].name` (`projectName` in `web/src/state.ts`); `ProjectName.tsx` edits it in place — a click turns it into an input, Enter or leaving it saves through `project/settings`, Escape cancels.
 - **No name yet.** A project without a name shows "Add a name" only while the key is pointed at or the button has the keyboard's focus, folded to nothing otherwise; a touch screen (`hover: none`) never shows it, and the name is added in the settings' "Repository" tab, where the same editor is a field ("Project name", saved at once, outside the tab's draft).
-- **Everywhere else** a project is named by `web/src/ui/ProjectLabel.tsx` — the key, then the name when there is one: the header's crumb, the account menu, the queue panel, the launch chart's legend.
+- **Everywhere else** a project is named by `web/src/ui/ProjectLabel.tsx` — the key, then the name when there is one: the header's crumb, the account menu, the queue panel.
 
 ### The chain's buttons and the run strip
 

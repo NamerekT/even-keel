@@ -520,7 +520,7 @@ export const settingsEN: Messages['settings'] = {
     mergeIntoNone: 'Nothing — a main project',
     carryAgent: 'Resolve a conflict with the agent by itself',
     testProject: 'Test project',
-    testProjectHint: 'Hidden from the launch chart and Stats by default. Launches and session statistics are still collected, including the full history.',
+    testProjectHint: 'Hidden from Stats by default. Launches and session statistics are still collected, including the full history.',
     carryAgentHint:
       'A carry that conflicts goes to the agent’s session at once, without "Resolve with the agent". Unattended mode does this with the switch off too. A session that did not land the carry gets no successor until this project’s branch moves.',
     tracker: 'Tracker',
@@ -572,7 +572,7 @@ export const settingsEN: Messages['settings'] = {
     slot: 'Slots',
     slotHint: '0 — a worktree of its own for every task. Above zero — a pool of permanent folders: a task switches the branch in a slot, and only the difference is rebuilt.',
     color: 'Color',
-    colorHint: 'The project’s color on its card, in the launch chart, the queue and the stats. A new project gets the first color no other has.',
+    colorHint: 'The project’s color on its card, in the queue and the stats. A new project gets the first color no other has.',
     colorSlot: (slot: number) => `Color ${slot}`,
     changelog: 'Changelog file',
     changelogHint: 'Relative to the repository root, e.g. docs/CHANGELOG.md. The milestone draft is written into it with a commit to the main branch.',

@@ -55,7 +55,7 @@ export function withOneProject(state: EvenKeelState): EvenKeelState {
 }
 
 /**
- * `?projects=many` — seven more projects beside the fake's own, for the projects list and the launch chart at a real size: WEB runs beside ABC
+ * `?projects=many` — seven more projects beside the fake's own, for the projects list at a real size: WEB runs beside ABC
  * (`parallel` 2), API is paused on a failed fix of main, BOT is ready to start, MOB and CRM are done, DOC has only a backlog,
  * LAB is a ghost; WEB and API share a remote.
  */
