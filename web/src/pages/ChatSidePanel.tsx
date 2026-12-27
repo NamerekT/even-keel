@@ -15,6 +15,7 @@ import { ConsentPlaces, useConsentPlace } from './consentPlace.js'
 import { useCornerDrag } from './cornerDrag.js'
 import { dropOpening } from './fileOpening.js'
 import { forgetRefusal, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
+import { MiniChat } from './miniChat.js'
 import { forgetOpened, isOpened } from './openedFiles.js'
 import { focusStart, PanelStart } from './PanelStart.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
@@ -77,7 +78,7 @@ export function ChatFrame({ panel, narrow, news = NO_NEWS, onClose, children }: 
       style={{ '--chat-share': place.share } as CSSProperties}
     >
       <div className="transcript__chat" inert={covers || folded} {...drag}>
-        {children}
+        <MiniChat.Provider value={full}>{children}</MiniChat.Provider>
       </div>
       {there && !narrow && !full && <PanelEdge panel={panel} />}
       {there && <SidePanel panel={panel} narrow={narrow} active={active} carry={shown ? carry : null} onClose={onClose} />}

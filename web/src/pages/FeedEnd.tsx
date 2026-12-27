@@ -39,15 +39,13 @@ export function FeedEnd({ shown, news, onPress }: { shown: boolean; news: boolea
   }
   return (
     <div className={shown ? 'feed-end feed-end--shown' : 'feed-end'}>
-      <div className="feed-end__column">
-        <Tipped inline acts className="feed-end__place" tip={label}>
-          {/* The focus stays in the field: losing it would fold a phone's keyboard. */}
-          <button type="button" className="icon-button feed-end__button" aria-label={label} onMouseDown={(event) => event.preventDefault()} onPointerUp={lift} onClick={click}>
-            <DownIcon />
-            {news && <span className="feed-end__mark" />}
-          </button>
-        </Tipped>
-      </div>
+      <Tipped inline acts className="feed-end__place" tip={label}>
+        {/* The focus stays in the field: losing it would fold a phone's keyboard. */}
+        <button type="button" className="icon-button feed-end__button" aria-label={label} onMouseDown={(event) => event.preventDefault()} onPointerUp={lift} onClick={click}>
+          <DownIcon />
+          {news && <span className="feed-end__mark" />}
+        </button>
+      </Tipped>
     </div>
   )
 }

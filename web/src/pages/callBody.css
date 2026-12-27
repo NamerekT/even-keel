@@ -32,9 +32,39 @@
   margin-top: -1px;
 }
 
+/* A call's line is one row of what may wrap (`.tools__main`: its words and pictures) and its buttons, which never do. */
+.tools--call > .tools__head {
+  flex-wrap: nowrap;
+}
+
+.tools__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-8);
+  min-width: 0;
+}
+
+/* The fold's own `max-width: 100%` would cut the toggle by the 6 px it reaches left of `.tools__main`. */
+.tools__main > .tools__toggle {
+  max-width: calc(100% + 6px);
+}
+
 /* Over the frame's edge a ring outside the line would touch it: the ring is drawn inside the line. */
-.tools--call > .tools__head > .tools__toggle:focus-visible {
+.tools--call .tools__main > .tools__toggle:focus-visible {
   outline-offset: -2px;
+}
+
+/* A file's line stays one row: the folder is cut first, then the name. A phone wraps the path whole instead. */
+@media (min-width: 761px) {
+  .tools__toggle:has(> .tools__text--file) {
+    flex-wrap: nowrap;
+  }
+
+  .tools__toggle:has(> .tools__text--file) > :not(.tools__text) {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 
 /* A line that opens nothing (a picture's read) keeps its text where the others' text stands, past the caret's place. */
@@ -44,8 +74,8 @@
 
 /* "Copy path" at the line's right end, while the line is hovered or focused and while its check is up. */
 .tools__copy {
+  flex: none;
   margin-left: auto;
-  align-self: center;
 }
 
 .tools__copy--copied .row-action {
@@ -129,9 +159,13 @@
   white-space: nowrap;
 }
 
+/* The folder gives way first: the name keeps its width until it alone is wider than the line. */
 .call-path__name {
   flex: none;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--fg);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

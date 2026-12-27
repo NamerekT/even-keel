@@ -140,14 +140,17 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
   return (
     <div className={`tools tools--call${open ? ' tools--open' : ''}`} data-call={line.tool}>
       <div className="tools__head row-action-host">
-        {more ? (
-          <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={onToggle}>
-            {head}
-          </FoldToggle>
-        ) : (
-          <span className="tools__toggle tools__toggle--plain">{head}</span>
-        )}
-        <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
+        {/* What may wrap stands apart from the buttons, which stay on the first row. */}
+        <div className="tools__main">
+          {more ? (
+            <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={onToggle}>
+              {head}
+            </FoldToggle>
+          ) : (
+            <span className="tools__toggle tools__toggle--plain">{head}</span>
+          )}
+          <Thumbs places={media.byTool.get(line.tool ?? '') ?? []} items={media.items} onOpen={onOpen} />
+        </div>
         {path !== null && <CopyPath path={path} />}
         {stoppable && <StopCommandButton line={line} />}
       </div>

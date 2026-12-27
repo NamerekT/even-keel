@@ -106,6 +106,35 @@
   transition: none;
 }
 
+/* The field with its files and reply blocks takes at most half of the room between the chat's head and its 24 px status
+   line, and the text never less than three rows (BTN-2613). The text's limit is what the half leaves beside the box's
+   frame and buttons (52 px), the files' strip and one row of reply blocks with a peek of the next. */
+.transcript__frame--full .chat__box {
+  --mini-half: calc((var(--mini-height) - var(--chat-head) - 24px) / 2);
+  --mini-files: 0px;
+  --mini-replies: 0px;
+}
+
+.transcript__frame--full .chat__box:has(> .chat__tray) {
+  --mini-files: 81px;
+}
+
+.transcript__frame--full .chat__box:has(.chat__reply-list) {
+  --mini-replies: 50px;
+}
+
+.transcript__frame--full .chat__box:has(.chat__reply-list):has(> .chat__tray) {
+  --mini-replies: 56px;
+}
+
+.transcript__frame--full .chat__reply-list {
+  max-height: 44px;
+}
+
+.transcript__frame--full .chat__box .chat__text {
+  max-height: max(calc(3lh + 2 * var(--space-6)), calc(var(--mini-half) - 52px - var(--mini-files) - var(--mini-replies)));
+}
+
 /* A question is half of the small window, not of the screen. */
 .transcript__frame--full .ask__scroll {
   max-height: calc(var(--mini-height) / 2);

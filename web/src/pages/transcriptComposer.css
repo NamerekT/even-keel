@@ -396,8 +396,92 @@
   outline-offset: 2px;
 }
 
-/* The phone's composer opening into two tiers: the field's tier grows from nothing, so the box rises from its one-line
-   height while the field, clipped meanwhile, comes into it. */
+/* A narrow chat's composer (BTN-1947, BTN-2613), as a phone chat app's: at rest one line — "+", the field, the microphone
+   and send; focused or holding text, the field takes the whole first tier and the buttons go under it, "+" at the left.
+   The children are "+" (with its sheet, which sits in the top layer), `/` in the small window over the side panel, the
+   field, the microphone and send. */
+.chat__row--tiers {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  /* Folding back to one line, the buttons stay where they are and the edge comes down to them. */
+  align-content: end;
+  gap: 0 var(--space-4);
+}
+
+.chat__row--tiers > :first-child {
+  grid-column: 1;
+}
+
+.chat__row--tiers > .chat__field {
+  grid-column: 2;
+  min-height: 0;
+}
+
+/* The microphone; a browser without dictation (Safari on iOS) has none, and the field is then second from the end (BTN-1978). */
+.chat__row--tiers > :nth-last-child(2):not(.chat__field) {
+  grid-column: 3;
+}
+
+.chat__row--tiers > :last-child {
+  grid-column: 4;
+}
+
+.chat__row--tiers:has(> .chat__slash-slot) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
+.chat__row--tiers > .chat__slash-slot {
+  grid-column: 2;
+}
+
+.chat__row--tiers:has(> .chat__slash-slot) > .chat__field {
+  grid-column: 3;
+}
+
+.chat__row--tiers:has(> .chat__slash-slot) > :nth-last-child(2):not(.chat__field) {
+  grid-column: 4;
+}
+
+.chat__row--tiers:has(> .chat__slash-slot) > :last-child {
+  grid-column: 5;
+}
+
+.chat__row--tiers:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) {
+  /* Mid-rise the buttons' tier keeps its height rather than take the field's share (`align-content: end` above). */
+  grid-template-rows: 1fr auto;
+}
+
+.chat__row--tiers:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > * {
+  grid-row: 2;
+}
+
+.chat__row--tiers:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: stretch;
+  padding: var(--space-4) var(--space-8) 0;
+}
+
+/* Quicker than a fold: it keeps pace with a phone's keyboard coming up. */
+@media (prefers-reduced-motion: no-preference) {
+  .chat__row--tiers:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) {
+    animation: composer-rise calc(var(--motion-fold) * 0.75) ease-out;
+  }
+
+  .chat__row--tiers:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
+    animation: composer-rise-clip calc(var(--motion-fold) * 0.75);
+  }
+
+  /* A draft there as the chat opens stands at its full height at once. Over in no time, not `none`: an edit then starts no rise. */
+  .chat__row--tiers.chat__row--as-opened:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))),
+  .chat__row--tiers.chat__row--as-opened:is(:has(.chat__text:focus), :has(.chat__field:not(.chat__field--empty))) > .chat__field {
+    animation-duration: 0s;
+  }
+}
+
+/* The two tiers opening: the field's tier grows from nothing, so the box rises from its one-line height while the field,
+   clipped meanwhile, comes into it. */
 @keyframes composer-rise {
   from {
     grid-template-rows: 0fr auto;

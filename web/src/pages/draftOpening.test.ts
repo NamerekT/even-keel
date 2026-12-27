@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { draftKey, type SavedDraft } from './chatDraft.js'
 import { ShutComposer } from './ComposerBox.js'
 import { keepDraftCopy } from './draftText.js'
+import { MiniChat } from './miniChat.js'
 
 vi.mock('./DictateButton.js', () => ({ DictateButton: () => null }))
 
@@ -56,6 +57,23 @@ it('holds back the rise of the phone row for the draft the chat opened with, not
   expect(held()).toBe(true)
   await act(async () => answer({ text: 'one\ntwo\nthree', files: [], savedAt: 2 }))
   expect(held()).toBe(false)
+})
+
+it('takes the two tiers in the small chat and gives them back in the column', async () => {
+  const row = () => host.querySelector('.chat__row')!.classList
+  const show = (mini: boolean) =>
+    act(async () =>
+      root.render(
+        createElement(MiniChat.Provider, { value: mini }, createElement(ShutComposer, { owner: { project: 'p1', task: 'A-6' }, sessionId: 's1', reason: 'Closed' })),
+      ),
+    )
+  copy('A-6', 'one\ntwo', 1)
+  await show(false)
+  expect(row().contains('chat__row--tiers')).toBe(false)
+  await show(true)
+  expect(row().contains('chat__row--tiers')).toBe(true)
+  await show(false)
+  expect(row().contains('chat__row--tiers')).toBe(false)
 })
 
 it('opens an empty chat with the button in place, and the read of no draft moves nothing', async () => {

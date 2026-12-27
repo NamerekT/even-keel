@@ -1,29 +1,36 @@
 /* The button back to the feed's end (BTN-2147): a line of no height between the feed and what is under it, as wide as the
    feed, so the button stands beside the feed's text in its side field. The margin takes back the body's gap. */
 .feed-end {
+  position: relative;
   flex: none;
   height: 0;
   margin: calc(-1 * var(--body-gap)) -16px 0;
-  padding: 0 var(--time-field);
 }
 
-.feed-end__column {
-  position: relative;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
+/* 12 px right of the text column: of the 800 px one, or of the side field where the column is narrower. `right` follows the
+   width at once; `translate` holds which of the two places it is, so only a change of place glides (BTN-2613). */
 .feed-end__place {
   position: absolute;
   bottom: var(--space-8);
-  left: calc(100% + var(--space-12));
+  right: max(0px, calc(50% - 400px - var(--time-field)));
+  translate: calc(36px + var(--space-12) - var(--time-field));
   visibility: hidden;
   opacity: 0;
   scale: 0.8;
   transition:
+    translate var(--motion-fold) ease-out,
     opacity var(--motion-fast) ease-out,
     scale var(--motion-fast) ease-out,
     visibility 0s var(--motion-fast);
+}
+
+/* The side field of a chat this narrow does not hold the button: it stands over the feed, clear of the scrollbar. */
+@media (min-width: 761px) {
+  @container chat (max-width: 640px) {
+    .feed-end__place {
+      translate: calc(-1 * (var(--pane-scrollbar) + var(--space-8)));
+    }
+  }
 }
 
 .feed-end--shown .feed-end__place {
@@ -94,12 +101,11 @@
 @media (max-width: 760px) {
   .feed-end {
     margin-inline: calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
   }
 
   .feed-end__place {
-    right: 0;
-    left: auto;
+    right: var(--gutter);
+    translate: none;
   }
 }
 

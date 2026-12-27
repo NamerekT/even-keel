@@ -1,5 +1,5 @@
 import type { SessionMail } from '../../../src/sessions/mail.js'
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -16,6 +16,7 @@ import { sendsReply } from './chatKeys.js'
 import { CommandText, type CommandTextHandle } from './CommandText.js'
 import { DictateButton } from './DictateButton.js'
 import { DictationBanner, type DictationTrouble } from './DictationBanner.js'
+import { MiniChat } from './miniChat.js'
 import { ReplyEditor } from './ReplyEditor.js'
 import { ReplyList } from './ReplyList.js'
 import { evenKeelMenu, type ChatMenu } from './useChatMenu.js'
@@ -51,10 +52,13 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
   const coarsePointer = useCoarsePointer()
   // A phone has no `/` button (BTN-1947): its row is "+", the field, the microphone and send; a typed `/` opens the menu.
   const narrow = useNarrow()
+  // A narrow chat gives the text a tier of its own, over the buttons: a phone's, and the small window over the side panel.
+  const mini = useContext(MiniChat)
+  const tiers = narrow || mini
   const menu = given === undefined ? evenKeelMenu() : given
   const tip = reason ?? sendTip
-  // The whole reason takes two lines of a phone's field; there it stays in the send button's tip (BTN-2240).
-  const hint = narrow && reason === t.session.chat.working ? t.session.chat.workingShort : reason
+  // The whole reason takes two lines of a narrow field; there it stays in the send button's tip (BTN-2240).
+  const hint = tiers && reason === t.session.chat.working ? t.session.chat.workingShort : reason
   // A command goes only at the start of the message, so the button is there for an empty field only.
   const gone = text !== ''
   // A draft that was there at the first paint shows without the slide.
@@ -69,7 +73,14 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
     if (!sending) onAttach(more)
   }
   const row = useRef<HTMLDivElement>(null)
-  useFieldGlide(row, text)
+  const glide = useFieldGlide(row, text)
+  // A chat moving between the two shapes glides from the old height to the new: the rise from one line is not for this.
+  useLayoutEffect(() => {
+    for (const rise of row.current?.getAnimations?.({ subtree: true }) ?? []) {
+      if ((rise as CSSAnimation).animationName?.startsWith('composer-rise')) rise.finish()
+    }
+    glide()
+  }, [tiers])
   const box = useRef<HTMLDivElement>(null)
   const replies = useReplies(gathered, box, command, attach)
   const [trouble, setTrouble] = useState<DictationTrouble | null>(null)
@@ -92,7 +103,7 @@ export function ComposerBox({ project, command, text, files, sending, rows, onTe
       {files.length > 0 && (
         <FileStrip files={files} sending={sending} onRemove={(index) => onFiles((now) => now.filter((_, at) => at !== index))} />
       )}
-      <div ref={row} className={`chat__row${asOpened ? ' chat__row--as-opened' : ''}`}>
+      <div ref={row} className={`chat__row${tiers ? ' chat__row--tiers' : ''}${asOpened ? ' chat__row--as-opened' : ''}`}>
         {packages === undefined ? <AttachButton sending={sending} onAttach={attach} /> : <ChatAttach owner={packages} sending={sending} onAttach={attach} />}
         {/* The slot narrows to nothing once the field holds text (BTN-2122): the field takes its place, the shut button is no Tab stop. */}
         {menu !== null && !narrow && (
