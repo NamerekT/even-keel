@@ -345,7 +345,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
       case 'key':
         return at === undefined
           ? <KeyStep plan={plan} step={step} word={hubEntry !== undefined && keyWord(hubEntry) === 'token' ? 'token' : 'key'} onDone={done} onCancel={close} />
-          : <MachineKeyForm machine={{ id: machine!.machine, name: machine!.name }} agents={[provider]} {...(step.folder !== undefined && { folder: step.folder })} busy={busy} onAdded={done} />
+          : <MachineKeyForm machine={{ id: machine!.machine, name: machine!.name }} agents={[provider]} {...(step.folder !== undefined && { folder: step.folder })} replace={step.replace === true} busy={busy} onAdded={done} />
       case 'sign':
         return <SignStep lead={leadOf(provider, step.method)} busy={busy} failure={machine === undefined ? hubRefused : refusal} onSign={() => void sign(step.folder, step.method)} />
       case 'choose':

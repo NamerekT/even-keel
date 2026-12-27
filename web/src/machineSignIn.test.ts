@@ -197,6 +197,10 @@ describe("a machine's signed-out folder (BTN-1585)", () => {
     expect(folderWay(folder({ agent: 'claude' }), [hub({ key: 'work', longToken: { until: null } })])).toBe('token')
   })
 
+  it('takes a new key for a folder that says its own can be replaced, one not paid per token too (BTN-2626)', () => {
+    expect(folderWay(folder({ agent: 'opencode', signedIn: true, keyReplaceable: true }), [])).toBe('key')
+  })
+
   it("asks how a folder signs in when neither the machine nor the hub tells: no e-mail, no hub folder of the key's kind", () => {
     expect(folderWay(folder(), [])).toBe('unknown')
     expect(folderWay(folder(), [hub({ key: 'work', agent: 'claude', apiKey: true })])).toBe('unknown')

@@ -177,6 +177,11 @@ describe('a sign-in again on a machine', () => {
     expect(signPlan(there([], { accounts: [folder({ paysPerToken: true })] }), at({ folder: 'john' }))?.step).toEqual({ do: 'key', folder: 'john' })
   })
 
+  it('replaces the key of a folder that can, OpenCode Go\'s that pays for a subscription too (BTN-2626)', () => {
+    const go = folder({ agent: 'opencode', signedIn: true, email: null, keyReplaceable: true })
+    expect(signPlan(there([], { accounts: [go] }), at({ agent: 'opencode', folder: 'john' }))?.step).toEqual({ do: 'key', folder: 'john', replace: true })
+  })
+
   it('starts a long token\'s folder at the token, and replaces it there for a button that said so', () => {
     const own = { accounts: [folder({ longToken: true })] }
     expect(signPlan(there([entry()], own), at({ folder: 'john' }))?.step).toMatchObject({ do: 'claude', preset: 'token', folder: 'john' })
