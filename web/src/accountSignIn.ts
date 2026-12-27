@@ -1,5 +1,6 @@
 import { hubFolderOf, sameEmail } from '../../src/account/same-account.js'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
+import { hubFolderWay } from '../../src/account/sign-in-way.js'
 import { openCodeWayOf } from '../../src/agent/providers.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { OPENCODE } from '../../src/opencode/name.js'
@@ -61,6 +62,8 @@ export type MachineStep =
   | { do: 'choose'; ways: readonly Way[] }
   /** The machine's CLI folder signed in as the account but not added (BTN-1568). */
   | { do: 'global' }
+  /** A new long token in the place of the machine folder's own. */
+  | { do: 'replace'; folder: string }
 
 export type HubStep =
   | { do: 'sign'; folder: string; method?: string }
@@ -97,8 +100,8 @@ export function signPlan(state: SignState, target: SignTarget): SignPlan | null 
     const own = { on: 'machine', machine, folder: folder.key } as const
     switch (folderWay(folder, hub)) {
       case 'key': return { ...own, step: { do: 'key' } }
-      // A browser sign-in would put a subscription's own into a token's folder: it goes into a new one.
-      case 'token': return { on: 'machine', machine, step: claudeStep(entry) }
+      // A browser sign-in would put a subscription's own into a token's folder.
+      case 'token': return { on: 'machine', machine, step: { do: 'replace', folder: folder.key } }
       case 'unknown': return { ...own, step: choose }
       case 'subscription': {
         if (target.agent === CLAUDE) return { ...own, step: claudeStep(entry) }
@@ -115,7 +118,8 @@ function hubStep(hub: AccountEntry[], target: SignTarget, ways: readonly Way[]):
   const entry = hub.find((each) => each.agent === target.agent && each.key === target.folder)
   if (entry === undefined || entry.cloud !== undefined) return null
   // A key or a long token is replaced, never signed in over. A new long token folder would not lift the pause.
-  if (entry.longToken !== undefined || entry.apiKey) return entry.keyReplaceable === true ? { do: 'replace', entry } : null
+  const way = hubFolderWay(entry)
+  if (way !== undefined) return way === 'outside' ? null : { do: 'replace', entry }
   if (entry.terminalLogin !== undefined) return { do: 'terminal', command: entry.terminalLogin }
   if (target.agent !== OPENCODE) return { do: 'sign', folder: entry.key }
   const method = openCodeWayOf(entry.status)

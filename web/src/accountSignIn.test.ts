@@ -62,11 +62,9 @@ describe('signPlan on a machine elsewhere', () => {
     expect(signPlan(state([], there), at({ folder: 'john' }))).toMatchObject({ folder: 'john', step: { do: 'key' } })
   })
 
-  it('puts no browser sign-in into a long token\'s folder: a new folder there', () => {
+  it('puts no browser sign-in into a long token\'s folder: a new token in the place of its own', () => {
     const there = machine({ accounts: [folder({ longToken: true })] })
-    const plan = signPlan(state([entry()], there), at({ folder: 'john' }))
-    expect(plan).toMatchObject({ step: { do: 'claude' } })
-    expect(plan).not.toHaveProperty('folder')
+    expect(signPlan(state([entry()], there), at({ folder: 'john' }))).toMatchObject({ on: 'machine', step: { do: 'replace', folder: 'john' } })
   })
 
   it('makes a new folder for an account the machine has none of, the way the hub\'s folder signed in by', () => {

@@ -5,7 +5,7 @@ import { CODEX } from '../../../src/codex/name.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
 import { addDepth, WAYS, type Way } from '../accountAdd.js'
-import { accountName, agentLabel } from '../accountName.js'
+import { agentLabel } from '../accountName.js'
 import { ownsLogin, withoutSignIn, withSignIn, type HubStep, type SignPlan, type SignTarget } from '../accountSignIn.js'
 import { loginStage, type Provider } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
@@ -22,7 +22,7 @@ import { MachineClaudeSign } from './MachineClaudeSign.js'
 import { MachineCliInstall } from './MachineCliInstall.js'
 import { MachineKeyForm } from './MachineKey.js'
 import { MachineWays } from './MachineWays.js'
-import { ReplaceKeyDialog } from './ReplaceKeyDialog.js'
+import { keyWord, ReplaceKeyDialog } from './ReplaceKeyDialog.js'
 import { WayCards, wayText } from './wayCards.js'
 import '../tools/addPackage.css'
 import './accountAdd.css'
@@ -41,9 +41,19 @@ interface Props {
 export function AccountSignInDialog({ state, target, plan }: Props) {
   const close = useCloseSignIn()
   if (plan.on === 'hub' && plan.step.do === 'replace') {
-    return <ReplaceKeyDialog entry={plan.step.entry} title={accountName(plan.step.entry, state.account.accounts)} onClose={close} />
+    const { entry } = plan.step
+    return <ReplaceKeyDialog account={entry.key} word={keyWord(entry)} title={titleOf(state, target)} onClose={close} />
+  }
+  if (plan.on === 'machine' && plan.step.do === 'replace') {
+    return <ReplaceKeyDialog account={plan.step.folder} word="longToken" machine={plan.machine.machine} title={titleOf(state, target, plan.machine)} onClose={close} />
   }
   return <SignInWindow key={withSignIn('', target)} state={state} target={target} plan={plan} close={close} />
+}
+
+/** Agent, account and machine; the hub is named only beside other machines. */
+function titleOf(state: EvenKeelState, target: SignTarget, machine?: MachineSignIn): string {
+  const hub = (state.machineSignIns?.length ?? 0) > 0 ? (state.machineNames?.[state.ownMachine ?? ''] ?? t.addAccount.place.hubName) : null
+  return t.addAccount.inWindow.title(agentLabel(target.agent), target.account, machine?.name ?? hub)
 }
 
 /** Closes the window once, whoever asks: back over the entry its button pushed, or in place when opened by its address. */
@@ -179,6 +189,8 @@ function SignInWindow({ state, target, plan, close }: Props & { close: () => voi
           <SignStep lead={t.machinePanel.view.useGlobalTip(there.name)} action={t.machinePanel.view.useGlobal} busy={busy} failure={refusal}
             onSign={() => void send('machines/useGlobal', { machine: there.machine, agent: target.agent }).then((ok) => { if (ok) close() })} />
         )
+      case 'replace':
+        return null
     }
   }
 
@@ -200,7 +212,6 @@ function SignInWindow({ state, target, plan, close }: Props & { close: () => voi
     }
   }
 
-  const where = machine?.name ?? ((state.machineSignIns?.length ?? 0) > 0 ? state.machineNames?.[state.ownMachine ?? ''] ?? t.addAccount.place.hubName : null)
   return (
     <dialog
       ref={dialog}
@@ -216,7 +227,7 @@ function SignInWindow({ state, target, plan, close }: Props & { close: () => voi
     >
       <div ref={frame} className="add-package__frame add-package__frame--steps">
         <header className="add-package__head">
-          <h2 id={heading} className="add-package__title">{t.addAccount.inWindow.title(agentLabel(target.agent), target.account, where)}</h2>
+          <h2 id={heading} className="add-package__title">{titleOf(state, target, machine)}</h2>
           <button type="button" className="panel__close" aria-label={running ? t.account.cancelLogin : t.common.close} disabled={running && sending} onClick={() => void leave()}>
             <CloseIcon />
           </button>
