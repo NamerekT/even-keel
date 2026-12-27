@@ -311,6 +311,17 @@ export function SignInLeft({ expiresAt, now }: { expiresAt: string; now: Date })
   return <Tipped inline tip={loginWindowTip(expiresAt, now)} align="start" focusable>{t.account.expiry(loginLeft(expiresAt, now).text)}</Tipped>
 }
 
+/** The button that signs the account in again, "Renew" unless `again` ("Sign in"); null where a new sign-in is no fix or not asked for. */
+function signInFix(entry: AccountEntry, view: AccountView, now: Date): { again: boolean } | null {
+  // A folder on a long token has no sign-in to renew: its fix is a new token (BTN-1005).
+  if (goKeyExpired(entry.usage) || paysPerToken(entry) || entry.longToken !== undefined || entry.terminalLogin !== undefined) return null
+  const left = loginLeft(entry.loginExpiresAt, now)
+  const revoked = chatGptRevoked(entry)
+  if (!left.renew && !entry.needsLogin && !revoked && !signInRunOut(entry) && signInMixup(entry, view.accounts) === null) return null
+  // A folder holding the wrong account signs in again, it renews nothing; neither does a revoked one.
+  return { again: entry.needsLogin || !left.renew || revoked }
+}
+
 /** The exceptions of an account, each with its action:sign-in needed or ending, removal pending, configuration pending, a failed check. */
 export function AccountNotes({ entry, view, now, sending, send, bare = false, quiet = false }: NotesProps) {
   const left = loginLeft(entry.loginExpiresAt, now)
@@ -327,13 +338,16 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
   // A revoked ChatGPT sign-in reads signed in: its own line, unless the sign-in's line already gives the button.
   const revoked = signsIn && !entry.needsLogin && !left.renew && chatGptRevoked(entry)
   const runOut = runOutShown(entry, view.accounts, now)
+  // A greyed "Sign in" says why in the line that asks for it, once; "Renew" keeps it to its tip (BTN-2265).
+  const blocked = signInFix(entry, view, now)?.again === true ? renewBlock(view, entry.key) : null
+  const greyed = (line: string) => (blocked === null ? line : `${line}. ${say(loginBlockNotice(blocked))}`)
 
   return (
     <>
       {!brief && !goExpired && !runOut && stale !== null && <p className="accounts__state">{stale}</p>}
       {runOut && (
         <div className="accounts__problem">
-          <span>{say(entry.usage.reason!)}</span>
+          <span>{greyed(say(entry.usage.reason!))}</span>
           {entry.apiKey ? entry.keyReplaceable === true && actions(<ReplaceKeyButton entry={entry} view={view} sending={sending} />)
             : signsIn && actions(<RenewButton entry={entry} view={view} sending={sending} send={send} again />)}
         </div>
@@ -348,7 +362,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
       {entry.status?.loggedIn === null && <p className="accounts__state">{t.account.authUnknownNote}</p>}
       {mixup !== null && (
         <div className="accounts__problem">
-          <span>{mixup.text}</span>
+          <span>{entry.needsLogin ? mixup.text : greyed(mixup.text)}</span>
           {!left.renew && actions(<RenewButton entry={entry} view={view} sending={sending} send={send} again />)}
         </div>
       )}
@@ -379,14 +393,14 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
       )}
       {!goExpired && signsIn && (left.renew || entry.needsLogin) && entry.terminalLogin === undefined && (
         <div className="accounts__problem">
-          {entry.needsLogin || entry.loginExpiresAt === null ? <span>{entry.needsLogin ? t.account.needsLogin : t.account.expiry(left.text)}</span>
+          {entry.needsLogin || entry.loginExpiresAt === null ? <span>{entry.needsLogin ? greyed(t.account.needsLogin) : t.account.expiry(left.text)}</span>
             : <SignInLeft expiresAt={entry.loginExpiresAt} now={now} />}
           {actions(<RenewButton entry={entry} view={view} sending={sending} send={send} />)}
         </div>
       )}
       {revoked && (
         <div className="accounts__problem">
-          <span>{t.account.signInRevoked}</span>
+          <span>{mixup === null ? greyed(t.account.signInRevoked) : t.account.signInRevoked}</span>
           {actions(<RenewButton entry={entry} view={view} sending={sending} send={send} />)}
         </div>
       )}
@@ -414,13 +428,11 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
 
 /** The buttons `AccountNotes` leaves out when `bare`: renew the sign-in, replace a refused key, keep a folder being removed. */
 export function NoteActions({ entry, view, now, sending, send }: Omit<NotesProps, 'bare' | 'quiet'>) {
-  const left = loginLeft(entry.loginExpiresAt, now)
   const goExpired = goKeyExpired(entry.usage)
-  const wanted = left.renew || entry.needsLogin || chatGptRevoked(entry) || signInRunOut(entry) || signInMixup(entry, view.accounts) !== null
+  const fix = signInFix(entry, view, now)
   return (
     <>
-      {!goExpired && !paysPerToken(entry) && entry.longToken === undefined && entry.terminalLogin === undefined && wanted &&
-        <RenewButton entry={entry} view={view} sending={sending} send={send} again={!left.renew} />}
+      {fix !== null && <RenewButton entry={entry} view={view} sending={sending} send={send} again={fix.again} />}
       {((entry.apiKey && (entry.needsLogin || signInRunOut(entry))) || goExpired || (entry.longToken !== undefined && tokenProblem(entry.longToken, now) !== null)) && entry.keyReplaceable === true && <ReplaceKeyButton entry={entry} view={view} sending={sending} />}
       {entry.removing && <KeepButton entry={entry} sending={sending} send={send} />}
     </>

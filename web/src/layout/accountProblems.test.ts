@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { AccountEntry, AccountView } from '../../../src/account/model.js'
+import { loginBlockNotice, type AccountEntry, type AccountView } from '../../../src/account/model.js'
 import { say, t } from '../i18n/index.js'
 import { fakeAccount, FAKE_LIMITS } from '../live/fakeAccounts.js'
 import { accountAnchor, accountOfAnchor, AccountProblem, AccountProblems, problemTone } from './accountProblems.js'
@@ -239,5 +239,47 @@ describe('AccountProblem', () => {
     const html = renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))
     expect(html).not.toContain('ui-band')
     expect(html.replace(/<[^>]*>/g, '')).toBe('')
+  })
+
+  describe('a greyed "Sign in" (BTN-2265)', () => {
+    const block = { chains: ['ABC'], sessions: [{ name: 'ABC-5', status: 'busy' as const, waitingFor: null }] }
+    const busy = say(loginBlockNotice({ chains: [], sessions: block.sessions }))
+    const running = say(loginBlockNotice(block))
+
+    /** The band's own text of the `global` account: what is read with no tip open. */
+    function read(change: Partial<AccountEntry>, loginBlock: AccountView['loginBlock'] = block): string {
+      const account = { ...patch(view('expired'), 'global', change), loginBlock }
+      const entry = account.accounts.find((each) => each.key === 'global')!
+      const html = renderToStaticMarkup(createElement(AccountProblem, { entry, view: account, now: NOW, send, sending: false }))
+      return html.replace(/<(div|span) id="[^"]*" hidden="">[^<]*<\/\1>/g, ' ').replace(/<[^>]*>/g, ' ')
+    }
+    const times = (text: string, part: string) => text.split(part).length - 1
+
+    it('says in the line of a lost sign-in which sessions hold it', () => {
+      expect(read({})).toContain(`${t.account.needsLogin}. ${busy}`)
+    })
+
+    it('says nothing more where nothing holds the sign-in', () => {
+      const text = read({}, null)
+      expect(text).toContain(t.account.needsLogin)
+      expect(text).not.toContain(busy)
+    })
+
+    it('says which chain holds the sign-in of a folder that is not signed out', () => {
+      const chatGpt = { agent: 'codex', needsLogin: false, loginExpiresAt: null, usage: { state: 'off' as const, reason: { code: 'usage.chatGptRevoked' as const, params: {} }, since: null } }
+      expect(read(chatGpt)).toContain(`${t.account.signInRevoked}. ${running}`)
+    })
+
+    it('says it once where two lines ask for the same sign-in', () => {
+      const text = read({ formerEmail: 'jane.roe@example.com', needsLogin: false, loginExpiresAt: null, agent: 'codex', usage: { state: 'off', reason: { code: 'usage.chatGptRevoked', params: {} }, since: null } })
+      expect(text).toContain(t.account.signInRevoked)
+      expect(times(text, running)).toBe(1)
+    })
+
+    it('leaves a greyed "Renew" to its tip', () => {
+      const text = read({ needsLogin: false, loginExpiresAt: new Date(NOW.getTime() + 3_600_000).toISOString() })
+      expect(text).toContain(t.account.renew)
+      expect(text).not.toContain(running)
+    })
   })
 })
