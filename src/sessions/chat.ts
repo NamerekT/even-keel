@@ -44,6 +44,8 @@ interface ChatDeps {
   /** The session takes chat messages mid-turn (its hooks asked, or it steers), from the hub's mirror; absent — `mailbox`. */
   listens?: (sessionId: string) => boolean
   language: (project?: string) => Language
+  /** The task's machine is elsewhere and off the link now (`MachineLink.offLink`); absent — never. */
+  offLink?: (project: string, task: string) => boolean
   /** The task's handoff note (`noteFileOf`), for a `/handoff` from the page (BTN-964); absent — the shared one. */
   note?: (task: string) => string
   changed: () => void
@@ -139,6 +141,9 @@ export function createChat(deps: ChatDeps) {
     reply: Omit<Reply, 'files'> & { files: InboxFile[] },
     renew = false,
   ): Promise<void> {
+    // Whether the task is closed and the reply's delivery are both that machine's: the page would wait for it, and the
+    // delivery would hold the chain's queue, every project's (BTN-2624).
+    if (deps.offLink?.(project, task)) throw fail('answer.machineOffline', { task })
     await deps.catchUp?.()
     const chat = chatOf(sessionId)
     const takes = reply.from === 'page' && listens(sessionId)

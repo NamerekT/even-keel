@@ -177,6 +177,12 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     await run.until(() => !run.service.machineLink.network.connected(machine), 'the machine off the link', { step: 100 })
     close.mockClear()
     expect(await done(run.answer('tab/close', { session: sessionId, tab: 'popup-2' }), 'the close taken')).toEqual({})
+    // Whether the task is closed is a question to its machine: nothing of the page waits for it (BTN-2624).
+    expect(await refusedWatch(sessionId)).toMatchObject({ code: 'browser.machineOffline' })
+    expect(await done(run.refused('tab/open', { session: sessionId }), 'the open refused')).toMatchObject({ code: 'browser.machineOffline' })
+    expect(await done(fetch(`${base()}/api/tab/downloads?session=${sessionId}`).then((response) => response.status), 'the list of files')).toBe(200)
+    const reply = { project: PROJECT_ID, task: 'ABC-1', sessionId, ask: null, answers: {}, text: 'Go on' }
+    expect(await done(run.refused('session/answer', reply), 'the reply refused')).toMatchObject({ code: 'answer.machineOffline', params: { task: 'ABC-1' } })
     await elsewhere.backOnLink()
     await run.until(() => close.mock.calls.length > 0, 'the close on the machine', { step: 100 })
     expect(close).toHaveBeenCalledWith({ project: PROJECT_ID, task: 'ABC-1', name: 'popup-2' })

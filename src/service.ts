@@ -737,6 +737,7 @@ const { mailRelay, answerSession, giveBack: giveBackAnswer } = createChat({
   shell: (task) => turnPort(task).shell(task),
   handoff: (task) => turnPort(task).handoff(task),
   steering: (sessionId) => machineLink.sessions.steers(sessionId),
+  offLink: (project, task) => machineLink.offLink(project, task),
   chat: machineLink.services.chat,
   chatOf: (sessionId) => machineLink.chatOf(sessionId),
   listens: (sessionId) => machineLink.sessions.mailbox()[sessionId]?.listens === true,
