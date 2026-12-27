@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { HUNG_MS, isLargeRun,LARGE_RUN_FILES, MAX_WAIT_MS, takeTicket, waitForTurn } from './run-queue.js'
+import { HUNG_MS, isLargeRun, LARGE_RUN_FILES, MAX_WAIT_MS, takeTicket, waitForTurn } from './run-queue.js'
 import { createRunRoot, RUN_FILE, type RunMark } from './temp-root.js'
 
 const START = Date.parse('2026-12-24T12:00:00Z')

@@ -192,7 +192,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await drawn
     }
     const mirror = async (batch: MirrorBatch | null) => (hold ? void kept.push(batch!) : draw(batch!))
-    channel = await browsers.watch(ONE, 'main', { frame, mirror,files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
+    channel = await browsers.watch(ONE, 'main', { frame, mirror, files: () => {}, page: (state) => void states.push(state), place: () => {}, ended: () => {} }, { picture: false, mirror: true })
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Shop'), 5_000)
   }, 40_000)
   afterEach(async () => {

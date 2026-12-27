@@ -8,7 +8,7 @@ import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { TabFrame, TabInput, TabSink } from './live.js'
 import { scrubbed } from './mirror.js'
-import { CARET, POPOVER, type Cast,type MirrorBatch } from './mirror-shape.js'
+import { CARET, POPOVER, type Cast, type MirrorBatch } from './mirror-shape.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -79,12 +79,12 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/scrolls': `${DRIVEN}<title>Scrolls</title><style>body{height:3000px}</style><div id="host"></div><iframe srcdoc="<div style='height:3000px'></div>"></iframe><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<div style="height:50px;overflow:auto"><p style="height:300px"></p></div>'</script>`,
       '/popped': `${DRIVEN}<title>Popped</title><iframe srcdoc="<div popover='manual' id='framed'>in a frame</div><script>document.querySelector('#framed').showPopover()</script>"></iframe><div id="host"></div><script>
 const root = document.querySelector('#host').attachShadow({ mode: 'open' }); root.innerHTML = '<div popover="manual" id="shaded">in a root</div>'; root.querySelector('#shaded').showPopover()</script>`,
-      '/style.css':(_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
+      '/style.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('#b{color:rgb(1,2,3)}'),
       '/lossy': `${DRIVEN}<title>Lossy</title><link id="far" rel="stylesheet" href="/deep/lossy.css"><style id="near">${LOSSY}</style><style id="made">.a{padding:var(--one);padding-top:0}</style><script>
 const { sheet } = document.querySelector('#made'); sheet.insertRule('.new{color:red}', 0); sheet.insertRule('.last{color:blue}', 2)</script>`,
       '/own': `${DRIVEN}<title>Own</title><style>:root{--room:50px}</style><div id="stood"></div><div id="moved"></div><script>
 const { style } = document.querySelector('#stood'); style.padding = 'var(--room)'; style.setProperty('padding-top', '0', 'important')</script>`,
-      '/deep/lossy.css':(_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end(`@import "more.css";${LOSSY}`),
+      '/deep/lossy.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end(`@import "more.css";${LOSSY}`),
       '/deep/more.css': (_req, res) => void res.writeHead(200, { 'content-type': 'text/css' }).end('.more{border:var(--six);border-left-width:0}'),
       '/pixel.png': (_req, res) => void res.writeHead(200, { 'content-type': 'image/png' }).end(PIXEL),
       '/late': `${DRIVEN}<title>Late</title><img id="plain" loading="lazy" src="/late.png?plain" width="9" height="9"><div id="host"></div><script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<img id="shaded" loading="lazy" src="/late.png?shaded" width="9" height="9">'</script>`,

@@ -372,7 +372,7 @@ export class CopilotFold {
     this.pullRequest = null
     this.noChanges = null
     this.changeMachine = null
-    const id =typeof call.toolCallId === 'string' ? call.toolCallId : undefined
+    const id = typeof call.toolCallId === 'string' ? call.toolCallId : undefined
     const lines = tool === 'apply_patch' ? patchCalls(call.arguments) : [claudeCall(tool, record(call.arguments) ?? {})]
     for (const { name, input, size } of lines) {
       const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }

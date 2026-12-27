@@ -36,7 +36,7 @@ export const poolEn: Messages['pool'] = {
     copyNone: "The project's",
     copyFrom: (name) => `Copy from ${name}`,
     copyHint: "Another pool machine's own commands and package server commands; they can be changed later in the machine's settings.",
-    ownNote:"This is the hub's machine: the project's folder on it is the one on the Repository tab. It is just turned on.",
+    ownNote: "This is the hub's machine: the project's folder on it is the one on the Repository tab. It is just turned on.",
     cancel: 'Cancel',
     submit: 'Connect',
   },

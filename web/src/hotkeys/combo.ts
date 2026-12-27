@@ -101,7 +101,7 @@ export function refusalOf(text: string, action: HotkeyAction, current: Readonly<
   if (combo.key === 'Enter' && TYPING_ACTIONS.includes(action)) return { kind: 'field' }
   const draft = DRAFT_KEYS.find((key) => DRAFT_COMBOS[key].includes(text))
   if (draft !== undefined) return { kind: 'draft', key: draft }
-  const other =Object.entries(current).find(([each, held]) => each !== action && held === text)
+  const other = Object.entries(current).find(([each, held]) => each !== action && held === text)
   return other === undefined ? null : { kind: 'taken', action: other[0] as HotkeyAction }
 }
 

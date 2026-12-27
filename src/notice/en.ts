@@ -149,7 +149,7 @@ export const en = {
   'chain.stopGone': () => 'This stop is gone already.',
   'chain.fixReportMissing': (p: { task: string }) => `chain: the report of ${p.task} is gone, so a new session cannot be told what to fix; check main and resume`,
   'chain.briefMissing': (p: { task: string }) => `chain: the machine got no brief of ${p.task} from the hub, so a new session would start without the task; resume the chain for the hub to send it again`,
-  'chain.interrupted':(p: { task: string }) => `chain: launch of ${p.task} was interrupted by a restart; check its session, then resume`,
+  'chain.interrupted': (p: { task: string }) => `chain: launch of ${p.task} was interrupted by a restart; check its session, then resume`,
   'chain.stepFailed': () => 'chain: the dispatcher failed on a step of this chain and paused it; resume the chain to try again',
   'chain.unchangedNotChecked': (p: { task: string }) =>
     `chain: the session of ${p.task} marked it as needing no change, but its folder could not be checked`,
@@ -739,7 +739,7 @@ export const en = {
     `changelog: the ${p.window === undefined ? 'usage' : SPENT_WINDOWS[p.window]} limit of the account “${p.account}” is spent${p.until === undefined ? '' : ` until ${p.until}`}, the draft is not written. Wait for the reset or pick another account in Project settings → Sessions.`,
   'changelog.unnoticed': (p: { milestone: string; tasks: string[] }) =>
     `changelog: the agent found nothing a user would notice in the done tasks of ${p.milestone} (${list(p.tasks)}), so the section has no entry`,
-  'changelog.noDraft':(p: { milestone: string }) => `changelog: ${p.milestone} has no draft yet`,
+  'changelog.noDraft': (p: { milestone: string }) => `changelog: ${p.milestone} has no draft yet`,
   'changelog.released': (p: { milestone: string; tag: string }) => `changelog: the section of ${p.milestone} is released as ${p.tag} and is not changed`,
   'changelog.nothingNew': (p: { milestone: string }) => `changelog: every done task of ${p.milestone} is already in the draft`,
   'changelog.notOnBranch': (p: { branch: string; current: string }) =>
@@ -1042,7 +1042,7 @@ export const en = {
   'config.browserSites': (p: { where: string; value: string }) => `config: ${p.where}: ${p.value} is not a site, write one such as docs.example.com or localhost:3000`,
   'config.browserRisky': () => 'config: browser.risky must be a list of words',
   'config.ciKey': (p: { where: string; key: string; known: string[] }) => `config: ${p.where}.${p.key} is not a CI setting, known: ${list(p.known)}`,
-  'config.ciKinds':(p: { where: string; known: string[] }) => `config: ${p.where} must be a list of CIs, known: ${list(p.known)}`,
+  'config.ciKinds': (p: { where: string; known: string[] }) => `config: ${p.where} must be a list of CIs, known: ${list(p.known)}`,
   'config.ciWait': (p: { where: string }) => `config: ${p.where} must be a whole number of minutes, 0 or more, or null`,
   'config.minutes': (p: { where: string; from: number; value: string }) => `config: ${p.where} must be a whole number of minutes from ${p.from}, got ${p.value}`,
   'config.remoteProfiles': (p: { where: string; known: string[] }) =>

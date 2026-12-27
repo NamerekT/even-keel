@@ -31,7 +31,7 @@ export const unsupportedHost = (target: UnsupportedRemote): Notice => notice('re
 /** No profile has a token for the remote: its kind and address are what the page's "Add profile" opens on (EKR-7). */
 export const noToken = (target: CiTarget): Notice => notice('review.noToken', { remote: target.remote, kind: target.kind, web: target.web })
 
-export type PullReadiness ={ target: CiTarget; token: string } | { notice: Notice }
+export type PullReadiness = { target: CiTarget; token: string } | { notice: Notice }
 
 /**
  * Whether a project's PR mode has where to go: the remote its pull requests go to and the token for its forge, or why

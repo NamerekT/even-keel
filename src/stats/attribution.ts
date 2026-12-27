@@ -69,7 +69,7 @@ const ATTRIBUTE_SOME = attribute(true)
 
 const STORED_MARK = `select value from tally_meta where name = $1`
 
-const MARK =`insert into tally_meta (name, value) values ($1, $2) on conflict (name) do update set value = excluded.value`
+const MARK = `insert into tally_meta (name, value) values ($1, $2) on conflict (name) do update set value = excluded.value`
 
 /** The writers of one database take turns: two hubs on one server, or a run's refresh and a machine's. */
 const LOCK = `select pg_advisory_xact_lock(hashtext('even-keel attribution'))`

@@ -57,7 +57,7 @@ export interface ProjectChatsDeps {
   /** The machine's sessions as the hub's mirror has them. */
   sessions: (machine: string) => SessionView[]
   /** Whether a card of the chat is open on the page: a secret request (BTN-2397) or its browser's consent (BTN-2399). */
-  cardAsked:(chat: string) => boolean
+  cardAsked: (chat: string) => boolean
   /** The machine's name as the page shows it, for a prompt that says where a transcript stayed. */
   machineName: (machine: string) => string
   /**
@@ -723,7 +723,7 @@ export class ProjectChats {
   /** The user's message is on its way into the chat's session or has no answer yet: the session is not stopped (EKR-257). */
   private unanswered(chat: ChatRecord): boolean {
     // The sweep holds the records it began with: one of them may have got a message since.
-    return this.sending.has(chat.id) || unansweredOf(this.deps.store.get(chat.id) ?? chat,this.viewOf(chat), this.deps.now())
+    return this.sending.has(chat.id) || unansweredOf(this.deps.store.get(chat.id) ?? chat, this.viewOf(chat), this.deps.now())
   }
 
   /**

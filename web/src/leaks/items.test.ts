@@ -105,7 +105,7 @@ describe('the rows of a finding', () => {
 
   it('gives a hook its whole text, its count, its tools and its machine, and where it is set up', () => {
     const [lint] = rows('hooks')
-    expect(factsOf(lint!)).toEqual({ Fired: '1420 times', 'Per firing':'≈640', 'On tools': 'Edit, Write', Machine: 'Workstation' })
+    expect(factsOf(lint!)).toEqual({ Fired: '1420 times', 'Per firing': '≈640', 'On tools': 'Edit, Write', Machine: 'Workstation' })
     expect(lint!.blocks).toMatchObject([
       { kind: 'text', text: 'Three problems' },
       { kind: 'text', text: 'node lint.mjs', code: true },

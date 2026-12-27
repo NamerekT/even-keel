@@ -68,7 +68,7 @@ describe('two projects on one remote end to end', { timeout: scaled(90_000) }, (
       await run.until(() => run.board.status('DEF-1') === 'Done' && chainOf(SECOND_ID)?.ciWait?.by === PROJECT_ID, 'DEF waiting for the fix of ABC')
     }
 
-    it('holds the other project on its red push, starts no second fix and lets it go on the green push of the fix',async () => {
+    it('holds the other project on its red push, starts no second fix and lets it go on the green push of the fix', async () => {
       await brokenBy(parked(fixing, commitAndMerge('fix.txt')))
       expect(run.log.some((line) => line.includes(`${fix} of`) && line.includes('is already fixing main of the remote'))).toBe(true)
       await run.pass(60_000)

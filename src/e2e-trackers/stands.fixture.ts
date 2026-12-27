@@ -82,7 +82,7 @@ function namesIn(value: string | undefined): Set<string> {
   return new Set((value ?? '').split(',').map((name) => name.trim()).filter((name) => name !== ''))
 }
 
-export const adapterOf =(stand: Stand): TrackerAdapter => ADAPTERS[stand.tracker]!
+export const adapterOf = (stand: Stand): TrackerAdapter => ADAPTERS[stand.tracker]!
 
 /** The prefix of the stand's task ids: `TT` of Linear's `TT-12` when the key is Even Keel's own. */
 export function idPrefix(stand: Stand): string {

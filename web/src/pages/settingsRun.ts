@@ -19,5 +19,5 @@ export const providerMap = (map: string, values: Values, providers: readonly str
 
 export const providerName = (provider: string): string => (t.settings.agents as Record<string, string>)[provider] ?? provider
 
-export const providerOptions =(providers: readonly string[] = PROVIDERS): { value: string; label: string }[] =>
+export const providerOptions = (providers: readonly string[] = PROVIDERS): { value: string; label: string }[] =>
   providers.map((provider) => ({ value: provider, label: providerName(provider) }))

@@ -368,7 +368,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     trackerProjects: byId((record, project) => trackerProjectOf(record, project.tracker as string, adapters)),
     feeds: feedsOf(records, adapters),
     moves: byId((_, __, own) => (own.statusMoves === undefined || Object.keys(own.statusMoves as object).length === 0 ? undefined : (own.statusMoves as StatusMoves))),
-    brief:shared.brief as boolean | null,
+    brief: shared.brief as boolean | null,
     briefs: byId((_, project) => project.brief as boolean | null),
     settings: byId((record, project, ownRows) => ({
       ...settingsOf(record, project, ownRows),
@@ -508,7 +508,7 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     notices: (own.notices as Record<string, boolean> | undefined) ?? {},
     ruleFiles: values.ruleFiles as RuleFileMap,
     ownRuleFiles: (own.ruleFiles as RuleFileMap | undefined) ?? {},
-    own:Object.fromEntries(OWN_KEYS.flatMap((key) => (own[key] === undefined ? [] : [[key, own[key]]]))) as OwnValues,
+    own: Object.fromEntries(OWN_KEYS.flatMap((key) => (own[key] === undefined ? [] : [[key, own[key]]]))) as OwnValues,
   }
 }
 

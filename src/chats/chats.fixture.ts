@@ -141,7 +141,7 @@ export async function setup(options: SetupOptions = {}) {
     services: (machine) => ((machine === OWN || machine === FAR) && !switches.offline && !switches.down.has(machine) ? servicesOf(machine) : undefined),
     machineName: (machine) => (machine === OWN ? 'Workstation' : machine === FAR ? 'Laptop' : machine),
     sessions: () => sessions,
-    cardAsked:(chat) => cardsAsked.has(chat),
+    cardAsked: (chat) => cardsAsked.has(chat),
     accounts: () => [{ key: 'global', agent: 'claude' }, { key: 'codex-work', agent: 'codex' }],
     language: () => 'en',
     changed: () => {},

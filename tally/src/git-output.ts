@@ -12,7 +12,7 @@ const GRACE_MS = 1000
  */
 export function outputOf(file: string, args: string[], maxBuffer: number, graceMs = GRACE_MS, env?: NodeJS.ProcessEnv): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(file, args, { maxBuffer, env },(error, stdout) => (error === null ? resolve(stdout) : reject(error)))
+    const child = execFile(file, args, { maxBuffer, env }, (error, stdout) => (error === null ? resolve(stdout) : reject(error)))
     let closed = false
     let chunks = 0
     const streams = [child.stdout!, child.stderr!]

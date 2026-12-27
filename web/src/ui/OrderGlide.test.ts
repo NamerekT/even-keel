@@ -26,7 +26,7 @@ function Probe({ order, rows }: { order: string; rows: string[] }) {
 
 const show = (rows: string, order = rows) => act(async () => root.render(createElement(Probe, { order, rows: rows.split(' ') })))
 const list = () => page.querySelector('ul')!
-const starts =() => glided.map(({ id, frames }) => [id, frames[0]!.translate])
+const starts = () => glided.map(({ id, frames }) => [id, frames[0]!.translate])
 
 beforeEach(() => {
   still = false

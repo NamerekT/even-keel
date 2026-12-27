@@ -289,7 +289,7 @@ class SessionFold {
     this.pullRequest = null
     this.noChanges = null
     this.changeMachine = null
-    const state =record(part.state) ?? {}
+    const state = record(part.state) ?? {}
     const { name, input } = claudeCall(part.tool, record(state.input) ?? {})
     const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, this.workdir ?? undefined) }
     if (name === SHELL && typeof input.command === 'string') {

@@ -7,7 +7,7 @@ export const COPY_WAIT_MS = 30_000
 export const COPY_POLL_MS = 1_000
 
 /** A line as two transcripts of one talk both give it. */
-export const keyOf =(line: FeedLine) => JSON.stringify([line.at, line.kind, line.tool ?? line.text])
+export const keyOf = (line: FeedLine) => JSON.stringify([line.at, line.kind, line.tool ?? line.text])
 
 /**
  * The feed `held` of a session going on with `copy`, the transcript of the copy its resume made (EKR-238): the lines on

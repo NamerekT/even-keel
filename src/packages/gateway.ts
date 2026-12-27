@@ -168,7 +168,7 @@ export class McpGateway {
   readonly live: LiveSet | undefined
 
   constructor(private readonly deps: GatewayDeps) {
-    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: this.pingMs,...deps.live, origin: () => this.origin })
+    this.live = deps.live === undefined ? undefined : new LiveSet({ pingMs: this.pingMs, ...deps.live, origin: () => this.origin })
   }
 
   /** From now on the servers holding keys and the tasks server are the hub's, reached over the link. */

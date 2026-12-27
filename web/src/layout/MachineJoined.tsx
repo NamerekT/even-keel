@@ -90,7 +90,7 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
   // The folder decides between a clone and a clone already there (BTN-1298): each picked one is asked what it is.
   const asked = useFolderAnswers(fresh.flatMap((each) => (each.folder === undefined ? [] : [{ id: each.project, machine: machine.id, folder: each.folder, project: each.project }])))
   const probes = asked.answers
-  const blocked = fresh.some((each) => folderBlocked(pickOf(each.project), place,probes[each.project]))
+  const blocked = fresh.some((each) => folderBlocked(pickOf(each.project), place, probes[each.project]))
   const busy = sending || machineLogin(state.machineSignIns) !== undefined
   const [token, setToken] = useState<MachineTokenTarget | null>(null)
   const job = state.jobs?.find((each) => each.kind === JOIN_KIND)

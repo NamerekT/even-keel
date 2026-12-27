@@ -46,7 +46,7 @@ import { lateAnswerLine, SECRET_TOOL, secretLineOf } from '../secret-requests/ou
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
 
 export { changeMachineOf, checkpointOf, messageNoteOf, noChangesOf, NOTE_HEAD, pullRequestOf, withoutMark, type MachineMark } from './marks.js'
-export type { ApiErrorKind, CacheTtl, CacheWindow, Feed,FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
+export type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 
 const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
   ['rate_limit', 'limit'],
@@ -76,8 +76,8 @@ const ASK_TOOL = 'AskUserQuestion'
 /** CLI 2.1.3xx: "…and no person did (the permission prompt timed out, or none was shown)" — or "…this session cannot prompt". */
 const EXPIRED_APPROVAL = /\bthe permission prompt timed out\b/
 const EXPIRED_KEPT = 10
-const SHELLS =new Set(['Bash', 'PowerShell'])
-export const TTL_MS:Record<CacheTtl, number> ={ '5m': 5 * 60_000, '30m': 30 * 60_000, '1h': 60 * 60_000 }
+const SHELLS = new Set(['Bash', 'PowerShell'])
+export const TTL_MS: Record<CacheTtl, number> = { '5m': 5 * 60_000, '30m': 30 * 60_000, '1h': 60 * 60_000 }
 /** The tools that stop a background command at the model's own word. */
 const STOP_TOOLS = new Set(['TaskStop', 'KillShell'])
 const STAGE_RANK: Record<Stage, number> = { task: 0, recon: 1, edit: 2, test: 3, commit: 4, merge: 5 }

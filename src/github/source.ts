@@ -49,7 +49,7 @@ interface Authored {
   authorAssociation: string
 }
 
-const REPOSITORY_ISSUES =`query($owner: String!, $name: String!, $states: [IssueState!], $after: String) {
+const REPOSITORY_ISSUES = `query($owner: String!, $name: String!, $states: [IssueState!], $after: String) {
   repository(owner: $owner, name: $name) {
     issues(states: $states, first: ${PAGE}, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE} } }
   }
@@ -123,7 +123,7 @@ const ISSUE_CARD = `query($owner: String!, $name: String!, $number: Int!) {
   }
 }`
 
-const ISSUE_STATE =`query($owner: String!, $name: String!, $number: Int!) {
+const ISSUE_STATE = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { id state } }
 }`
 

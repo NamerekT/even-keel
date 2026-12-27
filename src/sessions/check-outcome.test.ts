@@ -174,7 +174,7 @@ describe('checkOutcome: a doubt is unknown, never passed (BTN-2418)', () => {
     ['a file that failed to load, its count of files cut off', 'npx vitest run | grep -E "Tests |FAIL"', ' FAIL  src/b.test.ts [ src/b.test.ts ]\n      Tests  14 passed (14)'],
     ['a failure an old log names beside a green run', 'grep -n -A9 FAIL .temp/old.log; npx vitest run | tail', `36-      Tests  1 failed | 9 passed (10)\n${GREEN}`],
     ['only an old log', 'grep -n Tests .temp/old.log; npx vitest run > .temp/log; ls', '36:      Tests  9 passed (9)'],
-    ['no test that ran','npm test | tail -3', 'vitest: passed — no test files ran; report .temp/vitest-last.json'],
+    ['no test that ran', 'npm test | tail -3', 'vitest: passed — no test files ran; report .temp/vitest-last.json'],
     ['a run cut off', 'npm test | tail -3', 'vitest: INTERRUPTED — 3 passed, 9 unfinished of 12 tests in 2 files; report x'],
   ])('tests: %s', (_, command, output) => {
     expect(outcomes(command, output)).toEqual({ test: 'unknown' })

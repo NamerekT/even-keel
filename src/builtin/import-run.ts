@@ -22,7 +22,7 @@ import { estimateOf } from './task-rows.js'
  */
 
 /** Each task's last finished stage; `pending` — a way back gave the task its number here and wrote nothing yet (BTN-1294). */
-export const IMPORT_STAGES = ['pending', 'created','linked', 'attached', 'journaled', 'done'] as const
+export const IMPORT_STAGES = ['pending', 'created', 'linked', 'attached', 'journaled', 'done'] as const
 export type ImportStage = (typeof IMPORT_STAGES)[number]
 
 /**

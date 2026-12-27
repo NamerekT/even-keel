@@ -21,7 +21,7 @@ const LIMIT_LINE = /^Current (session|week)\b/m
 const SESSION_START = /^Current session\b/m
 const WEEK_START = /^Current week \(all models\)/m
 const SESSION_LINE = /^Current session:\s*(\d+(?:\.\d+)?)% used\b(.*)$/m
-const WEEK_LINE =/^Current week \(all models\):\s*(\d+(?:\.\d+)?)% used\b(.*)$/m
+const WEEK_LINE = /^Current week \(all models\):\s*(\d+(?:\.\d+)?)% used\b(.*)$/m
 
 /**
  * The answer of `claude -p /usage --output-format stream-json --verbose`: a message a line, the last one the `result`

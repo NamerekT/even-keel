@@ -64,7 +64,7 @@ export const valuesOf = (form: ProjectForm, profileRules: Partial<ChainRules>): 
   standards: standardsText(form.standards),
   browserOwn: (form.browser?.own ?? []).join('\n'),
   browserAllowed: (form.browser?.allowed ?? []).join('\n'),
-  provider:form.provider ?? '',
+  provider: form.provider ?? '',
   profile: form.profile ?? '',
   ...providerValues('accounts', form.accounts),
   promptLanguage: form.own.promptLanguage ?? '',

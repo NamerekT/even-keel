@@ -113,7 +113,7 @@ function stateOf(patch: Partial<EvenKeelState>): EvenKeelState {
     taskPrefixes: { ABC: 'ABC', XYZ: 'XYZ' },
     branchDrift: {},
     runs: {},
-    config: { shared: FAKE_SHARED, profiles: [],projects: {}, trackers: [], feeds: {}, trackerLocked: [] },
+    config: { shared: FAKE_SHARED, profiles: [], projects: {}, trackers: [], feeds: {}, trackerLocked: [] },
     chain: { active: [], parallel: 1, queue: [], projects: {}, skipped: {}, leftovers: {} },
     tasks: [],
     sessions: [],
@@ -238,7 +238,7 @@ describe('taskProject', () => {
 
   it('finds the project of a feed task it does not list by the feed prefix (BTN-651)', () => {
     const feeds = { XYZ: [{ id: 'feed-gh', tracker: 'github', key: 'XYZGH', prefix: 'XYZGH' }] }
-    const state = stateOf({ config: { shared: FAKE_SHARED, profiles: [],projects: {}, trackers: [], feeds, trackerLocked: [] } })
+    const state = stateOf({ config: { shared: FAKE_SHARED, profiles: [], projects: {}, trackers: [], feeds, trackerLocked: [] } })
     expect(taskProject(state, 'XYZGH-3')).toBe('XYZ')
     expect(taskProject(state, 'ABC-3')).toBe('ABC')
   })
@@ -642,7 +642,7 @@ describe('startsNow', () => {
 })
 
 describe('cardTask', () => {
-  const orders = { ABC: { order: ['ABC-3', 'ABC-4'], waiting: [], backlog: [], error:null } }
+  const orders = { ABC: { order: ['ABC-3', 'ABC-4'], waiting: [], backlog: [], error: null } }
 
   it('shows the current task of the active chain with the lamp of its session', () => {
     const state = stateOf({
@@ -721,7 +721,7 @@ describe('cardTask', () => {
   })
 
   it('has no task when the chain is empty or not built yet', () => {
-    expect(cardTask(stateOf({ chain: chain({ projects: { ABC: { order: [], waiting: [], backlog: [], error:null } } }) }), 'ABC')).toBeNull()
+    expect(cardTask(stateOf({ chain: chain({ projects: { ABC: { order: [], waiting: [], backlog: [], error: null } } }) }), 'ABC')).toBeNull()
     expect(cardTask(stateOf({}), 'ABC')).toBeNull()
   })
 
@@ -786,7 +786,7 @@ describe('projectTracker', () => {
   it("gives the tracker's own name, its profile and the tracker project apart, never glued (BTN-1382)", () => {
     const projects = { XYZ: { trackerProject: 'example/repo' } as EvenKeelState['config']['projects'][string] }
     const trackers = [{ name: 'github', title: 'GitHub', projectKey: null }]
-    const state = stateOf({ config: { shared: FAKE_SHARED, profiles: [],projects, trackers, feeds: {}, trackerLocked: [] }, trackers: [github] })
+    const state = stateOf({ config: { shared: FAKE_SHARED, profiles: [], projects, trackers, feeds: {}, trackerLocked: [] }, trackers: [github] })
     expect(projectTracker(state, 'XYZ')).toEqual({ kind: 'github', tracker: 'GitHub', profile: 'work', place: 'example/repo' })
   })
 
@@ -801,7 +801,7 @@ describe('projectPages', () => {
     { name: 'huly', title: 'Huly', projectKey: null },
     { name: 'github', title: 'GitHub', projectKey: null },
   ]
-  const config = { shared: FAKE_SHARED, profiles: [],projects: {}, trackers, feeds: {}, trackerLocked: [] }
+  const config = { shared: FAKE_SHARED, profiles: [], projects: {}, trackers, feeds: {}, trackerLocked: [] }
 
   it('gives the page with the name of the tracker it is in, not of the profile', () => {
     const state = stateOf({ config, trackerUrls: urls, trackers: [{ ...stateOf({}).trackers[0]!, title: 'example' }] })
@@ -847,7 +847,7 @@ describe('projectPages', () => {
 })
 
 describe('chainBlocks', () => {
-  const running =(current: string, paused = false) => ({
+  const running = (current: string, paused = false) => ({
     project: 'ABC',
     current: { task: current, sessionId: 's', since: 't' },
     paused,
@@ -857,7 +857,7 @@ describe('chainBlocks', () => {
   it('marks the tasks the chain skips', () => {
     const state = stateOf({
       tasks: [task('ABC-1', 'ToDo'), task('ABC-2', 'ToDo')],
-      chain: chain({ projects: { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error:null } }, skipped: { ABC: ['ABC-2'] } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error: null } }, skipped: { ABC: ['ABC-2'] } }),
     })
     expect(chainBlocks(state, 'ABC').map((block) => [block.id, block.skipped])).toEqual([
       ['ABC-1', false],
@@ -892,7 +892,7 @@ describe('chainBlocks', () => {
       tasks: [task('ABC-1', 'Active'), task('ABC-2', 'ToDo')],
       chain: chain({
         active: { ...running('ABC-1'), current: { task: 'ABC-1', sessionId: 's', since: 't', limit: hold } },
-        projects: { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error:null } },
+        projects: { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error: null } },
       }),
       taskSessions: { 'ABC-1': rows },
     })
@@ -1401,7 +1401,7 @@ describe('chainBlocks', () => {
         task('ABC-5', 'ToDo'),
         task('XYZ-1', 'Won'),
       ],
-      chain: chain({ projects: { ABC: { order: ['ABC-5', 'ABC-4'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-5', 'ABC-4'], waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-2', 'ABC-1', 'ABC-5', 'ABC-4'])
   })
@@ -1418,7 +1418,7 @@ describe('chainBlocks', () => {
     const launch = (at: string) => ({ sessionId: `s-${at}`, at, how: 'launch' as const, resumed: 0, answers: 0 })
     const state = stateOf({
       tasks: [task('ABC-1', 'Won'), task('ABC-2', 'Won', ['ABC-1']), task('ABC-3', 'Won'), task('ABC-4', 'Lost'), task('ABC-5', 'ToDo')],
-      chain: chain({ projects: { ABC: { order: ['ABC-5'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-5'], waiting: [], backlog: [], error: null } } }),
       taskSessions: {
         'ABC-1': [launch('2026-01-01T12:00:00.000Z')],
         'ABC-2': [launch('2026-01-01T13:00:00.000Z'), launch('2026-01-01T09:00:00.000Z')],
@@ -1463,7 +1463,7 @@ describe('chainBlocks', () => {
   it('marks which tasks are open and carries their blockers', () => {
     const state = stateOf({
       tasks: [task('ABC-1', 'Won'), task('ABC-2', 'ToDo', ['ABC-1']), task('ABC-3', 'ToDo', ['ABC-2', 'XYZ-4'])],
-      chain: chain({ projects: { ABC: { order: ['ABC-2', 'ABC-3'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-2', 'ABC-3'], waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map(({ id, open, blockedBy }) => ({ id, open, blockedBy }))).toEqual([
       { id: 'ABC-1', open: false, blockedBy: [] },
@@ -1479,7 +1479,7 @@ describe('chainBlocks', () => {
     })
     const state = stateOf({
       tasks: [planned('ABC-1', 'Won', 'v0.1'), planned('ABC-2', 'ToDo', 'v0.1'), planned('ABC-3', 'ToDo', 'v0.2', ['ABC-4']), task('ABC-4', 'ToDo')],
-      chain: chain({ projects: { ABC: { order: ['ABC-2', 'ABC-4', 'ABC-3'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-2', 'ABC-4', 'ABC-3'], waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map(({ id, milestone, after }) => ({ id, milestone, after }))).toEqual([
       { id: 'ABC-1', milestone: 'v0.1', after: [] },
@@ -1493,7 +1493,7 @@ describe('chainBlocks', () => {
     const state = stateOf({
       tasks: [task('ABC-1', 'Won'), task('ABC-3', 'ToDo')],
       sessions: [view('ABC-1', 'finished', null)],
-      chain: chain({ projects: { ABC: { order: ['ABC-3'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-3'], waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map((block) => block.lamp)).toEqual(['done', 'ahead'])
   })
@@ -1509,7 +1509,7 @@ describe('chainBlocks', () => {
         view('ABC-4', 'limit', null),
         view('ABC-5', 'finished', null),
       ],
-      chain: chain({ projects: { ABC: { order: ids, waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ids, waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map((block) => block.lamp)).toEqual(['working', 'waiting', 'error', 'limit', 'stopped'])
   })
@@ -1544,7 +1544,7 @@ describe('chainBlocks', () => {
     const state = stateOf({
       tasks: [task('ABC-1')],
       sessions: [view('ABC-1', 'finished', null), view('ABC-1', 'waiting', null)],
-      chain: chain({ projects: { ABC: { order: ['ABC-1'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-1'], waiting: [], backlog: [], error: null } } }),
     })
     const [block] = chainBlocks(state, 'ABC')
     expect(block?.lamp).toBe('waiting')
@@ -1553,7 +1553,7 @@ describe('chainBlocks', () => {
 
   it('marks the current task of the active chain, paused or not, and only in its own project', () => {
     const tasks = [task('ABC-1'), task('ABC-2')]
-    const projects = { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error:null } }
+    const projects = { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error: null } }
     const current = (active: ActiveChain | null) =>
       chainBlocks(stateOf({ tasks, chain: chain({ active, projects }) }), 'ABC').map((block) => block.current)
     expect(current(running('ABC-1'))).toEqual([true, false])
@@ -1565,7 +1565,7 @@ describe('chainBlocks', () => {
   it('carries the title, status name and category, and keeps a task Huly has not delivered yet', () => {
     const state = stateOf({
       tasks: [{ project: 'ABC', ...fakeTask('ABC-1', { title: 'First', status: { name: 'In Progress', category: 'Active' } }) }],
-      chain: chain({ projects: { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-1', 'ABC-2'], waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map(({ id, title, status, stage }) => ({ id, title, status, stage }))).toEqual([
       { id: 'ABC-1', title: 'First', status: 'In Progress', stage: 'Active' },
@@ -1576,7 +1576,7 @@ describe('chainBlocks', () => {
   it('marks a task labelled as a question, open or closed, and not one Huly has not delivered', () => {
     const state = stateOf({
       tasks: [{ ...task('ABC-1', 'Won'), question: true }, { ...task('ABC-2', 'ToDo'), question: true }, task('ABC-3', 'ToDo')],
-      chain: chain({ projects: { ABC: { order: ['ABC-2', 'ABC-3', 'ABC-4'], waiting: [], backlog: [], error:null } } }),
+      chain: chain({ projects: { ABC: { order: ['ABC-2', 'ABC-3', 'ABC-4'], waiting: [], backlog: [], error: null } } }),
     })
     expect(chainBlocks(state, 'ABC').map((block) => block.question)).toEqual([true, true, false, false])
   })
@@ -1608,7 +1608,7 @@ describe('chainBlocks', () => {
   it('falls back to open tasks by number when the chain order is broken', () => {
     const state = stateOf({
       tasks: [task('ABC-10'), task('ABC-9'), task('ABC-1', 'Won')],
-      chain: chain({ projects: { ABC: { order: [], waiting: [], backlog: [], error:textNotice('chain: cycle: ABC-9 → ABC-10 → ABC-9') } } }),
+      chain: chain({ projects: { ABC: { order: [], waiting: [], backlog: [], error: textNotice('chain: cycle: ABC-9 → ABC-10 → ABC-9') } } }),
     })
     expect(chainBlocks(state, 'ABC').map((block) => block.id)).toEqual(['ABC-1', 'ABC-9', 'ABC-10'])
   })

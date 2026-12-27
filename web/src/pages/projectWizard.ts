@@ -314,7 +314,7 @@ export function taskExample(shape: TrackerShape, fields: WizardFields): string |
   const prefix = idPrefix(shape, fields) || fields.key.trim()
   if (prefix === '') return null
   if (!fields.git) return shape === 'place' ? `#12 → ${prefix}-12` : `${prefix}-12`
-  const named =`${prefix}-12 → ${prefix.toLowerCase()}-12/task`
+  const named = `${prefix}-12 → ${prefix.toLowerCase()}-12/task`
   return shape === 'place' ? `#12 → ${named}` : named
 }
 
