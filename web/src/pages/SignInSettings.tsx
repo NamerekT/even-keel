@@ -14,6 +14,7 @@ import { PlusIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { Pager } from '../ui/Pager.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useHeldHeight } from '../ui/useHeldHeight.js'
 import { devicePage } from './devicePage.js'
 import { liveInvites } from './inviteStage.js'
 import { useInvitation } from './useInvitation.js'
@@ -43,6 +44,7 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
   const [turningOff, setTurningOff] = useState(false)
   const [page, setPage] = useState(0)
   const shown = devicePage(view?.devices ?? [], view?.current ?? null, page)
+  const deviceList = useHeldHeight<HTMLDivElement>()
   const now = useNow(view?.invites.length ? 1000 : 30_000)
   // The service sends no event when a link expires: the page drops its row by its own clock.
   const invites = liveInvites(view?.invites ?? [], now.getTime())
@@ -156,47 +158,58 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
             </Section>
             <Section title={t.signIn.devices} hint={t.signIn.devicesHint}>
               <FoldSlot>{view.devices.length === 0 && <p className="sign-ins__empty">{t.signIn.devicesEmpty}</p>}</FoldSlot>
-              {/* Another page of the list is another list: its rows change at once, not one by one. */}
-              <FoldRows
-                key={shown.page}
-                className="sign-ins"
-                items={[...(shown.here === null ? [] : [shown.here]), ...shown.rows].map((device) => {
-                  const here = device === shown.here
-                  const seen = device.seenAt ?? device.createdAt
-                  return {
-                    key: device.id,
-                    children: (
-                      <div className="sign-ins__row">
-                        <span className="sign-ins__main">
-                          <span className="sign-ins__name">
-                            {device.device}
-                            <span className="tag sign-ins__way">{methodOf(device)}</span>
+              <div ref={deviceList.ref} className={shown.pages > 1 ? undefined : 'sign-ins__whole'}>
+                {/* Another page of the list is another list: its rows change at once, not one by one. */}
+                <FoldRows
+                  key={shown.page}
+                  className="sign-ins"
+                  items={[...(shown.here === null ? [] : [shown.here]), ...shown.rows].map((device) => {
+                    const here = device === shown.here
+                    const seen = device.seenAt ?? device.createdAt
+                    return {
+                      key: device.id,
+                      children: (
+                        <div className="sign-ins__row">
+                          <span className="sign-ins__main">
+                            <span className="sign-ins__name">
+                              {device.device}
+                              <span className="tag sign-ins__way">{methodOf(device)}</span>
+                            </span>
+                            {device.seenFrom !== null && (
+                              <bdi className="sign-ins__from" dir="ltr">
+                                {device.seenFrom}
+                              </bdi>
+                            )}
                           </span>
-                          {device.seenFrom !== null && (
-                            <bdi className="sign-ins__from" dir="ltr">
-                              {device.seenFrom}
-                            </bdi>
-                          )}
-                        </span>
-                        <span className="sign-ins__side">
-                          <Tipped tip={formatFullTime(seen)} inline>
-                            <span className="sign-ins__when cap-text">{formatAgo(seen, now)}</span>
-                          </Tipped>
-                          {here ? (
-                            <span className="tag">{t.signIn.thisDevice}</span>
-                          ) : (
-                            <button type="button" className="button button--small" disabled={busy} onClick={() => void act(() => post('auth/devices/revoke', { id: device.id }))}>
-                              {t.signIn.signOut}
-                            </button>
-                          )}
-                        </span>
-                      </div>
-                    ),
-                  }
-                })}
-              />
+                          <span className="sign-ins__side">
+                            <Tipped tip={formatFullTime(seen)} inline>
+                              <span className="sign-ins__when cap-text">{formatAgo(seen, now)}</span>
+                            </Tipped>
+                            {here ? (
+                              <span className="tag">{t.signIn.thisDevice}</span>
+                            ) : (
+                              <button type="button" className="button button--small" disabled={busy} onClick={() => void act(() => post('auth/devices/revoke', { id: device.id }))}>
+                                {t.signIn.signOut}
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                      ),
+                    }
+                  })}
+                />
+              </div>
               {shown.pages > 1 && (
-                <Pager label={t.signIn.devices} text={t.signIn.devicesPage(shown.page + 1, shown.pages)} page={shown.page} last={shown.page === shown.pages - 1} onPage={setPage} />
+                <Pager
+                  label={t.signIn.devices}
+                  text={t.signIn.devicesPage(shown.page + 1, shown.pages)}
+                  page={shown.page}
+                  last={shown.page === shown.pages - 1}
+                  onPage={(next) => {
+                    deviceList.hold()
+                    setPage(next)
+                  }}
+                />
               )}
               <FoldRows
                 className="sign-ins"

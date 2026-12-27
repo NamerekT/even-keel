@@ -12,6 +12,14 @@
   gap: var(--space-6);
 }
 
+/* A short page of a list whose top is scrolled away (`useHeldHeight`). `align-content` keeps the box a block: another
+   `display` made WebKit let go of the held height. No scroll anchoring: the list moves down the box, and the anchor on it
+   dragged the scroll after it. */
+[data-held-end] {
+  align-content: end;
+  overflow-anchor: none;
+}
+
 @media (max-width: 760px) {
   .pager--touch .button {
     min-width: 44px;

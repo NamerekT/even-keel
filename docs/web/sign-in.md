@@ -127,7 +127,7 @@ The origin (BTN-1661, `web/src/pages/inviteOrigin.ts`) is never a loopback name:
 The "Devices" card of "Sign-in and devices" (BTN-1892). A bench's throwaway headless browsers each sign in by key with a fresh profile, so the list can run to dozens of rows that pushed the card's buttons out of sight.
 
 - **Order.** `AccessBook.devices(person)`, and so `DevicesView.devices`, is the newest sign-in first by `created_at`, not by the last seen; tokens of one moment, the later issued first. The row still shows when the device was last seen.
-- **Pages.** The page cuts the other devices into pages of ten (`devicePage`, `DEVICE_PAGE` in `web/src/pages/devicePage.ts`): "Page 2 of 5" with ‹ newer and › older under the list, shown only when there is more than one page. "Invite a device", "Sign out everywhere but here" and "Sign out" stay under the first page. A sign-out that leaves fewer pages moves to the last one.
+- **Pages.** The page cuts the other devices into pages of ten (`devicePage`, `DEVICE_PAGE` in `web/src/pages/devicePage.ts`): "Page 2 of 5" with ‹ newer and › older under the list, shown only when there is more than one page, and the arrows stay where they are across turns (`useHeldHeight`, [Pager](../design/blocks.md)). "Invite a device", "Sign out everywhere but here" and "Sign out" stay under the first page. A sign-out that leaves fewer pages moves to the last one.
 - **This device** is pinned as the first row of every page, outside the ten, so it is never on a page of its own and "this device" is always in view.
 - **Fake.** `dev:fake` with `&devices=45` adds the bench's tail: "Safari on Windows" by key from `172.26.0.1`, signed in after the four real devices.
 

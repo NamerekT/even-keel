@@ -565,6 +565,12 @@ Tests cover the hub keeping the close for a machine off the link and giving it a
 
 **What to check:** open a tab on a linked machine, stop Even Keel there, close the tab on the page, start it again. Ask the session to look at the tab: it says the person closed it, and `tab_list` does not name it. **If it is wrong:** the session offers to open the tab again; tell it you closed it.
 
+## Page turns of a list in real Safari (BTN-2639)
+
+The devices list and the chats archive hold their height across turns (`useHeldHeight`), so that the arrows stay under the pointer. The causes and the fix were measured in Playwright's WebKit on Linux ([verified](../verified/page.md)), which is not Safari. Not seen: Safari on an iPhone and on a Mac.
+
+**What to check:** in Safari open Settings → Sign-in and devices with more than ten devices, and a project's chats archive with more than one page. Press ‹ and › from the first page to the last and back, two presses quickly too. The arrows stand still, no row gets selected, and the rows of a short last page are in sight. On an iPhone every row shows its time and "this device" whole. **If it is wrong:** the page scrolls up or the arrows move at a turn; scroll back to them, nothing is lost.
+
 ## The first file of a chat in a tab of the desktop app (BTN-2635)
 
 Tests run a sweep of the real browser service between the address and a stand-in app's answer, and fetch the file over loopback. Not seen with a real desktop app.

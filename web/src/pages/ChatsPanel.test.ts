@@ -16,8 +16,9 @@ Object.defineProperties(HTMLElement.prototype, {
 })
 const command = vi.fn()
 const query = vi.fn()
+const read = vi.hoisted(() => vi.fn(async (_name: string, _body: { page?: number }): Promise<unknown> => ({ chats: [], more: false })))
 vi.mock('../live/context.js', () => ({
-  useLive: () => ({ state: null, command, query, read: async () => ({ chats: [], more: false }) }),
+  useLive: () => ({ state: null, command, query, read }),
 }))
 const moveDraft = vi.hoisted(() => vi.fn())
 vi.mock('./useChatDraft.js', () => ({ moveDraft }))
@@ -106,6 +107,20 @@ afterEach(async () => {
   query.mockReset()
   moveDraft.mockReset()
   refresh.mockReset()
+  read.mockReset()
+  vi.useRealTimers()
+})
+
+it('keeps the pager under the pointer while the first page of the archive is on its way back from the last (BTN-2639)', async () => {
+  vi.useFakeTimers()
+  read.mockImplementation(async (_name, body) => (body.page === 1 ? { chats: [chat('last')], more: false } : { chats: [chat('first')], more: true }))
+  await render([])
+  await press('.chats__head [role=tab]:not([aria-selected="true"])')
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  await press(`.pager button[aria-label="${t.pager.older}"]`)
+  read.mockImplementation(() => new Promise(() => {}))
+  await press(`.pager button[aria-label="${t.pager.newer}"]`)
+  expect(document.querySelector('.pager')).not.toBeNull()
 })
 
 it("archives a chat from its card's ⋯ without opening it: the card leaves, the list is read again (BTN-1775)", async () => {

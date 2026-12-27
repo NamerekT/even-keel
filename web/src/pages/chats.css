@@ -442,6 +442,11 @@
   outline: none;
 }
 
+/* An archive of one page needs no box to hold its height (`useHeldHeight`). */
+.chats__whole {
+  display: contents;
+}
+
 .chat-row {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;

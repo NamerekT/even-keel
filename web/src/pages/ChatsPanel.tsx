@@ -15,6 +15,7 @@ import { chunkOf } from '../ui/chunk.js'
 import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { Pager } from '../ui/Pager.js'
+import { useHeldHeight } from '../ui/useHeldHeight.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { NewChatDialog } from './NewChatDialog.js'
@@ -389,8 +390,11 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
   const [words, setWords] = useState('')
   const [asked, setAsked] = useState('')
   const [page, setPage] = useState(0)
-  const [found, setFound] = useState<ChatPage | null>(null)
+  const [found, setFound] = useState<(ChatPage & { page: number }) | null>(null)
   const [failed, setFailed] = useState(false)
+  const list = useHeldHeight<HTMLDivElement>()
+  // The answer's page too: the pager stays while the page asked for is on its way.
+  const paged = found !== null && (page > 0 || found.page > 0 || found.more)
   const reader = useRef(read)
   reader.current = read
 
@@ -407,7 +411,7 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
     reader.current<ChatPage>('chats/archive', { project, words: asked, page }).then(
       (answer) => {
         if (!alive) return
-        setFound(answer)
+        setFound({ ...answer, page })
         setFailed(false)
       },
       () => alive && setFailed(true),
@@ -427,28 +431,41 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
       {failed && <p className="notice notice--error">{t.chats.failed}</p>}
       {found !== null && found.chats.length === 0 && <p className="placeholder">{asked === '' ? t.chats.archiveEmpty : t.chats.nothing}</p>}
       {found !== null && found.chats.length > 0 && (
-        <ul className="chats__list chats__list--archive">
-          {found.chats.map((chat) => (
-            <li key={chat.id}>
-              <button type="button" className="chat-row" onClick={() => onOpen(chat)}>
-                <span className="chat-row__icon">
-                  <AgentIcon agent={chat.agent} />
-                </span>
-                <span className="chat-row__title">{chat.title ?? t.chats.untitled}</span>
-                <time className="chat-row__date" dateTime={chat.archivedAt ?? chat.lastAt}>
-                  {formatStamp(chat.lastAt, now)}
-                </time>
-                {chat.continued !== undefined || chat.successor !== null ? (
-                  <ContinuedLine chat={chat} titleOf={titleOf} />
-                ) : (
-                  chat.last !== null && <span className="chat-row__last">{chat.last.text}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div ref={list.ref} className={paged ? undefined : 'chats__whole'}>
+          <ul className="chats__list chats__list--archive">
+            {found.chats.map((chat) => (
+              <li key={chat.id}>
+                <button type="button" className="chat-row" onClick={() => onOpen(chat)}>
+                  <span className="chat-row__icon">
+                    <AgentIcon agent={chat.agent} />
+                  </span>
+                  <span className="chat-row__title">{chat.title ?? t.chats.untitled}</span>
+                  <time className="chat-row__date" dateTime={chat.archivedAt ?? chat.lastAt}>
+                    {formatStamp(chat.lastAt, now)}
+                  </time>
+                  {chat.continued !== undefined || chat.successor !== null ? (
+                    <ContinuedLine chat={chat} titleOf={titleOf} />
+                  ) : (
+                    chat.last !== null && <span className="chat-row__last">{chat.last.text}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      {found !== null && (page > 0 || found.more) && <Pager label={t.chats.archive} text={t.chats.page(page + 1)} page={page} last={!found.more} onPage={setPage} />}
+      {paged && (
+        <Pager
+          label={t.chats.archive}
+          text={t.chats.page(page + 1)}
+          page={page}
+          last={!found.more}
+          onPage={(next) => {
+            list.hold()
+            setPage(next)
+          }}
+        />
+      )}
     </>
   )
 }
