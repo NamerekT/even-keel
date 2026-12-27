@@ -58,6 +58,7 @@ import { wireLaunchProfiles } from './service/launch-profiles.js'
 import * as notifyService from './service/notify.js'
 import * as lifecycleService from './service/lifecycle.js'
 import { wireReports, type ReportsService } from './service/reports.js'
+import { wireTempSweep, type TempSweep } from './service/session-temp.js'
 import { startTicks } from './service/ticks.js'
 import { wireLinkedMachine, type LinkedMachine } from './service/machine-link.js'
 import { laterTell } from './service/machine-context.js'
@@ -187,6 +188,7 @@ const context = {
   get raised() { return raised },
   get notify() { return notify },
   get reports() { return reports },
+  get tempSweep() { return tempSweep },
   get envChanged() { return envChanged },
   get envFile() { return envFile },
   get envOf() { return envOf },
@@ -681,12 +683,15 @@ const machineLink = await wireLinkedMachine(context, machine)
 machineLinked = machineLink
 /** The reports of the projects' days and weeks (BTN-2430); the dispatcher tells them of every closed task. */
 const reports: ReportsService = wireReports(context)
+/** The temporary folders of done and idle sessions (BTN-2487). */
+const tempSweep: TempSweep = wireTempSweep(context)
 const dispatcher = await chainService.wireDispatcher(context, machineLink.port)
 await machineLink.start()
 // The project chats (BTN-1230): their sessions are found again by name after a restart, like the chain's.
 const projectChats = await wireProjectChats(context)
 chatRefs = () => projectChats.refs()
 setInterval(() => void projectChats.sweep().catch((error: unknown) => console.warn(`chats: the sweep failed: ${(error as Error).message}`)), CHATS_SWEEP_MS).unref()
+tempSweep.start()
 const signIns = wireSignIns(context)
 
 /** Whether the checkouts of two projects are of one repository (BTN-285); `undefined` until both are read. */

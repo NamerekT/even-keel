@@ -27,6 +27,7 @@ import { readJson } from '../packages/plugins.js'
 import { fileShelf } from '../machine/carried-file.js'
 import { fromCarried, type MachineServices } from '../machine/services.js'
 import type { MachineContext } from './machine-context.js'
+import { wireMachineTemp } from './machine-temp.js'
 import { callIoOf } from '../sessions/callIo.js'
 import { cutFeed } from '../sessions/feed-cut.js'
 import { inboxFile, inboxFileIn, saveInbox } from '../sessions/inbox.js'
@@ -43,6 +44,7 @@ export type MachineServicesContext = Pick<MachineContext,
   | 'account'
   | 'agentOf'
   | 'agents'
+  | 'agentsRead'
   | 'branchOf'
   | 'claudeConfigs'
   | 'configStore'
@@ -312,6 +314,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         ctx.packages.serveLocal(await deps.tunnels(channel))
       },
     },
+    temp: wireMachineTemp(ctx),
   }
 }
 

@@ -214,6 +214,10 @@ export class Dispatcher {
     return this.cleanups.released(project)
   }
 
+  skipped(project: string): readonly string[] {
+    return this.state.skipped[project] ?? []
+  }
+
   held(project: string): string[] {
     const holds = lanesOf(this.state, project).flatMap(({ current }) => (current?.sessionId && !isOwnName(current.task) ? [current.task] : []))
     return [...holds, ...this.released(project).filter((id) => !holds.includes(id))]
