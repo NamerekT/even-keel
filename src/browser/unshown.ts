@@ -1,5 +1,5 @@
 import { isChatName } from '../chats/model.js'
-import type { Started } from '../packages/started.js'
+import type { StartedPackages } from '../packages/started.js'
 import type { Caller } from './host.js'
 
 /** A page file of a session's folder that stands in no tab of the session. */
@@ -19,9 +19,23 @@ export type UnshownPages = (sessionId: string, files: readonly string[]) => Prom
 /** A message names no more; the hook has a limit of its own. */
 const FILES_MAX = 50
 
-/** Only a project chat's session: nobody reads a chain session's answer the moment it comes, and its folder goes after Done. */
-export function chatOf(started: Pick<Started, 'project' | 'task'> | undefined): Caller | undefined {
-  return started !== undefined && isChatName(started.task) ? { project: started.project, chat: started.task } : undefined
+/**
+ * The answer of a machine's sessions. Only a project chat's: nobody reads a chain session's answer the moment it comes,
+ * and its folder goes after Done. And only while the chat's set has the package: the hooks of a plugin turned off in a
+ * live session stay loaded until its process ends, though `tab_open` is gone at once (BTN-2577).
+ */
+export function unshownOfChats(
+  started: Pick<StartedPackages, 'of' | 'ownOf'>,
+  packages: () => { pluginFolders(project: string, task: null, own?: Record<string, boolean>): readonly { plugin: string }[] },
+  unshown: (caller: Caller, files: readonly string[]) => Promise<UnshownPage[]>,
+): UnshownPages {
+  return async (sessionId, files) => {
+    const session = started.of(sessionId)
+    if (session === undefined || !isChatName(session.task)) return []
+    const set = packages().pluginFolders(session.project, null, started.ownOf(session.task))
+    if (!set.some(({ plugin }) => plugin === 'browser')) return []
+    return unshown({ project: session.project, chat: session.task }, files)
+  }
 }
 
 /** The files a hook's request asks about; `undefined` — it is no such request. */
