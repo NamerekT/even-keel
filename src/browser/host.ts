@@ -539,10 +539,10 @@ export class Browsers {
       const browser = await starting.catch(() => undefined)
       for (const owner of browser?.tabs.keys() ?? []) owners.add(`${project}/${owner}`)
     }
-    const elsewhere = this.deps.shownElsewhere?.()
+    const [elsewhere, opening] = [this.deps.shownElsewhere?.(), this.deps.openingElsewhere?.()]
     const shown = (owner: string) => {
       const [project, whose] = owner.split(/\/(?:task|chat):/) as [string, string]
-      return elsewhere?.has(`${project}/${whose}`) === true && live?.has(whose) !== false
+      return opening?.has(`${project}/${whose}`) === true || (elsewhere?.has(`${project}/${whose}`) === true && live?.has(whose) !== false)
     }
     this.pages.keep((owner, before) => owners.has(owner) || this.calls.has(owner) || shown(owner) || (before && alive(owner)))
   }

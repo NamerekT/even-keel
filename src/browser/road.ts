@@ -77,6 +77,8 @@ export class BrowserRoad {
   private readonly there = new Map<string, Set<string>>()
   /** The tabs a person moved into the app that their agent has not heard of yet. */
   private readonly untold = new Set<string>()
+  /** The calls at work that may hand a file address to the app, counted by their caller. */
+  private readonly handing = new Map<string, number>()
 
   constructor(private readonly deps: BrowserRoadDeps) {}
 
@@ -85,8 +87,17 @@ export class BrowserRoad {
     return new Set(this.there.keys())
   }
 
+  /** The callers whose page folders are held: an address may be given out with no tab known to stand at it yet. */
+  opening(): ReadonlySet<string> {
+    return new Set(this.handing.keys())
+  }
+
   /** The person takes a tab of this machine into their app `app` ("Open here"); the next answer about it says so. Throws a notice. */
-  async move({ name, ...caller }: TabTarget, app: string): Promise<void> {
+  move(tab: TabTarget, app: string): Promise<void> {
+    return this.hold(tab, () => this.moveHeld(tab, app))
+  }
+
+  private async moveHeld({ name, ...caller }: TabTarget, app: string): Promise<void> {
     const left = await this.deps.leave({ ...caller, name })
     const scope = scopeOf(caller)
     const names = () => this.there.get(callerKey(caller)) ?? []
@@ -108,7 +119,11 @@ export class BrowserRoad {
    * to this machine. A tab `name` that stands on this machine is moved to the app. `file` — a page file of the session's
    * folder instead of the address (BTN-2566).
    */
-  async openFor({ name, ...caller }: TabTarget, url: string | null, into: IntoApp | undefined, file?: string): Promise<string> {
+  openFor(tab: TabTarget, url: string | null, into: IntoApp | undefined, file?: string): Promise<string> {
+    return this.hold(tab, () => this.openHeld(tab, url, into, file))
+  }
+
+  private async openHeld({ name, ...caller }: TabTarget, url: string | null, into: IntoApp | undefined, file?: string): Promise<string> {
     if (into !== undefined && name !== '' && !into.taken.includes(name) && (await this.deps.has(caller, name))) {
       await this.move({ ...caller, name }, into.app)
       return name
@@ -176,7 +191,7 @@ export class BrowserRoad {
       if (tool === 'tab_list') return await this.list(message, scope)
       if (tool === 'tab_open') {
         this.untold.delete(tabKey(caller, tab))
-        return await this.open(message, scope, caller, tab, args)
+        return await this.hold(caller, () => this.open(message, scope, caller, tab, args))
       }
       if (there?.has(tab) !== true) {
         // The person may have opened it in the app, or a page there, with no word of it here yet.
@@ -261,6 +276,18 @@ export class BrowserRoad {
     // A hub that is away for a moment says nothing of the app: its tabs stay known.
     if (answer !== undefined) this.keep(caller, answer.tabs)
     return answer
+  }
+
+  private async hold<T>(caller: Caller, work: () => Promise<T>): Promise<T> {
+    const key = callerKey(caller)
+    this.handing.set(key, (this.handing.get(key) ?? 0) + 1)
+    try {
+      return await work()
+    } finally {
+      const left = this.handing.get(key)! - 1
+      if (left === 0) this.handing.delete(key)
+      else this.handing.set(key, left)
+    }
   }
 
   private keep(caller: Caller, tabs: readonly string[]): void {

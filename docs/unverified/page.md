@@ -564,3 +564,9 @@ Tests cover the list of kept tabs, a browser closed and started anew in a real C
 Tests cover the hub keeping the close for a machine off the link and giving it at its connection, and the machine closing a tab a restart had closed. Not seen: the two together over a real restart of a linked machine.
 
 **What to check:** open a tab on a linked machine, stop Even Keel there, close the tab on the page, start it again. Ask the session to look at the tab: it says the person closed it, and `tab_list` does not name it. **If it is wrong:** the session offers to open the tab again; tell it you closed it.
+
+## The first file of a chat in a tab of the desktop app (BTN-2635)
+
+Tests run a sweep of the real browser service between the address and a stand-in app's answer, and fetch the file over loopback. Not seen with a real desktop app.
+
+**What to check:** close every tab of a chat, then ask its session to open an HTML file of its folder, a few times over a couple of minutes with the tab closed in between: the page shows each time. **If it is wrong:** the tab stands empty with a 404; open the file again.

@@ -64,6 +64,8 @@ export interface BrowsersDeps {
   captures?: () => Promise<CaptureRoom>
   /** The callers whose tabs in the desktop app show page files of this machine, as `callerKey`. */
   shownElsewhere?: () => ReadonlySet<string>
+  /** The callers with a call at work that may hand a file address to the desktop app, as `callerKey`. */
+  openingElsewhere?: () => ReadonlySet<string>
   /** Gives a page of `context` the size of who watches it; `false` — it keeps its own. None — the size is the browser's to set. */
   resize?: (tab: Tab, size: { width: number; height: number }) => boolean
   /** The size a page of `context` stands at; `undefined` — not known. */

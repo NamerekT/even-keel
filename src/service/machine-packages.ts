@@ -56,6 +56,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     onChange: () => void setImmediate(() => ctx.machineChanged()),
     addresses,
     shownElsewhere: () => road.callers(),
+    openingElsewhere: () => road.opening(),
     rules: (project) => ctx.configStore.current.settings[project]?.browser ?? { own: [], allowed: [] },
     asks: () => asksOf(ctx.configStore.current),
     // A hub of an earlier version sends none.
