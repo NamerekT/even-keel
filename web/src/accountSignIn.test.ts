@@ -6,7 +6,7 @@ import { ownsLogin, signInOf, signPlan, withoutSignIn, withSignIn, type SignStat
 const EMAIL = 'john.doe@example.com'
 const status = (extra: object = {}) => ({ loggedIn: true, authMethod: 'oauth', email: EMAIL, orgName: null, subscriptionType: 'max', ...extra })
 const entry = (extra: Partial<AccountEntry> = {}) =>
-  ({ key: 'john', agent: 'claude', name: null, global: false, status: status(), needsLogin: false, apiKey: false, ...extra }) as AccountEntry
+  ({ key: 'john', agent: 'claude', name: null, global: false, status: status(), needsLogin: false, apiKey: false, usage: {}, ...extra }) as AccountEntry
 const folder = (extra: Partial<MachineAccount> = {}): MachineAccount => ({ key: 'john', agent: 'claude', email: EMAIL, signedIn: false, ...extra })
 const machine = (extra: Partial<MachineSignIn> = {}): MachineSignIn => ({ machine: 'm-1', name: 'Example box', online: true, accounts: [], login: null, missing: [], ...extra })
 const state = (accounts: AccountEntry[], ...machines: MachineSignIn[]): SignState => ({ account: { accounts }, machineSignIns: machines, ownMachine: 'own' })
@@ -39,7 +39,7 @@ describe('signPlan on a machine elsewhere', () => {
   })
 
   it('signs any other subscription in the way its folder signed in by', () => {
-    const there = machine({ accounts: [folder({ agent: 'opencode', method: 'copilot' })] })
+    const there = machine({ accounts: [folder({ agent: 'opencode', signInMethod: 'copilot' })] })
     expect(signPlan(state([], there), at({ agent: 'opencode', folder: 'john' }))).toMatchObject({ folder: 'john', step: { do: 'sign', method: 'copilot' } })
     const codex = machine({ accounts: [folder({ agent: 'codex' })] })
     expect(signPlan(state([], codex), at({ agent: 'codex', folder: 'john' }))).toMatchObject({ step: { do: 'sign' } })
@@ -68,7 +68,7 @@ describe('signPlan on a machine elsewhere', () => {
   })
 
   it('makes a new folder for an account the machine has none of, the way the hub\'s folder signed in by', () => {
-    const openai = entry({ agent: 'opencode', status: status({ subscriptionType: 'openai' }) })
+    const openai = entry({ agent: 'opencode', signInMethod: 'chatgpt', status: status({ subscriptionType: 'openai' }) })
     const plan = signPlan(state([openai], machine()), at({ agent: 'opencode' }))
     expect(plan).toMatchObject({ step: { do: 'sign', method: 'chatgpt' } })
     expect(plan).not.toHaveProperty('folder')
@@ -97,7 +97,7 @@ describe('signPlan on the hub', () => {
 
   it('signs the folder in again at once', () => {
     expect(signPlan(state([entry({ needsLogin: true })]), hub())).toEqual({ on: 'hub', step: { do: 'sign', folder: 'john' } })
-    const zen = entry({ agent: 'opencode', status: status({ subscriptionType: 'github-copilot' }) })
+    const zen = entry({ agent: 'opencode', signInMethod: 'copilot', status: status({ subscriptionType: 'github-copilot' }) })
     expect(signPlan(state([zen]), hub({ agent: 'opencode' }))).toMatchObject({ step: { do: 'sign', method: 'copilot' } })
   })
 

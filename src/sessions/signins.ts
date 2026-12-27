@@ -58,7 +58,7 @@ export interface SignInDeps {
   /** `undefined` — the folder is not known there. */
   folder: (machine: string | undefined, account: string) => FolderSignIn | undefined
   /** Starts a sign-in into the folder on its machine, as "Renew" of the accounts panel does. */
-  login: (machine: string | undefined, agent: string, account: string) => Promise<void>
+  login: (machine: string | undefined, agent: string, account: string, method?: string) => Promise<void>
   /** Sends the session `SIGN_IN_CONTINUE`; `restart` — in a new process. Resolves to whether it reached the session. */
   goOn: (session: SignInSession, restart: boolean) => Promise<boolean>
   changed: () => void
@@ -93,8 +93,8 @@ export class SignIns {
 
   constructor(private readonly deps: SignInDeps) {}
 
-  /** The card's "Sign in": the session must be on a refused sign-in now. */
-  async arm(sessionId: string): Promise<void> {
+  /** The card's "Sign in": the session must be on a refused sign-in now. `method` — the way the person picked. */
+  async arm(sessionId: string, method?: string): Promise<void> {
     const session = this.deps.sessions().find((each) => each.sessionId === sessionId)
     if (session === undefined || session.apiErrorKind !== 'auth' || session.folder === undefined) throw fail('signIn.notOut', {})
     const known = this.waits.get(sessionId)
@@ -107,7 +107,7 @@ export class SignIns {
     }
     this.deps.changed()
     if (way !== undefined) return
-    await this.deps.login(machine, session.agent, session.folder)
+    await this.deps.login(machine, session.agent, session.folder, ...(method === undefined ? [] : [method]))
     this.check()
   }
 

@@ -19,10 +19,11 @@ describe('openCodeUsage', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
-  it('says a ChatGPT sign-in the provider refused to renew has expired, asking nobody (BTN-2327)', async () => {
+  // Revoked, not expired: nothing renews it, so the account shows its sign-in button (BTN-2601).
+  it('says a ChatGPT sign-in the provider refused to renew is revoked, asking nobody (BTN-2327)', async () => {
     const auth = JSON.stringify({ openai: { type: 'oauth', access: '', refresh: '', expires: 0, rejected: true }, 'opencode-go': { type: 'api', key: 'sk-fake-go' } })
     const fetchImpl = answering({})
-    expect(await openCodeUsage(auth, AT, 1000, fetchImpl)).toEqual({ kind: 'missing', reason: notice('usage.chatGptExpired', {}) })
+    expect(await openCodeUsage(auth, AT, 1000, fetchImpl)).toEqual({ kind: 'missing', reason: notice('usage.chatGptRevoked', {}) })
     expect(fetchImpl).not.toHaveBeenCalled()
     expect(openCodeLimitsHidden(auth)).toBe(false)
   })

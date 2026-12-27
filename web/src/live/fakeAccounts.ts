@@ -534,6 +534,18 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
     const mixed = { ...copilot, key: 'opencode-mixed', name: 'OpenCode with API key', status: { ...copilot.status!, subscriptionType: 'github-copilot, anthropic' }, apiKey: true }
     return { ...base, accounts: [...base.accounts.filter(entry => entry.key !== copilot.key), copilot, paid, github, mixed] }
   }
+  if (mode === 'opencodeRevoked') {
+    // ChatGPT revoked the OpenCode folder's sign-in, and a folder with no way of its own is signed out (BTN-2601).
+    const base = fakeAccount('opencode', idle, limits)
+    const out = fakeEntry({
+      key: 'opencode-mixed', name: 'OpenCode with two sign-ins', agent: OPENCODE, global: false, loginExpiresAt: null, needsLogin: true,
+      status: { ...OPENCODE_STATUS, loggedIn: false, authMethod: 'none' },
+    })
+    const revoked = base.accounts.map((entry) => entry.key === 'opencode-2'
+      ? { ...entry, limits: null, usage: stale(notice('usage.chatGptRevoked', {})) }
+      : entry)
+    return { ...base, accounts: [...revoked, out] }
+  }
   if (mode === 'opencode') {
     // OPS runs on OpenCode's free models, which have no limits; a second folder signs in with the ChatGPT account the
     // Codex folder is on, and shows their one limit.

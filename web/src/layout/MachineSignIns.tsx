@@ -16,6 +16,7 @@ import { FoldPresence } from '../ui/Fold.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { Tipped } from '../ui/Tipped.js'
 import { LOGIN_FOCUS, LoginSteps, type Send } from './accountParts.js'
+import { useSignInWay } from './SignInWay.js'
 import { CloseIcon } from '../ui/icons.js'
 import { useWindowExit } from '../ui/windowExit.js'
 import '../tools/addPackage.css'
@@ -44,7 +45,8 @@ export function AccountMachines({ entry, send, sending }: { entry: AccountEntry;
   const machines = state?.machineSignIns
   const busy = sending || machineLogin(machines) !== undefined
   const marks = machineMarks(entry, state?.account?.accounts ?? [], machines)
-  return <MachineLabels items={marks.map((mark) => ({
+  const { signIn, asking } = useSignInWay()
+  return <><MachineLabels items={marks.map((mark) => ({
     id: mark.machine,
     name: mark.name,
     ...(state?.machineColors?.[mark.machine] !== undefined && { color: state.machineColors[mark.machine] }),
@@ -55,9 +57,9 @@ export function AccountMachines({ entry, send, sending }: { entry: AccountEntry;
     ...(mark.kind === 'out' && {
       tip: mark.online ? t.account.machineSignedOut(mark.name) : t.account.machineOffline(mark.name),
       disabled: !mark.online || busy,
-      onPress: () => void send('machines/login', { machine: mark.machine, agent: entry.agent, account: mark.account }),
+      onPress: () => signIn(entry.agent, mark.method, (method) => void send('machines/login', { machine: mark.machine, agent: entry.agent, account: mark.account, ...(method !== undefined && { method }) })),
     }),
-  }))} />
+  }))} />{asking}</>
 }
 
 const SESSIONS_ONLY = { code: 'usage.sessionsOnly', params: {} } as const

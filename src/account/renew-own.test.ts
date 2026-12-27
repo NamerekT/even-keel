@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, expect, it, vi } from 'vitest'
-import { authFile, parseAuth, readAuth } from '../opencode/home.js'
 import { AccountHomes, type AccountHome } from './homes.js'
 import type { AccountStatus } from './model.js'
 import { AccountWatcher, type AccountWatcherOptions } from './watcher.js'
@@ -50,36 +49,6 @@ function setup(ledgerEmail: string | null = JOHN, onChange: () => void = () => {
   } as unknown as AccountWatcherOptions
   return { accounts: new AccountWatcher(options), options, home, credentials, config, signIn, logout, child }
 }
-
-it.each([
-  ['ChatGPT', 'openai', undefined, 'chatgpt'],
-  ['Copilot', 'github-copilot', undefined, 'copilot'],
-  ['the way picked', 'openai', 'copilot', 'copilot'],
-])('signs an OpenCode folder in again by %s (BTN-2560)', async (_name, provider, picked, method) => {
-  const { accounts, options, home: claude, child } = setup()
-  const { homes } = options
-  const home = homes.place(homes.pending(new Date(), 'opencode'), JANE)
-  mkdirSync(dirname(authFile(home.dir)), { recursive: true })
-  writeFileSync(authFile(home.dir), JSON.stringify({ [provider]: { type: 'oauth', access: 'fake' } }))
-  const login = vi.fn((_home: AccountHome, _method?: string) => child)
-  options.agentOf = (() => ({ authStatus: async (of: AccountHome) => of.key === claude.key ? { loggedIn: false, authMethod: null, email: null, orgName: null, subscriptionType: null } : parseAuth(readAuth(of.dir)), login })) as never
-  await accounts.refresh()
-  accounts.renew(home.key, picked)
-  expect(login.mock.calls[0]?.[1]).toBe(method)
-  expect(accounts.view.login?.method).toBe(method)
-})
-
-it('asks the way of an OpenCode folder that does not tell it (BTN-2560)', async () => {
-  const { accounts, options, child } = setup()
-  const home = options.homes.place(options.homes.pending(new Date(), 'opencode'), JANE)
-  const login = vi.fn((_home: AccountHome, method?: string) => {
-    if (method === undefined) throw new Error('no method')
-    return child
-  })
-  options.agentOf = (() => ({ authStatus: async () => parseAuth(undefined), login })) as never
-  await accounts.refresh()
-  expect(() => accounts.renew(home.key)).toThrow('no method')
-})
 
 it('refuses a sign-in again as another account and puts the folder back as it was (EKR-183)', async () => {
   const { accounts, home, credentials, config, signIn, logout, child } = setup()

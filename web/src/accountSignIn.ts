@@ -1,13 +1,12 @@
 import { hubFolderOf, sameEmail } from '../../src/account/same-account.js'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { hubFolderWay } from '../../src/account/sign-in-way.js'
-import { openCodeWayOf } from '../../src/agent/providers.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { OPENCODE } from '../../src/opencode/name.js'
 import type { MachineAccount, MachineSignIn } from '../../src/state.js'
 import { WAYS, type Way } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
-import { folderWay } from './machineSignIn.js'
+import { askedWays, folderWay, renewWay } from './machineSignIn.js'
 
 /**
  * Whose sign-in a notice asks for (BTN-2560): the agent, the account as the notice names it, its signed-out folder
@@ -105,8 +104,7 @@ export function signPlan(state: SignState, target: SignTarget): SignPlan | null 
       case 'unknown': return { ...own, step: choose }
       case 'subscription': {
         if (target.agent === CLAUDE) return { ...own, step: claudeStep(entry) }
-        if (target.agent === OPENCODE && folder.method === undefined) return { ...own, step: choose }
-        return { ...own, step: { do: 'sign', ...(folder.method !== undefined && { method: folder.method }) } }
+        return { ...own, step: askedWays(target.agent, folder.signInMethod) === null ? signStep(folder.signInMethod) : choose }
       }
     }
   }
@@ -121,14 +119,15 @@ function hubStep(hub: AccountEntry[], target: SignTarget, ways: readonly Way[]):
   const way = hubFolderWay(entry)
   if (way !== undefined) return way === 'outside' ? null : { do: 'replace', entry }
   if (entry.terminalLogin !== undefined) return { do: 'terminal', command: entry.terminalLogin }
-  if (target.agent !== OPENCODE) return { do: 'sign', folder: entry.key }
-  const method = openCodeWayOf(entry.status)
-  return method === undefined
-    ? { do: 'choose', folder: entry.key, ways: ways.filter((way) => way.kind === 'login') }
-    : { do: 'sign', folder: entry.key, method }
+  const method = renewWay(entry)
+  return askedWays(target.agent, method) === null
+    ? { ...signStep(method), folder: entry.key }
+    : { do: 'choose', folder: entry.key, ways: ways.filter((way) => way.kind === 'login') }
 }
 
-const claudeStep = (entry: AccountEntry | undefined): MachineStep => ({ do: 'claude', ...(entry !== undefined && { hubKey: entry.key }) })
+const signStep = (method: string | undefined) => ({ do: 'sign' as const, ...(method !== undefined && { method }) })
+
+const claudeStep =(entry: AccountEntry | undefined): MachineStep => ({ do: 'claude', ...(entry !== undefined && { hubKey: entry.key }) })
 
 /** A new account on the machine: by what the hub knows of its own folder of it. */
 function absentStep(machine: MachineSignIn, target: SignTarget, entry: AccountEntry | undefined, choose: MachineStep): MachineStep | null {
@@ -139,9 +138,7 @@ function absentStep(machine: MachineSignIn, target: SignTarget, entry: AccountEn
   // OpenCode keys are of several providers: which one is not told.
   if (entry.apiKey) return target.agent === OPENCODE ? choose : { do: 'key' }
   if (target.agent === CLAUDE) return claudeStep(entry)
-  if (target.agent !== OPENCODE) return { do: 'sign' }
-  const method = openCodeWayOf(entry.status)
-  return method === undefined ? choose : { do: 'sign', method }
+  return askedWays(target.agent, entry.signInMethod) === null ? signStep(entry.signInMethod) : choose
 }
 
 /** The hub's account of the target: the one the machine's folder is known to be of, else by its e-mail, key or name. */

@@ -791,9 +791,11 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     await network.login(joined.machine, 'claude', 'john.doe@example.com')
     await network.login(joined.machine, 'claude', 'someone.else@example.com')
     await network.login(joined.machine, 'codex', undefined, 'device')
+    await network.login(joined.machine, 'codex', 'codex', 'device')
     await network.code(joined.machine, 'one-time-code')
     await network.cancel(joined.machine)
-    expect(sent('account.renew')).toEqual([{ args: ['john.doe@example.com'] }])
+    // The way goes with a sign-in in an existing folder too (BTN-2601).
+    expect(sent('account.renew')).toEqual([{ args: ['john.doe@example.com'] }, { args: ['codex', 'device'] }])
     expect(sent('account.add')).toEqual([{ args: ['claude'] }, { args: ['codex', 'device'] }])
     expect(sent('account.code')).toEqual([{ args: ['one-time-code'] }])
     expect(sent('account.cancel')).toEqual([{ args: [] }])

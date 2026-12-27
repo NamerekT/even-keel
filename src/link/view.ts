@@ -312,10 +312,10 @@ export interface MachineAccount {
   longToken?: true
   /** It runs on a key or a cloud there (BTN-1585): signed out, it gets no browser sign-in. */
   paysPerToken?: true
-  /** The way of `SIGN_INS` its folder signed in by, for its sign-in again (BTN-2560); absent — one way, or not told. */
-  method?: string
   /** The folder keeps an API key of its own there: a key from the hub replaces it in place (BTN-1684). */
   keyReplaceable?: true
+  /** The way of `SIGN_INS` it signed in by there (BTN-2601); absent — one way, or the folder tells none. */
+  signInMethod?: string
   /** That key's kind, tail and print (EKR-155): never the key itself. */
   heldKey?: import('../account/model.js').HeldKey
   /** The name the person gave it on that machine; absent or null — none. */

@@ -13,7 +13,7 @@ import { summaryFeed } from '../sessions/took.js'
 import { OpenCodeCli, resolveOpenCodeBinary, SESSION_MODE } from './cli.js'
 import type { SubagentFeed } from '../sessions/transcript.js'
 import { sessionImage, sessionList, sessionRows, subagentRows } from './db.js'
-import { commandEnv, openCodeEnv, readAuth } from './home.js'
+import { commandEnv, openCodeEnv, readAuth, signInMethod } from './home.js'
 import { OPENCODE } from './name.js'
 import { PreviousCopy } from './previous.js'
 import { fetchOpenCode, OPENCODE_PACKAGE, openCodeBinaryIn, openCodePackage } from './release.js'
@@ -122,6 +122,7 @@ export const opencode: AgentAdapter = {
       limitsHidden: (home) => openCodeLimitsHidden(readAuth(home.dir)),
       authStatus: (home) => cli.authStatus(home),
       login: (home, method) => cli.login(home, method),
+      signInMethod: (home) => signInMethod(readAuth(home.dir)),
       logout: (home) => cli.logout(home),
       undoLogin: (home) => cli.undoLogin(home),
       replaceKey: (home, key) => cli.replaceKey(home, key),

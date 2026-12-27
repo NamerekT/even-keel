@@ -1,6 +1,4 @@
 import type { AccountView } from '../account/model.js'
-import { openCodeWayOf } from '../agent/providers.js'
-import { OPENCODE } from '../opencode/name.js'
 import type { AccountTie } from '../limits/polls.js'
 import { MACHINE_PALETTE } from '../link/colors.js'
 import type { MachineRecord } from '../link/hub-store.js'
@@ -46,7 +44,6 @@ export function sessionsOnly(entry: PanelEntry, polls: PollsOf): boolean {
 
 /** An account of a machine's panel as the hub's page names it: no token, no credentials. */
 export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAccount {
-  const method = entry.agent === OPENCODE ? openCodeWayOf(entry.status) : undefined
   return {
     key: entry.key,
     agent: entry.agent,
@@ -57,7 +54,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...((entry.apiKey || entry.cloud !== undefined) && { paysPerToken: true as const }),
     ...(entry.keyReplaceable === true && entry.longToken === undefined && { keyReplaceable: true as const }),
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
-    ...(method !== undefined && { method }),
+    ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
     ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),
     ...(polls !== undefined && limitsDiffer(entry, polls) && { limitsDiffer: true as const }),

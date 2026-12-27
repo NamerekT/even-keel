@@ -54,7 +54,7 @@ export async function login(host: NetworkHost, machine: string, agent: string, a
   const control = await accountsOf(host, machine)
   const has = account !== undefined && host.peers.get(machine)?.remote.page.panel()?.accounts.some((entry) => entry.key === account) === true
   host.options.log(`machines: a sign-in of ${agent} is started on machine ${machine}${has ? ` in its folder ${account}` : ''}`)
-  if (has) await control.renew(account, method)
+  if (has) await control.renew(account, ...(method === undefined ? [] : [method]))
   else await control.add(agent, method)
 }
 
