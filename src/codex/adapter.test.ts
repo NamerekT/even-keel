@@ -104,7 +104,8 @@ describe('Codex usage', () => {
     const answers = await Promise.all([agent.usage!(home, AT), agent.usage!(home, AT)])
     expect(answers[0]).toMatchObject({ kind: 'limits', limits: { source: 'api', fiveHour: { usedPercentage: 12 } } })
     expect(answers[1]).toEqual(answers[0])
-    expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.any(String), [], dir, { CODEX_HOME: dir, EVEN_KEEL_AGENT: 'codex' }, [['account/read', { refreshToken: true }]])
+    // Without plugins: a call killed this soon leaves a half-cloned plugin of the person's in their folder (BTN-2489).
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.any(String), ['-c', 'features.plugins=false'], dir, { CODEX_HOME: dir, EVEN_KEEL_AGENT: 'codex' }, [['account/read', { refreshToken: true }]])
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(fetchImpl.mock.calls[1]).toEqual(['https://chatgpt.com/backend-api/wham/usage', expect.objectContaining({
       headers: expect.objectContaining({ Authorization: 'Bearer renewed-access' }),
@@ -203,6 +204,14 @@ describe('Codex usage', () => {
     const auth = JSON.stringify({ openai: { type: 'oauth', access: 'another-fake-access', accountId: 'example-account' } })
     expect(await openCodeUsage(auth, AT, 1000)).toMatchObject({ kind: 'limits', limits: { fiveHour: { usedPercentage: 12 } } })
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Codex models', () => {
+  it('lists them with plugins off, so that the short call fetches none of the folder’s', async () => {
+    refresh.mockResolvedValue([{ data: [{ model: 'gpt-example' }] }])
+    expect(await agent.models!(home)).toMatchObject({ models: ['gpt-example'] })
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.any(String), ['-c', 'features.plugins=false'], dir, expect.anything(), [['model/list', {}]])
   })
 })
 

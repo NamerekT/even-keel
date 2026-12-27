@@ -26,6 +26,12 @@ import { chatGptAccountOf, CodexUsage } from './usage.js'
 import { CODEX_CHECKED as CHECKED } from './version.js'
 
 /**
+ * For an app-server call that needs none. A start with plugins clones every one the folder's `config.toml` names, the
+ * disabled ones too, and a short call is killed mid-clone: each left a partial copy behind (0.179.0, BTN-2489).
+ */
+const NO_PLUGINS = ['-c', 'features.plugins=false']
+
+/**
  * Codex CLI through `codex exec --json`: a turn is a detached process, a session lives between turns in Even Keel's
  * registry and its rollout (`docs/sessions/codex.md`). The account is the folder `CODEX_HOME` points at.
  */
@@ -59,7 +65,7 @@ export const codex: AgentAdapter = {
     const usage = new CodexUsage({
       timeoutMs,
       sessions: (home) => cli.sessions(home),
-      refresh: (home) => appServer(bin(), [], workDir, envOf(home), [['account/read', { refreshToken: true }]]),
+      refresh: (home) => appServer(bin(), NO_PLUGINS, workDir, envOf(home), [['account/read', { refreshToken: true }]]),
     })
     return {
       cli: cliCopy(copy, { checkedCli, latestCli }, version, onMachine, () => !!env().EVEN_KEEL_CODEX_BIN, 180 * 1_000_000, undefined, latest),
@@ -117,7 +123,7 @@ export const codex: AgentAdapter = {
         return parseWriteAnswer(stdout, model, Date.now() - started)
       },
       models: async (home) => {
-        const [[answer], account] = await Promise.all([appServer(bin(), [], workDir, envOf(home), [['model/list', {}]]), chatGptAccountOf(home)])
+        const [[answer], account] = await Promise.all([appServer(bin(), NO_PLUGINS, workDir, envOf(home), [['model/list', {}]]), chatGptAccountOf(home)])
         return modelListOf(answer, account !== null)
       },
     }

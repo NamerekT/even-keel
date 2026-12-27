@@ -47,6 +47,8 @@ A CLI on a version Even Keel was not checked against is an entry of the event lo
 
 When a provider releases a newer CLI than the checked one, and once a week on the checked one, it runs a short live session on a cheap model in the account folder your projects use: launch, a question and its answer, a file written, the hooks, the limits and the stop. It waits until that folder has no live session, and the chains on that account wait while it runs, a few minutes. Each run spends the account's limits.
 
+The CLI it downloads for the run is removed once the version passes. Codex is checked in a folder of its own with a copy of your sign-in that cannot renew it, so nothing is added to your Codex folder; a sign-in kept in the system keyring cannot be copied, and the check says so.
+
 A banner says whether the version passed or at which step it failed; the service log has the whole run. A pass means that version works on this machine: if your CLI has already updated to it, you can switch that provider to **Yours** before the next Even Keel release checks it.
 
 ## Claude Code
