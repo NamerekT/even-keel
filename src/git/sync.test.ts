@@ -194,6 +194,43 @@ describe('transientFailure', () => {
     expect(transientFailure(push('error: RPC failed; HTTP 503 curl 22 The requested URL returned error: 503'))).toBe('server')
   })
 
+  describe('while a self-hosted forge restarts (BTN-2586)', () => {
+    const noRead = 'fatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.'
+    const banner = (line: string) => `remote: \nremote: ========================================================================\nremote: \nremote: ${line}\nremote: \nremote: ========================================================================\nremote: \n${noRead}`
+    const cut = 'send-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung up unexpectedly'
+    const declined = (first: string) => `${first}\nTo ssh://git.example.com:2222/john/repo.git\n ! [remote rejected] dev -> dev (pre-receive hook declined)\nerror: failed to push some refs to 'ssh://git.example.com:2222/john/repo.git'`
+
+    it('takes SSH closed by the host as the network', () => {
+      expect(transientFailure(push(`Connection to git.example.com closed by remote host.\n${noRead}`))).toBe('network')
+    })
+
+    it('takes an SSH connection broken under a push as the network', () => {
+      expect(transientFailure(push(`client_loop: send disconnect: Broken pipe\n${cut}`))).toBe('network')
+    })
+
+    it('takes GitLab without its application as the server', () => {
+      expect(transientFailure(notice('sync.fetch', { remote: 'origin' }, { detail: banner('Internal API unreachable') }))).toBe('server')
+    })
+
+    it('takes GitLab without Gitaly as the server', () => {
+      const down = 'rpc error: code = Unavailable desc = The git server, Gitaly, is not available at this time. Please contact your administrator.'
+      expect(transientFailure(notice('sync.fetch', { remote: 'origin' }, { detail: banner(down) }))).toBe('server')
+    })
+
+    it("takes GitLab's own hook failing with a 500 as the server, not a decline", () => {
+      expect(transientFailure(push(declined('remote: GitLab: 500 Internal Server Error        ')))).toBe('server')
+    })
+
+    it('takes Forgejo without its application as the server', () => {
+      expect(transientFailure(notice('sync.fetch', { remote: 'origin' }, { detail: `Forgejo: Internal Server Connection Error\n${noRead}` }))).toBe('server')
+      expect(transientFailure(push('remote: \nremote: Forgejo: Internal Server Connection Error        \nForgejo: Failed to update public key\nerror: failed to push some refs'))).toBe('server')
+    })
+
+    it('leaves a GitLab refusal a refusal', () => {
+      expect(transientFailure(push(declined('remote: GitLab: You are not allowed to push code to protected branches on this project.')))).toBeNull()
+    })
+  })
+
   it("takes a fetch that met another process's update of a local ref as a race (BTN-1720)", () => {
     const fetch = (detail: string) => notice('sync.fetch', { remote: 'origin' }, { detail })
     const race = 'From https://github.com/john/repo\n   4c596cce..d225f911  dev        -> origin/dev\nerror: fetching ref refs/remotes/origin/dev failed: incorrect old value provided'
