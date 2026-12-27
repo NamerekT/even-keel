@@ -34,6 +34,8 @@ export interface LimitsPlan {
   skip?: string[]
   /** By folder, the newest limits another machine told of the folder's account. */
   picture?: Record<string, RateLimits>
+  /** The folders whose handed limits are no longer their account's: a link by hand taken off, another sign-in. */
+  drop?: string[]
 }
 
 /** A machine as the hub's mirror has it. */
@@ -43,6 +45,28 @@ export interface MachineAccounts {
   identities: Record<string, AccountTie>
   /** By folder, as the machine posted them. */
   limits: Record<string, RateLimits | null>
+}
+
+/**
+ * A link by hand counts as the account (BTN-2584): its folder that names none (a long token no account was said of, no
+ * sign-in) takes the other's, never as a poller. The hub's folders take first, so what one machine tells of a hub
+ * folder reaches the other machines linked to it. `links` — by the hub's folder, the machine's linked to it.
+ */
+export function linkedTies(machines: MachineAccounts[], hub: string, links: (machine: string) => Record<string, string>): MachineAccounts[] {
+  const own = { ...machines.find((each) => each.machine === hub)?.identities }
+  const elsewhere = machines.filter((each) => each.machine !== hub)
+  const lend = (to: Record<string, AccountTie>, folder: string, from: AccountTie | undefined) => {
+    if (to[folder] === undefined && from !== undefined) to[folder] = { account: from.account, email: from.email, polls: false }
+  }
+  for (const each of elsewhere) {
+    for (const [ours, theirs] of Object.entries(links(each.machine))) lend(own, ours, each.identities[theirs])
+  }
+  return machines.map((each) => {
+    if (each.machine === hub) return { ...each, identities: own }
+    const identities = { ...each.identities }
+    for (const [ours, theirs] of Object.entries(links(each.machine))) lend(identities, theirs, own[ours])
+    return { ...each, identities }
+  })
 }
 
 export interface SharedAccount {
@@ -55,6 +79,7 @@ interface Told {
   skip: string[] | undefined
   /** By folder, the time of the limits the machine was handed last. */
   picture: Map<string, number>
+  dropped: Set<string>
 }
 
 export interface AccountPollsOptions {
@@ -73,6 +98,8 @@ export const LIMITS_PLAN_COMMAND = 'limits.plan'
 export class AccountPolls {
   private readonly pollers = new Map<string, string>()
   private readonly told = new Map<string, Told>()
+  /** By machine, the account of the limits each folder was handed; outlives the connection, as the machine's memory does. */
+  private readonly handed = new Map<string, Map<string, string>>()
   private sharedNow: SharedAccount[] = []
   /** The accounts whose long-token windows differ from their full sign-in's poll (BTN-1267). */
   private readonly differing = new Set<string>()
@@ -108,7 +135,7 @@ export class AccountPolls {
     for (const each of machines) {
       if (!each.online) continue
       const plan = this.planOf(each, machines)
-      if (plan.skip !== undefined || plan.picture !== undefined) plans.set(each.machine, plan)
+      if (plan.skip !== undefined || plan.picture !== undefined || plan.drop !== undefined) plans.set(each.machine, plan)
     }
     return plans
   }
@@ -136,9 +163,17 @@ export class AccountPolls {
   }
 
   private planOf(target: MachineAccounts, machines: MachineAccounts[]): LimitsPlan {
-    const told = this.told.get(target.machine) ?? { skip: undefined, picture: new Map<string, number>() }
+    const told = this.told.get(target.machine) ?? { skip: undefined, picture: new Map<string, number>(), dropped: new Set<string>() }
     this.told.set(target.machine, told)
     const plan: LimitsPlan = {}
+    const handed = this.handed.get(target.machine) ?? new Map<string, string>()
+    this.handed.set(target.machine, handed)
+    for (const [folder, account] of handed) {
+      if (target.identities[folder]?.account === account || told.dropped.has(folder)) continue
+      ;(plan.drop ??= []).push(folder)
+      told.dropped.add(folder)
+      told.picture.delete(folder)
+    }
     const folders = Object.entries(target.identities)
     const skip = folders
       .filter(([, tie]) => tie.polls && this.pollers.has(tie.account) && this.pollers.get(tie.account) !== target.machine)
@@ -155,6 +190,8 @@ export class AccountPolls {
       if (at <= (told.picture.get(folder) ?? -Infinity) || (own != null && at <= Date.parse(own.updatedAt))) continue
       ;(plan.picture ??= {})[folder] = newest
       told.picture.set(folder, at)
+      told.dropped.delete(folder)
+      handed.set(folder, tie.account)
     }
     return plan
   }

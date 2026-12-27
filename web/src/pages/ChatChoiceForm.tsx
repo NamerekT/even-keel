@@ -9,8 +9,10 @@ import { formatSpan, formatStamp } from '../format.js'
 import { t } from '../i18n/index.js'
 import { AgentIcon } from '../layout/accountParts.js'
 import { spanNames } from '../layout/Limits.js'
+import { useMachineFilter } from '../layout/MachineFilter.js'
 import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
+import { withLimits } from '../machineLimits.js'
 import { Segmented } from '../stats/common.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
 import { MachineMark } from '../ui/MachineIcon.js'
@@ -74,7 +76,9 @@ export function useChatChoice(project: string, choice: ChatChoice | null, agent?
   const [byUser, setMachine] = useState<string | null>(null)
   // One picked by hand and gone from the project since gives way to the offer.
   const shownMachine = answer?.machines.some((each) => each.id === byUser) === true ? byUser : machineFirst(answer, choice?.machine)
-  const view = machinePanel(answer, shownMachine, state?.account, state?.machineSignIns)
+  const { cards } = useMachineFilter()
+  const panel = machinePanel(answer, shownMachine, state?.account, state?.machineSignIns)
+  const view = panel && { ...panel, accounts: withLimits(state, cards, shownMachine ?? undefined, panel.accounts, now) }
   const groups = view === undefined ? [] : accountGroups(chatOptions(view), now)
   const open = groups.flatMap((group) => group.entries).filter((entry) => blockOf(entry, now) === null)
   const [wanted, setAccount] = useState(choice?.account ?? '')

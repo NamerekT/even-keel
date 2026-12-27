@@ -18,10 +18,11 @@ import {
   type LimitReset,
   type ResetStage,
 } from '../../../src/limits/resets.js'
-import type { EvenKeelState } from '../../../src/state.js'
+import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { accountOf, shortAccountName } from '../accountName.js'
 import { formatMoment, formatSpan, formatStamp } from '../format.js'
 import { resetTexts } from '../i18n/reset-texts.js'
+import { placeAccount } from '../machineAccountView.js'
 import { noticeId, notDismissed } from './NoticeButtons.js'
 
 const LISTED = 5
@@ -141,10 +142,10 @@ export interface ResetHold {
  * The account a chain of the project waits for whose reset would open just that window; `null` — no such wait. A paused
  * chain is left out: it would not go on by itself.
  */
-export function resetHold(state: EvenKeelState, project: string): ResetHold | null {
+export function resetHold(state: EvenKeelState, project: string, cards: readonly MachineCard[] = [], now = new Date()): ResetHold | null {
   for (const lane of state.chain.active) {
     if (lane.project !== project || lane.paused) continue
-    const wait = waitOf(state, lane)
+    const wait = waitOf(state, lane, cards, now)
     if (wait === null) continue
     for (const entry of wait.accounts) {
       const limits = entry.limits
@@ -167,11 +168,15 @@ interface LaneWait {
   week?: string
 }
 
-function waitOf(state: EvenKeelState, lane: ActiveChain): LaneWait | null {
+function waitOf(state: EvenKeelState, lane: ActiveChain, cards: readonly MachineCard[], now: Date): LaneWait | null {
   const hold = lane.current?.limit
   if (hold !== undefined) {
     if (hold.acted !== null || hold.account === null || hold.resetsAt === null || hold.credit || hold.transient) return null
-    const entry = accountOf(state.account, hold.account)
+    // `accountId`: the folder on the lane's machine, after a slash the e-mail it ran as.
+    const folder = hold.account.split('/')[0]!
+    const entry = lane.machine && lane.machine !== state.ownMachine
+      ? placeAccount(state, cards, { account: folder, machine: lane.machine }, now)?.entry
+      : accountOf(state.account, folder)
     const model = state.sessions.find((session) => session.sessionId === lane.current!.sessionId)?.model ?? null
     return entry === undefined ? null : { accounts: [entry], until: hold.resetsAt, model }
   }

@@ -16,6 +16,7 @@ import { ProjectLinks, Said, SaidLines } from '../ui/ProjectLinks.js'
 import { BranchDriftBand } from './BranchField.js'
 import { GitFoundBand } from './GitFoundBand.js'
 import { gitFoundNotice } from './gitFound.js'
+import { useMachineFilter } from '../layout/MachineFilter.js'
 import { FixButton, NoticeFixButton } from './FixButtons.js'
 import { offProfile } from './profileOff.js'
 import { LimitResetBand, resetHoldShown } from './LimitResetBand.js'
@@ -28,6 +29,7 @@ import './projectNotices.css'
 export function ProjectNotices({ state, project, rows, settingsOpen = false }: { state: EvenKeelState; project: string; rows: string[]; settingsOpen?: boolean }) {
   const { send, failure } = useCommand()
   const [dismissing, setDismissing] = useState(false)
+  const { cards } = useMachineFilter()
   const tasks = warningTasks(state.chain.leftovers[project] ?? [], rows)
   const tone = forwardTone(state.forwards[project])
   const count = tasks.length + (tone !== null && tone !== 'error' ? 1 : 0)
@@ -56,7 +58,7 @@ export function ProjectNotices({ state, project, rows, settingsOpen = false }: {
   const found = gitFoundNotice(state, project) !== null
   const open = openToAllSources(state, project)
   const labels = templateLabels(state, project)
-  const reset = resetHoldShown(state, project)
+  const reset = resetHoldShown(state, project, cards)
   const off = offProfile(state, project)
   const shown = off !== null || reset !== null || drift !== undefined || errors.length > 0 || tone !== null || count > 0 || failure !== null || found || protectionShown(state, project) || open.length > 0 || labels.length > 0
   return (

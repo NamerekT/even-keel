@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RateLimits } from './model.js'
-import { AccountPolls, accountTie, type AccountTie, type MachineAccounts } from './polls.js'
+import { AccountPolls, accountTie, linkedTies, type AccountTie, type MachineAccounts } from './polls.js'
 
 const HUB = 'hub'
 const tie = (account: string, over: Partial<AccountTie> = {}): AccountTie => ({ account, email: `${account}@example.com`, polls: true, ...over })
@@ -170,6 +170,48 @@ describe('AccountPolls', () => {
     const { polls } = pollsOf()
     polls.plan([machine(HUB, {}), machine('m1', { token: tie('a', { polls: false }) })])
     expect(polls.poller('a')).toBeUndefined()
+  })
+})
+
+describe('a link by hand counts as the account (BTN-2584)', () => {
+  const unnamed = machine(HUB, {})
+  const full = machine('m1', { work: tie('a') })
+  const links = (of: Record<string, Record<string, string>>) => (id: string) => of[id] ?? {}
+
+  it('gives a folder that names no account the one of the folder it is linked to, never as a poller', () => {
+    const tied = linkedTies([machine(HUB, { global: tie('a') }), machine('m1', {})], HUB, links({ m1: { global: 'token' } }))
+    expect(tied[1]!.identities).toEqual({ token: { account: 'a', email: 'a@example.com', polls: false } })
+  })
+
+  it("works the other way round: a hub token or signed-out folder takes the machine's", () => {
+    const tied = linkedTies([unnamed, full], HUB, links({ m1: { token: 'work' } }))
+    expect(tied[0]!.identities).toEqual({ token: { account: 'a', email: 'a@example.com', polls: false } })
+  })
+
+  it('passes the account a machine gave the hub folder on to another machine linked to it', () => {
+    const tied = linkedTies([unnamed, full, machine('m2', {})], HUB, links({ m1: { token: 'work' }, m2: { token: 'key' } }))
+    expect(tied[2]!.identities.key?.account).toBe('a')
+  })
+
+  it('leaves an account a folder names itself', () => {
+    const tied = linkedTies([machine(HUB, { global: tie('a') }), machine('m1', { token: tie('b', { polls: false }) })], HUB, links({ m1: { global: 'token' } }))
+    expect(tied[1]!.identities.token?.account).toBe('b')
+    expect(tied[0]!.identities.global?.account).toBe('a')
+  })
+
+  it('takes back the limits it handed to a folder once its account goes, again after a new connection', () => {
+    const { polls } = pollsOf()
+    const told = limits('2026-11-16T10:00:00.000Z')
+    const hub = machine(HUB, { global: tie('a') }, { limits: { global: told } })
+    const linked = machine('m1', { token: tie('a', { polls: false }) })
+    const unlinked = machine('m1', {})
+    expect(polls.plan([hub, linked]).get('m1')).toEqual({ skip: [], picture: { token: told } })
+    expect(polls.plan([hub, unlinked]).get('m1')).toEqual({ drop: ['token'] })
+    expect(polls.plan([hub, unlinked]).get('m1')).toBeUndefined()
+    polls.connected('m1')
+    expect(polls.plan([hub, unlinked]).get('m1')).toEqual({ skip: [], drop: ['token'] })
+    // Linked again, the same limits are handed anew.
+    expect(polls.plan([hub, linked]).get('m1')).toEqual({ picture: { token: told } })
   })
 })
 

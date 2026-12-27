@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import type { ContextScale, EvenKeelState, SessionRecord, SessionView } from '../../../src/state.js'
-import { accountOf, folderAccount, type FolderPlace } from '../accountName.js'
+import { accountOf, type FolderPlace } from '../accountName.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { AccountCard } from '../layout/AccountLevels.js'
 import '../layout/accountLevels.css'
+import { useMachineFilter } from '../layout/MachineFilter.js'
 import { useNow, useSharedNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
+import { placeAccount } from '../machineAccountView.js'
 import { AccountTag } from '../ui/AccountTag.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { BottomSheet } from '../ui/BottomSheet.js'
@@ -230,14 +232,16 @@ function ContextFill({ ring, handoff }: { ring: RingFacts; handoff: HandoffAsk |
 /** The session's account with its limits as the service last read them: no read of its own (`/usage` is rationed). */
 function AccountPart({ facts, className }: { facts: StatusFacts; className: string }) {
   const { state } = useLive()
+  const { cards } = useMachineFilter()
   const view = state?.account
-  const entry = facts.folder !== undefined ? folderAccount(state, facts.folder).entry
-    : facts.account === null ? undefined : accountOf(view, facts.account, facts.agent)
-  if (view === undefined || entry === undefined) return null
+  const named = facts.folder !== undefined || facts.account === null ? undefined : accountOf(view, facts.account, facts.agent)
+  const shown = state != null && facts.folder !== undefined ? placeAccount(state, cards, facts.folder)
+    : view === undefined || named === undefined ? undefined : { view, entry: named }
+  if (shown === undefined) return null
   return (
     <section className={className}>
       <SectionLabel>{t.session.chat.head.account}</SectionLabel>
-      <AccountNow account={view} entry={entry} />
+      <AccountNow account={shown.view} entry={shown.entry} />
     </section>
   )
 }

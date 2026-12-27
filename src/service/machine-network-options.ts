@@ -2,6 +2,7 @@ import { basename, posix, win32 } from 'node:path'
 import type { HubLongToken } from '../account/longToken.js'
 import type { LaunchEntry } from '../chain/model.js'
 import type { TokenAccountOf } from '../account/model.js'
+import type { AccountTie } from '../limits/polls.js'
 import type { HubCertificate } from '../link/cert.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import type { HubStore, MachineRecord } from '../link/hub-store.js'
@@ -114,6 +115,8 @@ export interface MachineNetworkOptions {
   hubAccount?: (key: string) => TokenAccountOf | undefined
   /** The long token of a hub's Claude folder with whom it was said to be of; `undefined` — the folder runs on none (BTN-1501). */
   hubLongToken?: (key: string) => HubLongToken | undefined
+  /** The accounts of the machine's folders with the links by hand counted (`linkedTies`); absent — what the machine told. */
+  identities?: (machine: string) => Record<string, AccountTie> | undefined
   /** Whether a machine on the link polls the claude.ai account; absent — the sign-ins carry no `sessionsOnly` (BTN-1266). */
   polled?: (account: string) => boolean
   /** The account's long-token windows differ from its full sign-in's poll; absent — no `limitsDiffer` (BTN-1267). */

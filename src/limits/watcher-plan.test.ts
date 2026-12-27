@@ -87,6 +87,13 @@ describe('LimitsWatcher and the hub plan (BTN-991)', () => {
     expect(watcher.limits('work')?.fiveHour?.usedPercentage).toBe(70)
   })
 
+  it('drops the limits the hub handed over once the folder is no longer theirs (BTN-2584)', async () => {
+    const { watcher } = watcherOf()
+    watcher.plan({ picture: { work: limits(new Date().toISOString(), 40) } })
+    watcher.plan({ drop: ['work', 'gone'] })
+    expect(watcher.limits('work')).toBeNull()
+  })
+
   it('lets a chain go on with fresh limits the hub handed over before its own first poll', () => {
     const { watcher } = watcherOf()
     watcher.plan({ picture: { work: limits(new Date().toISOString(), 40) } })

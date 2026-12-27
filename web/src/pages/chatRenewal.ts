@@ -40,23 +40,30 @@ export function chatRenewal(chat: ChatCard, session: SessionView | undefined, en
 
 /**
  * The choice the window offers first: the project's last one; at a limit the next account with room — the last choice
- * when it is another open account, else an open one of the chat's agent, else any open one. The model and the effort
- * stay only on an account of the same agent as where they come from. The machine is the chat's, never the last
- * choice's (BTN-1711): the user moves it to another by hand.
+ * when it is another open account, else an open one of the chat's agent, else any open one. Another folder of the
+ * chat's own account (`same`) is no other account: its window is the same. The model and the effort stay only on an
+ * account of the same agent as where they come from. The machine is the chat's, never the last choice's (BTN-1711):
+ * the user moves it to another by hand.
  */
-export function renewalChoice(chat: ChatCard, renewal: ChatRenewal, last: ChatChoice | null, accounts: AccountEntry[]): ChatChoice {
-  const { machine: _last, ...choice } = accountChoice(chat, renewal, last, accounts)
+export function renewalChoice(chat: ChatCard, renewal: ChatRenewal, last: ChatChoice | null, accounts: AccountEntry[], same: SameAccount = sameKey): ChatChoice {
+  const { machine: _last, ...choice } = accountChoice(chat, renewal, last, accounts, same)
   return chat.machine === undefined ? choice : { ...choice, machine: chat.machine }
 }
 
-function accountChoice(chat: ChatCard, renewal: ChatRenewal, last: ChatChoice | null, accounts: AccountEntry[]): ChatChoice {
+type SameAccount = (a: AccountEntry, b: AccountEntry) => boolean
+
+const sameKey: SameAccount = (a, b) => a.key === b.key
+
+function accountChoice(chat: ChatCard, renewal: ChatRenewal, last: ChatChoice | null, accounts: AccountEntry[], same: SameAccount): ChatChoice {
   const open = accounts.filter(accountOpen)
   const of = (key: string | undefined) => accounts.find((entry) => entry.key === key)
   const fromChat: ChatChoice = { account: chat.account, model: chat.model, effort: chat.effort }
   const base = last ?? fromChat
   if (renewal.kind === 'cold') return of(base.account) === undefined ? fromChat : base
-  const lastOpen = open.find((entry) => entry.key === last?.account && entry.key !== chat.account)
-  const picked = lastOpen ?? open.find((entry) => entry.agent === chat.agent && entry.key !== chat.account) ?? open.find((entry) => entry.key !== chat.account)
+  const own = of(chat.account)
+  const other = open.filter((entry) => (own === undefined ? entry.key !== chat.account : !same(entry, own)))
+  const lastOpen = other.find((entry) => entry.key === last?.account)
+  const picked = lastOpen ?? other.find((entry) => entry.agent === chat.agent) ?? other[0]
   if (picked === undefined) return fromChat
   const source = lastOpen !== undefined ? base : fromChat
   return of(source.account)?.agent === picked.agent ? { ...source, account: picked.key } : { account: picked.key, model: null, effort: source.effort }

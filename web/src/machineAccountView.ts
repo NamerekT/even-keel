@@ -2,8 +2,9 @@ import type { AccountEntry, AccountView } from '../../src/account/model.js'
 import type { AccountLevel } from '../../src/account/header-levels.js'
 import { levelsOn } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
-import { BLANK_ENTRY, hubFoldersOf, machineEntry } from './accountName.js'
+import { BLANK_ENTRY, folderAccount, hubFoldersOf, machineEntry, type FolderPlace } from './accountName.js'
 import { hubGapsOn } from './machineAdd.js'
+import { folderLimits } from './machineLimits.js'
 import { folderWay, type FolderWay } from './machineSignIn.js'
 import { launchSettings } from './pages/launchChoice.js'
 
@@ -69,9 +70,10 @@ const keyOf = (account: Pick<MachineCardAccount, 'agent' | 'key'>): string => `$
 /**
  * The view a machine elsewhere's header and accounts page show in the hub's blocks: an account of the machine takes
  * the name and plan of the hub's folder it stands for (`hubFoldersOf`), one name for the hub and every machine
- * (BTN-1584); one the hub lacks its own name there (`machineEntry`, the chat's too). The limits are the machine's own.
+ * (BTN-1584); one the hub lacks its own name there (`machineEntry`, the chat's too). The limits are the machine's own,
+ * those of the same account among `cards` and the hub's where it sent none (`folderLimits`).
  */
-export function machineAccountView(hub: AccountView, card: MachineCard, signIn: MachineSignIn | undefined): MachineAccounts {
+export function machineAccountView(hub: AccountView, card: MachineCard, signIn: MachineSignIn | undefined, cards: readonly MachineCard[] = [], now = new Date()): MachineAccounts {
   const away = new Map<string, MachineAway>()
   const here = new Map<string, string>()
   const folders = new Map<string, string>()
@@ -102,7 +104,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     return {
       ...machineEntry(account, match),
       ...(account.worksIn !== undefined && { worksIn: account.worksIn }),
-      limits: account.signedIn ? account.limits : null,
+      limits: folderLimits(hub, cards, card.id, account, now),
       sessions: account.sessions ?? [],
       projects: account.projects ?? [],
       ...(account.transport !== undefined && { transport: account.transport }),
@@ -147,6 +149,49 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     linked,
     outgrown,
   }
+}
+
+/**
+ * The account of a folder on its machine as a card of it shows it (BTN-2584), with the view it is drawn in: elsewhere,
+ * the hub's folder it stands for with the limits there, else the machine's own row; before the machine's card is read,
+ * and on the hub, the hub's folder as it is. `undefined` — nothing is known of the account.
+ */
+export function placeAccount(state: Pick<EvenKeelState, 'account' | 'machineSignIns' | 'ownMachine'>, cards: readonly MachineCard[], place: FolderPlace, now = new Date()): { view: AccountView; entry: AccountEntry } | undefined {
+  const hub = state.account
+  const card = place.machine === undefined || place.machine === state.ownMachine ? undefined : cards.find((each) => each.id === place.machine)
+  const folder = card?.accounts.find((each) => each.key === place.account)
+  if (card === undefined || folder === undefined) {
+    const entry = folderAccount(state, place).entry
+    return entry === undefined ? undefined : { view: hub, entry }
+  }
+  const rows = machineAccountView(hub, card, state.machineSignIns?.find((each) => each.machine === card.id), cards, now)
+  const there = rows.view.accounts.find((each) => each.key === keyOf(folder))!
+  const match = hub.accounts.find((each) => each.key === rows.hubFolders.get(there.key))
+  if (match === undefined) return { view: rows.view, entry: there }
+  const { limitsOutdated: _hubOnly, ...named } = match
+  return { view: hub, entry: { ...named, limits: there.limits, usage: BLANK_ENTRY.usage, needsLogin: !folder.signedIn } }
+}
+
+/**
+ * The account the header's chip names on project `project`'s page, with no project the Even Keel one: the hub's, in a
+ * machine elsewhere's view (`picked`) the one that machine launches on.
+ */
+export function headerAccount(
+  state: Pick<EvenKeelState, 'account' | 'machineSignIns' | 'config' | 'runLevels'>,
+  cards: readonly MachineCard[],
+  picked: MachineCard | null,
+  project: string | undefined,
+  now = new Date(),
+): AccountEntry | undefined {
+  const hub = state.account
+  if (picked === null || picked.own) {
+    const key = (project === undefined ? undefined : hub.headerLevels?.[project]?.[0]?.account) ?? hub.active
+    return hub.accounts.find((entry) => entry.key === key)
+  }
+  const rows = machineAccountView(hub, picked, state.machineSignIns?.find((each) => each.machine === picked.id), cards, now)
+  const levels = machineLevels(project === undefined ? [{ account: hub.active, source: 'shared' }] : launchLevelsOn(state, picked.id, project), rows)
+  const key = levels[0]?.account ?? rows.view.active
+  return rows.view.accounts.find((entry) => entry.key === key)
 }
 
 /**
