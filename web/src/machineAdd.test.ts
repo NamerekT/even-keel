@@ -216,6 +216,22 @@ describe('where "Add account" signs in (BTN-1308)', () => {
     expect(sharedTokens(accounts, on, NOW)[0]).toEqual({ from: 'token', who: 'Work token' })
     expect(sharedTokens([entry()], on, NOW)).toEqual([])
   })
+
+  it('narrows a long token to the hub account the sign-in is for, whichever folder of its e-mail holds it (BTN-2560)', () => {
+    const NOW = Date.parse('2026-11-23T10:00:00.000Z')
+    const signedIn = (email: string | null) => ({ loggedIn: true, authMethod: 'claude.ai', email, orgName: null, subscriptionType: 'pro' })
+    const jane = entry({ key: 'jane', status: signedIn('jane.roe@example.com') })
+    const accounts = [
+      entry(),
+      jane,
+      entry({ key: 'by-link', status: signedIn(null), longToken: { until: null, sameAs: 'john.doe@example.com' } }),
+      entry({ key: 'by-email', status: signedIn('john.doe@example.com'), longToken: { until: null } }),
+      entry({ key: 'other', status: signedIn('jane.roe@example.com'), longToken: { until: null } }),
+    ]
+    expect(tokenAccounts(accounts, machine(), 'john.doe@example.com')).toEqual([{ account: 'john.doe@example.com', who: 'john.doe@example.com' }])
+    expect(sharedTokens(accounts, machine(), NOW, 'john.doe@example.com').map((each) => each.from)).toEqual(['by-link', 'by-email'])
+    expect(tokenAccounts(accounts, machine(), 'jane').map((each) => each.account)).toEqual(['jane'])
+  })
 })
 
 describe('the machines asking to join a tab shows (BTN-1620)', () => {

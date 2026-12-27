@@ -441,13 +441,15 @@ export function launchBlock(view: AccountView, key = view.active): Notice | unde
   if (active === undefined) return key === view.active ? notice('account.activeGone', { key }) : notice('account.homeGone', { key })
   if (copilotFree(active)) return copilotFreeRefused()
   if (view.login !== null && view.login.target === key && view.login.error === null) return notice('account.signingIn', {})
-  if (active.status?.loggedIn === false) return notice('account.signedOut', { account: active.name ?? active.lastEmail ?? active.key })
+  // The agent and the folder let the page open this very sign-in (BTN-2560).
+  const folder = { agent: active.agent, folder: active.key }
+  if (active.status?.loggedIn === false) return notice('account.signedOut', { account: active.name ?? active.lastEmail ?? active.key, ...folder })
   if (active.planLapsed !== undefined) return notice('account.planLapsed', { account: active.status?.email ?? active.name ?? active.key })
   if (active.needsLogin) {
     const account = active.status?.email ?? active.key
     // An API folder has no login to renew: its key was refused and a new one is the fix.
     if (active.apiKey) return notice(active.keyReplaceable === true ? 'account.keyRejected' : 'account.keyRejectedOutside', { account })
-    return notice('account.loginExpired', { account })
+    return notice('account.loginExpired', { account, ...folder })
   }
   return freeHeld(view.accounts, key)
 }

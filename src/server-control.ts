@@ -137,7 +137,7 @@ export interface AccountControl {
   readApiKey(account: string): Promise<string>
   /** An OpenRouter account's management key for its balance, checked first; null removes it (BTN-868). */
   setManagementKey(account: string, key: string | null): Promise<void>
-  renew(account: string): Done
+  renew(account: string, method?: string): Done
   switchTo(account: string): Done
   switchApp(app: string, account: string): Promise<void>
   remove(account: string): Promise<void>

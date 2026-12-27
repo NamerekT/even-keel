@@ -215,6 +215,7 @@ export const en: Messages = {
     machines: 'Open Settings → Machines',
     accounts: 'Open Accounts',
     addOn: 'Add account',
+    signInAccount: 'Sign in',
     moves: 'Open the statuses on actions',
     milestoneOrder: 'Open the milestone order',
     guide: 'How to fix it',

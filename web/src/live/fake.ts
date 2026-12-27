@@ -408,7 +408,22 @@ export function createFakeSource(search: string): LiveSource {
     current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
   }
   if (params.get('chain') === 'accountAbsent' && active) {
-    const error = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'machine-1', name: 'Example laptop' })
+    const agent = params.get('agent') ?? 'claude'
+    const error = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'machine-1', name: 'Example laptop', agent })
+    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
+  }
+  // Signed out on the laptop, the folder of `&folder=` (`?machines=folders` has one of each way), or on the hub with `&on=hub` (BTN-2560).
+  if (params.get('chain') === 'signedOut' && active) {
+    const agent = params.get('agent') ?? 'claude'
+    const hub = current.state!.account.accounts.find((entry) => entry.agent === agent)
+    // Signed out there too and no session of it mid-turn, so that nothing holds the sign-in.
+    if (params.get('on') === 'hub' && hub !== undefined) {
+      hub.needsLogin = true
+      current.state!.account.loginBlock = null
+    }
+    const error = params.get('on') === 'hub'
+      ? notice('account.loginExpired', { account: hub?.status?.email ?? 'john.doe@example.com', agent, folder: hub?.key ?? 'global' })
+      : notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-1', name: 'Example laptop', agent, folder: params.get('folder') ?? 'john.doe@example.com' })
     current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
   }
   withTrustPause(current.state, params, asService)

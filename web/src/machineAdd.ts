@@ -2,6 +2,7 @@ import type { AccountEntry } from '../../src/account/model.js'
 import type { EvenKeelState, MachineAbout, MachineRequest, MachineSignIn, MachineView } from '../../src/state.js'
 import type { JoinRequest } from '../../src/jobs/model.js'
 import { matchPath } from 'react-router'
+import { sameEmail } from '../../src/account/same-account.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { HUB_PLACE, WAYS, type Way } from './accountAdd.js'
 import { accountName } from './accountName.js'
@@ -205,23 +206,35 @@ export function defaultPlace(pathname: string, search: string, machines: Machine
 }
 
 /**
- * The hub's Claude subscriptions a long token on the machine can be of (BTN-1308): the machine ties its token folder
- * to a hub folder's claude.ai account, so only those not signed in there yet.
+ * Whether the hub folder `key` holds the claude.ai account of the folder `of`: itself, a long token said to be of it, or
+ * the same e-mail. Without `of`, any folder.
  */
-export function tokenAccounts(accounts: AccountEntry[], machine: MachineSignIn): Array<{ account: string; who: string }> {
+function ofAccount(accounts: AccountEntry[], key: string, of: string | undefined): boolean {
+  if (of === undefined || key === of) return true
+  const entry = accounts.find((each) => each.key === key)
+  const email = accounts.find((each) => each.key === of)?.status?.email ?? null
+  return entry?.longToken?.sameAs === of || sameEmail(entry?.status?.email ?? null, email)
+}
+
+/**
+ * The hub's Claude subscriptions a long token on the machine can be of (BTN-1308): the machine ties its token folder
+ * to a hub folder's claude.ai account, so only those not signed in there yet; `of` — the hub account a sign-in is
+ * already for (BTN-2560).
+ */
+export function tokenAccounts(accounts: AccountEntry[], machine: MachineSignIn, of?: string): Array<{ account: string; who: string }> {
   return machineAccounts(accounts, machine).flatMap(({ entry, gap }) =>
-    entry.agent !== CLAUDE || gap === null ? [] : [{ account: entry.key, who: entry.status?.email ?? entry.key }])
+    entry.agent !== CLAUDE || gap === null || !ofAccount(accounts, entry.key, of) ? [] : [{ account: entry.key, who: entry.status?.email ?? entry.key }])
 }
 
 /**
  * The hub's Claude folders on a long token a machine can be signed in on as well, without pasting it (BTN-1501): not
  * refused, not past its last day, and not on the machine yet — `machines/sharedToken` names its folder there after the
- * hub's.
+ * hub's. `of` — as in `tokenAccounts`.
  */
-export function sharedTokens(accounts: AccountEntry[], machine: MachineSignIn, now: number): Array<{ from: string; who: string }> {
+export function sharedTokens(accounts: AccountEntry[], machine: MachineSignIn, now: number, of?: string): Array<{ from: string; who: string }> {
   return accounts.flatMap((entry) => {
     const token = entry.longToken
-    if (entry.agent !== CLAUDE || token === undefined || token.refusedAt !== undefined) return []
+    if (entry.agent !== CLAUDE || token === undefined || token.refusedAt !== undefined || !ofAccount(accounts, entry.key, of)) return []
     if (token.until !== null && Date.parse(token.until) <= now) return []
     if (machine.accounts.some((each) => each.key === entry.key && each.agent === CLAUDE && each.longToken === true)) return []
     return [{ from: entry.key, who: accountName(entry, accounts) }]

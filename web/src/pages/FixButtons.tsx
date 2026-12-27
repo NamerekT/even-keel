@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router'
 import { withAdd, withPlace } from '../accountAdd.js'
+import { signPlan, withSignIn } from '../accountSignIn.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -40,6 +41,7 @@ export function FixButton({ project, fix, className = 'button button--small noti
   if (fix.to === 'guide') return <a className={className} href={fix.href} target="_blank" rel="noreferrer">{t.fix.guide}</a>
   if (fix.to === 'resume') return project === null ? null : <ResumeButton project={project} className={className} />
   if (fix.to === 'addOn') return <AddOnButton machine={fix.machine} className={className} />
+  if (fix.to === 'signIn') return <SignInButton fix={fix} className={className} />
   if (fix.to === 'gitOn') return project === null ? null : <GitOnButton state={state} project={project} className={className} />
   if (fix.to === 'takeOver') {
     return project === null ? null : <TakeOverButton project={project} owner={fix.owner} name={fix.name} machine={fix.machine} resume={fix.machine === undefined} className={className} />
@@ -78,6 +80,29 @@ export function AddOnButton({ machine, className, label = t.fix.addOn, disabled 
   )
 }
 
+/**
+ * Opens the sign-in of the account the notice names (BTN-2560), a way that needs no answer started at once. What that
+ * window can not do goes where it went before: "Add account" for a machine elsewhere, else the accounts page.
+ */
+function SignInButton({ fix, className }: { fix: Extract<NoticeFix, { to: 'signIn' }>; className: string }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { state } = useLive()
+  const { to: _to, ...target } = fix
+  if (state === null || signPlan(state, target) === null) {
+    return target.machine !== undefined && target.machine !== state?.ownMachine
+      ? <AddOnButton machine={target.machine} className={className} />
+      : <button type="button" className={className} onClick={() => void navigate('/accounts')}>{t.fix.accounts}</button>
+  }
+  return (
+    <button type="button" className={className} onClick={() => void navigate(
+      { pathname: location.pathname, search: withSignIn(location.search, target), hash: location.hash }, { state: { adding: 1, start: true } },
+    )}>
+      {t.fix.signInAccount}
+    </button>
+  )
+}
+
 /** Resumes a chain paused on what is fixed outside the page: its next launch is the check that it is fixed. */
 function ResumeButton({ project, className }: { project: string; className: string }) {
   const { send, sending } = useCommand()
@@ -106,7 +131,7 @@ export function useFix() {
   const location = useLocation()
   const navigate = useNavigate()
   const { state } = useLive()
-  return function go(fix: Exclude<NoticeFix, { to: 'resume' | 'enableProfile' | 'stopChains' | 'gitOn' | 'identity' | 'takeOver' | 'guide' }>, project: string | null): void {
+  return function go(fix: Exclude<NoticeFix, { to: 'resume' | 'enableProfile' | 'stopChains' | 'gitOn' | 'identity' | 'takeOver' | 'guide' | 'signIn' }>, project: string | null): void {
     if (fix.to === 'launch') {
       const owner = project ?? taskProject(state, fix.task)
       const place = state === null ? 'project' : launchPlace(state, projectOfPath(state, owner).project, fix.task)

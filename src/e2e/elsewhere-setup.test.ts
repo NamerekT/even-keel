@@ -274,7 +274,7 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
   /** The machine's launch block of the task, once the machine has told it the hub. */
   const blockThere = (machine: string, task: string) => run.service.machineLink.network.port(machine)?.launchBlock(PROJECT_ID, task)
 
-  it("refuses the start on the machine's folder of the same name signed in to another account, naming the account absent there (BTN-1311, BTN-1986)", async () => {
+  it("starts paused on the machine's folder of the same name signed in to another account, naming the account absent there (BTN-1311, BTN-1986, BTN-2560)", async () => {
     run.board.add('ABC-1')
     run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
     // Only the machine's folder is signed in to another claude.ai account: the hub's of the same name is `script@example.com`.
@@ -284,7 +284,9 @@ describe('a machine elsewhere set up for a project', { timeout: scaled(180_000) 
     })
     await run.until(() => blockThere(machine, 'ABC-1') !== undefined, 'the machine tells its block of ABC-1')
     // The hub has the account, but the task goes only to the machine: the start names the machine, not the hub.
-    expect(await run.refused('chain/start', { project: PROJECT_ID })).toMatchObject({ code: 'machines.accountAbsent', params: { machine, name: 'Elsewhere' } })
+    await run.startChain(PROJECT_ID)
+    expect(run.service.dispatcher.state.active.find((each) => each.project === PROJECT_ID))
+      .toMatchObject({ paused: true, error: { code: 'machines.accountAbsent', params: { machine, name: 'Elsewhere' } } })
     expect(run.agent.calls.filter((call) => call.kind === 'launch')).toEqual([])
   })
 

@@ -223,6 +223,7 @@ export const ru = {
     machines: 'Открыть Настройки → Машины',
     accounts: 'Открыть Аккаунты',
     addOn: 'Добавить аккаунт',
+    signInAccount: 'Войти',
     moves: 'Открыть статусы при действиях',
     milestoneOrder: 'Открыть порядок вех',
     guide: 'Как исправить',

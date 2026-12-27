@@ -1,7 +1,7 @@
 import { StringDecoder } from 'node:string_decoder'
 import type { AccountAgent, AccountWatcherOptions, Known, Running } from './watcher-options.js'
 import { TerminalScreen } from '../terminal-screen.js'
-import { NO_SIGN_IN, SIGN_INS } from '../agent/providers.js'
+import { NO_SIGN_IN, openCodeWayOf, SIGN_INS } from '../agent/providers.js'
 import { fail, notice, NoticeError, noticeOf, sameNotice, type Notice } from '../notice/notice.js'
 import { appSwitchProblem, type AppId } from './apps.js'
 import { assertApiKey, keyProvider, type AccountHome } from './homes.js'
@@ -652,7 +652,8 @@ export class AccountWatcher {
     return changed
   }
 
-  renew(key: string): void {
+  /** `method` — the way of an agent with several (`SIGN_INS`); unsaid, the one the folder's own sign-in tells. */
+  renew(key: string, method?: string): void {
     this.requireIdle()
     const home = this.options.homes.find(key)
     if (home === undefined) throw fail('account.unknown', { key })
@@ -662,7 +663,9 @@ export class AccountWatcher {
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
     const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
     const own = identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) }
-    this.begin(home, false, undefined, own, this.options.homes.renewal(home, this.options.now()))
+    // `??`: an unsaid method comes over the link as null.
+    const way = method ?? (home.agent === OPENCODE ? openCodeWayOf(status) : undefined)
+    this.begin(home, false, way, own, this.options.homes.renewal(home, this.options.now()))
   }
 
   switchTo(key: string): void {

@@ -228,6 +228,17 @@ describe("a machine's account as the hub names it, for its sign-ins (machineAcco
   const flags = (list: Entry[], flag: keyof MachineAccount, polls?: PollsOf) =>
     Object.fromEntries(list.map((entry) => [entry.key, machineAccountOf(entry, polls)[flag] === true]))
 
+  it('tells the way an OpenCode folder signed in by, so its sign-in again starts at once (BTN-2560)', () => {
+    const folder = (agent: string, subscriptionType: string | null, authMethod = 'oauth') =>
+      ({ key: 'k', agent, status: { loggedIn: true, authMethod, email: null, subscriptionType }, needsLogin: false, name: null })
+    const way = (entry: object) => machineAccountOf(entry as unknown as Entry).method
+    expect(way(folder('opencode', 'openai'))).toBe('chatgpt')
+    expect(way(folder('opencode', 'github-copilot'))).toBe('copilot')
+    expect(way(folder('opencode', 'openai, github-copilot'))).toBeUndefined()
+    expect(way(folder('opencode', 'openai', 'api_key'))).toBeUndefined()
+    expect(way(folder('codex', 'plus', 'chatgpt'))).toBeUndefined()
+  })
+
   it('marks a long-token folder whose account no machine polls: its limits come only from its sessions (BTN-1266)', () => {
     const token = (key: string, longToken: object) => ({ key, agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, longToken })
     const list = entries([token('polled', {}), token('alone', {}), token('unknown', {}), token('beside', { sameAs: 'main' }), ...panel.accounts])

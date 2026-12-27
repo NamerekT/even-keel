@@ -300,7 +300,7 @@ export const COMMANDS: Record<string, Command> = {
   'account/azure': ({ account }) => account.readAzure(),
   'account/key': ({ account }, body) => account.replaceApiKey(accountOf(body), textOf(body.key, 'key')),
   'account/management-key': ({ account }, body) => account.setManagementKey(accountOf(body), body.key === null ? null : textOf(body.key, 'key')),
-  'account/renew': ({ account }, body) => account.renew(accountOf(body)),
+  'account/renew': ({ account }, body) => account.renew(accountOf(body), body.method === undefined ? undefined : textOf(body.method, 'method')),
   'account/switch': ({ account }, body) => account.switchTo(accountOf(body)),
   'account/app': ({ account }, body) => account.switchApp(appOf(body), accountOf(body)),
   'account/remove': ({ account }, body) => account.remove(accountOf(body)),

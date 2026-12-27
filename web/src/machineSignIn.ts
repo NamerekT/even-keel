@@ -219,7 +219,7 @@ export function machineSend(machine: string, send: Send): Send {
   return (name, body = {}) => {
     if (name === 'account/code') return send('machines/code', { machine, code: body.code })
     if (name === 'account/cancel') return send('machines/cancel', { machine })
-    if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }) })
+    if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }), ...(body.method !== undefined && { method: body.method }) })
     if (name === 'account/add') return send('machines/login', { machine, ...body })
     return send(name, body)
   }

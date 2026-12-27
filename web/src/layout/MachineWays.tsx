@@ -19,11 +19,18 @@ interface Props {
   busy: boolean
   /** The sign-in's refusal, sent by the window. */
   failure: string | null
-  back: () => void
+  /** Absent — the first step of its window. */
+  back?: () => void
   /** A sign-in through the machine's CLI, or a folder placed at once (`machines/login` with the way's method). */
   onSign: (method: string | undefined) => void
   /** The machine took a key or a long token: the account is there. */
   onAdded: () => void
+  /** The ways offered; absent — every one of the provider. */
+  ways?: readonly Way[]
+  /** The machine's folder signed in again (BTN-2560): a key goes into it. */
+  folder?: string
+  /** The hub account the sign-in is already for (`MachineClaudeSign`). */
+  of?: string
 }
 
 /**
@@ -31,13 +38,13 @@ interface Props {
  * one that cannot work there greyed with why (`machineWayAct`), and under them the picked way's own step — Claude's
  * full sign-in or long token, the machine's key form, or the sign-in's one action.
  */
-export function MachineWays({ machine, provider, accounts, busy, failure, back, onSign, onAdded }: Props) {
-  const [way, setWay] = useState<Way>(() => firstMachineWay(provider))
+export function MachineWays({ machine, provider, accounts, busy, failure, back, onSign, onAdded, ways, folder, of }: Props) {
+  const [way, setWay] = useState<Way>(() => ways?.[0] ?? firstMachineWay(provider))
   const act = machineWayAct(provider, way)
   const text = wayText(provider, way)
   const help = [act.act === 'key' ? '' : text.next, text.rule].filter((line) => line !== '').join(' ')
   const off = (each: Way): string | null => (machineWayAct(provider, each).act === 'off' ? t.addAccount.place.offCloud(machine.name) : null)
-  const cards = (shown: string) => <WayCards provider={provider} ways={WAYS[provider]} picked={way} onPick={setWay} help={shown} off={off} />
+  const cards = (shown: string) => <WayCards provider={provider} ways={ways ?? WAYS[provider]} picked={way} onPick={setWay} help={shown} off={off} />
 
   // Another way's step is another form: the picked card is focused again where the old one took the focus away.
   const shown = useRef(way.id)
@@ -50,7 +57,7 @@ export function MachineWays({ machine, provider, accounts, busy, failure, back, 
   }, [way.id])
 
   if (act.act === 'claude') {
-    return <MachineClaudeSign head={cards('')} machine={machine} accounts={accounts} busy={busy} failure={failure} back={back} onFull={() => onSign(undefined)} onAdded={onAdded} />
+    return <MachineClaudeSign head={cards('')} machine={machine} accounts={accounts} busy={busy} failure={failure} {...(back !== undefined && { back })} {...(of !== undefined && { of })} onFull={() => onSign(undefined)} onAdded={onAdded} />
   }
   if (act.act === 'key') {
     return (
@@ -65,15 +72,16 @@ export function MachineWays({ machine, provider, accounts, busy, failure, back, 
         action={text.action}
         busy={busy}
         onAdded={onAdded}
-        back={back}
+        {...(back !== undefined && { back })}
+        {...(folder !== undefined && { folder })}
       />
     )
   }
-  return <SignStep cards={cards(help)} action={text.action} busy={busy} failure={failure} back={back} onSign={() => act.act === 'sign' && onSign(act.method)} />
+  return <SignStep cards={cards(help)} action={text.action} busy={busy} failure={failure} {...(back !== undefined && { back })} onSign={() => act.act === 'sign' && onSign(act.method)} />
 }
 
 /** A way with no field: a sign-in through the machine's CLI or a folder placed at once, by its one action. */
-function SignStep({ cards, action, busy, failure, back, onSign }: { cards: ReactNode; action: string; busy: boolean; failure: string | null; back: () => void; onSign: () => void }) {
+function SignStep({ cards, action, busy, failure, back, onSign }: { cards: ReactNode; action: string; busy: boolean; failure: string | null; back?: () => void; onSign: () => void }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!busy) onSign()
@@ -89,9 +97,11 @@ function SignStep({ cards, action, busy, failure, back, onSign }: { cards: React
       <div className="add-package__body">{cards}</div>
       <DialogFailure>{failure}</DialogFailure>
       <footer className="add-package__foot">
-        <button type="button" className="button machine-ways__back" disabled={busy} onClick={back}>
-          ← {t.account.back}
-        </button>
+        {back !== undefined && (
+          <button type="button" className="button machine-ways__back" disabled={busy} onClick={back}>
+            ← {t.account.back}
+          </button>
+        )}
         <span className="add-package__spacer" />
         <button type="submit" className="button button--primary" disabled={busy}>
           {action}

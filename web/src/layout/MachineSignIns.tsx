@@ -82,10 +82,11 @@ export function SessionsOnly({ email, send, sending }: { email: string | null; s
 /**
  * A sign-in under way on a machine elsewhere, over whatever page is open, as `LoginDialog` is for the hub's own: the
  * link opens in the person's browser, the code goes back through the hub to the machine's CLI. Closing cancels it there.
+ * `except` — the machine whose sign-in another window shows.
  */
-export function MachineLoginDialog() {
+export function MachineLoginDialog({ except }: { except?: string }) {
   const { state } = useLive()
-  const machine = machineLogin(state?.machineSignIns)
+  const machine = machineLogin(state?.machineSignIns?.filter((each) => each.machine !== except))
   if (state === null || machine?.login == null) return null
   return <MachineLogin state={state} machine={machine} login={machine.login} />
 }

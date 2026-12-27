@@ -276,4 +276,7 @@ export const addAccount = {
     fresh: 'Новый токен',
     signIn: 'Войти',
   },
+  inWindow: {
+    title: (agent: string, account: string, machine: string | null) => `Вход в ${agent} под ${account}${machine === null ? '' : ` на машине ${machine}`}`,
+  },
 }

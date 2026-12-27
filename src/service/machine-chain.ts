@@ -254,7 +254,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const mismatch = mismatchNotice(choice, task || projectLabel(ctx.configStore.current, project), mismatchedAccount(ctx, choice))
       if (mismatch !== undefined) return mismatch
       // The hub's chain names the machine (`blocked` in `src/service/chain.ts`): only it knows the name the person gave it.
-      if (choice.absent !== undefined) return notice('machines.accountAbsent', { account: ctx.brief.accountOf(choice.absent)?.email ?? choice.absent, machine: '', name: '' })
+      if (choice.absent !== undefined) return notice('machines.accountAbsent', { account: ctx.brief.accountOf(choice.absent)?.email ?? choice.absent, machine: '', name: '', agent: choice.provider })
       return ctx.cliCopies.blocked(choice.provider) ?? launchBlock(ctx.account.view, choice.account)
     },
     ...mainMachineDeps({

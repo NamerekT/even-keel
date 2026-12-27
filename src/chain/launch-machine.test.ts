@@ -43,7 +43,7 @@ describe("the launch check of a task not bound to a machine yet (BTN-1986)", () 
     expect(asked).not.toContainEqual(['ABC-1', 'pc'])
   })
 
-  it('refuses the start with the block of the machine the lane goes to when the account is on none', async () => {
+  it('starts paused on the block of the machine the lane goes to when the account is on none', async () => {
     const { machines } = fakeMachines({ hub: 0, pc: 1 })
     const asked: Array<[string | undefined, string | undefined]> = []
     const blocked = (_project: string, id?: string, machine?: string): Notice | undefined => {
@@ -52,7 +52,9 @@ describe("the launch check of a task not bound to a machine yet (BTN-1986)", () 
     }
     const run = setup({ machines, blocked })
     run.dispatcher.setTasks('ABC', [task('ABC-1')])
-    await expect(run.dispatcher.start('ABC')).rejects.toMatchObject({ notice: { code: 'machines.accountAbsent', params: { machine: 'pc' } } })
+    await run.dispatcher.start('ABC')
+    await run.dispatcher.idle()
+    expect(run.dispatcher.state.active).toMatchObject([{ paused: true, error: { code: 'machines.accountAbsent', params: { machine: 'pc' } } }])
     expect(run.launched).toEqual([])
   })
 })

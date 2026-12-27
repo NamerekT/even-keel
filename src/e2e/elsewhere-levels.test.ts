@@ -69,11 +69,11 @@ describe('the launch levels of a machine elsewhere', { timeout: scaled(180_000) 
     expect(launches().every((call) => call.cwd.startsWith(elsewhere.checkout))).toBe(true)
   })
 
-  it.each<{ what: string; level: { profile: string | null; account: { provider: string; key: string } | null }; code: Notice['code']; waits: boolean }>([
-    { what: 'an account it has no folder of', level: { profile: null, account: { provider: 'claude', key: SPARE_ACCOUNT } }, code: 'machines.accountAbsent', waits: false },
-    { what: "a profile of another agent than the project's account", level: { profile: 'sol', account: null }, code: 'machines.profileAgent', waits: true },
-    // `waits`: Start goes in paused and the chain goes on by itself; else Start is refused (`SELF_CLEARING`).
-  ])('takes no task on $what, the reason in its row, and takes it once the level is cleared', async ({ level, code, waits }) => {
+  // Start goes in paused and the chain goes on by itself (`SELF_CLEARING`).
+  it.each<{ what: string; level: { profile: string | null; account: { provider: string; key: string } | null }; code: Notice['code'] }>([
+    { what: 'an account it has no folder of', level: { profile: null, account: { provider: 'claude', key: SPARE_ACCOUNT } }, code: 'machines.accountAbsent' },
+    { what: "a profile of another agent than the project's account", level: { profile: 'sol', account: null }, code: 'machines.profileAgent' },
+  ])('takes no task on $what, the reason in its row, and takes it once the level is cleared', async ({ level, code }) => {
     run.board.add('ABC-1')
     run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
     const machine = await connectedOnly()
@@ -82,17 +82,12 @@ describe('the launch levels of a machine elsewhere', { timeout: scaled(180_000) 
     const block = () => state().runBlocks?.[machine]?.[PROJECT_ID]
     await run.until(() => block() !== undefined, "the reason in the machine's row")
     expect(block()).toMatchObject({ code, params: { machine, name: 'Elsewhere' } })
-    if (waits) {
-      await run.startChain(PROJECT_ID)
-      expect(chain()).toMatchObject({ paused: true, error: { code, params: { machine, name: 'Elsewhere' } } })
-    } else {
-      expect(await run.refused('chain/start', { project: PROJECT_ID })).toMatchObject({ code, params: { machine, name: 'Elsewhere' } })
-    }
+    await run.startChain(PROJECT_ID)
+    expect(chain()).toMatchObject({ paused: true, error: { code, params: { machine, name: 'Elsewhere' } } })
     expect(launches()).toEqual([])
 
     await run.post('machines/run', { machine, project: PROJECT_ID, profile: null, account: null })
     await run.until(() => block() === undefined, 'the reason gone')
-    if (!waits) await run.startChain(PROJECT_ID)
     await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done', { limitMs: 10 * 60_000 })
     expect(launches().map((call) => [call.task, call.account])).toEqual([['ABC-1', ACCOUNT]])
   })

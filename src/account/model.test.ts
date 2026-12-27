@@ -376,9 +376,14 @@ describe('launchBlock', () => {
 
   it('names the signed-out account, for the hub to say which machine it is signed out on (BTN-2013)', () => {
     const out = { status: { ...signedIn(null), loggedIn: false }, needsLogin: true }
-    expect(launchBlock(view({ accounts: [entry({ ...out, name: 'Work' })] }))).toEqual(notice('account.signedOut', { account: 'Work' }))
-    expect(launchBlock(view({ accounts: [entry({ ...out, lastEmail: 'jane.roe@example.com' })] }))).toEqual(notice('account.signedOut', { account: 'jane.roe@example.com' }))
-    expect(launchBlock(view({ accounts: [entry(out)] }))).toEqual(notice('account.signedOut', { account: 'global' }))
+    const folder = { agent: 'claude', folder: 'global' }
+    expect(launchBlock(view({ accounts: [entry({ ...out, name: 'Work' })] }))).toEqual(notice('account.signedOut', { account: 'Work', ...folder }))
+    expect(launchBlock(view({ accounts: [entry({ ...out, lastEmail: 'jane.roe@example.com' })] }))).toEqual(notice('account.signedOut', { account: 'jane.roe@example.com', ...folder }))
+    expect(launchBlock(view({ accounts: [entry(out)] }))).toEqual(notice('account.signedOut', { account: 'global', ...folder }))
+  })
+
+  it('names the agent and the folder of a login run out, for its sign-in to open at once (BTN-2560)', () => {
+    expect(launchBlock(view({ accounts: [entry({ needsLogin: true })] }))).toEqual(notice('account.loginExpired', { account: 'john.doe@example.com', agent: 'claude', folder: 'global' }))
   })
 
   it('holds sessions back while the account\'s plan is refused, with what to do instead of a sign-in (BTN-2013)', () => {

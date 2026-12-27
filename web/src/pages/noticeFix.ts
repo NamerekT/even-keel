@@ -2,6 +2,7 @@ import { guideUrl } from '../../../src/docs-site.js'
 import type { MoveLevel } from '../../../src/notice/en.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
+import type { SignTarget } from '../accountSignIn.js'
 import { fieldOf, type FieldError } from './settingsField.js'
 
 type ProjectTab = 'repo' | 'tracker' | 'sessions' | 'machines' | 'ci'
@@ -18,7 +19,8 @@ type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' |
  * `milestoneOrder` — the "Milestone order" block of the project's tracker window (BTN-792); `gitOn` — the "Turn on git"
  * dialog of the project it is shown at (BTN-1025); `takeOver` — the project's folder taken over, once confirmed, from
  * the machine `owner` (`name`) whose mark holds it, on `machine` (none — the hub's own) (BTN-1261); `addOn` — the add
- * account dialog over the page with the sign-in on `machine` picked (BTN-1311); `guide` — fixed outside Even Keel, the
+ * account dialog over the page with the sign-in on `machine` picked (BTN-1311); `signIn` — the window that signs the
+ * account the notice names in at once (`accountSignIn.ts`, BTN-2560); `guide` — fixed outside Even Keel, the
  * guide's section at `href` says how (BTN-1844); `launch` — where the launch of `task` is chosen: its card, the settings
  * of its project or the shared ones (`launchPlace`, BTN-2113).
  */
@@ -27,6 +29,7 @@ export type NoticeFix =
   | { to: 'gitOn' }
   | { to: 'guide'; href: string }
   | { to: 'addOn'; machine: string }
+  | ({ to: 'signIn' } & SignTarget)
   | { to: 'takeOver'; owner: string; name: string; machine?: string }
   | { to: 'enableProfile'; profile: string }
   | { to: 'stopChains'; projects: string[] }
@@ -80,9 +83,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'copilot.notSignedIn': ACCOUNTS,
   'chain.limitSpent': { to: 'project', tab: 'sessions' },
   'changelog.limitSpent': { to: 'project', tab: 'sessions' },
-  'account.signedOut': ACCOUNTS,
   'usage.goKeyExpired': ACCOUNTS,
-  'account.loginExpired': ACCOUNTS,
   'account.planLapsed': ACCOUNTS,
   'account.keyRejected': ACCOUNTS,
   'account.activeGone': ACCOUNTS,
@@ -123,7 +124,16 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
   if (notice.code === 'chain.unknownModel' || notice.code === 'chain.profileAgent' || notice.code === 'chain.noAccount') return { to: 'launch', task: notice.params.task }
   if (notice.code === 'machines.folderTaken') return { to: 'takeOver', owner: notice.params.owner, name: notice.params.name }
   if (notice.code === 'machines.accountAbsent' || notice.code === 'machines.accountSignedOut') {
-    return notice.params.machine === '' ? null : { to: 'addOn', machine: notice.params.machine }
+    const { account, machine, agent } = notice.params
+    if (machine === '') return null
+    const folder = notice.code === 'machines.accountSignedOut' ? notice.params.folder : undefined
+    // A machine of an older version names no agent or folder: "Add account" asks them.
+    if (agent === undefined || (notice.code === 'machines.accountSignedOut' && folder === undefined)) return { to: 'addOn', machine }
+    return { to: 'signIn', agent, account, ...(folder !== undefined && { folder }), machine }
+  }
+  if (notice.code === 'account.signedOut' || notice.code === 'account.loginExpired') {
+    const { account, agent, folder } = notice.params
+    return account === undefined || agent === undefined || folder === undefined ? ACCOUNTS : { to: 'signIn', agent, account, folder }
   }
   // A machine-only account can be a project's without the hub (BTN-1986): the button leads to that field, not to the hub's sign-in.
   if (notice.code === 'machines.accountNotOnHub') {

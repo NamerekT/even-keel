@@ -24,10 +24,13 @@ interface Props {
   busy: boolean
   /** The full sign-in's refusal, sent by the window. */
   failure: string | null
-  back: () => void
+  /** Absent — the first step of its window. */
+  back?: () => void
   onFull: () => void
   /** The machine took a long token: the account is there. */
   onAdded: () => void
+  /** The hub account the sign-in is already for (BTN-2560): a long token is of it, shown with no pick. */
+  of?: string
 }
 
 /**
@@ -35,11 +38,11 @@ interface Props {
  * a long token. The token is first one the hub runs on, sent by its folder alone (`machines/sharedToken`), then a new
  * one of `claude setup-token` tied to a hub subscription not signed in there (`machines/token`, BTN-1002).
  */
-export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded }: Props) {
+export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded, of }: Props) {
   const words = t.addAccount.onMachine
   const [sign, setSign] = useState<Sign>('full')
-  const shared = sharedTokens(accounts, machine, Date.now())
-  const tied = tokenAccounts(accounts, machine)
+  const shared = sharedTokens(accounts, machine, Date.now(), of)
+  const tied = tokenAccounts(accounts, machine, of)
   const [account, setAccount] = useState(tied[0]?.account ?? '')
   const [token, setToken] = useState('')
   const tokenId = useId()
@@ -88,16 +91,18 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
         {pasting && (
           <>
             {shared.length > 0 && <span className="add-package__label">{words.fresh}</span>}
-            {tied.length > 1 && (
+            {(tied.length > 1 || of !== undefined) && (
               <div className="add-package__field">
                 <span className="add-package__label">{t.account.machineTokenOf}</span>
-                <Select
-                  className="add-package__input"
-                  label={t.account.machineTokenOf}
-                  value={account}
-                  options={tied.map((each) => ({ value: each.account, label: each.who }))}
-                  onChange={setAccount}
-                />
+                {of !== undefined ? <span className="account-add__identity">{who}</span> : (
+                  <Select
+                    className="add-package__input"
+                    label={t.account.machineTokenOf}
+                    value={account}
+                    options={tied.map((each) => ({ value: each.account, label: each.who }))}
+                    onChange={setAccount}
+                  />
+                )}
               </div>
             )}
             <CommandBlock command="claude setup-token" />
@@ -124,9 +129,11 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
       </div>
       <DialogFailure>{band}</DialogFailure>
       <footer className="add-package__foot">
-        <button type="button" className="button" disabled={working} onClick={back}>
-          ← {t.account.back}
-        </button>
+        {back !== undefined && (
+          <button type="button" className="button" disabled={working} onClick={back}>
+            ← {t.account.back}
+          </button>
+        )}
         <span className="add-package__spacer" />
         {sign === 'full' && (
           <button type="submit" className="button button--primary" disabled={working}>

@@ -154,11 +154,13 @@ describe('signing in on the hub and on a machine', () => {
     await send('account/cancel')
     await send('account/renew', { account: 'work' })
     await send('account/add', { agent: 'codex', method: 'device' })
+    await send('account/renew', { account: 'work', method: 'copilot' })
     expect(sent).toEqual([
       ['machines/code', { machine: 'machine-2', code: 'one-time-code' }],
       ['machines/cancel', { machine: 'machine-2' }],
       ['machines/login', { machine: 'machine-2', account: 'work' }],
       ['machines/login', { machine: 'machine-2', agent: 'codex', method: 'device' }],
+      ['machines/login', { machine: 'machine-2', account: 'work', method: 'copilot' }],
     ])
   })
 })

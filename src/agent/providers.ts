@@ -25,6 +25,18 @@ export const SIGN_INS: Readonly<Record<string, readonly string[]>> = { [OPENCODE
 export const NO_SIGN_IN = 'none'
 
 /**
+ * The way of `SIGN_INS` an OpenCode folder signed in by, told by the providers of its `auth.json`, for its sign-in again
+ * to take the same one (BTN-2560). `undefined` — a key, no sign-in or both providers: the person picks.
+ */
+export function openCodeWayOf(status: { authMethod: string | null; subscriptionType: string | null } | null): 'chatgpt' | 'copilot' | undefined {
+  if (status?.authMethod !== 'oauth') return undefined
+  const held = (status.subscriptionType ?? '').split(', ')
+  const chatgpt = held.includes('openai')
+  if (chatgpt === held.includes('github-copilot')) return undefined
+  return chatgpt ? 'chatgpt' : 'copilot'
+}
+
+/**
  * The modes of `execution` by provider, the default first; a provider not listed has none. Claude Code's is how its
  * sessions run (BTN-353, `transportOf`): `auto` by the account's kind, or `claude --bg` or the Agent SDK for every one.
  */

@@ -276,4 +276,8 @@ export const addAccount = {
     fresh: 'A new token',
     signIn: 'Sign in',
   },
+  /** The window a paused chain's "Sign in" opens (BTN-2560); `machine` null — the hub with no other machine. */
+  inWindow: {
+    title: (agent: string, account: string, machine: string | null) => `Sign in to ${agent} as ${account}${machine === null ? '' : ` on ${machine}`}`,
+  },
 }
