@@ -8,7 +8,7 @@ import { DEFAULT_RISKY } from '../browser/risky.js'
 import { BrowserRoad, type BrowserRoadDeps } from '../browser/road.js'
 import { askSecret } from '../browser/secret-answer.js'
 import { BrowserMcp } from '../browser/server.js'
-import { chatOf } from '../browser/unshown.js'
+import { unshownOfChats } from '../browser/unshown.js'
 import { CLAUDE } from '../claude/name.js'
 import { listenOf, localUrlOf, type EvenKeelConfig } from '../config.js'
 import { hubUrlOf, MACHINES_PORT, machinesPortOf } from '../link/address.js'
@@ -106,10 +106,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
       mcp: road,
       host: browsers,
       app: { through: (ask) => void (throughHub = ask), move: (tab, app) => road.move(tab, app), open: (tab, url, into, file) => road.openFor(tab, url, into, file), local: (tunnel) => serveLocal(tunnel, addresses) },
-      unshown: async (sessionId, files) => {
-        const chat = chatOf(ctx.startedPackages.of(sessionId))
-        return chat === undefined ? [] : road.unshown(chat, files)
-      },
+      unshown: unshownOfChats(ctx.startedPackages, () => ctx.packages, (chat, files) => road.unshown(chat, files)),
     },
     poolOf: () => ({}),
     port: ctx.mcpPort,

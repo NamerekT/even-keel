@@ -131,7 +131,7 @@ A session that only named an HTML file by its path is reminded that it can open 
 
 If wrong, the session is told once of a file the person already sees, or is never told on Copilot or on that machine.
 
-To check, on a bench with the app: a chat whose tabs stand in the app opens an HTML file and then answers with its path alone, and nothing follows. A chat on Copilot, and one on a machine elsewhere, asked for an HTML file and only its path: the tab opens by itself.
+To check, on a bench with the app: a chat whose tabs stand in the app opens an HTML file and then answers with its path alone, and nothing follows. A chat on Copilot, and one on a machine elsewhere, asked for an HTML file and only its path: the tab opens by itself. A Claude chat whose `browser` package is then turned off in its menu (BTN-2577, seen by tests alone) names another file by its path: no reminder follows.
 
 ## Passwords of a session's tab in the desktop app (BTN-2575)
 
