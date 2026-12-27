@@ -251,12 +251,7 @@
   align-items: center;
   gap: 4px 10px;
   margin: 0;
-  color: var(--fg-muted);
   font-size: var(--text-13);
-}
-
-.accounts__problem {
-  color: var(--warn-fg);
 }
 
 .accounts__problem--command {
