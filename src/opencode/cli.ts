@@ -35,7 +35,7 @@ import { OpenCodeLog } from './log.js'
 import { copyBeforeMove, copyBeforeMoveNow } from './move.js'
 import { missingPlugins, ownPlugin, pluginFiles, pluginFolders, type PluginEntry } from './plugins.js'
 import { OPENCODE_PACKAGE, platformPrefix } from './release.js'
-import { claudeRules, NO_CLAUDE_RULES } from './rules-v2.js'
+import { rulesAbove } from './rules-v2.js'
 import { LOGIN_METHODS_V2, replaceTableKey, signedInSince, signOut, type AuthCommand } from './sign-ins-v2.js'
 import { foldSession } from './transcript.js'
 import { MajorVersions } from './version.js'
@@ -664,8 +664,9 @@ export class OpenCodeCli {
     clearDeadLocks(home.dir)
     const { entries, outdated } = marks === undefined ? { entries: pluginFiles(start), outdated: [] } : pluginFolders(start, marks)
     if (outdated.length > 0) throw fail('opencode.pluginsOutdated', { task: start.name, plugins: outdated })
-    const claude = marks === undefined ? undefined : claudeRules(cwd)
-    const instructions = [...(claude ?? []), ...plainRules(start.ruleFiles, cwd).map((rule) => rule.path)]
+    const above = marks === undefined ? [] : rulesAbove(cwd)
+    if (above.length > 0) entries.push(ownPlugin('own-rules', { above }, marks))
+    const instructions = plainRules(start.ruleFiles, cwd).map((rule) => rule.path)
     const config = sessionConfig(start, projectServers(cwd, marks === undefined ? 1 : 2), skillDirs(start, cwd), entries, window, instructions, marks)
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
@@ -676,7 +677,7 @@ export class OpenCodeCli {
     try {
       child = spawn(binary, args, {
         cwd,
-        env: { ...turnEnv(this.envOf(home), start), ...(claude === undefined ? {} : NO_CLAUDE_RULES), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
+        env: { ...turnEnv(this.envOf(home), start), PWD: cwd, OPENCODE_CONFIG_CONTENT: config },
         detached: true,
         stdio: ['pipe', fd, fd],
         windowsHide: true,

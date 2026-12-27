@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PROTECTION } from '../../sessions/protection.js'
 import { sessionConfig } from '../cli.js'
 import { openCodeEnv, USER_XDG } from '../home.js'
+import ownRules from './own-rules/index.js'
 import protection from './protection/index.js'
 import userEnv from './user-env/index.js'
 
@@ -98,7 +99,58 @@ it("gives a command's environment the user's XDG folders back under OpenCode 2",
   expect(env.PATH).toBe('/bin')
 })
 
+/** A request's system prompt as OpenCode 2.6.7 gives it to a hook: the instructions part keeps each source's text. */
+function request(files: [path: string, content: string][]) {
+  const rules = files.map(([path, content]) => `Instructions from: ${path}\n${content}`).join('\n\n')
+  const sources = [{ key: 'core/skill-guidance', text: 'Skills: none.' }, { key: 'core/instructions', text: rules }, { key: 'core/date', text: "Today's date: today" }]
+  return [
+    { type: 'text', text: 'You are an agent.' },
+    { type: 'text', text: sources.map((source) => source.text).join('\n\n'), metadata: { experimental: { instructions: sources } } },
+  ]
+}
+
+async function hooks(above: string[]) {
+  const registered = new Map<string, (event: { system: ReturnType<typeof request> }) => void>()
+  await ownRules.setup({ options: { above }, session: { hook: async (name, run) => void registered.set(name, run) } })
+  return registered
+}
+
+describe('the rules above the worktree under OpenCode 2', () => {
+  const root = join(tmpdir(), 'demo')
+  const worktree = join(root, '.claude', 'worktrees', 'demo-1')
+  const own: [string, string][] = [[join(worktree, 'AGENTS.md'), 'Own rules.\n\nWith "Instructions from: here".\n']]
+  const above: [string, string][] = [[join(root, 'AGENTS.md'), 'Main rules.\n'], [join(root, 'CLAUDE.md'), 'Main rules of Claude.\n']]
+  const configured: [string, string][] = [[join(tmpdir(), 'rules', 'style.md'), 'Style.\n']]
+
+  it('are cut from every request that carries them, the rest of the prompt left as it was', async () => {
+    const registered = await hooks(above.map(([path]) => path))
+    expect([...registered.keys()]).toEqual(['context', 'compaction', 'generate'])
+    for (const run of registered.values()) {
+      const system = request([...own, ...above, ...configured])
+      run({ system })
+      expect(system.map((part) => part.text)).toEqual(request([...own, ...configured]).map((part) => part.text))
+    }
+  })
+
+  it('leave a request without any of them as it was', async () => {
+    const run = (await hooks(above.map(([path]) => path))).get('context')!
+    for (const system of [request([...own, ...configured]), [{ type: 'text', text: 'Title the session.' }] as ReturnType<typeof request>]) {
+      const before = system.map((part) => part.text)
+      run({ system })
+      expect(system.map((part) => part.text)).toEqual(before)
+    }
+  })
+})
+
 describe('the load mark', () => {
+  it('is left by the rules plugin once its hooks are registered', async () => {
+    const loaded = markPath()
+    const seen: boolean[] = []
+    await ownRules.setup({ options: { above: [], loaded }, session: { hook: async () => void seen.push(existsSync(loaded)) } })
+    expect(seen).toEqual([false, false, false])
+    expect(existsSync(loaded)).toBe(true)
+  })
+
   it('is left by both plugins once their hook is registered', async () => {
     const marks = [markPath(), markPath()]
     const seen: boolean[] = []

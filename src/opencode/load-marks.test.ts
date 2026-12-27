@@ -5,9 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { TurnRegistry } from '../codex/turns.js'
 import { NoticeError } from '../notice/notice.js'
 import { OpenCodeCli } from './cli.js'
-import { claudeRules } from './rules-v2.js'
+import { rulesAbove } from './rules-v2.js'
 
-vi.mock('./rules-v2.js', async (original) => ({ ...await original<typeof import('./rules-v2.js')>(), claudeRules: vi.fn() }))
+vi.mock('./rules-v2.js', () => ({ rulesAbove: vi.fn(() => []) }))
 
 const roots: string[] = []
 const pids: number[] = []
@@ -79,17 +79,18 @@ it("takes a turn once every plugin has left its mark, a new session's and a resu
   expect(started()!.args).toEqual(expect.arrayContaining(['-m', 'example/model#high', '-s', 'ses_1', '--standalone']))
 }, 40_000)
 
-it("names the worktree's rules and turns OpenCode's own search off only where it would find others", async () => {
-  const { cwd, cli, home, start } = setup(`
-    fs.writeFileSync('given.json', JSON.stringify({ off: process.env.OPENCODE_DISABLE_CLAUDE_CODE_PROMPT ?? null, instructions: JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).instructions ?? null }))
+it('gives a turn the plugin that cuts the rules above the worktree only where there is a folder above', async () => {
+  const { cwd, cli, home, start, started } = setup(`
+    fs.writeFileSync('given.json', JSON.stringify(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).plugin.map((entry) => entry[1].above ?? null)))
     mark(owed); say({ type: 'step_start' })
   `)
   const given = () => JSON.parse(readFileSync(join(cwd, 'given.json'), 'utf8')) as unknown
   await cli.launch(home, start)
-  expect(given()).toEqual({ off: null, instructions: null })
-  vi.mocked(claudeRules).mockReturnValueOnce(['/work/demo/CLAUDE.md'])
+  expect(given()).toEqual([null, null])
+  vi.mocked(rulesAbove).mockReturnValueOnce(['/work/AGENTS.md'])
   await cli.launch(home, start)
-  expect(given()).toEqual({ off: '1', instructions: ['/work/demo/CLAUDE.md'] })
+  expect(given()).toEqual([['/work/AGENTS.md'], null, null])
+  expect(started()!.owed).toEqual(['own-rules', 'user-env', 'protection'])
 }, 40_000)
 
 it('kills a turn whose model began without a plugin and names the plugin', async () => {

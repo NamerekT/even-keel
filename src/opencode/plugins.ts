@@ -11,7 +11,7 @@ export type PluginEntry = string | [target: string, options: Record<string, unkn
  * under the tests), a folder of `v2/` for OpenCode 2, which skips a script with only a warning in its log. `marks` —
  * the folder of the load marks, given only for OpenCode 2.
  */
-export function ownPlugin(name: 'user-env' | 'protection', options: Record<string, unknown> = {}, marks?: string): PluginEntry {
+export function ownPlugin(name: 'user-env' | 'protection' | 'own-rules', options: Record<string, unknown> = {}, marks?: string): PluginEntry {
   if (marks !== undefined) return [new URL(`./v2/${name}`, import.meta.url).href, { ...options, loaded: join(marks, name) }]
   const target = new URL(`./${name}-plugin.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url).href
   return Object.keys(options).length === 0 ? target : [target, options]
