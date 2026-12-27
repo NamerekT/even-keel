@@ -39,6 +39,8 @@ export interface TabViewer {
   mirror?(n: number, batch: MirrorBatch | null): void
   /** The next piece of the video, the first a key one; `n` as of `frame`, several on their way at once. Only to one who asked for the video. */
   video?(n: number, piece: TabVideo): void
+  /** A piece of the tab's sound, only while this page has it on. Nothing confirms it. */
+  sound?(packets: Uint8Array): void
   /** What the page asks for and what it gave: told after `start` and at every change, whatever the frames wait for. */
   files(state: FilesState): void
   /** What the tab is and who drives it, as `files`. */
@@ -59,6 +61,8 @@ export interface ViewerInput {
   key?: true
   /** The page switched its theme. */
   dark?: boolean
+  /** The person turned the tab's sound on or off (BTN-2481). */
+  sound?: boolean
   input?: readonly TabInput[]
 }
 
@@ -72,6 +76,8 @@ interface Watching {
   mirrored: Mirrored | undefined
   /** It wants the video: pictures come to it only while there is none. */
   filmed: Filmed | undefined
+  /** It has the sound on. */
+  hears: boolean
   /** The places it keeps marked. */
   marks: readonly PlaceMark[]
   /** An element is lit up for it. */
@@ -154,7 +160,7 @@ export class TabWatches {
       throw error
     }
     source.waiting--
-    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), mirrored: who.mirror === true ? { doc: undefined, waiting: [], bytes: 0, n: 0, sent: undefined, late: undefined } : undefined, filmed: who.density !== undefined && who.mirror !== true ? { density: who.density, pace: new Pace(), waiting: [], lost: true, n: 0, late: undefined } : undefined, marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
+    const watching: Watching = { id: randomUUID(), device: who.device, viewer, source, held: new Held(), mirrored: who.mirror === true ? { doc: undefined, waiting: [], bytes: 0, n: 0, sent: undefined, late: undefined } : undefined, filmed: who.density !== undefined && who.mirror !== true ? { density: who.density, pace: new Pace(), waiting: [], lost: true, n: 0, late: undefined } : undefined, hears: false, marks: [], looks: false, sent: undefined, seen: 0, late: undefined }
     source.viewers.add(watching)
     this.watching.set(watching.id, watching)
     viewer.start(watching.id, source.assets)
@@ -168,13 +174,12 @@ export class TabWatches {
   }
 
   /** What a page sent: `false` — no such watch, or another device's. */
-  take(id: string, device: string | undefined, { ack, drawn, shown, key, dark, input = [] }: ViewerInput): boolean {
+  take(id: string, device: string | undefined, { ack, drawn, shown, key, dark, sound, input = [] }: ViewerInput): boolean {
     const watching = this.watching.get(id)
     if (watching === undefined || watching.device !== device) return false
-    if (dark !== undefined) {
-      watching.source.dark = dark
-      this.cast(watching.source)
-    }
+    if (dark !== undefined) watching.source.dark = dark
+    if (sound !== undefined) watching.hears = sound
+    if (dark !== undefined || sound !== undefined) this.cast(watching.source)
     if (input.length > 0) {
       for (const each of input) {
         watching.held.note(each)
@@ -215,10 +220,11 @@ export class TabWatches {
     const [picture, mirror] = [viewers.some(({ mirrored }) => mirrored === undefined), viewers.some(({ mirrored }) => mirrored !== undefined)]
     const densities = viewers.flatMap(({ filmed }) => (filmed === undefined ? [] : [filmed.density]))
     const video = densities.length === 0 ? undefined : { density: Math.max(...densities), alone: viewers.every(({ filmed, mirrored }) => filmed !== undefined || mirrored !== undefined) }
+    const sound = viewers.some(({ hears }) => hears)
     const { dark, wants } = source
-    const same = picture === wants.picture && mirror === wants.mirror && dark === wants.dark && video?.density === wants.video?.density && video?.alone === wants.video?.alone
+    const same = picture === wants.picture && mirror === wants.mirror && dark === wants.dark && video?.density === wants.video?.density && video?.alone === wants.video?.alone && sound === (wants.sound === true)
     if (source.over || viewers.length === 0 || (!full && same)) return
-    source.wants = { picture, mirror, ...(video !== undefined && { video }), ...(dark !== undefined && { dark }) }
+    source.wants = { picture, mirror, ...(video !== undefined && { video }), ...(dark !== undefined && { dark }), ...(sound && { sound }) }
     source.open?.cast?.({ ...source.wants, ...(full && { full }) })
   }
 
@@ -368,7 +374,10 @@ export class TabWatches {
     const place = (picked: PickedPlace, jpeg: Uint8Array) => {
       for (const { viewer } of source.viewers) viewer.place(picked, jpeg)
     }
-    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), mirror: async (batch) => this.batch(source, batch), video: (piece) => this.video(source, piece), files, page, place, ended: (why) => this.ended(source, why) }, wants).then(
+    const sound = (packets: Uint8Array) => {
+      for (const { viewer, hears } of source.viewers) if (hears) viewer.sound?.(packets)
+    }
+    source.channel = tab.open({ frame: (frame) => this.frame(source, frame), mirror: async (batch) => this.batch(source, batch), video: (piece) => this.video(source, piece), sound, files, page, place, ended: (why) => this.ended(source, why) }, wants).then(
       (channel) => (source.open = channel),
       (error: unknown) => {
         this.forget(source)

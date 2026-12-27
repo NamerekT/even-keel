@@ -26,6 +26,9 @@ export const liveTabEn = {
   asVideo: 'Show as video',
   asVideoTip: 'Show the page as video. For a captcha, or when the page looks broken here. Even Keel remembers the choice for this site.',
   asVideoOnTip: 'The page is shown as video. Press to draw it as a page again. Even Keel remembers the choice for this site.',
+  sound: 'Sound of the page',
+  soundTip: 'Hear the page. It sounds only while you look at this tab.',
+  soundOnTip: 'The sound of the page is on. Press to turn it off.',
   keys: 'The keyboard goes to the page in the tab. Shift+Escape takes it back.',
   /** Pointing at a place of the page (BTN-2222). */
   point: {

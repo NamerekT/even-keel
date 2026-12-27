@@ -473,6 +473,11 @@ html[data-app-tab] body {
     height: 40px;
   }
 
+  /* The sound button makes them eight: narrower ones, or the address shows two letters. */
+  .tab-frame__tools:has(.live-tools__sound) .icon-button:is(.live-tools__button, .live-tools__out) {
+    width: 36px;
+  }
+
   .live-tools__word {
     display: none;
   }

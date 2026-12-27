@@ -191,6 +191,17 @@ describe('a watched tab over HTTPS', () => {
     channel.close()
   })
 
+  it('carries the sound of the tab in its order (BTN-2481)', async () => {
+    const { tabs, token, machine } = await bench()
+    const [tab, page] = [machineTab(), hubSink()]
+    const heard: string[] = []
+    const channel = await tabs.open(machine, 'main', { ...page.sink, sound: (packets) => void heard.push(Buffer.from(packets).toString()) }, (id) => httpsTabs(token)(id, tab.watch))
+    for (const body of ['a', 'b', 'c']) tab.seen.sink!.sound!(Buffer.from(body))
+    await until(() => heard.length === 3, 'the sound')
+    expect(heard).toEqual(['a', 'b', 'c'])
+    channel.close()
+  })
+
   it('tells the hub why the tab is over', async () => {
     const { tabs, token, machine } = await bench()
     const [tab, page] = [machineTab(), hubSink()]

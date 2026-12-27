@@ -54,6 +54,8 @@ export interface TabWatchOptions {
    * piece in its order; resolves once it is shown, throws when the video is lost and goes on from a key piece.
    */
   onVideo?: (piece: TabVideo) => void | Promise<void>
+  /** A piece of the tab's sound while it is on (BTN-2481), as `soundPackets` reads it. */
+  onSound?: (piece: Uint8Array<ArrayBuffer>) => void
   /** The choice of files the page waits for and the files it gave: whole, once the tab is live and at every change. */
   onFiles: (files: FilesState) => void
   /** The address, the title, who drives the tab: whole, as `onFiles`. */
@@ -75,6 +77,8 @@ export interface TabWatch {
   give(ask: string, files: readonly File[]): Promise<void>
   /** The page switched its theme. Not of a tab of this desktop app, which takes the theme from the app. */
   theme?(dark: boolean): void
+  /** Turns the tab's sound on or off; it stays so through a new connection. Not of a tab of this desktop app. */
+  sound?(on: boolean): void
   retry(): void
   close(): void
 }
@@ -98,9 +102,10 @@ interface Line {
 const themeOf = (dark: boolean): string => (dark ? 'dark' : 'light')
 
 /** A session's tab live on the page (BTN-2208, `docs/browser/live.md`): its frames, and a person's input into it. */
-export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, onPage, onPlace, onState, dark, send = fetch, films = showsVideo }: TabWatchOptions): TabWatch {
+export function watchTab({ session, tab, onFrame, onMirror, onVideo, onSound, onFiles, onPage, onPlace, onState, dark, send = fetch, films = showsVideo }: TabWatchOptions): TabWatch {
   let line: Line | undefined
   let themed = dark
+  let listening = false
   let state: TabWatchState | undefined
   let size: TabInput | undefined
   let marks: TabInput | undefined
@@ -197,6 +202,10 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
     void post(to, { theme: themeOf(themed) }).catch(() => lose(to))
   }
 
+  const speak = (to: Line) => {
+    if (to.id !== undefined) void post(to, { sound: listening }).catch(() => lose(to))
+  }
+
   /** `confirm` — tells the hub that it is drawn, and the next one may come. */
   const show = async (from: Line, draw: () => void | Promise<void>, confirm: { ack: number } | { drawn: number }) => {
     try {
@@ -248,7 +257,10 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
       if (marks !== undefined) from.queue.push(marks)
       tell({ at: 'live', ...(head.app === true && { app: true as const }) })
       paint(from)
+      if (listening) speak(from)
       void pump(from)
+    } else if (head.sound === true) {
+      onSound?.(jpeg)
     } else if (head.n !== undefined && head.info !== undefined && head.video != null) {
       void film(from, head.n, { ...head.video, info: head.info, body: jpeg })
     } else if (head.n !== undefined && head.info !== undefined) {
@@ -323,6 +335,11 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onFiles, on
     theme: (next) => {
       themed = next
       if (line !== undefined) paint(line)
+    },
+    sound: (on) => {
+      if (on === listening) return
+      listening = on
+      if (line !== undefined) speak(line)
     },
     give: async (ask, files) => {
       const ids: string[] = []

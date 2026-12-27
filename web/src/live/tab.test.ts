@@ -18,7 +18,7 @@ interface Stream {
 /** The hub of the test: each watch opened, each post, and how a post is answered. */
 function hub() {
   const streams: Stream[] = []
-  const posts: Array<{ watch: string; ack?: number; drawn?: number; shown?: number; key?: true; input?: TabInput[] }> = []
+  const posts: Array<{ watch: string; ack?: number; drawn?: number; shown?: number; key?: true; sound?: boolean; input?: TabInput[] }> = []
   const given: string[] = []
   const paths: string[] = []
   const rules = { watch: undefined as (() => Response) | undefined, post: async () => Response.json({}), file: async () => Response.json({ file: `file-${given.length}` }) }
@@ -79,7 +79,7 @@ describe('watchTab', () => {
     shown = next
     document.dispatchEvent(new Event('visibilitychange'))
   }
-  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror' | 'onVideo' | 'films' | 'dark'> = {}) {
+  async function open(at: ReturnType<typeof hub>, more: Pick<TabWatchOptions, 'onMirror' | 'onVideo' | 'onSound' | 'films' | 'dark'> = {}) {
     watch = watchTab({
       session: 's1',
       tab: 'main',
@@ -149,6 +149,28 @@ describe('watchTab', () => {
       expect(at.paths).toHaveLength(2)
       expect(at.paths[1]).not.toContain('as=')
     })
+  })
+
+  it('asks for the sound once it is turned on, anew after a reconnect, and gives what comes to be played (BTN-2481)', async () => {
+    const at = hub()
+    const heard: string[] = []
+    const watch = await open(at, { onSound: (packets) => void heard.push(new TextDecoder().decode(packets)) })
+    expect(at.posts).toEqual([])
+    watch.sound!(true)
+    await settle()
+    expect(at.posts).toEqual([{ watch: 'w1', sound: true }])
+    at.streams[0]!.record({ sound: true }, 'noise')
+    await settle()
+    expect(heard).toEqual(['noise'])
+
+    at.streams[0]!.end()
+    await vi.advanceTimersByTimeAsync(1_000)
+    at.streams[1]!.record({ watch: 'w2', assets: 'key' })
+    await settle()
+    expect(at.posts.at(-1)).toEqual({ watch: 'w2', sound: true })
+    watch.sound!(false)
+    await settle()
+    expect(at.posts.at(-1)).toEqual({ watch: 'w2', sound: false })
   })
 
   it('confirms a frame once it is drawn', async () => {

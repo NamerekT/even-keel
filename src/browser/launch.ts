@@ -95,7 +95,10 @@ export class Launcher {
           executablePath: executable,
           headless: true,
           chromiumSandbox,
-          args: flags,
+          // A capture takes a tab's sound only where the browser is not muted (BTN-2481), and it is played on no speakers
+          // of this machine.
+          args: [...flags, '--disable-audio-output'],
+          ignoreDefaultArgs: ['--mute-audio'],
           // The library's own default is the whole environment, credentials included.
           env: definedOnly(this.deps.env()),
           handleSIGINT: false,
