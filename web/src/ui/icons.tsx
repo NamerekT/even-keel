@@ -239,6 +239,15 @@ export function SearchIcon() {
   )
 }
 
+/** A filter: a funnel. */
+export function FilterIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.5 3.25h11L9.5 8.25v4.5l-3-1.5v-3Z" />
+    </svg>
+  )
+}
+
 /** Text: lines of a paragraph, the last one short — the search bar's "Search descriptions" (BTN-2096). */
 export function TextIcon() {
   return (

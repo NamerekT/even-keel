@@ -37,6 +37,7 @@ export const eventsEn = {
   empty: 'Nothing has happened yet. Start a chain and its launches will show here.',
   levels: { info: 'Info', warning: 'Warning', error: 'Error' },
   filters: {
+    title: 'Filters',
     level: 'Level', category: 'Category', project: 'Project',
     allLevels: 'All levels', allCategories: 'All categories', allProjects: 'All projects',
     thresholds: { warning: 'Warnings and errors', error: 'Errors only' },

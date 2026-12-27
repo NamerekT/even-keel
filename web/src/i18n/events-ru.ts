@@ -35,6 +35,7 @@ export const eventsRu = {
   empty: 'Пока ничего не случилось. Запустите цепочку, и её запуски появятся здесь.',
   levels: { info: 'Сведения', warning: 'Предупреждение', error: 'Ошибка' },
   filters: {
+    title: 'Фильтры',
     level: 'Уровень', category: 'Категория', project: 'Проект',
     allLevels: 'Все уровни', allCategories: 'Все категории', allProjects: 'Все проекты',
     thresholds: { warning: 'Предупреждения и ошибки', error: 'Только ошибки' },
