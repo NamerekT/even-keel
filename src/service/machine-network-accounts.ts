@@ -1,6 +1,7 @@
 import type { HubBuild, MachineFollow, MachineSignIn } from '../link/view.js'
 import type { MachineServices } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
+import type { MachineTokenOwner } from '../server-control.js'
 import type { NetworkHost } from './machine-network-options.js'
 import { machineAccountOf } from './machine-page.js'
 
@@ -74,16 +75,19 @@ export async function useGlobal(host: NetworkHost, machine: string, agent: strin
 }
 
 /**
- * A Claude folder on the machine signed in with a long token of `claude setup-token` (BTN-1002), tied to the hub's
- * folder `account`'s claude.ai account, so the hub hands it that account's limits. The token passes through the hub
- * only as the command's payload and is not logged; the machine checks it with one short turn.
+ * A Claude folder on the machine signed in with a long token of `claude setup-token` (BTN-1002), tied to the claude.ai
+ * account of the hub's folder `account` or of the machine's own `folder`, so the hub hands it that account's limits
+ * (BTN-2561). Neither tells one — the token is tied to none, its folder named `name`, else as the folder asked for,
+ * by which the machine finds it for a project. The token passes through the hub only as the command's payload and is
+ * not logged; the machine checks it with one short turn.
  */
-export async function token(host: NetworkHost, machine: string, account: string, token: string, name = ''): Promise<void> {
-  const of = host.options.hubAccount?.(account)
-  if (of === undefined) throw fail('account.unknown', { key: account })
+export async function token(host: NetworkHost, machine: string, token: string, { account, folder, name }: MachineTokenOwner): Promise<void> {
   const control = await accountsOf(host, machine)
-  host.options.log(`machines: a long token of ${of.email ?? of.account} is added on machine ${machine}`)
-  await control.addLongToken(name, token, null, of)
+  const own = folder === undefined ? undefined : host.peers.get(machine)?.remote.facts()?.identities?.[folder]
+  const of = (account === undefined ? undefined : host.options.hubAccount?.(account)) ?? (own === undefined ? undefined : { account: own.account, email: own.email }) ?? null
+  const whose = of === null ? 'no account known' : (of.email ?? of.account)
+  host.options.log(`machines: a long token of ${whose} is added on machine ${machine}`)
+  await control.addLongToken(name ?? (of === null ? (account ?? folder ?? '') : ''), token, null, of)
 }
 
 /**

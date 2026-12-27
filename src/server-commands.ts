@@ -239,7 +239,11 @@ export const COMMANDS: Record<string, Command> = {
   'machines/useGlobal': ({ machines }, body) => machines?.useGlobal(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
   'machines/code': ({ machines }, body) => machines?.code(textOf(body.machine, 'machine'), codeOf(body)),
   'machines/token': ({ machines }, body) =>
-    machines?.token(textOf(body.machine, 'machine'), textOf(body.account, 'account'), textOf(body.token, 'token'), typeof body.name === 'string' ? body.name : ''),
+    machines?.token(textOf(body.machine, 'machine'), textOf(body.token, 'token'), {
+      ...(typeof body.account === 'string' && body.account !== '' && { account: body.account }),
+      ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
+      ...(typeof body.name === 'string' && { name: body.name }),
+    }),
   'machines/sharedToken': ({ machines }, body) => machines?.sharedToken(textOf(body.machine, 'machine'), textOf(body.from, 'from')),
   'machines/cancel': ({ machines }, body) => machines?.cancel(textOf(body.machine, 'machine')),
   'machines/installCli': ({ machines }, body) => machines?.installCli(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),

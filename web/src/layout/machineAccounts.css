@@ -30,11 +30,27 @@
   }
 }
 
-/* A key's or a long token's folder signed out (BTN-1585): its note and the machine page's ⋯ on one line. */
+/* A key's or a long token's folder signed out (BTN-1585): its note and button on one line, the button under the note
+   where the column is narrow (BTN-2561), neither broken into words. */
 .machine-accounts__way {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-4) var(--space-8);
+}
+
+/* Not the dialogs, which stand in the same span and would inherit it. */
+.machine-accounts__way > :not(dialog) {
+  white-space: nowrap;
+}
+
+/* On a phone the end stands beside the name: the note over the button leaves the name its room. */
+@media (max-width: 760px) {
+  .machine-accounts__way {
+    flex-direction: column;
+    align-items: flex-end;
+  }
 }
 
 /* Claude on a machine (BTN-1501): the hub's long tokens, a button each, before the field of a new one. */
@@ -42,13 +58,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
-}
-
-.machine-sign__empty {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-13);
-  line-height: 1.45;
 }
 
 /* "← Back" beside a long action on a phone: the action wraps, not the arrow away from its word. */

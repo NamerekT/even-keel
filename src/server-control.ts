@@ -109,6 +109,16 @@ export interface ChainControl {
  */
 export type Done = void | Promise<void>
 
+/**
+ * Whose a long token pasted for a machine elsewhere is (BTN-2561): the hub's folder `account` or the machine's own
+ * `folder`; neither tells one — no one's, and `name` names the new folder.
+ */
+export interface MachineTokenOwner {
+  account?: string
+  folder?: string
+  name?: string
+}
+
 export interface AccountControl {
   discoverGlobal(agent: string): Promise<void>
   /** The setup's check of every hidden global folder at once (BTN-1939). */
@@ -395,8 +405,8 @@ export interface ServerDeps {
     checkClis(machine: string): Promise<void>
     /** Its own download of the copy the hub runs, again after it failed (BTN-2015). */
     copyAgain(machine: string, agent: string): Promise<void>
-    /** A long token on a machine elsewhere (BTN-1002), tied to the claude.ai account of the hub's folder `account`. */
-    token(machine: string, account: string, token: string, name?: string): Promise<void>
+    /** A long token on a machine elsewhere (BTN-1002), tied to the claude.ai account `owner` tells, if it tells one. */
+    token(machine: string, token: string, owner: MachineTokenOwner): Promise<void>
     /** The long token the hub's folder `from` runs on, on a machine elsewhere (BTN-1501): the page never holds it. */
     sharedToken(machine: string, from: string): Promise<void>
   }

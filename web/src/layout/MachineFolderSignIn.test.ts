@@ -35,9 +35,9 @@ async function render(element: ReturnType<typeof createElement>) {
   return host
 }
 
-async function row(way: FolderWay, folder = 'example-api') {
+async function row(way: FolderWay, folder = 'example-api', onToken = false) {
   const send = vi.fn(async (_name: string, _body?: Record<string, unknown>) => true)
-  const host = await render(createElement(FolderSignIn, { machine: MACHINE, agent: 'codex', folder, way, busy: false, noCli: null, send }))
+  const host = await render(createElement(FolderSignIn, { machine: MACHINE, agent: 'codex', folder, way, busy: false, noCli: null, send, ...(onToken && { onToken }) }))
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
   return { host, send, button }
 }
@@ -47,6 +47,21 @@ describe("a machine's signed-out folder's sign-in (BTN-1585)", () => {
     const { host, button } = await row('key')
     expect(button(t.account.login)).toBeUndefined()
     expect(host.textContent).toContain(t.machinePanel.view.keyFolder)
+  })
+
+  it('takes a new long token into a folder that is on one there, and none into a folder that is not (BTN-2561)', async () => {
+    const { button } = await row('token', 'ci', true)
+    await act(async () => button(t.account.replaceKey.longToken)!.click())
+    const input = document.querySelector<HTMLInputElement>('dialog input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-ant-oat01-fake')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => button(t.account.replace)!.click())
+    expect(live.command).toHaveBeenCalledWith('machines/account/key', { machine: 'machine-1', account: 'ci', key: 'sk-ant-oat01-fake' })
+    await act(async () => root.unmount())
+    document.body.innerHTML = ''
+    expect((await row('token', 'ci')).button(t.account.replaceKey.longToken)).toBeUndefined()
   })
 
   it("signs a subscription's folder in on the machine", async () => {

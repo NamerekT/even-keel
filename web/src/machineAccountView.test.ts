@@ -92,6 +92,14 @@ describe('machineAccountView', () => {
     expect(view.here.get('solo')).toBe('opencode:free')
   })
 
+  it('marks a signed-out folder that is on a long token there itself, not one the hub alone holds a token for (BTN-2561)', () => {
+    const accounts = [account('ci', { signedIn: false, longToken: true }), account('spare', { signedIn: false })]
+    const view = machineAccountView(hub([entry('spare', { longToken: { until: null } })]), card({ accounts }), signIn(accounts))
+    expect(view.away.get('claude:ci')).toMatchObject({ way: 'token', onToken: true })
+    expect(view.away.get('claude:spare')).toMatchObject({ way: 'token' })
+    expect(view.away.get('claude:spare')).not.toHaveProperty('onToken')
+  })
+
   it('marks a folder there whose link by hand it outgrew (EKR-202)', () => {
     const accounts = [account('resigned', { outgrown: 'team' }), account('folder')]
     const view = machineAccountView(hub([entry('team'), entry('folder')]), card({ accounts }), signIn(accounts))

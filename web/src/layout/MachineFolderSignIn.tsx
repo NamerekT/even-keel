@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { agentLabel } from '../accountName.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { loginAccess, type FolderWay } from '../machineSignIn.js'
@@ -10,6 +11,7 @@ import { AgentIcon, type Send } from './accountParts.js'
 import { SignIn } from './MachineAccounts.js'
 import { useSignInWay } from './SignInWay.js'
 import { MachineKeyDialog } from './MachineKey.js'
+import { ReplaceKeyDialog } from './ReplaceKeyDialog.js'
 import '../tools/addPackage.css'
 import './machineAccounts.css'
 
@@ -19,6 +21,8 @@ export interface FolderSignInProps {
   /** The machine's signed-out folder. */
   folder: string
   way: FolderWay
+  /** The folder is on a long token there itself: it takes a new one in place (BTN-2561). */
+  onToken?: boolean
   /** The way the folder signed in by there (BTN-2601); absent — none told. */
   method?: string
   busy: boolean
@@ -31,11 +35,12 @@ export interface FolderSignInProps {
 /**
  * The end of a machine's signed-out folder's row (BTN-1585): a subscription's "Sign in" there; a key's, a cloud's or a
  * long token's folder says so in place of a browser sign-in, which would put some subscription into it, a key's with
- * "Enter key" beside (BTN-1684); one whose way neither the machine nor the hub knows asks it first.
+ * "Enter key" beside (BTN-1684), a token's with "Issue a new token" (BTN-2561); one whose way neither the machine nor
+ * the hub knows asks it first.
  */
-export function FolderSignIn({ machine, agent, folder, way, method, busy, noCli, send }: FolderSignInProps) {
+export function FolderSignIn({ machine, agent, folder, way, onToken, method, busy, noCli, send }: FolderSignInProps) {
   const view = t.machinePanel.view
-  const [asking, setAsking] = useState<'way' | 'key' | 'remove' | null>(null)
+  const [asking, setAsking] = useState<'way' | 'key' | 'token' | 'remove' | null>(null)
   const { signIn, asking: askingWay } = useSignInWay()
   const login = () => signIn(agent, method, (picked) => void send('machines/login', { machine: machine.id, agent, account: folder, ...(picked !== undefined && { method: picked }) }))
   const removal = asking === 'remove' && <RemoveFolder machine={machine.id} folder={folder} way={way} busy={busy} onClose={() => setAsking(null)} />
@@ -56,12 +61,19 @@ export function FolderSignIn({ machine, agent, folder, way, method, busy, noCli,
       {askingWay}
     </>
   }
+  const own = way === 'token' && onToken === true
+  const issue = <button type="button" className="button button--small" disabled={busy || !machine.online} onClick={() => setAsking('token')}>{t.account.replaceKey.longToken}</button>
+  const act = way === 'key' ? enter : own ? issue : null
+  const tip = way === 'key' ? view.keyFolderTip(machine.name) : own ? view.tokenOwnTip : view.tokenFolderTip(machine.name)
   return <span className="machine-accounts__end machine-accounts__way">
-    <Tipped className="machine-accounts__muted" tip={way === 'key' ? view.keyFolderTip(machine.name) : view.tokenFolderTip(machine.name)} align="end" focusable>
+    <Tipped className="machine-accounts__muted" tip={tip} align="end" focusable>
       {way === 'key' ? view.keyFolder : view.tokenFolder}
     </Tipped>
-    {way === 'key' && (machine.online ? enter : <Tipped tip={view.accountsOffline(machine.name)} align="end">{enter}</Tipped>)}
+    {act !== null && (machine.online ? act : <Tipped tip={view.accountsOffline(machine.name)} align="end">{act}</Tipped>)}
     {keying}
+    {asking === 'token' && (
+      <ReplaceKeyDialog account={folder} word="longToken" machine={machine.id} title={t.addAccount.inWindow.title(agentLabel(agent), folder, machine.name)} onClose={() => setAsking(null)} />
+    )}
   </span>
 }
 

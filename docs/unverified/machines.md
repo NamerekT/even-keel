@@ -632,6 +632,14 @@ Assumed: the machine's notice carries the agent and the folder; a full Claude si
 
 To check, on the benches: a chain paused on a machine's signed-out folder — press **Sign in**, finish the sign-in, watch the folder's row and the chain; the same with an account the machine lacks and with a signed-out hub account. A row in `docs/verified/machines.md`.
 
+## A long token added or replaced on a machine (BTN-2561)
+
+"Add account" on a machine takes a pasted long token with no hub sign-in, and a machine's token folder takes a new one in place ([`../machines/machine-side.md`](../machines/machine-side.md), "A long token"). Covered by unit tests (`machine-network.test.ts`, `machineAdd.test.ts`, `machineAccountView.test.ts`, `MachineClaudeSign.test.ts`, `MachineFolderSignIn.test.ts`) and the fake page's screenshots, with no real machine or token.
+
+Assumed: a machine's signed-out folder still tells the e-mail of its `oauthAccount`, so the token is tied to it; a token tied to no account runs a project's tasks by the folder's name; a refused new token puts the old one back over the link. If not: the page asks for a name where it could have known the account, the project pauses as if the account were absent, or the folder is left with no token.
+
+To check, on the benches: add a token on a machine whose hub has no Claude sign-in, run a task on it; on a signed-out long-token folder press **Issue a new token**, once with a wrong token and once with a good one. A row in `docs/verified/machines.md`.
+
 ## A session on a machine's long-token folder named by its account (BTN-2570)
 
 Every place that names a session of a machine elsewhere by its folder uses the rule of the machine's accounts page ([accounts](../accounts/page.md), "A machine's accounts"). Covered by unit tests (`accountName.test.ts`, `chatStatusAccount.test.ts`, `machine-network.test.ts`), with no real machine folder on a long token.

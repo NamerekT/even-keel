@@ -79,6 +79,7 @@ export const machinePanelEn: Messages['machinePanel'] = {
     keyRemove: 'Remove the folder',
     tokenFolder: 'on a long token',
     tokenFolderTip: (name) => `The folder ran on a long token, which a browser does not renew. "+ Add account" on "${name}" adds a new token; this folder can be removed then.`,
+    tokenOwnTip: 'The token of this folder is refused or past its last day, and a browser does not renew it. A new one goes into the same folder.',
     wayTitle: (folder, name) => `How does "${folder}" sign in on "${name}"?`,
     wayLead: (name) => `"${name}" finds no sign-in in the folder, and Even Keel does not know whether it ran on a subscription or a key.`,
     waySubscription: (name) => `A browser sign-in: the CLI on "${name}" keeps the account in this folder`,

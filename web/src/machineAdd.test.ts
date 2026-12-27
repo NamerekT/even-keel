@@ -3,7 +3,7 @@ import type { AccountEntry } from '../../src/account/model.js'
 import type { MachineAbout, MachineRequest, MachineSignIn, MachineView } from '../../src/state.js'
 import { HUB_PLACE, WAYS } from './accountAdd.js'
 import type { Provider } from './accounts.js'
-import { addMachineOf, defaultPlace, firstMachineWay, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineWayAct, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenAccounts, withAddMachine } from './machineAdd.js'
+import { addMachineOf, defaultPlace, firstMachineWay, hubGapsOn, joinedMachine, joinRequests, machineAccounts, machineAccountsEmpty, machineAddChoices, machineAgents, machineWayAct, machineChecks, osLabel, sharedTokens, shownRequests, signInOf, takenColors, tokenOwners, withAddMachine } from './machineAdd.js'
 
 describe('the colours machines have', () => {
   it('are those of the own machine and every joined one not revoked', () => {
@@ -194,8 +194,33 @@ describe('where "Add account" signs in (BTN-1308)', () => {
     const jane = entry({ key: 'jane', status: { loggedIn: true, authMethod: 'claude.ai', email: 'jane.roe@example.com', orgName: null, subscriptionType: 'pro' } })
     const codex = entry({ key: 'codex-john', agent: 'codex' })
     const signedIn = machine({ accounts: [{ key: 'jane', agent: 'claude', email: 'jane.roe@example.com', signedIn: true }] })
-    expect(tokenAccounts([entry(), jane, codex], signedIn)).toEqual([{ account: 'john.doe@example.com', who: 'john.doe@example.com' }])
-    expect(tokenAccounts([codex], machine())).toEqual([])
+    expect(tokenOwners([entry(), jane, codex], signedIn)).toEqual([{ account: 'john.doe@example.com', who: 'john.doe@example.com' }])
+    expect(tokenOwners([codex], machine())).toEqual([])
+  })
+
+  it('ties a long token to a hub subscription whose sign-in ran out on the hub too (BTN-2561)', () => {
+    const out = entry({ status: { loggedIn: false, authMethod: null, email: null, orgName: null, subscriptionType: null }, lastEmail: 'john.doe@example.com', needsLogin: true })
+    expect(tokenOwners([out], machine())).toEqual([{ account: 'john.doe@example.com', who: 'john.doe@example.com' }])
+  })
+
+  it("offers the account of the machine's own signed-out folder, once per e-mail (BTN-2561)", () => {
+    const on = machine({
+      accounts: [
+        { key: 'john', agent: 'claude', email: 'john.doe@example.com', signedIn: false },
+        { key: 'ann', agent: 'claude', email: 'ann.lee@example.com', signedIn: false },
+        { key: 'there', agent: 'claude', email: 'jane.roe@example.com', signedIn: true },
+        { key: 'jane-old', agent: 'claude', email: 'jane.roe@example.com', signedIn: false },
+        { key: 'ci', agent: 'claude', email: 'max.roe@example.com', signedIn: false, longToken: true },
+        { key: 'unnamed', agent: 'claude', email: null, signedIn: false },
+        { key: 'codex', agent: 'codex', email: 'sam.roe@example.com', signedIn: false },
+      ],
+    })
+    expect(tokenOwners([entry()], on)).toEqual([
+      { account: 'john.doe@example.com', who: 'john.doe@example.com' },
+      { folder: 'ann', who: 'ann.lee@example.com' },
+    ])
+    expect(tokenOwners([], on, { folder: 'ann' })).toEqual([{ folder: 'ann', who: 'ann.lee@example.com' }])
+    expect(tokenOwners([], on, { folder: 'unnamed' })).toEqual([])
   })
 
   it('offers the long tokens the hub runs on, but not one refused, past its last day or already there (BTN-1501)', () => {
@@ -228,9 +253,11 @@ describe('where "Add account" signs in (BTN-1308)', () => {
       entry({ key: 'by-email', status: signedIn('john.doe@example.com'), longToken: { until: null } }),
       entry({ key: 'other', status: signedIn('jane.roe@example.com'), longToken: { until: null } }),
     ]
-    expect(tokenAccounts(accounts, machine(), 'john.doe@example.com')).toEqual([{ account: 'john.doe@example.com', who: 'john.doe@example.com' }])
+    expect(tokenOwners(accounts, machine(), { of: 'john.doe@example.com' })).toEqual([{ account: 'john.doe@example.com', who: 'john.doe@example.com' }])
     expect(sharedTokens(accounts, machine(), NOW, 'john.doe@example.com').map((each) => each.from)).toEqual(['by-link', 'by-email'])
-    expect(tokenAccounts(accounts, machine(), 'jane').map((each) => each.account)).toEqual(['jane'])
+    expect(tokenOwners(accounts, machine(), { of: 'jane' }).map((each) => each.account)).toEqual(['jane'])
+    // A sign-in for an account the hub holds on a token alone is still of it, not of another.
+    expect(tokenOwners(accounts, machine(), { of: 'by-link' })).toEqual([{ account: 'by-link', who: 'by-link' }])
   })
 })
 

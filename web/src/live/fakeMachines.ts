@@ -812,10 +812,12 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
   }
   if (name === 'machines/token') {
     const hub = state.account.accounts.find((entry) => entry.key === body.account)
-    return change(machine, (each) => ({
-      ...each,
-      accounts: [...each.accounts, { key: 'token', agent: 'claude', email: hub?.status?.email ?? null, signedIn: true, longToken: true }],
-    }))
+    const given = String(body.name ?? '').trim()
+    return change(machine, (each) => {
+      const own = each.accounts.find((entry) => entry.key === body.folder)
+      const email = hub?.status?.email ?? own?.email ?? null
+      return { ...each, accounts: [...each.accounts, { key: given || 'token', agent: 'claude', email, signedIn: true, longToken: true }] }
+    })
   }
   if (name === 'machines/key') {
     const folder = typeof body.folder === 'string' ? body.folder : undefined

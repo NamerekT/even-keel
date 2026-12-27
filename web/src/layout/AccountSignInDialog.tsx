@@ -177,7 +177,7 @@ function SignInWindow({ state, target, plan, close }: Props & { close: () => voi
     const common = { machine: there, accounts: state.account.accounts, busy, failure: refusal, onAdded: close }
     switch (step.do) {
       case 'claude':
-        return <MachineClaudeSign {...common} {...(step.hubKey !== undefined && { of: step.hubKey })} onFull={() => void sign()} />
+        return <MachineClaudeSign {...common} {...(step.hubKey !== undefined ? { of: step.hubKey } : folder !== undefined && { folder })} onFull={() => void sign()} />
       case 'key':
         return <MachineKeyForm machine={at} agents={[target.agent]} {...(folder !== undefined && { folder })} busy={busy} onAdded={close} />
       case 'choose':

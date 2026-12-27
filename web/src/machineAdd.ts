@@ -216,20 +216,49 @@ function ofAccount(accounts: AccountEntry[], key: string, of: string | undefined
   return entry?.longToken?.sameAs === of || sameEmail(entry?.status?.email ?? null, email)
 }
 
+/** Whose a long token pasted on a machine elsewhere is: the hub's folder `account` or the machine's own `folder`. */
+export interface TokenOwner {
+  account?: string
+  folder?: string
+  who: string
+}
+
 /**
- * The hub's Claude subscriptions a long token on the machine can be of (BTN-1308): the machine ties its token folder
- * to a hub folder's claude.ai account, so only those not signed in there yet; `of` — the hub account a sign-in is
- * already for (BTN-2560).
+ * The accounts a long token pasted on the machine is known to be able to be of (BTN-2561): the hub's Claude
+ * subscriptions not signed in there, their sign-in on the hub run out or not, then the machine's own signed-out folders
+ * that still name theirs. None of them — the token is of an account no one names. `of` and `folder` — the hub account or
+ * the machine's folder a sign-in is already for (BTN-2560): then the one owner.
  */
-export function tokenAccounts(accounts: AccountEntry[], machine: MachineSignIn, of?: string): Array<{ account: string; who: string }> {
-  return machineAccounts(accounts, machine).flatMap(({ entry, gap }) =>
-    entry.agent !== CLAUDE || gap === null || !ofAccount(accounts, entry.key, of) ? [] : [{ account: entry.key, who: entry.status?.email ?? entry.key }])
+export function tokenOwners(accounts: AccountEntry[], machine: MachineSignIn, { of, folder }: { of?: string; folder?: string } = {}): TokenOwner[] {
+  const own = machine.accounts.filter((each) => each.agent === CLAUDE)
+  if (of === undefined && folder !== undefined) {
+    const email = own.find((each) => each.key === folder)?.email ?? null
+    return email === null ? [] : [{ folder, who: email }]
+  }
+  const seen = new Set<string>()
+  /** Each e-mail once, and none the machine is signed in to already. */
+  const open = (email: string): boolean => {
+    const id = email.toLowerCase()
+    if (seen.has(id) || own.some((each) => each.signedIn && sameEmail(each.email, email))) return false
+    seen.add(id)
+    return true
+  }
+  const hub = accounts.flatMap((entry): TokenOwner[] => {
+    const email = entry.status?.email ?? entry.lastEmail ?? null
+    if (entry.agent !== CLAUDE || email === null || paysPerToken(entry) || entry.longToken !== undefined) return []
+    return ofAccount(accounts, entry.key, of) && open(email) ? [{ account: entry.key, who: email }] : []
+  })
+  if (of !== undefined) return hub.length > 0 ? hub.slice(0, 1) : [{ account: of, who: accounts.find((each) => each.key === of)?.status?.email ?? of }]
+  const there = own.flatMap((each): TokenOwner[] =>
+    each.signedIn || each.longToken === true || each.paysPerToken === true || each.email === null || !open(each.email)
+      ? [] : [{ folder: each.key, who: each.email }])
+  return [...hub, ...there]
 }
 
 /**
  * The hub's Claude folders on a long token a machine can be signed in on as well, without pasting it (BTN-1501): not
  * refused, not past its last day, and not on the machine yet — `machines/sharedToken` names its folder there after the
- * hub's. `of` — as in `tokenAccounts`.
+ * hub's. `of` — as in `tokenOwners`.
  */
 export function sharedTokens(accounts: AccountEntry[], machine: MachineSignIn, now: number, of?: string): Array<{ from: string; who: string }> {
   return accounts.flatMap((entry) => {

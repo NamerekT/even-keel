@@ -145,7 +145,7 @@ Even Keel knows two folders as one account by the e-mail, the claude.ai account 
 **One machine's accounts.** Pick a machine in the machines panel, and the header's account block and the accounts page show that machine alone, in the same table and drawer as the hub's:
 
 - its accounts with the limits it read, who uses each and its sessions there;
-- a signed-out one marked "not signed in" with **Sign in**. A folder that runs on an API key or a long token says so instead, since a browser sign-in would put a subscription into it; a key's folder gets **Enter key** for a new key; one that tells neither asks first whether it is a subscription or a key;
+- a signed-out one marked "not signed in" with **Sign in**. A folder that runs on an API key or a long token says so instead, since a browser sign-in would put a subscription into it; a key's folder gets **Enter key** for a new key, a token's folder **Issue a new token** into the same folder; one that tells neither asks first whether it is a subscription or a key;
 - at the end of each agent, every hub account not signed in there, marked "signed in on the hub, not here", with **Sign in** too. When the machine's own Claude Code or Codex sign-in (`~/.claude`, `$CODEX_HOME`) already holds that account, the row says "signed in here, not added" instead, and **Use it** adds that sign-in with no new one; the machine reads it every 10 minutes.
 
 Pointing at the header's block shows the task's, the project's and the shared account as that machine takes them. **Add account** at the top adds an account to that machine only. It is greyed while the machine is off the link.
@@ -157,7 +157,7 @@ Once the hub has a machine, **Add account** anywhere starts with **Where it sign
 A machine left alone for weeks is best on a [long token](accounts.md#claude-a-full-sign-in-or-a-long-token). Under **Long token** of a machine's **Add account**:
 
 - **The same token as …** comes first for each hub account already on a long token: one press hands the machine the token the hub keeps, with nothing to issue or paste;
-- **A new token** has the `claude setup-token` command, the field and a pick of the hub's account the token belongs to.
+- **A new token** has the `claude setup-token` command, the field and whose token it is: an account of the hub or one the machine remembers. For any other, or when none is known, name the account yourself: the hub has no full sign-in to read its limits from.
 
 The machine checks the token and keeps it in its own account folder. The hub then gives the machine the limits it reads from its own full sign-in of that account, and the account's **Machines** column shows the machine's label with a key. So one full sign-in of the account, on the hub, is enough for the limits of every machine on a token; the machines on a token still have no Remote Control, so answer their sessions from the page's chat or in the tracker.
 
