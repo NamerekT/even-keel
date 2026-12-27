@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { KeyView, PackageProblem, PackagesView, PackageView } from '../../../src/state.js'
 import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
@@ -6,11 +6,12 @@ import { useCommand } from '../live/useCommand.js'
 import { HelpTip, Inherit, Switch } from '../pages/settingsParts.js'
 import { Band } from '../ui/blocks.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
+import { OrderGlide } from '../ui/OrderGlide.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import { secretInput } from '../ui/secret.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
-import { groupTitle, shortName, type PackageGroup, type PackageIssue } from './packageGroups.js'
+import { groupTitle, shortName, type FoldedGroup, type PackageIssue } from './packageGroups.js'
 import { importOffers, keyLabel, passes, problemText, type Dismissed } from './packageView.js'
 import './packages.css'
 
@@ -113,21 +114,63 @@ export function problemTip(problem: PackageProblem): string {
   }
 }
 
-/** A group of packages by source: its name and count (`count` — with those folded), the name of the column of switches, the rows split by lines. Rows that come or go glide its height. */
-export function GroupBox({ group, count = group.packages.length, column, children, foot }: { group: PackageGroup; count?: number; column: string; children: ReactNode; foot?: ReactNode }) {
+interface GroupProps {
+  group: FoldedGroup
+  /** Where the rows' ids come from (`rowId`). */
+  scope: string
+  /** The package whose details are open: a folded one unfolds the group. */
+  open: string | null
+  /** What is not folded is nothing to choose by: the folded rows stand open. */
+  bare: boolean
+  /** The name of the column of switches. */
+  column: string
+  /** The button that unfolds: its label by the number of folded rows, and its tip. */
+  more: { label: (count: number) => string; tip: string }
+  /** A row, keyed by its package's name. */
+  children: (pkg: PackageView) => ReactNode
+}
+
+/**
+ * A group of packages by source: its name and count, the rows split by lines, the folded ones under "N more" and after
+ * the rest once unfolded. Rows that come or go glide its height; one that leaves the folded part glides up to its place.
+ */
+export function GroupBox({ group, scope, open, bare, column, more, children }: GroupProps) {
   const box = useRef<HTMLElement>(null)
-  useHeightGlide(box, group.packages.length)
+  // Once unfolded it stays: an install must not fold the other rows away under the pointer.
+  const [held, setHeld] = useState(false)
+  const unfolded = held || bare || group.folded.some((each) => each.name === open)
+  if (unfolded && !held) setHeld(true)
+  const shown = unfolded ? [...group.packages, ...group.folded] : group.packages
+  // The pressed "N more" goes with the press: the focus moves to the first row it brought.
+  const brought = useRef<string | null>(null)
+  useEffect(() => {
+    if (brought.current === null) return
+    document.getElementById(rowId(scope, brought.current))?.querySelector('button')?.focus({ preventScroll: true })
+    brought.current = null
+  }, [held, scope])
+  useHeightGlide(box, shown.length)
   const title = groupTitle(group)
+  const unfold = () => {
+    brought.current = group.folded[0]!.name
+    setHeld(true)
+  }
   return (
     <section ref={box} className="packages__group" aria-label={title ?? undefined}>
       <header className="packages__group-head">
         <span className="packages__group-title">{title}</span>
         {group.kind !== 'mcp' && group.kind !== 'own' && <span className="packages__group-aside">{t.packages.kind.plugin}</span>}
-        <span className="packages__group-count">{count}</span>
+        <span className="packages__group-count">{group.packages.length + group.folded.length}</span>
         <span className="packages__group-column">{column}</span>
       </header>
-      <ul className="packages__rows">{children}</ul>
-      {foot}
+      <ul className="packages__rows">{shown.map(children)}</ul>
+      <OrderGlide list={box} order={[...group.packages, ...group.folded].map((each) => each.name).join(' ')} />
+      {!unfolded && group.folded.length > 0 && (
+        <Tipped tip={more.tip} inline>
+          <button type="button" className="button button--small button--quiet packages__more" onClick={unfold}>
+            {more.label(group.folded.length)}
+          </button>
+        </Tipped>
+      )}
     </section>
   )
 }
@@ -156,7 +199,7 @@ export function PackageLine({ pkg, about, id, open, onToggle, alert = false, asi
   const main = useRef<HTMLDivElement>(null)
   useHeightGlide(main, [pkg.version, pkg.latest, pkg.installed, pkg.installing, pkg.error !== null, pkg.removed, pkg.unpinned.length].join(' '))
   return (
-    <li id={id} className={pkg.removed ? 'packages__line packages__line--removed' : 'packages__line'}>
+    <li id={id} data-glide={pkg.name} className={pkg.removed ? 'packages__line packages__line--removed' : 'packages__line'}>
       <div ref={main} className="packages__line-main">
         <FoldToggle className="packages__name" aria-controls={`${id}-details`} aria-expanded={open} aria-label={t.packages.details(pkg.name)} onClick={onToggle}>
           {alert && <span className="lamp lamp--error" role="img" aria-label={t.packages.problemsLabel} />}

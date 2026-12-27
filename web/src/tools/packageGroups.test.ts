@@ -5,7 +5,7 @@ import type { PackageCell, PackagesView, PackageView, ProjectPackages } from '..
 import { en } from '../i18n/en.js'
 import { t } from '../i18n/index.js'
 import { ru } from '../i18n/ru.js'
-import { aboutPackage, addablePlugins, catalogIssues, enabledPackages, isTrackerPlugin, looseKeys, marketplaceOf, packageGroups, packageKeys, packagesOver, packagesPath, projectGroups, projectIssues, shortName } from './packageGroups.js'
+import { aboutPackage, addablePlugins, catalogGroups, catalogIssues, enabledPackages, isTrackerPlugin, looseKeys, marketplaceOf, packageGroups, packageKeys, packagesOver, packagesPath, projectGroups, projectIssues, shortName } from './packageGroups.js'
 
 const base: PackageView = {
   name: '',
@@ -75,6 +75,26 @@ describe('packageGroups', () => {
   it('has no own group without Even Keel’s marketplace, and no empty group', () => {
     expect(packageGroups([pkg('huly@even-keel')], null).map((group) => group.kind)).toEqual(['marketplace'])
     expect(packageGroups([], 'even-keel')).toEqual([])
+  })
+})
+
+describe('catalogGroups (BTN-2263)', () => {
+  it('folds only the rows that are off and not installed: an installed, failed or installing one stays in sight', () => {
+    const off = { offered: true as const, installed: false, version: null }
+    const error = { code: 'packages.installFailed', params: {} } as unknown as Notice
+    const packages = [
+      pkg('huly@even-keel'),
+      pkg('jira@even-keel', off),
+      pkg('secrets@even-keel', { installed: false, version: null, error }),
+      pkg('browser@even-keel', { installed: false, version: null, installing: true }),
+      pkg('linear@even-keel', off),
+      pkg('db', { installed: false, version: null }),
+    ]
+    const names = (list: PackageView[]) => list.map((each) => each.name)
+    expect(catalogGroups(packages, 'even-keel').map((group) => [group.kind, names(group.packages), names(group.folded)])).toEqual([
+      ['own', ['browser@even-keel', 'huly@even-keel', 'secrets@even-keel'], ['jira@even-keel', 'linear@even-keel']],
+      ['mcp', ['db'], []],
+    ])
   })
 })
 

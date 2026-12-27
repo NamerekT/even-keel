@@ -13,7 +13,7 @@ import { Glide } from '../ui/Glide.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage, AddPlugin } from './AddPackage.js'
 import { LogbookOfferDialog, useLogbookOffer } from './logbookOffer.js'
-import { aboutPackage, PACKAGE_PARAM, projectGroups, projectIssues, type PackageIssue, type ProjectGroup } from './packageGroups.js'
+import { aboutPackage, PACKAGE_PARAM, projectGroups, projectIssues, type PackageIssue } from './packageGroups.js'
 import { BuiltInTag, GroupBox, IssueBands, PackageBrings, PackageLine, PackageSettings, problemTip, rowId } from './PackagesParts.js'
 import { choiceLabel, choiceTip, passes, problemCommand, problemText, trackerDoubled, trackerPackage, type TrackerChoice } from './packageView.js'
 import { useRowFocus } from './useRowFocus.js'
@@ -135,7 +135,33 @@ export function ProjectPackages({ state, project, adding, onAdded, onClose }: Pr
             <EmptyState action={<AddPackage view={view} project={project} label={t.packages.addToProject} className="button" />}>{t.packages.projectNone}</EmptyState>
           ) : (
             groups.map((group) => (
-              <ProjectGroupBox key={`${group.kind}:${group.marketplace ?? ''}`} group={group} view={view} project={project} open={open} setOpen={setOpen} issues={issues} />
+              <GroupBox
+                key={`${group.kind}:${group.marketplace ?? ''}`}
+                group={group}
+                scope={SCOPE}
+                open={open}
+                // A box holding only "N more" says nothing.
+                bare={group.packages.length === 0}
+                column={t.packages.inProject}
+                more={{ label: t.packages.more, tip: t.packages.moreTip }}
+              >
+                {(pkg) => {
+                  const cell = view.projects[project]?.cells[pkg.name]
+                  if (cell === undefined) return null
+                  return (
+                    <ProjectLine
+                      key={pkg.name}
+                      pkg={pkg}
+                      about={aboutPackage(pkg, view.marketplace?.name ?? null)}
+                      cell={cell}
+                      project={project}
+                      open={open === pkg.name}
+                      alert={issues.some((issue) => issue.name === pkg.name && !passes(issue.problem))}
+                      onToggle={() => setOpen(open === pkg.name ? null : pkg.name)}
+                    />
+                  )
+                }}
+              </GroupBox>
             ))
           )}
         </div>
@@ -162,64 +188,6 @@ export function ProjectPackages({ state, project, adding, onAdded, onClose }: Pr
       )}
     </dialog>,
     document.body,
-  )
-}
-
-interface GroupProps {
-  group: ProjectGroup
-  view: PackagesView
-  project: string
-  open: string | null
-  setOpen: (name: string | null) => void
-  issues: PackageIssue[]
-}
-
-/** A group with the other trackers' plugins under "N more", unfolded on a press. */
-function ProjectGroupBox({ group, view, project, open, setOpen, issues }: GroupProps) {
-  // A group with nothing but folded plugins shows them: a box holding only "N more" says nothing.
-  const [pressed, setUnfolded] = useState(false)
-  const unfolded = pressed || group.packages.length === 0
-  const shown = unfolded ? [...group.packages, ...group.folded] : group.packages
-  // The pressed "N more" goes with the press: the focus moves to the first row it brought.
-  const brought = useRef<string | null>(null)
-  useEffect(() => {
-    if (brought.current === null) return
-    document.getElementById(rowId(SCOPE, brought.current))?.querySelector('button')?.focus({ preventScroll: true })
-  }, [pressed])
-  if (shown.length === 0 && group.folded.length === 0) return null
-  const unfold = () => {
-    brought.current = group.folded[0]!.name
-    setUnfolded(true)
-  }
-  const foot =
-    !unfolded && group.folded.length > 0 ? (
-      <Tipped tip={t.packages.moreTip} inline>
-        <button type="button" className="button button--small button--quiet packages__more" onClick={unfold}>
-          {t.packages.more(group.folded.length)}
-        </button>
-      </Tipped>
-    ) : undefined
-  const cells = view.projects[project]?.cells ?? {}
-
-  return (
-    <GroupBox group={{ ...group, packages: shown }} count={group.packages.length + group.folded.length} column={t.packages.inProject} foot={foot}>
-      {shown.map((pkg) => {
-        const cell = cells[pkg.name]
-        if (cell === undefined) return null
-        return (
-          <ProjectLine
-            key={pkg.name}
-            pkg={pkg}
-            about={aboutPackage(pkg, view.marketplace?.name ?? null)}
-            cell={cell}
-            project={project}
-            open={open === pkg.name}
-            alert={issues.some((issue) => issue.name === pkg.name && !passes(issue.problem))}
-            onToggle={() => setOpen(open === pkg.name ? null : pkg.name)}
-          />
-        )
-      })}
-    </GroupBox>
   )
 }
 

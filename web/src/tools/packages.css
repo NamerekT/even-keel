@@ -186,6 +186,11 @@
   list-style: none;
 }
 
+/* Positioned: a row gliding up out of the folded ones (OrderGlide) passes over the others. */
+.packages__line {
+  position: relative;
+}
+
 .packages__line + .packages__line {
   border-top: 1px solid var(--border);
 }
@@ -386,7 +391,7 @@
   }
 }
 
-/* "N more" under a group: the other trackers' plugins. */
+/* "N more" under a group: the folded rows. */
 .packages__group > .tipped {
   display: flex;
   padding: 6px 12px 8px;

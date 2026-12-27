@@ -163,6 +163,8 @@ export const packagesEN: Messages['packages'] = {
     toCatalogTip: 'The package’s install, update and keys are in the shared settings → Packages.',
     more: (count: number) => `${count} more`,
     moreTip: 'Plugins of other trackers: a project needs only its own tracker’s.',
+    moreOff: (count: number) => `${count} more, not installed`,
+    moreOffTip: 'Even Keel’s own packages that are off: a switch downloads and turns one on.',
     projectTitle: (project: string) => `Packages of ${project}`,
     projectHint: 'What chain sessions of this project get from the package catalog. A change reaches new sessions; the catalog is in the shared settings → Packages.',
     projectNone: 'The catalog has no packages for this project: add a plugin or an MCP server.',

@@ -19,7 +19,7 @@ Packages live in two places.
 
 **Settings** → **Packages** is the catalog: adding a package, install, update, check (one or all), remove, whether it is on by default, the shared values of its settings and its keys.
 
-Even Keel's own packages are always in the list, each with a line on what it is for. One that is off shows "not installed" and downloads nothing; its switch installs it and turns it on, and the row shows the install under way or its error. **Remove** deletes the package's files and leaves the row off. Plugins of other marketplaces and MCP servers show up once you add them with **Add a package**.
+Even Keel's own packages are always in the list, each with a line on what it is for. One that is off shows "not installed" and downloads nothing; such packages are folded under **N more, not installed** at the foot of their group, open by itself while you have installed none. A package's switch installs it and turns it on: the row moves up to the installed ones and shows the install under way or its error. **Remove** deletes the package's files and leaves the row off. Plugins of other marketplaces and MCP servers show up once you add them with **Add a package**.
 
 ![The shared settings at Packages: the package catalog with Check all, Update all and Add a package at its top; under Even Keel each of its own packages with its version or "not installed", a line on what it is for, and the switch of whether it is on by default](images/packages.webp)
 

@@ -61,23 +61,30 @@ export function isTrackerPlugin(pkg: PackageView, own: string | null): boolean {
   return own !== null && marketplaceOf(pkg) === own && (TRACKER_SERVERS as readonly string[]).includes(shortName(pkg))
 }
 
-export interface ProjectGroup extends PackageGroup {
-  /** The other trackers' plugins the project has off: under "N more". */
+export interface FoldedGroup extends PackageGroup {
+  /** Under "N more". */
   folded: PackageView[]
 }
 
+function foldGroup(group: PackageGroup, folds: (pkg: PackageView) => boolean): FoldedGroup {
+  return { ...group, packages: group.packages.filter((each) => !folds(each)), folded: group.packages.filter(folds) }
+}
+
+/** The catalog by group: Even Keel's own plugins that are off and not installed are folded (BTN-2263). */
+export function catalogGroups(packages: PackageView[], own: string | null): FoldedGroup[] {
+  return packageGroups(packages, own).map((group) => foldGroup(group, (each) => each.offered === true))
+}
+
 /** A project's packages by group: its tracker's plugins and the enabled ones shown, the rest of the tracker plugins folded. */
-export function projectGroups(view: PackagesView, project: string): ProjectGroup[] {
+export function projectGroups(view: PackagesView, project: string): FoldedGroup[] {
   const found = view.projects[project]
   if (found === undefined) return []
   const own = view.marketplace?.name ?? null
   // The tasks server stays in sight too where it serves the tracker: it is the default choice (BTN-874).
   const servers = [found.tracker?.server, found.tracker?.also]
   const live = view.packages.filter((each) => !each.removed && found.cells[each.name] !== undefined)
-  return packageGroups(live, own).map((group) => {
-    const folds = (each: PackageView) => isTrackerPlugin(each, own) && !servers.includes(shortName(each)) && found.cells[each.name]?.enabled !== true
-    return { ...group, packages: group.packages.filter((each) => !folds(each)), folded: group.packages.filter(folds) }
-  })
+  const folds = (each: PackageView) => isTrackerPlugin(each, own) && !servers.includes(shortName(each)) && found.cells[each.name]?.enabled !== true
+  return packageGroups(live, own).map((group) => foldGroup(group, folds))
 }
 
 /** The packages a project's sessions get, by name: what the button to its packages lists (BTN-914). */

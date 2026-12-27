@@ -196,7 +196,7 @@
     {
       "id": "packages",
       "route": "/settings?content=en",
-      "steps": [{ "click": ".settings-nav__item:has-text(\"Packages\")" }, { "wait": ".packages" }],
+      "steps": [{ "click": ".settings-nav__item:has-text(\"Packages\")" }, { "wait": ".packages" }, { "click": ".packages__more" }],
       "height": 900,
       "crop": { "x": 291,"y": 72, "width": 936, "height": 764 }
     }

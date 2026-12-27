@@ -11,7 +11,7 @@ import { Band, EmptyState } from '../ui/blocks.js'
 import { Glide } from '../ui/Glide.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AddPackage } from './AddPackage.js'
-import { aboutPackage, catalogIssues, looseKeys, PACKAGE_PARAM, packageGroups, packageKeys, shortName } from './packageGroups.js'
+import { aboutPackage, catalogGroups, catalogIssues, looseKeys, PACKAGE_PARAM, packageKeys, shortName } from './packageGroups.js'
 import { BuiltInTag, GroupBox, ImportOffers, IssueBands, KeyList, PackageBrings, PackageLine, PackageSettings, rowId, ScriptsSwitch } from './PackagesParts.js'
 import { passes, pendingCommands, rowNeedsInstall } from './packageView.js'
 import { runningStep, unshownFailures, updateAllRuns, useUpdateAll } from './updateAll.js'
@@ -29,7 +29,7 @@ export function PackageCatalog({ state }: { state: EvenKeelState }) {
   const asked = params.get(PACKAGE_PARAM)
   const [open, setOpen] = useState<string | null>(asked)
   const go = useRowFocus(SCOPE, setOpen)
-  const groups = packageGroups(view.packages, view.marketplace?.name ?? null)
+  const groups = catalogGroups(view.packages, view.marketplace?.name ?? null)
   const issues = catalogIssues(view)
   const loose = looseKeys(view)
   useEffect(() => {
@@ -63,8 +63,17 @@ export function PackageCatalog({ state }: { state: EvenKeelState }) {
           <EmptyState action={<AddPackage view={view} className="button button--primary" />}>{t.packages.empty}</EmptyState>
         ) : (
           groups.map((group) => (
-            <GroupBox key={`${group.kind}:${group.marketplace ?? ''}`} group={group} column={t.packages.byDefault}>
-              {group.packages.map((pkg) => (
+            <GroupBox
+              key={`${group.kind}:${group.marketplace ?? ''}`}
+              group={group}
+              scope={SCOPE}
+              open={open}
+              // The built-in package is there on a fresh install too.
+              bare={group.packages.every((each) => each.builtIn)}
+              column={t.packages.byDefault}
+              more={{ label: t.packages.moreOff, tip: t.packages.moreOffTip }}
+            >
+              {(pkg) => (
                 <CatalogLine
                   key={pkg.name}
                   pkg={pkg}
@@ -73,7 +82,7 @@ export function PackageCatalog({ state }: { state: EvenKeelState }) {
                   alert={issues.some((issue) => issue.name === pkg.name && !passes(issue.problem))}
                   onToggle={() => setOpen(open === pkg.name ? null : pkg.name)}
                 />
-              ))}
+              )}
             </GroupBox>
           ))
         )}
