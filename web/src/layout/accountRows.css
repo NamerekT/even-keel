@@ -169,12 +169,38 @@
 .account-problem-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lamp-error); flex: none; }
 .account-row--fresh { animation: block-glow var(--motion-mark) ease-out; }
 @media (prefers-reduced-motion: reduce) { .account-row--fresh { animation: none; } }
-@media (min-width: 761px) { :where([data-under~='1000']) {
-  .account-blocks--page { --account-columns: minmax(140px, 1.5fr) minmax(80px, 0.8fr) minmax(170px, 2fr) minmax(80px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
-  .account-blocks--page.account-blocks--machines { --account-columns: minmax(140px, 1.5fr) minmax(80px, 0.8fr) minmax(110px, 1.2fr) minmax(170px, 2fr) minmax(80px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
+@media (min-width: 761px) { :where([data-under~='1000']) .account-blocks:not(.account-blocks--page) {
   .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); }
   .account-plan { display: none; }
 } }
+/*
+ * The page's table goes by the width of its own block (BTN-2591): each limit below is what the columns' minimums
+ * of the layout before it take with their gaps and paddings, so no column is ever cut off.
+ */
+@media (min-width: 761px) {
+  .account-blocks--page .account-access { container: account-table / inline-size; }
+  @container account-table (max-width: 911px) {
+    .account-blocks--page .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); grid-template-columns: minmax(130px, 1.5fr) minmax(80px, 0.8fr) minmax(140px, 2fr) minmax(70px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
+    .account-blocks--page .account-plan { display: none; }
+  }
+  @container account-table (max-width: 1057px) {
+    .account-blocks--machines .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); grid-template-columns: minmax(140px, 1.5fr) minmax(80px, 0.8fr) minmax(110px, 1.2fr) minmax(170px, 2fr) minmax(80px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
+    .account-blocks--machines .account-plan { display: none; }
+  }
+  /* Seven columns no longer fit: the last three go to a second line, under the same heads; the name spans both. */
+  @container account-table (max-width: 755px) {
+    .account-blocks--machines .account-grid {
+      grid-template-columns: minmax(140px, 1.4fr) minmax(80px, 1fr) minmax(90px, 1fr) minmax(170px, 2fr); row-gap: var(--space-6);
+      & > :nth-child(1) { grid-area: 1 / 1 / span 2; }
+      & > :nth-child(2) { grid-area: 1 / 2; }
+      & > :nth-child(3) { grid-area: 1 / 3; }
+      & > :nth-child(4) { grid-area: 1 / 4; }
+      & > :nth-child(5) { grid-area: 2 / 2; }
+      & > :nth-child(6) { grid-area: 2 / 3; }
+      & > :nth-child(7) { grid-area: 2 / 4; }
+    }
+  }
+}
 @media (max-width: 760px) {
   .account-blocks { gap: var(--space-12); }
   .account-grid, .account-blocks--page .account-grid { display: flex; gap: var(--space-8); padding: var(--space-12); min-height: 48px; }
