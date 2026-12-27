@@ -5,7 +5,7 @@ import type { Sign } from '../accountAdd.js'
 import { say, t } from '../i18n/index.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { useCommand } from '../live/useCommand.js'
-import { sharedTokens, tokenAccounts } from '../machineAdd.js'
+import { sharedTokens, tokenOwners, type TokenOwner } from '../machineAdd.js'
 import { CommandBlock } from '../ui/blocks.js'
 import { DialogFailure } from '../ui/DialogFailure.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
@@ -31,26 +31,34 @@ interface Props {
   onAdded: () => void
   /** The hub account the sign-in is already for (BTN-2560): a long token is of it, shown with no pick. */
   of?: string
+  /** The machine's folder the sign-in is for where the hub has no account of it: its account is the token's (BTN-2561). */
+  folder?: string
 }
+
+const valueOf = (owner: TokenOwner): string => (owner.account !== undefined ? `account:${owner.account}` : `folder:${owner.folder}`)
 
 /**
  * How Claude signs in on a machine elsewhere (BTN-1501): the hub's two cards, a full sign-in through the CLI there or
  * a long token. The token is first one the hub runs on, sent by its folder alone (`machines/sharedToken`), then a new
- * one of `claude setup-token` tied to a hub subscription not signed in there (`machines/token`, BTN-1002).
+ * one of `claude setup-token` (`machines/token`, BTN-1002): of an account known to the hub or the machine, else of one
+ * named here (BTN-2561).
  */
-export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded, of }: Props) {
+export function MachineClaudeSign({ head, machine, accounts, busy, failure, back, onFull, onAdded, of, folder }: Props) {
   const words = t.addAccount.onMachine
   const [sign, setSign] = useState<Sign>('full')
   const shared = sharedTokens(accounts, machine, Date.now(), of)
-  const tied = tokenAccounts(accounts, machine, of)
-  const [account, setAccount] = useState(tied[0]?.account ?? '')
+  const owners = tokenOwners(accounts, machine, { ...(of !== undefined && { of }), ...(folder !== undefined && { folder }) })
+  const fixed = (of !== undefined || folder !== undefined) && owners.length > 0
+  const [picked, setPicked] = useState(owners[0] === undefined ? '' : valueOf(owners[0]))
+  const [name, setName] = useState('')
   const [token, setToken] = useState('')
   const tokenId = useId()
+  const nameId = useId()
   const [via, setVia] = useState<'shared' | 'paste' | null>(null)
   const { send, sending, failure: refused } = useCommand()
   const working = busy || sending
-  const who = tied.find((each) => each.account === account)?.who ?? ''
-  const pasting = sign === 'token' && tied.length > 0
+  const owner = fixed ? owners[0] : owners.find((each) => valueOf(each) === picked)
+  const pasting = sign === 'token'
 
   const share = async (from: string) => {
     setVia('shared')
@@ -60,9 +68,10 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
     event.preventDefault()
     if (working) return
     if (sign === 'full') return onFull()
-    if (!pasting || token.trim() === '') return
+    if (token.trim() === '') return
     setVia('paste')
-    if (await send('machines/token', { machine: machine.machine, account, token })) onAdded()
+    const whose = owner === undefined ? { name: name.trim() } : owner.account !== undefined ? { account: owner.account } : { folder: owner.folder }
+    if (await send('machines/token', { machine: machine.machine, ...whose, token })) onAdded()
   }
   const band = sign === 'full' ? failure : via === 'shared' && refused !== null ? say(refused) : null
 
@@ -70,7 +79,7 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
     <form className="add-package__form" onSubmit={(event) => void submit(event)}>
       <div className="add-package__body">
         {head}
-        <SignWays sign={sign} tied={tied.length > 0} onSign={setSign} />
+        <SignWays sign={sign} tied={owner !== undefined} onSign={setSign} />
         {sign === 'token' && shared.length > 0 && (
           <div className="add-package__field">
             <span className="add-package__label-row">
@@ -87,22 +96,27 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
             </div>
           </div>
         )}
-        {sign === 'token' && !pasting && <p className="machine-sign__empty">{t.addAccount.place.tokenNone(machine.name)}</p>}
         {pasting && (
           <>
             {shared.length > 0 && <span className="add-package__label">{words.fresh}</span>}
-            {(tied.length > 1 || of !== undefined) && (
+            {owners.length > 0 && (
               <div className="add-package__field">
                 <span className="add-package__label">{t.account.machineTokenOf}</span>
-                {of !== undefined ? <span className="account-add__identity">{who}</span> : (
+                {fixed ? <span className="account-add__identity">{owners[0]!.who}</span> : (
                   <Select
                     className="add-package__input"
                     label={t.account.machineTokenOf}
-                    value={account}
-                    options={tied.map((each) => ({ value: each.account, label: each.who }))}
-                    onChange={setAccount}
+                    value={picked}
+                    options={[...owners.map((each) => ({ value: valueOf(each), label: each.who })), { value: '', label: t.account.machineTokenOther }]}
+                    onChange={setPicked}
                   />
                 )}
+              </div>
+            )}
+            {owner === undefined && (
+              <div className="add-package__field">
+                <label className="add-package__label" htmlFor={nameId}>{t.addAccount.name}</label>
+                <input className="add-package__input" id={nameId} value={name} onChange={(event) => setName(event.target.value)} />
               </div>
             )}
             <CommandBlock command="claude setup-token" />
@@ -111,7 +125,7 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
                 <label className="add-package__label" htmlFor={tokenId}>
                   {t.account.newKey.longToken}
                 </label>
-                <HelpTip text={`${t.account.machineTokenLead(who)} ${t.account.machineTokenLacks}`} align="start" />
+                <HelpTip text={owner === undefined ? `${t.account.machineTokenLeadOther} ${t.account.machineTokenLacksOther}` : `${t.account.machineTokenLead(owner.who)} ${t.account.machineTokenLacks}`} align="start" />
               </span>
               <FieldStrip line={via === 'paste' && refused !== null ? { tone: 'error', text: say(refused) } : null} fold wide>
                 <input

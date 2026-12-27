@@ -86,7 +86,7 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
     switchOff: machineSwitchOff(accounts, card, hub.active),
     signIn: (away) => {
       if (away.global === undefined && away.why === 'out' && away.account !== undefined) {
-        return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} {...(away.method !== undefined && { method: away.method })} busy={busy}
+        return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} {...(away.onToken && { onToken: true })} {...(away.method !== undefined && { method: away.method })} busy={busy}
           noCli={away.noCli ? agentLabel(away.agent) : null} send={send} />
       }
       const gap = { machine: card.id, name: card.name, online, noCli: away.noCli, ...(away.account !== undefined && { account: away.account }), ...(away.method !== undefined && { method: away.method }), ...(away.global !== undefined && { global: away.global }) }

@@ -15,6 +15,8 @@ export interface MachineAway {
   why: 'hub' | 'out'
   /** How its sign-in goes (BTN-1585): a hub subscription not there is always a subscription's. */
   way: FolderWay
+  /** The machine's folder is on a long token itself: a new one goes into it (BTN-2561). */
+  onToken?: true
   /** The way of `SIGN_INS` the sign-in goes (BTN-2601): the folder's own, or the hub account's for a new one. */
   method?: string
   /** The machine's CLI folder signed in as the account, not added: "Use it" adds it instead of a sign-in (BTN-1568). */
@@ -91,7 +93,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     }
     if (match !== undefined) hubFolders.set(key, match.key)
     if (match !== undefined && !here.has(match.key)) here.set(match.key, key)
-    if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), ...(account.signInMethod !== undefined && { method: account.signInMethod }), noCli: signIn?.missing.includes(account.agent) === true })
+    if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), ...(account.longToken === true && { onToken: true as const }), ...(account.signInMethod !== undefined && { method: account.signInMethod }), noCli: signIn?.missing.includes(account.agent) === true })
     return {
       ...machineEntry(account, match),
       ...(account.worksIn !== undefined && { worksIn: account.worksIn }),

@@ -753,6 +753,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       rev: 1,
       facts: {
         sessionsRead: true, accountsRead: true, tasks: {}, projects: {}, ledger: {}, resets: {}, limits: {},
+        identities: { 'john.doe@example.com': { account: 'uuid-9', email: 'john.doe@example.com', polls: false } },
         panel: { active: 'codex', accounts: [signedOut, signedIn, onToken], login, loginBlock: null, apps: [], pool: [], missing: ['opencode'], globals: [{ key: 'global', agent: 'claude', email: 'john.doe@example.com' }] },
       } as unknown as FactsSnapshot['facts'],
     }
@@ -803,14 +804,25 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     await network.useGlobal(joined.machine, 'claude')
     expect(sent('account.useGlobal')).toEqual([{ args: ['claude'] }])
     await expect(network.useGlobal(joined.machine, 'codex')).rejects.toThrow(/codex/)
-    await network.token(joined.machine, 'hub-folder', 'sk-ant-oat01-fake-fake-fake-fake-fake', 'Laptop')
-    expect(sent('account.addLongToken')).toEqual([{ args: ['Laptop', 'sk-ant-oat01-fake-fake-fake-fake-fake', null, { account: 'uuid-1', email: 'john.doe@example.com' }] }])
-    await expect(network.token(joined.machine, 'nowhere', 'sk-ant-oat01-fake-fake-fake-fake-fake')).rejects.toThrow(/nowhere/)
+    // Whose a pasted token is (BTN-2561): the hub's folder, the machine's own by its facts, else no one.
+    const pasted = 'sk-ant-oat01-fake'
+    await network.token(joined.machine, pasted, { account: 'hub-folder', name: 'Laptop' })
+    await network.token(joined.machine, pasted, { folder: 'john.doe@example.com' })
+    await network.token(joined.machine, pasted, { name: 'Spare' })
+    await network.token(joined.machine, pasted, { account: 'nowhere' })
+    await network.token(joined.machine, pasted, { folder: 'codex' })
+    expect(sent('account.addLongToken')).toEqual([
+      { args: ['Laptop', pasted, null, { account: 'uuid-1', email: 'john.doe@example.com' }] },
+      { args: ['', pasted, null, { account: 'uuid-9', email: 'john.doe@example.com' }] },
+      { args: ['Spare', pasted, null, null] },
+      { args: ['nowhere', pasted, null, null] },
+      { args: ['codex', pasted, null, null] },
+    ])
     // The hub's own long token (BTN-1501): the page names only the folder, the hub reads the token and ties it.
     await network.sharedToken(joined.machine, 'hub-token')
     await network.sharedToken(joined.machine, 'bare-token')
     await network.sharedToken(joined.machine, 'told-token')
-    expect(sent('account.addLongToken').slice(1)).toEqual([
+    expect(sent('account.addLongToken').slice(5)).toEqual([
       { args: ['hub-token', 'sk-ant-oat01-hub-hub-hub-hub-hub-hub', null, { account: 'uuid-1', email: 'john.doe@example.com' }] },
       { args: ['bare-token', 'sk-ant-oat01-bare-bare-bare-bare-bare', null, null] },
       { args: ['told-token', 'sk-ant-oat01-told-told-told-told-told', null, { account: 'uuid-2', email: 'jane.roe@example.com' }] },

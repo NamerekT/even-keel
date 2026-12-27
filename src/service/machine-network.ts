@@ -21,6 +21,7 @@ import type { MachinePort } from '../machine/port.js'
 import type { CloneProgress } from '../git/clone-progress.js'
 import { samePath } from '../paths.js'
 import type { RunLevel } from '../sessions/runs.js'
+import type { MachineTokenOwner } from '../server-control.js'
 import * as accounts from './machine-network-accounts.js'
 import * as briefing from './machine-network-briefs.js'
 import { HubDoor } from './machine-network-door.js'
@@ -369,8 +370,8 @@ export class MachineNetwork {
     return accounts.useGlobal(this.host, machine, agent)
   }
 
-  token(machine: string, account: string, token: string, name?: string) {
-    return accounts.token(this.host, machine, account, token, name)
+  token(machine: string, token: string, owner: MachineTokenOwner) {
+    return accounts.token(this.host, machine, token, owner)
   }
 
   sharedToken(machine: string, from: string) {
