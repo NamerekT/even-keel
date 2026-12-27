@@ -19,6 +19,7 @@ import { PRESS_SHEET, stretchedPressSpots } from './ui/pressRules.js'
 import { rowCounts, rowScanned, rowSpots } from './ui/rowRules.js'
 import { sharedSheetOverrides } from './ui/sheetOrderRules.js'
 import { importantFonts, TOUCH_FIELD_SHEET, TOUCH_FIELDS, touchFieldRuleOk } from './ui/touchFieldRules.js'
+import { TURN_SHEET, turnSpots, turnStripRuleOk } from './ui/turnRules.js'
 import { importantAnimations, missingWindowExits, WINDOW_EXIT_SHEET } from './ui/windowExitRules.js'
 
 // Read from the disk, not through `import.meta.glob`: vitest's module cache keeps a glob's file list from the transform
@@ -137,6 +138,11 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', { ti
       path === PRESS_SHEET ? [] : stretchedPressSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`),
     )
     expect(spots, 'Use pressBlock and pressKey of ui/press.ts (docs/design.md, "A pressable block"); a layer that takes no press gets pointer-events: none').toEqual([])
+  })
+  it('arrows beside a counter stand in a turning strip, where quick presses select no text', () => {
+    expect(turnStripRuleOk(sheets[TURN_SHEET] ?? ''), `Keep .turn-strip of ${TURN_SHEET} with both user-select properties (docs/design/blocks.md, "A turning strip")`).toBe(true)
+    const spots = Object.entries(sources).flatMap(([path, source]) => turnSpots(path, source).map((spot) => `${path}:${spot.line}`))
+    expect(spots, 'Put the class turn-strip on the whole strip of the arrows and the counter (docs/design/blocks.md, "A turning strip")').toEqual([])
   })
   it('a closed window fades out whatever place it was mounted in, never with that place\'s own animation', () => {
     expect(missingWindowExits(sheets[WINDOW_EXIT_SHEET] ?? ''), `Keep !important on the window's way out in ${WINDOW_EXIT_SHEET} (docs/design/blocks.md, "A window comes and goes with a fade")`).toEqual([])

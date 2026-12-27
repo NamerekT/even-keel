@@ -102,7 +102,7 @@ export function AskPanel({ ask, picks, disabled, ready, onPick, onSkip }: PanelP
           {/* The first legend: its switcher stays live while the fieldset is disabled, so the other questions can still be read. */}
           <legend className="ask__head">
             {count > 1 && (
-              <span className="ask__pager">
+              <span className="ask__pager turn-strip">
                 <button type="button" className="ask__step" aria-label={t.session.chat.previous} disabled={index === 0} onClick={() => setTab(index - 1)}>
                   <ChevronIcon />
                 </button>

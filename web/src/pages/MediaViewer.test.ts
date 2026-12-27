@@ -143,7 +143,7 @@ describe('the viewer dock (BTN-1713)', () => {
     const dock = host.querySelector('.viewer__dock')!
     expect(dock.closest('.viewer__stage')).toBeNull()
     expect(host.querySelector('.viewer__stage')?.contains(host.querySelector('.viewer__media'))).toBe(true)
-    expect([...dock.children].map((child) => child.className)).toEqual(['viewer__name viewer__name--copy', 'viewer__controls'])
+    expect([...dock.children].map((child) => child.className)).toEqual(['viewer__name viewer__name--copy', 'viewer__controls turn-strip'])
     expect(dock.querySelector<HTMLAnchorElement>('a.viewer__open')?.getAttribute('href')).toBe(items[index]!.url)
   })
 })

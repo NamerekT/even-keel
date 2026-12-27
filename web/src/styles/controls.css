@@ -227,6 +227,13 @@ a:focus-visible {
   background-image: linear-gradient(color-mix(in srgb, currentColor 16%, transparent) 0 0);
 }
 
+/* Arrows, or "−" and "+", with their counter (docs/design/blocks.md, "A turning strip"): quick presses read as a double
+   click and would select the number. Safari knows only the prefixed property. */
+.turn-strip {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* The icon button (docs/design/blocks.md, "Icon button"): one icon, no frame, a tint of the accent under the pointer. */
 .icon-button {
   display: inline-grid;

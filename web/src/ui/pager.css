@@ -5,8 +5,6 @@
   justify-content: space-between;
   color: var(--fg-muted);
   font-size: var(--text-13);
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .pager__arrows {

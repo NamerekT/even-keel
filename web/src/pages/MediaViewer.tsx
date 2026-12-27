@@ -101,7 +101,7 @@ export function MediaViewer({ items, index, onIndex, onClose, onBeside }: Props)
         <CloseIcon />
       </button>
       {narrow && prev !== null && (
-        <button type="button" className="viewer__nav viewer__nav--prev" aria-label={t.card.viewer.prev} title={t.card.viewer.prev} onClick={() => go(prev)}>
+        <button type="button" className="viewer__nav viewer__nav--prev turn-strip"aria-label={t.card.viewer.prev} title={t.card.viewer.prev} onClick={() => go(prev)}>
           <PrevIcon />
         </button>
       )}
@@ -124,7 +124,7 @@ export function MediaViewer({ items, index, onIndex, onClose, onBeside }: Props)
         <figcaption className="viewer__dock">
           <FileName name={item.name} />
           {narrow ? (
-            <div className={counter ? 'viewer__controls' : 'viewer__controls viewer__controls--alone'}>
+            <div className={counter ? 'viewer__controls turn-strip' : 'viewer__controls viewer__controls--alone turn-strip'}>
               {picture && (
                 <button type="button" className="viewer__zoom viewer__zoom--icon" aria-label={zoomLabel} title={zoomLabel} onClick={() => zoom.toggle()}>
                   {zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}
@@ -136,7 +136,7 @@ export function MediaViewer({ items, index, onIndex, onClose, onBeside }: Props)
               </a>
             </div>
           ) : (
-            <div className={counter ? 'viewer__controls' : 'viewer__controls viewer__controls--alone'}>
+            <div className={counter ? 'viewer__controls turn-strip' : 'viewer__controls viewer__controls--alone turn-strip'}>
               {picture && (
                 <button type="button" className="viewer__zoom" onClick={() => zoom.toggle()}>
                   {zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}
@@ -171,7 +171,7 @@ export function MediaViewer({ items, index, onIndex, onClose, onBeside }: Props)
         </figcaption>
       </figure>
       {narrow && next !== null && (
-        <button type="button" className="viewer__nav viewer__nav--next" aria-label={t.card.viewer.next} title={t.card.viewer.next} onClick={() => go(next)}>
+        <button type="button" className="viewer__nav viewer__nav--next turn-strip"aria-label={t.card.viewer.next} title={t.card.viewer.next} onClick={() => go(next)}>
           <NextIcon />
         </button>
       )}

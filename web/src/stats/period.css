@@ -9,6 +9,12 @@
   background: var(--surface);
 }
 
+/* The arrows and the dates between them, apart from the panel under them: its text fields stay selectable. */
+.period__strip {
+  display: flex;
+  align-items: stretch;
+}
+
 .period__shift,
 .period__button {
   font: inherit;

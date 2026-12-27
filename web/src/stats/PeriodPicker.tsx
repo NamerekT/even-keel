@@ -45,21 +45,23 @@ export function PeriodPicker({
 
   return (
     <div className="period" ref={rootRef}>
-      <button type="button" className="period__shift" aria-label={t.stats.period.previous} onClick={() => onChange(shiftRange(range, -1, today))}>
-        ‹
-      </button>
-      <button ref={button} type="button" className="period__button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
-        {formatRange(range)} <span aria-hidden="true">▾</span>
-      </button>
-      <button
-        type="button"
-        className="period__shift"
-        aria-label={t.stats.period.next}
-        disabled={range.to >= today}
-        onClick={() => onChange(shiftRange(range, 1, today))}
-      >
-        ›
-      </button>
+      <div className="period__strip turn-strip">
+        <button type="button" className="period__shift" aria-label={t.stats.period.previous} onClick={() => onChange(shiftRange(range, -1, today))}>
+          ‹
+        </button>
+        <button ref={button} type="button" className="period__button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+          {formatRange(range)} <span aria-hidden="true">▾</span>
+        </button>
+        <button
+          type="button"
+          className="period__shift"
+          aria-label={t.stats.period.next}
+          disabled={range.to >= today}
+          onClick={() => onChange(shiftRange(range, 1, today))}
+        >
+          ›
+        </button>
+      </div>
       {mounted && (
         <div className={leaving ? 'period__panel panel-leaving' : 'period__panel'} inert={leaving} role="dialog" aria-label={t.stats.period.dialog}>
           <ul className="period__presets">

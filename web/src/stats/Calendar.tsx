@@ -55,7 +55,8 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
     const max = Math.max(0, ...costs)
     return (
       <div className="calendar">
-        <div className="calendar__head">
+        {/* No arrows here, but quick presses that began on the month's title end on this one. */}
+        <div className="calendar__head turn-strip">
           <span className="calendar__title calendar__title--static">{t.stats.period.years}</span>
         </div>
         <div className="calendar__grid calendar__grid--wide">
@@ -80,7 +81,7 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
     const max = Math.max(0, ...costs)
     return (
       <div className="calendar">
-        <div className="calendar__head">
+        <div className="calendar__head turn-strip">
           <button type="button" className="calendar__nav" aria-label={t.stats.period.previousYear} onClick={() => setMode({ kind: 'months', year: mode.year - 1 })}>
             ‹
           </button>
@@ -124,7 +125,7 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
       {months.map((month, index) => (
         // By place: the arrow just pressed stays the same button and keeps the focus.
         <div key={index} className="calendar__month">
-          <div className="calendar__head">
+          <div className="calendar__head turn-strip">
             {index === 0 ? (
               <button type="button" className="calendar__nav" aria-label={t.stats.period.previousMonth} onClick={() => setMode({ kind: 'days', month: addMonths(mode.month, -1) })}>
                 ‹

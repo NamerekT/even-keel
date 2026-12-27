@@ -17,7 +17,7 @@ interface Props {
 /** The line under a list cut into pages: the place at the left, "Newer" and "Older" at the right (BTN-2510). Its owner leaves it out of a list of one page. */
 export function Pager({ label, text, page, last, touch = false, onPage }: Props) {
   return (
-    <nav className={`pager${touch ? ' pager--touch' : ''}`} aria-label={label}>
+    <nav className={`pager turn-strip${touch ? ' pager--touch' : ''}`} aria-label={label}>
       <span>{text}</span>
       <span className="pager__arrows">
         <button type="button" className="button button--small" aria-label={t.pager.newer} title={t.pager.newer} disabled={page === 0} onClick={() => onPage(page - 1)}>

@@ -128,6 +128,7 @@ The rules each guard holds are in [`blocks.md`](blocks.md) (Beside text) and [`f
 - a `type="checkbox"` outside a `.map(` over a list (Switch, [`fields.md`](fields.md));
 - a native `<details>` (Disclosure, [`blocks.md`](blocks.md));
 - a `×` glyph as a button's content (Close, [`blocks.md`](blocks.md));
+- a pair of arrows outside a `.turn-strip`, or that class without both `user-select` properties (`turnRules.ts`; A turning strip, [`blocks.md`](blocks.md#folds-loading-windows));
 - a primary button before a secondary one of its row (`buttonOrderRules.ts`; Buttons, [`blocks.md`](blocks.md)): siblings of one element, a child behind `&&` or a ternary in its place, anything else between them ending the row, a `.map(` left out;
 - a `notice--error` inside an `add-package__body` (the error of a whole form, [`fields.md`](fields.md));
 - a selector of a stylesheet that is both `@import`ed and imported by a module, restyled in the sheet that `@import`s it (`sheetOrderRules.ts`): the build inlines such a sheet into its importer and emits it once more as a chunk of its own, which `index.html` may link after the importer, so its copy beats the importer's rule — a `@media` override too — on the built page while `dev:fake` shows it right (BTN-2001: `stats.css` narrowed `overview.css`'s body of `/stats` to one column, and phones kept two). The rule and its override live in the imported sheet;

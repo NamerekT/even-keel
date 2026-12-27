@@ -566,7 +566,7 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
   const here = opensHere(address, { page: location.hostname, onHub })
   return (
     <>
-      <div className="live-tools__ways">
+      <div className="live-tools__ways turn-strip">
         <ToolButton tip={words.back} off={!live || page?.back !== true} onPress={() => onInput({ kind: 'go', to: 'back' })}>
           <PrevIcon />
         </ToolButton>

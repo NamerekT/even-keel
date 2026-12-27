@@ -117,9 +117,11 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
           <>
             {many && (
               <>
-                <Tool label={words.prev} off={place === 0} onClick={() => go(-1)}><PrevIcon /></Tool>
-                <span className="media-tab__count">{`${place + 1} / ${items.length}`}</span>
-                <Tool label={words.next} off={place === items.length - 1} onClick={() => go(1)}><NextIcon /></Tool>
+                <span className="media-tab__turn turn-strip">
+                  <Tool label={words.prev} off={place === 0} onClick={() => go(-1)}><PrevIcon /></Tool>
+                  <span className="media-tab__count">{`${place + 1} / ${items.length}`}</span>
+                  <Tool label={words.next} off={place === items.length - 1} onClick={() => go(1)}><NextIcon /></Tool>
+                </span>
                 <span className="media-tab__name" title={item.name}>{item.name}</span>
               </>
             )}

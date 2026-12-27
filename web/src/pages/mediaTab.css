@@ -89,6 +89,13 @@
   white-space: nowrap;
 }
 
+.media-tab__turn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+}
+
 /* The arrows stand still from 1 / 10 to 10 / 10. */
 .media-tab__count {
   min-width: 7ch;
