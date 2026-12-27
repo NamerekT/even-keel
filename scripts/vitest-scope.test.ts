@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMainThread } from 'node:worker_threads'
 import { describe, expect, it } from 'vitest'
-import { excludedEndToEnd, includedTests, isolatedFiles, needsIsolation } from './vitest-scope.js'
+import { excludedEndToEnd, includedTests, isolatedFiles, needsBrowser, needsIsolation, partOfRun, TESTS } from './vitest-scope.js'
 
 const ALL = ['src/e2e/**', 'src/e2e-cli/**', 'src/e2e-trackers/**']
 
@@ -108,5 +108,43 @@ describe('isolatedFiles', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('needsBrowser', () => {
+  it('takes a file that imports the engine of the browser tests or a launch of it', () => {
+    expect(needsBrowser("import { site, testEngine, type Site } from './engine.fixture.js'")).toBe(true)
+    expect(needsBrowser("import {\n  ALL_FREE,\n  launchEngine,\n} from '../../../src/browser/engine.fixture.js'")).toBe(true)
+  })
+
+  it('leaves a file that takes only the site of the fixture, or names the engine in a string', () => {
+    expect(needsBrowser("import { site, type Site } from '../../src/browser/engine.fixture.js'")).toBe(false)
+    expect(needsBrowser("write(\"import { testEngine } from './engine.fixture.js'\")")).toBe(false)
+    expect(needsBrowser("import { x } from './x.js'\nimport { site } from './engine.fixture.js'\nconst testEngine = 1")).toBe(false)
+  })
+})
+
+describe('the two parts CI runs the unit tests in', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const exclude = ['**/node_modules/**', ...ALL]
+  const files = (mode: string) => {
+    const part = partOfRun(root, TESTS, exclude, mode)
+    return globSync(part.include, { cwd: root, exclude: part.exclude }).map((path) => path.replaceAll('\\', '/')).sort()
+  }
+
+  it('hold every file exactly once', () => {
+    const [browser, rest, all] = [files('browser'), files('no-browser'), files('test')]
+    expect(browser).toContain('web/src/mirror/frame.test.ts')
+    expect(rest).toContain('desktop/src/agent-seen.test.ts')
+    expect([...browser, ...rest].sort()).toEqual(all)
+  })
+
+  it('each run in a job of the workflow, and only the job of the browser installs it', () => {
+    const workflow = readFileSync(join(root, '.github/workflows/test.yml'), 'utf8')
+    expect(workflow.match(/run: npm test -- --mode no-browser$/gm)).toHaveLength(2)
+    expect(workflow.match(/run: npm run test:browser$/gm)).toHaveLength(1)
+    expect(workflow.match(/playwright-core install chromium/g)).toHaveLength(1)
+    const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(scripts['test:browser']).toBe('vitest run --mode browser')
   })
 })

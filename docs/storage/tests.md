@@ -17,7 +17,7 @@ How the frozen samples of the steps are tested is in [`steps.md`](steps.md).
 - **Every test that opens a new database in memory** (`memoryDatabase()`, `openDatabase(undefined)`) gets a database of its own there, copied from one migrated once per run (`postgresTemplate`). Databases in a folder stay PGlite.
 - **Only with a server** run `src/storage/postgres.test.ts` and `postgres-open.test.ts`: the order, the lock, the reconnection, the start, the move. `relayTo` is a relay before the server that cuts, freezes or refuses connections.
 - **The databases** are named `ek_test_<run>_…` and dropped at the run's end; an interrupted run leaves its own.
-- **In CI** the job `test (Postgres)` does it on Postgres 15, the oldest supported. By hand: `docker run -d --rm -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:15`.
+- **In CI** the job `test (Postgres)` does it on Postgres 15, the oldest supported, without the tests on a real browser ([../ci/workflows.md](../ci/workflows.md#this-repositorys-workflows)). By hand: `docker run -d --rm -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:15`.
 
 ## The run's temp folder (BTN-1316)
 
