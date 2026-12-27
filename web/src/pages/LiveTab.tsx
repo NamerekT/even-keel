@@ -27,7 +27,7 @@ import { takesLoader } from './fileOpening.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
-import { answerAsk, forgetRefusal, useAsked, isFileSite, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
+import { againOf, answerAsk, forgetRefusal, useAsked, isFileSite, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { isOldAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 import { useFilePlaces } from './useFilePlaces.js'
@@ -61,12 +61,14 @@ export function LiveTab(props: TabViewProps) {
   const old = isOldAppTab(props.tab.ref)
   const comes = asked && inApp === null && host.project !== undefined && agentTabs() !== null
   const back = props.tab.app === true && inApp === null && !here && agentTabs() !== null
-  if (old || comes || back)
+  // With nothing to open, or a file of the chat, the tab is only watched: it says itself what became of it.
+  const what = old ? { ...(props.tab.url !== undefined && props.tab.url !== '' && { url: props.tab.url }) } : againOf(props.tab, props.tab.url ?? '')
+  if ((old || comes || back) && what !== null && !('show' in what))
     return (
       <Again
         {...props}
         host={host}
-        old={old}
+        what={what}
         asked={comes}
         onOpened={() => {
           setHere(true)
@@ -81,7 +83,7 @@ export function LiveTab(props: TabViewProps) {
  * The person's tab of an earlier run of the app opens there again at its last address (`docs/desktop/tabs.md`); one that
  * did not open at all says why first. `old` — one from before BTN-2473: it gets a name of the session.
  */
-function Again({ tab, onClose, host, old, asked, onOpened }: TabViewProps & { host: TabHostState; old: boolean; asked: boolean; onOpened: () => void }) {
+function Again({ tab, onClose, host, what, asked, onOpened }: TabViewProps & { host: TabHostState; what: Parameters<typeof openForPerson>[1]; asked: boolean; onOpened: () => void }) {
   const openTab = useOpenTab()
   const [why, setWhy] = useState<Notice | null>(() => takeRefusal(host.session, tab.ref))
   const [attempt, setAttempt] = useState(0)
@@ -90,7 +92,6 @@ function Again({ tab, onClose, host, old, asked, onOpened }: TabViewProps & { ho
     let left = false
     setWhy(null)
     forgetRefusal(host.session, tab.ref)
-    const what = { ...(!old && { tab: tab.ref }), ...(tab.url !== undefined && tab.url !== '' && { url: tab.url }) }
     openForPerson(host, what).then(
       ({ ref, app }) => {
         if (left) return
@@ -253,17 +254,18 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const places = useLivePlaces({ tab: { ref: tab.ref, title: title ?? words.untitled }, page, live, over: over !== null, watch: `${watching} ${attempt}`, input, picture })
   placed.current = places.onPlace
   const openAgain = async (url = address) => {
+    const what = againOf(tab, url)
+    if (what === null) return
     setOpening(true)
     try {
-      // The address of a session's file lives no longer than its tab.
-      const byFile = tab.file !== undefined && (url === '' || isFileSite(url))
-      const what = { tab: tab.ref, ...(url !== '' && { url }) }
-      const opened = byFile ? await tabWays.open(session, { file: tab.file!.path }) : (await openForPerson(host, what)).ref
-      if (byFile && opened !== tab.ref) {
-        openTab({ ...tab, ref: opened })
-        onClose()
-        return
-      }
+      if ('show' in what) {
+        const opened = await tabWays.open(session, { file: what.show })
+        if (opened !== tab.ref) {
+          openTab({ ...tab, ref: opened })
+          onClose()
+          return
+        }
+      } else await openForPerson(host, what)
       forgetRefusal(session, tab.ref)
       setInstalling(false)
       setSeen(false)
@@ -338,9 +340,11 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       }
     }
     if (why.code === 'browser.noTab' || why.code === 'browser.tabClosed' || why.code === 'browser.tabCrashed') {
+      const text = why.code === 'browser.tabCrashed' ? words.crashed : words.closed
+      if (againOf(tab, address) === null) return { is: 'gone', text, detail: words.askSession }
       return {
         is: 'gone',
-        text: why.code === 'browser.tabCrashed' ? words.crashed : words.closed,
+        text,
         action: (
           <button type="button" className="button button--primary" onClick={() => void openAgain()}>
             {words.openAgain}

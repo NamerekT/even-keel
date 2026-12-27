@@ -38,8 +38,8 @@ export interface TabRoutes {
   actDownload(sessionId: string, device: string | undefined, id: string, act: DownloadAct): Promise<void>
   /** Opens a page file of the session's folder in a tab of the session; the tab's name. */
   show(sessionId: string, file: string): Promise<string>
-  /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; `into` — in the desktop app the page is open in (BTN-2473). The tab's name. */
-  open(sessionId: string, name: string, url: string | null, into?: { app: string; device: string | undefined }): Promise<string>
+  /** Opens a tab for the person (BTN-2221): an empty `name` — a new one, no `url` — an empty one; `into` — in the desktop app the page is open in (BTN-2473); `file` — a page file of the session's folder instead of `url` (BTN-2566). The tab's name. */
+  open(sessionId: string, name: string, url: string | null, into?: { app: string; device: string | undefined }, file?: string): Promise<string>
   /** Closes a tab of the session for the person (BTN-2390); one that is gone already is no failure. */
   close(sessionId: string, name: string): Promise<void>
   /** Brings the browser to the session's machine, in the background. */
@@ -232,12 +232,16 @@ async function giveDownload(tabs: TabRoutes, response: ServerResponse, search: U
   await sendFile(response, file)
 }
 
-/** `{session, file}` — a page file of the session's folder; `{session, tab?, url?, app?}` — an address, or an empty tab. */
+/** `{session, file}` — a page file of the session's folder, in a tab of its own; `{session, tab?, url?, file?, app?}` — an address or that file in the tab, or an empty tab. */
 async function openTab(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
     const { session, file, tab, url, app } = await readJsonBody(request, MAX_JSON_BYTES)
     const id = textOf(session, 'session')
-    const name = file !== undefined ? await tabs.show(id, textOf(file, 'file')) : await tabs.open(id, tab === undefined ? '' : textOf(tab, 'tab'), url === undefined ? null : textOf(url, 'url'), app === undefined ? undefined : { app: textOf(app, 'app'), device })
+    const path = file === undefined ? undefined : textOf(file, 'file')
+    const name =
+      path !== undefined && tab === undefined && app === undefined
+        ? await tabs.show(id, path)
+        : await tabs.open(id, tab === undefined ? '' : textOf(tab, 'tab'), url === undefined ? null : textOf(url, 'url'), app === undefined ? undefined : { app: textOf(app, 'app'), device }, ...(path === undefined ? [] : [path]))
     sendJson(response, 200, { tab: name })
   } catch (error) {
     sendFailure(response, error)

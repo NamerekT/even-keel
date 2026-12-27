@@ -49,6 +49,7 @@ describe('Apps', () => {
     const line = {
       send: (down: AppDown) => {
         said.push(down)
+        if (down.kind === 'close') open.delete(down.name)
         if (down.kind !== 'call' || !answers) return
         const { name, arguments: args } = down.message.params as { name: string; arguments: { tab?: string } }
         if (name === 'tab_open') open.add(args.tab ?? 'main')
@@ -304,6 +305,33 @@ describe('Apps', () => {
       apps.take('a', 'a', { kind: 'tabs', tabs: [{ machine: 'm1', scope: SCOPE, names: ['tab', 'tab-2'] }] })
       await vi.advanceTimersByTimeAsync(0)
       expect([apps.holdsBeside('a', 'm1', { ...CALLER, name: 'tab' }), apps.holdsBeside('a', 'm1', { ...CALLER, name: 'tab-2' })]).toEqual([true, false])
+    })
+  })
+
+  describe('a tab of the app the person closed from the page (BTN-2566)', () => {
+    const TAB = { project: 'p1', task: 'ABC-1', name: 'main' }
+    const look = askOf('tab_look', {}, { want: 'known' })
+
+    it('is free at once, and the next call still reaches that app, which says who closed it', async () => {
+      const { calls } = appOf('a')
+      await apps.call('m1', askOf('tab_open'))
+      expect(apps.closeFor('m1', TAB)).toBe(true)
+      expect([apps.holds('m1', TAB, 'main'), apps.names('m1', TAB), apps.closeFor('m1', TAB)]).toEqual([false, [], false])
+      expect(await placeOf(look)).toBe('app')
+      expect(calls()).toHaveLength(2)
+      // Heard once: after it the machine's browser answers for the name.
+      expect(await placeOf(look)).toBe('away')
+    })
+
+    it('does not bind a new tab to that app, nor one the person opens on the machine', async () => {
+      appOf('a', { presence: { ...HERE, front: false } })
+      await apps.call('m1', askOf('tab_open', {}, { want: 'app' }))
+      apps.closeFor('m1', TAB)
+      expect(await placeOf(askOf('tab_open'))).toBe('elsewhere')
+      await apps.call('m1', askOf('tab_open', {}, { want: 'app' }))
+      apps.closeFor('m1', TAB)
+      apps.reopened('m1', TAB)
+      expect(await placeOf(look)).toBe('away')
     })
   })
 

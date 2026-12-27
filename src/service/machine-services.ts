@@ -302,7 +302,7 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         return { name, file }
       },
       show: (tab, file) => ctx.packages.showFile(tab, file),
-      openTab: (tab, url, into) => ctx.packages.openTab(tab, url, into),
+      openTab: (tab, url, into, file) => ctx.packages.openTab(tab, url, into ?? undefined, file),
       closeTab: (tab) => ctx.packages.closeTab(tab),
       install: async () => ctx.packages.installBrowser(),
       warm: async (project) => ctx.packages.warmBrowser(project),

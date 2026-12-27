@@ -17,6 +17,13 @@ describe('pageCallOf', () => {
     expect(JSON.stringify(call)).not.toContain('password')
   })
 
+  it('names the file a tab was opened from, whose address ends with the tab (BTN-2566)', () => {
+    const open = (input: Record<string, unknown>) => pageCallOf('mcp__browser__tab_open', input)
+    expect(open({ file: ' out/report.html ' })).toEqual({ does: 'open', tab: 'main', file: 'out/report.html' })
+    expect(open({ file: 'a.html', url: 'http://localhost/' })).toEqual({ does: 'open', tab: 'main', url: 'http://localhost/' })
+    expect(open({ file: '' })).toEqual({ does: 'open', tab: 'main' })
+  })
+
   it('stands in the line of the call', () => {
     expect(callFacts('mcp__plugin_browser_browser__tab_close', { tab: 'cart' }, undefined)).toMatchObject({ page: { does: 'close', tab: 'cart' } })
     expect(callFacts('Read', { file_path: 'a.ts' }, undefined)).not.toHaveProperty('page')

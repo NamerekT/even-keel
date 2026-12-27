@@ -139,6 +139,11 @@ describe('openedTabs', () => {
     ).toEqual([{ tab: 'main', url: 'http://localhost/b' }, { tab: 'shop' }])
   })
 
+  it('keeps the file a tab was opened from', () => {
+    const opened = { line: call(0, 'mcp__browser__tab_open', 'x', { page: { does: 'open' as const, tab: 'main', file: 'a.html' } }), failure: null }
+    expect(openedTabs([page('open', 'main', 'http://localhost/a'), opened])).toEqual([{ tab: 'main', file: 'a.html' }])
+  })
+
   it('takes no tab that did not open', () => {
     expect(openedTabs([page('open', 'main', 'http://localhost/a', 'The site did not answer')])).toEqual([])
   })

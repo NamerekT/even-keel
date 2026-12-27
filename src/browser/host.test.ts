@@ -263,6 +263,17 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     ])
   })
 
+  it('still says the person closed a tab once the browser itself is gone (BTN-2566)', async () => {
+    await browsers.open(ONE, 'main', 'about:blank')
+    await browsers.closeFor({ ...ONE, name: 'main' })
+    now += IDLE_MS
+    await browsers.sweep()
+    await expect(browsers.look(ONE, 'main', {})).rejects.toThrow('the person closed tab main (none is open)')
+    await browsers.open(ONE, 'main', 'about:blank')
+    await browsers.closeTab(ONE, 'main')
+    await expect(browsers.look(ONE, 'main', {})).rejects.toThrow('there is no tab main')
+  })
+
   it('says why a tab nobody closed is gone: idle, its session ended, the browser closed, the page itself', async () => {
     const closed = () => log.filter((line) => line.startsWith('tab: ') && line.includes(': closed'))
     await browsers.open(ONE, 'main', 'about:blank')

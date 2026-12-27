@@ -90,7 +90,7 @@ export interface PackagesDeps {
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
   browser?: {
     mcp: LocalMcp
-    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'signOut' | 'watch' | 'download' | 'downloads' | 'actDownload' | 'show' | 'openFor' | 'closeFor' | 'consents' | 'close'>
+    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'signOut' | 'watch' | 'download' | 'downloads' | 'actDownload' | 'show' | 'openFor' | 'personAddress' | 'closeFor' | 'consents' | 'close'>
     /** The person's desktop app (BTN-2365, `docs/browser/app.md`); absent — tabs live here alone. */
     app?: {
       through(ask: BrowserRoadDeps['app']): void
@@ -250,11 +250,12 @@ export class Packages {
     return (await this.deps.browser?.unshown?.(sessionId, files)) ?? []
   }
 
-  /** Opens a tab for the person in this machine's browser (BTN-2221), or in their desktop app; the tab's name. */
-  async openTab(tab: TabTarget, url: string | null, into?: IntoApp): Promise<string> {
+  /** Opens a tab for the person in this machine's browser (BTN-2221), or in their desktop app; `file` — a page file instead of `url`. The tab's name. */
+  async openTab(tab: TabTarget, url: string | null, into?: IntoApp, file?: string): Promise<string> {
     if (this.deps.browser === undefined) throw fail('browser.noEngine', {})
-    if (into !== undefined && this.deps.browser.app !== undefined) return this.deps.browser.app.open(tab, url, into)
-    return this.deps.browser.host.openFor(tab, url)
+    const { app, host } = this.deps.browser
+    if (app !== undefined) return app.open(tab, url, into, file)
+    return host.openFor(tab, file === undefined ? url : await host.personAddress(tab, file))
   }
 
   /** Closes a tab for the person in this machine's browser (BTN-2390). */

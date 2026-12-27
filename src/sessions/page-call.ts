@@ -13,6 +13,8 @@ export interface PageCall {
   tab: string
   /** The address it opened, or compared; absent for a file of the session's folder. */
   url?: string
+  /** The file it opened, as the call named it: its address ends with the tab, so opening it again goes by this (BTN-2566). */
+  file?: string
   /** The kinds of the steps of an `act`, in order: `click`, `type`… */
   steps?: string[]
 }
@@ -21,12 +23,21 @@ export function pageCallOf(name: string, input: Record<string, unknown>): PageCa
   const does = PAGE_CALL.exec(name)?.[1] as PageCall['does'] | undefined
   if (does === undefined) return undefined
   const steps = does === 'act' && Array.isArray(input.steps) ? input.steps.slice(0, MAX_STEPS).flatMap((step: unknown) => kindOf(step)) : []
+  const url = does === 'open' || does === 'grid' ? textOf(input.url) : undefined
+  const file = does === 'open' && url === undefined ? textOf(input.file) : undefined
   return {
     does,
     tab: typeof input.tab === 'string' && input.tab !== '' ? input.tab : MAIN_TAB,
-    ...((does === 'open' || does === 'grid') && typeof input.url === 'string' && input.url !== '' && input.url.length <= MAX_URL && { url: input.url }),
+    ...(url !== undefined && { url }),
+    ...(file !== undefined && { file }),
     ...(steps.length > 0 && { steps }),
   }
+}
+
+/** An address or a path of the input; nothing for an empty one and for one too long to be real. */
+function textOf(value: unknown): string | undefined {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return text === '' || text.length > MAX_URL ? undefined : text
 }
 
 function kindOf(step: unknown): string[] {

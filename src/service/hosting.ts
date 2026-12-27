@@ -751,7 +751,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       download: (sessionId, device, id, signal) => ctx.machineLink.tabDownload(sessionId, device, id, signal),
       actDownload: (sessionId, device, id, act) => ctx.machineLink.actDownload(sessionId, device, id, act),
       show: (sessionId, file) => ctx.machineLink.showFile(sessionId, file),
-      open: (sessionId, name, url, into) => ctx.machineLink.openTab(sessionId, name, url, into),
+      open: (sessionId, name, url, into, file) => ctx.machineLink.openTab(sessionId, name, url, into, file),
       close: (sessionId, name) => ctx.machineLink.closeTab(sessionId, name),
       install: (sessionId) => ctx.machineLink.installBrowser(sessionId),
       warm: (sessionId) => ctx.machineLink.warmBrowser(sessionId),

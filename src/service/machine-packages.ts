@@ -75,6 +75,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     openFor: (tab, url) => browsers.openFor(tab, url),
     folder,
     fileAddress: (caller, file) => browsers.fileAddress(caller, file),
+    personFile: (caller, file) => browsers.personAddress(caller, file),
     has: (caller, name) => browsers.has(caller, name),
     unshown: (caller, files) => browsers.unshown(caller, files),
     log: (line) => console.log(line),
@@ -102,7 +103,7 @@ export function wireMachinePackages(ctx: MachineContext): Packages {
     browser: {
       mcp: road,
       host: browsers,
-      app: { through: (ask) => void (throughHub = ask), move: (tab, app) => road.move(tab, app), open: (tab, url, into) => road.openFor(tab, url, into), local: (tunnel) => serveLocal(tunnel, addresses) },
+      app: { through: (ask) => void (throughHub = ask), move: (tab, app) => road.move(tab, app), open: (tab, url, into, file) => road.openFor(tab, url, into, file), local: (tunnel) => serveLocal(tunnel, addresses) },
       unshown: async (sessionId, files) => {
         const chat = chatOf(ctx.startedPackages.of(sessionId))
         return chat === undefined ? [] : road.unshown(chat, files)

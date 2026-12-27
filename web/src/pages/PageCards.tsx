@@ -35,7 +35,7 @@ export function PageCards({ calls }: { calls: readonly Call[] }) {
   if (tabs.length === 0) return null
   return (
     <div className="page-cards">
-      {tabs.map(({ tab, url }) => {
+      {tabs.map(({ tab, url, file }) => {
         const title = tabTitle(tab, { label: null, title: '', url: url ?? '' }) ?? tab
         const address = url === undefined ? null : shortAddress(url)
         return (
@@ -45,7 +45,7 @@ export function PageCards({ calls }: { calls: readonly Call[] }) {
             className="page-card"
             onClick={() => {
               askHere(host!.session, tab)
-              open({ kind: 'page', ref: tab, title, ...(url !== undefined && { url }) })
+              open({ kind: 'page', ref: tab, title, ...(url !== undefined && { url }), ...(file !== undefined && { pageFile: file }) })
             }}
           >
             <WebPageIcon />

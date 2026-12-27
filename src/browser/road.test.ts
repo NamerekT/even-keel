@@ -16,6 +16,8 @@ describe('BrowserRoad', () => {
   let here: Set<string>
   let local: Array<{ name: string; arguments: Message }>
   let asked: AppAsk[]
+  /** The addresses this machine opened for the person. */
+  let opened: Array<string | null>
   let answers: Array<AppAnswer | undefined>
   let busy: Promise<void>
   let logged: string[]
@@ -25,6 +27,7 @@ describe('BrowserRoad', () => {
     here = new Set()
     local = []
     asked = []
+    opened = []
     answers = []
     busy = Promise.resolve()
     logged = []
@@ -48,12 +51,14 @@ describe('BrowserRoad', () => {
         here.delete(name)
         return LEFT
       },
-      openFor: async ({ name }) => {
+      openFor: async ({ name }, url) => {
         here.add(name)
+        opened.push(url)
         return name
       },
       folder: () => folder,
       fileAddress: async (_, file) => `http://127.0.0.1:4000/x/${file}`,
+      personFile: async (_, file) => `http://a.localhost:4000/${file}`,
       has: async (_, name) => here.has(name),
       unshown: async (_, files) => files.filter((file) => !here.has(file)).map((file) => ({ path: `/work/${file}`, file, address: `http://token.localhost:4000/${file}` })),
       log: (line) => logged.push(line),
@@ -314,6 +319,25 @@ describe('BrowserRoad', () => {
       expect(await unshown('b.html')).toEqual([])
       answers.push({ at: 'lost', tabs: [] })
       expect(await unshown('b.html')).toEqual([])
+    })
+  })
+
+  describe('a tab the person opens again (BTN-2566)', () => {
+    const MAIN = { project: 'p1', task: 'ABC-1', name: 'main' }
+
+    it('answers on this machine at once, though it stood in the app before', async () => {
+      await openInApp()
+      expect(await road.openFor(MAIN, 'http://a.test', undefined)).toBe('main')
+      expect(await said(call('tab_look'))).toBe('here: tab_look main')
+      expect(asked).toEqual([])
+    })
+
+    it('opens a page file in the app, or here, by the address this machine serves it at', async () => {
+      answers.push(inApp('', ['main']))
+      expect(await road.openFor(MAIN, null, { app: 'app-1', taken: [] }, 'out/a.html')).toBe('main')
+      expect(asked[0]).toMatchObject({ app: 'app-1', name: 'main', left: { url: 'http://a.localhost:4000/out/a.html' } })
+      await road.openFor(MAIN, null, undefined, 'out/a.html')
+      expect(opened).toEqual(['http://a.localhost:4000/out/a.html'])
     })
   })
 
