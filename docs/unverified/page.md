@@ -576,3 +576,9 @@ The devices list and the chats archive hold their height across turns (`useHeldH
 Tests run a sweep of the real browser service between the address and a stand-in app's answer, and fetch the file over loopback. Not seen with a real desktop app.
 
 **What to check:** close every tab of a chat, then ask its session to open an HTML file of its folder, a few times over a couple of minutes with the tab closed in between: the page shows each time. **If it is wrong:** the tab stands empty with a 404; open the file again.
+
+## The unlocked list in the desktop app and under a real hand (BTN-2647)
+
+The times and what keeps the list out are in unit tests, and `motion-check` saw it in Playwright's Chromium, WebKit and Firefox on Linux at 1000, 1442 and 2002 px, with a scripted mouse and keys ([how it works](../web/rail.md#the-lock)). Not seen: the desktop app on Windows (the strip at the edge of a window that is not maximized, beside the frame that resizes it; Alt held, which the app's window may take for its menu; the choice after a restart of the app), and a person's own mouse deciding whether 0.12 s and 0.8 s feel right.
+
+**What to check:** in the app unlock the list, call it from the edge with the window maximized and not, hold Alt and let go, press Alt+2, restart the app. **If it is wrong:** the list does not come or comes by accident; close the lock.

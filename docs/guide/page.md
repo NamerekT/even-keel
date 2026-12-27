@@ -34,7 +34,9 @@ Two folded lines stand at the end of the list:
 
 When a project that needs you is out of sight, a mark such as "↓ 2 wait for you" stands at the edge of the list; press it to scroll there.
 
-The button at the bottom folds the list to coloured tiles; point at a tile to see its whole row. In a narrow window the list starts folded. **+ Add project** is beside the button.
+The button at the bottom folds the list to coloured tiles; point at a tile to see its whole row. In a narrow window the list starts folded. **+ Add project** is beside the button, above it when the list is folded.
+
+The lock beside it says whether the list stays on screen. Closed, as at first, it always does. Open, the list slides away past the left edge and the page takes the whole width. To bring it back, rest the pointer at the left edge of the window, reach it with Tab, or hold Alt (Option on a Mac); it comes out over the page and goes again a moment after you leave it. While it is away, a yellow mark at the edge says that a project waits for you. A phone and a tablet have no lock, nor has a list with no projects yet. The browser remembers your choice.
 
 ## The start screen
 

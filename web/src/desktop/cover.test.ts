@@ -30,4 +30,9 @@ describe('the hole', () => {
     expect(holePath(PLACE, { x: 0, y: 0 })).toBe('polygon(evenodd, -9999px -9999px, 99999px -9999px, 99999px 99999px, -9999px 99999px, -9999px -9999px, 400px 100px, 1000px 100px, 1000px 600px, 400px 600px, 400px 100px)')
     expect(holePath(PLACE, { x: 10, y: -200 })).toContain('390px 300px, 990px 300px, 990px 800px, 390px 800px, 390px 300px)')
   })
+
+  it('keeps what of the page lies inside it, and no more of it than lies there', () => {
+    const rail = { x: 300, y: 80, width: 246, height: 900 }
+    expect(holePath(PLACE, { x: 0, y: 0 }, [rail, beside])).toContain('400px 600px, 400px 100px, 400px 100px, 546px 100px, 546px 600px, 400px 600px, 400px 100px, 400px 100px)')
+  })
 })

@@ -1,16 +1,10 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import type { Box } from '../../../src/browser/place.js'
 import type { AppTabs } from './bridge.js'
-import { boxOf, coverFrom, holePath, thingsOver } from './cover.js'
+import { boxOf, coverFrom, crossed, holePath, railOver, thingsOver } from './cover.js'
 
 /** How long the page is looked at after the last thing that could move a tab or cover it: longer than any motion of ours. */
 const LOOK_MS = 400
 const HOLE = '--app-tab-hole'
-
-const cross = (a: Box, b: Box): Box => {
-  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)]
-  return { x, y, width: Math.max(Math.min(a.x + a.width, b.x + b.width) - x, 0), height: Math.max(Math.min(a.y + a.height, b.y + b.height) - y, 0) }
-}
 
 function setHole(element: HTMLElement | null, path: string | null): void {
   if (element === null || element.style.getPropertyValue(HOLE) === (path ?? '')) return
@@ -54,7 +48,7 @@ export function usePlacedTab({ tabs, id, place, on, pointing, onMoved }: Options
 
     const look = () => {
       // Opening and closing, the panel cuts what does not fit; a view of the app is cut by nobody.
-      const box = panel === null ? boxOf(element) : cross(boxOf(element), boxOf(panel))
+      const box = panel === null ? boxOf(element) : crossed(boxOf(element), boxOf(panel))
       const there = box.width >= 1 && box.height >= 1 ? box : null
       const where = JSON.stringify(there)
       const moved = where !== placed
@@ -69,10 +63,10 @@ export function usePlacedTab({ tabs, id, place, on, pointing, onMoved }: Options
         covered = over
         tabs.cover(cover)
       }
-      setHole(page, there === null || page === null ? null : holePath(there, boxOf(page)))
+      setHole(page, there === null || page === null ? null : holePath(there, boxOf(page), railOver(home)))
       setHole(home, there === null ? null : holePath(there, { x: 0, y: 0 }))
       // On a narrow window the panel lies over the chat, which the hole would show.
-      const under = chat === null || there === null || chat.parentElement!.classList.contains('transcript__frame--full') || cross(boxOf(chat), there).width === 0
+      const under = chat === null || there === null || chat.parentElement!.classList.contains('transcript__frame--full') || crossed(boxOf(chat), there).width === 0
       setHole(chat, under ? 'none' : holePath(there, boxOf(chat)))
       return moved
     }

@@ -8,6 +8,7 @@ import { projectPath } from '../projectLookup.js'
 const ACTIONS: readonly HotkeyAction[] = [...PROJECT_ACTIONS, 'noProject']
 /** How long the modifiers are held before the numbers show: a press of the combination shows none. */
 const HOLD_MS = 200
+const MODIFIERS = ['Alt', 'AltGraph', 'Control', 'Meta', 'Shift']
 
 /**
  * The keys that open the projects by their place in the list, apart from it since the layout is read off the live state.
@@ -33,6 +34,8 @@ export function RailKeys({ projects, onDigits }: { projects: readonly string[]; 
     const digits = parsed.map((combo) => (combo.modifiers.join('+') === held ? formatCombo(combo.key, mac) : null))
     let timer: number | undefined
     let shown = false
+    /** A key was pressed with the modifiers: a combination, not a hold, until they are let go. */
+    let spent = false
     const hide = () => {
       window.clearTimeout(timer)
       timer = undefined
@@ -40,12 +43,19 @@ export function RailKeys({ projects, onDigits }: { projects: readonly string[]; 
       shown = false
       tell.current(null)
     }
+    const lost = () => {
+      spent = false
+      hide()
+    }
     const onKey = (event: KeyboardEvent) => {
       if (modifiersOf(event, mac).join('+') !== held || document.querySelector('dialog[open]') !== null) {
         // Windows and Linux open the browser's menu on Alt let go alone, and here it only put the numbers away.
         if (shown && event.type === 'keyup' && event.key === 'Alt') event.preventDefault()
+        lost()
+      } else if (event.type === 'keydown' && !shown && !MODIFIERS.includes(event.key)) {
+        spent = true
         hide()
-      } else if (timer === undefined && event.type === 'keydown') {
+      } else if (timer === undefined && !spent && event.type === 'keydown') {
         timer = window.setTimeout(() => {
           shown = true
           tell.current(digits)
@@ -54,12 +64,12 @@ export function RailKeys({ projects, onDigits }: { projects: readonly string[]; 
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
-    window.addEventListener('blur', hide)
+    window.addEventListener('blur', lost)
     return () => {
       hide()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
-      window.removeEventListener('blur', hide)
+      window.removeEventListener('blur', lost)
     }
   }, [combos])
   return null

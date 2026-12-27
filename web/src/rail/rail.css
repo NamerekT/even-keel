@@ -28,9 +28,46 @@
   z-index: 9;
   display: flex;
   flex-direction: column;
-  width: var(--rail);
   border-right: 1px solid var(--border);
   background: var(--surface);
+}
+
+/* It only holds the list and the strip together for the pointer and the focus. */
+.rail-zone {
+  display: contents;
+}
+
+/* Unlocked, the list lies over the page and waits past the window's left edge. */
+.rail--loose {
+  --rail-slide: 0.18s;
+  box-shadow: var(--shadow-popover);
+  transition: transform var(--rail-slide) cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* Its shadow goes with it. */
+.rail--away {
+  transform: translateX(calc(-100% - 32px));
+}
+
+/* The strip the pointer calls it back from. */
+.rail-edge {
+  position: fixed;
+  top: var(--header-height);
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  width: 6px;
+}
+
+.rail-edge__mark {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4px;
+  height: 56px;
+  margin-top: -28px;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  background: var(--lamp-waiting);
 }
 
 .rail__list,
@@ -329,6 +366,15 @@
   border-top: 1px solid var(--border);
 }
 
+.rail__keep {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.icon-button.rail__lock[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 .rail__add {
   display: flex;
   align-items: center;
@@ -467,14 +513,14 @@
 }
 
 .rail--folded .rail__past--down {
-  bottom: 84px;
+  bottom: 80px;
 }
 
 .rail--folded .rail__foot {
   flex-direction: column;
   justify-content: center;
   gap: var(--space-4);
-  height: 76px;
+  height: 72px;
   padding: 0;
 }
 
@@ -516,6 +562,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rail--loose,
   .rail__item,
   .rail-tile,
   .rail__list--dragging > .rail__item {

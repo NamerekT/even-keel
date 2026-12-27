@@ -8,6 +8,7 @@ import type { LiveSnapshot, LiveSource } from '../live/connection.js'
 import { LiveProvider } from '../live/context.js'
 import { fakeState } from '../live/fakeState.js'
 import { Rail } from './Rail.js'
+import { EDGE_MS, LEAVE_MS } from './railSlide.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -52,16 +53,12 @@ const patchSession = (each: EvenKeelState, task: string, patch: Partial<SessionV
   sessions: each.sessions.map((session) => (session.task === task ? { ...session, ...patch } : { ...session })),
 })
 
-beforeEach(async () => {
-  localStorage.clear()
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW)
-  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
-    return [...(this.parentElement?.children ?? [])].indexOf(this) * ROW
-  })
-  listeners = new Set()
-  command = vi.fn<LiveSource['command']>(() => new Promise(() => {}))
-  push(fakeState('live', false, 0, [], null, null, null))
+/** The media queries that hold, such as a screen without hover. */
+let holding: string[]
+
+async function mount() {
+  const page = document.body.appendChild(document.createElement('div'))
+  root = createRoot(page)
   const source = {
     subscribe: (listener: () => void) => {
       listeners.add(listener)
@@ -70,15 +67,144 @@ beforeEach(async () => {
     snapshot: () => snapshot,
     command: (name: string, body?: Record<string, unknown>) => command(name, body),
   } as unknown as LiveSource
-  const page = document.body.appendChild(document.createElement('div'))
-  root = createRoot(page)
   await act(async () => root.render(createElement(MemoryRouter, null, createElement(LiveProvider, { source, children: [createElement(Rail, { key: 'rail' }), createElement(Address, { key: 'address' })] }))))
   drawn.length = 0
+}
+
+async function remount() {
+  await act(async () => root.unmount())
+  document.body.innerHTML = ''
+  await mount()
+}
+
+beforeEach(async () => {
+  localStorage.clear()
+  holding = []
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: holding.includes(query), addEventListener() {}, removeEventListener() {} }))
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW)
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return [...(this.parentElement?.children ?? [])].indexOf(this) * ROW
+  })
+  listeners = new Set()
+  command = vi.fn<LiveSource['command']>(() => new Promise(() => {}))
+  push(fakeState('live', false, 0, [], null, null, null))
+  await mount()
 })
 afterEach(async () => {
   await act(async () => root.unmount())
   document.body.innerHTML = ''
+  vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+const rail = () => document.querySelector<HTMLElement>('nav.rail')!
+const lock = () => document.querySelector<HTMLButtonElement>('.rail__lock')
+const edge = () => document.querySelector<HTMLElement>('.rail-edge')
+const mark = () => document.querySelector('.rail-edge__mark')
+const away = () => rail().classList.contains('rail--away')
+const pointAt = (target: Element) => act(async () => void target.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
+const pass = (ms: number) => act(async () => void vi.advanceTimersByTime(ms))
+
+/** The list left unlocked by an earlier visit. */
+async function loose() {
+  localStorage.setItem('even-keel.rail.lock', 'loose')
+  await remount()
+}
+
+describe('the lock', () => {
+  it('is closed at first, and the page stands beside the list', () => {
+    expect(lock()!.getAttribute('aria-pressed')).toBe('true')
+    expect(edge()).toBeNull()
+    expect(document.documentElement.hasAttribute('data-rail')).toBe(true)
+  })
+
+  it('opened gives the page the whole width, leaves the list under the pointer, and stays so after a reload', async () => {
+    await pointAt(lock()!)
+    await act(async () => lock()!.click())
+    expect(lock()!.getAttribute('aria-pressed')).toBe('false')
+    expect(document.documentElement.hasAttribute('data-rail')).toBe(false)
+    expect(away()).toBe(false)
+    await remount()
+    expect(lock()!.getAttribute('aria-pressed')).toBe('false')
+    expect(away()).toBe(true)
+  })
+
+  it('is absent and the list stands where there are no projects', async () => {
+    await act(async () => push({ ...state!, projects: [] }))
+    await loose()
+    expect(lock()).toBeNull()
+    expect(edge()).toBeNull()
+    expect(away()).toBe(false)
+  })
+
+  it('is absent and the list stands on a screen that cannot hover', async () => {
+    holding = ['(hover: none)']
+    await loose()
+    expect(lock()).toBeNull()
+    expect(away()).toBe(false)
+    expect(document.documentElement.hasAttribute('data-rail')).toBe(true)
+  })
+})
+
+describe('an unlocked list', () => {
+  it('comes to the pointer at the edge and goes after it, drawing no row', async () => {
+    await loose()
+    vi.useFakeTimers()
+    await pointAt(edge()!)
+    await pass(EDGE_MS)
+    expect(away()).toBe(false)
+    await pointAt(document.body)
+    await pass(LEAVE_MS - 1)
+    expect(away()).toBe(false)
+    await pass(1)
+    expect(away()).toBe(true)
+    expect(drawn).toEqual([])
+  })
+
+  it('does not go from under a project dragged past it', async () => {
+    await loose()
+    vi.useFakeTimers()
+    await pointAt(edge()!)
+    await pass(EDGE_MS)
+    await pointer('pointerdown', row(order()[0]!), 10)
+    await pointer('pointermove', window, 10 + ROW)
+    await pointAt(document.body)
+    await pass(LEAVE_MS * 2)
+    expect(away()).toBe(false)
+    await pointer('pointerup', window, 10 + ROW)
+    await pass(LEAVE_MS)
+    expect(away()).toBe(true)
+  })
+
+  it('comes with the numbers while Alt is held', async () => {
+    await loose()
+    vi.useFakeTimers()
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true })))
+    await pass(200)
+    expect(away()).toBe(false)
+    expect(document.querySelector('.rail__digit')).not.toBeNull()
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' })))
+    expect(away()).toBe(true)
+  })
+
+  it('stays away for a combination pressed with Alt', async () => {
+    await loose()
+    vi.useFakeTimers()
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true })))
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true })))
+    await pass(1000)
+    expect(away()).toBe(true)
+  })
+
+  it('leaves a mark at the edge while a project waits for the person', async () => {
+    await loose()
+    expect(mark()).not.toBeNull()
+    await act(async () => push(null))
+    expect(mark()).toBeNull()
+    await act(async () => push({ ...fakeState('live', false, 0, [], null, null, null), sessions: [], pulse: {} }))
+    expect(rows().length).toBeGreaterThan(0)
+    expect(mark()).toBeNull()
+  })
 })
 
 describe('what a state event draws', () => {

@@ -9,16 +9,17 @@ import { AddProjectLink } from '../pages/SetupAsk.js'
 import { SETUP } from '../pages/setupSteps.js'
 import { dragShift, moveItem } from '../ui/drag.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
-import { PlusIcon, SidebarIcon } from '../ui/icons.js'
+import { LockIcon, LockOpenIcon, PlusIcon, SidebarIcon } from '../ui/icons.js'
 import { stillMotion } from '../ui/landing.js'
 import { OrderGlide } from '../ui/OrderGlide.js'
 import { RailEdges } from './RailEdges.js'
-import { liftedNext, useQuietOpen, useRailFold } from './railFold.js'
+import { liftedNext, useQuietOpen, useRailFold, useRailLock } from './railFold.js'
 import { RailKeys } from './RailKeys.js'
 import { readRail } from './railRead.js'
 import { RAIL_FOLDED, RAIL_OPEN, setRailWidth } from './railRoom.js'
 import { RailRow, RailTile } from './RailRow.js'
 import { railGroups, type RailRow as Row, type RailView } from './railRows.js'
+import { useRailSlide, type Hold } from './railSlide.js'
 import { useRailDrag } from './useRailDrag.js'
 import { useRailCommand, useRailOrder } from './useRailOrder.js'
 import './rail.css'
@@ -37,34 +38,56 @@ export const Rail = memo(function Rail() {
 function RailBody() {
   const view = useLivePart(readRail)
   const [folded, fold] = useRailFold()
+  const [chosen, hovers, choose] = useRailLock()
+  // An empty list holds the only "Add project", so it never goes away.
+  const lockable = hovers && view?.rows.length !== 0
+  const locked = !lockable || chosen
+  const zone = useRef<HTMLDivElement>(null)
+  const { out, hold, focus } = useRailSlide(locked, zone)
+  // An unlocked list lies over the page and takes none of its width.
   const width = folded ? RAIL_FOLDED : RAIL_OPEN
-  useLayoutEffect(() => setRailWidth(width), [width])
+  useLayoutEffect(() => setRailWidth(locked ? width : 0), [locked, width])
   useLayoutEffect(() => () => setRailWidth(0), [])
 
   const { send, failure } = useRailCommand()
   const [over, setOver] = useState(false)
+  const classes = ['rail', folded && 'rail--folded', !locked && 'rail--loose', !out && 'rail--away']
   return (
-    <nav className={folded ? 'rail rail--folded' : 'rail'} aria-label={t.rail.label} onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>
-      {view === null ? <Skeleton /> : <RailList view={view} folded={folded} over={over} send={send} />}
-      {failure !== null && (
-        <p className="notice notice--error rail__failure" role="alert">
-          {say(failure)}
-        </p>
+    <div ref={zone} className="rail-zone" {...focus}>
+      {!locked && (
+        <div className="rail-edge" aria-hidden="true">
+          {!out && view?.rows.some((row) => row.calls) && <i className="rail-edge__mark" />}
+        </div>
       )}
-      <div className="rail__foot">
-        <AddProject />
-        <button
-          type="button"
-          className="icon-button"
-          aria-expanded={!folded}
-          aria-label={folded ? t.rail.unfold : t.rail.fold}
-          title={folded ? t.rail.unfold : t.rail.fold}
-          onClick={() => fold(!folded)}
-        >
-          <SidebarIcon />
-        </button>
-      </div>
-    </nav>
+      <nav className={classes.filter(Boolean).join(' ')} style={{ width }} aria-label={t.rail.label} onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>
+        {view === null ? <Skeleton /> : <RailList view={view} folded={folded} over={over && out} send={send} onHold={hold} />}
+        {failure !== null && (
+          <p className="notice notice--error rail__failure" role="alert">
+            {say(failure)}
+          </p>
+        )}
+        <div className="rail__foot">
+          <AddProject />
+          <span className="rail__keep">
+            {lockable && (
+              <button type="button" className="icon-button rail__lock" aria-pressed={locked} aria-label={t.rail.lock} title={locked ? t.rail.lockedTip : t.rail.looseTip} onClick={() => choose(!locked)}>
+                {locked ? <LockIcon /> : <LockOpenIcon />}
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-expanded={!folded}
+              aria-label={folded ? t.rail.unfold : t.rail.fold}
+              title={folded ? t.rail.unfold : t.rail.fold}
+              onClick={() => fold(!folded)}
+            >
+              <SidebarIcon />
+            </button>
+          </span>
+        </div>
+      </nav>
+    </div>
   )
 }
 
@@ -121,9 +144,11 @@ interface ListProps {
   folded: boolean
   over: boolean
   send: ReturnType<typeof useRailCommand>['send']
+  /** What of the list keeps an unlocked rail out. */
+  onHold?: (what: Hold, on: boolean) => void
 }
 
-function RailList({ view, folded, over, send }: ListProps) {
+function RailList({ view, folded, over, send, onHold }: ListProps) {
   const list = useRef<HTMLUListElement>(null)
   const open = useMatch('/p/:id')?.params.id ?? null
   const machines = useMachineFilter()
@@ -151,6 +176,11 @@ function RailList({ view, folded, over, send }: ListProps) {
   const { drag, onPointerDown, onClickCapture } = useRailDrag(list, main, (from, to) => {
     if (from !== to) move(moveItem(main, from, to))
   })
+  const dragging = drag !== null
+  useLayoutEffect(() => {
+    onHold?.('drag', dragging)
+    return () => onHold?.('drag', false)
+  }, [dragging, onHold])
   useLayoutEffect(() => {
     if (refocus.current === null) return
     rowIn(list.current, refocus.current)?.querySelector<HTMLElement>('[data-press-key]')?.focus()
@@ -239,7 +269,13 @@ function RailList({ view, folded, over, send }: ListProps) {
           <RailRow row={flown} open={false} />
         </div>
       )}
-      <RailKeys projects={main} onDigits={setDigits} />
+      <RailKeys
+        projects={main}
+        onDigits={(next) => {
+          setDigits(next)
+          onHold?.('keys', next !== null)
+        }}
+      />
     </>
   )
 }

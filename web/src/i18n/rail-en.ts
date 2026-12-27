@@ -29,5 +29,8 @@ export const railEn: typeof railRu = {
   add: 'Add project',
   fold: 'Fold the list',
   unfold: 'Unfold the list',
+  lock: 'Keep the list on screen',
+  lockedTip: 'The list always stands here. Press to let it slide away while the pointer is elsewhere',
+  looseTip: 'The list slides away while the pointer is elsewhere. Press to keep it here',
   lamp: { ready: 'ready to start', none: 'not started', queued: 'in the queue' },
 }
