@@ -187,6 +187,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const [edits, setEdits] = useState(0)
   // Each card opened over a chat (BTN-2027) counts here: an open card under the chat is raised to the top.
   const [lift, setLift] = useState(0)
+  const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
+  const reports = useReportAddress()
   if (!state.projects.includes(key)) return <NotFound what={t.notFound.project(key)} />
   const adding: Adding | null = !builtin
     ? null
@@ -242,8 +244,6 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const feedFocus = focus === BACKLOG_HASH || focus === SETTINGS_HASH || chatsOpen || helpOpen || ciAt.open ? '' : focus
   const tracker = state.trackers.find((view) => view.projects.includes(key))
   const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key))
-  const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
-  const reports = useReportAddress()
   const reportsOpen = reports.reports.length > 0 || reports.archive !== null || reports.settings !== null
   // A key in a chat's feed: the card over the chat, which stays open under it.
   const openCardOver = (task: string) => {
