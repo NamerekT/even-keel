@@ -69,12 +69,18 @@ describe('a machine whose sign-in lapsed (EKR-269)', () => {
     expect(lanes(run)).toEqual([[other, 'ABC-2', false]])
   })
 
-  it('pauses the project when no machine is signed in', async () => {
+  it('starts paused when no machine is signed in, and goes on once one is (BTN-2560)', async () => {
     const hub = twoMachines('own', 'pc')
     const run = setup({ machines: hub.machines, blocked: hub.blocked })
     run.dispatcher.setTasks('ABC', [task('ABC-1')])
-    await expect(run.dispatcher.start('ABC')).rejects.toMatchObject({ notice: { code: 'account.signedOut' } })
+    await run.dispatcher.start('ABC')
+    await run.dispatcher.idle()
+    expect(run.dispatcher.state.active[0]).toMatchObject({ paused: true, error: { code: 'account.signedOut' } })
     expect(run.launched).toEqual([])
+
+    hub.out.clear()
+    await checked(run)
+    expect(run.launched).toEqual(['ABC/ABC-1'])
   })
 
   it('ends a lane paused on a task it never started once another machine is signed in', async () => {

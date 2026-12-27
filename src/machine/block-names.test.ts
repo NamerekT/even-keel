@@ -18,6 +18,13 @@ describe('a machine\'s launch block on the hub', () => {
     expect(namedBlock(notice('account.signedOut', { account: 'Work' }), { ...machine, own: true }, [])).toEqual(notice('account.signedOut', { account: 'Work' }))
   })
 
+  it('carries the agent and the folder of the sign-in there, so it opens at once (BTN-2560)', () => {
+    const block = notice('account.loginExpired', { account: 'john.doe@example.com', agent: 'codex', folder: 'john' })
+    expect(namedBlock(block, machine, [])).toMatchObject({ code: 'machines.accountSignedOut', params: { agent: 'codex', folder: 'john' } })
+    const absent = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '', agent: 'codex' })
+    expect(namedBlock(absent, machine, [])).toMatchObject({ params: { machine: 'm-1', agent: 'codex' } })
+  })
+
   it('keeps the own machine\'s missing copy, which the hub\'s page downloads', () => {
     expect(namedBlock(missing(false), { ...machine, own: true }, [])).toEqual(missing(false))
   })

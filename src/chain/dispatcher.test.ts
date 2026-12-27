@@ -437,13 +437,30 @@ describe('Dispatcher', () => {
     expect(dispatcher.state.active[0]).toMatchObject({ paused: false, error: null })
   })
 
-  it('refuses Start by the account when the task that goes first runs on it', async () => {
+  it('holds Start paused by the account when the task that goes first runs on it (BTN-2560)', async () => {
     const expired = notice('account.loginExpired', { account: 'john.doe@example.com' })
     const { dispatcher, launched } = setup({ blocked: (_project, id) => (id === 'ABC-1' ? undefined : expired) })
     dispatcher.setTasks('ABC', [task('ABC-2'), task('ABC-1', todo, 'ABC-2')])
-    await expect(dispatcher.start('ABC')).rejects.toThrow(/login of john\.doe@example\.com has run out/)
+    await dispatcher.start('ABC')
+    await dispatcher.idle()
+    expect(dispatcher.state.active[0]).toMatchObject({ paused: true, error: { code: 'account.loginExpired' } })
     expect(launched).toEqual([])
   })
+
+  it.each(['account.signedOut', 'account.loginExpired', 'machines.accountSignedOut', 'machines.accountAbsent'] as const)(
+    'goes on by itself once the sign-in of a pause on %s works (BTN-2560)', async (code) => {
+      const options: SetupOptions = { blocked: notice(code, { account: 'john.doe@example.com', machine: 'm-1', name: 'Example box' }) }
+      const { dispatcher, launched } = setup(options)
+      dispatcher.setTasks('ABC', [task('ABC-1')])
+      await dispatcher.start('ABC')
+      await dispatcher.idle()
+      expect(dispatcher.state.active[0]).toMatchObject({ paused: true })
+
+      options.blocked = undefined
+      dispatcher.check()
+      await dispatcher.idle()
+      expect(launched).toEqual(['ABC/ABC-1'])
+    })
 
   it('still queues a project behind a running chain while launches are blocked', () => {
     const options: { blocked?: string } = {}

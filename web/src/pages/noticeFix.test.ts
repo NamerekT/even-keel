@@ -66,9 +66,25 @@ describe('noticeFixOf', () => {
   })
 
   it('signs the project’s account in on the machine that has none, not on the hub’s accounts page (BTN-1311)', () => {
-    const absent = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop' })
-    expect(noticeFixOf(absent)).toEqual({ to: 'addOn', machine: 'machine-elsewhere' })
+    const absent = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop', agent: 'codex' })
+    expect(noticeFixOf(absent)).toEqual({ to: 'signIn', agent: 'codex', account: 'john.doe@example.com', machine: 'machine-elsewhere' })
     expect(noticeFixOf(notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '' }))).toBeNull()
+  })
+
+  it('leaves to "Add account" a sign-in a machine of an older version names no agent or folder for (BTN-2560)', () => {
+    const where = { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop' }
+    const addOn = { to: 'addOn', machine: 'machine-elsewhere' }
+    expect(noticeFixOf(notice('machines.accountAbsent', where))).toEqual(addOn)
+    expect(noticeFixOf(notice('machines.accountSignedOut', where))).toEqual(addOn)
+    expect(noticeFixOf(notice('machines.accountSignedOut', { ...where, agent: 'claude' }))).toEqual(addOn)
+  })
+
+  it('opens the sign-in of the hub’s own signed-out account, and the accounts page when its folder is not told (BTN-2560)', () => {
+    const signIn = { to: 'signIn', agent: 'claude', account: 'john.doe@example.com', folder: 'john' }
+    for (const code of ['account.signedOut', 'account.loginExpired'] as const) {
+      expect(noticeFixOf(notice(code, { account: 'john.doe@example.com', agent: 'claude', folder: 'john' }))).toEqual(signIn)
+      expect(noticeFixOf(notice(code, { account: 'john.doe@example.com' }))).toEqual({ to: 'accounts' })
+    }
   })
 
   it('leads a pair of two agents on a machine to the machines of the project (BTN-2106)', () => {
@@ -83,8 +99,8 @@ describe('noticeFixOf', () => {
   })
 
   it('signs an account signed out on a machine elsewhere in again there (BTN-2013)', () => {
-    const out = notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop' })
-    expect(noticeFixOf(out)).toEqual({ to: 'addOn', machine: 'machine-elsewhere' })
+    const out = notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop', agent: 'claude', folder: 'john' })
+    expect(noticeFixOf(out)).toEqual({ to: 'signIn', agent: 'claude', account: 'john.doe@example.com', folder: 'john', machine: 'machine-elsewhere' })
   })
 
   it('sends a model the account does not have to the sessions tab of the project', () => {

@@ -614,7 +614,7 @@ Of several folders of the project's account a machine takes one whose sign-in wo
 
 Assumed: the machine posts its facts again once a long token is added or a sign-in is lost, so the hub's pause lifts without a restart, and the page shows the two folders of one account without confusing them.
 
-To check, on the benches: a machine whose folder of the project's account is signed out, the chain paused on `machines.accountSignedOut`; add a long token of that account on the machine, then Resume — the task starts on the token. Sign the old folder in again — the next task runs in it, the running one stays. A row in `docs/verified/machines.md`.
+To check, on the benches: a machine whose folder of the project's account is signed out, the chain paused on `machines.accountSignedOut`; add a long token of that account on the machine — the pause lifts and the task starts on the token. Sign the old folder in again — the next task runs in it, the running one stays. A row in `docs/verified/machines.md`.
 
 ## A machine signed out of the project's account left out of the pool (EKR-269)
 
@@ -622,7 +622,15 @@ A machine whose folder of the project's account is signed out, or whose sign-in 
 
 Assumed: a real CLI whose sign-in lapsed on a machine reports `account.signedOut` or `account.loginExpired` in that machine's launch block. If not (another code, or nothing until a launch fails): the machine takes a lane as before and the project pauses on it.
 
-To check, on the benches: sign the project's account out on one machine of two, press Start — the tasks run on the other, no pause; sign out on both — the pause names the machine; sign back in — the chain goes on after Resume. A row in `docs/verified/machines.md`.
+To check, on the benches: sign the project's account out on one machine of two, press Start — the tasks run on the other, no pause; sign out on both — the pause names the machine; sign back in — the chain goes on by itself. A row in `docs/verified/machines.md`.
+
+## Signing in from the pause's button (BTN-2560)
+
+"Sign in" under a pause on a lost or missing sign-in opens that account's sign-in on its machine or on the hub, and the pause lifts once it works ([`../machines/machine-side.md`](../machines/machine-side.md), "The sign-in a notice asks for"). Checked by unit tests, the fake page's screenshots and the scripted e2e of a machine with no folder of the account; no real CLI sign-in went through this window.
+
+Assumed: the machine's notice carries the agent and the folder; a full Claude sign-in from here renews that folder, and Codex, OpenCode and Copilot sign in by the folder's own way; the window closes by itself and the chain goes on without Start or Resume. If not: the window stays open or closes on an unfinished sign-in, a second folder appears, or the chain stays paused.
+
+To check, on the benches: a chain paused on a machine's signed-out folder — press **Sign in**, finish the sign-in, watch the folder's row and the chain; the same with an account the machine lacks and with a signed-out hub account. A row in `docs/verified/machines.md`.
 
 ## A session on a machine's long-token folder named by its account (BTN-2570)
 

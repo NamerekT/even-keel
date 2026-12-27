@@ -259,12 +259,13 @@ export const en = {
     `Machine ${p.name} cannot update itself to the hub's ${p.to}: no service manager runs it, or it is neither a git checkout nor a global npm install. Install the hub's build there by hand`,
   'machines.noUpdate': (p: { name: string }) => `Machine ${p.name} has nothing to update to: it runs the hub's build, speaks another protocol, or the hub has no build it can move to`,
   'machines.transcriptOffline': (p: { name: string }) => `The session runs on machine ${p.name}, which is not connected to the hub now: its transcript opens once the machine is back`,
-  'machines.accountAbsent': (p: { account: string; machine: string; name: string }) =>
-    `The account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: add it there or pick another account for the machine`,
+  // `agent` and `folder` of these sign-ins (BTN-2560): absent from a machine of an older version.
+  'machines.accountAbsent': (p: { account: string; machine: string; name: string; agent?: string }) =>
+    `The account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: sign in to it there or pick another account for the machine`,
   'machines.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string; machine: string; name: string }) =>
     `${p.name === '' ? 'The machine' : `Machine ${p.name}`} does not take ${p.task}: the profile there runs on ${p.agent}, and the account ${p.account} is of ${p.accountAgent}. Pick both of one agent in the project's settings, section Machines, or on the machine's Accounts page`,
-  'machines.accountSignedOut': (p: { account: string; machine: string; name: string }) =>
-    `The project's account ${p.account} is signed out on ${p.name === '' ? 'this machine' : `machine ${p.name}`}, or its login there has run out: sign in to it there, then resume`,
+  'machines.accountSignedOut': (p: { account: string; machine: string; name: string; agent?: string; folder?: string }) =>
+    `The project's account ${p.account} is signed out on ${p.name === '' ? 'this machine' : `machine ${p.name}`}, or its login there has run out: sign in to it there, and a paused chain goes on by itself`,
   'machines.copyMissing': (p: { title: string; agent: string; machine: string; name: string; state: 'downloading' | 'consent' | 'failed' }) => {
     const where = p.name === '' ? 'the machine' : `machine ${p.name}`
     if (p.state === 'downloading') return `Waiting for ${where} to download the checked copy of ${p.title}: the chain goes on by itself once it is there`
@@ -626,11 +627,11 @@ export const en = {
   'account.homeGone': (p: { key: string }) => `the account folder ${p.key} is gone`,
   'account.activeGone': (p: { key: string }) => `claude: the active account folder ${p.key} is gone; switch to another account, then resume`,
   'account.signingIn': () => 'claude: sign-in is in progress; resume once it is done',
-  'account.signedOut': (p: { account?: string }) =>
-    `${p.account === undefined ? 'claude: not signed in' : `${p.account} is not signed in`}; sign in on the Accounts page, then resume`,
+  'account.signedOut': (p: { account?: string; agent?: string; folder?: string }) =>
+    `${p.account === undefined ? 'claude: not signed in; sign in on the Accounts page' : `${p.account} is not signed in; sign in to it`}, and a paused chain goes on by itself`,
   'account.planLapsed': (p: { account: string }) =>
     `Claude Code can't use the plan of ${p.account}: it ran out or is unpaid. Renew it on claude.ai or switch the project to another account or an API key; the chain retries within an hour`,
-  'account.loginExpired': (p: { account: string }) => `the login of ${p.account} has run out; renew it on the Accounts page, then resume`,
+  'account.loginExpired': (p: { account: string; agent?: string; folder?: string }) => `the login of ${p.account} has run out; sign in to it again, and a paused chain goes on by itself`,
   'account.keyRejected': (p: { account: string }) =>
     `the provider doesn't accept the API key of ${p.account}; replace it on the Accounts page, then resume`,
   'account.keyRejectedOutside': (p: { account: string }) =>

@@ -678,8 +678,8 @@ function joinJob(state: EvenKeelState, body: Record<string, unknown>): StepJob {
  * other machine on long tokens (BTN-1002), `tokenAlone` on long tokens of the hub's Claude folders signed out, so no
  * machine polls them (BTN-1266; with `?accounts=tokenOnly`), `tokenDiffer` on long tokens whose windows differ from
  * the hub's poll (BTN-1267), `global` with the laptop's global Claude folder signed in as the active account but not
- * added (BTN-1568), `folders` with the laptop's folders signed out — a subscription's, its launch account, a key's and
- * one that tells no way (BTN-1585). Its commands go through `fakeMachineCommand`. `copy` (`?machineCopy=downloading|failed`,
+ * added (BTN-1568), `folders` with the laptop's folders signed out — a subscription's, its launch account, a key's, one
+ * that tells no way (BTN-1585) and a long token's. Its commands go through `fakeMachineCommand`. `copy` (`?machineCopy=downloading|failed`,
  * BTN-2012) is the laptop's own download of the hub's checked copy of Claude Code: a third of it, or failed.
  */
 export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, copy: string | null = null): MachineSignIn[] | undefined {
@@ -733,6 +733,7 @@ const FOLDERS: MachineSignIn['accounts'] = [
   { key: 'john.doe@example.com', agent: 'claude', email: 'john.doe@example.com', signedIn: false },
   { key: 'example-api', agent: 'codex', email: null, signedIn: false, paysPerToken: true, keyReplaceable: true },
   { key: 'spare', agent: 'claude', email: null, signedIn: false },
+  { key: 'ci-token', agent: 'claude', email: 'john.doe@example.com', signedIn: false, longToken: true },
 ]
 
 /**

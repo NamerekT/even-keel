@@ -57,7 +57,9 @@ export function namedBlock(block: Notice | undefined, machine: BlockedOn, consen
   if (block?.code === 'chain.profileAgent' && !machine.own) return notice('machines.profileAgent', { ...block.params, machine: machine.id, name: machine.name })
   // A sign-in run out elsewhere is renewed on that machine, not on the hub's Accounts page (BTN-2013).
   if ((block?.code === 'account.signedOut' || block?.code === 'account.loginExpired') && !machine.own) {
-    return notice('machines.accountSignedOut', { account: block.params.account ?? '', machine: machine.id, name: machine.name })
+    // A machine of an older version names no agent or folder.
+    const { account = '', agent, folder } = block.params
+    return notice('machines.accountSignedOut', { account, machine: machine.id, name: machine.name, ...(agent !== undefined && folder !== undefined && { agent, folder }) })
   }
   if (block?.code !== 'agent.copyMissing' || machine.own) return block
   const { title, agent = '', downloading } = block.params

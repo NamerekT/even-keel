@@ -155,12 +155,18 @@ describe('a task pinned to machines (BTN-1623)', () => {
       expect(run.launched).toEqual(['ABC/ABC-1'])
     })
 
-    it('goes on elsewhere once its pin moves after the account came to the machine (BTN-2135)', async () => {
-      const { run, pins, lacking } = await refused()
+    it('goes on there by itself once the account came to the machine (BTN-2560)', async () => {
+      const { run, lacking } = await refused()
       lacking.length = 0
       run.dispatcher.check()
       await run.dispatcher.idle()
-      expect(run.dispatcher.state.active).toMatchObject([{ machine: 'server', paused: true }])
+      expect(lanesOf(run)).toEqual([['server', 'ABC-1']])
+      expect(run.launched).toEqual(['ABC/ABC-1'])
+    })
+
+    it('goes on elsewhere when its pin moved as the account came to the machine (BTN-2135)', async () => {
+      const { run, pins, lacking } = await refused()
+      lacking.length = 0
       pins['ABC-1'] = ['pc']
       run.dispatcher.check()
       await run.dispatcher.idle()

@@ -31,6 +31,9 @@ import { SearchBar } from './search/SearchBar.js'
 import { PageCard } from './pages/OpenCard.js'
 import { addOf, legacyAdd } from './accountAdd.js'
 import { AddAccountDialog } from './layout/AddAccountDialog.js'
+import { AccountSignInDialog } from './layout/AccountSignInDialog.js'
+import { ownsLogin, signInOf, signPlan } from './accountSignIn.js'
+import { machineLogin } from './machineSignIn.js'
 import { CliConsent } from './layout/CliCopies.js'
 import { AccountsPage } from './pages/Accounts.js'
 import { EventLogPage } from './pages/EventLogPage.js'
@@ -72,7 +75,10 @@ const PAGES: Record<RouteId, (state: EvenKeelState) => ReactNode> = {
 export function App() {
   const { state, link, blocked, read } = useLive()
   const [basement, setBasement] = useState<HTMLDivElement | null>(null)
-  const addingAccount = addOf(new URLSearchParams(useLocation().search)) !== null
+  const search = new URLSearchParams(useLocation().search)
+  const addingAccount = addOf(search) !== null
+  const signing = signInOf(search)
+  const signingBy = state === null || signing === null ? null : signPlan(state, signing)
   const language = pickLanguage(state?.language ?? null, navigator.languages)
   setLanguage(language)
   setProjectLabels(state?.projectLabels ?? {})
@@ -129,12 +135,15 @@ export function App() {
         </Loading>
       </main>
       <div className="app__basement" ref={setBasement} />
-      {/* The add dialog walks its own sign-in in place. */}
-      {state !== null && state.account.login !== null && !addingAccount && <LoginDialog account={state.account} />}
+      {/* The add dialog and the sign-in window of a notice walk their own sign-in in place. */}
+      {state !== null && state.account.login !== null && !addingAccount && !(signingBy?.on === 'hub' && ownsLogin(signing, state.account.login, signing?.machine)) && <LoginDialog account={state.account} />}
       {state !== null && <AddAccountDialog account={state.account} />}
+      {state !== null && signing !== null && signingBy !== null && <AccountSignInDialog state={state} target={signing} plan={signingBy} />}
       {state !== null && <AddMachineDialog state={state} />}
       {state !== null && <MachineRequestDialog state={state} />}
-      {state !== null && state.account.login === null && <MachineLoginDialog />}
+      {state !== null && state.account.login === null && (
+        <MachineLoginDialog {...(signingBy?.on === 'machine' && signingBy.machine.login !== null && ownsLogin(signing, signingBy.machine.login, signing?.machine) && { except: signingBy.machine.machine })} />
+      )}
       <CliConsent />
       <UpdateWindow />
       <ToastStack>
