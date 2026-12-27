@@ -67,6 +67,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 - **The wheel** over the hole is caught by the page and sent as an input: Electron gives no wheel to intercept.
 - **Keys** are all the site's but the ones of `siteKeys`: Shift+Escape back to the panel, reload, back and forward, the developer tools. The app's menu shortcuts are off in a site, except on a Mac, where copy and paste are among them.
 - **The focus** goes to the site with a press and after a typed address, and comes back to who had it with the window.
+- **A key or a button held when the site loses the keyboard** (Alt of an Alt+Tab, Win of the Start menu) is let go by the app (BTN-2648): its end comes elsewhere, and with the focus emulation the agent needs the site hears no `blur` either. `AgentSide.blurred` sends `keyUp` and `mouseReleased` through the debugger for what the person here holds (`releaseOf`); Electron does not count them as the person's, and an Alt ended so does not open the window's menu.
 
 ## A field's suggestions
 

@@ -288,3 +288,15 @@ The app draws the list of a field with a `<datalist>` itself, having taken the s
 **Check:** in the app open a page with a `<datalist>` field, type by hand, choose with the mouse and with the arrows, copy and paste in the field; on macOS and Linux run `desktop/src/site-list.test.ts` as well.
 
 If it is wrong: two lists, or one out of place, or the keys of the menu do nothing in the field. Leave the field, or use "Open in your browser".
+
+## Held keys after Alt+Tab and the Start menu in the app's tabs (BTN-2648)
+
+The app ends what the person holds in a tab when the site loses the keyboard ([how](../desktop/tabs.md#the-mouse-and-the-keyboard)). It was checked in the real Electron on Windows with input sent into the view and the focus moved to the hub's page in the same window ([verified](../verified/platforms.md)). Assumed:
+
+- a real Alt+Tab with Alt let go last, and Win opening the Start menu, take the focus from the site the same way, and the site hears `keyup` for Alt and Win;
+- a button held in a drag at that moment is let go, and no menu of the window opens;
+- on Linux and macOS the same holds.
+
+**Check:** in the installed app open a page that writes its key and mouse events, press Alt+Tab and let go of Alt last, come back; then hold Win until the Start menu opens and close it. Each held key has its `keyup`.
+
+If it is wrong: the site goes on as if the key were held; press and release the key once more in the tab.

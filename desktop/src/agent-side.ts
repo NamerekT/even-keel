@@ -4,13 +4,13 @@ import { basename } from 'node:path'
 import { app, dialog, type BaseWindow, type WebContents } from 'electron'
 import type { BridgedPage } from '../../src/browser/bridge.js'
 import { QUIET_MS } from '../../src/browser/drive.js'
-import type { PageState, TabCursor } from '../../src/browser/live.js'
+import { Held, type PageState, type TabCursor } from '../../src/browser/live.js'
 import { watchState } from '../../src/browser/page-state.js'
 import type { TabInput } from '../../src/browser/tab-input.js'
 import { NoticeError } from '../../src/notice/notice.js'
 import type { AgentTab } from './agent-tabs.js'
 import { bridgedPage } from './bridged-page.js'
-import { extensionsOf, inputOfKey, inputOfMouse, OwnMouse } from './native-input.js'
+import { extensionsOf, inputOfKey, inputOfMouse, OwnMouse, releaseOf } from './native-input.js'
 import type { Texts } from './texts.js'
 
 /** The passwords are read this long after the last key: a form may leave with the Enter that follows. */
@@ -40,6 +40,8 @@ export class AgentSide {
   tab: AgentTab | null = null
   state: PageState | null = null
   private readonly mouse = new OwnMouse()
+  /** What the person's own keyboard and mouse hold down in the site. */
+  private readonly held = new Held()
   private shots = 0
   /** The sessions that film the page: the agent's and those of who watches it elsewhere. */
   private readonly filming = new Set<string | symbol | undefined>()
@@ -163,8 +165,11 @@ export class AgentSide {
   /** Whether the event is of the agent's own hand; one of the person is told to the tab. */
   ownMouse(event: Electron.MouseInputEvent): boolean {
     if (this.mouse.takes(event)) return true
+    // A drag is let go where the pointer is by then.
+    if (event.type === 'mouseMove') this.held.note({ kind: 'mouse', type: 'move', x: event.x, y: event.y })
     const input = inputOfMouse(event)
     if (input === null) return false
+    this.held.note(input)
     this.here()
     this.person(input)
     return false
@@ -172,7 +177,9 @@ export class AgentSide {
 
   key(key: Electron.Input): void {
     this.here()
-    this.person(inputOfKey(key, process.platform === 'darwin'))
+    const input = inputOfKey(key, process.platform === 'darwin')
+    this.held.note(input)
+    this.person(input)
     clearTimeout(this.collecting)
     this.collecting = setTimeout(() => void this.tab?.tab.collect().catch(() => {}), COLLECT_MS)
   }
@@ -199,8 +206,12 @@ export class AgentSide {
     tab?.drive.took()
   }
 
-  /** The keyboard has gone elsewhere: what was held down is let go. */
+  /** The keyboard has gone elsewhere: the site is told the end of what was held, which it would not hear of itself. */
   blurred(): void {
+    for (const input of this.held.release()) {
+      const release = releaseOf(input)
+      if (release !== null) void this.page.send(...release).catch(() => {})
+    }
     this.tab?.tab.drive.left()
   }
 

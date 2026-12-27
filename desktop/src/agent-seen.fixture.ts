@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { duplexPair } from 'node:stream'
-import { app, BaseWindow, dialog, nativeTheme, webContents, WebContentsView, type WebContents } from 'electron'
+import { app, BaseWindow, dialog, Menu, nativeTheme, webContents, WebContentsView, type WebContents } from 'electron'
 import type { AppUp, Message } from '../../src/browser/app-call.js'
 import type { FilesState, PageState, TabChannel, TabFrame, TabInput, TabSink } from '../../src/browser/live.js'
 import { serveLocal } from '../../src/browser/local-door.js'
@@ -160,6 +160,31 @@ async function look(results: Record<string, unknown>): Promise<void> {
   results.again = await framed(410, 710)
   siteTabs.handle(page.webContents, { do: 'place', id: TAB, box: { x: 100, y: 50, width: 900, height: 600 } })
   results.back = await framed(900, 600)
+
+  // The keyboard leaves the site with Alt and a mouse button held (BTN-2648).
+  await inPage(`window.heard = []; for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup']) addEventListener(type, (event) => heard.push(type + ' ' + (event.key === undefined ? event.button : [event.key, event.code, event.keyCode].join(' '))), true)`)
+  const heard = async (count: number) => {
+    await until(`${count} events in the site`, async () => ((await inPage('heard.length')) as number) >= count)
+    return inPage('heard')
+  }
+  // A menu bar that Alt shows, as the app's window has.
+  window.setMenu(Menu.buildFromTemplate([{ label: 'File', submenu: [{ role: 'close' }] }]))
+  window.setAutoHideMenuBar(true)
+  window.setMenuBarVisibility(false)
+  let natives = 0
+  contents.on('before-input-event', () => natives++)
+  contents.focus()
+  const other = await at('other')
+  contents.sendInputEvent({ type: 'keyDown', keyCode: 'Alt' })
+  contents.sendInputEvent({ type: 'mouseDown', x: Math.round(other.x), y: Math.round(other.y), button: 'left', clickCount: 1 })
+  await heard(2)
+  const before = natives
+  page.webContents.focus()
+  results.letGo = await heard(4)
+  await wait(200)
+  results.asThePerson = natives - before
+  results.menu = window.isMenuBarVisible()
+
   await call('tab_act', { steps: [{ do: 'click', on: '#other' }] })
   shown!.close()
   await until('the pointer is back', async () => (await layer()) !== 'hidden')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { takesOver } from '../../src/browser/live.js'
-import { extensionsOf, inputOfKey, inputOfMouse, OwnMouse, type NativeKey } from './native-input.js'
+import { extensionsOf, inputOfKey, inputOfMouse, OwnMouse, releaseOf, type NativeKey } from './native-input.js'
 
 describe("the agent's own mouse", () => {
   it('is told from the person\'s by what was just sent, each event once', () => {
@@ -36,6 +36,19 @@ describe('the input of the person', () => {
     expect(inputOfKey(key({ key: 'c', control: true }), false)).toEqual({ kind: 'key', type: 'down', key: 'c', code: 'KeyA', keyCode: 0, primary: true })
     expect(inputOfKey(key({ key: 'c', meta: true }), true)).toMatchObject({ primary: true })
     expect(inputOfKey(key({ key: 'Enter', type: 'keyUp' }), false)).not.toHaveProperty('text')
+  })
+})
+
+describe('releaseOf', () => {
+  const up = (name: string, code: string) => releaseOf({ kind: 'key', type: 'up', key: name, code, keyCode: 0 })
+
+  it('ends a key with the keyCode an old site reads', () => {
+    expect([['Alt', 'AltLeft'], ['Control', 'ControlRight'], ['ф', 'KeyA'], ['1', 'Digit1'], ['ArrowLeft', 'ArrowLeft']].map(([name, code]) => up(name!, code!)![1].windowsVirtualKeyCode)).toEqual([18, 17, 65, 49, 37])
+    expect(up('Alt', 'AltLeft')).toMatchObject(['Input.dispatchKeyEvent', { type: 'keyUp', key: 'Alt', code: 'AltLeft' }])
+  })
+
+  it('ends a button where the pointer is', () => {
+    expect(releaseOf({ kind: 'mouse', type: 'up', x: 30, y: 40, button: 'right' })).toMatchObject(['Input.dispatchMouseEvent', { type: 'mouseReleased', x: 30, y: 40, button: 'right' }])
   })
 })
 

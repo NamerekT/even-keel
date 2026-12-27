@@ -39,6 +39,11 @@ describe.skipIf(electron === undefined)('a tab of the app watched elsewhere, in 
     expect([seen.elsewhere, seen.here]).toEqual([0, 1])
   })
 
+  it('hears the end of what was held when the keyboard leaves it, and not as the person (BTN-2648)', () => {
+    expect(seen.letGo).toEqual(['keydown Alt AltLeft 18', 'mousedown 0', 'keyup Alt AltLeft 18', 'mouseup 0'])
+    expect([seen.asThePerson, seen.menu]).toEqual([0, false])
+  })
+
   it("has the agent's pointer drawn in it only while no picture of it is taken", () => {
     expect([seen.layer, seen.after]).toEqual(['hidden', 'visible'])
   })

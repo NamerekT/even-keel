@@ -60,6 +60,18 @@ export function inputOfKey({ type, key, code, isAutoRepeat, control, meta, alt, 
   return { kind: 'key', type: type === 'keyUp' ? 'up' : 'down', key, code, keyCode: 0, ...(types && { text: key }), ...(isAutoRepeat && { repeat: true }), ...(mods !== 0 && { mods }), ...(primary && { primary }) }
 }
 
+/** `keyCode` as old sites read it, which Electron does not tell; letters and digits go by their `code`. */
+const KEY_CODES: Record<string, number> = { Alt: 18, AltGraph: 18, Control: 17, Shift: 16, Meta: 91, Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 }
+
+/** The debugger's command that ends a key or a button held in the site; `null` — a person here holds nothing else. */
+export function releaseOf(input: TabInput): [method: string, params: Record<string, unknown>] | null {
+  if (input.kind === 'mouse') return ['Input.dispatchMouseEvent', { type: 'mouseReleased', x: input.x, y: input.y, button: input.button, buttons: 0, clickCount: 1 }]
+  if (input.kind !== 'key') return null
+  const { key, code } = input
+  const keyCode = KEY_CODES[key] ?? /^(?:Key|Digit)(.)$/.exec(code)?.[1]?.charCodeAt(0) ?? 0
+  return ['Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode }]
+}
+
 /** The endings a file field takes, for the system's dialog; none — it takes kinds the dialog has no word for, and any file is shown. */
 export function extensionsOf(accept: string): string[] {
   const parts = accept.split(',').map((each) => each.trim()).filter((each) => each !== '')
