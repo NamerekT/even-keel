@@ -546,3 +546,9 @@ Unit tests cover the path carried by the card, what a press opens, the hub's mem
 Tests run the page's code in a real Chromium over a row redrawn as new elements, and the window's place in a stand-in page. Not seen: the whole way in a running Even Keel, in a live tab of a machine and in one of the desktop app, and a real framework that redraws by its own rules.
 
 **What to check:** in a live tab open a page that redraws a row of elements every 90 ms, frame an area over it with **Area**, write a few words, scroll the page and change the panel's width; then pick one of the elements with **Element**. Do the same in a tab of the desktop app. The window stands still while you type, and the mark stays on the row. **If it is wrong:** the window jumps between the page and the message field, or says that the place is gone; close it, the words are kept in the block.
+
+## Tabs after a restart of Even Keel on their machine (BTN-2592)
+
+Tests cover the list of kept tabs, a browser closed and started anew in a real Chromium, a file's address after a restart and what the page does with the answers of a stand-in hub. Not seen: a real restart of a service, of the hub's own machine and of a linked one, Windows' killed process included; a tab of the desktop app over it; a session whose call was cut.
+
+**What to check:** open an HTML file in a tab of the machine and another one in the desktop app, plus a site in a second tab of the machine; close a third one. Restart Even Keel on that machine. The tab on view says it is restarting, then shows the file again; the other comes back when you show it; the closed one stays closed; the tab of the app reloads with the files beside it. **If it is wrong:** press **Retry** or **Open again**, or ask the session to open the page again.

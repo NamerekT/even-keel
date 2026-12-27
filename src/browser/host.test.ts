@@ -176,7 +176,8 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     process.kill(pids[0]!, 'SIGKILL')
     await gone(pids)
     await vi.waitFor(() => expect(log.join('\n')).toContain('it stopped by itself'))
-    await expect(browsers.look(ONE, 'main', {})).rejects.toThrow('there is no tab main')
+    // Told after the browser is known to be gone, not at once: the tab is still to be there.
+    await vi.waitFor(() => expect(browsers.look(ONE, 'main', {})).rejects.toThrow('its browser crashed, and tab main closed with it'), 5_000)
     expect(await browsers.open(ONE, 'main', `${local.origin}/`)).toContain('"Start"')
   })
 

@@ -810,6 +810,7 @@ export const en = {
   'browser.noLibraries': (p: { library: string; command: string }) => `browser: the browser cannot start, Linux lacks ${p.library}; run on this machine: ${p.command}`,
   'browser.noTab': (p: { name: string }) => `This session has no open tab ${p.name}: a tab closes after 15 minutes without use. Ask the session to open the page again`,
   'browser.tabClosed': (p: { name: string }) => `The tab ${p.name} was closed. Ask the session to open the page again`,
+  'browser.restarting': (p: { name: string }) => `Even Keel on the computer of the tab ${p.name} is restarting. Try again in a minute`,
   'browser.tabCrashed': (p: { name: string }) => `The page in the tab ${p.name} crashed. Ask the session to open it again`,
   'browser.stuck': (p: { name: string }) => `The page in the tab ${p.name} does not react to input. Open the tab again; if it still stands, ask the session to reload the page`,
   'browser.consentGone': () => 'This request is no longer open: it is answered, or the session closed its tab',

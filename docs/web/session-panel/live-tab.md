@@ -96,9 +96,12 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 | --- | --- |
 | nothing yet | the loader until the first frame |
 | `lost` | the last picture faded, "connecting again" in the foot |
+| `restarting` | the loader saying that Even Keel on this computer is restarting (below) |
 | `browser.noTab`, `browser.tabClosed`, `browser.tabCrashed` | what happened and **Open again**, with the last address or the tab's file; with neither, a line to ask the session (BTN-2566) |
 | `browser.noEngine` | **Install the browser**; the tab then tries every 5 s and opens by itself. A download that failed is told why |
 | `browser.machineOffline`, `browser.machineOld` and the rest | the notice with **Retry** |
+
+**A restart of Even Keel on the tab's machine** (BTN-2592), an update's one too, closes its browser. The watch (`watchTab`) goes to `restarting` on `browser.restarting`, which a service that stops cleanly sends, or on `browser.machineOffline` or `browser.noSession` after a stream that broke without a word: the Windows service kills its process. It asks every 3 s for up to 3 minutes, takes what a machine on its way back answers as "not yet", and then ends with the last reason and **Retry**. The machine [opens the tab again](../../browser.md#the-processes) once it is watched.
 
 A new tab that did not open stands in the strip all the same and says why (`takeRefusal`): a button that does nothing would say less. Tabs of files do not depend on any of it.
 

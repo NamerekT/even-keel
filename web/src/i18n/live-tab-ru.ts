@@ -72,6 +72,7 @@ export const liveTabRu: typeof liveTabEn = {
   },
   closed: 'Эта вкладка закрыта.',
   crashed: 'Страница в этой вкладке упала.',
+  restarting: 'Even Keel на этом компьютере перезапускается…',
   openAgain: 'Открыть снова',
   askSession: 'Попросите сессию открыть страницу заново.',
   here: 'Открыть здесь',
