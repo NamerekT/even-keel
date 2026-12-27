@@ -28,6 +28,10 @@ export interface Settings {
   toldTray: boolean
   /** The version put off in the strip: not offered there again. */
   updateLater: string | null
+  /** Where the person's downloads go; `null` — the system's Downloads. */
+  downloadsFolder: string | null
+  /** The person has answered where their downloads go, or chosen it in the settings. */
+  downloadsAsked: boolean
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -48,6 +52,8 @@ function settingsFrom(value: unknown): Settings {
     color: typeof kept.color === 'string' ? (stripOf(kept.color)?.color ?? null) : null,
     toldTray: kept.toldTray === true,
     updateLater: typeof kept.updateLater === 'string' ? kept.updateLater : null,
+    downloadsFolder: typeof kept.downloadsFolder === 'string' && kept.downloadsFolder !== '' ? kept.downloadsFolder : null,
+    downloadsAsked: kept.downloadsAsked === true,
   }
 }
 

@@ -40,6 +40,8 @@ export interface FileDeps {
   by?: () => 'agent' | 'person'
   /** The session's folder is on another computer and the file soon leaves this one: the person's copy stays with `records`. */
   keeps?: boolean
+  /** Where the person's own downloads go, in place of the session's folder; throws when the file cannot be put there. */
+  own?: (id: string, from: string, name: string) => Promise<{ name: string; path: string; size: number }>
 }
 
 interface Pending {
@@ -282,10 +284,11 @@ export class TabFiles {
     this.saving.set(work, name)
   }
 
-  private async save(download: Download, { id, name, url, by }: Pick<DownloadRecord, 'id' | 'name' | 'by'> & { url: string }, { folder, downloads, downloadLimit, keeps, records }: FileDeps, cancelled: () => boolean): Promise<void> {
+  private async save(download: Download, { id, name, url, by }: Pick<DownloadRecord, 'id' | 'name' | 'by'> & { url: string }, { folder, downloads, downloadLimit, keeps, own, records }: FileDeps, cancelled: () => boolean): Promise<void> {
     // What the person took in their app stays with them: the agent neither hears of it nor gets the file.
+    const theirs = keeps === true && by === 'person'
     const tell = (line: string) => {
-      if (keeps !== true || by !== 'person') this.lines.push(line)
+      if (!theirs) this.lines.push(line)
     }
     const failed = (why: string, state: 'broken' | 'tooLarge') => {
       tell(`${JSON.stringify(name)} was not downloaded: ${why}`)
@@ -298,6 +301,10 @@ export class TabFiles {
         return records.remove(id)
       }
       if (from === undefined) return downloads.tooLarge(url) ? failed(`it is larger than ${downloadLimit} bytes`, 'tooLarge') : failed('it broke off', 'broken')
+      if (theirs && own !== undefined) {
+        const file = await own(id, from, name)
+        return records.update(id, { state: 'ready', name: file.name, size: file.size, got: undefined, url: undefined, path: file.path, root: dirname(file.path), own: true })
+      }
       const to = folder()
       if (to === undefined) return failed(NO_FOLDER, 'broken')
       const file = await saveDownload(to, from, name)

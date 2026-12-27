@@ -34,6 +34,8 @@ export interface AppContext {
   /** The window's icon where the system takes none from the program itself. */
   icon: string | undefined
   get: Get
+  /** "Save the picture…" of the hub's page, which asks for the place as a download by a link does not. */
+  savePicture(contents: WebContents, url: string): void
   language(): Language
   /** The version the strip offers a restart for. */
   update(): string | null
@@ -440,7 +442,7 @@ export class AppWindow {
 
   private makeView(): WebContentsView {
     const { hub, device } = this.app.settings.current
-    const args: HubPageArgs = { hub: hub!, app: this.app.id(), version: this.app.version, can: ['notify', 'tabs', 'agentTabs', 'theme'], device: deviceOf(device) }
+    const args: HubPageArgs = { hub: hub!, app: this.app.id(), version: this.app.version, can: ['notify', 'tabs', 'agentTabs', 'theme', 'downloads'], device: deviceOf(device) }
     const view = new WebContentsView({
       webPreferences: { preload: join(HERE, 'page.cjs'), additionalArguments: [`--even-keel-page=${Buffer.from(JSON.stringify(args)).toString('base64')}`] },
     })
@@ -475,7 +477,7 @@ export class AppWindow {
     })
     contents.on('enter-html-full-screen', () => this.setFullScreen(true))
     contents.on('leave-html-full-screen', () => this.setFullScreen(false))
-    contents.on('context-menu', (_event, params) => showContextMenu(contents, params, this, textsOf(this.app.language())))
+    contents.on('context-menu', (_event, params) => showContextMenu(contents, params, this, textsOf(this.app.language()), (url) => this.app.savePicture(contents, url)))
     guardLinks(contents, hub!, (url) => {
       const second = new AppWindow(this.app, false)
       second.load(url)

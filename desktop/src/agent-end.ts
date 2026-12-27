@@ -17,6 +17,8 @@ export interface AgentEndDeps {
   /** A window of the app is the one in front. */
   front(): boolean
   context(place: AgentPlace, downloads: string): Promise<BrowserContext>
+  /** `AgentTabsDeps.own`. */
+  own: NonNullable<AgentTabsDeps['own']>
   came(tab: AgentTab): Promise<void>
   resize: AgentTabsDeps['resize']
   sizeOf: AgentTabsDeps['sizeOf']
@@ -49,6 +51,7 @@ export class AgentEnd {
     this.tabs = new AgentTabs({
       dir: join(app.getPath('userData'), 'session-tabs'),
       downloadsDir: join(app.getPath('userData'), 'downloads'),
+      own: deps.own,
       version: app.getVersion(),
       hub: () => this.hub,
       context: (place, downloads) => deps.context(place, downloads),
@@ -72,6 +75,11 @@ export class AgentEnd {
   /** `HubLine.id`: the hub's page names this app by it. */
   get id(): string {
     return this.line.id
+  }
+
+  /** The files the tabs of the sessions and the person have taken here. */
+  get records(): AgentTabs['records'] {
+    return this.tabs.records
   }
 
   /** The hub is another, or none: the tabs of its sessions go with it. */

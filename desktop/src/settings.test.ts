@@ -18,6 +18,14 @@ describe('SettingsFile', () => {
     expect(again.device).toBe(settings.current.device)
   })
 
+  it('keeps the folder of the downloads and that the person was asked of it', () => {
+    const path = file()
+    const settings = new SettingsFile(path)
+    expect(settings.current).toMatchObject({ downloadsFolder: null, downloadsAsked: false })
+    settings.save({ downloadsFolder: 'D:\\Files', downloadsAsked: true })
+    expect(new SettingsFile(path).current).toMatchObject({ downloadsFolder: 'D:\\Files', downloadsAsked: true })
+  })
+
   it('keeps the id it made on the first start', () => {
     const path = file()
     expect(new SettingsFile(path).current.device).toBe(new SettingsFile(path).current.device)

@@ -9,7 +9,45 @@ import type { TabInput } from '../../../src/browser/tab-input.js'
  *
  * The app is built with what this file imports and without the service's packages: nothing here may lead to `src/notice/`.
  */
-export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme'
+export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads'
+
+/** Where the person's downloads go on the app's computer (`docs/desktop/tabs.md`). */
+export interface AppDownloadsState {
+  /** The folder chosen, or the system's Downloads: a path of the app's computer. */
+  folder: string
+  /** `folder` is the system's own Downloads. */
+  system: boolean
+  /** The chosen folder is gone, so files go to the system's Downloads. */
+  missing: boolean
+  /** The person has downloaded a file and has not said yet where the next ones go. */
+  ask: boolean
+  /** Ids of the listed files that lie in a folder of this computer: a press shows them. */
+  here: readonly string[]
+}
+
+/** A file saved or not: one of a link of the page (`page`), or one of a tab of the app, told only when it needs words. */
+export interface AppDownloadNews {
+  id: string
+  name: string
+  from: 'page' | 'tab'
+  /** `stayed` — it could not be moved to the folder just chosen. */
+  what: 'saved' | 'failed' | 'stayed'
+  /** The chosen folder was gone: the file is in the system's Downloads. */
+  missing: boolean
+}
+
+/** The person's downloads in the app: one folder on its computer, whatever the hub. */
+export interface AppDownloads {
+  /** Tells the state at once and at every change. */
+  onState(listener: (state: AppDownloadsState) => void): void
+  onNews(listener: (news: AppDownloadNews) => void): void
+  /** The system's folder dialog; the files that waited for an answer move to the folder picked. */
+  choose(): void
+  /** The person leaves the folder as it is: they are not asked again. */
+  stay(): void
+  /** Shows a file of `here` or of a news in its folder; `false` — it is not there any more. */
+  show(id: string): Promise<boolean>
+}
 
 export interface AppNotification {
   title: string
@@ -121,6 +159,8 @@ export interface EvenKeelApp {
   readonly agentTabs?: AgentTabs
   /** With the ability `theme`: the person's choice of the page's theme, which the app's own tabs take too (BTN-2441). */
   theme?(choice: 'system' | 'light' | 'dark'): void
+  /** With the ability `downloads`. */
+  readonly downloads?: AppDownloads
 }
 
 declare global {

@@ -39,6 +39,7 @@ The button in the address line holds every file the tabs of the chat have taken,
 - **Routes** (`src/server-tab.ts`): `GET /api/tab/downloads?session&q&from&count` answers the newest 5, one page of the window (100 rows at most) and the totals (`viewOf`, `src/browser/download-list.ts`); `GET /api/tab/download?session&id` gives a file; `POST /api/tab/download-act {session, id, act}` with `cancel` or `retry`, which opens the address anew in the file's tab, so a closed tab refuses it.
 - **A file** is always `application/octet-stream` and an attachment: a page's file is never shown on Even Keel's address. From a machine elsewhere it comes in parts, as a shared file does ([link.md](../machines/link.md), "The body limit"); from an app, in parts of 2 MB over its line (`AppDown` `download`, `AppUp` `part`).
 - **In the desktop app** (BTN-2434) a person's download in a tab is taken the same way, not by the system's dialog. The agent is not told of it and does not get the file; the agent's own go to the session's `.temp/downloads/`, and the app keeps a copy for the person (`keeps`).
+- **The person's file in the app** (BTN-2636) goes to their folder (`FileDeps.own`, [tabs.md](../desktop/tabs.md#the-persons-downloads)), not the session's. Its record says `own`: the file is the person's, so dropping the record never deletes it, and a file moved or deleted since is `gone`. The bytes are read from that path, so a phone or a browser saves it as any other.
 
 ## A session's HTML as a tab
 

@@ -105,11 +105,19 @@ To check, on the bench hub: a project chat with the package on, asked to open th
 
 ## The downloads of a chat, live (BTN-2479)
 
-The download button and its list are checked on the fake data and by tests with made-up computers. Assumed: a file downloaded in a tab of the desktop app and of a machine comes into the list, is saved from the app, a browser and a phone (in parts from an app), the list stands while the computer is off, and cancel and "Download again" act on a real site.
+The download button and its list are checked on the fake data, by tests with made-up computers, and live for a tab of the desktop app and of a machine on the app's own computer ([verified](../verified/packages.md)). Assumed: a phone saves a file of both, another computer saves one in parts from an app, the list stands while the computer is off, and cancel and "Download again" act on a real site.
 
 If wrong, a file is missing from the list or does not save: it is in the session's `.temp/downloads/` (the agent's) or on the computer of the app.
 
-To check, on the bench: download a file in a tab of the app and save it from a browser and a phone; the same for a tab of a machine as a mirror and as a picture; a file of some 200 MB with a cancel; then switch the machine off.
+To check, on the bench: save a file of a tab of the app from a phone; the same for a tab of a machine as a mirror and as a picture; a file of some 200 MB with a cancel; then switch the machine off.
+
+## Downloads into one folder of the desktop app (BTN-2636)
+
+Checked live on Windows with the app from sources ([verified](../verified/packages.md)). Assumed: an installed build and the apps of Linux and macOS do the same (the system's folder dialog, "Show in folder"), a folder chosen on another disk takes the file that waited for the answer, and a file of a second project's tab lands in the same folder.
+
+If wrong, the file is not where the app says: look in the system's Downloads and in the app's `userData/downloads/kept`.
+
+To check: in an installed app choose a folder on another disk at the first file, then download from a tab of a second project; on Linux and macOS download, choose a folder and press the row.
 
 ## Picking a place in a session's tab of the desktop app (BTN-2571)
 

@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { createPortal } from 'react-dom'
 import { RECENT, type DownloadAct, type DownloadRow, type DownloadsView } from '../../../src/browser/download-list.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
+import type { AppDownloadsState } from '../desktop/bridge.js'
+import { appDownloads, folderName, useAppDownloads } from '../desktop/downloads.js'
 import { language, say, t } from '../i18n/index.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { downloadWays, pageEnd, pageStart, useDownloads, useSeen, type PageRoom } from '../live/downloadList.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { Band } from '../ui/blocks.js'
 import { BottomSheet } from '../ui/BottomSheet.js'
-import { CheckIcon, CloseIcon, DownloadIcon, FileIcon, OpenOutIcon, PhotoIcon, RefreshIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, DownloadIcon, FileIcon, FolderIcon, OpenOutIcon, PhotoIcon, RefreshIcon } from '../ui/icons.js'
 import { keepBeside, standBeside } from '../ui/keepBeside.js'
 import { fromLayerAbove } from '../ui/layers.js'
 import { Pager } from '../ui/Pager.js'
@@ -41,10 +43,12 @@ interface RowWays {
   saved: boolean
   onSaved: () => void
   onAct: (act: DownloadAct) => void
+  /** Set for a file that lies in a folder of this computer: a press shows it there. */
+  onShow?: () => void
 }
 
 /** `dated` — a file of another day says its day in place of its time. */
-function FileRow({ file, dated, session, saved, onSaved, onAct }: RowWays & { file: DownloadRow; dated: boolean }) {
+function FileRow({ file, dated, session, saved, onSaved, onAct, onShow }: RowWays & { file: DownloadRow; dated: boolean }) {
   const text = words()
   const { name, state, away } = file
   const cut = Math.max(0, name.length - NAME_END)
@@ -82,12 +86,14 @@ function FileRow({ file, dated, session, saved, onSaved, onAct }: RowWays & { fi
   const title = `${name}\n${text.by[file.by]}`
   const takes = state === 'ready' && away === undefined
   const link = { href: downloadWays.url(session, file.id), download: name, onClick: onSaved }
-  const button = (label: string, press: () => void, icon: ReactNode) => (
-    <button type="button" className="icon-button dl-row__act" title={label} aria-label={`${label}: ${name}`} aria-disabled={away !== undefined || undefined} onClick={away === undefined ? press : undefined}>
+  // A file of this computer is shown even while the one that took it is away.
+  const button = (label: string, press: () => void, icon: ReactNode, held = away) => (
+    <button type="button" className="icon-button dl-row__act" title={label} aria-label={`${label}: ${name}`} aria-disabled={held !== undefined || undefined} onClick={held === undefined ? press : undefined}>
       {icon}
     </button>
   )
   const act = () => {
+    if (onShow !== undefined && state === 'ready') return button(text.show, onShow, <FolderIcon />, undefined)
     if (takes) {
       return (
         <a className="icon-button dl-row__act" title={saved ? text.saved : text.save} aria-label={`${text.save}: ${name}`} data-done={saved || undefined} {...link}>
@@ -109,7 +115,11 @@ function FileRow({ file, dated, session, saved, onSaved, onAct }: RowWays & { fi
   }
   return (
     <li className="dl-row" data-state={state} data-away={away}>
-      {takes ? (
+      {onShow !== undefined && state === 'ready' ? (
+        <button type="button" className="dl-row__open" title={title} onClick={onShow}>
+          {body}
+        </button>
+      ) : takes ? (
         <a className="dl-row__open" title={title} {...link}>
           {body}
         </a>
@@ -128,11 +138,36 @@ function FileRow({ file, dated, session, saved, onSaved, onAct }: RowWays & { fi
   )
 }
 
-/** The line that says why rows are pale, and the one of a press that failed. */
-function Notes({ rows, failed }: { rows: readonly DownloadRow[]; failed: Notice | null }) {
+/** The first download of the person in the app: whether the folder stays as it is (`docs/desktop/tabs.md`). */
+function FolderQuestion({ app }: { app: AppDownloadsState }) {
+  const text = words()
+  const folder = folderName(app)
+  return (
+    <Band
+      tone="note"
+      className="dl__band dl__ask"
+      action={
+        <>
+          <button type="button" className="button button--small" onClick={() => appDownloads()?.choose()}>
+            {text.choose}
+          </button>
+          <button type="button" className="button button--small button--primary" onClick={() => appDownloads()?.stay()}>
+            {text.keep(folder)}
+          </button>
+        </>
+      }
+    >
+      <span title={app.folder}>{text.ask(folder)}</span>
+    </Band>
+  )
+}
+
+/** The question of the folder, the line that says why rows are pale, and the one of a press that failed. */
+function Notes({ rows, failed, app }: { rows: readonly DownloadRow[]; failed: Notice | null; app: AppDownloadsState | null }) {
   const away = rows.find((each) => each.away !== undefined)?.away
   return (
     <>
+      {app?.ask === true && <FolderQuestion app={app} />}
       {away !== undefined && (
         <Band tone="warn" className="dl__band">
           {words().away[away]}
@@ -150,16 +185,17 @@ function Notes({ rows, failed }: { rows: readonly DownloadRow[]; failed: Notice 
 interface RecentProps {
   view: DownloadsView | null
   failed: Notice | null
+  app: AppDownloadsState | null
   ways: (file: DownloadRow) => RowWays
   onAll: () => void
 }
 
 /** The last files, under the button or in a phone's sheet. */
-function Recent({ view, failed, ways, onAll }: RecentProps) {
+function Recent({ view, failed, app, ways, onAll }: RecentProps) {
   const recent = view?.recent ?? []
   return (
     <>
-      <Notes rows={recent} failed={failed} />
+      <Notes rows={recent} failed={failed} app={app} />
       {view !== null && view.total === 0 && <p className="dl__empty">{words().empty}</p>}
       {recent.length > 0 && (
         <ul className="dl__list">
@@ -201,6 +237,11 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
   const { seen, see } = useSeen(chat)
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set())
   const [failed, setFailed] = useState<Notice | null>(null)
+  const app = useAppDownloads()
+  const asking = app?.ask === true
+  // Read by listeners set before the app has asked.
+  const asked = useRef(asking)
+  asked.current = asking
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
@@ -227,14 +268,20 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
     stay()
     leaving.current = setTimeout(() => setList('shut'), SHOWN_MS)
   }
+  // With the question of the folder it waits for the answer.
   useEffect(() => {
-    if (list === 'self') goLater()
+    if (list === 'self' && !asking) goLater()
     return stay
-  }, [list])
+  }, [list, asking])
 
-  const shut = () => {
+  const hide = () => {
     setList('shut')
     setFailed(null)
+  }
+  /** Closed by the person without an answer: the folder stays, and they are not asked again. */
+  const shut = () => {
+    if (asked.current) appDownloads()?.stay()
+    hide()
   }
 
   useLayoutEffect(() => {
@@ -267,19 +314,21 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
       setFailed(null)
       downloadWays.act(session, file.id, act).then(again, (error: unknown) => setFailed(noticeOf(error)))
     },
+    // A file gone meanwhile: the app tells its list anew, and the row says so.
+    ...(app?.here.includes(file.id) === true && { onShow: () => void appDownloads()?.show(file.id).then((found) => found || again()) }),
   })
 
   const openAll = () => {
     setSearch('')
     setTurned(FIRST)
-    shut()
+    hide()
     setAll(true)
   }
 
   const coming = view?.coming ?? null
   const unseen = news !== null && news.at > seen && !looking
   const tip = coming !== null ? words().tipComing : unseen ? (news.failed ? words().tipFailed : words().tipNew) : words().title
-  const recent = <Recent view={view} failed={failed} ways={ways} onAll={openAll} />
+  const recent = <Recent view={view} failed={failed} app={app} ways={ways} onAll={openAll} />
 
   return (
     <div ref={root} className="downloads">
@@ -316,7 +365,7 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
           role="dialog"
           aria-label={words().title}
           onPointerEnter={stay}
-          onPointerLeave={() => list === 'self' && goLater()}
+          onPointerLeave={() => list === 'self' && !asking && goLater()}
           onFocus={stay}
           onKeyDown={(event: KeyboardEvent) => {
             if (event.key !== 'Escape') return
@@ -345,7 +394,9 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
             onTurn={setTurned}
             ways={ways}
             failed={failed}
+            app={app}
             onClose={() => {
+              if (asked.current) appDownloads()?.stay()
               setAll(false)
               setFailed(null)
               button.current?.focus({ preventScroll: true })
@@ -367,11 +418,12 @@ interface AllProps {
   onTurn: (turned: Turned) => void
   ways: (file: DownloadRow) => RowWays
   failed: Notice | null
+  app: AppDownloadsState | null
   onClose: () => void
 }
 
 /** Every file of the chat by days: a page is as many as the window holds whole. */
-function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, failed, onClose }: AllProps) {
+function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, failed, app, onClose }: AllProps) {
   const text = words()
   const dialog = useRef<HTMLDialogElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -446,7 +498,7 @@ function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, fail
         <div className="dlw__find">
           <input type="search" value={search} placeholder={text.find} aria-label={text.find} autoFocus={!narrow} onChange={(event) => onSearch(event.target.value)} />
         </div>
-        <Notes rows={shown} failed={failed} />
+        <Notes rows={shown} failed={failed} app={app} />
         <div ref={list} className="dlw__list">
           {view !== null && from !== null && found === 0 && <p className="dlw__none">{view.total === 0 ? text.empty : text.none(search.trim())}</p>}
           {shown.map((file, index) => (

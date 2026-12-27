@@ -10,6 +10,8 @@ export interface DownloadRecord extends TabDownload {
   /** Where its bytes lie on this computer, inside `root`. */
   path?: string
   root?: string
+  /** It lies in a folder of the person's own, outside what we keep: never ours to delete. */
+  own?: boolean
 }
 
 export interface DownloadControl {
@@ -87,11 +89,16 @@ export class DownloadRecords {
 
   /** As the page lists them: no paths, an address only for one to take again, a file deleted since as such. */
   list(): TabDownload[] {
-    return [...this.records.values()].map(({ path, root: _, url, ...each }) => ({
+    return [...this.records.values()].map(({ path, root: _, own: __, url, ...each }) => ({
       ...each,
       state: each.state === 'ready' && (path === undefined || !existsSync(path)) ? 'gone' : each.state,
       ...(url !== undefined && (each.state === 'broken' || each.state === 'tooLarge') && { url }),
     }))
+  }
+
+  /** The files of the person's own folder that are still where they were put. */
+  here(): string[] {
+    return [...this.records.values()].filter((each) => each.own === true && each.state === 'ready' && each.path !== undefined && existsSync(each.path)).map((each) => each.id)
   }
 
   /** Writes what waits to be written. */

@@ -3,6 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { viewOf, type DownloadRow } from '../../../src/browser/download-list.js'
+import type { AppDownloadsState } from '../desktop/bridge.js'
+import { fakeAppDownloads } from '../desktop/downloads.fixture.js'
 import { downloadWays } from '../live/downloadList.js'
 import { ChatDownloads, SHOWN_MS } from './ChatDownloads.js'
 
@@ -108,5 +110,74 @@ describe('the downloads of a chat', () => {
     expect(host.querySelector('.dl__band')!.textContent).toContain('not connected')
     expect(host.querySelector('a.dl-row__act')).toBeNull()
     expect(host.querySelector('button.dl-row__act')!.getAttribute('aria-disabled')).toBe('true')
+  })
+})
+
+describe('the downloads of a chat in the desktop app', () => {
+  let app: ReturnType<typeof fakeAppDownloads>
+  afterEach(() => void delete window.evenKeelApp)
+
+  const answers = () => [...host.querySelectorAll<HTMLButtonElement>('.dl__ask button')]
+  const open = async (state: Partial<AppDownloadsState>) => {
+    app = fakeAppDownloads(state)
+    files = [file(1, { by: 'person' })]
+    await show()
+  }
+
+  it('asks of the folder with the two answers, and stays while it asks', async () => {
+    await open({ ask: true })
+    files = [file(2, { by: 'person' }), ...files]
+    await settle(3000)
+    expect(host.querySelector('.dl__ask')!.textContent).toContain('saved to “Downloads”')
+    expect(answers().map((each) => each.textContent)).toEqual(['Choose another folder…', 'Keep “Downloads”'])
+    await settle(SHOWN_MS * 3)
+    expect(host.querySelector('.dl')).not.toBeNull()
+    expect(app.calls).toEqual([])
+  })
+
+  it('takes each answer', async () => {
+    await open({ ask: true })
+    await press(button())
+    await press(answers()[0]!)
+    await press(answers()[1]!)
+    expect(app.calls).toEqual(['choose', 'stay'])
+  })
+
+  it('keeps the folder when the list is closed without an answer', async () => {
+    await open({ ask: true })
+    await press(button())
+    await press(button())
+    expect(app.calls).toEqual(['stay'])
+  })
+
+  it('does not answer by going to the whole list', async () => {
+    await open({ ask: true })
+    files = [1, 2, 3, 4, 5, 6].map((n) => file(n))
+    await settle(3000)
+    await press(button())
+    await press(host.querySelector('.dl__all')!)
+    expect(app.calls).toEqual([])
+  })
+
+  it('shows a file of this computer in its folder, by the row and by the button', async () => {
+    await open({ here: ['d1'] })
+    await press(button())
+    expect(host.querySelector('a[href]')).toBeNull()
+    await press(host.querySelector('button.dl-row__open')!)
+    await press(host.querySelector('button.dl-row__act')!)
+    expect(host.querySelector('button.dl-row__act')!.getAttribute('title')).toBe('Show in folder')
+    expect(app.calls).toEqual(['show d1', 'show d1'])
+  })
+
+  it('saves a file of another computer as a browser does', async () => {
+    await open({ here: [] })
+    await press(button())
+    expect(host.querySelector('a.dl-row__open')!.getAttribute('href')).toBe('/api/tab/download?session=s1&id=d1')
+  })
+
+  it('asks nothing when there is nothing to ask', async () => {
+    await open({})
+    await press(button())
+    expect(host.querySelector('.dl__ask')).toBeNull()
   })
 })

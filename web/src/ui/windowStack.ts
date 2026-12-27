@@ -47,6 +47,11 @@ export function windowOver(dialog: HTMLDialogElement): HTMLDialogElement | null 
   return at < 0 || at === windows.length - 1 ? null : windows.at(-1)!
 }
 
+/** The modal window on top of the page; `null` — none is open. */
+export function topWindow(): HTMLDialogElement | null {
+  return windows.at(-1) ?? null
+}
+
 /** Calls back when a modal window opens or closes, `underWindow` already telling the new order. */
 export function onWindowsChange(listener: () => void): () => void {
   listeners.add(listener)

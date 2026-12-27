@@ -133,6 +133,7 @@
 
 .toast__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 6px 14px 12px;
 }

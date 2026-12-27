@@ -16,6 +16,7 @@ import { LostRunToast } from './layout/LostRunToast.js'
 import { EnteredChainToast } from './layout/EnteredChainToast.js'
 import { ProfileSwapToast } from './layout/ProfileSwapToast.js'
 import { PromptCopiedToast } from './layout/PromptCopiedToast.js'
+import { DownloadToast } from './layout/DownloadToast.js'
 import { MachineRequestDialog } from './layout/MachineRequest.js'
 import { MachineFilterProvider } from './layout/MachineFilter.js'
 import { MachinePanel } from './layout/MachinePanel.js'
@@ -143,6 +144,7 @@ export function App() {
         <ProfileSwapToast />
         <EnteredChainToast />
         <PromptCopiedToast />
+        <DownloadToast />
       </ToastStack>
     </div>
     </MachineFilterProvider>

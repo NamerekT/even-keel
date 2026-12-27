@@ -8,6 +8,7 @@ In the desktop app a tab in the chat's side panel is a real browser view and not
 - [The mouse and the keyboard](#the-mouse-and-the-keyboard)
 - [The marks](#the-marks)
 - [What a site may do](#what-a-site-may-do)
+- [The person's downloads](#the-persons-downloads)
 - [Traps](#traps)
 - [Seeing it](#seeing-it)
 
@@ -34,6 +35,7 @@ Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `site.cts` | the preload of every page and frame of a site: the answers about passkeys |
 | `mark-layer.ts` | what draws the marks inside the site |
+| `downloads.ts`, `downloads-here.ts` | [the person's downloads](#the-persons-downloads) |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
 | `agent-*.ts`, `parked.ts`, `presence.ts` and others | the sessions' tabs: [`browser/app.md`](../browser/app.md#what-stands-where) |
 
@@ -80,10 +82,19 @@ A view of Electron lies over the whole page or under the whole page, never betwe
   - The question waits until the person sees the tab: not for one behind another tab or in a window in the tray. If the tab closes or goes to another site meanwhile, the site is refused and nothing is kept. Questions come one at a time.
 - **A popup** is a tab beside its site, one of the chat's 8, and keeps `window.opener`: sign-ins in a window need it. One that closes itself leaves the strip.
 - **Links of other programs**: only `mailto:` and `tel:` are handed to the system.
-- **Downloads.** Every one is taken by the browser's code, the person's too, with no system dialog, and shows under the download button ([files.md](../browser/files.md#the-downloads-of-a-chat)). The last to do something in the page decides whose it is (`AgentSide.last`): the agent's goes to the session's `.temp/downloads/`, the person's stays on this computer.
+- **Downloads.** Every one is taken by the browser's code, the person's too, with no system dialog, and shows under the download button ([files.md](../browser/files.md#the-downloads-of-a-chat)). The last to do something in the page decides whose it is (`AgentSide.last`): the agent's goes to the session's `.temp/downloads/`, the person's goes to [their folder](#the-persons-downloads).
 - **`alert`, `confirm` and `beforeunload`** ask the person in a dialog of the app when it was their press (`AgentSide.byPerson`), and the agent's next answer says what they chose. At the agent's step nobody is asked, as on its machine. A `prompt` gets no answer from either: the system has no dialog for a text.
 - **The user agent** is a plain Chromium's (`siteAgent`): some sign-ins refuse Electron's.
 - **Passkeys** (BTN-2446): the site's button opens the system's window, and the person confirms, in a session's tab too. The quiet request at load (`mediation: 'conditional'`), which in Chrome only hints at a passkey in the login field, is answered as not there (`isConditionalMediationAvailable`, `conditionalGet`), and one asked all the same waits until the site aborts it. Electron says it can and opens the window by itself instead, and the button then fails. The answers are changed by the preload `site.cts`, the only code of ours in the site's own world.
+
+## The person's downloads
+
+What the person downloads in the app lies in one folder of this computer (BTN-2636): `PersonDownloads` (`desktop/src/downloads.ts`, no Electron), wired by `DownloadsHere` (`downloads-here.ts`).
+
+- **Two ways in.** A file of a tab is copied there by the browser's code (`FileDeps.own`). A link of the hub's page (a row of the list, a file of the feed, any of our download buttons) has no handler of the site sessions: the `will-download` of `defaultSession` saves it with no dialog, only for the hub's origin and its main view. A sign-in window of another site and "Save image" of the right-button menu (`savePicture`) still ask where to.
+- **The folder** is `downloadsFolder` of `app.json`, `null` — the system's Downloads; a gone one gives the system's (`missing`, said in words). A taken name gets a number (`freeName`), nothing is written over, and nothing here deletes a file of the folder.
+- **The first time** (`downloadsAsked`) the file goes to the system's Downloads at once and the question stands in the list of downloads, or in the toast for a file of the page. Choosing another folder moves the files that waited: a copy and a removal, so another disk works; one that could not be moved stays, and the app says so. Closing the question, the window of all files or the toast keeps the folder.
+- **The page** hears the state and the news (`AppDownloads`, the ability `downloads`): `here` is what a press of a row shows in its folder, the rest saves to the device as in a browser. The settings' field and the toasts are drawn only in an app with that ability (`web/src/desktop/downloads.ts`, `DownloadToast`, `DownloadsFolderField`); a new app with an older page saves with no question. A phone or a browser watching an app's tab downloads in it onto the app's computer.
 
 ## Traps
 

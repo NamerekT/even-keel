@@ -59,6 +59,9 @@ export type TabsAsk =
 /** `page:agent`: the calls of `AgentTabs`; `list` — the page wants the sessions' tabs now and at every change (`page:agent-list`). */
 export type AgentAsk = { do: 'chats'; chats: readonly string[] } | { do: 'list' }
 
+/** `page:downloads`: the calls of `AppDownloads` but `show`, which is answered; `state` — the page wants it now. */
+export type DownloadsAsk = { do: 'state' | 'choose' | 'stay' }
+
 /** Handed to the hub page's preload on its command line. */
 export interface HubPageArgs {
   hub: string
