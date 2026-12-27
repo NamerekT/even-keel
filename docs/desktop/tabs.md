@@ -81,7 +81,9 @@ The list of a field with a `<datalist>` is the one thing of a site the app draws
 
 ## The marks
 
-"Element" and "Area" work as in a browser: while a mode is on, the page is on top and takes every press. The frames and the numbers are drawn by the app inside the site (`drawLayer`), so they move with its scroll without a delay, and lie in a closed shadow tree of a popover, which stands over the site's own dialogs. Our code runs in a world of its own (77): the site finds nothing but an empty `div`, and only while there is a mark. A press on a number is taken before the site hears of it. For the picture of a place the layer is hidden and the passwords become dots.
+"Element" and "Area" work as in a browser: while a mode is on, the page is on top and takes every press. The frames and the numbers are drawn by the app inside the site (`drawLayer`), so they move with its scroll without a delay, and lie in a closed shadow tree of a popover, which stands over the site's own dialogs. Our code runs in a world of its own (77): the site finds nothing but an empty `div`, and only while there is a mark. A press on a number is taken before the site hears of it. A layer that fails says so once in the tab's log. For the picture of a place the layer is hidden and the passwords become dots.
+
+The picture of a place in a tab on view is taken by the app from the view itself (`Tab.grabs`, `SiteTab.grab`), not through the library (BTN-2643): for its time Chromium shrinks a view to the `clip` of a library's picture, and the person sees the dark window around that piece for tens of milliseconds. A tab parked or off view is pictured as a browser's. The session's own picture of one element (`tab_shot` with `on`) still goes through the library.
 
 ## What a site may do
 

@@ -5,7 +5,7 @@ import { Drive } from './drive.js'
 import { BrowserRefused } from './engine.js'
 import { NO_GATE, type Guard, type Pressed } from './gate.js'
 import type { Hidden } from './hidden.js'
-import { CLICKED, COLLECT, COVER, coverLive, coverStyle, FIELD_ORIGIN, focused, functionOf, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
+import { CLICKED, COLLECT, COVER, coverGrab, coverLive, coverStyle, FIELD_ORIGIN, focused, functionOf, hasText, IS_FIELD, keyed, quiet, scrollPage, SHOWN, SIDEWAYS, TYPE_SECRET, UNCOVER, UNCOVER_GRAB, UNCOVER_LIVE, type Collected, type Sideways } from './in-page.js'
 import { glideMs, type OpenTab } from './live.js'
 import { motionOf, type Motion, type MotionAsk } from './motion.js'
 import { NAME_OF } from './person-page.js'
@@ -109,6 +109,9 @@ function originOf(url: string): string {
   }
 }
 
+/** A picture of a part of a view as it stands on a screen: the site is not drawn anew for it. */
+export type Grab = (clip: Box) => Promise<Buffer>
+
 /** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
 export class Tab {
   /** `OpenTab.id`. */
@@ -119,6 +122,11 @@ export class Tab {
   lasts = false
   /** Asks the person at the tab what the page's dialog asks; `undefined` — nobody is there to ask. */
   asks: ((type: string, message: string) => Promise<boolean> | undefined) | undefined
+  /**
+   * How to picture the tab while a person looks at it; `undefined` — nobody does. The library's picture of a part
+   * shrinks the view to that part for its time, and the person sees the window behind it (BTN-2643).
+   */
+  grabs: (() => Grab | undefined) | undefined
   usedAt = Date.now()
   /** Channels open on it (`Browsers.watch`). */
   watchers = 0
@@ -433,9 +441,21 @@ export class Tab {
   private async part(clip: Box): Promise<Buffer | NoShot> {
     const clear = () => this.unseen().then(() => true, () => false)
     if (!(await clear())) return 'secret'
-    const shot = await shoot(this.page, () => this.picture({ clip })).catch(() => undefined)
+    const grab = this.grabs?.()
+    // A grab draws nothing anew, so no watcher is told of it (`shoot`).
+    const taken = grab === undefined ? shoot(this.page, async () => (await this.picture({ clip })).data) : this.grabbed(grab, clip)
+    const data = await taken.catch(() => undefined)
     if (!(await clear())) return 'secret'
-    return shot?.data ?? 'failed'
+    return data ?? 'failed'
+  }
+
+  private async grabbed(grab: Grab, clip: Box): Promise<Buffer> {
+    await this.world.everyFrame(coverGrab(this.blind), FRAME_MS)
+    try {
+      return await grab(clip)
+    } finally {
+      await this.world.everyFrame(UNCOVER_GRAB, FRAME_MS)
+    }
   }
 
   /** Refuses a picture of a page that shows a kept secret: the text of an answer is scrubbed, a picture cannot be. */

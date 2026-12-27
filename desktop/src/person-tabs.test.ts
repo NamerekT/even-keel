@@ -24,7 +24,12 @@ describe.skipIf(electron === undefined)('a tab the person opened in the app, in 
     expect([seen.opened, seen.same]).toEqual([['tab'], 'kept,Pressed'])
   })
 
-  it("keeps the person's sign-ins, and has those of the agents' old store where the site had none", () => {
+  it('pictures a place the person points at without drawing the site anew (BTN-2643)', () => {
+    // Pictures, the session's own code at work in the page, and no picture of the library's.
+    expect(seen.places).toEqual([true, true, false])
+  })
+
+  it("keeps the person's sign-ins,and has those of the agents' old store where the site had none", () => {
     expect([seen.kept, seen.keptStorage]).toEqual(['person', null])
     expect([seen.brought, seen.storage]).toEqual(['agent', 'agent'])
     expect(seen.stores).toEqual([true, true, true])

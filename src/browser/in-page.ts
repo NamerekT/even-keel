@@ -190,6 +190,28 @@ export const coverLive = (blind: boolean) => `(() => {
 })()`
 export const UNCOVER_LIVE = `(() => { const end = window[Symbol.for('even-keel.uncover')]; if (end) end() })()`
 
+/**
+ * The cover for a picture of a view as it stands (`Tab.grabs`), answering once it is drawn so. A sheet of its own that
+ * writes no attribute: a video of the same page may hold `coverLive` at this moment, and keeps it.
+ */
+export const coverGrab = (blind: boolean) => `(async () => {
+  ${WALK}
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(${JSON.stringify(`${blind ? 'input, textarea' : `[${PASSWORD}]`}, [autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`)})
+  const roots = [document]
+  each(document, (element) => { if (element.shadowRoot) roots.push(element.shadowRoot) })
+  for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
+  window[Symbol.for('even-keel.ungrab')] = () => {
+    for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets].filter((other) => other !== sheet)
+  }
+  // A page that draws nothing now is not waited for.
+  await new Promise((done) => {
+    setTimeout(done, 200)
+    requestAnimationFrame(() => requestAnimationFrame(done))
+  })
+})()`
+export const UNCOVER_GRAB = `(() => { const end = window[Symbol.for('even-keel.ungrab')]; if (end) end() })()`
+
 /** How far the page is wider than its viewport, and the outermost element that sticks out; `null` — it does not scroll sideways. */
 export const SIDEWAYS = `(() => {
   const root = document.documentElement

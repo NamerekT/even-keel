@@ -1,9 +1,10 @@
 import { WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import { Hidden } from '../../src/browser/hidden.js'
-import { COLLECT, coverLive, UNCOVER_LIVE, type Collected } from '../../src/browser/in-page.js'
+import { COLLECT, coverGrab, UNCOVER_GRAB, type Collected } from '../../src/browser/in-page.js'
 import { reachesCode } from '../../src/browser/pick-page.js'
 import { Places } from '../../src/browser/pick.js'
 import type { Box, NoShot, PlaceAnchor } from '../../src/browser/place.js'
+import type { Grab } from '../../src/browser/tab.js'
 import type { TabInput } from '../../src/browser/tab-input.js'
 import { VIEWPORT } from '../../src/browser/launch.js'
 import { glideMs } from '../../src/browser/live.js'
@@ -40,6 +41,8 @@ export interface SiteTabDeps {
   gone(why: 'closed' | 'crashed'): void
   /** It came on view in a window of the app, or left it. */
   seen(on: boolean): void
+  /** A line of the tab's log. */
+  log(event: string): void
 }
 
 /** A tab of the app itself (docs/desktop/tabs.md): a site in a native view, told to the hub's page as a watched tab of a session is. */
@@ -63,6 +66,8 @@ export class SiteTab {
   private drawn: { marks: readonly AppTabMark[]; under: Box | null } = { marks: [], under: null }
   /** The site may have our layer still. */
   private laid = false
+  /** The layer has failed and the log was told: every redraw would say it again. */
+  private unlaid = false
   /** Where the agent's pointer was drawn last. */
   private pointer: { x: number; y: number; glide: number } | null = null
   /** The mark under the mouse. */
@@ -119,6 +124,7 @@ export class SiteTab {
     this.id = tab.id
     // They look through the kept secrets, and give the agent's own selectors.
     this.places = this.told(tab.tab.places)
+    tab.tab.grabs = () => this.grabs()
     await this.agent.named(tab)
   }
 
@@ -454,7 +460,11 @@ export class SiteTab {
     const next = this.agent.cursor
     if (next !== null && (next.x !== this.pointer?.x || next.y !== this.pointer.y)) this.pointer = { x: next.x, y: next.y, glide: glideMs(this.pointer, next) }
     if (next === null) this.pointer = null
-    void this.evaluate(drawLayer(marks, this.drawn.under, next === null ? null : { ...this.pointer!, n: next.n })).catch(() => {})
+    void this.evaluate(drawLayer(marks, this.drawn.under, next === null ? null : { ...this.pointer!, n: next.n })).catch((error: unknown) => {
+      if (this.unlaid) return
+      this.unlaid = true
+      this.deps.log(`the marks and the pointer are not drawn in the site: ${String(error).split('\n', 1)[0]}`)
+    })
     // Drawn just now it is in sight.
     if (this.agent.filmed && this.layered) void this.evaluate(showLayer(false)).catch(() => {})
   }
@@ -486,19 +496,33 @@ export class SiteTab {
     for (const value of found?.values ?? []) this.hidden.add(value)
   }
 
-  /** Without our marks and with the passwords as dots, as a session's own picture is. */
-  private async shot({ x, y, width, height }: Box): Promise<Buffer | NoShot> {
+  /** A place picked before the session has named the tab: with the passwords as dots, as a session's own picture is. */
+  private async shot(clip: Box): Promise<Buffer | NoShot> {
     try {
-      await this.evaluate(coverLive(false))
-      await this.evaluate(showLayer(false))
-      const [left, top] = [Math.floor(x), Math.floor(y)]
-      const picture = await this.contents.capturePage({ x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top })
-      return picture.isEmpty() ? 'failed' : picture.toJPEG(JPEG_QUALITY)
+      await this.evaluate(coverGrab(false))
+      return await this.grab(clip)
     } catch {
       return 'failed'
     } finally {
-      void this.evaluate(UNCOVER_LIVE).catch(() => {})
-      void this.evaluate(showLayer(true)).catch(() => {})
+      void this.evaluate(UNCOVER_GRAB).catch(() => {})
+    }
+  }
+
+  /** How to picture the view as it stands; `undefined` — nobody sees it here, and nobody is disturbed by another way. */
+  private grabs(): Grab | undefined {
+    return this.window === null || this.rests ? undefined : (clip) => this.grab(clip)
+  }
+
+  /** The view as it stands, without our marks. */
+  private async grab({ x, y, width, height }: Box): Promise<Buffer> {
+    try {
+      await this.evaluate(showLayer(false))
+      const [left, top] = [Math.floor(x), Math.floor(y)]
+      const picture = await this.contents.capturePage({ x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top })
+      if (picture.isEmpty()) throw new Error('the view gave an empty picture')
+      return picture.toJPEG(JPEG_QUALITY)
+    } finally {
+      if (!this.agent.filmed) void this.evaluate(showLayer(true)).catch(() => {})
     }
   }
 

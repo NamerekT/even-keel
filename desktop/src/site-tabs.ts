@@ -210,6 +210,7 @@ export class SiteTabs {
           menu: (params) => this.menu(live, params),
           close: () => this.close(live),
           seen: (on) => live.named?.told(on ? 'shown in the app window itself' : 'no longer on view in the app window'),
+          log: (event) => (live.named === null ? console.log(event) : live.named.told(event)),
           gone: (why) => {
             this.tell(live, { kind: 'gone', why })
             this.close(live)

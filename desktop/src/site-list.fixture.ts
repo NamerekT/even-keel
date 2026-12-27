@@ -50,7 +50,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
   await sessions.ready('project')
   let fullScreen = false
   const tab = new SiteTab(
-    { id: 'tab', texts: () => textsOf('en'), tell: () => {}, opens: () => ({ action: 'deny' }), leave: () => {}, focused: () => {}, fullScreen: (on) => (fullScreen = on), menu: () => {}, close: () => {}, gone: () => {}, seen: () => {} },
+    { id: 'tab', texts: () => textsOf('en'), tell: () => {}, opens: () => ({ action: 'deny' }), leave: () => {}, focused: () => {}, fullScreen: (on) => (fullScreen = on), menu: () => {}, close: () => {}, gone: () => {}, seen: () => {}, log: () => {} },
     { webPreferences: { session: sessions.of('project'), sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true } },
   )
   // Whose turn it is: the agent's own way to take it goes through its browser, which is not here.

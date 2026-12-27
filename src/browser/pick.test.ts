@@ -9,6 +9,7 @@ import type { PageState, TabChannel, TabInput } from './live.js'
 import { ITEMS, ITEMS_CHARS, Places, WHERE_CHARS } from './pick.js'
 import type { PickedPlace, TabPlace } from './place.js'
 import { stepsOf } from './steps.js'
+import type { Tab } from './tab.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -54,6 +55,7 @@ describe.skipIf(engine === undefined)('a place of a tab', { timeout: 30_000 }, (
   let picked: Array<PickedPlace & { bytes: number }>
   let channel: TabChannel
   let frames: string[]
+  let opened: Tab
   const spot = (id: string) => states.at(-1)!.spots.find((each) => each.id === id)
   const lies = (id: string, box: object | null, seen = box !== null) => vi.waitFor(() => expect(spot(id)).toMatchObject({ box, seen }), 5_000)
   let count = 0
@@ -83,6 +85,7 @@ describe.skipIf(engine === undefined)('a place of a tab', { timeout: 30_000 }, (
       live: () => new Set(['ABC-1']),
       log: () => {},
       onChange: () => {},
+      onTab: (_caller, tab) => void (opened = tab),
       engine: { ready: async () => engine!, want: () => {}, problem: () => undefined, installed: () => engine, close: async () => {} },
     })
     await browsers.open(ONE, 'main', `${local.origin}/`)
@@ -298,6 +301,22 @@ describe.skipIf(engine === undefined)('a place of a tab', { timeout: 30_000 }, (
     expect(area.items).toEqual(['button "Add" #add'])
     mark(button)
     await lies(button.id, { x: 20, y: 20, width: 200, height: 20 })
+  })
+
+  it('has its picture from whoever shows the tab to a person, with the passwords as dots in every frame (BTN-2643)', async () => {
+    const field = '<input data-even-keel-password value="shown">'
+    await opened.page.setContent(`${field}<iframe srcdoc='${field}'></iframe>`)
+    const frame = () => opened.page.frames()[1]!
+    await vi.waitFor(() => frame().locator('input').waitFor({ timeout: 1_000 }))
+    const drawn = () => Promise.all([opened.page.mainFrame(), frame()].map((each) => each.locator('input').evaluate((input) => getComputedStyle(input).getPropertyValue('-webkit-text-security'))))
+    const seen: unknown[] = []
+    opened.grabs = () => async (clip) => {
+      seen.push(clip.width > 0, await drawn())
+      return Buffer.from('grabbed')
+    }
+    expect((await pick(5, 5)).bytes).toBe('grabbed'.length)
+    expect(seen).toEqual([true, ['disc', 'disc']])
+    await vi.waitFor(async () => expect(await drawn()).toEqual(['none', 'none']))
   })
 })
 

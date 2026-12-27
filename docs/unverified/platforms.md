@@ -300,3 +300,15 @@ The app ends what the person holds in a tab when the site loses the keyboard ([h
 **Check:** in the installed app open a page that writes its key and mouse events, press Alt+Tab and let go of Alt last, come back; then hold Win until the Start menu opens and close it. Each held key has its `keyup`.
 
 If it is wrong: the site goes on as if the key were held; press and release the key once more in the tab.
+
+## A pick in the app's tab without a flash, in the whole app (BTN-2643)
+
+The picture of a picked element or area in a tab on view is taken by the app from the view itself ([how](../desktop/tabs.md#the-marks)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view during a pick ([verified](../verified/platforms.md)). Assumed:
+
+- in the installed app, over a hub, the frame follows the pointer in Element and no pick flashes, on a local file and on an ordinary site, a heavy one too;
+- the same while the tab is also watched from a browser;
+- on Linux and macOS the same holds.
+
+**Check:** in the installed app open a local page and a site, pick an element and an area in each, with a screen recording to look through frame by frame; repeat with the same tab open in a browser.
+
+If it is wrong: the tab goes dark for a moment at a pick, or the pick has no frame or a wrong picture; the pick itself still reaches the chat.

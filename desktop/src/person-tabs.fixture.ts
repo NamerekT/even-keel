@@ -131,6 +131,26 @@ async function look(results: Record<string, unknown>): Promise<void> {
   results.acted = await call('tab_act', { tab: 'tab', steps: [{ do: 'click', on: '#press' }] })
   results.same = await inPage('[window.mine, document.title].join()')
 
+  // The person points at places. The library's picture of a part shrinks the view to it, so none is asked of the site.
+  const commands: string[] = []
+  const way = contents.debugger
+  const sendCommand = way.sendCommand.bind(way)
+  way.sendCommand = (method: string, ...rest: unknown[]) => {
+    commands.push(method)
+    return sendCommand(method, ...(rest as [object?, string?]))
+  }
+  const pictures: number[] = []
+  page.webContents.send = (_channel: string, ...said: unknown[]) => {
+    const [, told] = said as [string, { kind: string; jpeg: Uint8Array }]
+    if (told.kind === 'place') pictures.push(told.jpeg.length)
+  }
+  siteTabs.handle(page.webContents, { do: 'open', tab: { id: TAB } as never })
+  siteTabs.handle(page.webContents, { do: 'input', id: TAB, input: { kind: 'point', id: 'element', x: 20, y: 15 } })
+  siteTabs.handle(page.webContents, { do: 'input', id: TAB, input: { kind: 'point', id: 'area', x: 0, y: 0, area: { width: 200, height: 100 } } })
+  await until('the pictures of the places', () => pictures.length === 2)
+  results.places = [pictures.every((size) => size > 0), commands.includes('Runtime.evaluate'), commands.includes('Page.captureScreenshot')]
+  way.sendCommand = sendCommand
+
   // The last to press decides whose a dialog and a download are.
   const asked: string[] = []
   dialog.showMessageBox = ((_window: BaseWindow, { message }: { message: string }) => {

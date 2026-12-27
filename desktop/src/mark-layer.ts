@@ -46,8 +46,12 @@ export const drawLayer = (marks: readonly LayerMark[], under: Box | null, cursor
   const old = window[${LAYER}]
   if (marks.length === 0 && !under && !cursor) return old && old.end()
   if (old) return old.set(marks, under, cursor)
-  ${FOUND}
-  ${PLACED}
+  // In a scope of its own: a name of the shared text never meets one of the layer's.
+  const { placed } = (() => {
+    ${FOUND}
+    ${PLACED}
+    return { placed }
+  })()
   const put = (element, style) => {
     for (const [name, value] of Object.entries(style)) element.style.setProperty(name, value, 'important')
     return element
