@@ -2,9 +2,10 @@ import { join } from 'node:path'
 import { app, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, session, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { AppNotification } from '../../web/src/desktop/bridge.js'
 import { AgentEnd } from './agent-end.js'
-import type { AgentAsk, ShellAsk, TabsAsk } from './channels.js'
+import type { AgentAsk, DownloadsAsk, ShellAsk, TabsAsk } from './channels.js'
 import { dockerDeps, searchDeps, type Post } from './docker-here.js'
 import { DockerSetup } from './docker.js'
+import { DownloadsHere } from './downloads-here.js'
 import { setupDeps } from './here.js'
 import type { Get } from './hub.js'
 import { setApplicationMenu, showAppMenu, trayMenu, type MenuActions } from './menu.js'
@@ -67,6 +68,7 @@ function start(): void {
     version: app.getVersion(),
     icon: dev ? join(import.meta.dirname, '..', '..', '..', '..', '..', 'web', 'public', 'icon-512.png') : undefined,
     get,
+    savePicture: (contents, url) => downloads.savePicture(contents, url),
     setup,
     docker,
     search: new HubSearch(searchDeps(get), () => AppWindow.all.forEach((each) => each.searchChanged())),
@@ -152,10 +154,12 @@ function start(): void {
   defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => answer(mayUse(permission, 'securityOrigin' in details && details.securityOrigin ? details.securityOrigin : details.requestingUrl, settings.current.hub)))
   defaultSession.setPermissionCheckHandler((_contents, permission, origin) => mayUse(permission, origin, settings.current.hub))
 
+  const downloads: DownloadsHere = new DownloadsHere({ settings, hub: () => settings.current.hub, texts, main: () => (main === null || main.window.isDestroyed() ? null : main) })
   const agentEnd: AgentEnd = new AgentEnd({
     hub: () => settings.current.hub,
     front: inFront,
     context: (place, downloads) => siteTabs.context(place, downloads),
+    own: (id, from, name) => downloads.person.take(id, from, name),
     came: (tab) => siteTabs.came(tab),
     resize: (tab, size) => siteTabs.resize(tab, size),
     sizeOf: (tab) => siteTabs.sizeOf(tab),
@@ -163,6 +167,7 @@ function start(): void {
     captures: () => siteTabs.captures(),
     list: (page) => sendList(page, siteTabs.agents()),
   })
+  downloads.person.follow(agentEnd.records)
 
   const notifications = new AppNotifications<Electron.WebContents>({
     show: (options, events) => {
@@ -196,6 +201,8 @@ function start(): void {
   ipcMain.on('page:clear', (event, tags: unknown) => fromHub(event) && Array.isArray(tags) && notifications.clear(tags.filter((tag) => typeof tag === 'string')))
   ipcMain.on('page:tabs', (event, ask: TabsAsk) => fromHub(event) && siteTabs.handle(event.sender, ask))
   ipcMain.on('page:agent', (event, ask: AgentAsk) => fromHub(event) && agentEnd.handle(event.sender, ask))
+  ipcMain.on('page:downloads', (event, ask: DownloadsAsk) => fromHub(event) && downloads.handle(event.sender, ask))
+  ipcMain.handle('page:downloads-show', (event, id: unknown) => fromHub(event) && typeof id === 'string' && downloads.person.show(id))
   ipcMain.handle('page:tabs-sign-out', (event, project: unknown) => fromHub(event) && siteTabs.signOut(project))
   // The app's own tabs answer a site with this one (BTN-2441).
   ipcMain.on('page:theme', (event, choice: unknown) => {

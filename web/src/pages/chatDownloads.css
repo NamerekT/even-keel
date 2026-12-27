@@ -80,6 +80,11 @@
   font-size: var(--text-13);
 }
 
+/* The two answers stay at the right when they take a line of their own. */
+.dl__ask .ui-band__action {
+  margin-left: auto;
+}
+
 .dl__empty {
   margin: 0;
   padding: 0 var(--space-16) var(--space-16);
@@ -134,10 +139,20 @@
 }
 
 a.dl-row__open:focus-visible,
+button.dl-row__open:focus-visible,
 .dl-row__act:focus-visible,
 .dl__all:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* A file of this computer is shown by a button: it looks like the link of the others. */
+button.dl-row__open {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .dl-row__icon {
@@ -241,7 +256,7 @@ a.dl-row__open:focus-visible,
 }
 
 @media (hover: hover) {
-  .dl-row:has(a.dl-row__open):hover {
+  .dl-row:has(a.dl-row__open, button.dl-row__open):hover {
     background: color-mix(in srgb, var(--fg) 6%, transparent);
   }
 }
@@ -405,10 +420,14 @@ a.dl-row__open:focus-visible,
 
 /* The same rows in a phone's sheet, whose frame has its own sides. */
 .dl-sheet .dl__list,
-.dl-sheet .dl__band,
 .dl-sheet .dl__empty {
   margin-inline: 0;
   padding-inline: 0;
+}
+
+/* A band keeps its own padding: its text is inside its border. */
+.dl-sheet .dl__band {
+  margin-inline: 0;
 }
 
 .dl-sheet .dl__all {

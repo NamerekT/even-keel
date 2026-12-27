@@ -709,6 +709,7 @@ export class Browsers {
       // `tab` is there by the time a page gives a file.
       by: (): 'agent' | 'person' => (tab.drive.driver === 'person' ? 'person' : 'agent'),
       keeps: this.deps.context !== undefined,
+      ...(this.deps.own !== undefined && { own: this.deps.own }),
     })
     tab.lasts = lasts
     tab.usedAt = this.now()

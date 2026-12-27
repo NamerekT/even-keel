@@ -64,4 +64,26 @@ describe('the files of this computer', () => {
     expect(records.list().map((each) => each.id)).toEqual(['b', 'other', 'c'])
     expect(existsSync(kept)).toBe(false)
   })
+
+  it('never delete a file in the person\'s own folder', () => {
+    const records = new DownloadRecords(dir, 1)
+    const own = join(dir, 'Downloads.txt')
+    writeFileSync(own, 'x')
+    record(records, 'a', { path: own, root: dir, own: true })
+    record(records, 'b')
+    expect(records.find('a')).toBeUndefined()
+    expect(existsSync(own)).toBe(true)
+  })
+
+  it('name the person\'s files that lie here, and tell no page of it', () => {
+    const records = new DownloadRecords(dir)
+    const path = join(dir, 'a.txt')
+    writeFileSync(path, 'x')
+    record(records, 'own', { path, root: dir, own: true })
+    record(records, 'agents', { path, root: dir })
+    record(records, 'coming', { own: true, state: 'coming' })
+    record(records, 'gone', { path: join(dir, 'moved.txt'), root: dir, own: true })
+    expect(records.here()).toEqual(['own'])
+    expect(records.list()[0]).toEqual(row('own', 1))
+  })
 })

@@ -11,6 +11,7 @@ import type { OwnerTabs } from './owner-tabs.js'
 import type { SecretAnswer } from './secret-answer.js'
 import type { SiteRules } from './sites.js'
 import type { Tab } from './tab.js'
+import type { FileDeps } from './tab-files.js'
 
 export const TABS_EACH = 8
 /** A tab with no call for this long is closed, and a browser with no tab for this long. */
@@ -52,6 +53,8 @@ export interface BrowsersDeps {
   downloadLimit?: number
   /** The files the tabs have taken; none — kept in `dir`. Several `Browsers` of one computer share it. */
   records?: DownloadRecords
+  /** `FileDeps.own`: the desktop app's folder for what the person downloads. */
+  own?: FileDeps['own']
   /** The longest message of the browser that is read (tests). */
   messageLimit?: number
   /** How long a call waits for a person (tests). */

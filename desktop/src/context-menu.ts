@@ -6,7 +6,7 @@ import { siteOf } from './rules.js'
 import type { AppWindow } from './window.js'
 
 /** What stands under the pointer: a word, a link, a picture, a field or a selection, a group each. */
-function thingsAt(contents: WebContents, { x, y, dictionarySuggestions, editFlags, linkURL, mediaType, srcURL, isEditable, selectionText, misspelledWord }: ContextMenuParams, texts: Texts, ofLink: (url: string) => MenuItemConstructorOptions[] = () => [], save = (url: string) => contents.downloadURL(url)): MenuItemConstructorOptions[][] {
+function thingsAt(contents: WebContents, { x, y, dictionarySuggestions, editFlags, linkURL, mediaType, srcURL, isEditable, selectionText, misspelledWord }: ContextMenuParams, texts: Texts, ofLink: (url: string) => MenuItemConstructorOptions[] = () => [], save: (url: string) => void): MenuItemConstructorOptions[][] {
   return [
     misspelledWord === ''
       ? []
@@ -37,8 +37,8 @@ function thingsAt(contents: WebContents, { x, y, dictionarySuggestions, editFlag
 const separated = (groups: MenuItemConstructorOptions[][]): MenuItemConstructorOptions[] => groups.flatMap((group, index) => (index === 0 ? group : [{ type: 'separator' as const }, ...group]))
 
 /** The right button on the hub's page, where the page has no menu of its own. */
-export function showContextMenu(contents: WebContents, params: ContextMenuParams, window: AppWindow, texts: Texts): void {
-  const items = thingsAt(contents, params, texts)
+export function showContextMenu(contents: WebContents, params: ContextMenuParams, window: AppWindow, texts: Texts, save: (url: string) => void): void {
+  const items = thingsAt(contents, params, texts, undefined, save)
   if (items.length === 0) {
     const { navigationHistory } = contents
     items.push([

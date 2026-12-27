@@ -551,6 +551,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | BTN-2623 | [A tab closed while its machine is away](unverified/page.md#a-tab-closed-while-its-machine-is-away-btn-2623) | hubs with machines, where a person closes a tab during a restart or a break of the link | the session hears that a restart closed the tab, not the person, and may open it again; tell it you closed it | — |
 | BTN-2626 | [A machine's expired OpenCode Go key](unverified/accounts.md#a-machines-expired-opencode-go-key-btn-2626) | a hub with machines that hold an OpenCode Go folder | the folder looks fine or the line stays after a new key; remove the folder and add the account anew | — |
 | BTN-2635 | [The first file of a chat in a tab of the desktop app](unverified/page.md#the-first-file-of-a-chat-in-a-tab-of-the-desktop-app-btn-2635) | anyone with the desktop app whose session or card opens an HTML file in a chat with no tab yet | the tab stands empty with a 404; open the file again | — |
+| BTN-2636 | [Downloads into one folder of the desktop app](unverified/packages.md#downloads-into-one-folder-of-the-desktop-app-btn-2636) | anyone with the desktop app, above all on Linux or macOS | a file is not where the app says; look in the system's Downloads | — |
 | BTN-2639 | [Page turns of a list in real Safari](unverified/page.md#page-turns-of-a-list-in-real-safari-btn-2639) | Safari users with more than a page of devices or archived chats | the page scrolls up at a turn or the arrows move; scroll back to them | — |
 ### Waiting for the event / not checked by choice
 

@@ -13,6 +13,7 @@ import { isInside } from '../../src/browser/folder.js'
 import { fail, NoticeError } from '../../src/notice/notice.js'
 import { SHARE_LIMIT } from '../../src/sessions/share.js'
 import { Browsers, type Caller } from '../../src/browser/host.js'
+import type { BrowsersDeps } from '../../src/browser/host-types.js'
 import type { TabSink } from '../../src/browser/live.js'
 import type { OwnerTabs } from '../../src/browser/owner-tabs.js'
 import type { SecretAnswer } from '../../src/browser/secret-answer.js'
@@ -52,6 +53,8 @@ export interface AgentTabsDeps {
   dir: string
   /** The files its tabs have taken, which stay through every start and hub. */
   downloadsDir: string
+  /** `BrowsersDeps.own`: where the person's downloads go. */
+  own?: BrowsersDeps['own']
   version: string
   /** The address the app reaches the hub by. */
   hub(): string | null
@@ -144,7 +147,7 @@ export class AgentTabs {
   private newest = 0
   /** The hub takes `tab:` lines. */
   private logs = false
-  private readonly records: DownloadRecords
+  readonly records: DownloadRecords
   private telling: NodeJS.Immediate | undefined
 
   constructor(private readonly deps: AgentTabsDeps) {
@@ -353,6 +356,7 @@ export class AgentTabs {
       // What the person takes stays here and never goes beside a call.
       downloadLimit: SHARE_LIMIT,
       records: this.records,
+      ...(this.deps.own !== undefined && { own: this.deps.own }),
       engine: { ready: async () => '', want: () => {}, problem: () => undefined, installed: () => 'the app', close: async () => {} },
       context: (project, downloadsPath) => this.deps.context({ machine: id, project }, downloadsPath),
       resize: (tab, size) => this.deps.resize(tab, size),

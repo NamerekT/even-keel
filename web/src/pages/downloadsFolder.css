@@ -1,0 +1,18 @@
+/* The folder of the person's downloads in the shared settings: its path and the button beside it. */
+.downloads-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+}
+
+.downloads-folder__path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.downloads-folder__missing {
+  margin: 0;
+  color: var(--error-fg);
+  font-size: var(--text-13);
+}

@@ -134,6 +134,17 @@ export const liveTabEn = {
     openOwn: 'Open in your browser',
     by: { agent: 'Downloaded by the agent', person: 'Downloaded by you' },
     away: { machine: 'The machine is not connected. The files will open when it is back.', app: 'The Even Keel app is not connected. Its files will open when it is back.' },
+    /** The person's downloads in the desktop app. */
+    systemFolder: 'Downloads',
+    ask: (folder: string) => `Your files are saved to “${folder}”. Keep saving there?`,
+    keep: (folder: string) => `Keep “${folder}”`,
+    choose: 'Choose another folder…',
+    show: 'Show in folder',
+    savedTo: (folder: string) => `Saved to “${folder}”`,
+    missing: (folder: string) => `The folder “${folder}” is not there: saved to “Downloads”`,
+    failed: 'Not saved: the app could not write the file',
+    stayed: 'The file could not be moved and stays where it was',
+    movedAway: 'The file is not in the folder any more',
   },
   steps: {
     open: 'Opened',

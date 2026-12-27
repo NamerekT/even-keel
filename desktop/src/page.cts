@@ -1,8 +1,8 @@
 // The preload of the hub's page: `window.evenKeelApp` (web/src/desktop/bridge.d.ts). Sandboxed: nothing but `electron` can be
 // required, the other imports are types. Every message is checked again by the app (`main.ts`).
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AppAnswer, AppTabNews, EvenKeelApp } from '../../web/src/desktop/bridge.js'
-import type { AgentAsk, HubPageArgs, TabsAsk } from './channels.js'
+import type { AppAnswer, AppDownloadNews, AppDownloadsState, AppTabNews, EvenKeelApp } from '../../web/src/desktop/bridge.js'
+import type { AgentAsk, DownloadsAsk, HubPageArgs, TabsAsk } from './channels.js'
 
 const PREFIX = '--even-keel-page='
 const args = JSON.parse(atob(process.argv.find((each) => each.startsWith(PREFIX))!.slice(PREFIX.length))) as HubPageArgs
@@ -11,6 +11,7 @@ const args = JSON.parse(atob(process.argv.find((each) => each.startsWith(PREFIX)
 if (location.origin === args.hub) {
   const tabs = (ask: TabsAsk) => ipcRenderer.send('page:tabs', ask)
   const agent = (ask: AgentAsk) => ipcRenderer.send('page:agent', ask)
+  const downloads = (ask: DownloadsAsk) => ipcRenderer.send('page:downloads', ask)
   const app: EvenKeelApp = {
     version: args.version,
     can: args.can,
@@ -37,6 +38,16 @@ if (location.origin === args.hub) {
       },
     },
     theme: (choice) => ipcRenderer.send('page:theme', choice),
+    downloads: {
+      onState: (listener) => {
+        ipcRenderer.on('page:downloads-state', (_event, state: AppDownloadsState) => listener(state))
+        downloads({ do: 'state' })
+      },
+      onNews: (listener) => void ipcRenderer.on('page:downloads-news', (_event, news: AppDownloadNews) => listener(news)),
+      choose: () => downloads({ do: 'choose' }),
+      stay: () => downloads({ do: 'stay' }),
+      show: (id) => ipcRenderer.invoke('page:downloads-show', id),
+    },
   }
   contextBridge.exposeInMainWorld('evenKeelApp', app)
 

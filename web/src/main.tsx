@@ -136,7 +136,10 @@ async function fetchLeakFile<T>(path: 'file' | 'growth', search: URLSearchParams
 }
 
 async function createSource(): Promise<LiveSource> {
-  if (import.meta.env.MODE === 'fake') return (await import('./live/fake.js')).createFakeSource(location.search)
+  if (import.meta.env.MODE === 'fake') {
+    ;(await import('./live/fakeDesktopDownloads.js')).fakeDesktopDownloads(location.search)
+    return (await import('./live/fake.js')).createFakeSource(location.search)
+  }
 
   const app = appThat('notify', window.evenKeelApp)
   followAnswers(app)

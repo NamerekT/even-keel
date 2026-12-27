@@ -174,6 +174,15 @@ export function GoToIcon() {
   )
 }
 
+/** Show a file in its folder. */
+export function FolderIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2 12.5v-9h4l1.5 2H14v7Z" />
+    </svg>
+  )
+}
+
 /** Open elsewhere, in a new tab or app: an arrow up and to the right, centred in its box unlike the "↗" glyph. */
 export function OpenOutIcon() {
   return (
