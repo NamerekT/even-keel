@@ -1,6 +1,4 @@
-import { StringDecoder } from 'node:string_decoder'
-import type { AccountAgent, AccountWatcherOptions, Known, Running } from './watcher-options.js'
-import { TerminalScreen } from '../terminal-screen.js'
+import type { AccountWatcherOptions, Known } from './watcher-options.js'
 import { NO_SIGN_IN, SIGN_INS } from '../agent/providers.js'
 import { fail, notice, NoticeError, noticeOf, sameNotice, type Notice } from '../notice/notice.js'
 import { appSwitchProblem, type AppId } from './apps.js'
@@ -17,16 +15,13 @@ import type { EditChoice } from './settingsLayer.js'
 import { CLAUDE } from '../claude/name.js'
 import type { AwsProfiles, AzureCredentials, CloudConnection, GcloudCredentials } from './cloud.js'
 import { cloudErrorNotice } from './cloud-errors.js'
-import { loginLogLine, stopLogin } from './login-run.js'
-import { identityOf, otherSignIn, sameAccountMark, type AccountMark } from './sign-in-check.js'
-import { CODEX } from '../codex/name.js'
+import { identityOf, sameAccountMark, type AccountMark } from './sign-in-check.js'
+import { fullFolder, fullSignIn, SignInRun } from './sign-in-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
   isApiKey,
   loginBlockNotice,
-  loginCode,
-  loginUrls,
   missingNotice,
   needsLogin,
   paysPerToken,
@@ -37,16 +32,12 @@ import {
   takesShared,
   withIdentity,
   type AccountEntry,
-  type AccountLogin,
-  type AccountStatus,
   type AccountView,
   type GlobalSignIn,
   type ReadBalance,
   type TokenAccountOf,
 } from './model.js'
 
-const MAX_OUTPUT_CHARS = 16 * 1024
-const SHOWN_OUTPUT_CHARS = 2 * 1024
 /** What a key refused or not checked says, by whose key it is (`keyProvider`). */
 const REJECTED = {
   anthropic: 'account.apiKeyRejected',
@@ -77,7 +68,7 @@ export class AccountWatcher {
   private absent: string[] = []
   /** The CLI versions as of the last refresh, for it to tell the page when one changed (BTN-1502). */
   private clis = 'null'
-  private current: AccountLogin | null = null
+  private readonly signIn: SignInRun
   private globalCheck: AccountView['globalCheck']
   private cliSignIns: AccountView['cliSignIns']
   /** `offerGlobals`: how often the CLI folders not added are read, when they were and which ones there were. */
@@ -87,9 +78,6 @@ export class AccountWatcher {
   private globals: GlobalSignIn[] = []
   /** The handovers of a signed-out shared folder already told (`succeeded`), while it stays listed. */
   private readonly handedOver = new Set<string>()
-  private running: Running | undefined
-  private output = ''
-  private screen = new TerminalScreen()
   private timer: NodeJS.Timeout | undefined
   private readonly keys: KeyChecks
   private aws: AwsProfiles | undefined
@@ -112,6 +100,15 @@ export class AccountWatcher {
   constructor(private readonly options: AccountWatcherOptions) {
     this.keys = new KeyChecks(options.keyCheckMs)
     this.credit = new CreditChecks(options.creditCheckMs)
+    this.signIn = new SignInRun(options, {
+      known: () => this.known,
+      accounts: () => this.view.accounts,
+      markOf: (known) => this.markOf(known),
+      check: (home) => this.check(home),
+      claimShared: (home) => this.claimShared(home),
+      refresh: () => this.refresh(),
+      reread: () => this.reread(),
+    })
   }
 
   private readonly plans = new PlanHolds()
@@ -232,7 +229,7 @@ export class AccountWatcher {
     return {
       active: this.options.active(),
       accounts,
-      login: this.current,
+      login: this.signIn.current,
       ...(this.globalCheck !== undefined && { globalCheck: this.globalCheck }),
       ...(this.cliSignIns !== undefined && { cliSignIns: this.cliSignIns }),
       ...(this.globals.length > 0 && { globals: this.globals }),
@@ -421,7 +418,7 @@ export class AccountWatcher {
     let retired = false
     for (const { home } of [...this.known]) {
       const to = this.worksIn(home.key)
-      if (to === undefined || (this.running?.home.key === home.key)) continue
+      if (to === undefined || (this.signIn.running?.home.key === home.key)) continue
       try {
         const move = `${home.key}\n${to}`
         if (!this.handedOver.has(move)) {
@@ -449,13 +446,13 @@ export class AccountWatcher {
    * at once, named after the agent.
    */
   add(agent: string, method?: string): void {
-    this.requireIdle()
+    this.signIn.requireIdle()
     if (this.options.missing().includes(agent)) throw new NoticeError(missingNotice(agent))
     const known = SIGN_INS[agent]
     if (known !== undefined && (method === undefined || !known.includes(method))) throw fail('login.method', { method: method ?? '', known: [...known] })
     const pending = this.options.homes.pending(this.options.now(), agent)
     if (method !== NO_SIGN_IN) {
-      this.begin(pending, true, method)
+      this.signIn.begin(pending, true, method)
       return
     }
     this.claimShared(this.options.homes.place(pending, agent))
@@ -519,7 +516,7 @@ export class AccountWatcher {
   }
 
   async useGlobal(agent: string): Promise<void> {
-    this.requireIdle()
+    this.signIn.requireIdle()
     await this.discoverGlobal(agent)
     const candidate = this.globalCheck?.account
     if (candidate === null || candidate === undefined) throw fail('account.unknown', { key: agent })
@@ -653,7 +650,7 @@ export class AccountWatcher {
   }
 
   renew(key: string): void {
-    this.requireIdle()
+    this.signIn.requireIdle()
     const home = this.options.homes.find(key)
     if (home === undefined) throw fail('account.unknown', { key })
     const status = this.known.find((entry) => entry.home.key === key)?.status ?? null
@@ -662,7 +659,7 @@ export class AccountWatcher {
     if (blocked !== null) throw new NoticeError(loginBlockNotice(blocked))
     const identity = identityOf(status, this.options.signedInAs?.(key)?.last ?? null)
     const own = identity === undefined ? undefined : { identity, copy: this.options.homes.copySignIn(home) }
-    this.begin(home, false, undefined, own, this.options.homes.renewal(home, this.options.now()))
+    this.signIn.begin(home, false, undefined, own, this.options.homes.renewal(home, this.options.now()))
   }
 
   switchTo(key: string): void {
@@ -803,27 +800,18 @@ export class AccountWatcher {
   }
 
   code(code: string): void {
-    if (this.running === undefined || this.running.finishing === true || this.current === null) throw fail('login.none', {})
-    this.running.child.stdin.write(`${code}\n`)
-    this.current = { ...this.current, codeSent: true }
-    this.options.onChange()
+    this.signIn.code(code)
   }
 
   cancel(): void {
-    const running = this.running
-    if (running !== undefined && running.finishing !== true && this.current !== null) this.logEnd('cancelled')
-    this.running = undefined
-    this.current = null
-    if (running !== undefined) stopLogin(running.child)
-    if (running?.adding) this.discard(running.home)
-    if (running?.renewal !== undefined && running.exited !== true) this.discard(running.renewal)
-    this.options.onChange()
+    this.signIn.cancel()
   }
 
   private async check(home: AccountHome): Promise<Known> {
     const before = this.known.find((known) => known.home.key === home.key)
     // Read mid-sign-in, another account's e-mail would reach the ledger before `finish` refuses it (EKR-183).
-    if (before !== undefined && this.running?.own !== undefined && this.running.finishing !== true && this.running.home.key === home.key) return before
+    const running = this.signIn.running
+    if (before !== undefined && running?.own !== undefined && running.finishing !== true && running.home.key === home.key) return before
     const apiKey = home.global ? null : this.options.homes.apiKeyOf(home)
     const keyHeld = apiKey !== null
     const openRouter = apiKey !== null && keyProvider(home.agent, apiKey) === 'openrouter'
@@ -851,221 +839,9 @@ export class AccountWatcher {
     }
   }
 
-  private requireIdle(): void {
-    if (this.running !== undefined) throw fail('login.running', {})
-  }
-
-  private begin(home: AccountHome, adding: boolean, method?: string, own?: Running['own'], renewal?: AccountHome): void {
-    const onLocalLink = (localUrl: string) => {
-      if (this.running !== running || this.current === null) return
-      this.current = { ...this.current, localUrl }
-      this.options.onChange()
-    }
-    let child: Running['child']
-    try {
-      child = this.options.agentOf(home).login(renewal ?? home, method, onLocalLink)
-    } catch (error) {
-      if (renewal !== undefined) this.discard(renewal)
-      throw error
-    }
-    const running: Running = { child, home, adding, ...(own !== undefined && { own }), ...(renewal !== undefined && { renewal }) }
-    this.running = running
-    this.output = ''
-    this.screen = new TerminalScreen()
-    const as = own?.identity.email ?? null
-    this.current = {
-      agent: home.agent,
-      ...(method !== undefined && { method }),
-      ...(as !== null && { as }),
-      target: adding ? null : home.key,
-      startedAt: this.options.now().toISOString(),
-      urls: [],
-      deviceCode: null,
-      output: '',
-      error: null,
-      codeSent: false,
-    }
-    const timeout = setTimeout(() => {
-      const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
-      if (this.running === running) this.logEnd(`timed out after ${minutes} min`)
-      this.fail(running, notice('login.timeout', { minutes }))
-      stopLogin(child)
-    }, this.options.loginTimeoutMs)
-
-    const reader = (decoder: StringDecoder) => (chunk: Buffer) => {
-      if (this.running !== running || this.current === null) return
-      const text = decoder.write(chunk)
-      this.output = (this.output + text).slice(-MAX_OUTPUT_CHARS)
-      this.screen.write(text)
-      const urls = [...new Set([...this.current.urls, ...loginUrls(this.output)])]
-      const deviceCode = loginCode(this.output) ?? this.current.deviceCode
-      this.current = { ...this.current, urls, deviceCode, output: this.screen.text().trim().slice(-SHOWN_OUTPUT_CHARS) }
-      this.options.onChange()
-    }
-    child.stdout.on('data', reader(new StringDecoder('utf8')))
-    child.stderr.on('data', reader(new StringDecoder('utf8')))
-    child.on('error', (error) => {
-      clearTimeout(timeout)
-      const absent = (error as NodeJS.ErrnoException).code === 'ENOENT'
-      this.fail(running, absent ? missingNotice(home.agent) : notice('login.startFailed', {}, { detail: error.message }))
-    })
-    child.on('close', (code) => {
-      clearTimeout(timeout)
-      if (code === 0 && this.running === running) {
-        running.exited = true
-        void this.finish(running)
-        return
-      }
-      const lastLine = this.screen.text().trim().split('\n').at(-1) ?? ''
-      if (this.running === running) this.logEnd(`exited with code ${String(code)}`)
-      this.fail(running, notice('login.exited', { code: String(code) }, { detail: lastLine }))
-    })
-    this.options.onChange()
-  }
-
-  private async finish(running: Running): Promise<void> {
-    try {
-      if (running.adding) {
-        const agent = this.options.agentOf(running.home)
-        const status = await agent.authStatus(running.home)
-        const own = await this.folderOfAccount(running.home, status)
-        const others = this.view.accounts.filter((entry) => entry.key !== own?.home.key)
-        const refused = own?.signedOut === false ? notice('account.alreadyAdded', { account: own.name }) : secondFreeProblem(others, running.home.agent, status)
-        if (refused !== undefined) {
-          await agent.logout(running.home).catch((error: unknown) => this.options.onError(error))
-          this.fail(running, refused)
-          return
-        }
-        if (own !== undefined) {
-          this.revive(running.home, own.home)
-        } else {
-          const home = this.options.homes.place(running.home, status.email ?? running.home.agent)
-          if (fullSignIn(home, status)) this.options.homes.enableRemote(home)
-          else this.options.homes.share(home)
-          this.claimShared(home)
-        }
-      } else {
-        if (running.own !== undefined && (await this.refusedOther(running, running.own))) return
-        if (running.renewal !== undefined) this.options.homes.takeSignIn(running.renewal, running.home)
-      }
-    } catch (error) {
-      running.adding = false
-      this.fail(running, notice('login.setupFailed', { dir: running.home.dir }, { cause: noticeOf(error) }))
-      return
-    } finally {
-      if (running.renewal !== undefined) this.discard(running.renewal)
-    }
-    // The window closes in the same change that brings the account, not seconds before it (EKR-180).
-    const open = this.running === running
-    if (open) {
-      running.finishing = true
-      running.adding = false
-    }
-    const changed = await this.reread()
-    if (open && this.running === running) {
-      this.running = undefined
-      this.current = null
-      this.options.onChange()
-    } else if (changed) {
-      this.options.onChange()
-    }
-  }
-
-  /**
-   * The folder that is already the account just signed in to (BTN-2567), Claude's and Codex's full sign-ins only: a
-   * signed-out one first, to take the sign-in; else one that works. A signed-out global folder is neither, as the
-   * apps share it and no sign-in is written there.
-   */
-  private async folderOfAccount(pending: AccountHome, status: AccountStatus): Promise<{ home: AccountHome; signedOut: boolean; name: string } | undefined> {
-    if (pending.agent !== CLAUDE && pending.agent !== CODEX) return undefined
-    const signed = { email: status.email, ...this.options.homes.accountMark(pending) }
-    const found: { home: AccountHome; signedOut: boolean; name: string }[] = []
-    for (const known of this.known) {
-      const { home } = known
-      if (home.agent !== pending.agent || !fullFolder(known)) continue
-      const mark = this.markOf(known)
-      const { email } = mark
-      if (!sameAccountMark(mark, signed)) continue
-      const now = (await this.check(home)).status
-      const signedOut = needsLogin(now, this.options.homes.times(home), this.options.now())
-      if (signedOut && home.global) continue
-      found.push({ home, signedOut, name: this.options.nameOf(home.key) ?? email ?? home.key })
-    }
-    return found.find((each) => each.signedOut) ?? found[0]
-  }
-
-  /** The new sign-in moves into the account's signed-out folder; its name, roles, projects and history stay. */
-  private revive(pending: AccountHome, home: AccountHome): void {
-    try {
-      this.options.homes.takeSignIn(pending, home)
-    } finally {
-      this.discard(pending)
-    }
-    if (this.options.removing(home.key)) this.options.markRemoving(home.key, false)
-  }
-
-  /**
-   * Another account signed in to the folder (EKR-183): signed out, which also clears a Keychain item, and the folder's
-   * own sign-in files put back as they were. Signed in in a `renewal` folder, the folder itself was never touched. An
-   * agent that takes the sign-in back itself (`undoLogin`) is left to it, its failure included: signing the folder out
-   * would drop the account's own sign-in, which no file brings back there.
-   */
-  private async refusedOther(running: Running, own: NonNullable<Running['own']>): Promise<boolean> {
-    const agent = this.options.agentOf(running.home)
-    const at = running.renewal ?? running.home
-    const refused = otherSignIn(own.identity, await agent.authStatus(at))
-    if (refused === undefined) return false
-    if (!(await this.undone(agent, at))) {
-      await agent.logout(at).catch((error: unknown) => this.options.onError(error))
-      if (running.renewal === undefined) this.options.homes.putBackSignIn(own.copy)
-    }
-    if (this.running === running) this.logEnd(`refused: another account signed in, the folder ${running.renewal === undefined ? 'put back' : 'kept'}`)
-    this.fail(running, refused)
-    void this.refresh()
-    return true
-  }
-
-  private async undone(agent: AccountAgent, home: AccountHome): Promise<boolean> {
-    try {
-      return (await agent.undoLogin?.(home)) === true
-    } catch (error) {
-      this.options.onError(error)
-      return true
-    }
-  }
-
-  private logEnd(ending: string): void {
-    if (this.current !== null) this.options.log?.(loginLogLine(this.current, ending, this.output))
-  }
-
-  private fail(running: Running, error: Notice): void {
-    if (this.running !== running || this.current === null) return
-    this.running = undefined
-    this.current = { ...this.current, error }
-    if (running.adding) this.discard(running.home)
-    if (running.renewal !== undefined) this.discard(running.renewal)
-    this.options.onChange()
-  }
-
   private claimShared(home: AccountHome): void {
     if (takesShared(this.options.pool(), this.options.homes.list(), home.agent)) this.options.makeShared(home.agent, home.key)
   }
-
-  private discard(home: AccountHome): void {
-    try {
-      void this.options.homes.remove(home).catch((error: unknown) => this.options.onError(error))
-    } catch (error) {
-      this.options.onError(error)
-    }
-  }
-}
-
-/** A folder signed in, or to be, with the account's own full sign-in: not a key, a cloud or a long token. */
-const fullFolder = ({ keyHeld, cloud, longToken }: Known): boolean => !keyHeld && cloud === null && longToken === null
-
-/** A claude.ai sign-in, the only one Remote Control runs on: no key, no cloud, no long-lived token (EKR-148). */
-function fullSignIn(home: AccountHome, status: AccountStatus | null): boolean {
-  return home.agent === CLAUDE && status?.loggedIn === true && status.authMethod === 'claude.ai'
 }
 
 /** The CLI's binary was not there to spawn: `spawn <bin> ENOENT`, under any wrapping of the failure. */
