@@ -319,6 +319,7 @@ describe('watchTab', () => {
   })
 
   describe('over a restart of the machine (BTN-2592)', () => {
+    const noSession = notice('browser.noSession', {})
     const restarting = notice('browser.restarting', { name: 'main' })
     const offline = notice('browser.machineOffline', { name: 'laptop' })
     const refuse = (at: ReturnType<typeof hub>, why: Notice) => (at.rules.watch = () => Response.json({ error: 'x', notice: why }, { status: 400 }))
@@ -329,8 +330,8 @@ describe('watchTab', () => {
       at.streams[0]!.record({ end: restarting })
       await settle()
       expect(names()).toEqual(['opening', 'live', 'restarting'])
-      for (const code of ['browser.restarting', 'browser.channelLost', 'browser.machineOffline', 'browser.machineOld', 'browser.noSession'] as const) {
-        refuse(at, notice(code, { name: 'laptop' }))
+      for (const why of [restarting, notice('browser.channelLost', { name: 'main' }), offline, notice('browser.machineOld', { name: 'laptop' }), noSession]) {
+        refuse(at, why)
         await vi.advanceTimersByTimeAsync(3_000)
       }
       at.rules.watch = undefined
@@ -341,10 +342,10 @@ describe('watchTab', () => {
       expect(names()).toEqual(['opening', 'live', 'restarting', 'live'])
     })
 
-    it.each(['browser.machineOffline', 'browser.noSession'] as const)('takes %s after a broken stream for a restart, where the stop told nothing', async (code) => {
+    it.each([offline, noSession])('takes $code after a broken stream for a restart, where the stop told nothing', async (why) => {
       const at = hub()
       await open(at)
-      refuse(at, notice(code, { name: 'laptop' }))
+      refuse(at, why)
       at.streams[0]!.end()
       await vi.advanceTimersByTimeAsync(500)
       expect(names()).toEqual(['opening', 'live', 'lost', 'restarting'])
